@@ -4,9 +4,9 @@
 -- (common/batch-stock.ts); these are the floor under them, so a writer that
 -- forgets fails with a database error instead of leaving a batch at -1.
 -- Production was checked read-only before this was written: 14 batches, none
--- with a negative quantity, no hold of zero or less.
+-- with a negative quantity, no hold of zero or less. A hold's qty > 0 was
+-- already a constraint (20260830170725_customer_storefront).
 ALTER TABLE "inventory_batches" ADD CONSTRAINT "inventory_batches_saleable_qty_not_negative" CHECK ("saleable_qty" >= 0);
 ALTER TABLE "inventory_batches" ADD CONSTRAINT "inventory_batches_remaining_qty_not_negative" CHECK ("remaining_qty" >= 0);
 ALTER TABLE "inventory_batches" ADD CONSTRAINT "inventory_batches_reserved_qty_not_negative" CHECK ("reserved_qty" >= 0);
 ALTER TABLE "inventory_batches" ADD CONSTRAINT "inventory_batches_received_qty_not_negative" CHECK ("received_qty" >= 0);
-ALTER TABLE "inventory_reservations" ADD CONSTRAINT "inventory_reservations_qty_positive" CHECK ("qty" > 0);
