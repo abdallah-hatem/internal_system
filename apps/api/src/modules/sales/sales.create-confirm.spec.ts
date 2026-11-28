@@ -200,7 +200,22 @@ function fakePrisma(initial: Store) {
         b.remainingQty = decrement(b.remainingQty, data.remainingQty);
         return { ...b };
       },
+      // The guarded take (`takeFromBatch`): only while the batch has them.
+      updateMany: async ({ where, data }: any) => {
+        const b = db.store.batches.find(
+          (x) =>
+            x.id === where.id &&
+            x.saleableQty.gte(where.saleableQty.gte) &&
+            x.remainingQty.gte(where.remainingQty.gte),
+        );
+        if (!b) return { count: 0 };
+        b.saleableQty = decrement(b.saleableQty, data.saleableQty);
+        b.remainingQty = decrement(b.remainingQty, data.remainingQty);
+        return { count: 1 };
+      },
     },
+    // The batch row lock (`lockBatchesOf`): one transaction at a time here.
+    $queryRaw: async () => [],
     inventoryReservation: { findMany: async () => [] },
     inventoryMovement: {
       create: async ({ data }: any) => {

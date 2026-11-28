@@ -253,6 +253,8 @@ function RequestCard({
       unitPrice: lines[i.productId].price,
     })),
     'EGP',
+    // Its own holds are free to it: approving releases them first.
+    { orderRequestId: request.id },
   );
 
   const total = request.items.reduce(

@@ -234,8 +234,8 @@ suite(
       // and `receive` pairs them with its quantities by position.
       return {
         ...data,
-        lines: itemIds.map(
-          (id) => data.lines.find((l) => l.purchaseOrderItemId === id)!,
+        lines: itemIds.map((id) =>
+          data.lines.find((l) => l.purchaseOrderItemId === id)!,
         ),
       };
     }
@@ -844,7 +844,9 @@ suite(
       await receive(w.cycle.id, d, [10]);
 
       // The sale is held at the moment it takes units off the batch — after
-      // its FIFO read saw 100 a unit — until the correction has committed.
+      // its FIFO read saw 100 a unit, holding the batch's lock (§3,
+      // 2026-11-29). The correction then waits for that lock and re-costs the
+      // sale's allocation once it commits.
       let release!: () => void;
       const held = new Promise<void>((r) => (release = r));
       let reached!: () => void;
@@ -852,7 +854,8 @@ suite(
       const gated = prisma.$extends({
         query: {
           inventoryBatch: {
-            async update({ args, query }) {
+            // `takeFromBatch`, the one decrement.
+            async updateMany({ args, query }) {
               reached();
               await held;
               return query(args);
@@ -878,9 +881,12 @@ suite(
         ACTOR,
       );
       await atBatch;
-      await setLeg(w.leg.id, 500); // 150 a unit now
+      // 150 a unit now. It waits on the batch the sale holds, so it is
+      // started, the sale let go, and then both awaited.
+      const correcting = setLeg(w.leg.id, 500);
       release();
       await sale;
+      await correcting;
 
       const allocations = await prisma.saleItemAllocation.findMany({
         where: { inventoryBatch: { cycleId: w.cycle.id } },

@@ -44,6 +44,12 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
    WHERE saleable_qty + reserved_qty <> remaining_qty
   UNION ALL SELECT 7.2, 'batch: sellable quantity is negative',
          count(*) FROM inventory_batches WHERE saleable_qty < 0
+  -- No stock below zero, and no more promised than is there (2026-11-29).
+  UNION ALL SELECT 7.3, 'batch: live holds exceed what is sellable',
+         count(*) FROM inventory_batches b
+   WHERE (SELECT coalesce(sum(r.qty),0) FROM inventory_reservations r
+           WHERE r.batch_id=b.id AND r.status='ACTIVE'
+             AND (r.expires_at IS NULL OR r.expires_at > now())) > b.saleable_qty
   UNION ALL SELECT 8, 'sale order worth less than nothing',
          count(*) FROM sale_orders WHERE total < 0
   UNION ALL SELECT 9, 'payment received on a date that has not arrived',

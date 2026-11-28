@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; quantities and costs must not become floats
 import { Prisma } from '@prisma/client';
+import { freeOnBatch } from './batch-stock';
 import { badRequest } from './api-error';
 import { formatQty } from './money';
 
@@ -138,9 +139,9 @@ export interface DamageableBatch {
  * at all. A batch not yet checked has nothing on the shelf.
  */
 export function damageableOn(b: DamageableBatch): Prisma.Decimal {
-  if (b.verificationStatus !== 'VERIFIED') return ZERO;
-  const free = D(b.saleableQty).sub(D(b.heldQty));
-  return free.isNegative() ? ZERO : free;
+  // The one definition of "free on a batch" (common/batch-stock.ts): what a
+  // sale, a hold, a move and a damage may all take.
+  return freeOnBatch(b);
 }
 
 /**

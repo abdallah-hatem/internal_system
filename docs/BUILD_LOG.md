@@ -5,6 +5,20 @@ feature by feature at the owner's word, each on its own branch, merged and shipp
 Goal (current, 2026-10-27): the "Next up" list below, top first.
 
 ## Current stage
+- **2026-11-29 — stock never below zero, and Mark damaged only where the server accepts (owner: "fix both"), on
+  `fix/stock-race-and-damage-button`, PR to `dev`, not merged:** `common/batch-stock.ts` — `lockBatches` /
+  `lockBatchesOf` (`FOR UPDATE`, id order), `liveHeldByBatch`, `freeOnBatch` (now behind `damageableOn` and
+  `movableOn`), `takeFromBatch` (the only decrement, guarded). Used by `drawFifo` / `confirmWithin` /
+  `convertSamplesOnce` / `cancelOrder` (sales), `StockDamagesService.mark`, `StockTransfersService.create`,
+  `OrderRequestsService.submit`/`holdStock`, `ReturnsService.create`. A sale now draws around live holds (GUESS).
+  Review round: every other batch write locks first too (leg re-cost, move undo, samples back, damage undo), checked
+  statically by `writeSites` in `batch-stock.spec.ts`; a deadlock/serialization failure becomes
+  `WRITE_CONFLICT_RETRY` (`prisma/write-conflict.ts`, the exceptions filter); price check costs free units
+  (`orderRequestId` for an approval); request numbers locked and year-scoped.
+  Migration `20261129100000_stock_never_negative` (CHECKs; production checked read-only: 14 batches, 0 violations).
+  `GET /cycles/:id/damages` returns `damageable` per batch; `MarkDamagedButton` takes it (`damageableOf`). check-data
+  7.3. Tests: `batch-stock.spec.ts` (static guard + units), `stock-race.db.spec.ts` (races), `cycle-damages.test.tsx`.
+  BUSINESS_LOGIC §3.
 - **2026-11-28 — goods damaged in storage (owner, CYC-2026-0001), on `feature/mark-damaged`, PR to `dev`, not
   merged:** migration `20261128100000_stock_damages` (additive). `StockDamagesService` (`modules/inventory/`):
   `POST /inventory/batches/:id/damages`, `POST /inventory/damages/:id/undo` (core partners), `GET
