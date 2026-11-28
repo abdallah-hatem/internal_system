@@ -141,17 +141,25 @@ async function nextOrderNo() {
  * is supposed to hold.
  */
 async function seedContributions(cycleId: string, cycleCode: string) {
+  // In a fixed order, each a millisecond after the last (2026-11-28): the
+  // participants come from one createMany, and unordered they came back in a
+  // different order on some reseeds, so the Ledger listed these entries in a
+  // different order and its visual baseline failed (CI run 46184532537).
   const participants = await prisma.cycleParticipant.findMany({
     where: { cycleId },
+    orderBy: [{ contributionAmount: 'asc' }, { participantType: 'asc' }],
   });
+  let last = 0;
   for (const p of participants) {
     if (Number(p.contributionAmount) <= 0) continue;
     const already = await prisma.financialTransaction.findFirst({
       where: { relatedType: 'CYCLE_PARTICIPANT', relatedId: p.id },
     });
     if (already) continue;
+    last = Math.max(Date.now(), last + 1);
     await prisma.financialTransaction.create({
       data: {
+        createdAt: new Date(last),
         type: 'CAPITAL_CONTRIBUTION',
         category: 'contribution',
         direction: 'INFLOW',
