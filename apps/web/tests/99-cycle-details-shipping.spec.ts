@@ -311,13 +311,21 @@ test.describe('Change status offers the fix for the leg it names', () => {
 // ─── 3. Where the goods are ─────────────────────────────────────────────
 
 test.describe('Where the goods are', () => {
-  test('TC-I3-09: a UAE-direct cycle has no China or To-UAE cards; departing moves everything on the way to Egypt', async ({ page, request }) => {
+  // A leg leaving the UAE goes in handovers (§1, owner 2026-11-20): the goods
+  // leave by Hand over goods, and the plain Record departure is not offered.
+  test('TC-I3-09: a UAE-direct cycle has no China or To-UAE cards; handing everything over moves it on the way to Egypt', async ({ page, request }) => {
     const { cycle, legs } = await cycleWithLegs(request, 'UAE_DIRECT');
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
     expect(await cards(page)).toEqual({ inUae: '50', toEgypt: '0', inEgypt: '0', sold: '0' });
-    await leg(page, legs[0].id).getByTestId('record-departure').click();
-    await dialog(page, 'record-departure').getByRole('button', { name: en.shipment.recordDeparture, exact: true }).click();
+    await expect(leg(page, legs[0].id).getByTestId('record-departure')).toHaveCount(0);
+    await leg(page, legs[0].id).getByTestId('hand-over').click();
+    const h = dialog(page, 'hand-over');
+    await h.locator('#handover-freight').fill('400');
+    await h.locator('#handover-rate').fill('15');
+    await h.locator('#handover-pieces').fill('50');
+    await h.getByRole('button', { name: en.common.save, exact: true }).click();
+    await expect(h).toHaveCount(0);
     await expect.poll(() => cards(page)).toEqual({ inUae: '0', toEgypt: '50', inEgypt: '0', sold: '0' });
   });
 

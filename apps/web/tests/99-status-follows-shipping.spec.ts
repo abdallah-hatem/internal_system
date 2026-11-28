@@ -89,15 +89,24 @@ const moved = (done: string, status: keyof typeof en.codes.cycleStatus) =>
   `${done} — cycle is now ${en.codes.cycleStatus[status]}`;
 
 test.describe('L3 — the office app: the record moves the cycle, and says so', () => {
-  test('TC-L3-01: UAE direct in Purchasing — Record departure → "cycle is now In transit to Egypt"; a partial delivery → "Arrived Egypt"; the header follows without a reload', async ({ page, request }) => {
+  // A UAE-direct cycle's only leg leaves the UAE, so it goes in handovers (§1,
+  // owner 2026-11-20): the goods leave by Hand over goods and come in as
+  // arrivals from it — the status walk is the same (a handover is a departure,
+  // an arrival a delivery).
+  test('TC-L3-01: UAE direct in Purchasing — Hand over goods → "cycle is now In transit to Egypt"; a partial arrival → "Arrived Egypt"; the header follows without a reload', async ({ page, request }) => {
     const { headers, cycle, legs } = await cycleWithLegs(request, 'UAE_DIRECT', { status: ['FUNDING', 'PURCHASING'] });
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.PURCHASING);
 
-    await legOf(page, legs[0].id).getByTestId('record-departure').click();
-    await dialog(page, 'record-departure').getByRole('button', { name: en.shipment.recordDeparture, exact: true }).click();
-    await expect(page.getByText(moved(en.shipment.departureRecorded, 'IN_TRANSIT_TO_EGYPT'))).toBeVisible();
+    await expect(legOf(page, legs[0].id).getByTestId('record-departure')).toHaveCount(0);
+    await legOf(page, legs[0].id).getByTestId('hand-over').click();
+    const h = dialog(page, 'hand-over');
+    await h.locator('#handover-freight').fill('400');
+    await h.locator('#handover-rate').fill('15');
+    await h.locator('#handover-pieces').fill('40');
+    await h.getByRole('button', { name: en.common.save, exact: true }).click();
+    await expect(page.getByText(moved(en.handovers.handedOver, 'IN_TRANSIT_TO_EGYPT'))).toBeVisible();
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.IN_TRANSIT_TO_EGYPT);
 
     // Leaving Purchasing confirmed the order — once.
@@ -105,17 +114,20 @@ test.describe('L3 — the office app: the record moves the cycle, and says so', 
     expect(after.status).toBe('IN_TRANSIT_TO_EGYPT');
     expect(after.purchaseOrders.map((p) => p.status)).toEqual(['CONFIRMED']);
 
-    await legOf(page, legs[0].id).getByTestId('record-delivery').click();
-    const d = dialog(page, 'record-delivery');
-    await d.getByTestId('delivery-qty').first().fill('15');
-    await d.getByRole('button', { name: en.shipment.recordDelivery, exact: true }).click();
-    await expect(page.getByText(moved(en.shipment.deliveryRecorded, 'ARRIVED_EGYPT'))).toBeVisible();
+    await legOf(page, legs[0].id).getByTestId('record-arrival').click();
+    const a = dialog(page, 'record-arrival');
+    await a.getByTestId('arrival-qty').first().fill('15');
+    await a.getByRole('button', { name: en.common.save, exact: true }).click();
+    await expect(page.getByText(moved(en.handovers.arrivalRecorded, 'ARRIVED_EGYPT'))).toBeVisible();
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.ARRIVED_EGYPT);
 
-    // The second delivery says only that it was recorded: there was nowhere further to go.
-    await legOf(page, legs[0].id).getByTestId('record-delivery').click();
-    await dialog(page, 'record-delivery').getByRole('button', { name: en.shipment.recordDelivery, exact: true }).click();
-    await expect(dialog(page, 'record-delivery')).toHaveCount(0);
+    // The second arrival says only that it was recorded: there was nowhere further to go.
+    await legOf(page, legs[0].id).getByTestId('record-arrival').click();
+    await expect(a.getByTestId('arrival-qty').first()).toHaveValue('');
+    await a.getByTestId('arrival-qty').first().fill('25');
+    await a.getByRole('button', { name: en.common.save, exact: true }).click();
+    await expect(a).toHaveCount(0);
+    await expect(page.getByText(en.handovers.arrivalRecorded, { exact: true }).first()).toBeVisible();
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.ARRIVED_EGYPT);
     expect((await cycleNow(request, headers, cycle.id)).status).toBe('ARRIVED_EGYPT');
   });
