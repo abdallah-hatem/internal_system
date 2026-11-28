@@ -78,19 +78,118 @@ describe('stock is only taken one way (static)', () => {
     }
   });
 
-  it('every file that calls takeFromBatch also locks the batch rows', () => {
-    const takers = files.filter(
-      (f) =>
-        f.path !== 'common/batch-stock.ts' && /takeFromBatch\(/.test(f.text),
+  /**
+   * The whole class, not the instances found so far (review of PR #15): a
+   * write to a batch row — taking, putting back, re-costing, deleting — in a
+   * function that has not locked the batches first meets a sale holding them
+   * in id order, and Postgres breaks the deadlock by failing one. Each write
+   * site must sit in a function that calls `lockBatches`/`lockBatchesOf`
+   * before it, or in a helper whose every caller in the file does, before
+   * calling it.
+   */
+  it('every write to inventory_batches comes after a batch lock in its function (or every caller’s)', () => {
+    const sites = writeSites();
+    // The scan sees the writes it is meant to (not a vacuous pass).
+    expect(sites.map((s) => s.where)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^modules\/sales\/sales\.service\.ts#drawFifo/),
+        expect.stringMatching(/^modules\/sales\/sales\.service\.ts#sampleBack/),
+        expect.stringMatching(
+          /^modules\/sales\/sales\.service\.ts#cancelOrder/,
+        ),
+        expect.stringMatching(/^modules\/costing\/leg-recost\.ts#recost/),
+        expect.stringMatching(
+          /^modules\/stock-transfers\/stock-transfers\.service\.ts#undo/,
+        ),
+        expect.stringMatching(
+          /^modules\/stock-transfers\/stock-transfers\.service\.ts#create/,
+        ),
+        expect.stringMatching(
+          /^modules\/inventory\/stock-damages\.service\.ts#mark/,
+        ),
+        expect.stringMatching(
+          /^modules\/inventory\/stock-damages\.service\.ts#undo/,
+        ),
+        expect.stringMatching(/^modules\/returns\/returns\.service\.ts#create/),
+      ]),
     );
-    expect(takers.map((f) => f.path).sort()).toEqual([
-      'modules/inventory/stock-damages.service.ts',
-      'modules/sales/sales.service.ts',
-      'modules/stock-transfers/stock-transfers.service.ts',
-    ]);
-    for (const f of takers) expect(f.text).toMatch(/lockBatches(Of)?\(/);
+    expect(sites.filter((s) => !s.locked).map((s) => s.where)).toEqual([]);
+  });
+
+  it('the lock check itself: a helper is fine only when every caller locks before calling it', () => {
+    const text = [
+      'export class S {',
+      '  async good(tx) {',
+      '    await lockBatches(tx, ids);',
+      '    await this.back(tx);',
+      '  }',
+      '  async bad(tx) {',
+      '    await this.back(tx);',
+      '  }',
+      '  private async back(tx) {',
+      '    await tx.inventoryBatch.update({});',
+      '  }',
+      '}',
+    ].join('\n');
+    expect(
+      writeSites([{ path: 'x.ts', text }]).map((s) => [s.where, s.locked]),
+    ).toEqual([['x.ts#back:10', false]]);
+    const fixed = text.replace(
+      '  async bad(tx) {\n',
+      '  async bad(tx) {\n    await lockBatchesOf(tx, ids);\n',
+    );
+    expect(writeSites([{ path: 'x.ts', text: fixed }])[0].locked).toBe(true);
   });
 });
+
+/** Every write to a batch row in shipped code, and whether it is locked first. */
+function writeSites(scan = files) {
+  const WRITE =
+    /\binventoryBatch\.(?:update|updateMany|delete|deleteMany|upsert)\(|\btakeFromBatch\(/g;
+  const LOCK = /\block(?:Batches|BatchesOf)\(/;
+  const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return']);
+  const out: { where: string; locked: boolean }[] = [];
+  for (const f of scan) {
+    if (f.path === 'common/batch-stock.ts') continue;
+    const headers = [
+      ...f.text.matchAll(
+        /^ {2}(?:(?:private|public|protected|static|async)\s+)*(\w+)\s*\(/gm,
+      ),
+      ...f.text.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)/gm),
+    ]
+      .filter((m) => !KEYWORDS.has(m[1]))
+      .map((m) => ({ name: m[1], at: m.index }))
+      .sort((a, b) => a.at - b.at);
+    const enclosing = (at: number) => headers.filter((h) => h.at < at).pop();
+    const lockedAt = (
+      at: number,
+      seen: Set<string>,
+      depth: number,
+    ): boolean => {
+      const fn = enclosing(at);
+      if (!fn) return false;
+      if (LOCK.test(f.text.slice(fn.at, at))) return true;
+      if (depth > 4 || seen.has(fn.name)) return false;
+      seen.add(fn.name);
+      const calls = [
+        ...f.text.matchAll(new RegExp(`(?:this\\.|\\b)${fn.name}\\(`, 'g')),
+      ].filter((c) => c.index !== fn.at && enclosing(c.index)?.at !== fn.at);
+      return (
+        calls.length > 0 &&
+        calls.every((c) => lockedAt(c.index, new Set(seen), depth + 1))
+      );
+    };
+    for (const m of f.text.matchAll(WRITE)) {
+      const fn = enclosing(m.index);
+      const line = f.text.slice(0, m.index).split('\n').length;
+      out.push({
+        where: `${f.path}#${fn?.name ?? '?'}:${line}`,
+        locked: lockedAt(m.index, new Set(), 0),
+      });
+    }
+  }
+  return out;
+}
 
 describe('freeOnBatch — what any writer may take from a batch', () => {
   const D = (v: number) => new Prisma.Decimal(v);

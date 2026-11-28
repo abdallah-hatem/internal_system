@@ -3,7 +3,11 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { badRequest, conflict, notFound } from '../../common/api-error';
-import { nextReferenceNumber, pad } from '../../common/references';
+import {
+  lockReferenceSeries,
+  nextReferenceNumber,
+  pad,
+} from '../../common/references';
 import { availableByProduct } from '../../common/available-stock';
 import {
   freeOnBatch,
@@ -139,11 +143,18 @@ export class OrderRequestsService {
         }
       }
 
+      // The series is locked as returns' and purchase orders' are
+      // (`references.ts`): two shops asking at once for different products
+      // read the same highest number. And only this year's REQ-YYYY- numbers
+      // are read — anything else sorting after them (another year, another
+      // shape) gave a number already taken (found 2026-11-29).
+      const year = new Date().getFullYear();
+      await lockReferenceSeries(tx, 'REQ');
       const last = await tx.orderRequest.findFirst({
+        where: { requestNo: { startsWith: `REQ-${year}-` } },
         orderBy: { requestNo: 'desc' },
         select: { requestNo: true },
       });
-      const year = new Date().getFullYear();
       const requestNo = `REQ-${year}-${pad(nextReferenceNumber(last?.requestNo, 4), 4)}`;
 
       const holdExpiresAt = new Date(Date.now() + HOLD_HOURS * 60 * 60 * 1000);

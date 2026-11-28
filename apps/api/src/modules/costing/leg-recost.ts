@@ -1,6 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; a unit cost in EGP must not become a float
 import { Prisma } from '@prisma/client';
 import { badRequest } from '../../common/api-error';
+import { lockBatches } from '../../common/batch-stock';
 import { formatMoney, formatQty } from '../../common/money';
 import type { LoadedShipment } from '../../common/shipment-load';
 import type { ShipmentPosition } from '../../common/shipment-position';
@@ -366,6 +367,15 @@ export async function recost(
   const after = await costing.computeCycleLandedCosts(cycleId, { db: tx });
   const changes: BatchRecost[] = [];
   const returns = new Set<string>();
+
+  // Every batch the re-cost writes, locked once in id order before the first
+  // is written (§3, 2026-11-29; common/batch-stock.ts). Updating them one by
+  // one in receipt order met a sale holding the same batches in id order: a
+  // deadlock, which Postgres breaks by failing one of them.
+  await lockBatches(
+    tx,
+    plan.lines.flatMap((l) => l.batches.map((b) => b.id)),
+  );
 
   for (const line of plan.lines) {
     const costed = replay(after, line);

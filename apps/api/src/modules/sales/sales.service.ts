@@ -196,6 +196,11 @@ export interface PriceCheckInput {
   currency?: string;
   /** The sale's day: a past day is costed from the stock there was then. */
   orderedOn?: string;
+  /**
+   * Costing a shop's request for approval: its own holds count as free, since
+   * approving releases them before the sale draws (§3, 2026-11-29).
+   */
+  orderRequestId?: string;
   items: {
     productId: string;
     quantity: number | string;
@@ -1701,16 +1706,31 @@ export class SalesService {
     const compared = currency === 'EGP';
     // Costed from the stock there was on the sale's day, as confirming draws.
     const cutoff = receivedCutoff(chosenDay(input.orderedOn, 'SALE_MADE'));
+    const forRequest = isUuid(input.orderRequestId)
+      ? input.orderRequestId
+      : undefined;
 
     const layers = new Map<string, CostLayer[]>();
     if (compared) {
       for (const productId of new Set(lines.map((l) => l.productId))) {
         if (!productId) continue;
         const batches = await fifoBatches(db, productId, cutoff);
+        // The units confirming would draw: free on each batch, around live
+        // holds (§3, 2026-11-29) — except, when a request's approval is being
+        // costed, that request's own holds, which approving releases first.
+        const held = await liveHeldByBatch(
+          db,
+          batches.map((b) => b.id),
+          forRequest,
+        );
         layers.set(
           productId,
           batches.map((b) => ({
-            qty: b.saleableQty,
+            qty: freeOnBatch({
+              verificationStatus: b.verificationStatus,
+              saleableQty: b.saleableQty,
+              heldQty: held.get(b.id) ?? 0,
+            }),
             unitCostEgp: b.landedUnitCostEgp,
           })),
         );
@@ -3036,6 +3056,12 @@ export class SalesService {
     plan: ReturnType<typeof planSamplesReturn>,
     actorId: string,
   ) {
+    // The batches the units go back to, locked once in id order first (§3,
+    // 2026-11-29), so this and a sale on the same batches queue.
+    await lockBatches(
+      tx,
+      plan.products.flatMap((p) => p.back.map((b) => b.batchId)),
+    );
     for (const p of plan.products) {
       for (const b of p.back) {
         await this.takeFromSamples(tx, order, p.productId, b.batchId, b.qty);
@@ -3078,6 +3104,12 @@ export class SalesService {
     actorId: string,
     now: Date,
   ) {
+    // Every batch the samples go back to, locked once in id order first (§3,
+    // 2026-11-29), so this and a sale on the same batches queue.
+    await lockBatches(
+      tx,
+      order.items.flatMap((i) => i.allocations.map((a) => a.inventoryBatchId)),
+    );
     for (const item of order.items) {
       for (const a of item.allocations) {
         await this.sampleBack(

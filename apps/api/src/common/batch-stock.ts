@@ -75,10 +75,15 @@ export async function lockBatchesOf(
 /**
  * Units held on each batch by live requests right now. A hold past its
  * deadline is not live, swept or not (as `availableByProduct` reads it).
+ *
+ * `exceptOrderRequestId` leaves one request's own holds out — what costing
+ * that request's approval needs, since approving releases them before its
+ * sale draws (`order-request-decisions.service.ts`).
  */
 export async function liveHeldByBatch(
   db: Pick<Db, 'inventoryReservation'>,
   batchIds: readonly string[],
+  exceptOrderRequestId?: string,
 ): Promise<Map<string, Prisma.Decimal>> {
   const held = new Map<string, Prisma.Decimal>();
   const ids = uniqueSorted(batchIds);
@@ -88,6 +93,20 @@ export async function liveHeldByBatch(
       batchId: { in: ids },
       status: 'ACTIVE',
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      // A hold with no request is not that request's; `not` alone would
+      // drop it with the NULLs.
+      ...(exceptOrderRequestId
+        ? {
+            AND: [
+              {
+                OR: [
+                  { orderRequestId: null },
+                  { orderRequestId: { not: exceptOrderRequestId } },
+                ],
+              },
+            ],
+          }
+        : {}),
     },
     select: { batchId: true, qty: true },
   });

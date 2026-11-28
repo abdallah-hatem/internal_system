@@ -65,6 +65,7 @@ export function usePriceCheck(
   {
     enabled = true,
     orderedOn,
+    orderRequestId,
   }: {
     enabled?: boolean;
     /**
@@ -72,11 +73,17 @@ export function usePriceCheck(
      * from the stock there was that day, as confirming draws it.
      */
     orderedOn?: string;
+    /**
+     * Costing a shop's request for approval (§3, 2026-11-29): its own holds
+     * are free to it, since approving releases them before the sale draws.
+     */
+    orderRequestId?: string;
   } = {},
 ): PriceCheckResult | undefined {
   const body = JSON.stringify({
     currency,
     ...(orderedOn ? { orderedOn } : {}),
+    ...(orderRequestId ? { orderRequestId } : {}),
     items: items.map((i) => ({
       productId: i.productId,
       quantity: Number(i.quantity) || 0,

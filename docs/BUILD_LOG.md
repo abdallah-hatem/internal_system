@@ -11,6 +11,10 @@ Goal (current, 2026-10-27): the "Next up" list below, top first.
   `movableOn`), `takeFromBatch` (the only decrement, guarded). Used by `drawFifo` / `confirmWithin` /
   `convertSamplesOnce` / `cancelOrder` (sales), `StockDamagesService.mark`, `StockTransfersService.create`,
   `OrderRequestsService.submit`/`holdStock`, `ReturnsService.create`. A sale now draws around live holds (GUESS).
+  Review round: every other batch write locks first too (leg re-cost, move undo, samples back, damage undo), checked
+  statically by `writeSites` in `batch-stock.spec.ts`; a deadlock/serialization failure becomes
+  `WRITE_CONFLICT_RETRY` (`prisma/write-conflict.ts`, the exceptions filter); price check costs free units
+  (`orderRequestId` for an approval); request numbers locked and year-scoped.
   Migration `20261129100000_stock_never_negative` (CHECKs; production checked read-only: 14 batches, 0 violations).
   `GET /cycles/:id/damages` returns `damageable` per batch; `MarkDamagedButton` takes it (`damageableOf`). check-data
   7.3. Tests: `batch-stock.spec.ts` (static guard + units), `stock-race.db.spec.ts` (races), `cycle-damages.test.tsx`.

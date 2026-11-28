@@ -15,6 +15,8 @@ import { InventoryService } from '../inventory/inventory.service';
 import { StockDamagesService } from '../inventory/stock-damages.service';
 import { OrderRequestsService } from '../portal/order-requests.service';
 import { PaymentsService } from '../payments/payments.service';
+import { ShippingService } from '../shipping/shipping.service';
+import { StockTransfersService } from '../stock-transfers/stock-transfers.service';
 import { SalesService } from './sales.service';
 
 /**
@@ -52,6 +54,8 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
   let sales: SalesService;
   let damages: StockDamagesService;
   let requests: OrderRequestsService;
+  let shipping: ShippingService;
+  let transfers: StockTransfersService;
   let actor: string;
 
   beforeAll(async () => {
@@ -77,6 +81,8 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
       createForMultipleUsers: () => Promise.resolve({ count: 0 }),
     });
     damages = new StockDamagesService(db, audit, notifications);
+    shipping = new ShippingService(db, audit, costing, deliveries);
+    transfers = new StockTransfersService(db, audit);
     requests = new OrderRequestsService(db, {
       orderRequestSubmitted: jest.fn().mockResolvedValue(undefined),
     } as unknown as PortalNotifier);
@@ -97,8 +103,11 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
 
   // ─── Fixture ────────────────────────────────────────────────────────
 
-  /** `units` of one product on a checked-in batch, and two verified shops. */
-  async function shelfOf(units: number) {
+  /**
+   * `units` of each of `products` (one by default) on checked-in batches of
+   * one cycle, and two verified shops. `product`/`batch` are the first.
+   */
+  async function shelfOf(units: number, products = 1) {
     const tag = randomUUID().slice(0, 8);
     const cycle = await prisma.importCycle.create({
       data: {
@@ -111,18 +120,22 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
     const supplier = await prisma.supplier.create({
       data: { name: `Race ${tag}`, country: 'AE' },
     });
-    const product = await prisma.product.create({
-      data: { sku: `RACE-${tag}`, name: `Brake pads ${tag}` },
-    });
-    await prisma.productPrice.create({
-      data: {
-        productId: product.id,
-        channel: 'B2B',
-        currency: 'EGP',
-        amount: 500,
-        effectiveFrom: new Date(Date.now() - 86_400_000),
-      },
-    });
+    const made = [];
+    for (let i = 0; i < products; i++) {
+      const p = await prisma.product.create({
+        data: { sku: `RACE-${tag}-${i}`, name: `Brake pads ${tag} ${i}` },
+      });
+      await prisma.productPrice.create({
+        data: {
+          productId: p.id,
+          channel: 'B2B',
+          currency: 'EGP',
+          amount: 500,
+          effectiveFrom: new Date(Date.now() - 86_400_000),
+        },
+      });
+      made.push(p);
+    }
     const po = await prisma.purchaseOrder.create({
       data: {
         cycleId: cycle.id,
@@ -134,15 +147,20 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
         status: 'CONFIRMED',
       },
     });
-    const item = await prisma.purchaseOrderItem.create({
-      data: {
-        purchaseOrderId: po.id,
-        productId: product.id,
-        orderedQty: units,
-        unitPrice: 300,
-        lineTotal: 300 * units,
-      },
-    });
+    const items = [];
+    for (const p of made) {
+      items.push(
+        await prisma.purchaseOrderItem.create({
+          data: {
+            purchaseOrderId: po.id,
+            productId: p.id,
+            orderedQty: units,
+            unitPrice: 300,
+            lineTotal: 300 * units,
+          },
+        }),
+      );
+    }
     const leg = await prisma.shippingLeg.create({
       data: {
         cycleId: cycle.id,
@@ -160,14 +178,16 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
       data: {
         legId: leg.id,
         departedOn: new Date(`${daysAgo(20)}T00:00:00Z`),
-        lines: { create: [{ purchaseOrderItemId: item.id, qty: units }] },
+        lines: {
+          create: items.map((i) => ({ purchaseOrderItemId: i.id, qty: units })),
+        },
       },
     });
     const { data: delivery } = await deliveries.recordDelivery(
       leg.id,
       {
         arrivedOn: daysAgo(12),
-        lines: [{ purchaseOrderItemId: item.id, qty: units }],
+        lines: items.map((i) => ({ purchaseOrderItemId: i.id, qty: units })),
       },
       actor,
     );
@@ -187,9 +207,14 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
       },
       actor,
     );
-    const batch = await prisma.inventoryBatch.findFirstOrThrow({
-      where: { cycleId: cycle.id, productId: product.id },
-    });
+    const batches = [];
+    for (const p of made) {
+      batches.push(
+        await prisma.inventoryBatch.findFirstOrThrow({
+          where: { cycleId: cycle.id, productId: p.id },
+        }),
+      );
+    }
     const shop = () =>
       prisma.customer.create({
         data: {
@@ -198,7 +223,16 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
           verificationStatus: 'VERIFIED',
         },
       });
-    return { cycle, product, batch, shopA: await shop(), shopB: await shop() };
+    return {
+      cycle,
+      leg,
+      products: made,
+      batches,
+      product: made[0],
+      batch: batches[0],
+      shopA: await shop(),
+      shopB: await shop(),
+    };
   }
 
   type World = Awaited<ReturnType<typeof shelfOf>>;
@@ -399,6 +433,135 @@ suite('stock never goes below zero (Postgres, racing writers)', () => {
     ]);
     expect(code).toBe(winner === 0 ? 'NOT_ENOUGH_STOCK' : 'INSUFFICIENT_STOCK');
     await neverBelowZero(w);
+  });
+
+  // ─── Writers that put back or re-cost: they queue, never deadlock ──
+
+  /** Every racer settled, and any that lost did so with a coded refusal. */
+  async function settledCoded(race: Promise<unknown>[]) {
+    const settled = await Promise.allSettled(race);
+    for (const s of settled) {
+      if (s.status === 'rejected') {
+        expect(s.reason).toBeInstanceOf(HttpException);
+      }
+    }
+    return settled.map((s) => s.status);
+  }
+
+  it('a sale of two products and a re-cost of their leg at once: no deadlock, both finish, the sale at the corrected cost', async () => {
+    for (let round = 0; round < 3; round++) {
+      const w = await shelfOf(10, 2);
+      const sell = sales.create(
+        {
+          customerId: w.shopA.id,
+          channel: 'B2B',
+          currency: 'EGP',
+          // Listed in the other order from the batches, on purpose.
+          items: [...w.products].reverse().map((p) => ({
+            productId: p.id,
+            quantity: 3,
+            unitPrice: 500,
+          })),
+          confirm: true,
+        },
+        actor,
+      );
+      const recost = shipping.updateLeg(
+        w.leg.id,
+        { costBasis: 'FLAT', amount: 2000 },
+        actor,
+      );
+      expect(await settledCoded([sell, recost])).toEqual([
+        'fulfilled',
+        'fulfilled',
+      ]);
+      for (const b of w.batches) {
+        const now = await prisma.inventoryBatch.findUniqueOrThrow({
+          where: { id: b.id },
+          include: { saleItemAllocations: true },
+        });
+        expect(D(now.saleableQty).toNumber()).toBe(7);
+        expect(D(now.landedUnitCostEgp).toNumber()).toBeGreaterThan(300);
+        // Whichever went first, the sale's cost is the one that stands.
+        expect(
+          now.saleItemAllocations.map((a) => D(a.unitCostEgp).toFixed(4)),
+        ).toEqual([D(now.landedUnitCostEgp).toFixed(4)]);
+      }
+    }
+  });
+
+  it('a sale and undoing a move of the same product at once: both settle, nothing negative, every unit accounted for', async () => {
+    for (let round = 0; round < 3; round++) {
+      const w = await shelfOf(10);
+      await prisma.importCycle.update({
+        where: { id: w.cycle.id },
+        data: { status: 'SELLING' },
+      });
+      const next = await prisma.importCycle.create({
+        data: {
+          code: `RACE-B-${randomUUID().slice(0, 8)}`,
+          originType: 'UAE_DIRECT',
+          currency: 'EGP',
+          status: 'SELLING',
+        },
+      });
+      const { data: moved } = await transfers.create(
+        w.cycle.id,
+        {
+          toCycleId: next.id,
+          reason: 'next cycle',
+          lines: [{ productId: w.product.id, qty: 4 }],
+        },
+        actor,
+      );
+      const order = await draft(w, w.shopA.id, 6);
+      await settledCoded([
+        confirm(order),
+        transfers.undo(moved.id, 'changed my mind', actor),
+      ]);
+      const all = await prisma.inventoryBatch.findMany({
+        where: { productId: w.product.id },
+      });
+      for (const b of all) {
+        expect(D(b.saleableQty).toNumber()).toBeGreaterThanOrEqual(0);
+        expect(D(b.remainingQty).toNumber()).toBeGreaterThanOrEqual(0);
+      }
+      const sold = await prisma.saleItemAllocation.aggregate({
+        where: { inventoryBatch: { productId: w.product.id } },
+        _sum: { qty: true },
+      });
+      const left = all.reduce((t, b) => t.add(b.remainingQty), D(0));
+      expect(left.add(sold._sum.qty ?? 0).toNumber()).toBe(10);
+    }
+  });
+
+  it('a sale and samples coming back to the same batch at once: both finish, the shelf adds up', async () => {
+    for (let round = 0; round < 3; round++) {
+      const w = await shelfOf(10);
+      const { data: samples } = (await sales.create(
+        {
+          customerId: w.shopB.id,
+          channel: 'B2B',
+          currency: 'EGP',
+          items: [{ productId: w.product.id, quantity: 4, unitPrice: 500 }],
+          samples: true,
+        },
+        actor,
+      )) as { data: { id: string } };
+      expect((await state(w)).saleable).toBe(6);
+      const order = await draft(w, w.shopA.id, 6);
+      expect(
+        await settledCoded([
+          confirm(order),
+          sales.returnSamples(samples.id, actor),
+        ]),
+      ).toEqual(['fulfilled', 'fulfilled']);
+      expect(await neverBelowZero(w)).toEqual({
+        saleable: 4,
+        remaining: 4,
+        held: 0,
+      });
+    }
   });
 
   // ─── The limits, and the second time ────────────────────────────────

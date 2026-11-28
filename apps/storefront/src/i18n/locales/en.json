@@ -321,6 +321,7 @@
     "SHOP_NOT_VERIFIED": "Your account is still being reviewed, so orders cannot be placed yet.",
     "PRODUCT_NOT_PRICED": "{product} has no price yet.",
     "STOCK_TAKEN_MEANWHILE": "Some of that stock was taken while your request was being placed. Please try again.",
+    "WRITE_CONFLICT_RETRY": "Someone else was changing the same records at the same moment, so nothing was saved. Please try again.",
     "REQUEST_ALREADY_DECIDED": "This request has already been answered.",
     "LINE_NOT_REQUESTED": "A line was approved that this request never asked for.",
     "APPROVED_MORE_THAN_REQUESTED": "A line cannot be approved for more than was requested.",

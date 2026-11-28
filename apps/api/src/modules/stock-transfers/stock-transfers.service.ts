@@ -11,7 +11,11 @@ import {
   type ScopeViewer,
 } from '../../common/investor-scope';
 import { lockCycle } from '../../common/shipment-load';
-import { lockBatchesOf, takeFromBatch } from '../../common/batch-stock';
+import {
+  lockBatches,
+  lockBatchesOf,
+  takeFromBatch,
+} from '../../common/batch-stock';
 import { shipmentUnaccounted } from '../../common/shipment-accounted';
 import { refreshOpenSettlementStock } from '../../common/unsold-stock';
 import {
@@ -424,6 +428,16 @@ export class StockTransfersService {
       const paid = await this.paidCycles([t.fromCycleId], tx);
       const refusal = undoRefusal(undoInput(t, paid.has(t.fromCycleId)));
       if (refusal) throw refusal;
+
+      // Both sides of every line, locked once in id order before any is
+      // written (§3, 2026-11-29; common/batch-stock.ts), so an undo and a sale
+      // meeting on these batches queue rather than deadlock.
+      await lockBatches(
+        tx,
+        t.lines.flatMap((l) =>
+          l.destBatchId ? [l.sourceBatchId, l.destBatchId] : [l.sourceBatchId],
+        ),
+      );
 
       for (const line of t.lines) {
         const qty = D(line.qty);

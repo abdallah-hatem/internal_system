@@ -144,7 +144,10 @@ export class StockDamagesService {
               saleableQty: b.saleableQty,
               heldQty: held.get(b.id) ?? D(0),
             })
-        ).toFixed(0),
+        )
+          // Whole units, never rounded up past what is there.
+          .toDecimalPlaces(0, Prisma.Decimal.ROUND_DOWN)
+          .toFixed(0),
       ]),
     );
     const refusalOf = (e: ReturnType<typeof undoDamageRefusal>) => {
@@ -358,6 +361,8 @@ export class StockDamagesService {
         );
       }
       const qty = D(damage.qty);
+      // After the cycle, as every writer of a batch locks it (§3, 2026-11-29).
+      await lockBatches(tx, [damage.batchId]);
       await tx.inventoryBatch.update({
         where: { id: damage.batchId },
         data: {

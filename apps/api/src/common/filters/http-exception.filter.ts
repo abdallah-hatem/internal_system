@@ -12,12 +12,17 @@ import { Request, Response } from 'express';
 // while the build reported success. randomUUID has been built in since
 // Node 14.17 and needs no dependency at all.
 import { randomUUID } from 'node:crypto';
+import { isWriteConflict, writeConflict } from '../../prisma/write-conflict';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Exception');
 
-  catch(exception: unknown, host: ArgumentsHost) {
+  catch(thrown: unknown, host: ArgumentsHost) {
+    // Postgres gave up on the transaction because another was writing the
+    // same rows (a deadlock, a serialization failure). Nothing was written,
+    // and trying again works: a coded 409, not a 500 (2026-11-29).
+    const exception = isWriteConflict(thrown) ? writeConflict() : thrown;
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
@@ -46,7 +51,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // back to the English message rather than showing nothing.
       response.status(status).json({
         error: {
-          code: typeof res === 'string' ? 'ERROR' : body.code || body.error || 'ERROR',
+          code:
+            typeof res === 'string'
+              ? 'ERROR'
+              : body.code || body.error || 'ERROR',
           message: typeof res === 'string' ? res : body.message,
           params: body.params,
           details: typeof res === 'object' ? body.message : undefined,
