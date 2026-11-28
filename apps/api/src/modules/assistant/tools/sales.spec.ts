@@ -144,6 +144,11 @@ class FakeDb {
     return Promise.reject(new Error('fake db: seed the walk-in record'));
   }
 
+  /** The batch row lock (`lockBatchesOf`): one caller at a time here. */
+  $queryRaw(): Promise<unknown[]> {
+    return Promise.resolve([]);
+  }
+
   private matches(table: Table, row: Row, where: Row = {}): boolean {
     return Object.entries(where).every(([key, cond]) => {
       if (key === 'createdBy_idempotencyKey') {
@@ -173,6 +178,8 @@ class FakeDb {
       const c = cond as Row;
       if ('in' in c) return (c.in as unknown[]).includes(value);
       if ('gt' in c) return D(value ?? 0).gt(D(c.gt));
+      // The guarded take (`takeFromBatch`).
+      if ('gte' in c) return D(value ?? 0).gte(D(c.gte));
       // A received cut-off on a timestamp (§4, 2026-10-16).
       if ('lt' in c && c.lt instanceof Date)
         return value instanceof Date && value < c.lt;
@@ -274,6 +281,16 @@ class FakeDb {
         if (i < 0) return Promise.reject(new Error(`fake db: no ${table}`));
         rows[i] = this.apply(rows[i], args.data as Row);
         return Promise.resolve(this.shape(table, rows[i], args));
+      },
+      updateMany: (args: Row) => {
+        const rows = this.tables[table];
+        let count = 0;
+        rows.forEach((r, i) => {
+          if (!this.matches(table, r, args.where as Row)) return;
+          rows[i] = this.apply(r, args.data as Row);
+          count += 1;
+        });
+        return Promise.resolve({ count });
       },
       groupBy: (args: Row) => {
         const by = (args.by as string[])[0];

@@ -78,6 +78,8 @@ function world(order: Order) {
 
   const tx = {
     $executeRaw: () => Promise.resolve(0),
+    // The batch row lock (`lockBatches`, 2026-11-29).
+    $queryRaw: () => Promise.resolve([]),
     saleReturn: {
       findFirst: () => Promise.resolve(null),
       create: ({

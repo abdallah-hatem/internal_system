@@ -40,6 +40,12 @@ export interface CycleDamages {
   cycleId: string;
   /** Why nothing can be marked or undone on the cycle now (being settled…), or null. */
   locked: { code: string; params: Record<string, string | number> } | null;
+  /**
+   * Whole units each batch of the cycle can have marked now, by batch id —
+   * worked out by the server with the very rule it checks on marking
+   * (`damageableOn`: verified, sellable less live holds; 0 while locked).
+   */
+  damageable?: Record<string, string>;
   damages: StockDamage[];
 }
 
@@ -94,27 +100,36 @@ export function wholeUnits(text: string): number | null {
   return Number(t);
 }
 
-/** What a batch has on its shelf to mark: sellable units, verified batches only. */
-export function onShelf(b: DamageBatch): number {
-  if (b.verificationStatus && b.verificationStatus !== 'VERIFIED') return 0;
-  return Math.max(0, Number(b.saleableQty ?? b.remainingQty ?? 0));
+/**
+ * What a batch can have marked damaged now, as the server says it — never
+ * worked out here. Reading the shelf on the client ignored the batch's checks
+ * and its holds, so the button showed on an unverified or fully held batch and
+ * the server refused. Nothing known yet (still loading, or a batch the answer
+ * does not name) is nothing to mark.
+ */
+export function damageableOf(damages: CycleDamages | undefined, batchId: string): number {
+  const n = Number(damages?.damageable?.[batchId] ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-/** "Mark damaged" on a batch row: core partners, a batch with units, a cycle not being settled. */
+/** "Mark damaged" on a batch row: core partners, a cycle not being settled, units the server would take. */
 export function MarkDamagedButton({
   batch,
   cycleCode,
   locked,
+  damageable,
 }: {
   batch: DamageBatch;
   cycleCode: string;
   locked: boolean;
+  /** `damageableOf(…)` for this batch. */
+  damageable: number;
 }) {
   const t = useTranslations('damages');
   const locale = useLocale();
   const allowed = useCan('stockDamage.mark');
   const [open, setOpen] = useState(false);
-  if (!allowed || locked || onShelf(batch) <= 0) return null;
+  if (!allowed || locked || damageable <= 0) return null;
   const name = localName(batch.product ?? {}, locale) || '—';
   return (
     <>
@@ -127,7 +142,14 @@ export function MarkDamagedButton({
       >
         <PackageX className="h-3.5 w-3.5" aria-hidden="true" /> {t('markDamaged')}
       </button>
-      {open && <MarkDamagedDialog batch={batch} cycleCode={cycleCode} onClose={() => setOpen(false)} />}
+      {open && (
+        <MarkDamagedDialog
+          batch={batch}
+          cycleCode={cycleCode}
+          available={damageable}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -142,10 +164,13 @@ export function MarkDamagedButton({
 export function MarkDamagedDialog({
   batch,
   cycleCode,
+  available,
   onClose,
 }: {
   batch: DamageBatch;
   cycleCode: string;
+  /** The most that can be marked: the server's `damageable` for this batch. */
+  available: number;
   onClose: () => void;
 }) {
   const t = useTranslations('damages');
@@ -163,7 +188,6 @@ export function MarkDamagedDialog({
   const [pending, setPending] = useState(false);
   const running = useRef(false);
 
-  const available = onShelf(batch);
   const unit = Number(batch.landedUnitCostEgp);
   const n = wholeUnits(qty);
   const name = localName(batch.product ?? {}, locale) || '—';

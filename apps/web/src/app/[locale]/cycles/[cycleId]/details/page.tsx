@@ -38,7 +38,7 @@ import { SkeletonRegion, Skeleton, SkeletonText, repeat, type SkeletonTextSize }
 import { viewPath } from '@/lib/page-views';
 import { FundingCard, FundingCardSkeleton } from '@/components/cycles/funding-card';
 import { TakeMoneyCard } from '@/components/cycles/take-money-card';
-import { CycleDamagesSection, MarkDamagedButton, useCycleDamages } from '@/components/cycles/cycle-damages';
+import { CycleDamagesSection, MarkDamagedButton, damageableOf, useCycleDamages } from '@/components/cycles/cycle-damages';
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
 
@@ -296,7 +296,7 @@ export default function CycleDetailsPage() {
                 <span className="flex flex-wrap items-center justify-between gap-1 text-xs text-gray-400">
                   {codeLabel('verificationStatus', b.verificationStatus)}
                   {/* Units that broke on the shelf (§3, owner 2026-11-28). */}
-                  <MarkDamagedButton batch={b} cycleCode={cycle.code} locked={!damages || !!damages.locked} />
+                  <MarkDamagedButton batch={b} cycleCode={cycle.code} locked={!damages || !!damages.locked} damageable={damageableOf(damages, b.id)} />
                 </span>
               </Row>
             ))}

@@ -11,6 +11,11 @@ import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
 import { businessDay, chosenDay } from '../../common/dates';
 import { lockCycle } from '../../common/shipment-load';
+import {
+  liveHeldByBatch,
+  lockBatches,
+  takeFromBatch,
+} from '../../common/batch-stock';
 import { findLowStock } from '../../common/low-stock';
 import { refreshOpenSettlementStock } from '../../common/unsold-stock';
 import {
@@ -117,6 +122,31 @@ export class StockDamagesService {
         undoer: PERSON,
       },
     });
+    // What each batch could have marked now, by the very rule `mark` checks
+    // (`damageableOn`: verified, sellable less live holds) — so the cycle
+    // page offers "Mark damaged", and caps its dialog, exactly where the
+    // server would accept. Zero while the cycle is locked.
+    const shelf = await this.prisma.inventoryBatch.findMany({
+      where: { cycleId },
+      select: { id: true, verificationStatus: true, saleableQty: true },
+    });
+    const held = await liveHeldByBatch(
+      this.prisma,
+      shelf.map((b) => b.id),
+    );
+    const damageable = Object.fromEntries(
+      shelf.map((b) => [
+        b.id,
+        (gate
+          ? D(0)
+          : damageableOn({
+              verificationStatus: b.verificationStatus,
+              saleableQty: b.saleableQty,
+              heldQty: held.get(b.id) ?? D(0),
+            })
+        ).toFixed(0),
+      ]),
+    );
     const refusalOf = (e: ReturnType<typeof undoDamageRefusal>) => {
       const body = e?.getResponse() as
         { code: string; params?: Record<string, string | number> } | undefined;
@@ -127,6 +157,8 @@ export class StockDamagesService {
         cycleId,
         /** Why nothing can be marked or undone on this cycle now, or null. */
         locked: refusalOf(gate),
+        /** Whole units each batch of the cycle can have marked now, by batch id. */
+        damageable,
         damages: rows.map((r) => {
           const no = gate ?? undoDamageRefusal(r);
           return {
@@ -169,6 +201,10 @@ export class StockDamagesService {
 
     const result = await this.prisma.$transaction(async (tx) => {
       await lockCycle(tx, head.cycleId);
+      // The batch itself, after the cycle (the one order every writer takes,
+      // common/batch-stock.ts): a sale or a shop's hold on it now waits, so
+      // the shelf and the holds read below stay true until this commits.
+      await lockBatches(tx, [batchId]);
       const batch = await tx.inventoryBatch.findUnique({
         where: { id: batchId },
         include: {
@@ -184,37 +220,17 @@ export class StockDamagesService {
       if (gate) throw gate;
       assertNotBeforeReceived(day, businessDay(batch.createdAt));
 
-      const held = await tx.inventoryReservation.aggregate({
-        where: {
-          batchId,
-          status: 'ACTIVE',
-          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-        },
-        _sum: { qty: true },
-      });
+      const held = await liveHeldByBatch(tx, [batchId]);
       const available = damageableOn({
         verificationStatus: batch.verificationStatus,
         saleableQty: batch.saleableQty,
-        heldQty: D(held._sum?.qty),
+        heldQty: held.get(batchId) ?? D(0),
       });
       assertDamageable(qty, available, batch.product.name);
 
-      // Guarded: a sale confirming now (sales do not take the cycle's lock)
-      // may have taken some of these units since they were read.
-      const taken = await tx.inventoryBatch.updateMany({
-        where: {
-          id: batchId,
-          saleableQty: { gte: qty },
-          remainingQty: { gte: qty },
-        },
-        data: {
-          saleableQty: { decrement: qty },
-          remainingQty: { decrement: qty },
-          version: { increment: 1 },
-        },
-      });
-      if (taken.count !== 1) {
-        throw badRequest(
+      // Guarded as well as locked: `takeFromBatch`, the one decrement.
+      await takeFromBatch(tx, batchId, qty, () =>
+        badRequest(
           'STOCK_DAMAGE_MORE_THAN_ON_SHELF',
           `${batch.product.name} changed on the shelf while it was being marked; try again.`,
           {
@@ -222,8 +238,8 @@ export class StockDamagesService {
             available: '—',
             requested: qty.toFixed(0),
           },
-        );
-      }
+        ),
+      );
 
       const costEgp = damageCostEgp({
         qty,

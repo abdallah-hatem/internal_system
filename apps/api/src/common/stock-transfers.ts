@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; quantities and money must not become floats
 import { Prisma } from '@prisma/client';
+import { freeOnBatch } from './batch-stock';
 import { badRequest } from './api-error';
 import { formatQty } from './money';
 
@@ -98,8 +99,9 @@ export interface PlannedLine {
 
 /** What can be moved off one batch: sellable less held, never below zero. */
 export function movableOn(b: Pick<ShelfBatch, 'saleableQty' | 'heldQty'>) {
-  const free = D(b.saleableQty).sub(D(b.heldQty));
-  return free.isNegative() ? ZERO : free;
+  // The shelf a move reads holds verified batches only; the rule itself is
+  // the one every writer takes from (common/batch-stock.ts).
+  return freeOnBatch({ verificationStatus: 'VERIFIED', ...b });
 }
 
 /** Oldest check-in first (§3), the batch id breaking a tie — the order sales draw in. */

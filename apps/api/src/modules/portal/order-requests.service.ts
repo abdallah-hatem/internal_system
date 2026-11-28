@@ -5,6 +5,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { badRequest, conflict, notFound } from '../../common/api-error';
 import { nextReferenceNumber, pad } from '../../common/references';
 import { availableByProduct } from '../../common/available-stock';
+import {
+  freeOnBatch,
+  liveHeldByBatch,
+  lockBatchesOf,
+} from '../../common/batch-stock';
 import { channelFor } from './portal-pricing';
 import { listPricesFor } from '../../common/default-price';
 import { PortalNotifier } from '../notifications/portal-notifier.service';
@@ -104,6 +109,10 @@ export class OrderRequestsService {
       // 2026-10-14), so its status is not asked here: the stock check below
       // refuses it once there is none, as for any product.
 
+      // Every batch of these products, locked before the shelf and its holds
+      // are read (§3, 2026-11-29). Two shops asking at once, or a hold and a
+      // sale or a damage, queue here instead of both promising the same units.
+      await lockBatchesOf(tx, productIds);
       const available = await availableByProduct(tx, productIds);
       // The price the catalogue showed: set, or the default (§3, 2026-10-18).
       const prices = await listPricesFor(tx, products);
@@ -194,23 +203,24 @@ export class OrderRequestsService {
 
       const batches = await tx.inventoryBatch.findMany({
         where: { productId, verificationStatus: 'VERIFIED', saleableQty: { gt: 0 } },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
+      // What is free on each batch, not what the batch holds: an earlier
+      // request may already be sitting on part of it. The batches are locked
+      // (`submit`), so this stays true until the holds below are written.
+      const held = await liveHeldByBatch(
+        tx,
+        batches.map((b) => b.id),
+      );
 
       for (const batch of batches) {
         if (remaining.lte(0)) break;
 
-        // What is free on THIS batch, not what the batch holds: an earlier
-        // request may already be sitting on part of it.
-        const heldHere = await tx.inventoryReservation.aggregate({
-          where: {
-            batchId: batch.id,
-            status: 'ACTIVE',
-            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-          },
-          _sum: { qty: true },
+        const free = freeOnBatch({
+          verificationStatus: batch.verificationStatus,
+          saleableQty: batch.saleableQty,
+          heldQty: held.get(batch.id) ?? 0,
         });
-        const free = new Prisma.Decimal(batch.saleableQty).sub(heldHere._sum.qty ?? 0);
         if (free.lte(0)) continue;
 
         const take = Prisma.Decimal.min(free, remaining);

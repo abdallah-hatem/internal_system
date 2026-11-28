@@ -11,6 +11,7 @@ import {
   type ScopeViewer,
 } from '../../common/investor-scope';
 import { lockCycle } from '../../common/shipment-load';
+import { lockBatchesOf, takeFromBatch } from '../../common/batch-stock';
 import { shipmentUnaccounted } from '../../common/shipment-accounted';
 import { refreshOpenSettlementStock } from '../../common/unsold-stock';
 import {
@@ -242,6 +243,13 @@ export class StockTransfersService {
       const targetNo = targetRefusal(from, to);
       if (targetNo) throw targetNo;
 
+      // The batches of what is moving, after the cycles (the one order every
+      // writer takes, common/batch-stock.ts): a sale or a shop's hold on them
+      // now waits, so the shelf and holds read next stay true.
+      await lockBatchesOf(
+        tx,
+        wanted.map((w) => w.productId),
+      );
       const shelf = await this.shelf(tx, from.id);
       const names = await this.productNames(
         tx,
@@ -263,17 +271,9 @@ export class StockTransfersService {
       const byId = new Map(shelf.map((b) => [b.id, b]));
       for (const line of lines) {
         const source = byId.get(line.sourceBatchId)!;
-        // Guarded: a sale confirmed since the shelf was read (sales do not
-        // take the cycle's lock) may have taken some of these units.
-        const taken = await tx.inventoryBatch.updateMany({
-          where: { id: source.id, saleableQty: { gte: line.qty } },
-          data: {
-            saleableQty: { decrement: line.qty },
-            remainingQty: { decrement: line.qty },
-          },
-        });
-        if (taken.count !== 1) {
-          throw badRequest(
+        // Guarded as well as locked: `takeFromBatch`, the one decrement.
+        await takeFromBatch(tx, source.id, line.qty, () =>
+          badRequest(
             'TRANSFER_MORE_THAN_ON_SHELF',
             `${line.productName} changed on the shelf while it was being moved; try again.`,
             {
@@ -281,8 +281,8 @@ export class StockTransfersService {
               available: '—',
               requested: line.qty.toFixed(3),
             },
-          );
-        }
+          ),
+        );
         await tx.inventoryMovement.create({
           data: {
             batchId: source.id,

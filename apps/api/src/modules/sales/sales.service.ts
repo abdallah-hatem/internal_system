@@ -23,6 +23,13 @@ import { badRequest, conflict, notFound } from '../../common/api-error';
 import { assertVerified } from '../../common/verified-customer';
 import { availableQty } from '../../common/available-stock';
 import {
+  freeOnBatch,
+  liveHeldByBatch,
+  lockBatches,
+  lockBatchesOf,
+  takeFromBatch,
+} from '../../common/batch-stock';
+import {
   businessDay,
   businessToday,
   chosenDay,
@@ -1856,6 +1863,14 @@ export class SalesService {
         'Version conflict — order was modified',
       );
 
+    // The batches of every product on the order, locked once and first (§3,
+    // 2026-11-29), before samples go back or the shelf is drawn: one pass in
+    // id order, so two writers on the same batches queue rather than deadlock.
+    await lockBatchesOf(
+      tx,
+      order.items.map((i) => i.productId),
+    );
+
     // Lines bought from samples the shop holds (§4, owner 2026-10-27): the
     // samples orders are held, checked again as they stand now — another sale
     // may have taken their units since this one was opened or saved as a
@@ -1970,6 +1985,15 @@ export class SalesService {
     /** How much of each product this sale took, for the low-stock check. */
     const sold = new Map<string, number>();
 
+    // Every batch of these products, locked before the shelf is read (§3,
+    // 2026-11-29): a second sale, a damage, a move or a shop's hold meeting
+    // these batches now waits for this one to commit, then reads what it
+    // left. Without it two confirms both read 5 and both took 5.
+    await lockBatchesOf(
+      tx,
+      order.items.map((i) => i.productId),
+    );
+
     for (const item of order.items) {
       sold.set(
         item.productId,
@@ -1983,10 +2007,20 @@ export class SalesService {
       // FIFO: oldest verified receipt first, batch id breaking any tie —
       // the same query the price check reads (`fifoBatches`).
       const batches = await fifoBatches(tx, item.productId, cutoff);
+      // Units held for a shop's request are promised, not free (§3): a sale
+      // draws around them, as a move and a damage do.
+      const held = await liveHeldByBatch(
+        tx,
+        batches.map((b) => b.id),
+      );
 
       for (const batch of batches) {
         if (remainingQty.lte(0)) break;
-        const available = new Prisma.Decimal(batch.saleableQty);
+        const available = freeOnBatch({
+          verificationStatus: batch.verificationStatus,
+          saleableQty: batch.saleableQty,
+          heldQty: held.get(batch.id) ?? 0,
+        });
         const allocQty = Prisma.Decimal.min(remainingQty, available);
 
         if (allocQty.lte(0)) continue;
@@ -2000,17 +2034,15 @@ export class SalesService {
         // value and unsold-stock-at-close were overstated by everything ever
         // sold, and a returned unit could push a batch above the quantity
         // that arrived.
-        // The cost is read from the row this update returns, not from the
-        // FIFO list read before it: a leg's cost corrected at the same moment
-        // re-costs the batch (§2, 2026-10-17), and the update waits for that
-        // to commit, so the allocation is written at the cost that stands.
-        const taken = await tx.inventoryBatch.update({
-          where: { id: batch.id },
-          data: {
-            saleableQty: { decrement: allocQty },
-            remainingQty: { decrement: allocQty },
-          },
-        });
+        // Guarded, under the lock taken above: only while the batch still has
+        // the units (`takeFromBatch`, the one decrement).
+        await takeFromBatch(tx, batch.id, allocQty, () =>
+          badRequest(
+            'INSUFFICIENT_STOCK',
+            `Insufficient stock for ${item.product.name}. Missing: ${allocQty.toFixed(3)}`,
+            { product: item.product.name, missing: allocQty.toFixed(3) },
+          ),
+        );
 
         // Create movement
         await tx.inventoryMovement.create({
@@ -2024,7 +2056,11 @@ export class SalesService {
           },
         });
 
-        const unitCost = new Prisma.Decimal(taken.landedUnitCostEgp);
+        // The cost is the batch's as read after the lock: a leg's cost
+        // corrected at the same moment re-costs the batch (§2, 2026-10-17),
+        // and either it committed before the lock was granted or it waits for
+        // this sale — so the allocation is written at the cost that stands.
+        const unitCost = new Prisma.Decimal(batch.landedUnitCostEgp);
         const cogs = allocQty.mul(unitCost).toDecimalPlaces(2);
         totalCogs = totalCogs.add(cogs);
 
@@ -2591,6 +2627,14 @@ export class SalesService {
       }));
       await this.checkLines(tx, items);
       const { itemsData, subtotal } = saleLines(items);
+
+      // Every batch these products sit on, locked once before anything moves
+      // (§3, 2026-11-29): samples going back and extra drawn from the shelf
+      // then happen under one lock, taken in id order.
+      await lockBatchesOf(tx, [
+        ...items.map((i) => String(i.productId)),
+        ...order.items.map((i) => i.productId),
+      ]);
 
       // Oldest batch first within each product, across every line of it.
       const plan = planSamplesConversion(sampleDrawsOf(order), items);
@@ -3246,6 +3290,16 @@ export class SalesService {
           { paid: paidAmount.toFixed(2), order: order.orderNo },
         );
       }
+
+      // The batches going back, locked once in id order before any of them
+      // is written (§3, 2026-11-29), so a cancel and a sale on the same
+      // batches queue rather than deadlock.
+      await lockBatches(
+        tx,
+        order.items.flatMap((i) =>
+          i.allocations.map((a) => a.inventoryBatchId),
+        ),
+      );
 
       // Release any reservations/allocations
       for (const item of order.items) {

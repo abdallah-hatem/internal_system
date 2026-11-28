@@ -22,6 +22,7 @@ import { CreateReturnDto } from './dto/return.dto';
 import { heldUnitPrice } from '../../common/held-price';
 
 import { badRequest, notFound } from '../../common/api-error';
+import { lockBatches } from '../../common/batch-stock';
 const D = (v: unknown) => new Prisma.Decimal((v ?? 0) as Prisma.Decimal.Value);
 const money = (v: Prisma.Decimal) =>
   v.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
@@ -290,6 +291,13 @@ export class ReturnsService {
       // number (build-log/history/2026-10.md, known bugs): the series is locked as
       // purchase orders' is (`references.ts`).
       await lockReferenceSeries(tx, 'RET');
+      // The batches the goods go back to, locked once in id order before any
+      // is written (§3, 2026-11-29), so a return and a sale meeting on them
+      // queue rather than deadlock.
+      await lockBatches(
+        tx,
+        restocks.filter((r) => r.restock).map((r) => r.batchId),
+      );
       const year = new Date().getFullYear();
       const last = await tx.saleReturn.findFirst({
         where: { reference: { startsWith: `RET-${year}` } },

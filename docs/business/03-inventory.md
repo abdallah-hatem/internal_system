@@ -363,3 +363,20 @@ no ledger row is written (§9). The loss is read through the one write-off defin
 | Low stock | A damage that takes a product under its minimum raises the same low-stock alert a sale does. No refund can be recorded against a damage. | GUESS |
 | Where the goods are | Damaged units are counted inside **Lost** ("N damaged in storage" under it), never as sold; the places still add up to what was ordered. | GUESS |
 | Data checks | `scripts/check-data.sh` 12.96–12.991: a damage dated forward; a line or batch with more damaged than received; an undone damage with no movement putting its units back; a damage with no write-off movement. | — |
+| Button | **Mark damaged** shows only on a batch the server would take a damage from, and the dialog's most is that number: `GET /cycles/:id/damages` returns `damageable` per batch, worked out by `damageableOn` — the rule `mark` checks (verified, sellable less live holds; 0 while the cycle is locked). The page no longer counts the shelf itself (it ignored checks and holds, so the button showed on an unverified or fully held batch). Fixed 2026-11-29 on `fix/stock-race-and-damage-button`. | DECIDED 2026-11-29 (owner: "fix both") |
+
+### Stock never goes below zero — DECIDED 2026-11-29 (owner: "fix both"), on `fix/stock-race-and-damage-button`, not merged
+
+A batch can never hold less than nothing, and never have more promised than is on it. Found by a review of Mark
+damaged: confirming a sale read the shelf and then took the units with a plain decrement, without a lock, so two sales
+at once, or a sale and a damage, could both take the same last units and leave the batch negative; a shop's storefront
+request held stock the same way, so holds could exceed the shelf.
+
+| Question | Rule | Status |
+|---|---|---|
+| Who | Every writer that lowers a batch's sellable / in-the-room counts or holds units: confirming a sale (and create-and-confirm, walk-in, paid), samples left at a shop, "They're buying" on samples, Move leftovers, Mark damaged, a shop's request. | DECIDED |
+| How | Each locks the batch rows it may touch first (`SELECT … FOR UPDATE`, ascending id, one pass, after any cycle lock), reads the shelf and live holds after the lock, and takes units only through `takeFromBatch` — a guarded update that matches only while the batch still has them (`common/batch-stock.ts`, one definition). Cancels and returns lock the batches they put back the same way, so writers queue instead of deadlocking. | DECIDED (mechanism the assistant's) |
+| The loser | The second of two writers racing for the same units gets that writer's own coded refusal: a sale `INSUFFICIENT_STOCK` (or `NOT_ENOUGH_STOCK` when its own check ran after the winner), a damage `STOCK_DAMAGE_MORE_THAN_ON_SHELF`, a move `TRANSFER_MORE_THAN_ON_SHELF`, a shop's request `NOT_ENOUGH_STOCK`. Never a 500, never a negative batch. | DECIDED |
+| Held units | Confirming a sale draws around units held for a shop's live request, as Move leftovers and Mark damaged already did — a draft saved before the hold cannot confirm the held units (`INSUFFICIENT_STOCK`). Approving a request releases its own holds first, so its sale is unaffected. One rule for "free on a batch": `freeOnBatch` (verified, sellable less live holds), which `damageableOn` and `movableOn` read. | GUESS (the assistant, 2026-11-29: creating a sale already refused held units; confirming a draft did not; owner can change) |
+| The database | CHECK constraints: `saleable_qty`, `remaining_qty`, `reserved_qty`, `received_qty` ≥ 0 on `inventory_batches`, a hold's `qty` > 0 (migration `20261129100000_stock_never_negative`). Production checked read-only first: 14 batches, none negative, no holds. | DECIDED |
+| Recurrence | `batch-stock.spec.ts` fails if any shipped file but `common/batch-stock.ts` decrements `saleableQty`/`remainingQty`, or writes a hold without locking first; `stock-race.db.spec.ts` races two confirms, a sale and a damage, a hold and a damage, two holds, a hold and a confirm. `scripts/check-data.sh` 7.3: live holds exceeding what is sellable. | — |
