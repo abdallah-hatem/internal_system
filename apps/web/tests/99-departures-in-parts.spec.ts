@@ -185,21 +185,28 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     await expect(d.getByTestId('shipment-refusal')).toContainText('Only 5 of');
   });
 
-  test('TC-L8-02: leg 2 offers a departure only once goods reached Dubai, starting at what arrived; what stays in Dubai stays in the UAE card', async ({ page, request }) => {
-    const { headers, cycle, legs, padItem, chainItem } = await cycleWithLegs(request, 'CHINA');
+  // Leg 2 leaves the UAE, so it goes in handovers (§1, owner 2026-11-20): its
+  // goods leave by Hand over goods, never the plain Record departure.
+  test('TC-L8-02: leg 2 offers a handover only once goods reached Dubai, counting what arrived; what stays in Dubai stays in the UAE card', async ({ page, request }) => {
+    const { headers, cycle, legs, padItem } = await cycleWithLegs(request, 'CHINA');
     expect((await depart(request, headers, legs[0].id, daysAgo(20))).status).toBeLessThan(300);
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
+    await expect(leg(page, legs[1].id).getByTestId('handovers')).toBeVisible();
+    await expect(leg(page, legs[1].id).getByTestId('hand-over')).toHaveCount(0);
     await expect(leg(page, legs[1].id).getByTestId('record-departure')).toHaveCount(0);
 
     expect((await deliver(request, headers, legs[0].id, padItem, 30, daysAgo(10))).status).toBeLessThan(300);
     await page.reload();
-    await leg(page, legs[1].id).getByTestId('record-departure').click({ timeout: 15000 });
-    await expect(qty(page, padItem.id)).toHaveValue('30');
-    await expect(qty(page, chainItem.id)).toHaveCount(0);
-    await qty(page, padItem.id).fill('18');
-    await dialog(page, 'record-departure').getByRole('button', { name: en.shipment.recordDeparture, exact: true }).click();
-    await expect(dialog(page, 'record-departure')).toHaveCount(0);
+    await expect(leg(page, legs[1].id).getByTestId('record-departure')).toHaveCount(0);
+    await leg(page, legs[1].id).getByTestId('hand-over').click({ timeout: 15000 });
+    const h = dialog(page, 'hand-over');
+    await expect(h).toContainText(en.handovers.stillInUaeHint.replace('{count}', '30'));
+    await h.locator('#handover-freight').fill('400');
+    await h.locator('#handover-rate').fill('15');
+    await h.locator('#handover-pieces').fill('18');
+    await h.getByRole('button', { name: en.common.save, exact: true }).click();
+    await expect(h).toHaveCount(0);
     await expect.poll(() => cards(page)).toMatchObject({ toUae: '20', inUae: '12', toEgypt: '18' });
     expect(await statusOf(request, headers, cycle.id)).toBe('IN_TRANSIT_TO_EGYPT');
   });
@@ -244,8 +251,11 @@ test.describe('The leg forms record the first departure, and add the next leg', 
     await expect(form.locator('input[name="origin"]')).toHaveValue('Dubai, UAE');
     await form.getByRole('combobox').first().click();
     await page.getByRole('option', { name: new RegExp(provider.name) }).click();
-    await form.locator('input[data-field="ratePerUnit"]').fill('2.5');
-    await form.locator('input[name="chargeablePieces"]').fill('50');
+    // Leg 2 leaves the UAE, so it goes in handovers (§1, owner 2026-11-20): no
+    // cost and no departure are asked — its freight is its handovers'.
+    await expect(form.getByTestId('leg-handovers-note')).toHaveText(en.handovers.legNoCost);
+    await expect(form.locator('input[data-field="ratePerUnit"]')).toHaveCount(0);
+    await expect(form.locator('input[data-field="amount"]')).toHaveCount(0);
     await shot(page, 'cycle-add-next-leg-en-1440');
     await form.getByRole('button', { name: en.common.create }).click();
     await expect(form).toHaveCount(0, { timeout: 15000 });
@@ -253,6 +263,8 @@ test.describe('The leg forms record the first departure, and add the next leg', 
     await expect(page.getByTestId('add-next-leg')).toHaveCount(0);
     const s = await shipment(request, headers, cycle.id);
     expect(s.legs.map((l: any) => l.sequence)).toEqual([1, 2]);
+    expect(s.legs[1].usesHandovers).toBe(true);
+    await expect(leg(page, s.legs[1].legId).getByTestId('handovers')).toBeVisible();
   });
 
   test('TC-L8-05: once goods were lost, Edit leg shows why the cost is fixed and offers the ledger instead', async ({ page, request }) => {
