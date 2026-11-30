@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -806,30 +806,22 @@ describe('Cash from sales carries its profit', () => {
 });
 
 // Owner 2026-10-18: "how is 21 sold on top of 28?", then "a chart for the
-// top 5 sold products, as in qty not revenue". The card ranks by units (the
-// default) or revenue, shows the ranked figure first with a bar, and remembers
-// the choice on this device.
-describe('top products: units or revenue, with bars', () => {
-  const ROWS = {
-    units: [
-      { productId: 'p4', name: 'Y20 FM', sku: 'PRD-000004', totalQuantitySold: 28, revenueEgp: 25000 },
-      { productId: 'p1', name: 'Y30 Headset', sku: 'PRD-000001', totalQuantitySold: 21, revenueEgp: 25200 },
-      { productId: 'p5', name: 'Y12 PRO', sku: 'PRD-000005', totalQuantitySold: 0, revenueEgp: 0 },
-    ],
-    revenue: [
-      { productId: 'p1', name: 'Y30 Headset', sku: 'PRD-000001', totalQuantitySold: 21, revenueEgp: 25200 },
-      { productId: 'p4', name: 'Y20 FM', sku: 'PRD-000004', totalQuantitySold: 28, revenueEgp: 25000 },
-    ],
-  };
+// top 5 sold products, as in qty not revenue". The card ranks by units, shows
+// units first with a bar and the revenue beside it. Its Units/Revenue toggle
+// was removed 2026-12-01 (owner: "the toggle is useless since it shows the
+// same details").
+describe('top products: ranked by units, with bars, no toggle', () => {
+  const ROWS = [
+    { productId: 'p4', name: 'Y20 FM', sku: 'PRD-000004', totalQuantitySold: 28, revenueEgp: 25000 },
+    { productId: 'p1', name: 'Y30 Headset', sku: 'PRD-000001', totalQuantitySold: 21, revenueEgp: 25200 },
+    { productId: 'p5', name: 'Y12 PRO', sku: 'PRD-000005', totalQuantitySold: 0, revenueEgp: 0 },
+  ];
   const topUrls = () => get.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith('/analytics/top-products'));
 
   beforeEach(() => {
-    window.localStorage.removeItem('topProductsBy');
     get.mockImplementation((url: string) => {
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: KPIS } });
-      if (url.startsWith('/analytics/top-products')) {
-        return Promise.resolve({ data: { data: url.includes('by=revenue') ? ROWS.revenue : ROWS.units } });
-      }
+      if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: ROWS } });
       if (url.startsWith('/customers/to-collect')) {
         return Promise.resolve({ data: { data: { totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] } } });
       }
@@ -844,60 +836,29 @@ describe('top products: units or revenue, with bars', () => {
   };
   const bar = (row: HTMLElement) => within(row).getByTestId('top-product-bar').style.width;
 
-  it('units by default: asks the server for units, 28 before 21, units first, bars against the top seller', async () => {
+  it('asks the server for units, 28 before 21, units first, bars against the top seller', async () => {
     renderPage();
     const [a, b, c] = await rows();
-    expect(topUrls().at(-1)).toContain('by=units');
+    expect(topUrls().every((u) => u.includes('by=units'))).toBe(true);
     expect(a.textContent).toContain('Y20 FM');
     expect(a.firstElementChild!.textContent).toContain('28 sold');
     expect(within(a).getByTestId('top-product-revenue').textContent).toContain('25,000.00');
     expect([bar(a), bar(b), bar(c)]).toEqual(['100%', '75%', '0%']);
-    expect(screen.getByRole('radio', { name: 'Units' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('Revenue re-asks the server, puts revenue first, and the bar follows it', async () => {
+  it('has no Units/Revenue toggle, in either language, and a stored old choice changes nothing', async () => {
+    window.localStorage.setItem('topProductsBy', 'revenue');
     renderPage();
     await rows();
-    fireEvent.click(screen.getByRole('radio', { name: 'Revenue' }));
-    await waitFor(() => expect(topUrls().at(-1)).toContain('by=revenue'));
-    await waitFor(async () => expect((await rows())[0].textContent).toContain('Y30 Headset'));
-    const [a, b] = await rows();
-    expect(a.firstElementChild!.textContent).toContain('25,200.00');
-    expect(bar(a)).toBe('100%');
-    expect(bar(b)).toBe('99%');
-  });
-
-  it('the choice is remembered on this device — the second visit opens on Revenue', async () => {
-    renderPage();
-    await rows();
-    fireEvent.click(screen.getByRole('radio', { name: 'Revenue' }));
-    await waitFor(() => expect(topUrls().at(-1)).toContain('by=revenue'));
+    const card = screen.getByTestId('top-products');
+    expect(within(card).queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByTestId('top-products-by')).toBeNull();
+    expect(topUrls().every((u) => u.includes('by=units'))).toBe(true);
     cleanup();
-    get.mockClear();
-    renderPage();
-    await rows();
-    expect(topUrls().every((u) => u.includes('by=revenue'))).toBe(true);
-    expect(screen.getByRole('radio', { name: 'Revenue' }).getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('storage that refuses (a private window) breaks nothing: the switch still works', async () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('denied');
-    });
-    renderPage();
-    await rows();
-    fireEvent.click(screen.getByRole('radio', { name: 'Revenue' }));
-    await waitFor(() => expect(topUrls().at(-1)).toContain('by=revenue'));
-    setItem.mockRestore();
-    // Back to units so the next test starts clean.
-    fireEvent.click(screen.getByRole('radio', { name: 'Units' }));
-  });
-
-  it('reads in Arabic', async () => {
     renderPage('ar');
     await rows();
-    expect(screen.getByRole('radio', { name: 'الكمية' }).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('radio', { name: 'الإيراد' })).toBeTruthy();
+    expect(within(screen.getByTestId('top-products')).queryAllByRole('radio')).toHaveLength(0);
+    window.localStorage.removeItem('topProductsBy');
   });
 
   // UI audit M3 (2026-11-06): the card showed "SoundRide B35 Bluetooth Headset"

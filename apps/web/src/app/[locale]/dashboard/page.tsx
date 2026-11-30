@@ -10,8 +10,6 @@ import { useNumberFormat } from '@/lib/numbers';
 import { useAuth } from '../../../lib/auth-context';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { QuickActions } from '../../../components/dashboard/quick-actions';
-import { useTopProductsBy } from '../../../components/dashboard/top-products-by';
-import { Segmented } from '@/components/ui/segmented';
 import { StatTile, StatTileSkeleton, type StatTileBadge } from '../../../components/dashboard/stat-tile';
 import { useProfitPill } from '../../../components/dashboard/profit-pill';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '../../../components/ui/skeleton';
@@ -232,10 +230,9 @@ export default function DashboardPage() {
 
   // Units or revenue, as the person last chose (units by default).
   const nameOf = useLocalName();
-  const [topBy, setTopBy] = useTopProductsBy();
   const { data: topProducts = [], isLoading: loadingProducts } = useQuery({
-    queryKey: ['analytics', 'top-products', 'dashboard', topBy],
-    queryFn: () => api.get(`/analytics/top-products?limit=5&by=${topBy}`).then((r) => r.data.data ?? r.data),
+    queryKey: ['analytics', 'top-products', 'dashboard'],
+    queryFn: () => api.get('/analytics/top-products?limit=5&by=units').then((r) => r.data.data ?? r.data),
     enabled: view === 'business',
   });
 
@@ -444,21 +441,10 @@ export default function DashboardPage() {
         <ToCollect />
 
         <section data-testid="top-products" className="relative rounded-xl border border-border bg-card p-4 sm:p-6">
-          <h3 className="mb-4 flex items-center gap-2 pe-36 text-lg font-semibold text-card-foreground">
+          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-card-foreground">
             <Route aria-hidden="true" className="size-5 text-muted-foreground" />
             {t('topProducts')}
           </h3>
-          <Segmented
-            testId="top-products-by"
-            label={t('topProductsRankedBy')}
-            value={topBy}
-            onChange={setTopBy}
-            options={[
-              { value: 'units', label: t('byUnits') },
-              { value: 'revenue', label: t('byRevenue') },
-            ]}
-            className="absolute end-4 top-4 sm:end-6 sm:top-6"
-          />
           {loadingProducts ? (
             <SkeletonGroup as="ul" className="divide-y divide-border">
               {repeat(5, (i) => <TopProductRowSkeleton key={i} />)}
@@ -468,10 +454,12 @@ export default function DashboardPage() {
           ) : (
             <ul className="divide-y divide-border">
               {productList.map((item) => {
-                // The figure the list is ranked by comes first and sets the
-                // bar; the other sits beside it, smaller (owner 2026-10-18:
-                // "how is 21 sold on top of 28?").
-                const measure = (p: TopProduct) => (topBy === 'units' ? p.totalQuantitySold : p.revenueEgp);
+                // Ranked by units sold, which come first and set the bar; the
+                // revenue sits beside it, smaller (owner 2026-10-18: "top 5
+                // sold products, as in qty not revenue"). The Units/Revenue
+                // toggle was removed 2026-12-01 (owner: "the toggle is useless
+                // since it shows the same details").
+                const measure = (p: TopProduct) => p.totalQuantitySold;
                 const top = Math.max(...productList.map(measure), 0);
                 const share = top > 0 ? Math.round((measure(item) / top) * 100) : 0;
                 const units = <span data-testid="top-product-units">{t('sold', { count: item.totalQuantitySold })}</span>;
@@ -480,7 +468,7 @@ export default function DashboardPage() {
                   <li key={item.productId} data-testid="top-product" className="py-2.5">
                     <div className="flex items-center justify-between gap-3">
                       <LatinText truncate className="min-w-0 text-sm font-medium text-card-foreground">{nameOf(item)}</LatinText>
-                      <span className="flex-shrink-0 text-sm font-semibold text-card-foreground">{topBy === 'units' ? units : revenue}</span>
+                      <span className="flex-shrink-0 text-sm font-semibold text-card-foreground">{units}</span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-3">
                       <div
@@ -493,7 +481,7 @@ export default function DashboardPage() {
                       >
                         <div data-testid="top-product-bar" className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
                       </div>
-                      <span className="flex-shrink-0 text-xs text-muted-foreground">{topBy === 'units' ? revenue : units}</span>
+                      <span className="flex-shrink-0 text-xs text-muted-foreground">{revenue}</span>
                     </div>
                   </li>
                 );
