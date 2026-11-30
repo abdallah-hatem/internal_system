@@ -581,6 +581,20 @@ carries what is to pay at the Exchange rates page's rate, so the Funding card's 
 money and the settlement preview read the estimate (CYC-2026-0002 with 4,000 at 15.2 to pay: cost to fund 317,586.78,
 four equal shares of it).
 
+### Mohammed Youssef joins as the fourth core partner — DECIDED 2026-12-01 (owner), production data, details GUESSED where marked
+
+The owner, 2026-12-01: "make mohammed youssef a 4th partner, he joined". He had been a temporary investor since
+2026-11-20, on CYC-2026-0002 only (25% each by agreement).
+
+| Question | Rule | Status |
+|---|---|---|
+| What changed | His login's role is `CORE_PARTNER`; his CYC-2026-0002 line is a core-partner line (contribution 89,400, 25%, no fee). Nothing else moved: no ledger row, no one's profit. | DECIDED (owner) |
+| From when | His partner record's day is 2026-12-01: running costs (§8 above) and anything else that reads "the partners active on that day" count him from then, not from 2026-11-20. | GUESS ("he joined" read as today) |
+| New cycles | Start with all four active core partners; Split equally and Contribute give quarters. | follows (the code counts the active partners) |
+| His freight payments on CYC-2026-0002 leg 2 | The three recorded while he was an investor (89,400 EGP) stay his contribution, no debt. One recorded from now on that names him is owed to him, as for any partner (§18); editing one of the old three's payer or amount re-reads him as a partner and would record a debt — record a new payment instead. | GUESS |
+| Signing in | His email is still the made-up investor one, so he cannot sign in until a real email and password are set. | OPEN (needs his email) |
+| CYC-2026-0001 | Not on it; nothing changes there. | — |
+
 ### Everyone shares equally: the gap to an equal share on the Funding card — DECIDED 2026-11-20 (owner: "this must be shown"), on `fix/handover-wording-and-funding-gap`, not merged, details GUESSED where marked
 
 The owner, 2026-11-20: "for cycle 2 we want mohammed youssef to join as a temp investor, and we 4 share everything

@@ -431,7 +431,7 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
 
 ## Who uses the office app
 
-- Only the three partners use the office app; no investor or other role signs in. Don't build role-based visibility
+- Only the core partners use the office app (four since 2026-12-01: Mohammed Youssef joined; read the active ones, never assume three); no investor or other role signs in. Don't build role-based visibility
   (hidden tabs, per-role menus, investor-only views) into new features. The tab merge got per-tab role checks so "an
   investor sees only Settlements", and the owner: "no investor can access the system, its only the 3 of us, no roles
   needed". The existing API guards stay (rule 12); this is about not adding more UI for roles nobody has. — 2026-10-18
@@ -484,3 +484,11 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   delivery, customs), its share of running costs (rent, split between the running cycles), losses and samples. When a
   cost is unknown, put a range in the estimate and say so. On 2026-11-08 I gave cycle 2's share from goods + legs only;
   the owner had to ask "you assumed no expense as well right ?". — 2026-11-08
+
+## Saying "shipped"
+
+- "Shipped" means all three production deploys read Ready, not that the push went out. On 2026-11-28 I reported Mark
+  damaged as shipped while the office app's deploy failed on the Google Fonts download, so production ran the new API
+  behind the old office app for an hour until the owner asked "is it live?". After a push, check each app once
+  (`vercel ls --prod` in apps/api, apps/web, apps/storefront). One that failed on next/font gets
+  `vercel redeploy <url> --target production`. One still building goes into the reply as "still building". — 2026-11-29
