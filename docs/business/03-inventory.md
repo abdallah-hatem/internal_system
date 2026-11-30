@@ -380,3 +380,21 @@ request held stock the same way, so holds could exceed the shelf.
 | Held units | Confirming a sale draws around units held for a shop's live request, as Move leftovers and Mark damaged already did — a draft saved before the hold cannot confirm the held units (`INSUFFICIENT_STOCK`). Approving a request releases its own holds first, so its sale is unaffected. One rule for "free on a batch": `freeOnBatch` (verified, sellable less live holds), which `damageableOn` and `movableOn` read. The below-cost warning (§4) costs the same free units confirming would draw; when it costs a shop's request for approval (`orderRequestId`), that request's own holds count as free, since approving releases them. | GUESS (the assistant, 2026-11-29: creating a sale already refused held units; confirming a draft did not; owner can change) |
 | The database | CHECK constraints: `saleable_qty`, `remaining_qty`, `reserved_qty`, `received_qty` ≥ 0 on `inventory_batches` (migration `20261129100000_stock_never_negative`); a hold's `qty` > 0 was already there (`20260830170725_customer_storefront`). Production checked read-only first: 14 batches, none negative, no holds. | DECIDED |
 | Recurrence | `batch-stock.spec.ts` fails if any shipped file but `common/batch-stock.ts` decrements `saleableQty`/`remainingQty`, writes a hold without locking first, or writes a batch row (update, delete, take) in a function that has not locked the batches before it — or, for a helper, whose every caller has not; `stock-race.db.spec.ts` races two confirms, a sale and a damage, a hold and a damage, two holds, a hold and a confirm, a two-product sale and its leg's re-cost, a sale and a move undone, a sale and samples coming back. A shop's request number reads only this year's `REQ-YYYY-` numbers under a lock on the series (two shops at once, or a number of another shape, took a number already used). `scripts/check-data.sh` 7.3: live holds exceeding what is sellable. | — |
+
+---
+
+### Inventory filters — DECIDED 2026-12-01 (owner: "in inventory tab there are no filters at all, need to filter by category, samples, available, low etc"), on `feature/inventory-filters`, not merged, definitions GUESSED where marked
+
+The Inventory tab's search gains three pickers beside it, in the same toolbar every list uses. Each is a URL parameter, sent to the API and applied in the query (§3, lists), so the page count and the total follow the filter, and a refresh or shared link shows the same rows. "All" is a picker left empty.
+
+| Filter | Values (URL) | Rule | Status |
+|---|---|---|---|
+| Category | `?category=<id>` (sent as `categoryId`) | The products of that category. Together with the search, never instead of it. A category with nothing in stock is an empty list. | DECIDED |
+| Stock | `?stock=available` | Units a sale can draw: the product's sellable units (`availableStock`, the Available column) are above zero. | DECIDED (owner: "available"); definition GUESS (sellable, not on-shelf) |
+| Stock | `?stock=low` | The one low-stock rule (`common/low-stock.ts`, §3): active, a minimum set, the shelf total below it. The dashboard's Low stock tile opens this same filter. An inactive product, or one with no minimum, is never low. | DECIDED (owner: "low"; the rule was already decided 2026-10-10) |
+| Stock | `?stock=out` | Nothing a sale can draw: sellable units are zero, even when units are still on the shelf but held. | GUESS (the owner named available and low; "out of stock" is the assistant's addition and its definition) |
+| Samples | `?samples=with` | Products with units out at shops as samples now: "At shops" above zero, counted from the open samples orders — the same draws as the Samples column and the settlement gate, never a second count. | DECIDED (owner: "samples"); the single value "with samples at shops" is a GUESS |
+| Combined | any of the above together | All must hold: Category and Stock and Samples and the search. | DECIDED |
+| A value the list does not offer | e.g. `?stock=plenty`, `?samples=none` | `400 LIST_FILTER_INVALID`; a category id that is not an id, `400 VALIDATION_FAILED`. Never a 500. | DECIDED |
+
+Open: the owner's "etc" may mean more filters (batch verification, cycle, supplier) — none built until named.

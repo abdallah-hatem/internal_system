@@ -40,7 +40,13 @@ export class InventoryController {
   })
   getStock(
     @Query()
-    query: ListQuery & { productId?: string; cycleId?: string; stock?: string },
+    query: ListQuery & {
+      productId?: string;
+      cycleId?: string;
+      categoryId?: string;
+      stock?: string;
+      samples?: string;
+    },
     @CurrentUser() user: Viewer,
   ) {
     return this.inventoryService.getStock(query, user);
