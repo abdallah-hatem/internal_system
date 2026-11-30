@@ -5,8 +5,7 @@ import { PROFIT_DRAW_CATEGORY } from '../../common/profit-draws';
 import { CAPITAL_BACK_CATEGORY } from '../../common/capital-back-early';
 import { stockValueEgp } from '../../common/stock-value';
 import { PrismaService } from '../../prisma/prisma.service';
-import { OrderStatus, Prisma, type CycleStatus } from '@prisma/client';
-import { filtersOf } from '../../common/list-query';
+import { Prisma, type CycleStatus } from '@prisma/client';
 import {
   COST_RECOVERY_CATEGORIES,
   NOT_OPERATING_EXPENSE,
@@ -1606,19 +1605,14 @@ export class AnalyticsService {
     };
   }
 
-  async getTopOrders(status?: string) {
+  async getTopOrders() {
     const D = (v: unknown) =>
       new Prisma.Decimal((v ?? 0) as Prisma.Decimal.Value);
-    // The Sales list's status filter, so its cards answer for the same orders
-    // (owner 2026-10-28). Only a sale is a sale: a draft, a cancelled order or
-    // samples asked for add nothing to the cards.
-    const asked = filtersOf(status, 'status', Object.values(OrderStatus));
-    const counted = REALISED_SALE_STATUSES.filter(
-      (s) => !asked || asked.includes(s as OrderStatus),
-    );
-
+    // All time, every realised sale, whatever the Sales list is filtered to
+    // (owner 2026-12-01; this took the list's status filter 2026-10-28 to
+    // 2026-12-01). A draft, a cancelled order or samples never lead a card.
     const orders = await this.prisma.saleOrder.findMany({
-      where: { status: { in: [...counted] } },
+      where: { status: { in: [...REALISED_SALE_STATUSES] } },
       select: {
         id: true,
         orderNo: true,

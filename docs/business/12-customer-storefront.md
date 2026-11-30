@@ -307,7 +307,9 @@ cards while loading. Every figure is an Analytics figure, picked with Analytics'
 - ~~**Products:** the three best sellers by units.~~ Replaced 2026-10-22 (owner: "remove the cards on top in the
   products tab"), below.
 - **Sales:** two cards from `GET /analytics/top-orders` (core partners and support), both **all time** whatever the
-  list's date filter (GUESS). *Most revenue:* the realised sale (Confirmed, Partly paid, Paid) whose total less its
+  list is filtered to — **DECIDED 2026-12-01** (owner: "in Sales Orders tab the cards like most revenue shouldnt be
+  affected by filters like they are just all time for now"): the request carries no filter and the endpoint takes none.
+  ~~The cards followed the list's status filter (2026-10-28).~~ Superseded 2026-12-01. *Most revenue:* the realised sale (Confirmed, Partly paid, Paid) whose total less its
   refunds is highest. *Largest order:* the sale with the most units, net of returned units (GUESS: units, not lines),
   how many kinds of product it holds shown (owner 2026-10-22: "products instead" of lines). Ties fall to the other measure, then the order number (GUESS). A sale with nothing left after
   returns is never picked; drafts, cancelled and samples orders never are. One sale may fill both cards (GUESS). A card
