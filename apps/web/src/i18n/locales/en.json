@@ -1155,7 +1155,8 @@
         "month": "By month"
       },
       "noSales": "no sales",
-      "sold": "<n>{amount}</n> sold"
+      "sold": "<n>{amount}</n> sold",
+      "showAllPeriods": "Show all ({count})"
     }
   },
   "notifications": {

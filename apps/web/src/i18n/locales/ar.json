@@ -1155,7 +1155,8 @@
         "month": "شهريًا"
       },
       "noSales": "لا مبيعات",
-      "sold": "مبيعات <n>{amount}</n>"
+      "sold": "مبيعات <n>{amount}</n>",
+      "showAllPeriods": "عرض الكل ({count})"
     }
   },
   "notifications": {

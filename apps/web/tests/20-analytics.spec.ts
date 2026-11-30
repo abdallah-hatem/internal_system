@@ -129,7 +129,7 @@ test.describe('Analytics figures', () => {
 });
 
 test.describe('Analytics page', () => {
-  test('TC-ANA-05: the profit and loss section never scrolls the page sideways; its tiles scroll inside their strip', async ({ page, request }) => {
+  test('TC-ANA-05: the profit and loss section never scrolls sideways; every bucket has a whole tile, the rest one click away', async ({ page, request }) => {
     const h = { Authorization: `Bearer ${await token(request)}` };
     const pnl = (await (await request.get(`${API}/analytics/profit-and-loss`, { headers: h })).json()).data;
     test.skip(pnl.buckets.length === 0, 'nothing recorded yet');
@@ -137,17 +137,31 @@ test.describe('Analytics page', () => {
     // All time: the layout is the point, and this month may hold nothing yet.
     await page.goto(`${BASE}/en/analytics?period=all`);
 
-    // The old Revenue by month strip scrolled the card, and its one bar with
-    // data sat past the right edge. Since 2026-12-01 ("Where the money went")
-    // the section fits its card and only the strip of tiles scrolls, inside
-    // itself; every bucket the API sent has its tile.
+    // The old Revenue by month strip scrolled, and its one bar with data sat
+    // past the right edge; the first "By period" strip (2026-12-01) clipped
+    // its tiles at the card's edge with nothing saying it scrolled. The tiles
+    // now wrap in a grid: nothing scrolls sideways, and past twelve the rest
+    // open with "Show all (N)".
     const section = page.getByTestId('pnl');
     const strip = page.getByTestId('pnl-buckets');
     await expect(strip).toBeVisible({ timeout: 10000 });
+    const more = page.getByTestId('pnl-buckets-more');
+    if (pnl.buckets.length > 12) {
+      await expect(strip.locator('[data-bucket]')).toHaveCount(12);
+      await more.click();
+    } else {
+      await expect(more).toHaveCount(0);
+    }
     await expect(strip.locator('[data-bucket]')).toHaveCount(pnl.buckets.length);
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await strip.locator('[data-bucket]').last().scrollIntoViewIfNeeded();
-    await expect(strip.locator('[data-bucket]').last()).toBeInViewport();
+    expect(await strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    // Every tile lies wholly inside the strip: none cut at its edge.
+    const box = (await strip.boundingBox())!;
+    for (const tile of await strip.locator('[data-bucket]').all()) {
+      const b = (await tile.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
   });
 
   test('TC-ANA-06: the waterfall’s bars have width, not just labels', async ({ page, request }) => {

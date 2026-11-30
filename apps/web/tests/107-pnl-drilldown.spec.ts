@@ -41,6 +41,9 @@ test.describe('What made a bar', () => {
     await page.getByRole('link', { name: 'Analytics' }).first().click();
     await page.getByTestId('pnl-period').getByRole('button', { name: 'All time' }).click();
     const tiles = page.getByTestId('pnl-buckets');
+    await expect(tiles).toBeVisible();
+    // Past twelve buckets the older tiles fold behind "Show all (N)".
+    if (pnl.buckets.length > 12) await page.getByTestId('pnl-buckets-more').click();
     await tiles.locator(`[data-bucket="${bar.key}"]`).click();
     const popup = page.getByTestId('pnl-breakdown');
     await expect(popup).toBeVisible();
@@ -59,6 +62,8 @@ test.describe('What made a bar', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/analytics?period=all`);
+    await expect(page.getByTestId('pnl-buckets')).toBeVisible();
+    if (pnl.buckets.length > 12) await page.getByTestId('pnl-buckets-more').click();
     await page.getByTestId('pnl-buckets').locator(`[data-bucket="${bar.key}"]`).click();
     const row = page.getByTestId('pnl-breakdown-orders').locator('li[data-order]').first();
     const orderNo = await row.getByRole('link').first().innerText();

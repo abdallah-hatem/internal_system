@@ -421,7 +421,9 @@ day, week or month buckets). `GET /analytics/profit-and-loss?from=&to=`
   - **Under it, two columns** (one below ~560px of the card's width): **Largest expenses** as bars, and **By
     period** — a tile per API bucket (day, week or month; a phone folds days into weeks as before), each with its
     name, its net profit (+ green, − red, a quiet one 0) and its sales ("no sales" at zero), oldest first in the
-    reading direction; many tiles scroll inside the strip. A tile opens that bucket's breakdown (a folded week its
+    reading direction. The tiles wrap in a grid (about 110px each) and never scroll sideways — a first strip that
+    scrolled clipped tiles at the card's edge (review 2026-12-01). Past twelve the newest twelve show and "Show all
+    (N)" opens the rest in place (GUESS: twelve, and newest first to show). A tile opens that bucket's breakdown (a folded week its
     days, as the chart's columns did).
   - **A period with nothing in it** — every figure, category and bucket zero — shows one calm line ("Nothing was
     sold, spent or recorded in this period.") instead of a zero hero and a row of empty bars.

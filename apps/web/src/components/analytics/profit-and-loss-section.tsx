@@ -632,14 +632,21 @@ function Expenses({
 
 /**
  * The period by day, week or month as the API cuts it: a tile each with its
- * net profit (green, a loss red) and its sales. Many tiles scroll sideways
- * inside the strip; time runs in the reading direction. A tile opens what made
- * it.
+ * net profit (green, a loss red) and its sales, in a grid that wraps — never a
+ * strip scrolling sideways, whose clipped tiles hid that there were more
+ * (coordinator review, 2026-12-01). Time runs in the reading direction. Past
+ * `TILES_SHOWN` the newest show, and "Show all (N)" opens the rest in place.
+ * A tile opens what made it.
  *
  * On a phone a period the API sends by day is shown by week instead (owner
  * 2026-10-19, "Option 1"): the weeks are the days added up (`pnl-weeks.ts`),
  * Saturday to Friday as the API's weeks are, and tapping one opens its days.
  */
+/** Tiles as many to a row as fit at about 110px each, wrapping. */
+const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.875rem,1fr))] gap-2';
+/** How many tiles show before the rest fold behind "Show all": three rows of four in a half-width column. */
+export const TILES_SHOWN = 12;
+
 function Buckets({
   buckets: given,
   granularity: givenGranularity,
@@ -670,6 +677,9 @@ function Buckets({
   const granularity: Granularity = byWeek ? 'week' : givenGranularity;
   const opened = byWeek && openWeek ? weeks.find((w) => w.key === openWeek) : undefined;
   const n = buckets.length;
+  const [all, setAll] = useState(false);
+  // Folded, the newest tiles show — the days a reader came for — still oldest first.
+  const hidden = all ? 0 : Math.max(0, n - TILES_SHOWN);
 
   /** On its tile: the week's first day, and the week still running is "today". */
   const tileLabel = (b: PnlBucket, i: number) =>
@@ -682,10 +692,10 @@ function Buckets({
         data-testid="pnl-buckets"
         data-granularity={granularity}
         data-folded={byWeek ? 'week' : undefined}
-        className="scrollbar-clean scrollbar-x flex gap-2 overflow-x-auto pb-1"
+        className={TILE_GRID}
       >
-        {buckets.map((b, i) => (
-          <li key={b.key} className="min-w-[6.5rem] flex-1 shrink-0">
+        {buckets.map((b, i) => i < hidden ? null : (
+          <li key={b.key} className="min-w-0">
             <button
               type="button"
               data-bucket={b.key}
@@ -721,6 +731,18 @@ function Buckets({
           </li>
         ))}
       </ul>
+      {n > TILES_SHOWN && (
+        <button
+          type="button"
+          data-testid="pnl-buckets-more"
+          aria-expanded={all}
+          onClick={() => setAll((a) => !a)}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {all ? t('pnl.showFewer') : t('pnl.showAllPeriods', { count: n })}
+          <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', all ? 'rotate-180' : '')} />
+        </button>
+      )}
 
       {opened && (
         <WeekDays
@@ -873,9 +895,9 @@ export function ProfitAndLossSkeleton() {
         </div>
         <div>
           <SkeletonText className="mb-2 w-24" />
-          <div data-testid="pnl-skeleton-tiles" className="flex gap-2">
+          <div data-testid="pnl-skeleton-tiles" className={TILE_GRID}>
             {repeat(SKELETON_TILES, (i) => (
-              <div key={i} data-skeleton-tile className="min-w-[6.5rem] flex-1 rounded-lg bg-muted/60 px-2.5 py-2">
+              <div key={i} data-skeleton-tile className="rounded-lg bg-muted/60 px-2.5 py-2">
                 <SkeletonText size="xs" className="w-10" />
                 <Skeleton className="my-0.5 h-4 w-14" />
                 <SkeletonText size="xs" className="w-16" />
