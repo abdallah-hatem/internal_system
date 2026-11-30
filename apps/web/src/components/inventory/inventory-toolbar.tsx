@@ -21,6 +21,21 @@ import { namedOption } from '@/components/entities/entity-forms';
  * sends it to the API; nothing is filtered here. "All" is the picker cleared.
  * `?stock=low` is also what the dashboard's Low stock tile opens.
  */
+const STOCK_VALUES = ['available', 'low', 'out'];
+const SAMPLES_VALUES = ['with'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The list's filters, URL name to API name. A value in the address that the
+ * list does not offer (`?stock=maybe`, a hand-typed category) shows the
+ * default and sends nothing, so the API is never asked for what it refuses.
+ */
+export const INVENTORY_FILTERS = {
+  stock: { param: 'stock', toApi: (v: string) => (STOCK_VALUES.includes(v) ? v : null) },
+  category: { param: 'categoryId', toApi: (v: string) => (UUID.test(v) ? v : null) },
+  samples: { param: 'samples', toApi: (v: string) => (SAMPLES_VALUES.includes(v) ? v : null) },
+};
+
 export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerList> }) {
   const t = useTranslations('inventory');
   const tph = useTranslations('placeholders');

@@ -103,7 +103,7 @@ function InventoryPageContent() {
   const list = useServerList<InventorySummary>({
     queryKey: 'inventory',
     path: '/inventory',
-    filters: { stock: 'stock', category: 'categoryId', samples: 'samples' },
+    filters: INVENTORY_FILTERS,
   });
   const { rows: inventory, isLoading, reloading } = list;
   const lowOnly = list.get('stock') === 'low';
@@ -490,7 +490,7 @@ function InventoryPageContent() {
 // ─── Helpers ──────────────────────────────────────────────────────────
 
 import { useDateFormat } from '../../../lib/dates';
-import { InventoryToolbar } from '@/components/inventory/inventory-toolbar';
+import { INVENTORY_FILTERS, InventoryToolbar } from '@/components/inventory/inventory-toolbar';
 import { StockSummary } from '@/components/summary/tab-summaries';
 function VerificationBadge({ status }: { status: string }) {
   const t = useTranslations('inventory');

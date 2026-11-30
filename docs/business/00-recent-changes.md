@@ -5,7 +5,7 @@ Last updated 2026-12-01 (§3: the Inventory tab filters by category, stock — a
 
 ---
 
-**Inventory filters** — 2026-12-01, owner ("in inventory tab there are no filters at all, need to filter by category, samples, available, low etc"). On `feature/inventory-filters`, PR to `dev`, not merged. Beside the search: **Category**, **Stock** (Available / Low stock / Out of stock) and **Samples** (With samples at shops), each a URL parameter the API applies in its query, so counts and pages follow. Low stock is the one rule the dashboard tile uses (§3); samples read the same open-samples draws as the Samples column. GUESS: Available means sellable units above zero, Out of stock means none sellable, and "out of stock" itself is the assistant's addition. A value the list does not offer is a 400. Details in §3.
+**Inventory filters** — 2026-12-01, owner ("in inventory tab there are no filters at all, need to filter by category, samples, available, low etc"). On `feature/inventory-filters`, PR to `dev`, not merged. Beside the search: **Category**, **Stock** (Available to sell / Low stock / None available to sell) and **Samples** (With samples at shops), each a URL parameter the API applies in its query, so counts and pages follow. Low stock is the one rule the dashboard tile uses (§3); samples read the same open-samples draws as the Samples column. Available to sell is `availableByProduct` (sellable less live holds); that and the "none available" option are GUESSES, the latter the assistant's addition. Products' In/Out of stock means the shelf; this one means what a sale can draw, on purpose. A value the list does not offer is a 400. Details in §3.
 
 ---
 

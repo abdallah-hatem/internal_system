@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
 import { useServerList } from '@/lib/server-list';
-import { InventoryToolbar } from './inventory-toolbar';
+import { INVENTORY_FILTERS, InventoryToolbar } from './inventory-toolbar';
 
 /**
  * The Inventory tab's filters (owner 2026-12-01): Category, Stock and Samples.
@@ -74,7 +74,7 @@ function Host() {
   const list = useServerList({
     queryKey: 'inventory',
     path: '/inventory',
-    filters: { stock: 'stock', category: 'categoryId', samples: 'samples' },
+    filters: INVENTORY_FILTERS,
   });
   return <InventoryToolbar list={list} />;
 }
@@ -138,9 +138,9 @@ describe('the Inventory filters', () => {
   });
 
   it.each([
-    ['Available', 'available'],
+    ['Available to sell', 'available'],
     ['Low stock', 'low'],
-    ['Out of stock', 'out'],
+    ['None available to sell', 'out'],
   ])('Stock: %s writes ?stock=%s and the request carries it', async (label, value) => {
     renderIn();
     await waitFor(() => expect(inventoryGets().length).toBeGreaterThan(0));
@@ -172,7 +172,7 @@ describe('the Inventory filters', () => {
     renderIn();
     await waitFor(() => expect(inventoryGets().length).toBeGreaterThan(0));
     expect(lastInventoryParams()).toMatchObject({ categoryId: CAT_BRAKES, stock: 'out', samples: 'with' });
-    expect(trigger('inventory-stock-filter').textContent).toContain('Out of stock');
+    expect(trigger('inventory-stock-filter').textContent).toContain('None available to sell');
     expect(trigger('inventory-samples-filter').textContent).toContain('With samples at shops');
     await waitFor(() => expect(trigger('inventory-category-filter').textContent).toContain('Brakes'));
   });
@@ -183,6 +183,22 @@ describe('the Inventory filters', () => {
     await waitFor(() => expect(trigger('inventory-stock-filter').textContent).toContain('Low stock'));
     expect(lastInventoryParams().stock).toBe('low');
   });
+
+  it.each([['stock=maybe'], ['samples=x'], ['category=not-an-id'], ['stock=LOW']])(
+    'a value nobody offers (?%s) shows the default and sends nothing',
+    async (qs) => {
+      nav.set(qs);
+      renderIn();
+      await waitFor(() => expect(inventoryGets().length).toBeGreaterThan(0));
+      const sent = lastInventoryParams();
+      expect(sent).not.toHaveProperty('stock');
+      expect(sent).not.toHaveProperty('samples');
+      expect(sent).not.toHaveProperty('categoryId');
+      expect(trigger('inventory-stock-filter').textContent).toContain('All stock');
+      expect(trigger('inventory-samples-filter').textContent).toContain('All samples');
+      expect(trigger('inventory-category-filter').textContent).toContain('All categories');
+    },
+  );
 
   it('clearing a filter takes it off the address and the request', async () => {
     nav.set('stock=low');

@@ -478,9 +478,9 @@
     "allStock": "Total",
     "atShopsHint": "Units out at shops as samples — off the shelf, not sold",
     "filterStockAll": "All stock",
-    "filterAvailable": "Available",
+    "filterAvailable": "Available to sell",
     "filterLow": "Low stock",
-    "filterOut": "Out of stock",
+    "filterOut": "None available to sell",
     "filterSamplesAll": "All samples",
     "filterSamplesWith": "With samples at shops"
   },

@@ -5,7 +5,7 @@ import { InventoryService } from './inventory.service';
  * The Inventory list's filters (owner 2026-12-01: "in inventory tab there are
  * no filters at all, need to filter by category, samples, available, low
  * etc"): Category, Stock (available / low / out) and Samples (with). They are
- * applied in the query, so paging and the count follow them, and a value the
+ * applied before paging, so the count follows them, and a value the
  * list does not offer is a 400, never a 500.
  *
  * The fake database applies the one part of `where` the filters write — the
@@ -24,11 +24,14 @@ type P = {
   remaining: number;
   saleable: number;
   atShops?: number;
+  /** Units a live reservation holds on its batch. */
+  held?: number;
 };
 
 // Brake pads: plenty, in A. Chain: 2 left, minimum 5 -> low, in A.
-// Oil: none left, minimum 3 -> low and out, in B. Mirror: 4 on the shelf but
-// all held (saleable 0), no minimum -> out, not low. Lever: 10 on the shelf,
+// Oil: none left, minimum 3 -> low and out, in B. Mirror: a verified batch of
+// 4 on the shelf, all 4 held by a live reservation, no minimum -> nothing to
+// sell, not low (the state a shop's pending request produces). Lever: 10 on the shelf,
 // 2 more out at a shop as samples, in B. Old: inactive with 1 left under its
 // minimum -> not low (the one rule), in A.
 const PRODUCTS: P[] = [
@@ -55,7 +58,8 @@ const PRODUCTS: P[] = [
     cat: CAT_B,
     min: null,
     remaining: 4,
-    saleable: 0,
+    saleable: 4,
+    held: 4,
   },
   {
     id: 'p-lever',
@@ -82,6 +86,15 @@ let lastWhere: any;
 function service() {
   const prisma = {
     inventoryBatch: {
+      groupBy: ({ where }: any) =>
+        Promise.resolve(
+          PRODUCTS.filter((p) => where.productId.in.includes(p.id)).map(
+            (p) => ({
+              productId: p.id,
+              _sum: { saleableQty: String(p.saleable) },
+            }),
+          ),
+        ),
       findMany: ({ where }: any) => {
         lastWhere = where;
         const wanted = (where.product?.AND ?? []).find(
@@ -95,6 +108,7 @@ function service() {
             remainingQty: String(p.remaining),
             reservedQty: String(0),
             saleableQty: String(p.saleable),
+            verificationStatus: 'VERIFIED',
             landedUnitCostEgp: String(10),
             arrivedOn: null,
             createdAt: new Date(2026, 9, 1 + i),
@@ -108,6 +122,17 @@ function service() {
           })),
         );
       },
+    },
+    // What `availableByProduct` reads: verified batches' saleable units, and
+    // the live reservations on them.
+    inventoryReservation: {
+      findMany: () =>
+        Promise.resolve(
+          PRODUCTS.filter((p) => p.held).map((p) => ({
+            qty: String(p.held!),
+            batch: { productId: p.id },
+          })),
+        ),
     },
     saleItemAllocation: {
       findMany: () =>
@@ -168,7 +193,7 @@ describe('Inventory filters', () => {
     expect(lastWhere.product.AND).toContainEqual({ categoryId: CAT_A });
   });
 
-  it('Available is products with units a sale can draw', async () => {
+  it('Available to sell is products with units a sale can draw (sellable less live holds)', async () => {
     expect(await names({ stock: 'available' })).toEqual([
       'Brake pads',
       'Chain',
@@ -177,7 +202,7 @@ describe('Inventory filters', () => {
     ]);
   });
 
-  it('Out of stock is products with none to sell, even when held units are still on the shelf', async () => {
+  it('None available to sell lists a product whose 4 shelf units are all held by a live reservation', async () => {
     expect(await names({ stock: 'out' })).toEqual(['Oil', 'Mirror']);
   });
 

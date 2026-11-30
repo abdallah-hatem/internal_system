@@ -24,6 +24,7 @@ import {
   sortOf,
 } from '../../common/list-query';
 import { stockValueEgp } from '../../common/stock-value';
+import { availableByProduct } from '../../common/available-stock';
 import { unitsAtShopsByProduct } from '../../common/samples-out';
 import { heldUnitPrice } from '../../common/held-price';
 import { STOCK_DAMAGE_REFERENCE } from '../../common/stock-damage';
@@ -142,8 +143,10 @@ const STOCK_FILTERS = ['available', 'low', 'out'] as const;
 /**
  * Whether one product's row passes the Stock and Samples filters.
  *   low       — `isLowStock`, the dashboard tile's rule (§3), on the shelf total
- *   available — units a sale can draw (`availableStock` > 0)
- *   out       — none a sale can draw (`availableStock` is 0)
+ *   available — units a sale can draw: `availableByProduct` (verified batches'
+ *               sellable units less live holds, common/available-stock.ts)
+ *   out       — none a sale can draw
+ * `canSell` is that figure for this product, given when the filter needs it.
  *   samples=with — units out at shops as samples (`atShopsStock` > 0, §4)
  * Exported so the tests read the same predicate the list uses.
  */
@@ -151,12 +154,13 @@ export function matchesStockFilters(
   r: StockRow,
   stock: (typeof STOCK_FILTERS)[number] | undefined,
   samples: 'with' | undefined,
+  canSell: number = 0,
 ): boolean {
   if (stock === 'low' && !isLowStock(r.batches[0]?.product, r.totalStock)) {
     return false;
   }
-  if (stock === 'available' && !(r.availableStock > 0)) return false;
-  if (stock === 'out' && r.availableStock > 0) return false;
+  if (stock === 'available' && !(canSell > 0)) return false;
+  if (stock === 'out' && canSell > 0) return false;
   if (samples === 'with' && !(r.atShopsStock > 0)) return false;
   return true;
 }
@@ -599,8 +603,15 @@ export class InventoryService {
    * 2026-10-25), which also sends:
    *
    *   search  the product's name in either language or its SKU
-   *   stock   `low` — below its minimum, the dashboard tile's rule (§3)
+   *   categoryId  one category's products (in the query)
+   *   stock       `low` (the dashboard tile's rule, §3), `available` or `out`
+   *               (units a sale can draw — `availableByProduct`)
+   *   samples     `with` — units out at shops as samples
    *   page / pageSize
+   *
+   * Stock and samples are decided per product after its batches are loaded,
+   * not in the query: low, available and at-shops are all sums over a
+   * product's batches, which `where` cannot express.
    */
   async getStock(
     params: ListQuery & {
@@ -734,19 +745,32 @@ export class InventoryService {
 
     // Every filter is a plain predicate on the row as the list shows it, so a
     // row is kept exactly when its own figures say it matches.
-    const rows = Object.values(productTotals).filter((row) =>
-      matchesStockFilters(row as StockRow, stockFilter, samplesFilter),
+    const grouped = Object.values(productTotals) as StockRow[];
+    const canSell =
+      stockFilter === 'available' || stockFilter === 'out'
+        ? await availableByProduct(
+            this.prisma,
+            grouped.map((r) => r.productId),
+          )
+        : new Map<string, Prisma.Decimal>();
+    const rows = grouped.filter((row) =>
+      matchesStockFilters(
+        row,
+        stockFilter,
+        samplesFilter,
+        Number(canSell.get(row.productId) ?? 0),
+      ),
     );
     if (!pageOf(params)) return { data: rows };
     // Grouped by product here, so paged here: the page's products in the
     // order they first came in, and the count of every product that matched.
     const { pageIds, meta } = pageOfIds(
-      rows.map((row) => (row as StockRow).productId),
+      rows.map((row) => row.productId),
       params,
     );
     const onPage = new Set(pageIds);
     return {
-      data: rows.filter((row) => onPage.has((row as StockRow).productId)),
+      data: rows.filter((row) => onPage.has(row.productId)),
       meta,
     };
   }

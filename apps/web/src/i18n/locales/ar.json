@@ -478,9 +478,9 @@
     "allStock": "الإجمالي",
     "atShopsHint": "وحدات عند المحلات كعينات — ليست على الرف ولم تُبع",
     "filterStockAll": "كل المخزون",
-    "filterAvailable": "متاح",
+    "filterAvailable": "متاح للبيع",
     "filterLow": "مخزون منخفض",
-    "filterOut": "نفد من المخزون",
+    "filterOut": "لا يوجد متاح للبيع",
     "filterSamplesAll": "كل العينات",
     "filterSamplesWith": "عليها عينات عند المحلات"
   },
