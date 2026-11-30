@@ -30,13 +30,15 @@ import { namedOption } from '@/components/entities/entity-forms';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { useNumberFormat } from '@/lib/numbers';
-import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
+import { ListToolbar } from '@/components/ui/list-toolbar';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceTag } from '@/components/products/default-price-hint';
 
 /** The status filter: Active by default (§3, 2026-10-14). */
 const STATUS_FILTERS = ['ACTIVE', 'INACTIVE', 'ALL'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
+/** The stock filter: all by default; `in`/`out` are the API's own values (owner 2026-12-01). */
+const STOCK_FILTERS = ['all', 'in', 'out'] as const;
 // ─── Types ────────────────────────────────────────────────────────────
 interface ProductRaw {
   id: string;
@@ -180,14 +182,16 @@ export default function ProductsPage() {
     filters: {
       category: 'categoryId',
       status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v) },
+      stock: { param: 'stock', toApi: (v) => (v === 'all' ? '' : v) },
     },
-    defaults: { status: 'ACTIVE' },
+    defaults: { status: 'ACTIVE', stock: 'all' },
     // Oldest first, so the first product added leads (owner 2026-11-06).
     fixed: { sort: 'oldest' },
   });
   const { rows: products, isLoading, reloading } = list;
   const categoryFilter = list.get('category');
   const statusFilter = list.get('status') as StatusFilter;
+  const stockFilter = list.get('stock');
   // The cards ask for the table's own search, category and status — the
   // parameters it sends, less its page and its order.
   const cardFilters = Object.fromEntries(
@@ -265,7 +269,7 @@ export default function ProductsPage() {
       />
     ) : (
       <NoMatch
-        filtered={!!categoryFilter || statusFilter !== 'ACTIVE'}
+        filtered={!!categoryFilter || statusFilter !== 'ACTIVE' || stockFilter !== 'all'}
         onClear={list.clear}
       />
     );
@@ -416,14 +420,25 @@ export default function ProductsPage() {
           // Filtered by the category's id on the server; shown in the reader's language.
           options={categoryList.map((cat) => namedOption(cat, String(locale)))}
         />
-        <FilterPills
-          label={t('statusFilter')}
-          testId="status-filter"
+        {/* Status and stock: dropdowns built as the category's is (owner 2026-12-01). */}
+        <Select
+          id="status-filter"
+          className="w-full sm:w-56"
           value={statusFilter}
           onChange={(v) => list.set('status', v)}
           options={STATUS_FILTERS.map((key) => ({
             value: key,
             label: key === 'ACTIVE' ? t('active') : key === 'INACTIVE' ? t('inactive') : t('filterAll'),
+          }))}
+        />
+        <Select
+          id="stock-filter"
+          className="w-full sm:w-56"
+          value={STOCK_FILTERS.includes(stockFilter as (typeof STOCK_FILTERS)[number]) ? stockFilter : 'all'}
+          onChange={(v) => list.set('stock', v)}
+          options={STOCK_FILTERS.map((key) => ({
+            value: key,
+            label: key === 'in' ? t('stockIn') : key === 'out' ? t('stockOut') : t('stockAll'),
           }))}
         />
       </ListToolbar>

@@ -85,6 +85,36 @@ describe('the Products list’s where (one for the table and the cards)', () => 
     });
   });
 
+  it('stock=in is units on the shelf above 0, stock=out is none, absent is all', () => {
+    expect(productListWhere({ stock: 'in' })).toEqual({
+      inventoryBatches: { some: { remainingQty: { gt: 0 } } },
+    });
+    expect(productListWhere({ stock: 'out' })).toEqual({
+      inventoryBatches: { none: { remainingQty: { gt: 0 } } },
+    });
+    expect(productListWhere({})).toEqual({});
+    expect(productListWhere({ stock: '' })).toEqual({});
+  });
+
+  it('stock composes with status and category rather than replacing them', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(
+      productListWhere({ stock: 'in', status: 'ACTIVE', categoryId: id }),
+    ).toEqual({
+      categoryId: id,
+      status: 'ACTIVE',
+      inventoryBatches: { some: { remainingQty: { gt: 0 } } },
+    });
+  });
+
+  it('refuses a stock value the list does not offer, never a 500', () => {
+    for (const bad of ['IN', 'yes', 'low', '0', ['in', 'out']]) {
+      expect(code(() => productListWhere({ stock: bad }))).toBe(
+        'LIST_FILTER_INVALID',
+      );
+    }
+  });
+
   it('refuses what the list does not offer, with the list’s codes', () => {
     expect(code(() => productListWhere({ status: 'active' }))).toBe(
       'LIST_FILTER_INVALID',
