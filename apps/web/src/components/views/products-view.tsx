@@ -418,7 +418,7 @@ export default function ProductsPage() {
       <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
         <Select
           id="category-filter"
-          className="w-full sm:w-56"
+          className="w-full sm:w-44"
           value={categoryFilter}
           onChange={(id) => list.set('category', id || null)}
           clearable
@@ -430,7 +430,7 @@ export default function ProductsPage() {
         {/* Status and stock: dropdowns built as the category's is (owner 2026-12-01). */}
         <Select
           id="status-filter"
-          className="w-full sm:w-56"
+          className="w-full sm:w-44"
           value={statusFilter}
           onChange={(v) => list.set('status', v)}
           options={STATUS_FILTERS.map((key) => ({
@@ -440,7 +440,7 @@ export default function ProductsPage() {
         />
         <Select
           id="stock-filter"
-          className="w-full sm:w-56"
+          className="w-full sm:w-44"
           value={stockFilter}
           onChange={(v) => list.set('stock', v)}
           options={STOCK_FILTERS.map((key) => ({
