@@ -29,6 +29,30 @@ async function token(request: APIRequestContext) {
   return (await auth.json()).data.accessToken;
 }
 
+/** The Saturday that starts a day's week (the API's and `pnl-weeks.ts`'s week, Saturday to Friday). */
+function saturdayOf(day: string): string {
+  const t = Date.parse(`${day}T00:00:00Z`);
+  const back = (new Date(t).getUTCDay() - 6 + 7) % 7;
+  return new Date(t - back * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Open one API bucket's breakdown as a person does. Days are tiles of their
+ * week on every screen (2026-12-01): the week's tile, then the day in it.
+ * Weeks and months past twelve fold behind "Show all (N)".
+ */
+async function openBucket(page: Page, pnl: { granularity: string; buckets: { from: string }[] }, key: string) {
+  const tiles = page.getByTestId('pnl-buckets');
+  await expect(tiles).toBeVisible();
+  if (pnl.granularity === 'day') {
+    await tiles.locator(`[data-bucket="${saturdayOf(key)}"]`).click();
+    await page.getByTestId('pnl-week').locator(`li[data-day="${key}"] button`).click();
+    return;
+  }
+  if (pnl.buckets.length > 12) await page.getByTestId('pnl-buckets-more').click();
+  await tiles.locator(`[data-bucket="${key}"]`).click();
+}
+
 test.describe('What made a bar', () => {
   test('TC-PNLBD-01: clicking a bar with sales opens its breakdown, whose net profit is the bar’s', async ({ page, request }) => {
     const h = { Authorization: `Bearer ${await token(request)}` };
@@ -40,11 +64,7 @@ test.describe('What made a bar', () => {
     // Reached the way a person does: the menu, then All time.
     await page.getByRole('link', { name: 'Analytics' }).first().click();
     await page.getByTestId('pnl-period').getByRole('button', { name: 'All time' }).click();
-    const tiles = page.getByTestId('pnl-buckets');
-    await expect(tiles).toBeVisible();
-    // Past twelve buckets the older tiles fold behind "Show all (N)".
-    if (pnl.buckets.length > 12) await page.getByTestId('pnl-buckets-more').click();
-    await tiles.locator(`[data-bucket="${bar.key}"]`).click();
+    await openBucket(page, pnl, bar.key);
     const popup = page.getByTestId('pnl-breakdown');
     await expect(popup).toBeVisible();
     await expect(popup.getByTestId('pnl-breakdown-totals')).toBeVisible();
@@ -62,9 +82,7 @@ test.describe('What made a bar', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/analytics?period=all`);
-    await expect(page.getByTestId('pnl-buckets')).toBeVisible();
-    if (pnl.buckets.length > 12) await page.getByTestId('pnl-buckets-more').click();
-    await page.getByTestId('pnl-buckets').locator(`[data-bucket="${bar.key}"]`).click();
+    await openBucket(page, pnl, bar.key);
     const row = page.getByTestId('pnl-breakdown-orders').locator('li[data-order]').first();
     const orderNo = await row.getByRole('link').first().innerText();
     await row.getByRole('link').first().click();

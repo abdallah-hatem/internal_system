@@ -13,7 +13,6 @@ import { intlFor, useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
 import { Money } from '@/components/ui/money';
 import { Dialog } from '@/components/ui/dialog';
-import { useIsPhone } from '@/lib/use-phone';
 import { weeksOfDays, type PnlWeek } from './pnl-weeks';
 import { PnlBreakdown } from './pnl-breakdown';
 import { useExchangeWords } from '@/components/lenders/exchange-result';
@@ -634,13 +633,16 @@ function Expenses({
  * The period by day, week or month as the API cuts it: a tile each with its
  * net profit (green, a loss red) and its sales, in a grid that wraps — never a
  * strip scrolling sideways, whose clipped tiles hid that there were more
- * (coordinator review, 2026-12-01). Time runs in the reading direction. Past
- * `TILES_SHOWN` the newest show, and "Show all (N)" opens the rest in place.
- * A tile opens what made it.
+ * (review, 2026-12-01). Time runs in the reading direction. A tile opens what
+ * made it.
  *
- * On a phone a period the API sends by day is shown by week instead (owner
- * 2026-10-19, "Option 1"): the weeks are the days added up (`pnl-weeks.ts`),
- * Saturday to Friday as the API's weeks are, and tapping one opens its days.
+ * A period the API sends by day is shown by week on every screen (review
+ * 2026-12-01: a month's thirty day tiles, capped at the newest twelve, hid the
+ * days that mattered behind a row of quiet ones; on a phone since 2026-10-19,
+ * "Option 1"). The weeks are the days added up (`pnl-weeks.ts`), Saturday to
+ * Friday as the API's weeks are, and tapping one opens its days, each of which
+ * opens its own breakdown. Weeks or months past `TILES_SHOWN` (All time by
+ * week) show the newest, and "Show all (N)" opens the rest in place.
  */
 /** Tiles as many to a row as fit at about 110px each, wrapping. */
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.875rem,1fr))] gap-2';
@@ -663,22 +665,15 @@ function Buckets({
   const [openWeek, setOpenWeek] = useState<string | null>(null);
   const today = businessToday();
 
-  // Days folded into weeks on a phone; a rotation re-renders, never refetches.
-  const byWeek = useIsPhone() && givenGranularity === 'day';
-  // Turned to the wide layout, an open week closes for good: back on a phone
-  // it must not spring open again by itself.
-  const [wasByWeek, setWasByWeek] = useState(byWeek);
-  if (wasByWeek !== byWeek) {
-    setWasByWeek(byWeek);
-    if (!byWeek) setOpenWeek(null);
-  }
+  // Days folded into weeks, at every width: a month is about five tiles.
+  const byWeek = givenGranularity === 'day';
   const weeks: PnlWeek<PnlBucket>[] = byWeek ? weeksOfDays(given) : [];
   const buckets: PnlBucket[] = byWeek ? weeks : given;
   const granularity: Granularity = byWeek ? 'week' : givenGranularity;
   const opened = byWeek && openWeek ? weeks.find((w) => w.key === openWeek) : undefined;
   const n = buckets.length;
   const [all, setAll] = useState(false);
-  // Folded, the newest tiles show — the days a reader came for — still oldest first.
+  // Past the cap (weeks or months only), the newest tiles show, still oldest first.
   const hidden = all ? 0 : Math.max(0, n - TILES_SHOWN);
 
   /** On its tile: the week's first day, and the week still running is "today". */

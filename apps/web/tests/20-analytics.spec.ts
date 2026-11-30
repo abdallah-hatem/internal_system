@@ -128,6 +128,13 @@ test.describe('Analytics figures', () => {
   });
 });
 
+/** The Saturday that starts a day's week (the API's and `pnl-weeks.ts`'s week, Saturday to Friday). */
+function saturdayOf(day: string): string {
+  const t = Date.parse(`${day}T00:00:00Z`);
+  const back = (new Date(t).getUTCDay() - 6 + 7) % 7;
+  return new Date(t - back * 86_400_000).toISOString().slice(0, 10);
+}
+
 test.describe('Analytics page', () => {
   test('TC-ANA-05: the profit and loss section never scrolls sideways; every bucket has a whole tile, the rest one click away', async ({ page, request }) => {
     const h = { Authorization: `Bearer ${await token(request)}` };
@@ -141,18 +148,20 @@ test.describe('Analytics page', () => {
     // past the right edge; the first "By period" strip (2026-12-01) clipped
     // its tiles at the card's edge with nothing saying it scrolled. The tiles
     // now wrap in a grid: nothing scrolls sideways, and past twelve the rest
-    // open with "Show all (N)".
+    // open with "Show all (N)". Days come as Saturday–Friday weeks on every
+    // screen, so a by-day period is a tile per week and never folds.
+    const tilesExpected = pnl.granularity === 'day' ? new Set(pnl.buckets.map((b: { from: string }) => saturdayOf(b.from))).size : pnl.buckets.length;
     const section = page.getByTestId('pnl');
     const strip = page.getByTestId('pnl-buckets');
     await expect(strip).toBeVisible({ timeout: 10000 });
     const more = page.getByTestId('pnl-buckets-more');
-    if (pnl.buckets.length > 12) {
+    if (tilesExpected > 12) {
       await expect(strip.locator('[data-bucket]')).toHaveCount(12);
       await more.click();
     } else {
       await expect(more).toHaveCount(0);
     }
-    await expect(strip.locator('[data-bucket]')).toHaveCount(pnl.buckets.length);
+    await expect(strip.locator('[data-bucket]')).toHaveCount(tilesExpected);
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     // Every tile lies wholly inside the strip: none cut at its edge.

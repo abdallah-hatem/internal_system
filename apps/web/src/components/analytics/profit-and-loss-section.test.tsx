@@ -434,10 +434,11 @@ describe('the waterfall', () => {
     expect(within(popup).getByRole('heading', { level: 2 }).textContent).toBe('Oct 1, 2026 – today');
     expect(breakdownCalls()).toEqual([{ from: '2026-10-01', to: '2026-10-18' }]);
 
-    // The second visit: a tile now, and the dialog is that day's, not the period's.
+    // The second visit: a week's tile now, then a day of it — the dialog is that day's, not the period's.
     closeBreakdown();
     expect(screen.queryByTestId('pnl-breakdown')).toBeNull();
-    fireEvent.click(screen.getByTestId('pnl-buckets').querySelector('[data-bucket="2026-10-08"]')!);
+    fireEvent.click(screen.getByTestId('pnl-buckets').querySelector('[data-bucket="2026-10-03"]')!);
+    fireEvent.click(within(screen.getByTestId('pnl-week')).getByRole('button', { name: 'See what made Thu, Oct 8, 2026' }));
     const day = screen.getByTestId('pnl-breakdown');
     expect([day.getAttribute('data-from'), day.getAttribute('data-to')]).toEqual(['2026-10-08', '2026-10-08']);
     expect(within(day).getByRole('heading', { level: 2 }).textContent).toBe('Thu, Oct 8, 2026');
@@ -547,7 +548,6 @@ describe('by period', () => {
   const tiles = () => [...screen.getByTestId('pnl-buckets').querySelectorAll<HTMLElement>('[data-bucket]')];
 
   it.each([
-    ['day', 12, 'By day'],
     ['week', 9, 'By week'],
     ['month', 10, 'By month'],
   ] as const)('one tile per %s bucket, as the API cuts them, under its heading — twelve or fewer, all shown, no fold', async (granularity, n, says) => {
@@ -555,31 +555,42 @@ describe('by period', () => {
     renderIn();
     const strip = await screen.findByTestId('pnl-buckets');
     expect(strip.getAttribute('data-granularity')).toBe(granularity);
+    expect(strip.getAttribute('data-folded')).toBeNull();
     expect(tiles()).toHaveLength(n);
     expect(screen.getByText(says)).toBeTruthy();
     expect(screen.queryByTestId('pnl-buckets-more')).toBeNull();
   });
 
-  it('more than twelve: the newest twelve, oldest first; "Show all (18)" opens the rest in place and folds them again', async () => {
+  // Review 2026-12-01: Last month by day showed its newest twelve days, nearly
+  // all "no sales", and hid Nov 5 (+12,037) and Nov 1 (−1,624) behind "Show
+  // all (30)". Days are folded into weeks on every screen now.
+  it('a month by day is five week tiles on a wide screen — no fold, no hidden day — and its busy days are in their week', async () => {
+    const days = Array.from({ length: 30 }, (_, i) => {
+      const d = `2026-11-${String(i + 1).padStart(2, '0')}`;
+      return bucket(d, d, d, i === 4 ? 40_000 : 0, i === 4 ? 12_037 : i === 0 ? -1_624 : 0);
+    });
+    reply = () => Promise.resolve({ ...PNL, from: '2026-11-01', to: '2026-11-30', granularity: 'day', buckets: days });
     renderIn();
-    await screen.findByTestId('pnl-buckets');
-    expect(tiles().map((t) => t.getAttribute('data-bucket'))).toEqual(
-      Array.from({ length: 12 }, (_, i) => `2026-10-${String(i + 7).padStart(2, '0')}`),
-    );
-    const more = screen.getByTestId('pnl-buckets-more');
-    expect(more.getAttribute('type')).toBe('button');
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-    expect(more.textContent).toBe('Show all (18)');
-    fireEvent.click(more);
-    expect(tiles()).toHaveLength(18);
-    expect(tiles()[0].getAttribute('data-bucket')).toBe('2026-10-01');
-    expect(more.textContent).toBe(en.analytics.pnl.showFewer);
-    expect(more.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(more);
-    expect(tiles()).toHaveLength(12);
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(strip.getAttribute('data-folded')).toBe('week');
+    expect(strip.getAttribute('data-granularity')).toBe('week');
+    expect(screen.getByText('By week')).toBeTruthy();
+    expect(tiles().map((t) => t.getAttribute('data-bucket'))).toEqual(['2026-10-31', '2026-11-07', '2026-11-14', '2026-11-21', '2026-11-28']);
+    expect(screen.queryByTestId('pnl-buckets-more')).toBeNull();
+    // Nov 1–6, cut at the month's start: the loss and the big day together.
+    const first = tiles()[0];
+    expect(first.firstElementChild!.textContent).toBe('Nov 1');
+    expect(first.querySelector('[data-testid="pnl-bucket-net"]')!.textContent).toBe('+10,413');
+    expect(first.querySelector('[data-testid="pnl-bucket-sales"]')!.textContent).toBe('40,000 sold');
+    // Its days are one tap away, each with its own figure.
+    fireEvent.click(first);
+    const week = screen.getByTestId('pnl-week');
+    const net = (d: string) => week.querySelector(`li[data-day="${d}"] [data-testid="pnl-day-net"]`)!.textContent;
+    expect(net('2026-11-01')).toBe('-1,624.00');
+    expect(net('2026-11-05')).toBe('12,037.00');
   });
 
-  it('31 days by day: twelve shown, all 31 one click away; in Arabic the toggle is Arabic', async () => {
+  it('31 days by day in Arabic: five weeks, the Arabic heading, no fold', async () => {
     const days = Array.from({ length: 31 }, (_, i) => {
       const d = new Date(Date.UTC(2026, 7, 1) + i * 86_400_000).toISOString().slice(0, 10);
       return bucket(d, d, d, 100, 10);
@@ -587,35 +598,70 @@ describe('by period', () => {
     reply = () => Promise.resolve({ ...PNL, from: '2026-08-01', to: '2026-08-31', buckets: days });
     renderIn('ar');
     await screen.findByTestId('pnl-buckets');
-    expect(tiles()).toHaveLength(12);
-    expect(screen.getByTestId('pnl-buckets-more').textContent).toBe('عرض الكل (31)');
-    showAll();
-    expect(tiles()).toHaveLength(31);
+    expect(tiles()).toHaveLength(5);
+    expect(screen.getByText(ar.analytics.pnl.byTitle.week)).toBeTruthy();
+    expect(screen.queryByTestId('pnl-buckets-more')).toBeNull();
   });
 
-  it('each tile: its name, its net profit (a loss red with a minus, a quiet day muted) and its sales, "no sales" at zero', async () => {
+  it('more than twelve weeks or months (All time by week): the newest twelve, oldest first; "Show all (20)" opens the rest in place and folds them again', async () => {
+    reply = () => Promise.resolve({ ...PNL, granularity: 'week', buckets: bucketsOf('week', 20) });
     renderIn();
     await screen.findByTestId('pnl-buckets');
+    const all = bucketsOf('week', 20).map((b) => b.key);
+    expect(tiles().map((t) => t.getAttribute('data-bucket'))).toEqual(all.slice(8));
+    const more = screen.getByTestId('pnl-buckets-more');
+    expect(more.getAttribute('type')).toBe('button');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.textContent).toBe('Show all (20)');
+    fireEvent.click(more);
+    expect(tiles().map((t) => t.getAttribute('data-bucket'))).toEqual(all);
+    expect(more.textContent).toBe(en.analytics.pnl.showFewer);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(more);
+    expect(tiles()).toHaveLength(12);
+  });
+
+  it('in Arabic the fold says so in Arabic', async () => {
+    reply = () => Promise.resolve({ ...PNL, granularity: 'month', buckets: bucketsOf('month', 14) });
+    renderIn('ar');
+    await screen.findByTestId('pnl-buckets');
+    expect(screen.getByTestId('pnl-buckets-more').textContent).toBe('عرض الكل (14)');
     showAll();
+    expect(tiles()).toHaveLength(14);
+  });
+
+  it('each tile: its name, its net profit (a loss red with a minus, a quiet one muted) and its sales, "no sales" at zero', async () => {
+    reply = () =>
+      Promise.resolve({
+        ...PNL,
+        granularity: 'week',
+        buckets: [
+          bucket('2026-08-01', '2026-08-01', '2026-08-07', 1_000, 150.1),
+          bucket('2026-08-08', '2026-08-08', '2026-08-14', 2_101.65, -2_500.5),
+          bucket('2026-08-15', '2026-08-15', '2026-08-21', 0, 0),
+          bucket('2026-08-22', '2026-08-22', '2026-08-28', 2_101.65, -0.05),
+        ],
+      });
+    renderIn();
+    await screen.findByTestId('pnl-buckets');
     const tile = (key: string) => screen.getByTestId('pnl-buckets').querySelector<HTMLElement>(`[data-bucket="${key}"]`)!;
     const net = (key: string) => tile(key).querySelector('[data-testid="pnl-bucket-net"]')!;
     const sales = (key: string) => tile(key).querySelector('[data-testid="pnl-bucket-sales"]')!;
-    expect(tile('2026-10-01').textContent).toContain('Oct 1');
-    expect(net('2026-10-01').textContent).toBe('+150');
-    expect(net('2026-10-01').className).toContain('text-success');
-    expect(sales('2026-10-01').textContent).toBe('1,000 sold');
-    expect(net('2026-10-04').textContent).toBe('−2,501');
-    expect(net('2026-10-04').className).toContain('text-destructive');
-    expect(tile('2026-10-04').getAttribute('data-loss')).toBe('true');
-    expect(net('2026-10-07').textContent).toBe('0');
-    expect(net('2026-10-07').className).toContain('text-muted-foreground');
-    expect(sales('2026-10-07').textContent).toBe('no sales');
+    expect(tile('2026-08-01').firstElementChild!.textContent).toBe('Aug 1');
+    expect(net('2026-08-01').textContent).toBe('+150');
+    expect(net('2026-08-01').className).toContain('text-success');
+    expect(sales('2026-08-01').textContent).toBe('1,000 sold');
+    expect(net('2026-08-08').textContent).toBe('−2,501');
+    expect(net('2026-08-08').className).toContain('text-destructive');
+    expect(tile('2026-08-08').getAttribute('data-loss')).toBe('true');
+    expect(net('2026-08-15').textContent).toBe('0');
+    expect(net('2026-08-15').className).toContain('text-muted-foreground');
+    expect(sales('2026-08-15').textContent).toBe('no sales');
     // −0.05 rounds to nothing in whole pounds: no sign on a zero, but still a loss to a screen reader.
-    expect(net('2026-10-12').textContent).toBe('0');
-    expect(tile('2026-10-12').getAttribute('aria-label')).toBe('Mon, Oct 12, 2026: Sales 2,101.65 EGP, Net profit -0.05 EGP');
+    expect(net('2026-08-22').textContent).toBe('0');
+    expect(tile('2026-08-22').getAttribute('aria-label')).toBe('Aug 22 – Aug 28, 2026: Sales 2,101.65 EGP, Net profit -0.05 EGP');
     // Oldest first: time runs in the reading direction.
-    expect(tiles()[0].getAttribute('data-bucket')).toBe('2026-10-01');
-    expect(tiles()[17].getAttribute('data-bucket')).toBe('2026-10-18');
+    expect(tiles().map((t) => t.getAttribute('data-bucket'))).toEqual(['2026-08-01', '2026-08-08', '2026-08-15', '2026-08-22']);
   });
 
   it('the tiles wrap in a grid — nothing scrolls sideways, so no tile is ever cut at the card’s edge', async () => {
@@ -761,7 +807,7 @@ function resize(width: number) {
   act(() => screenWidth.listeners.forEach((fn) => fn()));
 }
 
-describe('the tiles on a phone: a by-day period is shown by week (owner 2026-10-19, Option 1)', () => {
+describe('a by-day period is shown by week — on a phone since 2026-10-19 (Option 1), on every width since 2026-12-01', () => {
   const realMatchMedia = window.matchMedia;
   beforeEach(() => {
     screenWidth.listeners.clear();
@@ -861,35 +907,22 @@ describe('the tiles on a phone: a by-day period is shown by week (owner 2026-10-
     expect([...week.querySelectorAll('li')].map((d) => d.getAttribute('data-day'))).toEqual(['2026-10-01', '2026-10-02']);
   });
 
-  it('at 1440px the same period keeps its 18 day tiles and "By day"; a tap opens what made that day, not a week', async () => {
+  it('at 1440px the same period is the same four weeks (review 2026-12-01) — a tap opens the week’s days, and a day its own breakdown', async () => {
     screenWidth.width = 1440;
     renderIn();
     const strip = await screen.findByTestId('pnl-buckets');
-    expect(strip.getAttribute('data-folded')).toBeNull();
-    expect(strip.getAttribute('data-granularity')).toBe('day');
-    expect(keys(strip)).toHaveLength(12);
-    showAll();
-    expect(keys(strip)).toHaveLength(18);
-    expect(screen.getByText('By day')).toBeTruthy();
-    expect(names(strip)[17]).toBe('Oct 18');
-    fireEvent.click(strip.querySelector('[data-bucket="2026-10-04"]')!);
+    expect(strip.getAttribute('data-folded')).toBe('week');
+    expect(keys(strip)).toEqual(['2026-09-26', '2026-10-03', '2026-10-10', '2026-10-17']);
+    expect(screen.getByText('By week')).toBeTruthy();
+    expect(screen.queryByText('By day')).toBeNull();
+    expect(screen.queryByTestId('pnl-buckets-more')).toBeNull();
+    fireEvent.click(strip.querySelector('[data-bucket="2026-10-03"]')!);
+    fireEvent.click(within(screen.getByTestId('pnl-week')).getByRole('button', { name: 'See what made Sun, Oct 4, 2026' }));
     expect(screen.queryByTestId('pnl-week')).toBeNull();
     expect(screen.getByTestId('pnl-breakdown').getAttribute('data-from')).toBe('2026-10-04');
   });
 
-  it('640px is already the wide layout; 639px is a phone', async () => {
-    screenWidth.width = 640;
-    renderIn();
-    const strip = await screen.findByTestId('pnl-buckets');
-    // The 18 days, the newest twelve shown and the rest behind "Show all".
-    expect(keys(strip)).toHaveLength(12);
-    expect(screen.getByTestId('pnl-buckets-more').textContent).toBe('Show all (18)');
-    resize(639);
-    expect(keys(screen.getByTestId('pnl-buckets'))).toHaveLength(4);
-    expect(screen.queryByTestId('pnl-buckets-more')).toBeNull();
-  });
-
-  it('rotating or resizing switches between weeks and days without asking the API again, and closes an open week', async () => {
+  it('every width is the same weeks: resizing between phone and desktop changes nothing and asks the API nothing; an open week stays open', async () => {
     renderIn();
     await screen.findByTestId('pnl-buckets');
     const strip = () => screen.getByTestId('pnl-buckets');
@@ -897,16 +930,13 @@ describe('the tiles on a phone: a by-day period is shown by week (owner 2026-10-
     const before = asked();
     expect(keys(strip())).toHaveLength(4);
     fireEvent.click(strip().querySelector('[data-bucket="2026-10-10"]')!);
-    expect(screen.getByTestId('pnl-week')).toBeTruthy();
+    expect(screen.getByTestId('pnl-week').getAttribute('data-week')).toBe('2026-10-10');
 
-    resize(900);
-    expect(keys(strip())).toHaveLength(12);
-    expect(screen.getByTestId('pnl-buckets-more').textContent).toBe('Show all (18)');
-    expect(screen.queryByTestId('pnl-week')).toBeNull();
-    resize(390);
-    expect(keys(strip())).toHaveLength(4);
-    // The week left open before the rotation does not spring back.
-    expect(screen.queryByTestId('pnl-week')).toBeNull();
+    for (const w of [639, 640, 900, 1440, 390]) {
+      resize(w);
+      expect(keys(strip())).toEqual(['2026-09-26', '2026-10-03', '2026-10-10', '2026-10-17']);
+      expect(screen.getByTestId('pnl-week').getAttribute('data-week')).toBe('2026-10-10');
+    }
     expect(asked()).toBe(before);
   });
 

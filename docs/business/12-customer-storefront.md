@@ -419,12 +419,16 @@ day, week or month buckets). `GET /analytics/profit-and-loss?from=&to=`
     and the hint says to open a period from the strip. GUESS (the agent's): the API was not to change, and a
     button that answers with a refusal is a dead end.
   - **Under it, two columns** (one below ~560px of the card's width): **Largest expenses** as bars, and **By
-    period** — a tile per API bucket (day, week or month; a phone folds days into weeks as before), each with its
-    name, its net profit (+ green, − red, a quiet one 0) and its sales ("no sales" at zero), oldest first in the
-    reading direction. The tiles wrap in a grid (about 110px each) and never scroll sideways — a first strip that
-    scrolled clipped tiles at the card's edge (review 2026-12-01). Past twelve the newest twelve show and "Show all
-    (N)" opens the rest in place (GUESS: twelve, and newest first to show). A tile opens that bucket's breakdown (a folded week its
-    days, as the chart's columns did).
+    period** — a tile per week or month as the API sends them, each with its name, its net profit (+ green, − red,
+    a quiet one 0) and its sales ("no sales" at zero), oldest first in the reading direction. **A period the API
+    sends by day is shown as Saturday–Friday weeks on every screen**, not only on a phone (review 2026-12-01: Last
+    month as thirty day tiles, capped at the newest twelve, showed a row of quiet days and hid Nov 5's +12,037 and
+    Nov 1's −1,624 behind "Show all"). The weeks are the phone's existing fold (`pnl-weeks.ts`): the API's days
+    added up, cut at the period's edges, so a month is about five tiles. Tapping a week lists its days, each opening
+    its own breakdown, and "What made this week" opens the week's. The tiles wrap in a grid (about 110px each) and
+    never scroll sideways — a first strip that scrolled clipped tiles at the card's edge (review 2026-12-01). Weeks
+    or months past twelve (All time by week) show the newest twelve, and "Show all (N)" opens the rest in place
+    (GUESS: twelve, and newest first to show). A week or month tile opens that bucket's breakdown.
   - **A period with nothing in it** — every figure, category and bucket zero — shows one calm line ("Nothing was
     sold, spent or recorded in this period.") instead of a zero hero and a row of empty bars.
   - **Loading** traces the new shape: the net line, five waterfall rows, four expense rows beside four tiles.
@@ -446,8 +450,9 @@ day, week or month buckets). `GET /analytics/profit-and-loss?from=&to=`
   - **On a phone (below 640px) a by-day period is drawn by week** (owner 2026-10-19, mockup "Option 1"):
     the app adds the API's day buckets into the same Saturday–Friday weeks, cut at the period's edges,
     summed in piastres, so the weeks equal their days and the totals. The week still running is labelled
-    "today". Tapping a week opens its days (sales and net profit each, losses red, the week's total). The
-    desktop keeps the days; by-week and by-month periods are the same on both. No second server path.
+    "today". Tapping a week opens its days (sales and net profit each, losses red, the week's total). ~~The
+    desktop keeps the days~~ **superseded 2026-12-01:** every screen shows a by-day period as these weeks (see
+    "Where the money went" above). By-week and by-month periods are the same on both. No second server path.
   - **The buckets add up to the totals exactly**, because both are the same parts: `profitParts` reads every
     source once for the period (twelve queries however many buckets — asking `profitFigures` per bucket had
     cost twelve per bucket, 26 for a month by month, would have been 372 by day), each row put on its day by
