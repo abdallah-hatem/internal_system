@@ -745,32 +745,33 @@ export class InventoryService {
 
     // Every filter is a plain predicate on the row as the list shows it, so a
     // row is kept exactly when its own figures say it matches.
-    const grouped = Object.values(productTotals) as StockRow[];
+    // Rows stay as loosely typed as they were: callers read more than StockRow names.
+    const grouped = Object.values(productTotals);
     const canSell =
       stockFilter === 'available' || stockFilter === 'out'
         ? await availableByProduct(
             this.prisma,
-            grouped.map((r) => r.productId),
+            grouped.map((r) => (r as StockRow).productId),
           )
         : new Map<string, Prisma.Decimal>();
     const rows = grouped.filter((row) =>
       matchesStockFilters(
-        row,
+        row as StockRow,
         stockFilter,
         samplesFilter,
-        Number(canSell.get(row.productId) ?? 0),
+        Number(canSell.get((row as StockRow).productId) ?? 0),
       ),
     );
     if (!pageOf(params)) return { data: rows };
     // Grouped by product here, so paged here: the page's products in the
     // order they first came in, and the count of every product that matched.
     const { pageIds, meta } = pageOfIds(
-      rows.map((row) => row.productId),
+      rows.map((row) => (row as StockRow).productId),
       params,
     );
     const onPage = new Set(pageIds);
     return {
-      data: rows.filter((row) => onPage.has(row.productId)),
+      data: rows.filter((row) => onPage.has((row as StockRow).productId)),
       meta,
     };
   }
