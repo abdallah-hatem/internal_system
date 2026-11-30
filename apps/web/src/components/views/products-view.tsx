@@ -181,8 +181,10 @@ export default function ProductsPage() {
     path: '/products',
     filters: {
       category: 'categoryId',
-      status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v) },
-      stock: { param: 'stock', toApi: (v) => (v === 'all' ? '' : v) },
+      // An address can say anything; the API is only sent what the list offers
+      // (a stray value would be a 400). Unknown status -> the default, unknown stock -> all.
+      status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') },
+      stock: { param: 'stock', toApi: (v) => (v === 'in' || v === 'out' ? v : '') },
     },
     defaults: { status: 'ACTIVE', stock: 'all' },
     // Oldest first, so the first product added leads (owner 2026-11-06).
@@ -190,8 +192,13 @@ export default function ProductsPage() {
   });
   const { rows: products, isLoading, reloading } = list;
   const categoryFilter = list.get('category');
-  const statusFilter = list.get('status') as StatusFilter;
-  const stockFilter = list.get('stock');
+  // What the dropdowns show is what is sent: a value nobody offers reads as the default.
+  const rawStatus = list.get('status');
+  const statusFilter: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(rawStatus)
+    ? (rawStatus as StatusFilter)
+    : 'ACTIVE';
+  const rawStock = list.get('stock');
+  const stockFilter = (STOCK_FILTERS as readonly string[]).includes(rawStock) ? rawStock : 'all';
   // The cards ask for the table's own search, category and status — the
   // parameters it sends, less its page and its order.
   const cardFilters = Object.fromEntries(
@@ -434,7 +441,7 @@ export default function ProductsPage() {
         <Select
           id="stock-filter"
           className="w-full sm:w-56"
-          value={STOCK_FILTERS.includes(stockFilter as (typeof STOCK_FILTERS)[number]) ? stockFilter : 'all'}
+          value={stockFilter}
           onChange={(v) => list.set('stock', v)}
           options={STOCK_FILTERS.map((key) => ({
             value: key,

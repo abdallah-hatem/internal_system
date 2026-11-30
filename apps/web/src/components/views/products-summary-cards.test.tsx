@@ -326,10 +326,22 @@ describe('the Products tab’s cards follow its filters', () => {
     expect(listCalls().at(-1)!.params).toMatchObject({ status: 'INACTIVE', stock: 'out' });
   });
 
-  it('an address with a stock value nobody offers shows All stock, not a blank control', () => {
+  it('an address with a stock value nobody offers shows All stock and asks the API for no stock filter', async () => {
     nav.set('stock=maybe');
     open();
     expect(document.getElementById('stock-filter')!.textContent).toContain(en.products.stockAll);
+    await cardsSay('14', '89');
+    expect(listCalls().at(-1)!.params.stock).toBe('');
+    expect(summaryCalls().at(-1)!.params.stock).toBe('');
+  });
+
+  it('an address with a status value nobody offers shows Active and asks for ACTIVE', async () => {
+    nav.set('status=bogus');
+    open();
+    expect(document.getElementById('status-filter')!.textContent).toContain(en.products.active);
+    await cardsSay('14', '89');
+    expect(listCalls().at(-1)!.params.status).toBe('ACTIVE');
+    expect(summaryCalls().at(-1)!.params.status).toBe('ACTIVE');
   });
 
   it('in Arabic the dropdowns read Arabic', () => {
