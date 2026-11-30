@@ -146,7 +146,7 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     // Partly departed; 25 on the way, 25 still in China (15 pads, 10 chains).
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.PARTLY_DEPARTED);
     await expect.poll(() => cards(page)).toMatchObject({ inChina: '25', toUae: '25' });
-    await expect(page.getByTestId('location-row').filter({ hasText: 'Brake pad' }).locator('[data-place="inChina"]')).toHaveText('15');
+    await expect(page.getByTestId('location-row').filter({ hasText: 'Brake pad' }).locator('[data-place="inChina"]')).toHaveText('15 in China');
     // The first departure moved the cycle on (L3).
     expect(await statusOf(request, headers, cycle.id)).toBe('IN_TRANSIT');
     await shot(page, 'cycle-partly-departed-en-1440');

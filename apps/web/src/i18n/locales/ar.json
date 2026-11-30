@@ -2449,13 +2449,26 @@
     "notCheckedIn": "{count} لم تُستلم في المخزن بعد",
     "sold": "مُباع",
     "lost": "مفقود",
-    "ordered": "المطلوب",
-    "product": "المنتج",
     "moved": "إلى دورة أخرى",
     "fromCycle": "من <code>الدورة</code>",
     "fromCycleUnits": "{units} وحدة — {onShelf} على الرف، {sold} مُباعة",
     "fromCycleMovedOn": "{count} نُقلت إلى دورة أخرى",
-    "damagedInStorage": "{count} تالف في المخزن"
+    "damagedInStorage": "{count} تالف في المخزن",
+    "atShops": "عند المحلات (عينات)",
+    "chip": {
+      "inChina": "{count} في الصين",
+      "toUae": "{count} إلى الإمارات",
+      "inUae": "{count} في الإمارات",
+      "inUaeOrForwarder": "{count} في الإمارات أو مع الشاحن",
+      "toEgypt": "{count} إلى مصر",
+      "inEgypt": "{count} في مصر",
+      "atShops": "{count} عند المحلات",
+      "sold": "{count} مُباع",
+      "lostOnTheWay": "{count} مفقود · في الطريق",
+      "lostDamaged": "{count} مفقود · تالف في المخزن",
+      "moved": "{count} إلى دورة أخرى"
+    },
+    "orderedCount": "{count} مطلوب"
   },
   "shipment": {
     "title": "الشحنة",

@@ -2449,13 +2449,26 @@
     "notCheckedIn": "{count} not checked in yet",
     "sold": "Sold",
     "lost": "Lost",
-    "ordered": "Ordered",
-    "product": "Product",
     "moved": "To another cycle",
     "fromCycle": "From <code>cycle</code>",
     "fromCycleUnits": "{units} units — {onShelf} on the shelf, {sold} sold",
     "fromCycleMovedOn": "{count} moved on to another cycle",
-    "damagedInStorage": "{count} damaged in storage"
+    "damagedInStorage": "{count} damaged in storage",
+    "atShops": "At shops (samples)",
+    "chip": {
+      "inChina": "{count} in China",
+      "toUae": "{count} to UAE",
+      "inUae": "{count} in UAE",
+      "inUaeOrForwarder": "{count} in UAE or with the forwarder",
+      "toEgypt": "{count} to Egypt",
+      "inEgypt": "{count} in Egypt",
+      "atShops": "{count} at shops",
+      "sold": "{count} sold",
+      "lostOnTheWay": "{count} lost · on the way",
+      "lostDamaged": "{count} lost · damaged in storage",
+      "moved": "{count} to another cycle"
+    },
+    "orderedCount": "{count} ordered"
   },
   "shipment": {
     "title": "Shipment",
