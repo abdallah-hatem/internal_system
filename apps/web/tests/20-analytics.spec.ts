@@ -129,31 +129,41 @@ test.describe('Analytics figures', () => {
 });
 
 test.describe('Analytics page', () => {
-  test('TC-ANA-05: the profit and loss chart shows every bucket without scrolling sideways', async ({ page }) => {
+  test('TC-ANA-05: the profit and loss section never scrolls the page sideways; its tiles scroll inside their strip', async ({ page, request }) => {
+    const h = { Authorization: `Bearer ${await token(request)}` };
+    const pnl = (await (await request.get(`${API}/analytics/profit-and-loss`, { headers: h })).json()).data;
+    test.skip(pnl.buckets.length === 0, 'nothing recorded yet');
     await login(page);
-    // All time: the chart's layout is the point, and this month may hold nothing yet.
+    // All time: the layout is the point, and this month may hold nothing yet.
     await page.goto(`${BASE}/en/analytics?period=all`);
 
-    // The old Revenue by month strip scrolled, and its one bar with data sat
-    // past the right edge. The chart that replaced it (2026-10-18) fits its
-    // card, so the newest bucket is always in view.
-    const chart = page.getByTestId('pnl-chart');
-    await expect(chart).toBeVisible({ timeout: 10000 });
-    expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    // The old Revenue by month strip scrolled the card, and its one bar with
+    // data sat past the right edge. Since 2026-12-01 ("Where the money went")
+    // the section fits its card and only the strip of tiles scrolls, inside
+    // itself; every bucket the API sent has its tile.
+    const section = page.getByTestId('pnl');
+    const strip = page.getByTestId('pnl-buckets');
+    await expect(strip).toBeVisible({ timeout: 10000 });
+    await expect(strip.locator('[data-bucket]')).toHaveCount(pnl.buckets.length);
+    expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await strip.locator('[data-bucket]').last().scrollIntoViewIfNeeded();
+    await expect(strip.locator('[data-bucket]').last()).toBeInViewport();
   });
 
-  test('TC-ANA-06: columns have height, not just labels', async ({ page }) => {
+  test('TC-ANA-06: the waterfall’s bars have width, not just labels', async ({ page, request }) => {
+    const h = { Authorization: `Bearer ${await token(request)}` };
+    const pnl = (await (await request.get(`${API}/analytics/profit-and-loss`, { headers: h })).json()).data;
+    test.skip(pnl.salesEgp === 0, 'nothing sold yet');
     await login(page);
     await page.goto(`${BASE}/en/analytics?period=all`);
-    await expect(page.getByTestId('pnl-chart').locator('[data-bar]').first()).toBeAttached({ timeout: 10000 });
+    const sales = page.getByTestId('pnl-waterfall').locator('[data-line="sales"] [data-wf-bar]');
+    await expect(sales).toBeAttached({ timeout: 10000 });
 
-    // A percentage height inside an auto-height column collapses to nothing,
-    // which once drew a chart as a row of labels with no bars at all.
-    const tallest = await page
-      .getByTestId('pnl-chart')
-      .locator('[data-bar]')
-      .evaluateAll((els) => Math.max(0, ...els.map((e) => (e as HTMLElement).getBoundingClientRect().height)));
-    expect(tallest).toBeGreaterThan(20);
+    // A percentage width inside a track with no width of its own collapses to
+    // nothing, which once drew a chart as a row of labels with no bars at all.
+    // Sales fill the track: the widest bar there is.
+    const width = await sales.evaluate((e) => (e as HTMLElement).getBoundingClientRect().width);
+    expect(width).toBeGreaterThan(100);
   });
 
   test('TC-ANA-09: Profit and loss opens on This month; an address naming a period still wins', async ({ page }) => {

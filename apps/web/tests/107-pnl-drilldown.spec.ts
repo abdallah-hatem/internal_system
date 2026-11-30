@@ -4,6 +4,8 @@
  * ═══════════════════════════════════════════════════════════════════════
  *  Clicking a bar of Analytics' profit and loss opens its breakdown: the
  *  bar's own figures, by order, expense and repayment, each row a link.
+ *  Since 2026-12-01 ("Where the money went") the bars are the period's tiles
+ *  and the waterfall's lines open the whole period.
  *  BUSINESS_LOGIC §12 "What made a bar". Written 2026-10-28, NOT run (owner:
  *  e2e not for now); the database suite is
  *  apps/api/src/modules/analytics/profit-breakdown.db.spec.ts.
@@ -38,8 +40,8 @@ test.describe('What made a bar', () => {
     // Reached the way a person does: the menu, then All time.
     await page.getByRole('link', { name: 'Analytics' }).first().click();
     await page.getByTestId('pnl-period').getByRole('button', { name: 'All time' }).click();
-    const chart = page.getByTestId('pnl-chart');
-    await chart.locator(`[data-bucket="${bar.key}"]`).click();
+    const tiles = page.getByTestId('pnl-buckets');
+    await tiles.locator(`[data-bucket="${bar.key}"]`).click();
     const popup = page.getByTestId('pnl-breakdown');
     await expect(popup).toBeVisible();
     await expect(popup.getByTestId('pnl-breakdown-totals')).toBeVisible();
@@ -57,7 +59,7 @@ test.describe('What made a bar', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/analytics?period=all`);
-    await page.getByTestId('pnl-chart').locator(`[data-bucket="${bar.key}"]`).click();
+    await page.getByTestId('pnl-buckets').locator(`[data-bucket="${bar.key}"]`).click();
     const row = page.getByTestId('pnl-breakdown-orders').locator('li[data-order]').first();
     const orderNo = await row.getByRole('link').first().innerText();
     await row.getByRole('link').first().click();
@@ -65,11 +67,33 @@ test.describe('What made a bar', () => {
     await expect(page.getByRole('dialog')).toContainText(orderNo);
   });
 
-  test('TC-PNLBD-03: a quiet day says so', async ({ page }) => {
+  test('TC-PNLBD-03: a quiet period says so, with no row of zero bars and nothing to open', async ({ page }) => {
     await login(page);
     // A custom range long before anything was recorded: one quiet day.
+    // Since 2026-12-01 the section answers it with one calm line, not a tile
+    // of zeros (the breakdown's own "nothing recorded" is pnl-breakdown.test.tsx's).
     await page.goto(`${BASE}/en/analytics?period=custom&from=2001-03-14&to=2001-03-14`);
-    await page.getByTestId('pnl-chart').locator('[data-bucket="2001-03-14"]').click();
-    await expect(page.getByTestId('pnl-breakdown-empty')).toHaveText('Nothing was recorded in this period.');
+    await expect(page.getByTestId('pnl-empty')).toHaveText('Nothing was sold, spent or recorded in this period.');
+    await expect(page.getByTestId('pnl-waterfall')).toHaveCount(0);
+    await expect(page.getByTestId('pnl-buckets')).toHaveCount(0);
+  });
+
+  test('TC-PNLBD-04: a line of the waterfall opens what made the whole month so far', async ({ page, request }) => {
+    const h = { Authorization: `Bearer ${await token(request)}` };
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+    const from = `${today.slice(0, 8)}01`;
+    const pnl = (await (await request.get(`${API}/analytics/profit-and-loss`, { headers: h, params: { from, to: today } })).json()).data;
+    test.skip(pnl.salesEgp === 0 && pnl.expensesEgp === 0 && pnl.netProfitEgp === 0, 'nothing this month yet');
+
+    await login(page);
+    await page.getByRole('link', { name: 'Analytics' }).first().click();
+    const net = page.getByTestId('pnl-waterfall').locator('[data-line="net"]');
+    await net.click();
+    const popup = page.getByTestId('pnl-breakdown');
+    await expect(popup).toHaveAttribute('data-from', pnl.from);
+    await expect(popup).toHaveAttribute('data-to', pnl.to);
+    const shown = popup.getByTestId('pnl-breakdown-totals').locator('[data-line="net"] dd');
+    await expect(shown).toBeVisible();
+    expect(Number((await shown.innerText()).replace(/[^\d.-]/g, ''))).toBeCloseTo(pnl.netProfitEgp, 2);
   });
 });

@@ -4,20 +4,19 @@ import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronDown, TrendingDown, TrendingUp } from '@/components/ui/icons';
+import { ChevronDown } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { useCodeLabel } from '@/lib/labels';
-import { DEFAULT_CURRENCY, compactParts, intlFor, useNumberFormat } from '@/lib/numbers';
+import { intlFor, useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
 import { Money } from '@/components/ui/money';
 import { Dialog } from '@/components/ui/dialog';
 import { useIsPhone } from '@/lib/use-phone';
 import { weeksOfDays, type PnlWeek } from './pnl-weeks';
 import { PnlBreakdown } from './pnl-breakdown';
-import { ExchangeAccountLine } from '@/components/lenders/exchange-result';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { useExchangeWords } from '@/components/lenders/exchange-result';
 import { FilterPills } from '@/components/ui/list-toolbar';
 import { DateRangeFilter, type DayRange } from '@/components/ui/date-range-filter';
 import { SkeletonRegion, SkeletonText, Skeleton, repeat } from '@/components/ui/skeleton';
@@ -25,20 +24,23 @@ import { SkeletonRegion, SkeletonText, Skeleton, repeat } from '@/components/ui/
 /**
  * Profit and loss at the top of Analytics (owner 2026-10-18: "a proper place
  * to see total net profit, with time, and with expenses and sales as summary,
- * not details"; redesigned the same day as "Option A", BUSINESS_LOGIC §9
- * "Profit and loss"): the period, four tiles, how they add up, one chart of
- * sales and net profit over the period, and the largest expenses.
+ * not details"). Redesigned 2026-12-01 as "Where the money went" (owner picked
+ * option A of three mockups, BUSINESS_LOGIC §9 "Profit and loss"): the net
+ * profit as one large line, a waterfall from sales down to net profit, and
+ * under it the largest expenses beside a strip of the period's days, weeks or
+ * months.
  *
  * Every figure is the API's (`GET /analytics/profit-and-loss`), which is the
- * dashboard's own computation cut to the period and to the chart's buckets —
- * nothing is added up here, so the screen cannot disagree with the dashboard
- * (CLAUDE.md rule 11). The period lives in the address (`?period=`,
+ * dashboard's own computation cut to the period and to its buckets — nothing
+ * is added up here, so the screen cannot disagree with the dashboard
+ * (CLAUDE.md rule 11). The bars' positions are drawn from those figures; no
+ * figure shown is computed. The period lives in the address (`?period=`,
  * `?from=&to=`), so a refresh or Back keeps it.
  */
 
 export type Granularity = 'day' | 'week' | 'month';
 
-/** One bucket of the chart: a day, a Saturday–Friday week or a month, cut to the period. */
+/** One bucket of the period: a day, a Saturday–Friday week or a month, cut to the period. */
 export interface PnlBucket {
   key: string;
   from: string;
@@ -75,6 +77,13 @@ export const DEFAULT_PERIOD: PeriodKey = 'month';
 
 /** How many expense categories show before the rest fold away. */
 export const TOP_CATEGORIES = 4;
+
+/**
+ * The longest period a breakdown covers (API `BREAKDOWN_MAX_DAYS`,
+ * `profit-breakdown.ts`): the waterfall's lines open the whole period only up
+ * to this; a longer period is opened a bucket at a time from the strip.
+ */
+export const BREAKDOWN_MAX_DAYS = 31;
 
 /** Goods lost on the way: an expense with no ledger row, named here (API `LOSSES_CATEGORY`). */
 const LOSSES_CATEGORY = 'goods_lost';
@@ -124,6 +133,11 @@ export function periodOf(value: string | null, hasDays: boolean): PeriodKey {
   return hasDays ? 'custom' : DEFAULT_PERIOD;
 }
 
+/** Days from `from` to `to`, both counted (Cairo days, UTC arithmetic). */
+export function daysInRange(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
 /**
  * A Cairo day (YYYY-MM-DD) in words. Read at UTC midnight with the UTC zone,
  * so no reader's clock can move it to the day before.
@@ -136,9 +150,9 @@ function dayText(day: string, locale: string, opts: Intl.DateTimeFormatOptions):
 }
 
 /**
- * A bucket's name: short under the axis ("Oct 5", "Oct 4" for the week that
- * starts then, "Sep 2026"), in full in the tooltip ("Mon, Oct 5, 2026",
- * "Oct 4 – Oct 10, 2026", "September 2026").
+ * A bucket's name: short on its tile ("Oct 5", "Oct 4" for the week that
+ * starts then, "Sep 2026"), in full for a screen reader and a dialog's title
+ * ("Mon, Oct 5, 2026", "Oct 4 – Oct 10, 2026", "September 2026").
  */
 export function bucketLabel(b: Pick<PnlBucket, 'key' | 'from' | 'to'>, granularity: Granularity, locale: string, form: 'axis' | 'full'): string {
   if (granularity === 'month') {
@@ -157,24 +171,91 @@ export function bucketLabel(b: Pick<PnlBucket, 'key' | 'from' | 'to'>, granulari
     : dayText(b.from, locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/**
- * A y-scale with round ticks that always takes in zero, so a column grows
- * from the zero line and a loss sits visibly below it.
- */
-export function niceScale(lo: number, hi: number, count = 4): { min: number; max: number; ticks: number[] } {
-  const low = Math.min(0, lo);
-  const high = Math.max(0, hi);
-  if (high === low) return { min: 0, max: 1, ticks: [0] };
-  const raw = (high - low) / count;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const norm = raw / mag;
-  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
-  const min = Math.floor(low / step) * step;
-  const max = Math.ceil(high / step) * step;
-  const ticks: number[] = [];
-  for (let v = min; v <= max + step / 2; v += step) ticks.push(Math.round(v / step) * step);
-  return { min, max, ticks };
+/** A period in which nothing at all was recorded: every figure, line and bucket zero. */
+export function isQuietPeriod(d: ProfitAndLoss): boolean {
+  const figures = [
+    d.salesEgp,
+    d.cogsEgp,
+    d.grossProfitEgp,
+    d.expensesEgp,
+    d.recoveredEgp,
+    d.otherIncomeEgp,
+    d.exchangeDifferenceEgp,
+    d.netProfitEgp,
+  ];
+  return (
+    figures.every((v) => v === 0) &&
+    d.expensesByCategory.length === 0 &&
+    d.buckets.every((b) => b.salesEgp === 0 && b.grossProfitEgp === 0 && b.expensesEgp === 0 && b.netProfitEgp === 0)
+  );
 }
+
+export type WaterfallKey = 'sales' | 'cogs' | 'gross' | 'expenses' | 'recovered' | 'otherIncome' | 'exchange' | 'net';
+
+export interface WaterfallRow {
+  key: WaterfallKey;
+  /** The API's figure as it moves profit: cost of goods and expenses negative, an exchange loss negative. */
+  amount: number;
+  kind: 'start' | 'minus' | 'plus' | 'subtotal' | 'total';
+  /** Where the bar sits along the track, in percent from the reading start. */
+  start: number;
+  width: number;
+}
+
+/**
+ * The waterfall's lines and where each bar sits. Sales start the cascade; a
+ * cost takes its bar off the running level (cost of goods ends at the gross
+ * profit edge), an income adds one on; gross and net profit are drawn from
+ * zero. One scale for every bar: sales, or — with nothing sold — the largest
+ * line, so a loss period still draws. A running level below zero widens the
+ * scale to take it in, so a loss bar is never off the track.
+ *
+ * Only the bars' geometry is worked out here. Every amount is the API's, as
+ * sent; the running level is reset to the API's gross profit, never summed.
+ *
+ * Recovered and other income appear only when not zero; the exchange line
+ * likewise, a loss when the API's figure is above zero (more pounds paid than
+ * the debt was worth, `exchangeResult`) and a gain below.
+ */
+export function waterfallRows(d: ProfitAndLoss): { rows: WaterfallRow[]; zero: number } {
+  type Raw = { key: WaterfallKey; amount: number; kind: WaterfallRow['kind']; a: number; b: number };
+  const raw: Raw[] = [];
+  let level = d.salesEgp;
+  raw.push({ key: 'sales', amount: d.salesEgp, kind: 'start', a: 0, b: d.salesEgp });
+  raw.push({ key: 'cogs', amount: -d.cogsEgp, kind: 'minus', a: level, b: level - d.cogsEgp });
+  level = d.grossProfitEgp;
+  raw.push({ key: 'gross', amount: d.grossProfitEgp, kind: 'subtotal', a: 0, b: d.grossProfitEgp });
+  const step = (key: WaterfallKey, amount: number, kind: 'minus' | 'plus') => {
+    raw.push({ key, amount, kind, a: level, b: level + amount });
+    level += amount;
+  };
+  step('expenses', -d.expensesEgp, 'minus');
+  if (d.recoveredEgp !== 0) step('recovered', d.recoveredEgp, 'plus');
+  if (d.otherIncomeEgp !== 0) step('otherIncome', d.otherIncomeEgp, 'plus');
+  if (d.exchangeDifferenceEgp !== 0) {
+    step('exchange', -d.exchangeDifferenceEgp, d.exchangeDifferenceEgp > 0 ? 'minus' : 'plus');
+  }
+  raw.push({ key: 'net', amount: d.netProfitEgp, kind: 'total', a: 0, b: d.netProfitEgp });
+
+  const ends = raw.flatMap((r) => [r.a, r.b]);
+  const lo = Math.min(0, ...ends);
+  const hi = Math.max(0, ...ends);
+  const span = hi - lo || 1;
+  const pct = (v: number) => (v / span) * 100;
+  return {
+    rows: raw.map((r) => ({
+      key: r.key,
+      amount: r.amount,
+      kind: r.kind,
+      start: pct(Math.min(r.a, r.b) - lo),
+      width: pct(Math.abs(r.b - r.a)),
+    })),
+    zero: pct(-lo),
+  };
+}
+
+/** What a waterfall line or a bucket tile opens: the breakdown of those days. */
+type Opened = { from: string; to: string; label: string };
 
 export function ProfitAndLossSection() {
   const t = useTranslations('analytics');
@@ -259,18 +340,28 @@ export function ProfitAndLossSection() {
       ) : (
         // A new period holds the last figures, dimmed, until it arrives.
         <div className={cn('transition-opacity', isFetching ? 'opacity-60' : '')} aria-busy={isFetching || undefined}>
-          <ProfitAndLossBody
-            data={data}
-            categoryLabel={(c) =>
-              c === LOSSES_CATEGORY
-                ? t('pnl.goodsLost')
-                : c === SAMPLES_WRITTEN_OFF_CATEGORY
-                  ? t('pnl.samplesWrittenOff')
-                  : c === DAMAGED_IN_STORAGE_CATEGORY
-                    ? t('pnl.damagedInStorage')
-                    : codeLabel('ledgerCategory', c)
-            }
-          />
+          {isQuietPeriod(data) ? (
+            <p
+              data-testid="pnl-empty"
+              className="rounded-lg bg-muted/40 px-4 py-10 text-center text-sm text-muted-foreground"
+            >
+              {t('pnl.empty')}
+            </p>
+          ) : (
+            <ProfitAndLossBody
+              data={data}
+              rangeLabel={rangeText}
+              categoryLabel={(c) =>
+                c === LOSSES_CATEGORY
+                  ? t('pnl.goodsLost')
+                  : c === SAMPLES_WRITTEN_OFF_CATEGORY
+                    ? t('pnl.samplesWrittenOff')
+                    : c === DAMAGED_IN_STORAGE_CATEGORY
+                      ? t('pnl.damagedInStorage')
+                      : codeLabel('ledgerCategory', c)
+              }
+            />
+          )}
         </div>
       )}
     </section>
@@ -286,190 +377,283 @@ function usePct() {
     v === null ? '—' : `${formatNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 
-function ProfitAndLossBody({ data, categoryLabel }: { data: ProfitAndLoss; categoryLabel: (category: string) => string }) {
+/** "Sales 220,725" in whole pounds with its sign: a typed minus (−) for a cost, a plus for an income on request. */
+function useSigned() {
+  const { formatNumber } = useNumberFormat();
+  return (v: number, plus = false) => {
+    const whole = formatNumber(Math.abs(v), { maximumFractionDigits: 0 });
+    // Rounds to nothing: no sign in front of a zero.
+    if (whole === formatNumber(0, { maximumFractionDigits: 0 })) return whole;
+    return `${v < 0 ? '−' : plus ? '+' : ''}${whole}`;
+  };
+}
+
+function ProfitAndLossBody({
+  data,
+  rangeLabel,
+  categoryLabel,
+}: {
+  data: ProfitAndLoss;
+  rangeLabel: string;
+  categoryLabel: (category: string) => string;
+}) {
+  const t = useTranslations('analytics');
+  const [opened, setOpened] = useState<Opened | null>(null);
+  // The whole period opens only as far as a breakdown reaches (the API's limit).
+  const whole: Opened | null =
+    data.from && daysInRange(data.from, data.to) <= BREAKDOWN_MAX_DAYS
+      ? { from: data.from, to: data.to, label: rangeLabel }
+      : null;
+
+  return (
+    <div className="@container space-y-5">
+      <Hero data={data} />
+      <div>
+        <Waterfall data={data} onOpen={whole ? () => setOpened(whole) : undefined} />
+        <p data-testid="pnl-hint" className="mt-2 text-xs text-muted-foreground">
+          {whole ? t('pnl.breakdown.clickHint') : t('pnl.breakdown.clickHintLong')}
+        </p>
+      </div>
+      <div className="grid gap-6 @[35rem]:grid-cols-2 @[35rem]:gap-5">
+        <Expenses rows={data.expensesByCategory} categoryLabel={categoryLabel} />
+        <Buckets buckets={data.buckets} granularity={data.granularity} onOpen={setOpened} />
+      </div>
+      {opened && (
+        <PnlBreakdown
+          key={`${opened.from}…${opened.to}`}
+          from={opened.from}
+          to={opened.to}
+          label={opened.label}
+          onClose={() => setOpened(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The net profit, large, in green; a loss in red and named a loss. Its share of sales beside it. */
+function Hero({ data }: { data: ProfitAndLoss }) {
   const t = useTranslations('analytics');
   const pct = usePct();
-  const { formatMoney } = useNumberFormat();
-  const ofSales = (v: number | null) => t.rich('pnl.ofSales', { pct: pct(v), n: (chunks) => <bdi dir="ltr">{chunks}</bdi> });
-
+  const loss = data.netProfitEgp < 0;
   return (
-    <div className="space-y-5">
-      {/* The headline figures: compact, the exact amount on hover. */}
-      <div data-testid="pnl-tiles" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile
-          testId="pnl-tile-sales"
-          label={t('pnl.sales')}
-          value={data.salesEgp}
-          sub={
-            <span title={formatMoney(data.cogsEgp)}>
-              {t.rich('pnl.cogsShort', { amount: () => <Compact value={data.cogsEgp} /> })}
-            </span>
-          }
-        />
-        <Tile
-          testId="pnl-tile-gross"
-          label={t('pnl.grossProfit')}
-          value={data.grossProfitEgp}
-          sub={<span data-testid="pnl-gross-pct">{ofSales(data.grossProfitPctOfSales)}</span>}
-        />
-        <Tile
-          testId="pnl-tile-expenses"
-          label={t('pnl.expenses')}
-          value={data.expensesEgp}
-          sub={t('pnl.categoriesCount', { count: data.expensesByCategory.length })}
-        />
-        <Tile
-          testId="pnl-net"
-          label={t('pnl.netProfit')}
-          value={data.netProfitEgp}
-          valueClass={tone(data.netProfitEgp)}
-          icon={data.netProfitEgp < 0 ? TrendingDown : TrendingUp}
-          sub={<span data-testid="pnl-pct">{ofSales(data.netProfitPctOfSales)}</span>}
-        />
-      </div>
-
-      <AddsUp data={data} />
-
-      <PnlChart buckets={data.buckets} granularity={data.granularity} />
-
-      <Expenses rows={data.expensesByCategory} categoryLabel={categoryLabel} />
-    </div>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  sub,
-  valueClass,
-  icon: Icon,
-  testId,
-}: {
-  label: string;
-  value: number;
-  sub?: React.ReactNode;
-  valueClass?: string;
-  icon?: typeof TrendingUp;
-  testId: string;
-}) {
-  const { formatMoney } = useNumberFormat();
-  return (
-    <div data-testid={testId} className="min-w-0 rounded-lg border border-border px-3 py-3 sm:px-4">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground sm:text-sm">
-        {label}
-        {Icon && <Icon aria-hidden="true" className={cn('size-3.5', valueClass)} />}
-      </p>
-      {/* The compact figure reads at a glance; the title and the screen reader get it to the piastre. */}
+    <div data-testid="pnl-net" data-loss={loss || undefined} className="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
       <p
-        data-testid={`${testId}-value`}
-        title={formatMoney(value)}
-        aria-label={formatMoney(value)}
-        className={cn('mt-1 text-xl font-semibold sm:text-2xl', valueClass ?? 'text-foreground')}
+        data-testid="pnl-net-value"
+        className={cn('text-[1.75rem] font-semibold leading-tight tracking-tight @[35rem]:text-[2.125rem]', tone(data.netProfitEgp))}
       >
-        <Compact value={value} />
-        <span className="ms-1 text-xs font-normal text-muted-foreground">{DEFAULT_CURRENCY}</span>
+        <Money value={data.netProfitEgp} className="tabular-nums" />
       </p>
-      <p className="mt-0.5 min-h-4 text-xs text-muted-foreground">{sub}</p>
+      {data.netProfitPctOfSales !== null && (
+        <span
+          data-testid="pnl-pct"
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-xs font-medium',
+            loss ? 'bg-destructive/10 text-destructive' : 'bg-success/10 text-success',
+          )}
+        >
+          {t.rich('pnl.ofSales', { pct: pct(data.netProfitPctOfSales), n: (chunks) => <bdi dir="ltr">{chunks}</bdi> })}
+        </span>
+      )}
+      <span data-testid="pnl-net-note" className="text-xs text-muted-foreground">
+        {loss ? t('pnl.netLoss') : t('pnl.netProfit')}
+      </span>
+    </div>
+  );
+}
+
+/** Each kind of line's bar. Tokens only, so both themes hold. */
+const BAR_TONE: Record<WaterfallKey, (amount: number) => string> = {
+  sales: () => 'bg-primary',
+  cogs: () => 'bg-muted-foreground/35',
+  gross: (v) => (v < 0 ? 'bg-destructive/55' : 'bg-success/55'),
+  expenses: () => 'bg-accent-400',
+  recovered: () => 'bg-success/40',
+  otherIncome: () => 'bg-success/40',
+  exchange: (v) => (v < 0 ? 'bg-destructive/70' : 'bg-success/40'),
+  net: (v) => (v < 0 ? 'bg-destructive' : 'bg-success'),
+};
+
+/** One grid for every line, so labels, tracks and amounts line up; narrower in a narrow card. */
+const ROW_GRID =
+  'grid grid-cols-[5.5rem_minmax(0,1fr)_4.75rem] items-center gap-2 text-xs @[35rem]:grid-cols-[7.5rem_minmax(0,1fr)_6.5rem] @[35rem]:gap-3 @[35rem]:text-sm';
+
+/**
+ * "Where the money went": sales down to net profit, one line each, every bar
+ * on one scale. A line opens what made the period (the bar breakdown).
+ */
+function Waterfall({ data, onOpen }: { data: ProfitAndLoss; onOpen?: () => void }) {
+  const t = useTranslations('analytics');
+  const pct = usePct();
+  const signed = useSigned();
+  const { formatMoney } = useNumberFormat();
+  const exchange = useExchangeWords(data.exchangeDifferenceEgp);
+  const { rows, zero } = waterfallRows(data);
+  const label: Record<WaterfallKey, string> = {
+    sales: t('pnl.sales'),
+    cogs: t('pnl.breakdown.cogs'),
+    gross: t('pnl.grossProfit'),
+    expenses: t('pnl.expenses'),
+    recovered: t('pnl.recovered'),
+    otherIncome: t('pnl.otherIncome'),
+    exchange: exchange.label,
+    net: data.netProfitEgp < 0 ? t('pnl.netLoss') : t('pnl.netProfit'),
+  };
+
+  return (
+    <div data-testid="pnl-waterfall" className="flex flex-col gap-2">
+      {rows.map((r) => {
+        const strong = r.kind === 'subtotal' || r.kind === 'total';
+        const Row = onOpen ? 'button' : 'div';
+        return (
+          <Row
+            key={r.key}
+            {...(onOpen
+              ? { type: 'button' as const, onClick: onOpen, 'aria-haspopup': 'dialog' as const }
+              : {})}
+            data-line={r.key}
+            data-kind={r.kind}
+            aria-label={`${label[r.key]}: ${formatMoney(r.amount)}`}
+            className={cn(
+              ROW_GRID,
+              'w-full rounded-md text-start',
+              r.kind === 'total' && 'mt-1 border-t border-border pt-2.5',
+              onOpen &&
+                'cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            )}
+          >
+            <span className={cn('min-w-0 leading-tight', strong ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+              <span data-label="">{label[r.key]}</span>
+              {r.key === 'gross' && (
+                <span data-testid="pnl-gross-pct" className="block text-[11px] font-normal text-muted-foreground">
+                  {t.rich('pnl.ofSales', { pct: pct(data.grossProfitPctOfSales), n: (chunks) => <bdi dir="ltr">{chunks}</bdi> })}
+                </span>
+              )}
+            </span>
+            <span aria-hidden="true" className="relative h-6 overflow-hidden rounded-md bg-muted">
+              {r.width > 0 && (
+                <span
+                  data-wf-bar=""
+                  data-start={Math.round(r.start * 100) / 100}
+                  data-width={Math.round(r.width * 100) / 100}
+                  className={cn('absolute inset-y-0 min-w-[3px] rounded-md', BAR_TONE[r.key](r.amount))}
+                  style={{ insetInlineStart: `${r.start}%`, width: `${r.width}%` }}
+                />
+              )}
+              {zero > 0 && (
+                <span className="absolute inset-y-0 w-px bg-foreground/40" style={{ insetInlineStart: `${zero}%` }} />
+              )}
+            </span>
+            <span
+              data-amount=""
+              title={formatMoney(r.amount)}
+              className={cn(
+                'whitespace-nowrap text-end tabular-nums',
+                strong ? cn('font-semibold', r.kind === 'total' ? tone(r.amount) : 'text-foreground') : 'text-foreground',
+                r.key === 'exchange' && tone(r.amount),
+              )}
+            >
+              {/* The digits and their sign are one LTR run; the cell aligns to the page's own end. */}
+              <bdi dir="ltr">{signed(r.amount, r.kind === 'plus')}</bdi>
+            </span>
+          </Row>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The largest expenses as bars, the rest folded into one line that opens them in place. */
+function Expenses({
+  rows,
+  categoryLabel,
+}: {
+  rows: ProfitAndLoss['expensesByCategory'];
+  categoryLabel: (category: string) => string;
+}) {
+  const t = useTranslations('analytics');
+  const [open, setOpen] = useState(false);
+  const shown = open ? rows : rows.slice(0, TOP_CATEGORIES);
+  const rest = rows.slice(TOP_CATEGORIES);
+  // The folded categories' total, to the piastre: the API's amounts, in cents.
+  const restTotal = rest.reduce((s, c) => s + Math.round(c.amountEgp * 100), 0) / 100;
+  const max = Math.max(...rows.map((c) => Math.abs(c.amountEgp)), 0);
+
+  return (
+    <div className="min-w-0">
+      <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t('pnl.largestExpenses')}</h3>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('pnl.noExpenses')}</p>
+      ) : (
+        <>
+          <ul data-testid="pnl-categories" className="flex flex-col gap-2.5 text-sm">
+            {shown.map((c) => (
+              <li key={c.category} data-category={c.category}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-foreground" title={categoryLabel(c.category)}>
+                    <bdi>{categoryLabel(c.category)}</bdi>
+                  </span>
+                  <Money value={c.amountEgp} className="whitespace-nowrap tabular-nums text-foreground" />
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={cn('h-full rounded-full', c.amountEgp < 0 ? 'bg-success/60' : 'bg-accent-400')}
+                    style={{ width: `${max > 0 ? (Math.abs(c.amountEgp) / max) * 100 : 0}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {rest.length > 0 && (
+            <button
+              type="button"
+              data-testid="pnl-more"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {open ? (
+                t('pnl.showFewer')
+              ) : (
+                <>
+                  {t('pnl.moreCategories', { count: rest.length })}
+                  <span aria-hidden="true">·</span>
+                  <Money value={restTotal} />
+                </>
+              )}
+              <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', open ? 'rotate-180' : '')} />
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
 /**
- * A compact figure that reads right in both directions: the digits (and their
- * minus) an LTR run, the size word beside them in the page's own direction —
- * "1.34M", and in Arabic "1.34 مليون" read from the right.
- */
-function Compact({ value }: { value: number }) {
-  const locale = useLocale();
-  const { number, unit } = compactParts(value, locale);
-  return (
-    <span data-compact="">
-      <bdi dir="ltr">{number}</bdi>
-      {unit && (locale === 'ar' ? ` ${unit}` : unit)}
-    </span>
-  );
-}
-
-/** The arithmetic behind the tiles, every line that is not zero, folded away until asked for. */
-function AddsUp({ data }: { data: ProfitAndLoss }) {
-  const t = useTranslations('analytics');
-  const lines: { key: string; label: string; value: number; sign: '' | '−' | '+' | '='; strong?: boolean; hideZero?: boolean }[] = [
-    { key: 'sales', label: t('pnl.sales'), value: data.salesEgp, sign: '' },
-    { key: 'cogs', label: t('pnl.cogs'), value: data.cogsEgp, sign: '−' },
-    { key: 'gross', label: t('pnl.grossProfit'), value: data.grossProfitEgp, sign: '=', strong: true },
-    { key: 'expenses', label: t('pnl.expenses'), value: data.expensesEgp, sign: '−' },
-    { key: 'recovered', label: t('pnl.recovered'), value: data.recoveredEgp, sign: '+', hideZero: true },
-    { key: 'otherIncome', label: t('pnl.otherIncome'), value: data.otherIncomeEgp, sign: '+', hideZero: true },
-    // Drawn by ExchangeAccountLine: a loss or a gain, never "difference" (owner 2026-11-06).
-    { key: 'exchange', label: '', value: data.exchangeDifferenceEgp, sign: '', hideZero: true },
-    { key: 'net', label: t('pnl.netProfit'), value: data.netProfitEgp, sign: '=', strong: true },
-  ];
-  return (
-    <Collapsible defaultOpen data-testid="pnl-adds-up" className="group rounded-lg bg-muted/40 px-3 py-2 sm:px-4">
-      <CollapsibleTrigger
-        type="button"
-        className="flex w-full items-center gap-1.5 rounded-md text-start text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
-        />
-        {t('pnl.howItAddsUp')}
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-      <dl data-testid="pnl-summary" className="mt-2 max-w-md text-sm">
-        {lines
-          .filter((l) => !(l.hideZero && l.value === 0))
-          .map((l) => l.key === 'exchange' ? (
-            <ExchangeAccountLine key={l.key} diffEgp={l.value} />
-          ) : (
-            <div
-              key={l.key}
-              data-line={l.key}
-              className={cn('flex items-baseline justify-between gap-3 py-1', l.strong ? 'border-t border-border font-semibold' : '')}
-            >
-              <dt className="flex min-w-0 items-baseline gap-2 text-foreground">
-                <span aria-hidden="true" className="w-3 shrink-0 text-center text-muted-foreground">
-                  {l.sign}
-                </span>
-                <span className="min-w-0">{l.label}</span>
-              </dt>
-              <dd className={cn('whitespace-nowrap tabular-nums', l.strong ? tone(l.value) : 'text-foreground')}>
-                <Money value={l.value} />
-              </dd>
-            </div>
-          ))}
-      </dl>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-/** Up to this many buckets carry a dot on the line; past it only the losses and the one hovered. */
-const ALL_DOTS_UP_TO = 40;
-
-/**
- * Sales as columns and net profit as a line, on one axis of pounds and one of
- * time. A loss bucket's point is red (and says "loss" in its tooltip, so
- * colour is not the only sign). Hover, tap or focus a bucket for its exact
- * figures. Time runs in the reading direction — oldest at the right in
- * Arabic — as the Revenue by month chart it replaces did.
+ * The period by day, week or month as the API cuts it: a tile each with its
+ * net profit (green, a loss red) and its sales. Many tiles scroll sideways
+ * inside the strip; time runs in the reading direction. A tile opens what made
+ * it.
  *
- * On a phone a period the API draws by day is drawn by week instead (owner
- * 2026-10-19, "Option 1"): 19–31 day columns do not fit in 340px. The weeks
- * are the days added up here (`pnl-weeks.ts`), Saturday to Friday as the
- * API's weeks are, and tapping one opens its days. The desktop keeps its days;
- * periods already by week or month are the same everywhere.
+ * On a phone a period the API sends by day is shown by week instead (owner
+ * 2026-10-19, "Option 1"): the weeks are the days added up (`pnl-weeks.ts`),
+ * Saturday to Friday as the API's weeks are, and tapping one opens its days.
  */
-export function PnlChart({ buckets: given, granularity: givenGranularity }: { buckets: PnlBucket[]; granularity: Granularity }) {
+function Buckets({
+  buckets: given,
+  granularity: givenGranularity,
+  onOpen,
+}: {
+  buckets: PnlBucket[];
+  granularity: Granularity;
+  onOpen: (opened: Opened) => void;
+}) {
   const t = useTranslations('analytics');
   const locale = useLocale();
-  const rtl = locale === 'ar';
-  const { formatMoney } = useNumberFormat();
-  const [active, setActive] = useState<number | null>(null);
+  const signed = useSigned();
+  const { formatMoney, formatNumber } = useNumberFormat();
   const [openWeek, setOpenWeek] = useState<string | null>(null);
-  // The bar whose breakdown is open (owner 2026-10-28): its days and its name.
-  const [breakdown, setBreakdown] = useState<{ from: string; to: string; label: string } | null>(null);
   const today = businessToday();
 
   // Days folded into weeks on a phone; a rotation re-renders, never refetches.
@@ -485,172 +669,58 @@ export function PnlChart({ buckets: given, granularity: givenGranularity }: { bu
   const buckets: PnlBucket[] = byWeek ? weeks : given;
   const granularity: Granularity = byWeek ? 'week' : givenGranularity;
   const opened = byWeek && openWeek ? weeks.find((w) => w.key === openWeek) : undefined;
-
   const n = buckets.length;
-  const values = buckets.flatMap((b) => [b.salesEgp, b.netProfitEgp]);
-  const scale = niceScale(Math.min(0, ...values), Math.max(0, ...values));
-  /** Height from the bottom of the plot, in percent. */
-  const y = (v: number) => ((v - scale.min) / (scale.max - scale.min)) * 100;
-  const zero = y(0);
-  /** A bucket's centre from the physical left, in percent: mirrored in Arabic. */
-  const x = (i: number) => (((rtl ? n - 1 - i : i) + 0.5) / n) * 100;
-  // Few enough labels to never touch: about five on a phone, twelve from sm up.
-  // Folded weeks are at most six, each wide enough for its own label.
-  const stepPhone = byWeek ? 1 : Math.max(1, Math.ceil(n / 5));
-  const stepWide = Math.max(1, Math.ceil(n / 12));
 
-  const granularityText = byWeek ? t('pnl.byWeekShort') : t(`pnl.by.${granularity}`);
-  /** Under the axis: the week's first day, and the week still running is "today". */
-  const axisLabel = (b: PnlBucket, i: number) =>
+  /** On its tile: the week's first day, and the week still running is "today". */
+  const tileLabel = (b: PnlBucket, i: number) =>
     byWeek && i === n - 1 && b.to === today ? t('pnl.today') : bucketLabel(b, granularity, locale, 'axis');
 
   return (
-    <div data-testid="pnl-chart" data-granularity={granularity} data-buckets={n} data-folded={byWeek ? 'week' : undefined}>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">
-            {t('pnl.chartTitle')} <span className="font-normal text-muted-foreground">· {granularityText}</span>
-          </h3>
-          {n > 0 && <p className="text-xs text-muted-foreground">{t('pnl.breakdown.clickHint')}</p>}
-        </div>
-        <ul data-testid="pnl-legend" className="flex items-center gap-4 text-xs text-muted-foreground">
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-3 w-2.5 rounded-t-[3px] bg-primary-300" />
-            {t('pnl.sales')}
+    <div className="min-w-0">
+      <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{t(`pnl.byTitle.${granularity}`)}</h3>
+      <ul
+        data-testid="pnl-buckets"
+        data-granularity={granularity}
+        data-folded={byWeek ? 'week' : undefined}
+        className="scrollbar-clean scrollbar-x flex gap-2 overflow-x-auto pb-1"
+      >
+        {buckets.map((b, i) => (
+          <li key={b.key} className="min-w-[6.5rem] flex-1 shrink-0">
+            <button
+              type="button"
+              data-bucket={b.key}
+              data-loss={b.netProfitEgp < 0 || undefined}
+              aria-haspopup="dialog"
+              aria-label={`${bucketLabel(b, granularity, locale, 'full')}: ${t('pnl.sales')} ${formatMoney(b.salesEgp)}, ${t('pnl.netProfit')} ${formatMoney(b.netProfitEgp)}`}
+              onClick={
+                byWeek
+                  ? () => setOpenWeek(b.key)
+                  : () => onOpen({ from: b.from, to: b.to, label: bucketLabel(b, granularity, locale, 'full') })
+              }
+              className="flex h-full w-full cursor-pointer flex-col items-start rounded-lg bg-muted/60 px-2.5 py-2 text-start text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <span className="whitespace-nowrap text-muted-foreground">{tileLabel(b, i)}</span>
+              <span
+                data-testid="pnl-bucket-net"
+                className={cn(
+                  'text-sm font-semibold tabular-nums',
+                  b.netProfitEgp === 0 ? 'text-muted-foreground' : tone(b.netProfitEgp),
+                )}
+              >
+                <bdi dir="ltr">{signed(b.netProfitEgp, true)}</bdi>
+              </span>
+              <span data-testid="pnl-bucket-sales" className="whitespace-nowrap text-muted-foreground">
+                {b.salesEgp === 0
+                  ? t('pnl.noSales')
+                  : t.rich('pnl.sold', {
+                      amount: formatNumber(b.salesEgp, { maximumFractionDigits: 0 }),
+                      n: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
+                    })}
+              </span>
+            </button>
           </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-primary-700" />
-            {t('pnl.netProfit')}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />
-            {t('pnl.loss')}
-          </li>
-        </ul>
-      </div>
-
-      {n === 0 ? (
-        <p className="flex h-40 items-center justify-center rounded-lg bg-muted/40 text-sm text-muted-foreground">{t('pnl.noMonths')}</p>
-      ) : (
-        // Arabic ticks carry a word ("400 ألف"), so their gutter is wider.
-        <div className={cn('relative', rtl ? 'ps-16' : 'ps-11')}>
-          {/* The pounds axis: round ticks, compact, on the side reading starts from. */}
-          <div className="relative h-48 sm:h-60" onPointerLeave={() => setActive(null)}>
-            {scale.ticks.map((v) => (
-              <div key={v} aria-hidden="true" className="pointer-events-none absolute inset-x-0" style={{ bottom: `${y(v)}%` }}>
-                <div className={cn('border-t', v === 0 ? 'border-muted-foreground/40' : 'border-border')} />
-                <span
-                  className={cn(
-                    'absolute translate-y-1/2 whitespace-nowrap text-end text-[11px] tabular-nums text-muted-foreground',
-                    rtl ? '-start-16 w-14' : '-start-11 w-9',
-                  )}
-                  style={{ bottom: 0 }}
-                >
-                  <Compact value={v} />
-                </span>
-              </div>
-            ))}
-
-            {/* Columns: a slot per bucket, the bar at most 24px, grown from zero. */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex">
-              {buckets.map((b, i) => {
-                const h = Math.abs(y(b.salesEgp) - zero);
-                return (
-                  <div key={b.key} className={cn('relative flex-1', active === i ? 'bg-muted/60' : '')}>
-                    {b.salesEgp !== 0 && (
-                      <div
-                        data-bar={b.key}
-                        className={cn(
-                          'absolute inset-x-0 mx-auto w-[70%] max-w-6',
-                          b.salesEgp > 0 ? 'rounded-t-[4px]' : 'rounded-b-[4px]',
-                          active === i ? 'bg-primary-400' : 'bg-primary-300',
-                        )}
-                        style={{ bottom: `${Math.min(zero, y(b.salesEgp))}%`, height: `${Math.max(h, 0.5)}%` }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Net profit: a 2px line through the buckets' centres. */}
-            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline
-                data-testid="pnl-line"
-                points={buckets.map((b, i) => `${x(i)},${100 - y(b.netProfitEgp)}`).join(' ')}
-                fill="none"
-                className="stroke-primary-700"
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            {buckets.map((b, i) =>
-              n <= ALL_DOTS_UP_TO || b.netProfitEgp < 0 || active === i ? (
-                <span
-                  key={b.key}
-                  aria-hidden="true"
-                  data-point={b.key}
-                  data-loss={b.netProfitEgp < 0 || undefined}
-                  className={cn(
-                    'pointer-events-none absolute size-2 -translate-x-1/2 translate-y-1/2 rounded-full ring-2 ring-card',
-                    b.netProfitEgp < 0 ? 'bg-destructive' : 'bg-primary-700',
-                    active === i ? 'size-2.5' : '',
-                  )}
-                  style={{ left: `${x(i)}%`, bottom: `${y(b.netProfitEgp)}%` }}
-                />
-              ) : null,
-            )}
-
-            {/* The hit targets: the whole height of each slot, by pointer, tap or keyboard. */}
-            <div className="absolute inset-0 flex">
-              {buckets.map((b, i) => (
-                <button
-                  key={b.key}
-                  type="button"
-                  data-bucket={b.key}
-                  aria-label={`${bucketLabel(b, granularity, locale, 'full')}: ${t('pnl.sales')} ${formatMoney(b.salesEgp)}, ${t('pnl.netProfit')} ${formatMoney(b.netProfitEgp)}`}
-                  aria-haspopup="dialog"
-                  className="h-full flex-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                  onClick={
-                    byWeek
-                      ? () => setOpenWeek(b.key)
-                      : () => setBreakdown({ from: b.from, to: b.to, label: bucketLabel(b, granularity, locale, 'full') })
-                  }
-                  onPointerEnter={() => setActive(i)}
-                  onPointerDown={() => setActive(i)}
-                  onFocus={() => setActive(i)}
-                  onBlur={() => setActive((a) => (a === i ? null : a))}
-                />
-              ))}
-            </div>
-
-            {/* A folded week answers a tap with its days, so it needs no tooltip over them. */}
-            {!byWeek && active !== null && buckets[active] && (
-              <ChartTooltip bucket={buckets[active]} granularity={granularity} at={x(active)} slots={n} />
-            )}
-          </div>
-
-          {/* The time axis: a few labels, centred under their slots. */}
-          <div aria-hidden="true" className="mt-1.5 flex h-4">
-            {buckets.map((b, i) => (
-              <div key={b.key} className="relative flex-1">
-                <span
-                  data-axis-label=""
-                  className={cn(
-                    'absolute start-1/2 top-0 whitespace-nowrap text-[11px] text-muted-foreground ltr:-translate-x-1/2 rtl:translate-x-1/2',
-                    i % stepPhone === 0 ? 'block' : 'hidden',
-                    i % stepWide === 0 ? 'sm:block' : 'sm:hidden',
-                  )}
-                >
-                  {axisLabel(b, i)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        ))}
+      </ul>
 
       {opened && (
         <WeekDays
@@ -659,17 +729,8 @@ export function PnlChart({ buckets: given, granularity: givenGranularity }: { bu
           onOpen={(from, to, label) => {
             // One dialog at a time: the week gives way to what made it.
             setOpenWeek(null);
-            setBreakdown({ from, to, label });
+            onOpen({ from, to, label });
           }}
-        />
-      )}
-      {breakdown && (
-        <PnlBreakdown
-          key={`${breakdown.from}…${breakdown.to}`}
-          from={breakdown.from}
-          to={breakdown.to}
-          label={breakdown.label}
-          onClose={() => setBreakdown(null)}
         />
       )}
     </div>
@@ -677,7 +738,7 @@ export function PnlChart({ buckets: given, granularity: givenGranularity }: { bu
 }
 
 /**
- * A folded week's own days, opened by tapping its column on a phone: each
+ * A folded week's own days, opened by tapping its tile on a phone: each
  * day's sales and net profit (a loss in red, its minus kept in an LTR run),
  * the week's total under them. Amounts are exact; the currency is said once.
  */
@@ -762,203 +823,66 @@ function WeekDays({
   );
 }
 
-/** One bucket's exact figures, beside the pointer and never past the plot's edges. */
-/** Less of the plot than this beside a bucket, and the tooltip would not fit there. */
-const TOOLTIP_ROOM_PCT = 25;
+/** How many waterfall lines the skeleton traces: sales to net with the usual expenses, no extras. */
+const SKELETON_LINES = 5;
+/** How many tiles the skeleton's strip traces. */
+const SKELETON_TILES = 4;
 
 /**
- * Where the tooltip sits: beside the bucket on the side with more room, so it
- * covers neither the hovered column nor the legend. When that side has too
- * little plot left — one bucket fills the whole width, so "beside" is past the
- * card's edge and the page scrolled sideways (owner 2026-10-19, All time with a
- * single day) — it is held to that side's edge of the plot instead.
- */
-export function tooltipPlace(at: number, slots: number): { left?: string; right?: string } {
-  const half = 50 / Math.max(1, slots);
-  if (at <= 50) {
-    const from = at + half;
-    return 100 - from >= TOOLTIP_ROOM_PCT ? { left: `calc(${from}% + 4px)` } : { right: '0px' };
-  }
-  const from = 100 - at + half;
-  return 100 - from >= TOOLTIP_ROOM_PCT ? { right: `calc(${from}% + 4px)` } : { left: '0px' };
-}
-
-function ChartTooltip({
-  bucket,
-  granularity,
-  at,
-  slots,
-}: {
-  bucket: PnlBucket;
-  granularity: Granularity;
-  /** The bucket's centre from the physical left, in percent. */
-  at: number;
-  slots: number;
-}) {
-  const t = useTranslations('analytics');
-  const locale = useLocale();
-  // Centred over the bucket, or held to the edge it is near.
-  // Inside the plot, at its top, beside the bucket on the side with more room,
-  // so it covers neither the hovered column nor the legend above.
-  const place = tooltipPlace(at, slots);
-  const loss = bucket.netProfitEgp < 0;
-  return (
-    <div
-      role="status"
-      data-testid="pnl-tooltip"
-      className="pointer-events-none absolute top-0 z-10 w-max min-w-44 max-w-full rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md"
-      style={place}
-    >
-      <p className="mb-1.5 font-medium text-foreground">{bucketLabel(bucket, granularity, locale, 'full')}</p>
-      <dl className="space-y-1">
-        <div className="flex items-center justify-between gap-4">
-          <dt className="flex items-center gap-1.5 text-muted-foreground">
-            <span aria-hidden="true" className="h-2.5 w-2 rounded-t-[2px] bg-primary-300" />
-            {t('pnl.sales')}
-          </dt>
-          <dd data-testid="pnl-tooltip-sales" className="font-semibold tabular-nums text-foreground">
-            <Money value={bucket.salesEgp} />
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <dt className="flex items-center gap-1.5 ps-3.5 text-muted-foreground">{t('pnl.grossProfit')}</dt>
-          <dd data-testid="pnl-tooltip-gross" className="tabular-nums text-foreground">
-            <Money value={bucket.grossProfitEgp} />
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <dt className="flex items-center gap-1.5 text-muted-foreground">
-            <span aria-hidden="true" className={cn('h-0.5 w-2.5 rounded-full', loss ? 'bg-destructive' : 'bg-primary-700')} />
-            {loss ? `${t('pnl.netProfit')} · ${t('pnl.loss')}` : t('pnl.netProfit')}
-          </dt>
-          <dd data-testid="pnl-tooltip-net" className={cn('font-semibold tabular-nums', tone(bucket.netProfitEgp))}>
-            <Money value={bucket.netProfitEgp} />
-          </dd>
-        </div>
-      </dl>
-    </div>
-  );
-}
-
-/** The largest expenses, the rest folded into one line that opens them in place. */
-function Expenses({
-  rows,
-  categoryLabel,
-}: {
-  rows: ProfitAndLoss['expensesByCategory'];
-  categoryLabel: (category: string) => string;
-}) {
-  const t = useTranslations('analytics');
-  const [open, setOpen] = useState(false);
-  const shown = open ? rows : rows.slice(0, TOP_CATEGORIES);
-  const rest = rows.slice(TOP_CATEGORIES);
-  // The folded categories' total, to the piastre: the API's amounts, in cents.
-  const restTotal = rest.reduce((s, c) => s + Math.round(c.amountEgp * 100), 0) / 100;
-  const max = Math.max(...rows.map((c) => Math.abs(c.amountEgp)), 0);
-
-  return (
-    <div>
-      <h3 className="mb-2 text-sm font-semibold text-foreground">{t('pnl.expensesByCategory')}</h3>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('pnl.noExpenses')}</p>
-      ) : (
-        <>
-          <ul data-testid="pnl-categories" className="grid gap-x-8 gap-y-2.5 text-sm md:grid-cols-2">
-            {shown.map((c) => (
-              <li key={c.category} data-category={c.category}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-foreground" title={categoryLabel(c.category)}>
-                    <bdi>{categoryLabel(c.category)}</bdi>
-                  </span>
-                  <Money value={c.amountEgp} className="whitespace-nowrap tabular-nums text-foreground" />
-                </div>
-                <div className="mt-1 h-1 rounded-full bg-muted">
-                  <div
-                    className={cn('h-full rounded-full', c.amountEgp < 0 ? 'bg-success/60' : 'bg-primary-300')}
-                    style={{ width: `${max > 0 ? (Math.abs(c.amountEgp) / max) * 100 : 0}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-          {rest.length > 0 && (
-            <button
-              type="button"
-              data-testid="pnl-more"
-              aria-expanded={open}
-              onClick={() => setOpen((o) => !o)}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {open ? (
-                t('pnl.showFewer')
-              ) : (
-                <>
-                  {t('pnl.moreCategories', { count: rest.length })}
-                  <span aria-hidden="true">·</span>
-                  <Money value={restTotal} />
-                </>
-              )}
-              <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', open ? 'rotate-180' : '')} />
-            </button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-/**
- * The section's shape while it loads: four tiles, the fold open as it arrives
- * (its header, the lines from sales to net), the chart, the
- * expense rows.
+ * The section's shape while it loads: the net profit line, the waterfall's
+ * rows (label, track, amount), then the largest expenses beside the strip of
+ * tiles.
  */
 export function ProfitAndLossSkeleton() {
   return (
-    <SkeletonRegion testId="pnl-skeleton" className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {repeat(4, (i) => (
-          <div key={i} className="rounded-lg border border-border px-3 py-3 sm:px-4">
-            <SkeletonText size="xs" className="w-16" />
-            <Skeleton className="mt-1 h-7 w-24 sm:h-8" />
-            <SkeletonText size="xs" className="mt-0.5 w-20" />
-          </div>
-        ))}
+    <SkeletonRegion testId="pnl-skeleton" className="@container space-y-5">
+      <div data-testid="pnl-skeleton-hero" className="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
+        <Skeleton className="h-9 w-48 @[35rem]:h-10" />
+        <Skeleton className="h-5 w-24 rounded-full" />
       </div>
-      <div data-testid="pnl-skeleton-adds-up" className="rounded-lg bg-muted/40 px-3 py-2 sm:px-4">
-        <SkeletonText className="w-32" />
-        <div className="mt-2 max-w-md">
-          {repeat(7, (i) => (
+      <div className="space-y-2">
+        <div data-testid="pnl-skeleton-waterfall" className="flex flex-col gap-2">
+          {repeat(SKELETON_LINES, (i) => (
             <div
               key={i}
               data-skeleton-line
-              className={cn('flex justify-between gap-3 py-1', i === 2 || i === 6 ? 'border-t border-border' : '')}
+              className={cn(ROW_GRID, i === SKELETON_LINES - 1 && 'mt-1 border-t border-border pt-2.5')}
             >
-              <SkeletonText className="w-28" />
-              <SkeletonText className="w-20" />
+              <SkeletonText className="w-16 @[35rem]:w-20" />
+              <Skeleton className="h-6 w-full rounded-md" />
+              <SkeletonText className="w-14" lineClassName="justify-end" />
             </div>
           ))}
         </div>
+        <SkeletonText size="xs" className="w-52" />
       </div>
-      <div>
-        <SkeletonText className="mb-3 w-40" />
-        <div className="flex h-48 items-end gap-1 ps-11 sm:h-60">
-          {repeat(18, (i) => (
-            <div key={i} className="flex h-full flex-1 items-end justify-center">
-              <Skeleton className="w-[70%] max-w-6 rounded-b-none" style={{ height: `${25 + ((i * 37) % 60)}%` }} />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-x-8 gap-y-2.5 md:grid-cols-2">
-        {repeat(4, (i) => (
-          <div key={i}>
-            <div className="flex justify-between gap-3">
-              <SkeletonText className="w-24" />
-              <SkeletonText className="w-20" />
-            </div>
-            <Skeleton className="mt-1 h-1 w-full rounded-full" />
+      <div className="grid gap-6 @[35rem]:grid-cols-2 @[35rem]:gap-5">
+        <div>
+          <SkeletonText className="mb-2 w-32" />
+          <div className="flex flex-col gap-2.5">
+            {repeat(TOP_CATEGORIES, (i) => (
+              <div key={i}>
+                <div className="flex justify-between gap-3">
+                  <SkeletonText className="w-24" />
+                  <SkeletonText className="w-20" />
+                </div>
+                <Skeleton className="mt-1 h-1.5 w-full rounded-full" />
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+        <div>
+          <SkeletonText className="mb-2 w-24" />
+          <div data-testid="pnl-skeleton-tiles" className="flex gap-2">
+            {repeat(SKELETON_TILES, (i) => (
+              <div key={i} data-skeleton-tile className="min-w-[6.5rem] flex-1 rounded-lg bg-muted/60 px-2.5 py-2">
+                <SkeletonText size="xs" className="w-10" />
+                <Skeleton className="my-0.5 h-4 w-14" />
+                <SkeletonText size="xs" className="w-16" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </SkeletonRegion>
   );

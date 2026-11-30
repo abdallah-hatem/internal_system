@@ -7,19 +7,20 @@ import en from '@/i18n/locales/en.json';
 import AnalyticsPage from '@/app/[locale]/analytics/page';
 import {
   ProfitAndLossSection,
-  niceScale,
+  isQuietPeriod,
   periodParams,
+  waterfallRows,
   type Granularity,
   type PnlBucket,
   type ProfitAndLoss,
-  tooltipPlace,
 } from './profit-and-loss-section';
 
 /**
- * Profit and loss at the top of Analytics (owner 2026-10-18, "Option A";
- * BUSINESS_LOGIC §9). The figures are the API's; this lays them out — four
- * tiles, how they add up, one chart, the largest expenses — keeps the period
- * in the address and asks for the days it names.
+ * Profit and loss at the top of Analytics, "Where the money went" (owner
+ * 2026-12-01, option A; BUSINESS_LOGIC §9). The figures are the API's; this
+ * lays them out — the net profit line, the waterfall from sales to net, the
+ * largest expenses and a tile per day, week or month — keeps the period in
+ * the address and asks for the days it names.
  */
 
 const nav = vi.hoisted(() => ({ query: '', push: vi.fn() }));
@@ -38,7 +39,7 @@ vi.mock('@/lib/api', () => ({
       get(url, opts?.params);
       // The rest of the Analytics page asks for lists; only the P&L is an object.
       if (!url.startsWith('/analytics/profit-and-loss')) return Promise.resolve({ data: { data: [] } });
-      // A bar's breakdown (pnl-breakdown.test.tsx covers it): an empty one here.
+      // A breakdown (pnl-breakdown.test.tsx covers it): an empty one here.
       if (url === '/analytics/profit-and-loss/breakdown') return Promise.resolve({ data: { data: EMPTY_BREAKDOWN } });
       const r = typeof reply === 'function' ? reply() : reply;
       return r.then((data) => ({ data: { data } }));
@@ -71,10 +72,22 @@ const bucket = (key: string, from: string, to: string, salesEgp: number, netProf
   netProfitEgp,
 });
 
+/** This month to today (Sun Oct 18, 2026) by day, as the API sends it: every day, quiet ones too. */
+function octoberDays(): PnlBucket[] {
+  return Array.from({ length: 18 }, (_, i) => {
+    const d = `2026-10-${String(i + 1).padStart(2, '0')}`;
+    // Cents everywhere, a loss on the 4th and the 12th, nothing on the 7th.
+    const sales = i === 6 ? 0 : 1_000 + i * 100.15;
+    const net = i === 3 ? -2_500.5 : i === 11 ? -0.05 : i === 6 ? 0 : 150.1 + i;
+    return { key: d, from: d, to: d, salesEgp: sales, grossProfitEgp: Math.round(sales * 38) / 100, expensesEgp: 10.01 * i, netProfitEgp: net };
+  });
+}
+
+/** This month so far: within a breakdown's 31 days, so every line opens the period. */
 const PNL: ProfitAndLoss = {
-  from: '2026-09-01',
+  from: '2026-10-01',
   to: '2026-10-18',
-  allTime: true,
+  allTime: false,
   salesEgp: 1_342_567.89,
   cogsEgp: 832_000,
   grossProfitEgp: 510_567.89,
@@ -93,11 +106,25 @@ const PNL: ProfitAndLoss = {
     { category: 'bank_fees', amountEgp: 4_000.25 },
     { category: 'utilities', amountEgp: 1_712.15 },
   ],
-  granularity: 'month',
-  buckets: [
-    bucket('2026-09', '2026-09-01', '2026-09-30', 1_234.56, -2_100.25),
-    bucket('2026-10', '2026-10-01', '2026-10-18', 1_341_333.33, 127_145.74),
-  ],
+  granularity: 'day',
+  buckets: octoberDays(),
+};
+
+/** A period with nothing in it at all, as the API answers one. */
+const QUIET: ProfitAndLoss = {
+  ...PNL,
+  salesEgp: 0,
+  cogsEgp: 0,
+  grossProfitEgp: 0,
+  grossProfitPctOfSales: null,
+  expensesEgp: 0,
+  recoveredEgp: 0,
+  otherIncomeEgp: 0,
+  exchangeDifferenceEgp: 0,
+  netProfitEgp: 0,
+  netProfitPctOfSales: null,
+  expensesByCategory: [],
+  buckets: octoberDays().map((b) => ({ ...b, salesEgp: 0, grossProfitEgp: 0, expensesEgp: 0, netProfitEgp: 0 })),
 };
 
 /** `n` buckets of a granularity, as the API cuts them (shape only; the figures are made up). */
@@ -105,7 +132,8 @@ function bucketsOf(granularity: Granularity, n: number): PnlBucket[] {
   return Array.from({ length: n }, (_, i) => {
     if (granularity === 'month') {
       const m = new Date(Date.UTC(2026, i, 1)).toISOString().slice(0, 10);
-      return bucket(m.slice(0, 7), m, m, 1_000 * (i + 1), 100 * (i % 3) - 50);
+      const end = new Date(Date.UTC(2026, i + 1, 0)).toISOString().slice(0, 10);
+      return bucket(m.slice(0, 7), m, end, 1_000 * (i + 1), 100 * (i % 3) - 50);
     }
     const step = granularity === 'week' ? 7 : 1;
     const from = new Date(Date.UTC(2026, 7, 1) + i * step * 86_400_000).toISOString().slice(0, 10);
@@ -125,6 +153,13 @@ function renderIn(locale: 'en' | 'ar' = 'en', what: 'section' | 'page' = 'sectio
   // A fresh element, as a navigation gives: the same one would let React skip the render.
   return { ...view, again: () => view.rerender(tree()) };
 }
+
+const line = (key: string) => screen.getByTestId('pnl-waterfall').querySelector<HTMLElement>(`[data-line="${key}"]`);
+const amountOf = (key: string) => line(key)!.querySelector('[data-amount]')!;
+const barOf = (key: string) => line(key)!.querySelector<HTMLElement>('[data-wf-bar]');
+const breakdownCalls = () => get.mock.calls.filter(([url]) => url === '/analytics/profit-and-loss/breakdown').map(([, p]) => p);
+const closeBreakdown = () =>
+  fireEvent.click(within(screen.getByTestId('pnl-breakdown')).getByRole('button', { name: en.common.close }));
 
 beforeEach(() => {
   nav.query = '';
@@ -150,259 +185,325 @@ describe('periodParams — Cairo days', () => {
   });
 });
 
-describe('niceScale — the chart’s pounds axis', () => {
-  it('always takes in zero, ends on round ticks, and never divides by nothing', () => {
-    expect(niceScale(0, 1_341_333)).toEqual({ min: 0, max: 1_500_000, ticks: [0, 500_000, 1_000_000, 1_500_000] });
-    const loss = niceScale(-2_100, 9_000);
-    expect(loss.min).toBeLessThan(0);
-    expect(loss.ticks).toContain(0);
-    expect(niceScale(0, 0)).toEqual({ min: 0, max: 1, ticks: [0] });
-    expect(niceScale(-500, -100).max).toBe(0);
+describe('waterfallRows — where each bar sits', () => {
+  const row = (d: ProfitAndLoss, key: string) => waterfallRows(d).rows.find((r) => r.key === key)!;
+
+  it('sales fill the track; cost of goods starts at the gross-profit edge; expenses end there; gross and net start at zero', () => {
+    const sales = row(PNL, 'sales');
+    const cogs = row(PNL, 'cogs');
+    const gross = row(PNL, 'gross');
+    const expenses = row(PNL, 'expenses');
+    const net = row(PNL, 'net');
+    expect([sales.start, sales.width]).toEqual([0, 100]);
+    expect(cogs.start).toBeCloseTo(gross.width, 6);
+    expect(cogs.start + cogs.width).toBeCloseTo(100, 6);
+    expect(gross.start).toBe(0);
+    expect(gross.width).toBeCloseTo((510_567.89 / 1_342_567.89) * 100, 6);
+    expect(expenses.start + expenses.width).toBeCloseTo(gross.width, 6);
+    expect(net.start).toBe(0);
+    expect(net.width).toBeCloseTo((125_045.49 / 1_342_567.89) * 100, 6);
+    // Nothing below zero: no zero mark.
+    expect(waterfallRows(PNL).zero).toBe(0);
+  });
+
+  it('the amounts are the API’s, signed as they move profit — nothing added up', () => {
+    expect(waterfallRows(PNL).rows.map((r) => [r.key, r.amount, r.kind])).toEqual([
+      ['sales', 1_342_567.89, 'start'],
+      ['cogs', -832_000, 'minus'],
+      ['gross', 510_567.89, 'subtotal'],
+      ['expenses', -385_712.4, 'minus'],
+      ['recovered', 400, 'plus'],
+      ['exchange', -210, 'minus'],
+      ['net', 125_045.49, 'total'],
+    ]);
+  });
+
+  it('no sales and a loss: the scale is the largest line, so the bars still draw, and a zero mark sits at the end', () => {
+    const d: ProfitAndLoss = { ...QUIET, expensesEgp: 500, netProfitEgp: -500 };
+    const { rows, zero } = waterfallRows(d);
+    const expenses = rows.find((r) => r.key === 'expenses')!;
+    const net = rows.find((r) => r.key === 'net')!;
+    expect([expenses.start, expenses.width]).toEqual([0, 100]);
+    expect([net.start, net.width]).toEqual([0, 100]);
+    expect(zero).toBe(100);
+    for (const r of rows) {
+      expect(Number.isFinite(r.start)).toBe(true);
+      expect(Number.isFinite(r.width)).toBe(true);
+    }
+  });
+
+  it('sales, then a loss bigger than the gross profit: the running level goes below zero and the scale takes it in', () => {
+    const d: ProfitAndLoss = { ...PNL, salesEgp: 1_000, cogsEgp: 800, grossProfitEgp: 200, expensesEgp: 500, recoveredEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -300 };
+    const { rows, zero } = waterfallRows(d);
+    // Scale −300 … 1,000: zero sits 300/1300 along.
+    expect(zero).toBeCloseTo((300 / 1_300) * 100, 6);
+    for (const r of rows) {
+      expect(r.start).toBeGreaterThanOrEqual(0);
+      expect(r.start + r.width).toBeLessThanOrEqual(100 + 1e-9);
+    }
+    const net = rows.find((r) => r.key === 'net')!;
+    expect(net.start).toBeCloseTo(0, 6);
+    expect(net.width).toBeCloseTo(zero, 6);
+  });
+
+  it('an income above sales (recovered, other income) widens the scale instead of running off the track', () => {
+    const d: ProfitAndLoss = { ...PNL, salesEgp: 100, cogsEgp: 0, grossProfitEgp: 100, expensesEgp: 0, recoveredEgp: 0, otherIncomeEgp: 100, exchangeDifferenceEgp: 0, netProfitEgp: 200 };
+    const other = waterfallRows(d).rows.find((r) => r.key === 'otherIncome')!;
+    expect(other.start + other.width).toBeCloseTo(100, 6);
+    expect(waterfallRows(d).rows.find((r) => r.key === 'sales')!.width).toBeCloseTo(50, 6);
   });
 });
 
-describe('the tiles', () => {
-  it('this month by default (owner 2026-10-19): asks for this month’s days; four tiles, compact, the exact amount on hover', async () => {
+describe('isQuietPeriod', () => {
+  it('only when every figure, category and bucket is zero', () => {
+    expect(isQuietPeriod(QUIET)).toBe(true);
+    expect(isQuietPeriod(PNL)).toBe(false);
+    expect(isQuietPeriod({ ...QUIET, exchangeDifferenceEgp: 1 })).toBe(false);
+    // Offsetting days still happened: a +100 and a −100 are not a quiet period.
+    const buckets = QUIET.buckets.map((b, i) => (i === 0 ? { ...b, netProfitEgp: 100 } : i === 1 ? { ...b, netProfitEgp: -100 } : b));
+    expect(isQuietPeriod({ ...QUIET, buckets })).toBe(false);
+  });
+});
+
+describe('the net profit line', () => {
+  it('this month by default (owner 2026-10-19): asks for this month’s days; net profit to the piastre, green, its share of sales', async () => {
     renderIn();
     const net = await screen.findByTestId('pnl-net-value');
     expect(get).toHaveBeenCalledWith('/analytics/profit-and-loss', { from: '2026-10-01', to: '2026-10-31' });
     expect(get).not.toHaveBeenCalledWith('/analytics/profit-and-loss', {});
-    const value = (id: string) => screen.getByTestId(`${id}-value`);
-    expect(value('pnl-tile-sales').textContent).toBe('1.34MEGP');
-    expect(value('pnl-tile-sales').getAttribute('title')).toBe('1,342,567.89 EGP');
-    expect(value('pnl-tile-expenses').textContent).toBe('385.7KEGP');
-    expect(value('pnl-tile-expenses').getAttribute('title')).toBe('385,712.40 EGP');
-    expect(value('pnl-tile-gross').getAttribute('title')).toBe('510,567.89 EGP');
-    expect(net.textContent).toBe('125KEGP');
-    expect(net.getAttribute('title')).toBe('125,045.49 EGP');
+    expect(net.textContent).toBe('125,045.49 EGP');
     expect(net.className).toContain('text-success');
     expect(screen.getByTestId('pnl-pct').textContent).toBe('9.3% of sales');
-    expect(screen.getByTestId('pnl-gross-pct').textContent).toBe('38.0% of sales');
-    expect(screen.getByTestId('pnl-tile-sales').textContent).toContain('Cost of goods 832K');
-    expect(screen.getByTestId('pnl-tile-expenses').textContent).toContain('6 categories');
-    expect(screen.getByTestId('pnl-range').textContent).toBe('Sep 1, 2026 – today');
+    expect(screen.getByTestId('pnl-pct').className).toContain('text-success');
+    expect(screen.getByTestId('pnl-net-note').textContent).toBe('Net profit');
+    expect(screen.getByTestId('pnl-range').textContent).toBe('Oct 1, 2026 – today');
     expect(within(screen.getByTestId('pnl-period')).getByRole('button', { name: 'This month' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(screen.getByTestId('pnl-period')).getByRole('button', { name: 'All time' }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('no sales: both shares of sales are a dash, never NaN% or Infinity%', async () => {
-    reply = () =>
-      Promise.resolve({
-        ...PNL,
-        salesEgp: 0,
-        cogsEgp: 0,
-        grossProfitEgp: 0,
-        grossProfitPctOfSales: null,
-        netProfitEgp: -500,
-        netProfitPctOfSales: null,
-      });
-    renderIn();
-    expect((await screen.findByTestId('pnl-pct')).textContent).toBe('— of sales');
-    expect(screen.getByTestId('pnl-gross-pct').textContent).toBe('— of sales');
-    expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
-  });
-
-  it('a loss: net profit in the destructive colour, with the falling arrow — never green', async () => {
+  it('a loss: red, called a loss — on the line and on the waterfall’s total — never green', async () => {
     reply = () => Promise.resolve({ ...PNL, netProfitEgp: -1234.5, netProfitPctOfSales: -6.2 });
     renderIn();
     const net = await screen.findByTestId('pnl-net-value');
     expect(net.className).toContain('text-destructive');
     expect(net.className).not.toContain('text-success');
-    expect(net.textContent).toBe('-1.2KEGP');
-    expect(net.getAttribute('title')).toBe('-1,234.50 EGP');
+    expect(net.textContent).toBe('-1,234.50 EGP');
+    expect(screen.getByTestId('pnl-net').getAttribute('data-loss')).toBe('true');
+    expect(screen.getByTestId('pnl-net-note').textContent).toBe('Net loss');
     expect(screen.getByTestId('pnl-pct').textContent).toBe('-6.2% of sales');
+    expect(screen.getByTestId('pnl-pct').className).toContain('text-destructive');
+    expect(line('net')!.querySelector('[data-label]')!.textContent).toBe('Net loss');
+    expect(amountOf('net').textContent).toBe('−1,235');
+    expect(amountOf('net').className).toContain('text-destructive');
+    expect(barOf('net')!.className).toContain('bg-destructive');
   });
 
-  it('a loss in Arabic keeps its minus inside the digits’ LTR run, so it cannot drift to the far side', async () => {
+  it('a loss with nothing sold: no share of sales at all (never NaN%), and the bars still draw', async () => {
+    reply = () => Promise.resolve({ ...QUIET, expensesEgp: 500, netProfitEgp: -500, expensesByCategory: [{ category: 'rent', amountEgp: 500 }] });
+    renderIn();
+    await screen.findByTestId('pnl-net-value');
+    expect(screen.queryByTestId('pnl-pct')).toBeNull();
+    expect(screen.getByTestId('pnl-gross-pct').textContent).toBe('— of sales');
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
+    // The loss is drawn on the whole track, not as a row of slivers.
+    expect(barOf('expenses')!.getAttribute('data-width')).toBe('100');
+    expect(barOf('net')!.getAttribute('data-width')).toBe('100');
+    expect(screen.queryByTestId('pnl-empty')).toBeNull();
+  });
+
+  it('in Arabic the loss keeps its minus inside the amount’s LTR run, and says so in Arabic', async () => {
     reply = () => Promise.resolve({ ...PNL, netProfitEgp: -1234.5, netProfitPctOfSales: -6.2 });
     renderIn('ar');
     const net = await screen.findByTestId('pnl-net-value');
-    expect(net.querySelector('bdi[dir="ltr"]')!.textContent).toBe('-1.2');
-    expect(net.textContent).toContain('ألف');
-    expect(net.className).toContain('text-destructive');
+    const money = net.querySelector('[data-slot="money"]')!;
+    expect(money.getAttribute('dir')).toBe('ltr');
+    expect(money.textContent!.startsWith('-')).toBe(true);
+    expect(screen.getByTestId('pnl-net-note').textContent).toBe(ar.analytics.pnl.netLoss);
+    expect(amountOf('net').querySelector('bdi[dir="ltr"]')!.textContent).toBe('−1,235');
   });
+});
 
-  it('how it adds up: sales, COGS, gross, expenses, the non-zero extras only, net — to the piastre', async () => {
+describe('the waterfall', () => {
+  it('sales, cost of goods, gross profit, expenses, the non-zero extras, net profit — the API’s figures in order', async () => {
     renderIn();
-    // Open from the start (owner 2026-10-31); the trigger still folds it away.
-    const open = await screen.findByRole('button', { name: 'How it adds up' });
-    expect(open.getAttribute('aria-expanded')).toBe('true');
-    expect(open.getAttribute('type')).toBe('button');
-    const summary = screen.getByTestId('pnl-summary');
-    const lines = [...summary.querySelectorAll('[data-line]')].map((l) => l.getAttribute('data-line'));
-    // Other income is zero, so it is not shown; recovered and exchange are.
-    expect(lines).toEqual(['sales', 'cogs', 'gross', 'expenses', 'recovered', 'exchange', 'net']);
-    const line = (k: string) => summary.querySelector(`[data-line="${k}"]`)!.textContent;
-    expect(line('sales')).toContain('1,342,567.89');
-    expect(line('cogs')).toContain('832,000.00');
-    expect(line('gross')).toContain('510,567.89');
-    expect(line('expenses')).toContain('385,712.40');
-    expect(line('recovered')).toContain('400.00');
-    expect(line('exchange')).toContain('210.00');
-    expect(line('net')).toContain('125,045.49');
-    fireEvent.click(open);
-    expect(open.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByTestId('pnl-summary')).toBeNull();
-    fireEvent.click(open);
-    expect(screen.getByTestId('pnl-summary')).toBeTruthy();
+    await screen.findByTestId('pnl-waterfall');
+    const rows = [...screen.getByTestId('pnl-waterfall').querySelectorAll<HTMLElement>('[data-line]')];
+    // Other income is zero, so it is not shown; recovered and the exchange loss are.
+    expect(rows.map((r) => r.getAttribute('data-line'))).toEqual(['sales', 'cogs', 'gross', 'expenses', 'recovered', 'exchange', 'net']);
+    expect(rows.map((r) => r.querySelector('[data-label]')!.textContent)).toEqual([
+      'Sales',
+      en.analytics.pnl.breakdown.cogs,
+      'Gross profit',
+      'Expenses',
+      en.analytics.pnl.recovered,
+      en.exchangeResult.loss,
+      'Net profit',
+    ]);
+    // Whole pounds on the line; the exact figure on hover and for a screen reader.
+    expect(rows.map((r) => r.querySelector('[data-amount]')!.textContent)).toEqual([
+      '1,342,568',
+      '−832,000',
+      '510,568',
+      '−385,712',
+      '+400',
+      '−210',
+      '125,045',
+    ]);
+    expect(amountOf('sales').getAttribute('title')).toBe('1,342,567.89 EGP');
+    expect(amountOf('expenses').getAttribute('title')).toBe('-385,712.40 EGP');
+    expect(amountOf('net').getAttribute('title')).toBe('125,045.49 EGP');
+    expect(line('gross')!.getAttribute('aria-label')).toBe('Gross profit: 510,567.89 EGP');
+    // Gross profit is the subtotal with its share of sales; net profit the total, after a rule.
+    expect(line('gross')!.getAttribute('data-kind')).toBe('subtotal');
+    expect(line('gross')!.querySelector('[data-label]')!.parentElement!.className).toContain('font-semibold');
+    expect(screen.getByTestId('pnl-gross-pct').textContent).toBe('38.0% of sales');
+    expect(line('net')!.getAttribute('data-kind')).toBe('total');
+    expect(line('net')!.className).toContain('border-t');
+    expect(amountOf('net').className).toContain('text-success');
+    // Every bar is placed with logical properties, so it mirrors in Arabic.
+    for (const bar of screen.getByTestId('pnl-waterfall').querySelectorAll<HTMLElement>('[data-wf-bar]')) {
+      expect(bar.style.left).toBe('');
+      expect(bar.style.right).toBe('');
+    }
+    expect(barOf('sales')!.getAttribute('data-width')).toBe('100');
   });
 
-  // Owner 2026-11-06: "Exchange-rate loss on the lender repayments −3,183.74 —
-  // this needs to show that it's a loss". The API's figure is above zero for a
-  // loss (more pounds paid than the debt was worth) and below for a gain.
-  describe('the exchange line says loss or gain', () => {
-    const exchangeLine = () => screen.getByTestId('pnl-summary').querySelector('[data-line="exchange"]') as HTMLElement | null;
+  it('other income shows only when it is not zero, as a plus', async () => {
+    reply = () => Promise.resolve({ ...PNL, otherIncomeEgp: 150.4, recoveredEgp: 0 });
+    renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    expect(line('recovered')).toBeNull();
+    expect(amountOf('otherIncome').textContent).toBe('+150');
+    expect(line('otherIncome')!.getAttribute('data-kind')).toBe('plus');
+  });
 
-    it('a loss: "Exchange-rate loss", its hint, the figure red with a minus', async () => {
+  // Owner 2026-11-06: an exchange difference says loss or gain, never "difference".
+  // The API's figure is above zero for a loss (more pounds paid than the debt
+  // was worth) and below for a gain (`exchangeResult`).
+  describe('the exchange line says loss or gain', () => {
+    it('a loss: "Exchange-rate loss", the figure red with a minus', async () => {
       reply = () => Promise.resolve({ ...PNL, exchangeDifferenceEgp: 3183.74 });
       renderIn();
-      await screen.findByRole('button', { name: 'How it adds up' });
-      const line = exchangeLine()!;
-      expect(within(line).getByTestId('exchange-line-label').textContent).toBe('Exchange-rate loss');
-      expect(within(line).getByTestId('exchange-line-label').className).toContain('text-destructive');
-      expect(within(line).getByTestId('exchange-line-hint').textContent).toBe('Paid back the lender at a higher rate than borrowed');
-      const amount = within(line).getByTestId('exchange-line-amount');
-      expect(amount.textContent).toBe('−3,183.74 EGP');
-      expect(amount.className).toContain('text-destructive');
-      expect(amount.getAttribute('dir')).toBe('ltr');
-      // Never the neutral word, and never a second minus in the operator column.
-      expect(line.textContent).not.toMatch(/difference/i);
-      expect(line.textContent!.match(/−/g)).toHaveLength(1);
+      await screen.findByTestId('pnl-waterfall');
+      expect(line('exchange')!.querySelector('[data-label]')!.textContent).toBe('Exchange-rate loss');
+      expect(amountOf('exchange').textContent).toBe('−3,184');
+      expect(amountOf('exchange').className).toContain('text-destructive');
+      expect(amountOf('exchange').getAttribute('title')).toBe('-3,183.74 EGP');
+      expect(barOf('exchange')!.className).toContain('bg-destructive');
+      expect(line('exchange')!.textContent).not.toMatch(/difference/i);
     });
 
-    it('a gain: "Exchange-rate gain", its hint, the figure green with a plus', async () => {
+    it('a gain: "Exchange-rate gain", the figure green with a plus', async () => {
       reply = () => Promise.resolve({ ...PNL, exchangeDifferenceEgp: -1200 });
       renderIn();
-      await screen.findByRole('button', { name: 'How it adds up' });
-      const line = exchangeLine()!;
-      expect(within(line).getByTestId('exchange-line-label').textContent).toBe('Exchange-rate gain');
-      expect(within(line).getByTestId('exchange-line-hint').textContent).toBe('Paid back the lender at a lower rate than borrowed');
-      const amount = within(line).getByTestId('exchange-line-amount');
-      expect(amount.textContent).toBe('+1,200.00 EGP');
-      expect(amount.className).toContain('text-success');
-      expect(line.textContent).not.toContain('−');
-      expect(amount.textContent).not.toContain('-');
+      await screen.findByTestId('pnl-waterfall');
+      expect(line('exchange')!.querySelector('[data-label]')!.textContent).toBe('Exchange-rate gain');
+      expect(amountOf('exchange').textContent).toBe('+1,200');
+      expect(amountOf('exchange').className).toContain('text-success');
+      expect(line('exchange')!.getAttribute('data-kind')).toBe('plus');
     });
 
     it('zero: no line at all', async () => {
       reply = () => Promise.resolve({ ...PNL, exchangeDifferenceEgp: 0 });
       renderIn();
-      await screen.findByRole('button', { name: 'How it adds up' });
-      expect(exchangeLine()).toBeNull();
-      expect(screen.queryByTestId('exchange-line')).toBeNull();
+      await screen.findByTestId('pnl-waterfall');
+      expect(line('exchange')).toBeNull();
     });
 
-    it('in Arabic: the loss in words, the minus kept in front of the digits', async () => {
+    it('in Arabic: the loss in words', async () => {
       reply = () => Promise.resolve({ ...PNL, exchangeDifferenceEgp: 3183.74 });
       renderIn('ar');
-      await screen.findByTestId('pnl-summary');
-      const line = exchangeLine()!;
-      expect(within(line).getByTestId('exchange-line-label').textContent).toBe(ar.exchangeResult.loss);
-      expect(within(line).getByTestId('exchange-line-hint').textContent).toBe(ar.exchangeResult.lossHint);
-      const amount = within(line).getByTestId('exchange-line-amount');
-      expect(amount.textContent!.startsWith('−')).toBe(true);
-      expect(amount.getAttribute('dir')).toBe('ltr');
+      await screen.findByTestId('pnl-waterfall');
+      expect(line('exchange')!.querySelector('[data-label]')!.textContent).toBe(ar.exchangeResult.loss);
+      expect(amountOf('exchange').querySelector('bdi[dir="ltr"]')!.textContent).toBe('−3,184');
     });
   });
 
-  // Owner 2026-11-08: Cash paid out was confusing in "How it adds up"; removed.
-  it('how it adds up shows no cash paid out', async () => {
+  it('a line opens what made the whole period; closed and opened from a tile, it is that tile’s days', async () => {
     renderIn();
-    await screen.findByRole('button', { name: 'How it adds up' });
-    expect(screen.queryByTestId('pnl-cash-out')).toBeNull();
-    expect(screen.queryByText('Cash paid out')).toBeNull();
+    await screen.findByTestId('pnl-waterfall');
+    expect(screen.getByTestId('pnl-hint').textContent).toBe(en.analytics.pnl.breakdown.clickHint);
+    const expenses = line('expenses')!;
+    expect(expenses.tagName).toBe('BUTTON');
+    expect(expenses.getAttribute('type')).toBe('button');
+    fireEvent.click(expenses);
+    const popup = screen.getByTestId('pnl-breakdown');
+    expect([popup.getAttribute('data-from'), popup.getAttribute('data-to')]).toEqual(['2026-10-01', '2026-10-18']);
+    expect(within(popup).getByRole('heading', { level: 2 }).textContent).toBe('Oct 1, 2026 – today');
+    expect(breakdownCalls()).toEqual([{ from: '2026-10-01', to: '2026-10-18' }]);
+
+    // The second visit: a tile now, and the dialog is that day's, not the period's.
+    closeBreakdown();
+    expect(screen.queryByTestId('pnl-breakdown')).toBeNull();
+    fireEvent.click(screen.getByTestId('pnl-buckets').querySelector('[data-bucket="2026-10-04"]')!);
+    const day = screen.getByTestId('pnl-breakdown');
+    expect([day.getAttribute('data-from'), day.getAttribute('data-to')]).toEqual(['2026-10-04', '2026-10-04']);
+    expect(within(day).getByRole('heading', { level: 2 }).textContent).toBe('Sun, Oct 4, 2026');
+  });
+
+  it('a period longer than a breakdown reaches (31 days): the lines are not buttons, the hint says to pick a period — never a dead end', async () => {
+    nav.query = 'period=year';
+    reply = () => Promise.resolve({ ...PNL, from: '2026-01-01', granularity: 'month', buckets: bucketsOf('month', 10) });
+    renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    expect(line('sales')!.tagName).toBe('DIV');
+    expect(screen.getByTestId('pnl-waterfall').querySelectorAll('button')).toHaveLength(0);
+    expect(screen.getByTestId('pnl-hint').textContent).toBe(en.analytics.pnl.breakdown.clickHintLong);
+    fireEvent.click(line('sales')!);
+    expect(screen.queryByTestId('pnl-breakdown')).toBeNull();
+    // A month still opens.
+    fireEvent.click(screen.getByTestId('pnl-buckets').querySelector('[data-bucket="2026-03"]')!);
+    const popup = screen.getByTestId('pnl-breakdown');
+    expect([popup.getAttribute('data-from'), popup.getAttribute('data-to')]).toEqual(['2026-03-01', '2026-03-31']);
+  });
+
+  it('a period of exactly 31 days still opens from a line; 32 days does not', async () => {
+    reply = () => Promise.resolve({ ...PNL, from: '2026-09-18', to: '2026-10-18' });
+    const { unmount } = renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    expect(line('net')!.tagName).toBe('BUTTON');
+    unmount();
+    reply = () => Promise.resolve({ ...PNL, from: '2026-09-17', to: '2026-10-18' });
+    renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    expect(line('net')!.tagName).toBe('DIV');
   });
 });
 
-describe('the chart', () => {
-  it.each([
-    ['day', 18, 'by day'],
-    ['week', 9, 'by week, Saturday to Friday'],
-    ['month', 10, 'by month'],
-  ] as const)('one column, one point and one hit target per %s bucket', async (granularity, n, says) => {
-    reply = () => Promise.resolve({ ...PNL, granularity, buckets: bucketsOf(granularity, n) });
+describe('a period with nothing in it', () => {
+  it('a calm empty state — no hero of zero, no row of zero bars, no tiles', async () => {
+    reply = () => Promise.resolve(QUIET);
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.getAttribute('data-granularity')).toBe(granularity);
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(n);
-    expect(chart.querySelectorAll('[data-bar]')).toHaveLength(n);
-    expect(chart.querySelectorAll('[data-point]')).toHaveLength(n);
-    expect(screen.getByTestId('pnl-line').getAttribute('points')!.split(' ')).toHaveLength(n);
-    expect(chart.textContent).toContain(says);
-    // A legend names both series and what a red point means.
-    expect(within(screen.getByTestId('pnl-legend')).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Sales',
-      'Net profit',
-      'Loss',
-    ]);
+    expect((await screen.findByTestId('pnl-empty')).textContent).toBe(en.analytics.pnl.empty);
+    expect(screen.queryByTestId('pnl-waterfall')).toBeNull();
+    expect(screen.queryByTestId('pnl-net')).toBeNull();
+    expect(screen.queryByTestId('pnl-buckets')).toBeNull();
   });
 
-  it('a loss bucket’s point is red; a profit bucket’s is not', async () => {
+  it('nothing recorded yet (all time, no first day): the same empty state, and the range says so', async () => {
+    nav.query = 'period=all';
+    reply = () => Promise.resolve({ ...QUIET, from: null, allTime: true, buckets: [] });
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    const sep = chart.querySelector('[data-point="2026-09"]')!;
-    const oct = chart.querySelector('[data-point="2026-10"]')!;
-    expect(sep.getAttribute('data-loss')).toBe('true');
-    expect(sep.className).toContain('bg-destructive');
-    expect(oct.getAttribute('data-loss')).toBeNull();
-    expect(oct.className).not.toContain('bg-destructive');
+    await screen.findByTestId('pnl-empty');
+    expect(screen.getByTestId('pnl-range').textContent).toBe(en.analytics.pnl.nothingYet);
   });
 
-  it('hovering a bucket shows its exact sales, gross and net profit; leaving hides it; a key does the same', async () => {
-    renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(screen.queryByTestId('pnl-tooltip')).toBeNull();
-    fireEvent.pointerEnter(chart.querySelector('[data-bucket="2026-09"]')!);
-    const tip = screen.getByTestId('pnl-tooltip');
-    expect(tip.textContent).toContain('September 2026');
-    expect(screen.getByTestId('pnl-tooltip-sales').textContent).toBe('1,234.56 EGP');
-    expect(screen.getByTestId('pnl-tooltip-gross').textContent).toBe('469.13 EGP');
-    expect(screen.getByTestId('pnl-tooltip-net').textContent).toBe('-2,100.25 EGP');
-    expect(screen.getByTestId('pnl-tooltip-net').className).toContain('text-destructive');
-    expect(tip.textContent).toContain('Net profit · Loss');
-
-    fireEvent.pointerLeave(chart.querySelector('[data-bucket]')!.parentElement!.parentElement!);
-    expect(screen.queryByTestId('pnl-tooltip')).toBeNull();
-
-    // The keyboard reaches the same figures.
-    fireEvent.focus(chart.querySelector('[data-bucket="2026-10"]')!);
-    expect(screen.getByTestId('pnl-tooltip-sales').textContent).toBe('1,341,333.33 EGP');
-    expect(screen.getByTestId('pnl-tooltip-net').textContent).toBe('127,145.74 EGP');
-  });
-
-  it('a week’s tooltip names its days, Saturday to Friday', async () => {
-    reply = () =>
-      Promise.resolve({
-        ...PNL,
-        granularity: 'week',
-        buckets: [
-          bucket('2026-08-01', '2026-08-04', '2026-08-07', 10, 5),
-          bucket('2026-08-08', '2026-08-08', '2026-08-14', 20, 5),
-        ],
-      });
-    renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    fireEvent.pointerEnter(chart.querySelector('[data-bucket="2026-08-08"]')!);
-    expect(screen.getByTestId('pnl-tooltip').textContent).toContain('Aug 8 – Aug 14, 2026');
-  });
-
-  it('nothing recorded yet: a note in place of an empty frame', async () => {
-    reply = () => Promise.resolve({ ...PNL, from: null, buckets: [] });
-    renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.textContent).toContain(en.analytics.pnl.noMonths);
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(0);
+  it('in Arabic', async () => {
+    reply = () => Promise.resolve(QUIET);
+    renderIn('ar');
+    expect((await screen.findByTestId('pnl-empty')).textContent).toBe(ar.analytics.pnl.empty);
   });
 });
 
-describe('the expenses', () => {
-  it('the largest four, by name, then one line folding the rest with its total; it opens in place and closes again', async () => {
+describe('the largest expenses', () => {
+  it('the largest four, by name, as bars; then one line folding the rest with its total; it opens in place and closes again', async () => {
     renderIn();
     const names = () =>
       within(screen.getByTestId('pnl-categories'))
         .getAllByRole('listitem')
         .map((li) => li.querySelector('bdi')!.textContent);
     await screen.findByTestId('pnl-categories');
+    expect(screen.getByText(en.analytics.pnl.largestExpenses)).toBeTruthy();
     expect(names()).toEqual([
       en.codes.ledgerCategory.rent,
       en.analytics.pnl.goodsLost,
@@ -430,6 +531,74 @@ describe('the expenses', () => {
     renderIn();
     await screen.findByTestId('pnl-categories');
     expect(screen.queryByTestId('pnl-more')).toBeNull();
+  });
+
+  it('none in the period, though something sold: says so', async () => {
+    reply = () => Promise.resolve({ ...PNL, expensesByCategory: [] });
+    renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    expect(screen.getByText(en.analytics.pnl.noExpenses)).toBeTruthy();
+  });
+});
+
+describe('by period', () => {
+  const tiles = () => [...screen.getByTestId('pnl-buckets').querySelectorAll<HTMLElement>('[data-bucket]')];
+
+  it.each([
+    ['day', 18, 'By day'],
+    ['week', 9, 'By week'],
+    ['month', 10, 'By month'],
+  ] as const)('one tile per %s bucket, as the API cuts them, under its heading', async (granularity, n, says) => {
+    reply = () => Promise.resolve({ ...PNL, granularity, buckets: bucketsOf(granularity, n) });
+    renderIn();
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(strip.getAttribute('data-granularity')).toBe(granularity);
+    expect(tiles()).toHaveLength(n);
+    expect(screen.getByText(says)).toBeTruthy();
+  });
+
+  it('each tile: its name, its net profit (a loss red with a minus, a quiet day muted) and its sales, "no sales" at zero', async () => {
+    renderIn();
+    await screen.findByTestId('pnl-buckets');
+    const tile = (key: string) => screen.getByTestId('pnl-buckets').querySelector<HTMLElement>(`[data-bucket="${key}"]`)!;
+    const net = (key: string) => tile(key).querySelector('[data-testid="pnl-bucket-net"]')!;
+    const sales = (key: string) => tile(key).querySelector('[data-testid="pnl-bucket-sales"]')!;
+    expect(tile('2026-10-01').textContent).toContain('Oct 1');
+    expect(net('2026-10-01').textContent).toBe('+150');
+    expect(net('2026-10-01').className).toContain('text-success');
+    expect(sales('2026-10-01').textContent).toBe('1,000 sold');
+    expect(net('2026-10-04').textContent).toBe('−2,501');
+    expect(net('2026-10-04').className).toContain('text-destructive');
+    expect(tile('2026-10-04').getAttribute('data-loss')).toBe('true');
+    expect(net('2026-10-07').textContent).toBe('0');
+    expect(net('2026-10-07').className).toContain('text-muted-foreground');
+    expect(sales('2026-10-07').textContent).toBe('no sales');
+    // −0.05 rounds to nothing in whole pounds: no sign on a zero, but still a loss to a screen reader.
+    expect(net('2026-10-12').textContent).toBe('0');
+    expect(tile('2026-10-12').getAttribute('aria-label')).toBe('Mon, Oct 12, 2026: Sales 2,101.65 EGP, Net profit -0.05 EGP');
+    // Oldest first: time runs in the reading direction.
+    expect(tiles()[0].getAttribute('data-bucket')).toBe('2026-10-01');
+    expect(tiles()[17].getAttribute('data-bucket')).toBe('2026-10-18');
+  });
+
+  it('many tiles scroll inside the strip, never the page, with the themed bar', async () => {
+    renderIn();
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(strip.className).toContain('overflow-x-auto');
+    expect(strip.className).toContain('scrollbar-clean');
+  });
+
+  it('a tile opens that bucket’s breakdown; another tile after closing opens its own', async () => {
+    reply = () => Promise.resolve({ ...PNL, granularity: 'week', buckets: bucketsOf('week', 3) });
+    renderIn();
+    await screen.findByTestId('pnl-buckets');
+    fireEvent.click(tiles()[1]);
+    const popup = screen.getByTestId('pnl-breakdown');
+    expect([popup.getAttribute('data-from'), popup.getAttribute('data-to')]).toEqual(['2026-08-08', '2026-08-14']);
+    expect(within(popup).getByRole('heading', { level: 2 }).textContent).toBe('Aug 8 – Aug 14, 2026');
+    closeBreakdown();
+    fireEvent.click(tiles()[0]);
+    expect(screen.getByTestId('pnl-breakdown').getAttribute('data-from')).toBe('2026-08-01');
   });
 });
 
@@ -481,63 +650,48 @@ describe('the section in its place', () => {
     expect(get).toHaveBeenCalledWith('/analytics/profit-and-loss', { from: '2026-10-01', to: '2026-10-31' });
   });
 
-  it('while it loads: a skeleton in the new shape — four tiles, the open fold, the chart, the expense rows — and no spinner', async () => {
+  it('while it loads: a skeleton in the new shape — the net line, the waterfall rows, the expenses beside the tiles — and no spinner', async () => {
     reply = () => new Promise(() => {});
     renderIn();
     const skeleton = await screen.findByTestId('pnl-skeleton');
     expect(skeleton.getAttribute('aria-hidden')).toBe('true');
-    expect(skeleton.children).toHaveLength(4);
-    expect(skeleton.children[0].children).toHaveLength(4);
-    // "How it adds up" opens unfolded, so its skeleton is the open list, not a folded bar.
-    const addsUp = within(skeleton).getByTestId('pnl-skeleton-adds-up');
-    expect(addsUp.querySelectorAll('[data-skeleton-line]')).toHaveLength(7);
+    expect(skeleton.children).toHaveLength(3);
+    expect(within(skeleton).getByTestId('pnl-skeleton-hero')).toBeTruthy();
+    expect(within(skeleton).getByTestId('pnl-skeleton-waterfall').querySelectorAll('[data-skeleton-line]')).toHaveLength(5);
+    expect(within(skeleton).getByTestId('pnl-skeleton-tiles').querySelectorAll('[data-skeleton-tile]')).toHaveLength(4);
     expect(document.querySelector('.animate-spin')).toBeNull();
     expect(screen.queryByTestId('pnl-net')).toBeNull();
   });
 
   it('the Analytics page no longer has a Revenue by month card, nor asks for it; Top products and cycles stay', async () => {
     renderIn('en', 'page');
-    await screen.findByTestId('pnl-chart');
+    await screen.findByTestId('pnl-waterfall');
     expect(document.body.textContent).not.toMatch(/Revenue by month/i);
     expect(get.mock.calls.some(([url]) => String(url).includes('revenue-by-month'))).toBe(false);
     expect(screen.getByText(en.analytics.topProducts)).toBeTruthy();
     expect(screen.getByText(en.analytics.cycleProfitability)).toBeTruthy();
   });
 
-  it('in Arabic: Arabic words, Latin digits, and time running right to left as the old chart did', async () => {
+  it('in Arabic: Arabic words, Latin digits, amounts their own LTR runs', async () => {
+    reply = () => Promise.resolve({ ...PNL, granularity: 'month', from: '2026-10-01', buckets: bucketsOf('month', 2) });
     renderIn('ar');
-    const chart = await screen.findByTestId('pnl-chart');
+    await screen.findByTestId('pnl-waterfall');
     expect(screen.getByText(ar.analytics.pnl.title)).toBeTruthy();
-    expect(chart.textContent).toContain(ar.analytics.pnl.chartTitle);
-    expect(chart.textContent).toContain(ar.analytics.pnl.by.month);
-    expect(screen.getByTestId('pnl-summary').textContent).toContain(ar.analytics.pnl.grossProfit);
+    expect(line('gross')!.querySelector('[data-label]')!.textContent).toBe(ar.analytics.pnl.grossProfit);
+    expect(line('cogs')!.querySelector('[data-label]')!.textContent).toBe(ar.analytics.pnl.breakdown.cogs);
     expect(screen.getByRole('button', { name: ar.analytics.pnl.periods.all })).toBeTruthy();
     expect(screen.getByTestId('pnl-pct').textContent).toBe('9.3% من المبيعات');
-    // Intl puts a no-break space before the word.
-    expect(screen.getByTestId('pnl-tile-sales-value').textContent).toMatch(/^1\.34\sمليونEGP$/);
-    // The digits are their own LTR run and the word sits outside it, so a
-    // right-to-left reader meets "1.34" first, then "مليون".
-    expect(screen.getByTestId('pnl-tile-sales-value').querySelector('bdi[dir="ltr"]')!.textContent).toBe('1.34');
-    expect(screen.getByTestId('pnl-net-value').getAttribute('title')).toBe('125,045.49 EGP');
+    expect(screen.getByTestId('pnl-net-value').textContent).toBe('125,045.49 EGP');
+    expect(screen.getByTestId('pnl-net-note').textContent).toBe(ar.analytics.pnl.netProfit);
+    expect(amountOf('cogs').querySelector('bdi[dir="ltr"]')!.textContent).toBe('−832,000');
+    expect(screen.getByText(ar.analytics.pnl.largestExpenses)).toBeTruthy();
+    expect(screen.getByText(ar.analytics.pnl.byTitle.month)).toBeTruthy();
     expect(within(screen.getByTestId('pnl-categories')).getByText(ar.codes.ledgerCategory.rent)).toBeTruthy();
     expect(screen.getByTestId('pnl-more').textContent).toContain('فئتان أخريان');
-
-    // September (the older) sits to the right of October.
-    const left = (key: string) => parseFloat((chart.querySelector(`[data-point="${key}"]`) as HTMLElement).style.left);
-    expect(left('2026-09')).toBeGreaterThan(left('2026-10'));
-
-    fireEvent.pointerEnter(chart.querySelector('[data-bucket="2026-09"]')!);
-    const tip = screen.getByTestId('pnl-tooltip');
-    expect(tip.textContent).toContain('سبتمبر 2026');
-    expect(tip.textContent).toContain(ar.analytics.pnl.loss);
-    expect(screen.getByTestId('pnl-tooltip-net').textContent).toBe('-2,100.25 EGP');
-  });
-
-  it('in English the older bucket is on the left', async () => {
-    renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    const left = (key: string) => parseFloat((chart.querySelector(`[data-point="${key}"]`) as HTMLElement).style.left);
-    expect(left('2026-09')).toBeLessThan(left('2026-10'));
+    const jan = screen.getByTestId('pnl-buckets').querySelector<HTMLElement>('[data-bucket="2026-01"]')!;
+    expect(jan.textContent).toContain('يناير');
+    expect(jan.querySelector('[data-testid="pnl-bucket-sales"]')!.textContent).toBe('مبيعات 1,000');
+    expect(jan.querySelector('[data-testid="pnl-bucket-net"] bdi[dir="ltr"]')!.textContent).toBe('−50');
   });
 });
 
@@ -569,76 +723,59 @@ function resize(width: number) {
   act(() => screenWidth.listeners.forEach((fn) => fn()));
 }
 
-/** This month to today (Sun Oct 18, 2026) by day, as the API sends it: every day, quiet ones too. */
-function octoberDays(): PnlBucket[] {
-  return Array.from({ length: 18 }, (_, i) => {
-    const d = `2026-10-${String(i + 1).padStart(2, '0')}`;
-    // Cents everywhere, a loss on the 4th and the 12th, nothing on the 7th.
-    const sales = i === 6 ? 0 : 1_000 + i * 100.15;
-    const net = i === 3 ? -2_500.5 : i === 11 ? -0.05 : i === 6 ? 0 : 150.1 + i;
-    return { key: d, from: d, to: d, salesEgp: sales, grossProfitEgp: Math.round(sales * 38) / 100, expensesEgp: 10.01 * i, netProfitEgp: net };
-  });
-}
-const DAY_PNL = (): ProfitAndLoss => ({ ...PNL, from: '2026-10-01', to: '2026-10-18', granularity: 'day', buckets: octoberDays() });
-
-describe('the chart on a phone: a by-day period is drawn by week (owner 2026-10-19, Option 1)', () => {
+describe('the tiles on a phone: a by-day period is shown by week (owner 2026-10-19, Option 1)', () => {
   const realMatchMedia = window.matchMedia;
   beforeEach(() => {
     screenWidth.listeners.clear();
     screenWidth.width = 390;
     installMatchMedia();
     nav.query = 'period=month';
-    reply = () => Promise.resolve(DAY_PNL());
+    reply = () => Promise.resolve(PNL);
   });
   afterEach(() => {
     window.matchMedia = realMatchMedia;
   });
 
-  const axisSpans = (chart: HTMLElement) => [...chart.querySelectorAll('[data-axis-label]')];
-  const axis = (chart: HTMLElement) => axisSpans(chart).map((s) => s.textContent);
+  const keys = (strip: HTMLElement) => [...strip.querySelectorAll('[data-bucket]')].map((b) => b.getAttribute('data-bucket'));
+  const names = (strip: HTMLElement) => [...strip.querySelectorAll('[data-bucket]')].map((b) => b.firstElementChild!.textContent);
 
-  it('at 390px: four Saturday–Friday weeks cut to the month and today, a point each, short labels, "by week"', async () => {
+  it('at 390px: four Saturday–Friday weeks cut to the month and today, short names, "By week"', async () => {
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.getAttribute('data-folded')).toBe('week');
-    expect(chart.getAttribute('data-granularity')).toBe('week');
-    expect([...chart.querySelectorAll('[data-bucket]')].map((b) => b.getAttribute('data-bucket'))).toEqual([
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(strip.getAttribute('data-folded')).toBe('week');
+    expect(strip.getAttribute('data-granularity')).toBe('week');
+    expect(keys(strip)).toEqual([
       '2026-09-26', // Thu–Fri Oct 1–2, cut at the month's start
       '2026-10-03',
       '2026-10-10',
       '2026-10-17', // Sat–Sun Oct 17–18, cut at today
     ]);
-    expect(chart.querySelectorAll('[data-bar]')).toHaveLength(4);
-    expect(chart.querySelectorAll('[data-point]')).toHaveLength(4);
-    expect(screen.getByTestId('pnl-line').getAttribute('points')!.split(' ')).toHaveLength(4);
-    expect(axis(chart)).toEqual(['Oct 1', 'Oct 3', 'Oct 10', 'today']);
-    // Every label is shown on a phone: none hidden below sm.
-    expect(axisSpans(chart).every((s) => s.classList.contains('block'))).toBe(true);
-    expect(chart.querySelector('h3')!.textContent).toBe('Sales and net profit · by week');
-    // The week of the 4th lost money overall: its point is red.
-    expect(chart.querySelector('[data-point="2026-10-03"]')!.getAttribute('data-loss')).toBe('true');
-    expect(chart.querySelector('[data-point="2026-10-10"]')!.getAttribute('data-loss')).toBeNull();
+    expect(names(strip)).toEqual(['Oct 1', 'Oct 3', 'Oct 10', 'today']);
+    expect(screen.getByText('By week')).toBeTruthy();
+    // The week of the 4th lost money overall.
+    expect(strip.querySelector('[data-bucket="2026-10-03"]')!.getAttribute('data-loss')).toBe('true');
+    expect(strip.querySelector('[data-bucket="2026-10-10"]')!.getAttribute('data-loss')).toBeNull();
   });
 
-  it('a week’s column says its exact totals — the sum of its days, to the piastre', async () => {
+  it('a week’s tile says its exact totals — the sum of its days, to the piastre', async () => {
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
+    const strip = await screen.findByTestId('pnl-buckets');
     // Oct 3–9 (i = 2..8): sales 1000 + i * 100.15, the 7th (i = 6) quiet.
     const sales = [2, 3, 4, 5, 7, 8].reduce((s, i) => s + Math.round((1_000 + i * 100.15) * 100), 0) / 100;
     const net = [2, 4, 5, 7, 8].reduce((s, i) => s + Math.round((150.1 + i) * 100), 0) / 100 - 2_500.5;
     expect(sales).toBe(8_904.35);
     expect(Math.round(net * 100) / 100).toBe(-1_724);
-    expect(chart.querySelector('[data-bucket="2026-10-03"]')!.getAttribute('aria-label')).toBe(
-      'Oct 3 – Oct 9, 2026: Sales 8,904.35 EGP, Net profit -1,724.00 EGP',
-    );
+    const week = strip.querySelector<HTMLElement>('[data-bucket="2026-10-03"]')!;
+    expect(week.getAttribute('aria-label')).toBe('Oct 3 – Oct 9, 2026: Sales 8,904.35 EGP, Net profit -1,724.00 EGP');
+    expect(week.querySelector('[data-testid="pnl-bucket-net"]')!.textContent).toBe('−1,724');
+    expect(week.querySelector('[data-testid="pnl-bucket-sales"]')!.textContent).toBe('8,904 sold');
   });
 
   it('tapping a week opens its own days: sales and net profit each, losses red, the week’s total under them', async () => {
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
+    const strip = await screen.findByTestId('pnl-buckets');
     expect(screen.queryByTestId('pnl-week')).toBeNull();
-    fireEvent.pointerDown(chart.querySelector('[data-bucket="2026-10-03"]')!);
-    fireEvent.click(chart.querySelector('[data-bucket="2026-10-03"]')!);
+    fireEvent.click(strip.querySelector('[data-bucket="2026-10-03"]')!);
     const week = screen.getByTestId('pnl-week');
     expect(week.getAttribute('role')).toBe('dialog');
     expect(within(week).getByRole('heading').textContent).toBe('Oct 3 – Oct 9, 2026');
@@ -662,17 +799,15 @@ describe('the chart on a phone: a by-day period is drawn by week (owner 2026-10-
     expect(cell(days[0], 'pnl-day-net').className).toContain('text-success');
     // The quiet day is there, at zero, not missing.
     expect(cell(days[4], 'pnl-day-sales').textContent).toBe('0.00');
-    // The total is the days added up, and equals the column's.
+    // The total is the days added up, and equals the tile's.
     expect(within(week).getByTestId('pnl-week-sales').textContent).toBe('8,904.35');
     expect(within(week).getByTestId('pnl-week-net').textContent).toBe('-1,724.00');
     expect(within(week).getByTestId('pnl-week-net').className).toContain('text-destructive');
-    // No tooltip over the dialog: the tap answered with the days.
-    expect(screen.queryByTestId('pnl-tooltip')).toBeNull();
 
     // Closed, and opened again on another week: that week's days, not the last ones.
     fireEvent.click(within(week).getByRole('button', { name: en.common.close }));
     expect(screen.queryByTestId('pnl-week')).toBeNull();
-    fireEvent.click(chart.querySelector('[data-bucket="2026-10-17"]')!);
+    fireEvent.click(strip.querySelector('[data-bucket="2026-10-17"]')!);
     const last = screen.getByTestId('pnl-week');
     expect([...last.querySelectorAll('li')].map((d) => d.getAttribute('data-day'))).toEqual(['2026-10-17', '2026-10-18']);
     // Today is named as today.
@@ -681,25 +816,23 @@ describe('the chart on a phone: a by-day period is drawn by week (owner 2026-10-
 
   it('the first, cut week opens only the days inside the period', async () => {
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    fireEvent.click(chart.querySelector('[data-bucket="2026-09-26"]')!);
+    const strip = await screen.findByTestId('pnl-buckets');
+    fireEvent.click(strip.querySelector('[data-bucket="2026-09-26"]')!);
     const week = screen.getByTestId('pnl-week');
     expect(within(week).getByRole('heading').textContent).toBe('Oct 1 – Oct 2, 2026');
     expect([...week.querySelectorAll('li')].map((d) => d.getAttribute('data-day'))).toEqual(['2026-10-01', '2026-10-02']);
   });
 
-  it('at 1440px the same period keeps its 18 day columns, its tooltip and "by day"; a tap opens what made that day, not a week', async () => {
+  it('at 1440px the same period keeps its 18 day tiles and "By day"; a tap opens what made that day, not a week', async () => {
     screenWidth.width = 1440;
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.getAttribute('data-folded')).toBeNull();
-    expect(chart.getAttribute('data-granularity')).toBe('day');
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(18);
-    expect(chart.querySelector('h3')!.textContent).toBe('Sales and net profit · by day');
-    expect(axis(chart)[17]).toBe('Oct 18');
-    fireEvent.pointerDown(chart.querySelector('[data-bucket="2026-10-04"]')!);
-    fireEvent.click(chart.querySelector('[data-bucket="2026-10-04"]')!);
-    expect(screen.getByTestId('pnl-tooltip-net').textContent).toBe('-2,500.50 EGP');
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(strip.getAttribute('data-folded')).toBeNull();
+    expect(strip.getAttribute('data-granularity')).toBe('day');
+    expect(keys(strip)).toHaveLength(18);
+    expect(screen.getByText('By day')).toBeTruthy();
+    expect(names(strip)[17]).toBe('Oct 18');
+    fireEvent.click(strip.querySelector('[data-bucket="2026-10-04"]')!);
     expect(screen.queryByTestId('pnl-week')).toBeNull();
     expect(screen.getByTestId('pnl-breakdown').getAttribute('data-from')).toBe('2026-10-04');
   });
@@ -707,59 +840,56 @@ describe('the chart on a phone: a by-day period is drawn by week (owner 2026-10-
   it('640px is already the wide layout; 639px is a phone', async () => {
     screenWidth.width = 640;
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(18);
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(keys(strip)).toHaveLength(18);
     resize(639);
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(4);
+    expect(keys(screen.getByTestId('pnl-buckets'))).toHaveLength(4);
   });
 
   it('rotating or resizing switches between weeks and days without asking the API again, and closes an open week', async () => {
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
+    await screen.findByTestId('pnl-buckets');
+    const strip = () => screen.getByTestId('pnl-buckets');
     const asked = () => get.mock.calls.filter(([url]) => url === '/analytics/profit-and-loss').length;
     const before = asked();
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(4);
-    fireEvent.click(chart.querySelector('[data-bucket="2026-10-10"]')!);
+    expect(keys(strip())).toHaveLength(4);
+    fireEvent.click(strip().querySelector('[data-bucket="2026-10-10"]')!);
     expect(screen.getByTestId('pnl-week')).toBeTruthy();
 
     resize(900);
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(18);
+    expect(keys(strip())).toHaveLength(18);
     expect(screen.queryByTestId('pnl-week')).toBeNull();
     resize(390);
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(4);
+    expect(keys(strip())).toHaveLength(4);
     // The week left open before the rotation does not spring back.
     expect(screen.queryByTestId('pnl-week')).toBeNull();
     expect(asked()).toBe(before);
   });
 
   it.each([
-    ['week', 9, 'by week, Saturday to Friday'],
-    ['month', 10, 'by month'],
-  ] as const)('a period the API draws by %s is the same on a phone: its own buckets, nothing to fold — a tap opens that bar’s breakdown', async (granularity, n, says) => {
+    ['week', 9, 'By week'],
+    ['month', 10, 'By month'],
+  ] as const)('a period the API sends by %s is the same on a phone: its own buckets, nothing to fold — a tap opens that bucket’s breakdown', async (granularity, n, says) => {
     reply = () => Promise.resolve({ ...PNL, granularity, buckets: bucketsOf(granularity, n) });
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.getAttribute('data-folded')).toBeNull();
-    expect(chart.getAttribute('data-granularity')).toBe(granularity);
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(n);
-    expect(chart.textContent).toContain(says);
-    fireEvent.click(chart.querySelector('[data-bucket]')!);
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(strip.getAttribute('data-folded')).toBeNull();
+    expect(strip.getAttribute('data-granularity')).toBe(granularity);
+    expect(keys(strip)).toHaveLength(n);
+    expect(screen.getByText(says)).toBeTruthy();
+    fireEvent.click(strip.querySelector('[data-bucket]')!);
     expect(screen.queryByTestId('pnl-week')).toBeNull();
     expect(screen.getByTestId('pnl-breakdown')).toBeTruthy();
   });
 
-  it('in Arabic: the weeks run right to left, the subtitle and the opened days are Arabic, minus signs kept', async () => {
+  it('in Arabic: the heading and the opened days are Arabic, minus signs kept', async () => {
     renderIn('ar');
-    const chart = await screen.findByTestId('pnl-chart');
-    expect(chart.querySelectorAll('[data-bucket]')).toHaveLength(4);
-    expect(chart.querySelector('h3')!.textContent).toBe(`${ar.analytics.pnl.chartTitle} · ${ar.analytics.pnl.byWeekShort}`);
-    const left = (key: string) => parseFloat((chart.querySelector(`[data-point="${key}"]`) as HTMLElement).style.left);
-    // The older week sits to the right.
-    expect(left('2026-09-26')).toBeGreaterThan(left('2026-10-03'));
-    expect(left('2026-10-03')).toBeGreaterThan(left('2026-10-17'));
-    expect(axis(chart)[3]).toBe(ar.analytics.pnl.today);
+    const strip = await screen.findByTestId('pnl-buckets');
+    expect(keys(strip)).toHaveLength(4);
+    expect(screen.getByText(ar.analytics.pnl.byTitle.week)).toBeTruthy();
+    expect(names(strip)[3]).toBe(ar.analytics.pnl.today);
 
-    fireEvent.click(chart.querySelector('[data-bucket="2026-10-03"]')!);
+    fireEvent.click(strip.querySelector('[data-bucket="2026-10-03"]')!);
     const week = screen.getByTestId('pnl-week');
     expect(week.textContent).toContain(ar.analytics.pnl.weekTotal);
     expect(week.textContent).toContain(ar.analytics.pnl.netProfit);
@@ -768,20 +898,5 @@ describe('the chart on a phone: a by-day period is drawn by week (owner 2026-10-
     // The minus stays with the digits: they are one LTR run inside the cell.
     expect(net.querySelector('bdi[dir="ltr"]')!.textContent).toBe('-2,500.50');
     expect(week.querySelectorAll('li')[0].textContent).toContain('السبت');
-  });
-});
-
-describe('tooltipPlace — the tooltip never leaves the plot', () => {
-  it('one bucket fills the plot: held to its right edge, not past it (All time with a single day)', () => {
-    expect(tooltipPlace(50, 1)).toEqual({ right: '0px' });
-  });
-  it('the last of a few buckets: held to the left edge when there is no room on its left', () => {
-    // Two buckets: the right one's centre is 75%, beside it on the left is 50% — room enough.
-    expect(tooltipPlace(75, 2)).toEqual({ right: 'calc(50% + 4px)' });
-    expect(tooltipPlace(25, 2)).toEqual({ left: 'calc(50% + 4px)' });
-  });
-  it('many buckets: beside the hovered one, as before', () => {
-    expect(tooltipPlace(5, 10)).toEqual({ left: 'calc(10% + 4px)' });
-    expect(tooltipPlace(95, 10)).toEqual({ right: 'calc(10% + 4px)' });
   });
 });

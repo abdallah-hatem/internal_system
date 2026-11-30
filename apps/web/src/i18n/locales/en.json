@@ -1094,16 +1094,6 @@
       "nothingYet": "Nothing recorded yet",
       "netProfit": "Net profit",
       "ofSales": "<n>{pct}</n> of sales",
-      "howItAddsUp": "How it adds up",
-      "cogsShort": "Cost of goods <amount></amount>",
-      "categoriesCount": "{count, plural, =0 {No categories} one {# category} other {# categories}}",
-      "chartTitle": "Sales and net profit",
-      "by": {
-        "day": "by day",
-        "week": "by week, Saturday to Friday",
-        "month": "by month"
-      },
-      "loss": "Loss",
       "moreCategories": "{count, plural, one {# more category} other {# more categories}}",
       "showFewer": "Show fewer",
       "sales": "Sales",
@@ -1112,18 +1102,15 @@
       "expenses": "Expenses",
       "recovered": "Refunds recovered",
       "otherIncome": "Other income",
-      "expensesByCategory": "Expenses by category",
       "goodsLost": "Goods lost on the way",
       "noExpenses": "No expenses in this period.",
-      "noMonths": "Nothing recorded yet.",
       "loadFailed": "Could not load profit and loss.",
       "samplesWrittenOff": "Samples written off",
-      "byWeekShort": "by week",
       "day": "Day",
       "weekTotal": "Week",
       "weekDaysNote": "Each day of the week, in EGP.",
       "breakdown": {
-        "clickHint": "Click a bar to see what made it.",
+        "clickHint": "Click a line or a period to see what made it.",
         "open": "See what made {label}",
         "note": "Every line below is part of this bar, in EGP.",
         "empty": "Nothing was recorded in this period.",
@@ -1155,9 +1142,20 @@
         "none": "None in this period.",
         "wholeWeek": "What made this week",
         "dayOpen": "See what made {label}",
-        "damaged": "{product} ×{qty} damaged in storage"
+        "damaged": "{product} ×{qty} damaged in storage",
+        "clickHintLong": "Click a period to see what made it; a breakdown covers up to 31 days."
       },
-      "damagedInStorage": "Damaged in storage"
+      "damagedInStorage": "Damaged in storage",
+      "netLoss": "Net loss",
+      "empty": "Nothing was sold, spent or recorded in this period.",
+      "largestExpenses": "Largest expenses",
+      "byTitle": {
+        "day": "By day",
+        "week": "By week",
+        "month": "By month"
+      },
+      "noSales": "no sales",
+      "sold": "<n>{amount}</n> sold"
     }
   },
   "notifications": {

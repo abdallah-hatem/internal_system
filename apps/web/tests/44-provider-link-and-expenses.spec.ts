@@ -201,6 +201,7 @@ test.describe('The dashboard adds up', () => {
 
     await page.getByTestId('dashboard-pnl-link').click();
     await expect(page).toHaveURL(/\/en\/analytics\?period=month$/);
-    await expect(page.getByTestId('pnl-net-value')).toBeVisible({ timeout: 15000 });
+    // A month with nothing in it yet shows the section's empty state instead (2026-12-01).
+    await expect(page.getByTestId('pnl-net-value').or(page.getByTestId('pnl-empty'))).toBeVisible({ timeout: 15000 });
   });
 });
