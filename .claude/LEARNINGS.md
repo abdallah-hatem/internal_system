@@ -389,6 +389,13 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   rewrites or clears it to match storage on every load, sign-in, sign-out, 401 and cross-tab sign-out. Freeze the
   server's paint in a test by aborting `/_next/static/*.js` and reloading (99-no-flash-on-refresh). — 2026-10-15
 
+## Summary cards on a list tab
+
+- The cards above a list (Most revenue, Largest order, the stock cards…) are all time and never follow the list's
+  filters; only the list filters. The Sales cards followed the status filter and the owner: "the cards like most
+  revenue shouldnt be affected by filters like they are just all time for now" (2026-12-01). A new tab's cards do the
+  same unless he asks otherwise. — 2026-12-01
+
 ## Tables
 
 - Every table goes through `components/ui/data-table.tsx`. There were 29 hand-written `<table>`s, so fixing column
