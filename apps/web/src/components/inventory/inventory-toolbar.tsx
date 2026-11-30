@@ -53,7 +53,8 @@ export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerLi
     <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
       <Select
         id="inventory-category-filter"
-        className="w-full sm:w-56"
+        className="w-full sm:w-52"
+        listMinWidth="16rem"
         value={list.get('category')}
         onChange={(id) => list.set('category', id || null)}
         clearable
@@ -63,7 +64,8 @@ export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerLi
       />
       <Select
         id="inventory-stock-filter"
-        className="w-full sm:w-48"
+        className="w-full sm:w-52"
+        listMinWidth="16rem"
         value={list.get('stock')}
         onChange={(v) => list.set('stock', v || null)}
         clearable
@@ -76,7 +78,8 @@ export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerLi
       />
       <Select
         id="inventory-samples-filter"
-        className="w-full sm:w-56"
+        className="w-full sm:w-52"
+        listMinWidth="16rem"
         value={list.get('samples')}
         onChange={(v) => list.set('samples', v || null)}
         clearable
