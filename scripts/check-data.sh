@@ -390,8 +390,8 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
    WHERE c.kind = 'REMAINDER' AND c.status <> 'CANCELLED'
      AND COALESCE((SELECT sum(cp.contribution_amount) FROM cycle_participants cp
                     WHERE cp.cycle_id = c.id), 0)
-         <> COALESCE((SELECT sum(l.cost_egp) FROM stock_transfer_lines l
-                       WHERE l.transfer_id = t.id), 0) + t.carried_total_egp
+         <> round(COALESCE((SELECT sum(l.qty * l.unit_cost_egp) FROM stock_transfer_lines l
+                             WHERE l.transfer_id = t.id), 0), 2) + t.carried_total_egp
   -- Once its parent is paid, all of a remainder capital is in, less only what
   -- a payout too small could not leave (the part still owed).
   UNION ALL SELECT 14.4, 'remainder funded by a payout that is not its parent paid settlement',

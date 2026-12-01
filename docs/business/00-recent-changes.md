@@ -9,6 +9,10 @@ Last updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the main 
 
 ---
 
+**A remainder's capital is rounded to the piastre once** — 2026-12-01, `fix/remainder-capital-rounding`, not merged. Goods of 16,904.8679 + 1,214.88 carried split as 18,119.74 against a capital shown of 18,119.75. The capital is now the exact goods sum rounded once plus the carried costs, and that figure is split (§8, "Its capital"); check 14.3 reads the same figure.
+
+---
+
 **A cycle's remainder: settle the main part, keep the slow tail open** — 2026-12-01, owner ("so i move to a smaller
 section just so I can clear the big cycle … maybe a sub cycle so it shares all the data already from the parent cycle";
 option A, two tabs). On `feature/cycle-remainder`, PR to `dev`, not merged. **Keep the rest open** on a selling cycle

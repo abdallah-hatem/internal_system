@@ -10,10 +10,12 @@ import {
   cyclesVisibleTo,
   type ScopeViewer,
 } from '../../common/investor-scope';
+import { movedCostEgp } from '../../common/carried-costs';
 import { lockCycle } from '../../common/shipment-load';
 import { assertNotFuture, businessToday } from '../../common/dates';
 import {
   OPEN_REMAINDER,
+  remainderCapitalEgp,
   remainderCapitalShares,
   remainderCode,
   remainderCreateRefusal,
@@ -112,7 +114,11 @@ export class CycleRemainderService {
     const parent = await this.loadParent(this.prisma, parentId);
     const chosen = chosenOf(dto, parent.code);
     const plan = await this.transfers.plan(this.prisma, parent, chosen);
-    const capital = plan.total.add(plan.carry?.totalEgp ?? 0);
+    const goods = movedCostEgp([...plan.lines, ...plan.samples]);
+    const capital = remainderCapitalEgp(
+      [...plan.lines, ...plan.samples],
+      plan.carry?.totalEgp ?? 0,
+    );
     const shares = remainderCapitalShares(
       participantInputsOf(parent.participants),
       capital,
@@ -120,7 +126,7 @@ export class CycleRemainderService {
     return {
       data: {
         ...planShape(plan),
-        goodsEgp: plan.total.toFixed(2),
+        goodsEgp: goods.toFixed(2),
         carriedEgp: (plan.carry?.totalEgp ?? D(0)).toFixed(2),
         capitalEgp: capital.toFixed(2),
         shares: shares.map((s) => {
@@ -180,7 +186,12 @@ export class CycleRemainderService {
             goodsCostEgp: true,
             carriedCosts: { orderBy: { position: 'asc' } },
             lines: {
-              select: { costEgp: true, qty: true, sampleOrderId: true },
+              select: {
+                costEgp: true,
+                qty: true,
+                unitCostEgp: true,
+                sampleOrderId: true,
+              },
             },
           },
         },
@@ -195,9 +206,9 @@ export class CycleRemainderService {
     // An investor not on the remainder sees that it exists, never its money.
     const own = scope === null || scope.includes(r.id);
     const t = r.remainderTransfer;
-    const goods = (t?.lines ?? []).reduce((s, l) => s.add(D(l.costEgp)), D(0));
+    const goods = movedCostEgp(t?.lines ?? []);
     const carried = D(t?.carriedTotalEgp);
-    const capital = goods.add(carried);
+    const capital = remainderCapitalEgp(t?.lines ?? [], carried);
     const putIn = await putInByParticipant(
       this.prisma,
       r.participants.map((p) => p.id),
@@ -340,7 +351,10 @@ export class CycleRemainderService {
         reason,
         { keptOpen: true },
       );
-      const capital = moved.total.add(moved.plan.carry?.totalEgp ?? 0);
+      const capital = remainderCapitalEgp(
+        [...moved.plan.lines, ...moved.plan.samples],
+        moved.plan.carry?.totalEgp ?? 0,
+      );
       const shares = remainderCapitalShares(
         participantInputsOf(parent.participants),
         capital,
