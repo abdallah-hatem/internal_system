@@ -370,7 +370,10 @@
     "amountsOver": "<amount></amount> أكثر من المطلوب تمويله.",
     "amountsPctNot100": "مجموع النسب {total}٪ وليس 100٪.",
     "repayShares": "حصة كل شريك من سداد {lenders}:",
-    "repaySharesPartial": "حصة كل شريك من الدورة، بما فيها سداد {lenders}:"
+    "repaySharesPartial": "حصة كل شريك من الدورة، بما فيها سداد {lenders}:",
+    "carriedInCosts": "+ تكاليفها المنقولة معها",
+    "profitCarriedIn": "منها {amount} منقولة إليها",
+    "profitCarriedOut": "منها {amount} منقولة منها"
   },
   "purchases": {
     "title": "المشتريات",
@@ -1438,7 +1441,9 @@
     "capitalTakenBackLine": "رأس مال استُرد قبل التسوية",
     "exitedLine": "خرج يوم {day}: رأس المال <capital></capital>، الربح <profit></profit> — صُرف له <paid></paid> حينها",
     "exitedTag": "خرج — صُرف له",
-    "costDamagedInStorage": "تلف في المخزن"
+    "costDamagedInStorage": "تلف في المخزن",
+    "costCarriedTo": "نُقل إلى {cycle}: {cost}",
+    "costCarriedFrom": "نُقل من {cycle}: {cost}"
   },
   "providers": {
     "title": "شركات الشحن",
@@ -1906,7 +1911,7 @@
     "NAME_AR_TOO_LONG": "الاسم بالعربية لا يتجاوز {max} حرفًا.",
     "RUNNING_COST_CHARGED": "هذه المصروفات العامة خُصمت بالفعل من توزيع أرباح ({cycles}). اعكس تلك التسوية أولًا، ثم هذا القيد.",
     "RUNNING_COST_SETTLED": "هذا المصروف العام جزء من تسوية {cycles}. اعكس تلك التسوية أولًا، ثم هذا القيد.",
-    "SETTLEMENT_STALE_COSTS": "تغيّرت المصروفات العامة الموزعة على هذه الدورة بعد حساب هذه التسوية. احسبها من جديد.",
+    "SETTLEMENT_STALE_COSTS": "تغيّرت التكاليف الموزعة على هذه الدورة أو المنقولة إليها أو منها بعد حساب هذه التسوية. احسبها من جديد.",
     "PRODUCT_INACTIVE": "المنتج {product} موقوف، لذا لا يمكن طلب المزيد منه. أعِد تفعيله لتشتري المزيد.",
     "PRODUCT_STATUS_INVALID": "حالة المنتج إما نشط أو غير نشط.",
     "NOT_ENOUGH_STOCK_ON_DATE": "لم يكن قد استُلم من {product} حتى {day} سوى {available}، لذا لا يمكن أن يكون قد بيع {wanted} في ذلك اليوم.",
@@ -2044,7 +2049,12 @@
     "STOCK_DAMAGE_ALREADY_UNDONE": "تم التراجع عن هذا التلف من قبل.",
     "STOCK_DAMAGE_REASON_REQUIRED": "اكتب سبب التراجع عن التلف.",
     "SETTLEMENT_STALE_WRITE_OFFS": "شُطبت بضاعة، أو أُلغي شطب، بعد حساب هذه التسوية. احسبها من جديد.",
-    "LEG_COST_LOCKED_DAMAGED": "سُجّلت بضاعة من الدورة {cycle} تالفة في المخزن بالتكلفة الحالية، لذلك لم يعد ممكنًا إعادة حساب تكلفة هذه المرحلة. تراجع عن التلف أولًا، أو سجّل أي رسوم متأخرة أو مصححة كمصروف على الدورة."
+    "LEG_COST_LOCKED_DAMAGED": "سُجّلت بضاعة من الدورة {cycle} تالفة في المخزن بالتكلفة الحالية، لذلك لم يعد ممكنًا إعادة حساب تكلفة هذه المرحلة. تراجع عن التلف أولًا، أو سجّل أي رسوم متأخرة أو مصححة كمصروف على الدورة.",
+    "TRANSFER_NO_GOODS_COST": "ليس لـ {cycle} تكلفة بضاعة، لذا لا يمكن حساب نصيب البضاعة المتبقية من تكاليفها. انقلها بدون تكاليفها.",
+    "TRANSFER_CARRY_LOCKED": "لـ {cycle} تسوية معتمدة أو مدفوعة، لذا لم يعد ممكنًا نقل تكاليفها مع البضاعة المتبقية. انقلها بدون تكاليفها، أو ألغِ التسوية أولًا.",
+    "TRANSFER_MORE_THAN_AT_SHOP": "عند {shop} من {product} كعينات من هذه الدورة {available} فقط؛ وطُلب {requested}.",
+    "TRANSFER_UNDO_SAMPLES_CHANGED": "الـ {product} التي نُقلت إلى {cycle} وهي عند {shop} اشتُريت أو أُرجعت أو شُطبت منذ ذلك الحين؛ صار النقل نهائيًا.",
+    "TRANSFER_UNDO_CARRIED_ON": "نقلت {cycle} منذ ذلك الحين بضاعة متبقية إلى {onTo} ومعها تكاليفها، وقد حُسبت وهذا النقل ضمنها. ألغِ ذلك النقل أولًا."
   },
   "requests": {
     "tabs": {
@@ -2416,7 +2426,8 @@
       "refund": "رد مبلغ لعميل",
       "cycle_transfer": "بضاعة متبقية نُقلت بين الدورات",
       "running_cost_share": "حصة الشريك من المصروفات العامة",
-      "capital_back_early": "رأس مال استُرد قبل التسوية"
+      "capital_back_early": "رأس مال استُرد قبل التسوية",
+      "cycle_carried_cost": "تكاليف نُقلت مع البضاعة المتبقية"
     },
     "ledgerKind": {
       "EXPENSE": "مصروفًا",
@@ -2476,7 +2487,9 @@
       "lostDamaged": "{count} مفقود · تالف في المخزن",
       "moved": "{count} إلى دورة أخرى"
     },
-    "orderedCount": "{count} مطلوب"
+    "orderedCount": "{count} مطلوب",
+    "fromCycleAtShops": "{count} عند المحلات كعينات",
+    "atShopsMovedIn": "منها {count} منقولة"
   },
   "shipment": {
     "title": "الشحنة",
@@ -2821,7 +2834,32 @@
     "instead": "أو انقل البضاعة المتبقية إلى دورة أخرى بتكلفتها — دون شطب أي شيء.",
     "movedTryAgain": "نُقلت البضاعة المتبقية. أعد التسوية: يُقرأ ما تبقى في الدورة من جديد.",
     "newCycleReady": "بُدئت هذه الدورة لبضاعة متبقية من دورة أخرى.",
-    "backToMove": "انقلها إلى هذه الدورة"
+    "backToMove": "انقلها إلى هذه الدورة",
+    "carryCosts": "انقل معها نصيبها من تكاليف {cycle}",
+    "carryHint": "جزء من كل تكلفة على هذه الدورة — المصروفات، ونصيبها من المصروفات العامة، والبضاعة المفقودة أو التالفة، والعينات المشطوبة، وفرق العملة — ينتقل معها بنسبة تكلفتها الواصلة. تنقص تكاليف هذه الدورة بقدره وتزيد تكاليف الدورة الأخرى. لا تتحرك أي نقود.",
+    "carryOffHint": "تنتقل بتكلفتها الواصلة فقط؛ وتبقى كل تكاليف هذه الدورة عليها.",
+    "carryNothing": "لا تكاليف تُنقل.",
+    "carryPreviewFailed": "تعذّر حساب التكاليف التي ستُنقل.",
+    "carrySummary": "نقل <moved></moved> من بضاعة قيمتها <goods></goods> ينقل معه <amount></amount> من التكاليف:",
+    "carrySummaryGain": "نقل <moved></moved> من بضاعة قيمتها <goods></goods> ينقل معه ربحًا قدره <amount></amount>:",
+    "carriedCost": "التكلفة",
+    "carriedTotalOn": "الإجمالي على {cycle}",
+    "carriedShare": "النسبة",
+    "carriedAmount": "المنقول",
+    "carriedTotal": "إجمالي المنقول",
+    "carriedTotalGain": "إجمالي المنقول (ربح)",
+    "samplesAtShops": "عند المحلات كعينات",
+    "samplesHint": "تبقى عند المحل. أيًّا كان ما يفعله المحل بها — يشتريها أو يرجعها أو يحتفظ بها — يُحسب على الدورة التي تأخذها.",
+    "atShop": "{count} عند {shop}",
+    "atShopAsSamples": "{count} عند {shop} كعينات",
+    "summaryOut": "{count} وحدة إلى {cycle} بتكلفة {cost}",
+    "summaryOutCarried": "{count} وحدة إلى {cycle} بتكلفة {cost}، ومعها {carried} من التكاليف",
+    "summaryOutGain": "{count} وحدة إلى {cycle} بتكلفة {cost}، ومعها ربح قدره {carried}",
+    "summaryIn": "من {cycle}: {count} وحدة بتكلفة {cost}",
+    "summaryInCarried": "من {cycle}: {count} وحدة بتكلفة {cost} + {carried} من تكاليف {cycle}",
+    "summaryInGain": "من {cycle}: {count} وحدة بتكلفة {cost}، ناقص ربح قدره {carried} من {cycle}",
+    "showCarried": "التكاليف المنقولة من {cycle}",
+    "hideCarried": "إخفاء التكاليف"
   },
   "priceCheck": {
     "BELOW_COST": "أقل من التكلفة: تكلفة القطعة {cost}، وتبيعها بـ {price}، أي خسارة {loss} في هذا البند.",

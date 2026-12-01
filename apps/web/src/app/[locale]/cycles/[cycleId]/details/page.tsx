@@ -40,6 +40,7 @@ import { FundingCard, FundingCardSkeleton } from '@/components/cycles/funding-ca
 import { TakeMoneyCard } from '@/components/cycles/take-money-card';
 import { CycleDamagesSection, MarkDamagedButton, damageableOf, useCycleDamages } from '@/components/cycles/cycle-damages';
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
+import { CarriedCostsNote } from '@/components/cycles/carried-costs-note';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
 
 /**
@@ -58,6 +59,9 @@ interface CycleProfit {
   expensesEgp?: number;
   /** Other income credited to the cycle, already in profit (L6). */
   otherIncomeEgp?: number;
+  /** Of the expenses, costs carried in with leftovers, and carried out (§8, 2026-12-01). */
+  carriedInEgp?: number;
+  carriedOutEgp?: number;
   roiPct: number | null;
   /** A leg in handovers whose freight is not final yet: the profit is an estimate (§2, 2026-11-20). */
   freightEstimate?: boolean;
@@ -148,7 +152,7 @@ export default function CycleDetailsPage() {
     : undefined;
   const lenderPaid = num(costing?.totals?.lenderFinancedEgp);
   const fullyLent =
-    lenderPaid >= num(costing?.totals?.cycleCostEgp ?? costing?.totals?.landedEgp) + num(costing?.totals?.transferredInEgp);
+    lenderPaid >= num(costing?.totals?.cycleCostEgp ?? costing?.totals?.landedEgp) + num(costing?.totals?.transferredInEgp) + num(costing?.totals?.carriedInEgp);
   // Friends already paid the whole cost: the server would refuse another
   // friend's payment (FINANCING_EXCEEDS_CYCLE_COST), so none is offered.
   const fullyPaidByFriends = lenderPaid > 0 && fullyLent;
@@ -200,6 +204,12 @@ export default function CycleDetailsPage() {
             num(costing?.totals?.transferredInEgp) > 0 ? (
               <span data-testid="landed-moved-in">
                 {t('movedInAtCost')} <Money value={num(costing?.totals?.transferredInEgp)} />
+                {/* And the giving cycles' costs carried with them (§8, 2026-12-01). */}
+                {num(costing?.totals?.carriedInEgp) !== 0 && (
+                  <span data-testid="landed-carried-in" className="block">
+                    {t('carriedInCosts')} <Money value={num(costing?.totals?.carriedInEgp)} />
+                  </span>
+                )}
               </span>
             ) : undefined
           }
@@ -459,6 +469,7 @@ function ProfitCard({ figure }: { figure?: CycleProfit }) {
           <div>
             <dt className="text-xs text-muted-foreground">{t('profitExpenses')}</dt>
             <dd data-testid="cycle-profit-expenses" className="text-sm text-foreground"><Money value={figure.expensesEgp ?? 0} /></dd>
+            <CarriedCostsNote inEgp={figure.carriedInEgp} outEgp={figure.carriedOutEgp} />
           </div>
           {!!figure.otherIncomeEgp && (
             <div>

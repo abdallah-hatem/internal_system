@@ -52,6 +52,8 @@ export interface Store {
   /** L5: leftovers moved between cycles, and holds on batches. */
   transfers: Row[];
   transferLines: Row[];
+  /** Costs a move carried with the leftovers (§8, 2026-12-01). */
+  carriedCosts: Row[];
   holds: Row[];
   users: Row[];
   /** How many times the lock was taken, so a test can see it was. */
@@ -82,6 +84,7 @@ export function emptyStore(): Store {
     providers: [],
     transfers: [],
     transferLines: [],
+    carriedCosts: [],
     holds: [],
     users: [],
     locksTaken: 0,
@@ -258,6 +261,9 @@ export function fakePrisma(db: Store) {
       toCycle: cycle(t.toCycleId),
       actor: person(t.createdBy),
       reverser: person(t.reversedBy ?? null),
+      carriedCosts: db.carriedCosts
+        .filter((c) => c.transferId === t.id)
+        .sort((a, b) => a.position - b.position),
       lines: db.transferLines
         .filter((l) => l.transferId === t.id)
         .map((l) => {
@@ -604,6 +610,68 @@ export function fakePrisma(db: Store) {
           ).length,
         ),
     },
+    // Costs a move carried (§8, 2026-12-01): written with the move, read by
+    // every cycle's costs (`carriedCostRows`).
+    stockTransferCarriedCost: {
+      create: ({ data }: Row) => {
+        const row = {
+          id: randomUUID(),
+          ...data,
+          totalEgp: D(data.totalEgp),
+          carriedEgp: D(data.carriedEgp),
+        };
+        db.carriedCosts.push(row);
+        return after(row);
+      },
+      findMany: ({ where }: Row) => {
+        const ids = where?.transfer?.OR ?? [];
+        return after(
+          db.carriedCosts
+            .map((c) => ({
+              c,
+              t: db.transfers.find((x) => x.id === c.transferId)!,
+            }))
+            .filter(
+              ({ t }) =>
+                (where?.transfer?.status === undefined ||
+                  t.status === where.transfer.status) &&
+                ids.some(
+                  (o: Row) =>
+                    (o.fromCycleId !== undefined &&
+                      (o.fromCycleId?.in
+                        ? o.fromCycleId.in.includes(t.fromCycleId)
+                        : t.fromCycleId === o.fromCycleId)) ||
+                    (o.toCycleId !== undefined &&
+                      (o.toCycleId?.in
+                        ? o.toCycleId.in.includes(t.toCycleId)
+                        : t.toCycleId === o.toCycleId)),
+                ),
+            )
+            .sort(
+              ({ c: a }, { c: b }) =>
+                (a.transferId < b.transferId
+                  ? -1
+                  : a.transferId > b.transferId
+                    ? 1
+                    : 0) || a.position - b.position,
+            )
+            .map(({ c, t }) => ({
+              ...c,
+              transfer: {
+                id: t.id,
+                fromCycleId: t.fromCycleId,
+                toCycleId: t.toCycleId,
+                fromCycle: {
+                  code: db.cycles.find((x) => x.id === t.fromCycleId)?.code,
+                },
+                toCycle: {
+                  code: db.cycles.find((x) => x.id === t.toCycleId)?.code,
+                },
+              },
+            })),
+        );
+      },
+    },
     stockTransferLine: {
       create: ({ data }: Row) => {
         const row = {
@@ -836,7 +904,12 @@ export function fakePrisma(db: Store) {
               const batch = db.batches.find((b) => b.id === a.inventoryBatchId);
               return {
                 ...a,
-                inventoryBatch: batch,
+                // With its product, as the samples readers select it
+                // (common/samples-out.ts — moving samples, §8 2026-12-01).
+                inventoryBatch: batch && {
+                  ...batch,
+                  product: db.products.find((p) => p.id === batch.productId),
+                },
                 saleItem: {
                   ...item,
                   saleOrder: {

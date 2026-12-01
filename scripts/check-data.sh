@@ -459,13 +459,15 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
          count(*) FROM stock_transfers t
    WHERE (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)
             FROM financial_transactions f
-           WHERE f.related_type = 'STOCK_TRANSFER' AND f.related_id = t.id AND f.cycle_id = t.from_cycle_id)
+           WHERE f.related_type = 'STOCK_TRANSFER' AND f.related_id = t.id AND f.cycle_id = t.from_cycle_id
+             AND f.category = 'cycle_transfer')
        <> CASE WHEN t.status = 'ACTIVE'
                THEN (SELECT coalesce(sum(l.cost_egp), 0) FROM stock_transfer_lines l WHERE l.transfer_id = t.id)
                ELSE 0 END
       OR (SELECT coalesce(sum(CASE WHEN f.direction = 'OUTFLOW' THEN f.amount ELSE -f.amount END), 0)
             FROM financial_transactions f
-           WHERE f.related_type = 'STOCK_TRANSFER' AND f.related_id = t.id AND f.cycle_id = t.to_cycle_id)
+           WHERE f.related_type = 'STOCK_TRANSFER' AND f.related_id = t.id AND f.cycle_id = t.to_cycle_id
+             AND f.category = 'cycle_transfer')
        <> CASE WHEN t.status = 'ACTIVE'
                THEN (SELECT coalesce(sum(l.cost_egp), 0) FROM stock_transfer_lines l WHERE l.transfer_id = t.id)
                ELSE 0 END
@@ -479,6 +481,36 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
          count(*) FROM financial_transactions f
    WHERE f.related_type = 'STOCK_TRANSFER'
      AND NOT EXISTS (SELECT 1 FROM stock_transfers t WHERE t.id = f.related_id)
+  -- A move that carried its share of the giving cycle costs (8, owner
+  -- 2026-12-01): its stored lines add up to its carried total, and its
+  -- cycle_carried_cost pair is that total on both sides while it stands
+  -- and nothing once undone (the giving side signed as costs recovered).
+  UNION ALL SELECT 20.6, 'carried cost lines do not add up to the transfer carried total',
+         count(*) FROM stock_transfers t
+   WHERE t.carried_total_egp
+       <> (SELECT coalesce(sum(c.carried_egp), 0) FROM stock_transfer_carried_costs c
+            WHERE c.transfer_id = t.id)
+  UNION ALL SELECT 20.7, 'carried costs ledger pair does not match the transfer carried total',
+         count(*) FROM stock_transfers t
+   WHERE (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)
+            FROM financial_transactions f
+           WHERE f.related_type = 'STOCK_TRANSFER' AND f.related_id = t.id AND f.cycle_id = t.from_cycle_id
+             AND f.category = 'cycle_carried_cost')
+       <> CASE WHEN t.status = 'ACTIVE' THEN t.carried_total_egp ELSE 0 END
+      OR (SELECT coalesce(sum(CASE WHEN f.direction = 'OUTFLOW' THEN f.amount ELSE -f.amount END), 0)
+            FROM financial_transactions f
+           WHERE f.related_type = 'STOCK_TRANSFER' AND f.related_id = t.id AND f.cycle_id = t.to_cycle_id
+             AND f.category = 'cycle_carried_cost')
+       <> CASE WHEN t.status = 'ACTIVE' THEN t.carried_total_egp ELSE 0 END
+  -- Units out at a shop moved with the leftovers (8, owner 2026-12-01): while
+  -- the move stands, the draw it moved is never on a batch of the giving
+  -- cycle (it is on the moved batch, or bought, returned or written off).
+  UNION ALL SELECT 20.8, 'a moved samples draw points back at the giving cycle while the move stands',
+         count(*) FROM stock_transfer_lines l
+           JOIN stock_transfers t ON t.id = l.transfer_id
+           JOIN sale_item_allocations a ON a.id = l.sample_allocation_id
+           JOIN inventory_batches b ON b.id = a.inventory_batch_id
+   WHERE t.status = 'ACTIVE' AND b.cycle_id = t.from_cycle_id
   -- A manual entry (§9, L6 2026-10-11): the kind fixes the direction, the
   -- amount is above zero and the day has arrived. Rows from before L6 have no
   -- occurred_on and were free text, so they are left alone.

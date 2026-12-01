@@ -152,6 +152,8 @@ function fakePrisma() {
     },
     // No leftovers moved between cycles in these worlds (§8, L5).
     stockTransfer: { count: () => Promise.resolve(0) },
+    // No costs carried with leftovers (§8, 2026-12-01).
+    stockTransferCarriedCost: { findMany: () => Promise.resolve([]) },
     stockTransferLine: {
       aggregate: () => Promise.resolve({ _sum: { costEgp: null } }),
     },

@@ -1104,24 +1104,33 @@ enum StockTransferStatus {
 /// cost. The source cycle recovers the cost (no profit, no loss on them); the
 /// target cycle's partners fund it. Never edited: undone, with a reason.
 model StockTransfer {
-  id             String              @id @default(uuid()) @db.Uuid
-  fromCycleId    String              @map("from_cycle_id") @db.Uuid
-  toCycleId      String              @map("to_cycle_id") @db.Uuid
+  id              String              @id @default(uuid()) @db.Uuid
+  fromCycleId     String              @map("from_cycle_id") @db.Uuid
+  toCycleId       String              @map("to_cycle_id") @db.Uuid
   /// The Cairo day the units were moved.
-  movedOn        DateTime            @map("moved_on") @db.Date
-  reason         String
-  status         StockTransferStatus @default(ACTIVE)
-  createdBy      String              @map("created_by") @db.Uuid
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz()
-  reversedAt     DateTime?           @map("reversed_at") @db.Timestamptz()
-  reversedBy     String?             @map("reversed_by") @db.Uuid
-  reversalReason String?             @map("reversal_reason")
+  movedOn         DateTime            @map("moved_on") @db.Date
+  reason          String
+  status          StockTransferStatus @default(ACTIVE)
+  createdBy       String              @map("created_by") @db.Uuid
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  reversedAt      DateTime?           @map("reversed_at") @db.Timestamptz()
+  reversedBy      String?             @map("reversed_by") @db.Uuid
+  reversalReason  String?             @map("reversal_reason")
+  /// Whether this move carried the leftovers' share of the giving cycle's
+  /// costs (§8, owner 2026-12-01). False: moved at landed cost only.
+  carriesCosts    Boolean             @default(false) @map("carries_costs")
+  /// The giving cycle's goods cost when the move was made: the share's
+  /// denominator, frozen. Null when the move carried no costs.
+  goodsCostEgp    Decimal?            @map("goods_cost_egp") @db.Decimal(18, 2)
+  /// Sum of the carried lines, signed (a gain carries a negative amount).
+  carriedTotalEgp Decimal             @default(0) @map("carried_total_egp") @db.Decimal(18, 2)
 
-  fromCycle ImportCycle         @relation("TransferFromCycle", fields: [fromCycleId], references: [id])
-  toCycle   ImportCycle         @relation("TransferToCycle", fields: [toCycleId], references: [id])
-  actor     User                @relation("StockTransferCreatedBy", fields: [createdBy], references: [id])
-  reverser  User?               @relation("StockTransferReversedBy", fields: [reversedBy], references: [id])
-  lines     StockTransferLine[]
+  fromCycle    ImportCycle                @relation("TransferFromCycle", fields: [fromCycleId], references: [id])
+  toCycle      ImportCycle                @relation("TransferToCycle", fields: [toCycleId], references: [id])
+  actor        User                       @relation("StockTransferCreatedBy", fields: [createdBy], references: [id])
+  reverser     User?                      @relation("StockTransferReversedBy", fields: [reversedBy], references: [id])
+  lines        StockTransferLine[]
+  carriedCosts StockTransferCarriedCost[]
 
   @@index([fromCycleId])
   @@index([toCycleId])
@@ -1130,17 +1139,23 @@ model StockTransfer {
 
 /// One source batch's units in a transfer, and the batch they became.
 model StockTransferLine {
-  id            String  @id @default(uuid()) @db.Uuid
-  transferId    String  @map("transfer_id") @db.Uuid
-  productId     String  @map("product_id") @db.Uuid
-  sourceBatchId String  @map("source_batch_id") @db.Uuid
+  id                 String  @id @default(uuid()) @db.Uuid
+  transferId         String  @map("transfer_id") @db.Uuid
+  productId          String  @map("product_id") @db.Uuid
+  sourceBatchId      String  @map("source_batch_id") @db.Uuid
   /// The new batch on the target cycle; null once the transfer is undone and
   /// that batch removed.
-  destBatchId   String? @unique @map("dest_batch_id") @db.Uuid
-  qty           Decimal @db.Decimal(18, 3)
+  destBatchId        String? @unique @map("dest_batch_id") @db.Uuid
+  qty                Decimal @db.Decimal(18, 3)
   /// The source batch's landed unit cost — never re-priced.
-  unitCostEgp   Decimal @map("unit_cost_egp") @db.Decimal(18, 4)
-  costEgp       Decimal @map("cost_egp") @db.Decimal(18, 2)
+  unitCostEgp        Decimal @map("unit_cost_egp") @db.Decimal(18, 4)
+  costEgp            Decimal @map("cost_egp") @db.Decimal(18, 2)
+  /// Units out at a shop moved with the leftovers (§8, owner 2026-12-01): the
+  /// samples order they are on, and the draw the move pointed at the moved
+  /// batch. No foreign keys on purpose — the shop's later decisions cut and
+  /// remove draws, and must not be stopped by this record of the move.
+  sampleOrderId      String? @map("sample_order_id") @db.Uuid
+  sampleAllocationId String? @map("sample_allocation_id") @db.Uuid
 
   transfer    StockTransfer   @relation(fields: [transferId], references: [id])
   product     Product         @relation(fields: [productId], references: [id])
@@ -1150,6 +1165,29 @@ model StockTransferLine {
   @@index([transferId])
   @@index([sourceBatchId])
   @@map("stock_transfer_lines")
+}
+
+/// One line of the giving cycle's costs a move carried to the taking cycle
+/// (§8, owner 2026-12-01): the line as the giving cycle's settlement read it
+/// at the move, and the part carried. Frozen — never recomputed.
+model StockTransferCarriedCost {
+  id         String  @id @default(uuid()) @db.Uuid
+  transferId String  @map("transfer_id") @db.Uuid
+  /// Order shown, as the settlement lists its cost lines.
+  position   Int
+  /// The cost line's kind (`CycleCostLine.kind`): charge, loss, exchange,
+  /// recovery, otherIncome, shared.
+  kind       String
+  category   String?
+  /// The line's total on the giving cycle at the move, signed.
+  totalEgp   Decimal @map("total_egp") @db.Decimal(18, 2)
+  /// The part carried, signed, to the piastre.
+  carriedEgp Decimal @map("carried_egp") @db.Decimal(18, 2)
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id])
+
+  @@index([transferId])
+  @@map("stock_transfer_carried_costs")
 }
 
 enum ReservationStatus {

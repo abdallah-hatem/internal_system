@@ -7,6 +7,7 @@ import type { Viewer } from '../../common/investor-scope';
 import { StockTransfersService } from './stock-transfers.service';
 import {
   CreateStockTransferDto,
+  PreviewStockTransferDto,
   UndoStockTransferDto,
 } from './dto/stock-transfer.dto';
 import { TRANSFER_WRITE_ROLES } from './stock-transfer-roles';
@@ -37,6 +38,16 @@ export class CycleTransfersController {
   })
   movable(@Param('id') id: string, @CurrentUser() user: Viewer) {
     return this.transfers.movable(id, user);
+  }
+
+  @Post(':id/transfers/preview')
+  @Roles(...TRANSFER_WRITE_ROLES)
+  @ApiOperation({
+    summary:
+      'What moving these leftovers would be — lines, cost and the costs carried — nothing written',
+  })
+  preview(@Param('id') id: string, @Body() body: PreviewStockTransferDto) {
+    return this.transfers.preview(id, body);
   }
 
   @Post(':id/transfers')

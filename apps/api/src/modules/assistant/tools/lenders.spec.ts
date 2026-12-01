@@ -113,6 +113,10 @@ class FakeDb {
   stockTransferLine = {
     aggregate: () => Promise.resolve({ _sum: { costEgp: null } }),
   };
+  /** Nor any costs carried with them (§8, 2026-12-01). */
+  stockTransferCarriedCost = {
+    findMany: () => Promise.resolve([]),
+  };
 
   constructor() {
     for (const t of TABLES) {

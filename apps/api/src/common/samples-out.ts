@@ -2,6 +2,7 @@
 import { Prisma } from '@prisma/client';
 
 import { assertNoSamplesOut, SAMPLES_OPEN_STATUS } from './samples';
+import type { SampleDrawForMove } from './stock-transfers';
 
 /**
  * Units out at shops as samples, read from the database (BUSINESS_LOGIC §4,
@@ -36,6 +37,7 @@ function openSampleDraws(
       saleItem: { saleOrder: { ...order, status: SAMPLES_OPEN_STATUS } },
     },
     select: {
+      id: true,
       qty: true,
       unitCostEgp: true,
       inventoryBatchId: true,
@@ -43,6 +45,8 @@ function openSampleDraws(
         select: {
           productId: true,
           cycleId: true,
+          landedUnitCostEgp: true,
+          createdAt: true,
           product: { select: { name: true, nameAr: true, sku: true } },
         },
       },
@@ -224,4 +228,32 @@ export async function assertCycleHasNoSamplesOut(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([shop, units]) => ({ shop, units })),
   );
+}
+
+/**
+ * A cycle's units out at shops, draw by draw, for moving them with its
+ * leftovers (§8, owner 2026-12-01): the same open-samples draws every reader
+ * above counts, so what the move offers is what the gate and Inventory see.
+ */
+export async function cycleSampleDraws(
+  db: Db,
+  cycleId: string,
+): Promise<SampleDrawForMove[]> {
+  const draws = await openSampleDraws(db, { cycleId });
+  return draws
+    .filter((d) => new Prisma.Decimal(d.qty).gt(0))
+    .map((d) => ({
+      allocationId: d.id,
+      orderId: d.saleItem.saleOrder.id,
+      orderNo: d.saleItem.saleOrder.orderNo,
+      shop: d.saleItem.saleOrder.customer.displayName,
+      branch: d.saleItem.saleOrder.branch?.name ?? null,
+      productId: d.inventoryBatch.productId,
+      productName: d.inventoryBatch.product.name,
+      sku: d.inventoryBatch.product.sku,
+      batchId: d.inventoryBatchId,
+      qty: d.qty,
+      landedUnitCostEgp: d.inventoryBatch.landedUnitCostEgp,
+      batchCreatedAt: d.inventoryBatch.createdAt,
+    }));
 }

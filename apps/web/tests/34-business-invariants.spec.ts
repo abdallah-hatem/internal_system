@@ -1592,6 +1592,74 @@ test.describe('Leftovers moved between cycles (L5, §8)', () => {
     expect(Number(approved.grossProfitEgp)).toBe(1000);
     expect(Number(approved.unitsRemaining)).toBe(0);
   });
+
+  // §8, owner 2026-12-01: a move can carry its share of A's costs. Sized
+  // cumulatively (review of PR #25): the parts of every move together are the
+  // line's share of all that moved — never more than the line, never the
+  // other sign — and the carry's ledger pair cancels, while it stands and
+  // once undone.
+  const carriedOut = async (request: APIRequestContext, headers: any, id: string) =>
+    ((await (await request.get(`${API}/cycles/${id}/transfers`, { headers })).json()).data.out as any[]);
+
+  test('TC-INV-97: a carried part never exceeds its line, nor takes the other sign — three moves of a quarter each, odd piastres', async ({ request }) => {
+    const { headers, mk, a, b, pad } = await leftoverWorld(request, 'Inv Carry Cap');
+    // 1,000.01 of salaries and a 0.03 bank fee on A; goods cost 4,000.00.
+    await mk('ledger', { kind: 'EXPENSE', category: 'salaries', amount: 1000.01, currency: 'EGP', occurredOn: dayFromNow(-1), cycleId: a.id });
+    await mk('ledger', { kind: 'EXPENSE', category: 'bank_fees', amount: 0.03, currency: 'EGP', occurredOn: dayFromNow(-1), cycleId: a.id });
+    for (let i = 0; i < 3; i++) {
+      await mk(`cycles/${a.id}/transfers`, { toCycleId: b.id, reason: `cap ${i}`, lines: [{ productId: pad.id, qty: 10 }], carryCosts: true });
+    }
+    const moves = (await carriedOut(request, headers, a.id)).filter((t) => t.status === 'ACTIVE');
+    expect(moves).toHaveLength(3);
+    const byLine = new Map<string, { total: number; parts: number[] }>();
+    for (const t of moves) {
+      expect(t.carriesCosts).toBe(true);
+      for (const c of t.carriedCosts) {
+        const total = Number(c.totalEgp);
+        const part = Number(c.carriedEgp);
+        expect(Math.sign(part) === Math.sign(total) || part === 0, `${c.category} ${part} of ${total}`).toBe(true);
+        expect(Math.abs(part)).toBeLessThanOrEqual(Math.abs(total));
+        const e = byLine.get(c.category) ?? { total, parts: [] };
+        e.parts.push(part);
+        byLine.set(c.category, e);
+      }
+      // The stored total is its lines, exactly.
+      const sum = t.carriedCosts.reduce((s: number, c: any) => s + Math.round(Number(c.carriedEgp) * 100), 0);
+      expect(sum).toBe(Math.round(Number(t.carriedTotalEgp) * 100));
+    }
+    for (const [category, e] of byLine) {
+      const cents = e.parts.reduce((s, x) => s + Math.round(x * 100), 0);
+      expect(Math.abs(cents), category).toBeLessThanOrEqual(Math.round(Math.abs(e.total) * 100));
+      // Three quarters of the line, rounded once: 750.01 of 1,000.01; 0.02 of 0.03.
+      expect(cents, category).toBe(Math.round(Math.round(e.total * 100) * 0.75));
+    }
+  });
+
+  test('TC-INV-98: the carry’s ledger pair cancels — A’s costs down by what B’s go up, while it stands and once undone; cash and net profit never move', async ({ request }) => {
+    const { headers, mk, a, b, pad } = await leftoverWorld(request, 'Inv Carry Pair');
+    await mk('ledger', { kind: 'EXPENSE', category: 'salaries', amount: 800, currency: 'EGP', occurredOn: dayFromNow(-1), cycleId: a.id });
+    const pick = (d: any) => [d.totalCashIn, d.totalCashOut, d.cashOnHand, d.netProfit];
+    const before = pick(await dashboard(request, headers));
+    const aBefore = await preview(request, headers, a.id);
+    const t = await mk(`cycles/${a.id}/transfers`, { toCycleId: b.id, reason: 'pair', lines: [{ productId: pad.id, qty: 20 }], carryCosts: true });
+    // 2,000 of 4,000 of goods: half of 800.
+    expect(t.carry.totalEgp).toBe('400.00');
+    const pair = async () => {
+      const rows = async (id: string) =>
+        ((await (await request.get(`${API}/ledger?cycleId=${id}&limit=200`, { headers })).json()).data as any[])
+          .filter((r) => r.category === 'cycle_carried_cost')
+          .reduce((s, r) => s + (r.direction === 'INFLOW' ? 1 : -1) * Math.round(Number(r.amount) * 100), 0);
+      return [await rows(a.id), await rows(b.id)];
+    };
+    expect(await pair()).toEqual([40000, -40000]);
+    expect(pick(await dashboard(request, headers))).toEqual(before);
+    const aNow = await preview(request, headers, a.id);
+    expect(Math.round((Number(aNow.grossProfitEgp) - Number(aBefore.grossProfitEgp)) * 100)).toBe(40000);
+    await mk(`stock-transfers/${t.id}/undo`, { reason: 'back' });
+    expect(await pair()).toEqual([0, 0]);
+    expect(pick(await dashboard(request, headers))).toEqual(before);
+    expect((await preview(request, headers, a.id)).grossProfitEgp).toBe(aBefore.grossProfitEgp);
+  });
 });
 
 test.describe('A manual ledger entry can’t lie (L6, §9)', () => {
@@ -1620,6 +1688,8 @@ test.describe('A manual ledger entry can’t lie (L6, §9)', () => {
       }
     }
     expect((await refusal(await post(request, headers, rent({ category: 'cycle_transfer', note })))).code).toBe('LEDGER_CATEGORY_RESERVED');
+    // Costs carried with leftovers (§8, 2026-12-01): written only by the move.
+    expect((await refusal(await post(request, headers, rent({ category: 'cycle_carried_cost', note })))).code).toBe('LEDGER_CATEGORY_RESERVED');
     // The old body shape: a free type, a direction, no kind.
     const old = await post(request, headers, { type: 'PURCHASE_COST', category: 'purchase', direction: 'INFLOW', amount: 100, currency: 'EGP' });
     expect(old.status()).toBe(400);

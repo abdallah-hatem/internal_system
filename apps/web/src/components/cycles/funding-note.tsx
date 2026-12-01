@@ -32,6 +32,8 @@ export interface FundingTotals {
   cycleCostEgp?: string | number;
   landedEgp?: string | number;
   transferredInEgp?: string | number;
+  /** Costs carried in with those leftovers (§8, 2026-12-01), signed. */
+  carriedInEgp?: string | number;
   toFundEgp?: string | number;
 }
 
@@ -81,7 +83,7 @@ export function FundingNote({
   const paid = num(totals!.lenderFinancedEgp);
   // What friends and partners fund between them: the cycle's cost, plus
   // leftovers moved in (§8, L5) — the costing's own figures.
-  const cost = num(totals!.cycleCostEgp ?? totals!.landedEgp) + num(totals!.transferredInEgp);
+  const cost = num(totals!.cycleCostEgp ?? totals!.landedEgp) + num(totals!.transferredInEgp) + num(totals!.carriedInEgp);
   const lenderArgs = {
     lenders: lenderList(lenders, locale) || t('fundingNoteSomeLender'),
     count: Math.max(lenders.length, 1),

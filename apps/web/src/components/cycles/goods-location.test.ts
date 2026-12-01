@@ -485,7 +485,7 @@ describe('leftovers moved to another cycle at their cost (§8, L5)', () => {
     expectPlaces(r.totals, { ordered: 10, inUae: 10 });
     expect(placesSum(r.totals)).toBe(10);
     expect(r.products.map((p) => p.productId)).toEqual([CHAIN.productId]);
-    expect(r.fromCycles).toEqual([{ cycleId: 'cyc-a', cycleCode: 'CYC-A', units: 20, onShelf: 17, sold: 3, movedOn: 0 }]);
+    expect(r.fromCycles).toEqual([{ cycleId: 'cyc-a', cycleCode: 'CYC-A', units: 20, onShelf: 17, sold: 3, movedOn: 0, atShops: 0 }]);
   });
 
   it('on B, a product B also ordered itself: what sold from the moved batch is not B’s own sold', () => {

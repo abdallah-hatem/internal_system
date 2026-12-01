@@ -240,9 +240,12 @@ describe('a correct manual entry saves', () => {
 });
 
 describe('the category list decides what can be recorded', () => {
-  // `cycle_transfer` has its own refusal, LEDGER_CATEGORY_RESERVED (L5).
+  // `cycle_transfer` (L5) and `cycle_carried_cost` (§8, 2026-12-01) — the two
+  // pairs a move of leftovers writes — have their own refusal,
+  // LEDGER_CATEGORY_RESERVED.
+  const RESERVED = ['cycle_transfer', 'cycle_carried_cost'];
   const SYSTEM = [
-    ...CAPITALISED_CATEGORIES.filter((c) => c !== 'cycle_transfer'),
+    ...CAPITALISED_CATEGORIES.filter((c) => !RESERVED.includes(c)),
     ...COST_RECOVERY_CATEGORIES,
     'revenue',
     'refund',
@@ -262,18 +265,21 @@ describe('the category list decides what can be recorded', () => {
     },
   );
 
-  it('a transfer between cycles is reserved, whatever kind it is sent as', async () => {
-    const { ledger, created } = setup();
-    for (const body of [
-      expense({ category: 'cycle_transfer' }),
-      income({ category: 'cycle_transfer' }),
-      { category: 'cycle_transfer', amount: 100, currency: 'EGP' },
-    ]) {
-      const r = await refusal(ledger.create(body as never, 'u-1'));
-      expect(r.code).toBe('LEDGER_CATEGORY_RESERVED');
-    }
-    expect(created).toHaveLength(0);
-  });
+  it.each(RESERVED)(
+    'a move of leftovers’ own category %s is reserved, whatever kind it is sent as',
+    async (category) => {
+      const { ledger, created } = setup();
+      for (const body of [
+        expense({ category }),
+        income({ category }),
+        { category, amount: 100, currency: 'EGP' },
+      ]) {
+        const r = await refusal(ledger.create(body as never, 'u-1'));
+        expect(r.code).toBe('LEDGER_CATEGORY_RESERVED');
+      }
+      expect(created).toHaveLength(0);
+    },
+  );
 
   it.each(['Rent', 'misc', '', '  rent'])(
     'free text %p is refused',

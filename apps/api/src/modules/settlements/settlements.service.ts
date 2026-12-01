@@ -26,19 +26,15 @@ import {
   COST_RECOVERY_CATEGORIES,
   NOT_OPERATING_EXPENSE,
   OTHER_INCOME_CATEGORIES,
-  netOperatingExpenseEgp,
-  netOtherIncomeEgp,
-  netRecoveredEgp,
 } from '../../common/ledger-categories';
 import { cycleWriteOffsEgp } from '../../common/cycle-losses';
+import { cycleCosts } from '../../common/cycle-costs';
+import { carriedCostLines, carriedCostRows } from '../../common/carried-costs';
 import { STANDING_DAMAGE } from '../../common/stock-damage';
 import { assertCycleHasNoSamplesOut } from '../../common/samples-out';
 import { lockCycle } from '../../common/shipment-load';
 import { assertShipmentAccounted } from '../../common/shipment-accounted';
-import {
-  assertLendersRepaid,
-  exchangeDifferenceEgp,
-} from '../../common/lender-debt';
+import { assertLendersRepaid } from '../../common/lender-debt';
 import {
   assertInScope,
   cycleIdWhere,
@@ -58,8 +54,8 @@ import {
 } from '../../common/partner-account';
 import {
   buildPayoutBreakdown,
-  cycleCostLines,
   isStoredCostBreakdown,
+  type CycleCostLine,
   type PayoutBreakdown,
 } from '../../common/payout-breakdown';
 import {
@@ -424,85 +420,16 @@ export class SettlementsService {
     // them is that cycle's own stock. One reading (common/unsold-stock.ts).
     const { unitsRemaining, unsoldValue } = await unsoldStock(db, cycleId);
 
-    // --- Expenses not already inside landed cost ---------------------------
-    // Both directions: a reversed expense (money back in, pointing at it) is
-    // taken off again, through the one signed reading the cycle page and the
-    // dashboard use (L6, rule 11). Recoveries and other income are netted
-    // below, not charged here.
-    const expenseTxns = await db.financialTransaction.findMany({
-      where: {
-        cycleId,
-        category: { notIn: [...NOT_OPERATING_EXPENSE] },
-      },
-      select: {
-        amount: true,
-        direction: true,
-        category: true,
-        reversalOfId: true,
-      },
-    });
-    // Other income charged to the cycle raises its profit (§9, L6), net of
-    // any undone.
-    const otherIncomeTxns = await db.financialTransaction.findMany({
-      where: {
-        cycleId,
-        category: { in: [...OTHER_INCOME_CATEGORIES] },
-      },
-      select: { amount: true, direction: true, category: true },
-    });
-    // Money recovered from suppliers reduces what the cycle cost. It is netted
-    // here rather than by re-pricing batches: units already sold keep the cost
-    // they were sold at, and a settlement may already have been agreed on it.
-    // Both directions: an undone refund's OUTFLOW takes its inflow back
-    // (B5b), through the one signed reading analytics uses too (rule 11).
-    const recoveryTxns = await db.financialTransaction.findMany({
-      where: {
-        cycleId,
-        category: { in: [...COST_RECOVERY_CATEGORIES] },
-      },
-      select: { amount: true, direction: true, category: true },
-    });
-
-    // Goods lost on the way are a loss against the cycle (§2, §8). No money
-    // moved when they were marked, so they are not in the ledger and are
-    // added here on purpose — through the one definition analytics reads too
-    // (§9, rule 11).
-    // Samples the shops kept or lost (§4, samples at shops) are the same
-    // kind of cost — goods paid for that will never sell — through the one
-    // definition the dashboard and the P&L read too.
-    // And goods damaged in storage (§3, 2026-11-28), the same way.
-    const writeOffs = await cycleWriteOffsEgp(db, cycleId);
-    const losses = writeOffs.total;
-
-    // What repaying a friend in pounds cost beyond his payment at the order's
-    // rate (§18): a cost when the dirham rose, a gain when it fell. Read from
-    // the repayments through the one definition analytics reads too.
-    const exchangeDiff = await exchangeDifferenceEgp(db, cycleId);
-
-    // Its part of the running costs — rent, fuel, packaging recorded with no
-    // cycle while it was running (§8, owner 2026-11-08: investors pay for
-    // every cost too). Stored once, read here, in Analytics and nowhere else.
-    const shared = (await sharedRunningCosts(db, [cycleId])).get(cycleId);
-
-    const expenses = netOperatingExpenseEgp(expenseTxns)
-      .sub(netRecoveredEgp(recoveryTxns))
-      .sub(netOtherIncomeEgp(otherIncomeTxns))
-      .add(losses)
-      .add(exchangeDiff)
-      .add(shared?.totalEgp ?? 0);
-
-    // The same figures, line by line, so the payout can explain itself (§8,
-    // L7). From these very rows — they add up to `expenses` exactly.
-    const costLines = cycleCostLines({
-      expenseRows: expenseTxns,
-      recoveryRows: recoveryTxns,
-      otherIncomeRows: otherIncomeTxns,
-      lossesEgp: writeOffs.lostOnTheWay,
-      samplesWrittenOffEgp: writeOffs.samplesWrittenOff,
-      damagedInStorageEgp: writeOffs.damagedInStorage,
-      exchangeDifferenceEgp: exchangeDiff,
-      sharedByCategory: shared?.byCategory,
-    });
+    // --- Everything else the cycle cost ----------------------------------
+    // Expenses charged to it, recoveries, other income, write-offs, the
+    // exchange difference, its part of the running costs, and costs carried
+    // with leftovers (§8, 2026-12-01) — in total and line by line, from one
+    // reading the move of leftovers shares (common/cycle-costs.ts).
+    const costs = await cycleCosts(db, cycleId);
+    const expenses = costs.expenses;
+    const losses = costs.lossesEgp;
+    const exchangeDiff = costs.exchangeDifferenceEgp;
+    const costLines = costs.costLines;
 
     const pnl = summarizeCyclePnl({
       allocations: allocationInputs,
@@ -545,7 +472,7 @@ export class SettlementsService {
    */
   async cyclesWithProfitActivity(cycleIds: string[]): Promise<Set<string>> {
     if (cycleIds.length === 0) return new Set();
-    const [batches, ledger, losses, repayments, shared, damaged] =
+    const [batches, ledger, losses, repayments, shared, damaged, carried] =
       await Promise.all([
         this.prisma.inventoryBatch.findMany({
           where: {
@@ -589,6 +516,21 @@ export class SettlementsService {
           where: { ...STANDING_DAMAGE, batch: { cycleId: { in: cycleIds } } },
           select: { batch: { select: { cycleId: true } } },
         }),
+        // Costs carried with leftovers, either way (§8, 2026-12-01).
+        this.prisma.stockTransferCarriedCost.findMany({
+          where: {
+            transfer: {
+              status: 'ACTIVE',
+              OR: [
+                { fromCycleId: { in: cycleIds } },
+                { toCycleId: { in: cycleIds } },
+              ],
+            },
+          },
+          select: {
+            transfer: { select: { fromCycleId: true, toCycleId: true } },
+          },
+        }),
       ]);
     return new Set<string>([
       ...batches.map((b) => b.cycleId),
@@ -597,6 +539,7 @@ export class SettlementsService {
       ...repayments.map((r) => r.financing.cycleId),
       ...shared.map((s) => s.cycleId),
       ...damaged.map((d) => d.batch.cycleId),
+      ...carried.flatMap((c) => [c.transfer.fromCycleId, c.transfer.toCycleId]),
     ]);
   }
 
@@ -950,6 +893,9 @@ export class SettlementsService {
       // A write-off marked or undone since then — goods damaged in storage
       // above all, which can be marked while a draft stands (§3, 2026-11-28).
       await assertWriteOffsCurrent(tx, settlement);
+      // Costs carried with leftovers to or from it, or a carry undone, since
+      // then (§8, 2026-12-01).
+      await assertCarriedCostsCurrent(tx, settlement);
       await assertShipmentAccounted(tx, settlement.cycleId);
       // And no friend still owed (§18) — the gate the transition runs too.
       const cycle = await tx.importCycle.findUnique({
@@ -1812,6 +1758,51 @@ async function assertSharedCostsCurrent(
     throw badRequest(
       'SETTLEMENT_STALE_COSTS',
       'Running costs shared to this cycle changed after this settlement was calculated. Calculate it again.',
+    );
+  }
+}
+
+/**
+ * Refuse approving a draft whose carried costs are not the cycle's any more
+ * (§8, 2026-12-01): leftovers moved out or in with their share of costs after
+ * it was calculated, or such a move undone. Compared on the carried lines the
+ * draft stored, so a settlement calculated before costs could be carried
+ * (none stored) compares as zero. The stale code the shared running costs
+ * use (decision 2026-12-01: reuse the existing one) — the reader is told the
+ * costs changed and to calculate again.
+ */
+const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
+
+async function assertCarriedCostsCurrent(
+  tx: Prisma.TransactionClient,
+  settlement: { cycleId: string; costBreakdown: Prisma.JsonValue | null },
+) {
+  // Line by line — which cycle, which cost, how much — not only the net: two
+  // changes that cancel in total still change what the draft lists.
+  const key = (c: CycleCostLine) =>
+    [
+      c.kind,
+      c.cycle?.id ?? '',
+      c.of ?? '',
+      c.category ?? '',
+      D(c.amountEgp).toFixed(2),
+    ].join('|');
+  const stored = isStoredCostBreakdown(settlement.costBreakdown)
+    ? settlement.costBreakdown.costs
+        .filter((c) => c.kind === 'carriedOut' || c.kind === 'carriedIn')
+        .map(key)
+        .sort()
+    : [];
+  const now = carriedCostLines(
+    await carriedCostRows(tx, settlement.cycleId),
+    settlement.cycleId,
+  )
+    .map(key)
+    .sort();
+  if (stored.join('\n') !== now.join('\n')) {
+    throw badRequest(
+      'SETTLEMENT_STALE_COSTS',
+      'Costs shared or carried to this cycle changed after this settlement was calculated. Calculate it again.',
     );
   }
 }

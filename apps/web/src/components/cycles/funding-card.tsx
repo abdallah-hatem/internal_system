@@ -444,7 +444,7 @@ export function FundingCard({
   const investors = data.participants.filter((p) => p.participantType !== 'CORE_PARTNER');
   const canSplit =
     partners.length > 0 &&
-    num(totals?.cycleCostEgp ?? totals?.landedEgp) + num(totals?.transferredInEgp) > 0;
+    num(totals?.cycleCostEgp ?? totals?.landedEgp) + num(totals?.transferredInEgp) + num(totals?.carriedInEgp) > 0;
   // A friend paid towards it and the partners entered their shares: say that
   // those shares are what each repays him (owner 2026-10-19).
   const lenderPaid = num(totals?.lenderFinancedEgp);
@@ -452,7 +452,7 @@ export function FundingCard({
     .filter((p) => p.participantType === 'CORE_PARTNER')
     .reduce((s, p) => s + num(p.contributionEgp), 0);
   const fullyLent =
-    lenderPaid >= num(totals?.cycleCostEgp ?? totals?.landedEgp) + num(totals?.transferredInEgp);
+    lenderPaid >= num(totals?.cycleCostEgp ?? totals?.landedEgp) + num(totals?.transferredInEgp) + num(totals?.carriedInEgp);
 
   // ── 3. Profit split ───────────────────────────────────────────────────
   const pcts = data.participants

@@ -370,7 +370,10 @@
     "amountsOver": "<amount></amount> more than the cost to fund.",
     "amountsPctNot100": "The percentages add up to {total}%, not 100%.",
     "repayShares": "Each partner's share of repaying {lenders}:",
-    "repaySharesPartial": "Each partner's share of the cycle, repaying {lenders} included:"
+    "repaySharesPartial": "Each partner's share of the cycle, repaying {lenders} included:",
+    "carriedInCosts": "+ their costs carried in",
+    "profitCarriedIn": "incl. {amount} carried in",
+    "profitCarriedOut": "incl. {amount} carried out"
   },
   "purchases": {
     "title": "Purchases",
@@ -1586,7 +1589,9 @@
     "capitalTakenBackLine": "Capital taken back before settlement",
     "exitedLine": "Exited {day}: capital <capital></capital>, profit <profit></profit> — paid <paid></paid> then",
     "exitedTag": "Exited — paid out",
-    "costDamagedInStorage": "Damaged in storage"
+    "costDamagedInStorage": "Damaged in storage",
+    "costCarriedTo": "Carried to {cycle}: {cost}",
+    "costCarriedFrom": "Carried from {cycle}: {cost}"
   },
   "contracts": {
     "title": "Contracts",
@@ -1906,7 +1911,7 @@
     "NAME_AR_TOO_LONG": "The Arabic name can be at most {max} characters.",
     "RUNNING_COST_CHARGED": "This running cost was already taken from a payout ({cycles}). Reverse that settlement first, then this entry.",
     "RUNNING_COST_SETTLED": "This running cost is part of {cycles}'s settlement. Reverse that settlement first, then this entry.",
-    "SETTLEMENT_STALE_COSTS": "Running costs shared to this cycle changed after this settlement was calculated. Calculate it again.",
+    "SETTLEMENT_STALE_COSTS": "Costs shared or carried to this cycle changed after this settlement was calculated. Calculate it again.",
     "PRODUCT_INACTIVE": "{product} is deactivated, so no more of it can be ordered. Reactivate it to buy more.",
     "PRODUCT_STATUS_INVALID": "A product is either active or inactive.",
     "NOT_ENOUGH_STOCK_ON_DATE": "Only {available} of {product} had been received by {day}, so {wanted} cannot have been sold that day.",
@@ -2044,7 +2049,12 @@
     "STOCK_DAMAGE_ALREADY_UNDONE": "This damage has already been undone.",
     "STOCK_DAMAGE_REASON_REQUIRED": "Say why the damage is being undone.",
     "SETTLEMENT_STALE_WRITE_OFFS": "Goods were written off, or a write-off undone, after this settlement was calculated. Calculate it again.",
-    "LEG_COST_LOCKED_DAMAGED": "Goods of cycle {cycle} were marked damaged in storage at the current cost, so this leg’s cost can no longer be recalculated. Undo the damage first, or record a late or corrected charge as a cycle expense."
+    "LEG_COST_LOCKED_DAMAGED": "Goods of cycle {cycle} were marked damaged in storage at the current cost, so this leg’s cost can no longer be recalculated. Undo the damage first, or record a late or corrected charge as a cycle expense.",
+    "TRANSFER_NO_GOODS_COST": "{cycle} has no goods cost, so its leftovers’ share of its costs cannot be worked out. Move them without their costs.",
+    "TRANSFER_CARRY_LOCKED": "{cycle} has an approved or paid settlement, so its costs can no longer be carried with leftovers. Move them without their costs, or reverse the settlement first.",
+    "TRANSFER_MORE_THAN_AT_SHOP": "Only {available} of {product} is at {shop} as samples of this cycle; {requested} was asked for.",
+    "TRANSFER_UNDO_SAMPLES_CHANGED": "The {product} moved to {cycle} while at {shop} has been bought, returned or written off since; the move is permanent now.",
+    "TRANSFER_UNDO_CARRIED_ON": "{cycle} has since moved leftovers to {onTo} carrying its costs, and those were worked out with this move in them. Undo that move first."
   },
   "requests": {
     "tabs": {
@@ -2416,7 +2426,8 @@
       "refund": "Refund to a customer",
       "cycle_transfer": "Leftovers moved between cycles",
       "running_cost_share": "Partner’s share of running costs",
-      "capital_back_early": "Capital taken back before settlement"
+      "capital_back_early": "Capital taken back before settlement",
+      "cycle_carried_cost": "Costs carried with leftovers"
     },
     "ledgerKind": {
       "EXPENSE": "an expense",
@@ -2476,7 +2487,9 @@
       "lostDamaged": "{count} lost · damaged in storage",
       "moved": "{count} to another cycle"
     },
-    "orderedCount": "{count} ordered"
+    "orderedCount": "{count} ordered",
+    "fromCycleAtShops": "{count} at shops as samples",
+    "atShopsMovedIn": "of which {count} moved in"
   },
   "shipment": {
     "title": "Shipment",
@@ -2821,7 +2834,32 @@
     "instead": "Or move the leftovers to another cycle at their cost — nothing is written off.",
     "movedTryAgain": "Leftovers moved. Pay out again: what the cycle still holds is read afresh.",
     "newCycleReady": "This cycle was started for another cycle’s leftover stock.",
-    "backToMove": "Move them into this cycle"
+    "backToMove": "Move them into this cycle",
+    "carryCosts": "Carry their share of {cycle}’s costs",
+    "carryHint": "Part of every cost this cycle has had — expenses, its part of running costs, goods lost or damaged, samples written off, the exchange difference — goes with them, in proportion to their landed cost. This cycle’s costs go down by that much and the other cycle’s go up. No money moves.",
+    "carryOffHint": "They move at their landed cost only; this cycle keeps all its costs.",
+    "carryNothing": "No costs to carry.",
+    "carryPreviewFailed": "The costs to carry could not be worked out.",
+    "carrySummary": "Moving <moved></moved> of <goods></goods> of goods carries <amount></amount> of costs:",
+    "carrySummaryGain": "Moving <moved></moved> of <goods></goods> of goods carries a gain of <amount></amount> over:",
+    "carriedCost": "Cost",
+    "carriedTotalOn": "Total on {cycle}",
+    "carriedShare": "Share",
+    "carriedAmount": "Carried",
+    "carriedTotal": "Total carried",
+    "carriedTotalGain": "Total carried (a gain)",
+    "samplesAtShops": "At shops as samples",
+    "samplesHint": "They stay at the shop. Whatever the shop does with them — buys, returns or keeps them — lands on the cycle that takes them.",
+    "atShop": "{count} at {shop}",
+    "atShopAsSamples": "{count} at {shop} as samples",
+    "summaryOut": "{count} units to {cycle} at cost {cost}",
+    "summaryOutCarried": "{count} units to {cycle} at cost {cost}, with {carried} of costs",
+    "summaryOutGain": "{count} units to {cycle} at cost {cost}, with a gain of {carried}",
+    "summaryIn": "from {cycle}: {count} units at cost {cost}",
+    "summaryInCarried": "from {cycle}: {count} units at cost {cost} + {carried} of {cycle}’s costs",
+    "summaryInGain": "from {cycle}: {count} units at cost {cost}, less a gain of {carried} of {cycle}’s",
+    "showCarried": "Costs carried from {cycle}",
+    "hideCarried": "Hide the costs"
   },
   "priceCheck": {
     "BELOW_COST": "Below cost: each costs {cost}, you’re selling at {price}, a loss of {loss} on this line.",

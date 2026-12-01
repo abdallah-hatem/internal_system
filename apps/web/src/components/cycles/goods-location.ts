@@ -83,6 +83,11 @@ export interface FromCycle {
   sold: number;
   /** Of those, moved on again to a third cycle. */
   movedOn: number;
+  /**
+   * Of those, out at shops as samples — moved while there (§8, owner
+   * 2026-12-01) or left at a shop from here since; not sold.
+   */
+  atShops: number;
 }
 
 export interface ProductLocation extends GoodsBuckets {
@@ -253,7 +258,7 @@ export function locateGoods(input: {
   const from = new Map<string, FromCycle>();
   for (const t of standing(input.transfers?.in)) {
     const f = from.get(t.fromCycle.id) ?? {
-      cycleId: t.fromCycle.id, cycleCode: t.fromCycle.code, units: 0, onShelf: 0, sold: 0, movedOn: 0,
+      cycleId: t.fromCycle.id, cycleCode: t.fromCycle.code, units: 0, onShelf: 0, sold: 0, movedOn: 0, atShops: 0,
     };
     for (const l of t.lines) {
       const units = milli(l.qty);
@@ -262,10 +267,13 @@ export function locateGoods(input: {
       const movedOn = dest?.id ? Math.min(units - onShelf, movedOutOf.get(dest.id) ?? 0) : 0;
       // Damaged here in storage is not sold here (§3, 2026-11-28).
       const damaged = dest ? Math.min(units - onShelf - movedOn, milli(dest.damagedQty ?? 0)) : 0;
+      // At a shop as samples is not sold here either (§8, 2026-12-01).
+      const atShops = dest ? Math.min(units - onShelf - movedOn - damaged, Math.max(0, milli(dest.atShopsQty ?? 0))) : 0;
       f.units += units;
       f.onShelf += onShelf;
       f.movedOn += movedOn;
-      f.sold += Math.max(0, units - onShelf - movedOn - damaged);
+      f.atShops += atShops;
+      f.sold += Math.max(0, units - onShelf - movedOn - damaged - atShops);
     }
     from.set(t.fromCycle.id, f);
   }
@@ -275,6 +283,7 @@ export function locateGoods(input: {
     onShelf: fromMilli(f.onShelf),
     sold: fromMilli(f.sold),
     movedOn: fromMilli(f.movedOn),
+    atShops: fromMilli(f.atShops),
   }));
 
   // With the forwarder: on the way to Egypt in the cycle's totals (the

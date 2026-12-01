@@ -16,6 +16,7 @@ import { LatinText } from '@/components/ui/latin-text';
 import { useToast } from '@/components/ui/toast';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { MoveLeftoversDialog, TRANSFER_QUERY_KEYS } from './move-leftovers-dialog';
+import { CarriedCostsTable } from './carried-costs-table';
 
 /** Leftovers moved out of and into a cycle (§8, L5) — one cache entry per cycle. */
 export function useCycleTransfers(cycleId: string | undefined) {
@@ -120,8 +121,17 @@ function TransferList({
   const apiError = useApiError();
   const mayUndo = useCan('stockTransfer.undo');
   const { formatDate } = useDateFormat();
-  const { formatNumber } = useNumberFormat();
-  const fmt = (n: string) => formatNumber(Number(n), { maximumFractionDigits: 3 });
+  const { formatNumber, formatMoney } = useNumberFormat();
+  const fmt = (n: string | number) => formatNumber(Number(n), { maximumFractionDigits: 3 });
+  // Which rows show the costs they carried (§8, 2026-12-01).
+  const [shown, setShown] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) =>
+    setShown((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <div>
@@ -132,6 +142,17 @@ function TransferList({
           const undone = r.status === 'REVERSED';
           const why = !undone && !r.undo.allowed
             ? apiError({ response: { data: { error: { code: r.undo.code, message: '', params: r.undo.params } } } }, t('undoNotAllowed'))
+            : null;
+          // "Moved N units to B at cost X, with Y of costs" / "from A: N units
+          // at cost X + Y of A's costs" (§8, owner 2026-12-01).
+          const units = r.lines.reduce((s, l) => s + Number(l.qty), 0);
+          const carried = Number(r.carriedTotalEgp ?? 0);
+          const carries = !!r.carriesCosts && (r.carriedCosts?.length ?? 0) > 0 && carried !== 0;
+          const summaryKey = direction === 'out'
+            ? carries ? (carried < 0 ? 'summaryOutGain' : 'summaryOutCarried') : 'summaryOut'
+            : carries ? (carried < 0 ? 'summaryInGain' : 'summaryInCarried') : 'summaryIn';
+          const share = r.goodsCostEgp && Number(r.goodsCostEgp) > 0
+            ? Number(r.totalCostEgp) / Number(r.goodsCostEgp)
             : null;
           return (
             <li key={r.id} data-testid="transfer-row" data-direction={direction} data-status={r.status} className="space-y-1 py-3">
@@ -165,17 +186,53 @@ function TransferList({
                   </button>
                 )}
               </div>
+              <p data-testid="transfer-summary" className="text-sm text-muted-foreground">
+                {t(summaryKey, {
+                  count: fmt(units),
+                  cycle: other.code,
+                  cost: formatMoney(r.totalCostEgp),
+                  carried: formatMoney(Math.abs(carried)),
+                })}
+              </p>
               <ul className="text-sm text-foreground">
                 {r.lines.map((l) => (
-                  <li key={l.id} className="flex flex-wrap gap-x-2">
+                  <li key={l.id} data-testid="transfer-line" data-samples={l.samples ? 'true' : undefined} className="flex flex-wrap gap-x-2">
                     <LatinText>{l.productName}</LatinText>
                     {/* One left-to-right run, so "× 20 @ 100.00 EGP" is not reordered in Arabic. */}
                     <span dir="ltr" className="inline-block whitespace-nowrap text-muted-foreground">
                       × {fmt(l.qty)} @ <Money value={Number(l.unitCostEgp)} />
                     </span>
+                    {l.samples && (
+                      <span data-testid="transfer-line-samples" className="text-muted-foreground">
+                        {t('atShopAsSamples', { count: fmt(l.qty), shop: l.samples.shop })}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
+              {carries && (
+                <div>
+                  <button
+                    type="button"
+                    data-testid="transfer-carried-toggle"
+                    aria-expanded={shown.has(r.id)}
+                    onClick={() => toggle(r.id)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-primary hover:underline sm:min-h-0"
+                  >
+                    {shown.has(r.id) ? t('hideCarried') : t('showCarried', { cycle: r.fromCycle.code })}
+                  </button>
+                  {shown.has(r.id) && (
+                    <div className="mt-2">
+                      <CarriedCostsTable
+                        lines={r.carriedCosts ?? []}
+                        share={share}
+                        totalEgp={r.carriedTotalEgp ?? '0'}
+                        fromCode={r.fromCycle.code}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 {t('byWhy', { name: r.createdBy.name, reason: r.reason })}
               </p>
