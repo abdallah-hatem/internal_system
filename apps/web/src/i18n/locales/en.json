@@ -129,6 +129,7 @@
     "expenses": "Expenses",
     "stock": "Stock",
     "stockUnits": "{units} units in stock",
+    "stockAtShops": "+ {amount} at shops as samples ({count, plural, one {{n} unit} other {{n} units}})",
     "receivables": "Receivables",
     "activeCycles": "Active cycles",
     "lowStockAlerts": "Low stock alerts",

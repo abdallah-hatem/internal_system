@@ -241,6 +241,15 @@ below).
 - **Stock** — owner 2026-11-06: the stock value at landed cost (`common/stock-value.ts`) as the figure, and the
   number of units in stock as a small muted pill beside the title ("Stock 897"; a screen reader hears "897 units
   in stock"). The Units in stock tile is gone; the pill is the only place the count shows on the dashboard.
+  **Samples out at shops, DECIDED 2026-12-01 (owner: the tile counted only the shelf — on production 13,734.20 EGP,
+  20 units — not the 4 units (3,170.67 EGP) out at shops as samples; "should be shown as an info in that card"):** the
+  main figure stays the shelf value, and a second line under it reads "+ 3,170.67 EGP at shops as samples (4
+  units)" ("+ … عند المحلات كعينات (4 قطع)"), only while any are out — nothing at 0. The amount is every unit
+  of an open samples order at its batch's landed unit cost, from the one definition of samples out
+  (`common/samples-out.ts`, `unitsAtShopsValue`, the same draws as Inventory's At shops and the settlement gate),
+  sent as `atShopsValueEgp` and `atShopsUnits` on `GET /analytics/dashboard` (and so in the assistant's
+  `get_dashboard`). Not added into the main figure, the pill or the Stock tab's value. GUESS (agent's wording):
+  the line's words, and the skeleton not tracing it (the tile grows by one line when samples are out).
 - **Layout:** wide (the group ≥ 68rem), two rows of three; narrower, three rows of two, no tile spanning. Phone:
   Cash from sales, To collect, Owed to lenders and Stock show; Low stock alerts and Active cycles wait behind
   "See more (2)". The skeleton traces the same six, the second lines and Stock's pill.

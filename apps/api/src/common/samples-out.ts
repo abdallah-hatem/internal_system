@@ -163,9 +163,16 @@ export async function samplesAtShop(
     );
 }
 
-/** Units of a cycle at shops, and what they cost: unsold stock away from the shelf. */
-export async function cycleUnitsAtShops(db: Db, cycleId: string) {
-  const draws = await openSampleDraws(db, { cycleId });
+/**
+ * Units at shops and what they cost, each unit at the landed unit cost of the
+ * batch it was drawn from (the allocation's `unitCostEgp`, frozen when the
+ * samples were left). Optionally one cycle's or one product's batches.
+ */
+export async function unitsAtShopsValue(
+  db: Db,
+  where: Prisma.InventoryBatchWhereInput = {},
+) {
+  const draws = await openSampleDraws(db, where);
   return {
     units: draws.reduce((s, d) => s.add(d.qty), new Prisma.Decimal(0)),
     value: draws.reduce(
@@ -173,6 +180,11 @@ export async function cycleUnitsAtShops(db: Db, cycleId: string) {
       new Prisma.Decimal(0),
     ),
   };
+}
+
+/** Units of a cycle at shops, and what they cost: unsold stock away from the shelf. */
+export function cycleUnitsAtShops(db: Db, cycleId: string) {
+  return unitsAtShopsValue(db, { cycleId });
 }
 
 /** Units at shops per product and per batch, for the inventory page. */

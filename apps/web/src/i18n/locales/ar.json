@@ -129,6 +129,7 @@
     "expenses": "المصروفات",
     "stock": "المخزون",
     "stockUnits": "{units} قطعة في المخزون",
+    "stockAtShops": "+ {amount} عند المحلات كعينات ({count, plural, one {قطعة واحدة} two {قطعتان} few {{n} قطع} many {{n} قطعة} other {{n} قطعة}})",
     "receivables": "المبالغ المستحقة",
     "activeCycles": "الدورات النشطة",
     "lowStockAlerts": "تنبيهات انخفاض المخزون",
