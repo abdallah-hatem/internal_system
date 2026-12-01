@@ -67,7 +67,15 @@ interface Chip {
  * forwarder (§1, 2026-11-20) nobody knows which products they are until they
  * arrive, so per product In UAE says "or with the forwarder".
  */
-export function chipsFor(p: ProductLocation, places: Place[], t: T, fmt: (n: number) => string, forwarder: boolean): Chip[] {
+export function chipsFor(
+  p: ProductLocation,
+  places: Place[],
+  t: T,
+  fmt: (n: number) => string,
+  forwarder: boolean,
+  /** Every standing move out kept a remainder open (§8, 2026-12-01): "kept open", not "to another cycle". */
+  keptOpen = false,
+): Chip[] {
   const chips: Chip[] = [];
   for (const place of places) {
     if (place === 'lost') {
@@ -78,7 +86,12 @@ export function chipsFor(p: ProductLocation, places: Place[], t: T, fmt: (n: num
     }
     const n = p[place];
     if (!(n > 0)) continue;
-    let label = place === 'inUae' && forwarder ? t('chip.inUaeOrForwarder', { count: fmt(n) }) : t(`chip.${place}`, { count: fmt(n) });
+    let label =
+      place === 'inUae' && forwarder
+        ? t('chip.inUaeOrForwarder', { count: fmt(n) })
+        : place === 'moved' && keptOpen
+          ? t('chip.keptOpen', { count: fmt(n) })
+          : t(`chip.${place}`, { count: fmt(n) });
     if (place === 'inEgypt' && p.notCheckedIn > 0) label += ` · ${t('notCheckedIn', { count: fmt(p.notCheckedIn) })}`;
     chips.push({ place, label });
   }
@@ -195,7 +208,7 @@ export function GoodsLocationCards({
                     </span>
                   </p>
                   <ul className="flex flex-wrap gap-1.5">
-                    {chipsFor(p, places, t, fmt, forwarder).map((c) => (
+                    {chipsFor(p, places, t, fmt, forwarder, allKeptOpen).map((c) => (
                       <li
                         key={`${c.place}-${c.reason ?? ''}`}
                         data-testid="location-chip"

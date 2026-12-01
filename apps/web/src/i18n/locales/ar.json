@@ -2518,7 +2518,8 @@
       "sold": "{count} مُباع",
       "lostOnTheWay": "{count} مفقود · في الطريق",
       "lostDamaged": "{count} مفقود · تالف في المخزن",
-      "moved": "{count} إلى دورة أخرى"
+      "moved": "{count} إلى دورة أخرى",
+      "keptOpen": "{count} أُبقيت مفتوحة في البقية"
     },
     "orderedCount": "{count} مطلوب",
     "fromCycleAtShops": "{count} عند المحلات كعينات",

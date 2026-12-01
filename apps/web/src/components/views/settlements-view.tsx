@@ -134,6 +134,12 @@ export default function SettlementsPage() {
       refetchNow(['users', 'participation']),
       refetchNow(['running-costs']),
       queryClient.invalidateQueries({ queryKey: ['cycles'] }),
+      // The cycle's own page, usually unmounted here and fresh for a minute:
+      // its status, its settlement (the "Main part settled" pill), and its
+      // remainder — funded by Mark paid, "to come" again on a reversal (§8,
+      // 2026-12-01; e2e TC-REM-01 found the page showing Selling after the pay).
+      refetchNow(['cycle']),
+      refetchNow(['cycle-remainder']),
       // A payout takes what was taken off it (§8): the cycle's Take money card says so.
       queryClient.invalidateQueries({ queryKey: ['take-money'] }),
     ]);

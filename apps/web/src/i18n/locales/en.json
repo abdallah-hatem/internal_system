@@ -2518,7 +2518,8 @@
       "sold": "{count} sold",
       "lostOnTheWay": "{count} lost · on the way",
       "lostDamaged": "{count} lost · damaged in storage",
-      "moved": "{count} to another cycle"
+      "moved": "{count} to another cycle",
+      "keptOpen": "{count} kept open in the remainder"
     },
     "orderedCount": "{count} ordered",
     "fromCycleAtShops": "{count} at shops as samples",
