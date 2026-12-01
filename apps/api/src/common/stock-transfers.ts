@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { freeOnBatch } from './batch-stock';
 import { badRequest } from './api-error';
 import { formatQty } from './money';
+import { movedCostEgp } from './carried-costs';
 
 /**
  * Leftover stock moving to another cycle at its cost (BUSINESS_LOGIC §8 —
@@ -366,6 +367,30 @@ export function planSampleTransferLines(
 /** Sum of the lines' costs — the amount each side of the ledger pair carries. */
 export function transferTotalEgp(lines: { costEgp: Prisma.Decimal.Value }[]) {
   return lines.reduce<Prisma.Decimal>((s, l) => s.add(D(l.costEgp)), ZERO);
+}
+
+/**
+ * The one total of a move (2026-12-01): the exact Σ qty × unit cost, rounded
+ * to the piastre once (`movedCostEgp`) — the ledger pair, the stored total and
+ * a remainder's capital all read it. The lines are display: each keeps its own
+ * rounded cost, and the LAST absorbs the residual (in place) so the stored
+ * lines add up to the total exactly, whatever reads them. Rounding each line
+ * and summing gave 16,904.86 for goods of 16,904.8679.
+ */
+export function settleMoveTotal(
+  lines: {
+    qty: Prisma.Decimal.Value;
+    unitCostEgp: Prisma.Decimal.Value;
+    costEgp: Prisma.Decimal;
+  }[],
+) {
+  const total = movedCostEgp(lines);
+  if (lines.length > 0) {
+    const last = lines[lines.length - 1];
+    const others = lines.slice(0, -1).reduce((s, l) => s.add(l.costEgp), ZERO);
+    last.costEgp = total.sub(others);
+  }
+  return total;
 }
 
 /** A destination batch as the undo checks it. Null: it is gone. */

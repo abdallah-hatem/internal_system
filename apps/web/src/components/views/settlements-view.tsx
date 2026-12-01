@@ -173,6 +173,7 @@ export default function SettlementsPage() {
     message: string;
     cycleId?: string;
     cycleCode?: string;
+    remainder?: boolean;
     attempt: number;
     /** Partners leaving their payout in their account (§8, 2026-10-25), kept for the retry. */
     leaveIn?: string[];
@@ -229,6 +230,7 @@ export default function SettlementsPage() {
           message: apiError(e, tc('error')),
           cycleId: typeof params.cycleId === 'string' ? params.cycleId : settlement?.cycle?.id,
           cycleCode: typeof params.cycle === 'string' ? params.cycle : settlement?.cycle?.code,
+          remainder: params.remainder === 1,
           attempt: (prev?.attempt ?? 0) + 1,
           leaveIn: variables.leaveIn,
         }));
@@ -405,6 +407,7 @@ export default function SettlementsPage() {
           message={stockPrompt.message}
           cycleId={stockPrompt.cycleId}
           cycleCode={stockPrompt.cycleCode}
+          remainder={stockPrompt.remainder}
           paying={payMutation.isPending}
           onPay={(accept) =>
             payMutation.mutate({ id: stockPrompt.id, acceptRemainingStock: accept || undefined, leaveIn: stockPrompt.leaveIn })

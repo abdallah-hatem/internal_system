@@ -37,6 +37,7 @@ import {
   planTransferLines,
   sourceRefusal,
   targetRefusal,
+  settleMoveTotal,
   transferTotalEgp,
   undoRefusal,
   type PlannedLine,
@@ -400,6 +401,9 @@ export class StockTransfersService {
       select: { id: true, code: true, status: true, kind: true },
     });
     if (!from) throw notFound('cycle');
+    // A remainder keeps its goods: its preview is refused like its move.
+    const no = sourceRefusal(from, { paid: false });
+    if (no && from.kind === 'REMAINDER') throw no;
     const plan = await this.plan(this.prisma, from, dto);
     return { data: planShape(plan) };
   }
@@ -1084,7 +1088,8 @@ export class StockTransfersService {
         createdAt: batchOf.get(l.sourceBatchId)?.createdAt ?? new Date(),
       }));
     }
-    const total = transferTotalEgp([...lines, ...samples]);
+    // The lines are stored in this order: the last takes the residual.
+    const total = settleMoveTotal([...lines, ...samples]);
 
     let carry: TransferPlan['carry'] = null;
     if (dto.carryCosts) {

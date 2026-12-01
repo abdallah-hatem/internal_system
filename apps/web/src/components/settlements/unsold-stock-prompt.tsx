@@ -25,6 +25,7 @@ export function UnsoldStockPrompt({
   message,
   cycleId,
   cycleCode,
+  remainder = false,
   paying,
   onPay,
   onClose,
@@ -32,6 +33,8 @@ export function UnsoldStockPrompt({
   message: string;
   cycleId?: string;
   cycleCode?: string;
+  /** A remainder keeps its goods: no Move leftovers (REMAINDER_NO_MOVE_OUT). */
+  remainder?: boolean;
   paying: boolean;
   /** `acceptRemainingStock`: close anyway, writing the leftovers off. */
   onPay: (acceptRemainingStock: boolean) => void;
@@ -100,7 +103,12 @@ export function UnsoldStockPrompt({
       ) : (
         <>
           <p role="alert" data-testid="unsold-refusal" className="text-sm text-foreground">{message}</p>
-          {mayMove && cycleId && (
+          {remainder && (
+            <p data-testid="unsold-remainder-hint" className="rounded-lg border border-border p-3 text-sm text-foreground">
+              {tt('remainderInstead')}
+            </p>
+          )}
+          {mayMove && cycleId && !remainder && (
             <div className="rounded-lg border border-border p-3">
               <p className="mb-2 text-sm text-foreground">{tt('instead')}</p>
               <button

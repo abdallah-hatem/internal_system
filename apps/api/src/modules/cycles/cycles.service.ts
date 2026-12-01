@@ -40,6 +40,7 @@ import { assertShipmentAccounted } from '../../common/shipment-accounted';
 import {
   assertCycleHasNoSamplesOut,
   unitsAtShopsByProduct,
+  unitsWrittenOffByBatch,
 } from '../../common/samples-out';
 import { assertFundingOpen, fundingLockOf } from '../../common/funding-lock';
 import {
@@ -288,6 +289,11 @@ export class CyclesService {
     const atShops = cycle.inventoryBatches?.length
       ? (await unitsAtShopsByProduct(this.prisma, { cycleId: id })).byBatch
       : new Map<string, Prisma.Decimal>();
+    // Samples written off (§4): off the shelf and never sold — lost, so the
+    // Remainder tab's tiles add up to what was kept open.
+    const writtenOff = cycle.inventoryBatches?.length
+      ? await unitsWrittenOffByBatch(this.prisma, { cycleId: id })
+      : new Map<string, Prisma.Decimal>();
     // Why the funding can no longer change, if it cannot (§8, 2026-10-18):
     // the page shows it beside the locked controls.
     return {
@@ -300,6 +306,9 @@ export class CyclesService {
             .reduce((sum, d) => sum + Number(d.qty), 0)
             .toString(),
           atShopsQty: (atShops.get(b.id) ?? new Prisma.Decimal(0)).toString(),
+          writtenOffQty: (
+            writtenOff.get(b.id) ?? new Prisma.Decimal(0)
+          ).toString(),
         })),
         fundingLock: fundingLockOf(cycle.status, cycle.settlements, cycle.kind),
         // A remainder's parent, and a parent's remainder (§8, 2026-12-01):

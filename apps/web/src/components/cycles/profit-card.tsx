@@ -30,6 +30,8 @@ export interface CycleProfit {
   carriedInEgp?: number;
   carriedOutEgp?: number;
   roiPct: number | null;
+  /** What roiPct is over: the cost of goods sold, or a remainder's capital (§8, 2026-12-01). */
+  roiBasis?: 'cogs' | 'capital';
   /** A leg in handovers whose freight is not final yet: the profit is an estimate (§2, 2026-11-20). */
   freightEstimate?: boolean;
 }
@@ -90,7 +92,7 @@ export function ProfitCard({ figure, testId = 'cycle-profit-card' }: { figure?: 
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">{t('roi')}</dt>
+            <dt data-testid="cycle-roi-label" className="text-xs text-muted-foreground">{figure.roiBasis === 'capital' ? t('roiOnCapital') : t('roi')}</dt>
             <dd className="text-lg font-bold text-foreground">
               {figure.roiPct === null ? '—' : <span dir="ltr">{figure.roiPct}%</span>}
             </dd>

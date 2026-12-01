@@ -1039,7 +1039,9 @@ export class SettlementsService {
       where: { id },
       include: {
         lines: { include: { participant: true } },
-        cycle: { select: { id: true, code: true, currency: true } },
+        cycle: {
+          select: { id: true, code: true, currency: true, kind: true },
+        },
       },
     });
     if (!settlement) throw notFound('settlement');
@@ -1077,6 +1079,9 @@ export class SettlementsService {
           value: formatMoney(unsoldValue),
           // So the refusal can offer "Move leftovers" for this cycle (L5).
           cycleId: settlement.cycleId,
+          // A remainder cannot move its goods out (REMAINDER_NO_MOVE_OUT): the
+          // screen offers selling or writing them off, not Move leftovers.
+          ...(settlement.cycle.kind === 'REMAINDER' ? { remainder: 1 } : {}),
         },
       );
     }

@@ -8,7 +8,7 @@ import ar from '@/i18n/locales/ar.json';
 import { ToastProvider } from '@/components/ui/toast';
 import { viewPath } from '@/lib/page-views';
 import type { RemainderView } from '@/lib/cycle-remainder';
-import { RemainderPanel } from './remainder-panel';
+import { RemainderPanel, remainderGoods } from './remainder-panel';
 import { CyclePartPills, CyclePartTabs, RemainderPill, useCyclePart } from './cycle-parts';
 
 /**
@@ -107,7 +107,7 @@ vi.mock('@/lib/api', () => ({
           data: {
             data: [
               { cycleId: 'c-1', cycleCode: 'CYC-2026-0001', kind: 'MAIN', parent: null, profit: 33188.91, totalRevenue: 1, totalCost: 1, roiPct: 10 },
-              { cycleId: 'r-1', cycleCode: 'CYC-2026-0001 · R', kind: 'REMAINDER', parent: { id: 'c-1', code: 'CYC-2026-0001' }, profit: 609.24, totalRevenue: 1800, totalCost: 1190.76, roiPct: 3.4 },
+              { cycleId: 'r-1', cycleCode: 'CYC-2026-0001 · R', kind: 'REMAINDER', parent: { id: 'c-1', code: 'CYC-2026-0001' }, profit: 609.24, totalRevenue: 1800, totalCost: 1190.76, roiPct: -13.4, roiBasis: 'capital' },
             ],
           },
         });
@@ -222,9 +222,25 @@ describe('the Remainder tab (spec 12)', () => {
     const tiles = Object.fromEntries(
       screen.getAllByTestId('remainder-tile').map((t) => [t.dataset.place, within(t).getByTestId('remainder-tile-value').textContent]),
     );
-    expect(tiles).toEqual({ shelf: '20', atShops: '4', sold: '0' });
+    expect(tiles).toEqual({ shelf: '20', atShops: '4', sold: '0', lost: '0' });
     const y30 = screen.getAllByTestId('remainder-product').find((p) => p.dataset.product === 'Y30')!;
-    expect(y30.textContent).toContain('0 on the shelf · 2 at shops · 0 sold');
+    expect(y30.textContent).toContain('0 on the shelf · 2 at shops · 0 sold · 0 written off / damaged');
+  });
+
+  it('a written-off sample is lost, not sold: 24 kept = 19 on the shelf + 3 sold + 1 written off + 1 damaged', () => {
+    const g = remainderGoods(
+      [{ id: 'b', productId: 'p', product: { name: 'Pad' }, receivedQty: '24', remainingQty: '19', atShopsQty: '0', damagedQty: '1', writtenOffQty: '1' }],
+      'en',
+    );
+    expect(g.totals).toEqual({ shelf: 19, atShops: 0, sold: 3, lost: 2 });
+    expect(g.totals.shelf + g.totals.atShops + g.totals.sold + g.totals.lost).toBe(24);
+  });
+
+  it('its ROI reads over its capital and says so', async () => {
+    await panel();
+    const card = screen.getByTestId('remainder-profit-card');
+    await waitFor(() => expect(within(card).getByTestId('cycle-roi-label').textContent).toBe(en.cycles.roiOnCapital));
+    expect(card.textContent).toContain('-13.4%');
   });
 
   it('S1 — its cost: goods 16,904.87 + carried 1,214.88 = 18,119.75, with the same five carried lines', async () => {
@@ -242,6 +258,14 @@ describe('the Remainder tab (spec 12)', () => {
     expect(rows[0].textContent).toMatch(/6,818\.04/);
     for (const cell of screen.getAllByTestId('remainder-partner-funding')) {
       expect(cell.textContent).toBe(en.remainder.toCome.replace('{cycle}', 'CYC-2026-0001'));
+    }
+  });
+
+  it('the Funding text wraps instead of being cut at one line (cut off at 1280 wide)', async () => {
+    await panel();
+    for (const cell of screen.getAllByTestId('remainder-partner-funding')) {
+      expect(cell.querySelector('.truncate')).toBeNull();
+      expect(cell.querySelector('.line-clamp-2')).not.toBeNull();
     }
   });
 

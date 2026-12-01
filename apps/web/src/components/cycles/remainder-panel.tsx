@@ -49,6 +49,8 @@ interface RemainderBatch {
   remainingQty: string | number;
   atShopsQty?: string | number;
   damagedQty?: string | number;
+  /** Samples written off: off the shelf, never sold (§4). */
+  writtenOffQty?: string | number;
 }
 
 interface ExpenseRow {
@@ -65,29 +67,33 @@ const num = (v: unknown) => Number(v ?? 0);
 
 /** Where the remainder's goods are: per product, on the shelf, at shops and sold, from its own batches. */
 export function remainderGoods(batches: RemainderBatch[], locale: string) {
-  const byProduct = new Map<string, { productId: string; name: string; shelf: number; atShops: number; sold: number }>();
+  const byProduct = new Map<string, { productId: string; name: string; shelf: number; atShops: number; sold: number; lost: number }>();
   for (const b of batches) {
     const shelf = num(b.remainingQty);
     const atShops = num(b.atShopsQty);
-    const sold = Math.max(0, num(b.receivedQty) - shelf - atShops - num(b.damagedQty));
+    // Damaged and written-off samples are lost, not sold: the four places add up to what was received.
+    const lost = num(b.damagedQty) + num(b.writtenOffQty);
+    const sold = Math.max(0, num(b.receivedQty) - shelf - atShops - lost);
     const row = byProduct.get(b.productId) ?? {
       productId: b.productId,
       name: b.product ? localName(b.product, locale) : '—',
       shelf: 0,
       atShops: 0,
       sold: 0,
+      lost: 0,
     };
     row.shelf += shelf;
     row.atShops += atShops;
     row.sold += sold;
+    row.lost += lost;
     byProduct.set(b.productId, row);
   }
   const products = [...byProduct.values()];
   return {
     products,
     totals: products.reduce(
-      (s, p) => ({ shelf: s.shelf + p.shelf, atShops: s.atShops + p.atShops, sold: s.sold + p.sold }),
-      { shelf: 0, atShops: 0, sold: 0 },
+      (s, p) => ({ shelf: s.shelf + p.shelf, atShops: s.atShops + p.atShops, sold: s.sold + p.sold, lost: s.lost + p.lost }),
+      { shelf: 0, atShops: 0, sold: 0, lost: 0 },
     ),
   };
 }
@@ -180,8 +186,8 @@ export function RemainderPanel({ parentId, onUndone }: { parentId: string; onUnd
       {/* Where its goods are: its own batches, kept open from the main part. */}
       <section data-testid="remainder-goods" aria-label={t('whereTitle')} className="space-y-3">
         <h3 className="text-sm font-semibold text-foreground">{t('whereTitle')}</h3>
-        <div className="grid grid-cols-3 gap-3">
-          {(['shelf', 'atShops', 'sold'] as const).map((place) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(['shelf', 'atShops', 'sold', 'lost'] as const).map((place) => (
             <div key={place} data-testid="remainder-tile" data-place={place} className="min-w-0 rounded-xl border border-border bg-card px-3 py-2.5">
               <p className="text-xs font-medium text-muted-foreground">{t(`place.${place}`)}</p>
               <p data-testid="remainder-tile-value" className="mt-0.5 text-xl font-semibold tabular-nums text-card-foreground">
@@ -198,7 +204,7 @@ export function RemainderPanel({ parentId, onUndone }: { parentId: string; onUnd
                   <LatinText>{p.name}</LatinText>
                 </p>
                 <p className="text-xs tabular-nums text-muted-foreground">
-                  {t('productLine', { shelf: fmt(p.shelf), atShops: fmt(p.atShops), sold: fmt(p.sold) })}
+                  {t('productLine', { shelf: fmt(p.shelf), atShops: fmt(p.atShops), sold: fmt(p.sold), lost: fmt(p.lost) })}
                 </p>
               </li>
             ))}
@@ -275,7 +281,7 @@ function RemainderPartners({ remainder: r }: { remainder: RemainderView }) {
     { key: 'capital', header: t('colCapital'), width: '9.75rem', kind: 'value', align: 'end', cell: (p) => <Money value={p.shareEgp} /> },
     { key: 'putIn', header: t('colPutIn'), width: '9.75rem', kind: 'value', align: 'end', cell: (p) => <Money value={p.putInEgp} /> },
     {
-      key: 'funding', header: t('colFunding'), width: '16rem', kind: 'label', title: funding,
+      key: 'funding', header: t('colFunding'), width: '16rem', kind: 'name', title: funding,
       cellProps: () => ({ 'data-testid': 'remainder-partner-funding' }),
       cell: funding,
     },

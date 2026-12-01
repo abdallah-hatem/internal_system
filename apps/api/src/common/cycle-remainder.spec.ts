@@ -3,6 +3,7 @@ import { HttpException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   leftInFromPayout,
+  remainderCapitalEgp,
   remainderCapitalShares,
   remainderCode,
   remainderCreateRefusal,
@@ -133,6 +134,30 @@ describe('a remainder kept open on CYC-2026-0001 (F1)', () => {
     expect(fixed(shares.reduce((t, s) => t.add(s.shareEgp), D(0)))).toBe(
       '18119.75',
     );
+  });
+
+  it('rounding — goods of 16,904.8679 and 1,214.88 carried: capital 18,119.75, shares 6,818.04 / 5,650.85 / 5,650.86 adding up to it (not 18,119.74)', () => {
+    // 10 × 1,000.1234 + 3 × 2,301.2113 = 16,904.8679 exactly.
+    const capital = remainderCapitalEgp(
+      [
+        { qty: '10', unitCostEgp: '1000.1234' },
+        { qty: '3', unitCostEgp: '2301.2113' },
+      ],
+      '1214.88',
+    );
+    expect(capital.toFixed(4)).toBe('18119.7500');
+    // The split is handed the figure as found, unrounded: 18,119.7479.
+    for (const given of [capital, '18119.7479']) {
+      const shares = remainderCapitalShares(F1, given);
+      expect(shares.map((s) => fixed(s.shareEgp))).toEqual([
+        '6818.04',
+        '5650.85',
+        '5650.86',
+      ]);
+      expect(fixed(shares.reduce((t, s) => t.add(s.shareEgp), D(0)))).toBe(
+        '18119.75',
+      );
+    }
   });
 
   it('S4 — carry switch off: capital 16,904.87, shares 6,360.91 / 5,271.98 / 5,271.98', () => {

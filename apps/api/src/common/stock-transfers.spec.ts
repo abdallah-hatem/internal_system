@@ -15,6 +15,8 @@ import {
   toFundEgp,
   undoRefusal,
   type ShelfBatch,
+  settleMoveTotal,
+  transferTotalEgp,
 } from './stock-transfers';
 
 /**
@@ -338,5 +340,33 @@ describe('money', () => {
         { direction: 'OUTFLOW', category: 'purchase', amount: 9 },
       ]).toFixed(2),
     ).toBe('0.00');
+  });
+});
+
+describe('one total for a move (2026-12-01)', () => {
+  const line = (qty: string, unit: string) => ({
+    qty: D(qty),
+    unitCostEgp: D(unit),
+    costEgp: D(qty)
+      .mul(D(unit))
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+  });
+  it('10 × 1,000.1234 + 3 × 2,301.2113 = 16,904.87: the total rounded once, the lines adding up to it', () => {
+    const lines = [line('10', '1000.1234'), line('3', '2301.2113')];
+    // Rounded one by one they said 16,904.86.
+    expect(lines.reduce((t, l) => t.add(l.costEgp), D(0)).toFixed(2)).toBe(
+      '16904.86',
+    );
+    const total = settleMoveTotal(lines);
+    expect(total.toFixed(2)).toBe('16904.87');
+    expect(transferTotalEgp(lines).toFixed(2)).toBe('16904.87');
+    expect(lines[0].costEgp.toFixed(2)).toBe('10001.23');
+    expect(lines[1].costEgp.toFixed(2)).toBe('6903.64');
+  });
+  it('one line, or none, still adds up', () => {
+    const one = [line('3', '2301.2113')];
+    expect(settleMoveTotal(one).toFixed(2)).toBe('6903.63');
+    expect(one[0].costEgp.toFixed(2)).toBe('6903.63');
+    expect(settleMoveTotal([]).toFixed(2)).toBe('0.00');
   });
 });

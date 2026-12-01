@@ -1,6 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; money in EGP must not become a float
 import { Prisma } from '@prisma/client';
 import { badRequest } from './api-error';
+import { movedCostEgp, piastres } from './carried-costs';
 import {
   distributeCycleProfit,
   type ParticipantInput,
@@ -208,9 +209,24 @@ export function remainderActivityRefusal(
 ) {
   return badRequest(
     'REMAINDER_HAS_ACTIVITY',
-    `Something has happened on ${code} since it was kept open (${what}); it can no longer be undone or have its capital taken back.`,
+    `Something has happened on ${code} since it was kept open (${what}); it can no longer be undone or have its capital taken back. Settle it instead.`,
     { cycle: code, what },
   );
+}
+
+/**
+ * What a remainder keeps open (spec 7): the goods at landed cost, rounded to the
+ * piastre ONCE from the exact sum of qty × unit cost (never a sum of rounded
+ * lines, never left unrounded), plus the costs carried — already whole
+ * piastres. The one figure the capital shown, the shares, the kept-open page
+ * and check 14.3 all read (2026-12-01: 16,904.8679 + 1,214.88 shares summed to
+ * 18,119.74 against a capital of 18,119.75).
+ */
+export function remainderCapitalEgp(
+  moved: { qty: Prisma.Decimal.Value; unitCostEgp: Prisma.Decimal.Value }[],
+  carriedEgp: Prisma.Decimal.Value,
+) {
+  return movedCostEgp(moved).add(piastres(D(carriedEgp)));
 }
 
 /**
@@ -228,7 +244,8 @@ export function remainderCapitalShares(
   parent: ParticipantInput[],
   capitalEgp: Prisma.Decimal.Value,
 ): { participantId: string; shareEgp: Prisma.Decimal }[] {
-  const capital = D(capitalEgp);
+  // To the piastre first, so the shares add up to the capital shown.
+  const capital = piastres(D(capitalEgp));
   // An exited investor's frozen share is of the parent's profit; here he has
   // none at all, so the whole capital goes to those still on.
   const inputs = parent.map((p) =>

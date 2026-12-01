@@ -1818,6 +1818,18 @@ suite('partner running accounts (Postgres)', () => {
     expect(m2(await exchangeDifferenceEgp(prisma, cycle.id))).toBe('-304.71');
   });
 
+  it('a cycle that gained on repaying its friend before any goods arrived is still a row of Analytics, its 304.71 in the rows as in the net profit', async () => {
+    const { cycle } = await mohamedYoussefCase();
+    const rows = (await analytics.getCycleProfitability()).data as {
+      cycleId: string;
+      profit: number;
+      exchangeDifferenceEgp: number;
+    }[];
+    const row = rows.find((r) => r.cycleId === cycle.id);
+    expect(row?.exchangeDifferenceEgp).toBe(-304.71);
+    expect(row?.profit).toBe(304.71);
+  });
+
   it('exchange breakdown: a reversed repayment is not a row, and reversing another moves the total and the rows together', async () => {
     const { cycle, financingId } = await mohamedYoussefCase();
     const before = (await accounts.cycleFunding(cycle.id)).data.friends!;

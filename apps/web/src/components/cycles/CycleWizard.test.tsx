@@ -217,6 +217,17 @@ describe('finishing the wizard', () => {
     }
   });
 
+  it('the redirect to the cycle page keeps the query: /cycles/<id>?part=remainder lands on the Remainder tab', async () => {
+    cycle = chinaCycle({ status: 'SELLING' });
+    window.history.pushState({}, '', '/en/cycles/cyc-1?part=remainder');
+    try {
+      renderWizard('cyc-1');
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/en/cycles/cyc-1/details?part=remainder'));
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('a cycle still purchasing opens in the wizard as before', async () => {
     cycle = chinaCycle({ status: 'PURCHASING' });
     renderWizard('cyc-1');
