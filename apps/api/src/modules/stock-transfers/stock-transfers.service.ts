@@ -37,6 +37,7 @@ import {
   planTransferLines,
   sourceRefusal,
   targetRefusal,
+  settleMoveTotal,
   transferTotalEgp,
   undoRefusal,
   type PlannedLine,
@@ -1084,7 +1085,8 @@ export class StockTransfersService {
         createdAt: batchOf.get(l.sourceBatchId)?.createdAt ?? new Date(),
       }));
     }
-    const total = transferTotalEgp([...lines, ...samples]);
+    // The lines are stored in this order: the last takes the residual.
+    const total = settleMoveTotal([...lines, ...samples]);
 
     let carry: TransferPlan['carry'] = null;
     if (dto.carryCosts) {
