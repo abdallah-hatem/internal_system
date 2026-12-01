@@ -44,7 +44,11 @@ import {
 } from '../../common/investor-exit';
 import { deductionsFor } from '../../common/profit-draws';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
-import { putInByParticipant } from '../../common/remainder-reads';
+import {
+  openRemainderOf,
+  putInByParticipant,
+} from '../../common/remainder-reads';
+import { exitRemainderOpenRefusal } from '../../common/cycle-remainder';
 import type {
   CreateCapitalBackDto,
   CreateProfitDrawDto,
@@ -957,9 +961,18 @@ export class ProfitDrawsService {
     await lockCycle(tx, cycleId);
     const cycle = await tx.importCycle.findUnique({
       where: { id: cycleId },
-      select: { id: true, code: true, status: true },
+      select: { id: true, code: true, status: true, kind: true },
     });
     if (!cycle) throw notFound('cycle');
+    // Not while the cycle has a remainder open, nor on a remainder (§8,
+    // decision 2026-12-01): the remainder's shares and capital were fixed
+    // with him on it, and an exit priced on the parent alone would pay him
+    // a profit the remainder may still change.
+    const open =
+      cycle.kind === 'REMAINDER' ? null : await openRemainderOf(tx, cycleId);
+    if (cycle.kind === 'REMAINDER' || open) {
+      throw exitRemainderOpenRefusal(open?.code ?? cycle.code);
+    }
     const row = await tx.cycleParticipant.findFirst({
       where: { id: participantId, cycleId },
       include: {

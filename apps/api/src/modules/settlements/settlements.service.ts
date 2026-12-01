@@ -86,6 +86,7 @@ import {
   assertNoRemainderActivity,
   openRemainderOf,
   remainderFundedBy,
+  assertRemainderSettlementCurrent,
   putInByParticipant,
   withdrawLeftIn,
 } from '../../common/remainder-reads';
@@ -703,6 +704,17 @@ export class SettlementsService {
       // Approve racing on one cycle run one after the other, never with the
       // draft deleted underneath the approval (that answered 500, P2025).
       await lockCycle(tx, cycleId);
+      // A remainder: its parent's payout still stands now that it is locked
+      // (a reversal racing this Calculate takes the same lock, §8 2026-12-01).
+      if (cycle.kind === 'REMAINDER') {
+        const now = await tx.importCycle.findUnique({
+          where: { id: cycleId },
+          select: { fundedBySettlementId: true },
+        });
+        if (!now?.fundedBySettlementId) {
+          throw remainderParentNotPaidRefusal(cycle.code, '');
+        }
+      }
       // Approved while this was being worked out: not superseded after all.
       const settledMeanwhile = await tx.settlement.findFirst({
         where: { cycleId, status: { in: ['APPROVED', 'PAID'] } },
@@ -938,6 +950,9 @@ export class SettlementsService {
       }
       // Profit taken or undone since it was calculated (§8, 2026-11-08).
       await assertDrawsCurrent(tx, id, settlement.cycleId);
+      // A remainder: its parent still paid, and its capital still owed as the
+      // draft took it (§8, 2026-12-01).
+      await assertRemainderSettlementCurrent(tx, settlement);
       // A running cost shared to it, or undone, since then (§8, 2026-11-08).
       await assertSharedCostsCurrent(tx, settlement);
       // A write-off marked or undone since then — goods damaged in storage
@@ -1110,6 +1125,10 @@ export class SettlementsService {
           'Only APPROVED settlements can be marked as paid',
         );
       }
+      // A remainder (§8, 2026-12-01): under its lock — taken before the
+      // accounts', the order a pay-in from an account takes too — its parent
+      // still paid and its owed capital as the draft took it.
+      await assertRemainderSettlementCurrent(tx, settlement);
 
       // The draws it takes off, as they stand now: something owed carried
       // over from a payout elsewhere since approval, or a carry undone,
@@ -1140,7 +1159,16 @@ export class SettlementsService {
       // 2026-12-01): each participant's payout leaves his capital share in
       // it — "so I can clear the big cycle". No cash moves for that part: his
       // payout row stands in full and his contribution comes in beside it.
-      const remainder = await openRemainderOf(tx, settlement.cycleId);
+      const found = await openRemainderOf(tx, settlement.cycleId);
+      // One whose own settlement is approved or paid is past funding.
+      const remainder =
+        found &&
+        !(await tx.settlement.findFirst({
+          where: { cycleId: found.id, status: { in: ['APPROVED', 'PAID'] } },
+          select: { id: true },
+        }))
+          ? found
+          : null;
       const toFund =
         remainder && !remainder.fundedBySettlementId
           ? await tx.cycleParticipant.findMany({
@@ -1205,30 +1233,12 @@ export class SettlementsService {
           net = net.add(owed);
         }
         payouts.set(participantId, net);
-        if (net.isZero()) continue;
-
-        await tx.financialTransaction.create({
-          data: {
-            type: 'SETTLEMENT_PAYOUT',
-            category: 'settlement',
-            // A negative net would be the participant owing the business.
-            direction: net.gt(0) ? 'OUTFLOW' : 'INFLOW',
-            amount: net.abs().toDecimalPlaces(2),
-            currency: 'EGP',
-            cycleId: settlement.cycleId,
-            relatedType: 'SETTLEMENT',
-            relatedId: settlement.id,
-            reason:
-              `Settlement of ${settlement.cycle.code}: capital and profit paid to ` +
-              `${participant?.participantType === 'TEMP_INVESTOR' ? 'investor' : 'partner'}` +
-              (taken ? ', less his share of running costs' : ''),
-            createdBy: actorId,
-          },
-        });
 
         // Left in the remainder (spec 8): his capital share still to come,
         // never more than this payout. It arrives as his contribution there
-        // through the one contribution writer; the rest stays owed.
+        // through the one contribution writer; the rest stays owed. A payout
+        // of nothing (or less) leaves nothing — recorded as 0, his whole
+        // share then owed — never left unrecorded.
         const who = participant ? userOfParticipant(participant) : null;
         const seat = who
           ? toFund.find((p) => (p.partnerUserId ?? p.investorUserId) === who)
@@ -1260,6 +1270,27 @@ export class SettlementsService {
             amount: inRemainder.toFixed(2),
           });
         }
+        if (net.isZero()) continue;
+
+        await tx.financialTransaction.create({
+          data: {
+            type: 'SETTLEMENT_PAYOUT',
+            category: 'settlement',
+            // A negative net would be the participant owing the business.
+            direction: net.gt(0) ? 'OUTFLOW' : 'INFLOW',
+            amount: net.abs().toDecimalPlaces(2),
+            currency: 'EGP',
+            cycleId: settlement.cycleId,
+            relatedType: 'SETTLEMENT',
+            relatedId: settlement.id,
+            reason:
+              `Settlement of ${settlement.cycle.code}: capital and profit paid to ` +
+              `${participant?.participantType === 'TEMP_INVESTOR' ? 'investor' : 'partner'}` +
+              (taken ? ', less his share of running costs' : ''),
+            createdBy: actorId,
+          },
+        });
+
         const handed = net.sub(inRemainder);
 
         // Left in his running account: the payout row above stands — the

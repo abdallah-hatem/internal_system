@@ -2075,7 +2075,8 @@
     "TRANSFER_UNITS_HELD": "Only {available} of {product} can be moved — {held} on the shelf held for {shops}. {requested} was asked for.",
     "REMAINDER_DATE_BEFORE": "{cycle} was kept open on {opened}; nothing on it can be dated {day}, before it existed.",
     "REMAINDER_PAID_IN_MORE_THAN_OWED": "{partner} owes {owed} EGP into {cycle}; {amount} EGP is more than that.",
-    "TRANSFER_UNDO_REMAINDER": "This move kept {cycle} open; undo it with “Undo keep open” on the Remainder tab."
+    "TRANSFER_UNDO_REMAINDER": "This move kept {cycle} open; undo it with “Undo keep open” on the Remainder tab.",
+    "EXIT_REMAINDER_OPEN": "{cycle} is open as a remainder; an investor cannot be paid out and removed while it is. Settle it, or undo keep open, first."
   },
   "requests": {
     "tabs": {
@@ -2955,7 +2956,9 @@
     "undoHint": "Every unit goes back to the main part at the same cost, with the costs it carried, and the remainder is removed. The move stays on record, marked undone.",
     "undoFailed": "Could not undo keep open",
     "undoDone": "Keep open undone",
-    "undoNotAllowed": "Keep open can no longer be undone."
+    "undoNotAllowed": "Keep open can no longer be undone.",
+    "settleAfterParent": "Settled once {code}’s settlement is paid: its capital comes from that payout.",
+    "settleDone": "This remainder is settled."
   },
   "priceCheck": {
     "BELOW_COST": "Below cost: each costs {cost}, you’re selling at {price}, a loss of {loss} on this line.",

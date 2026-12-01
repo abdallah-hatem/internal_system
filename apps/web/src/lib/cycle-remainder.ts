@@ -60,6 +60,8 @@ export interface RemainderView {
   code: string;
   status: string;
   createdAt: string;
+  /** The day it was kept open — what a record on it may not be dated before. */
+  startedOn?: string | null;
   parent: { id: string; code: string; status: string };
   state: 'OPEN' | 'SETTLED';
   settlementStatus: 'DRAFT' | 'APPROVED' | 'PAID' | null;

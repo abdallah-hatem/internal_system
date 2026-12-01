@@ -3,9 +3,14 @@ import { Prisma } from '@prisma/client';
 import { recordContributionChange } from './contribution-ledger';
 import {
   OPEN_REMAINDER,
+  REMAINDER_OWED_COMPONENT,
   remainderActivityRefusal,
+  remainderParentNotPaidRefusal,
+  stillOwedIntoRemainder,
   type RemainderActivity,
 } from './cycle-remainder';
+import { badRequest } from './api-error';
+import { lockCycle } from './shipment-load';
 
 /**
  * What a remainder's rules read (§8, owner 2026-12-01) — the reads behind
@@ -142,17 +147,23 @@ export async function remainderActivity(
   if (participants.some((p) => !putIn.get(p.id)!.eq(D(p.leftInEgp)))) {
     return 'contribution';
   }
-  const other = await db.financialTransaction.findFirst({
-    where: {
-      cycleId: r.id,
-      NOT: [
-        { relatedType: 'STOCK_TRANSFER', relatedId: r.remainderTransferId },
-        { relatedType: 'CYCLE_PARTICIPANT' },
-      ],
-    },
-    select: { id: true },
+  // Read every row and judge them here: an expense has no related type, and
+  // `NOT (related_type = …)` is NULL for it in SQL, so a Prisma `NOT` filter
+  // silently let every expense through (CI run 46696429537, S13/S24, S29).
+  const rows = await db.financialTransaction.findMany({
+    where: { cycleId: r.id },
+    select: { relatedType: true, relatedId: true },
   });
-  if (other) return 'expense';
+  const theMove = (t: {
+    relatedType: string | null;
+    relatedId: string | null;
+  }) =>
+    t.relatedType === 'STOCK_TRANSFER' &&
+    !!r.remainderTransferId &&
+    t.relatedId === r.remainderTransferId;
+  if (rows.some((t) => !theMove(t) && t.relatedType !== 'CYCLE_PARTICIPANT')) {
+    return 'expense';
+  }
 
   const lines = r.remainderTransferId
     ? await db.stockTransferLine.findMany({
@@ -196,6 +207,66 @@ export async function remainderActivity(
   });
   if (movements !== expected || held || damaged) return 'stock';
   return null;
+}
+
+/**
+ * On a remainder's own settlement, at Approve and at Mark paid (review of PR
+ * #26): under the remainder's lock, its parent must still be paid
+ * (`REMAINDER_PARENT_NOT_PAID`), and what each participant still owes into it
+ * must be what the draft took off his payout (`REMAINDER_OWED` lines) — a
+ * share paid in, or taken back, after Calculate would otherwise be deducted
+ * twice or never (`SETTLEMENT_STALE_FUNDING`). A main cycle: nothing to check.
+ */
+export async function assertRemainderSettlementCurrent(
+  tx: Db,
+  settlement: { id: string; cycleId: string },
+) {
+  const table = tx.importCycle as Partial<Db['importCycle']> | undefined;
+  if (typeof table?.findUnique !== 'function') return;
+  const head = await tx.importCycle.findUnique({
+    where: { id: settlement.cycleId },
+    select: { kind: true },
+  });
+  if (head?.kind !== 'REMAINDER') return;
+  await lockCycle(tx, settlement.cycleId);
+  const r = await tx.importCycle.findUniqueOrThrow({
+    where: { id: settlement.cycleId },
+    select: {
+      code: true,
+      fundedBySettlementId: true,
+      parent: { select: { code: true } },
+    },
+  });
+  if (!r.fundedBySettlementId) {
+    throw remainderParentNotPaidRefusal(r.code, r.parent?.code ?? '');
+  }
+  const participants = await tx.cycleParticipant.findMany({
+    where: { cycleId: settlement.cycleId },
+    select: { id: true, contributionAmount: true },
+  });
+  const arrived = await putInByParticipant(
+    tx,
+    participants.map((p) => p.id),
+  );
+  const lines = await tx.settlementLine.findMany({
+    where: { settlementId: settlement.id, component: REMAINDER_OWED_COMPONENT },
+    select: { participantId: true, amount: true },
+  });
+  for (const p of participants) {
+    const owedNow = stillOwedIntoRemainder(
+      p.contributionAmount,
+      arrived.get(p.id) ?? 0,
+    );
+    const assumed = lines
+      .filter((l) => l.participantId === p.id)
+      .reduce((s, l) => s.sub(l.amount), D(0));
+    if (!owedNow.eq(assumed)) {
+      throw badRequest(
+        'SETTLEMENT_STALE_FUNDING',
+        'The funding changed after this settlement was calculated. Calculate it again before approving.',
+      );
+    }
+  }
 }
 
 /** `remainderActivity`, refused with its code. */

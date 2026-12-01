@@ -138,9 +138,9 @@ export function RemainderPanel({ parentId, onUndone }: { parentId: string; onUnd
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">{t('of', { code: parentCode })}</h2>
-          {r.movedOn && (
+          {(r.startedOn ?? r.movedOn) && (
             <p data-testid="remainder-kept-on" className="mt-1 break-words text-sm text-muted-foreground">
-              {t('keptOnBy', { day: formatDate(r.movedOn), reason: r.reason ?? '—' })}
+              {t('keptOnBy', { day: formatDate((r.startedOn ?? r.movedOn)!), reason: r.reason ?? '—' })}
             </p>
           )}
         </div>
@@ -155,18 +155,26 @@ export function RemainderPanel({ parentId, onUndone }: { parentId: string; onUnd
               <Undo2 className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('undo')}
             </button>
           )}
-          <button
-            type="button"
-            data-testid="remainder-settle"
-            onClick={() => router.push(`/${locale}${viewPath('settlements', { cycle: r.id })}`)}
-            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted touch-manipulation"
-          >
-            <Scale className="h-4 w-4" aria-hidden="true" /> {t('settle')}
-          </button>
+          {/* Settled after the parent is paid (REMAINDER_PARENT_NOT_PAID), by a core partner, once. */}
+          {mayUndo && r.funded && r.state !== 'SETTLED' && (
+            <button
+              type="button"
+              data-testid="remainder-settle"
+              onClick={() => router.push(`/${locale}${viewPath('settlements', { cycle: r.id })}`)}
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted touch-manipulation"
+            >
+              <Scale className="h-4 w-4" aria-hidden="true" /> {t('settle')}
+            </button>
+          )}
         </div>
       </div>
       {why && mayUndo && (
         <p data-testid="remainder-undo-why" className="-mt-3 text-xs text-muted-foreground">{why}</p>
+      )}
+      {mayUndo && (!r.funded || r.state === 'SETTLED') && (
+        <p data-testid="remainder-settle-why" className="-mt-3 text-xs text-muted-foreground">
+          {r.state === 'SETTLED' ? t('settleDone') : t('settleAfterParent', { code: parentCode })}
+        </p>
       )}
 
       {/* Where its goods are: its own batches, kept open from the main part. */}

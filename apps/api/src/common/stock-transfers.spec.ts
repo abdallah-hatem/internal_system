@@ -100,9 +100,10 @@ describe('planTransferLines — how many of what, from which batch', () => {
 
   it('units held for a shop request are not on the shelf to move', () => {
     const held = [batch({ id: 'b1', saleableQty: 10, heldQty: 4 })];
+    // Refused naming the hold (spec 18, 2026-12-01), not a bare "Only 6".
     expect(
       code(() => planTransferLines(held, [{ productId: 'pad', qty: 7 }])),
-    ).toBe('TRANSFER_MORE_THAN_ON_SHELF');
+    ).toBe('TRANSFER_UNITS_HELD');
     expect(
       planTransferLines(held, [{ productId: 'pad', qty: 6 }])[0].qty.toNumber(),
     ).toBe(6);

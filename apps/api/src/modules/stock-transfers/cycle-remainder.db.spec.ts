@@ -18,6 +18,7 @@ import { SettlementsService } from '../settlements/settlements.service';
 import { DeliveriesService } from '../shipping/deliveries.service';
 import { StockTransfersService } from './stock-transfers.service';
 import { CycleRemainderService } from './cycle-remainder.service';
+import { UsersService } from '../users/users.service';
 import { cashPosition } from '../../common/cash-position';
 import { quietRunningCosts } from '../../common/running-costs-quiet-spec';
 import { recordContributionChange } from '../../common/contribution-ledger';
@@ -72,6 +73,7 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
   let ledger: LedgerService;
   let accounts: PartnerAccountsService;
   let cycles: CyclesService;
+  let users: UsersService;
   let actor: string;
 
   beforeAll(async () => {
@@ -97,6 +99,11 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
     settlements = new SettlementsService(db, audit, costing);
     analytics = new AnalyticsService(db);
     draws = new ProfitDrawsService(db, audit, settlements, costing);
+    users = new UsersService(
+      db,
+      settlements,
+      {} as unknown as ConstructorParameters<typeof UsersService>[2],
+    );
     transfers = new StockTransfersService(db, audit);
     remainders = new CycleRemainderService(db, audit, transfers);
     ledger = new LedgerService(db, audit);
@@ -1315,5 +1322,259 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
       '2950.00',
     );
     expect((await remainderOf(w)).carriedEgp).toBe('1320.00');
+  });
+
+  // ─── Review of PR #26 ────────────────────────────────────────────────
+
+  /** P with a late cost of `extra` charged before the split; no samples. */
+  async function lossWorld(extra: number) {
+    const w = await world({ samples: false });
+    await prisma.financialTransaction.create({
+      data: {
+        type: 'EXPENSE',
+        category: 'customs',
+        direction: 'OUTFLOW',
+        amount: extra,
+        currency: 'EGP',
+        cycleId: w.p.cycle.id,
+        occurredOn: new Date(`${daysAgo(5)}T00:00:00Z`),
+        reason: 'customs',
+        createdBy: actor,
+      },
+    });
+    const r = (await keep(w, { helmets: 20 })).data!;
+    return { w, r };
+  }
+
+  /** Untied money in B's account to pay in from. */
+  const fundAccount = (userId: string) =>
+    prisma.partnerAccountMovement.create({
+      data: {
+        partnerUserId: userId,
+        kind: 'PAYOUT_LEFT_IN',
+        amount: 20000,
+        amountEgp: 20000,
+        occurredOn: new Date(`${businessToday()}T00:00:00Z`),
+        note: 'test: untied money to pay in from',
+        createdBy: actor,
+      },
+    });
+
+  it('S10 (review 1) — a pay-in after R is calculated makes the draft stale: approve refused SETTLEMENT_STALE_FUNDING, never deducted twice', async () => {
+    const { w, r } = await lossWorld(15000);
+    await settle(w.p.cycle.id);
+    await fundAccount(w.b.id);
+    const draft = (await settlements.calculate(r.id, actor)).data!;
+    // B owed 3,364.45 when it was calculated; he pays it in now.
+    await accounts.contribute(
+      r.id,
+      { lines: [{ partnerUserId: w.b.id, amountEgp: 3364.45 }] },
+      actor,
+    );
+    expect(await refusal(settlements.approve(draft.id, actor))).toBe(
+      'SETTLEMENT_STALE_FUNDING',
+    );
+    // Calculated again, B's owed line is gone and A's stays.
+    const fresh = (await settlements.calculate(r.id, actor)).data!;
+    const owed = await prisma.settlementLine.findMany({
+      where: { settlementId: fresh.id, component: 'REMAINDER_OWED' },
+      include: { participant: true },
+    });
+    expect(
+      owed.map((l) => [l.participant.partnerUserId, D(l.amount).toFixed(2)]),
+    ).toEqual([[actor, '-4205.55']]);
+  });
+
+  it('S10 (review 1) — taken back after R is calculated: approve refused; and a change behind an approval is refused at Mark paid', async () => {
+    const { w, r } = await lossWorld(15000);
+    await settle(w.p.cycle.id);
+    await fundAccount(w.b.id);
+    const paidIn = await accounts.contribute(
+      r.id,
+      { lines: [{ partnerUserId: w.b.id, amountEgp: 3364.45 }] },
+      actor,
+    );
+    const draft = (await settlements.calculate(r.id, actor)).data!;
+    await accounts.reverse(
+      w.b.id,
+      paidIn.data.lines[0].movementId,
+      'paid by mistake',
+      actor,
+    );
+    expect(await refusal(settlements.approve(draft.id, actor))).toBe(
+      'SETTLEMENT_STALE_FUNDING',
+    );
+
+    // Approved on current figures, then capital arrives some other way:
+    // Mark paid reads the drift too, rather than paying on stale owed lines.
+    const again = (await settlements.calculate(r.id, actor)).data!;
+    await settlements.approve(again.id, actor);
+    const seat = (await remainderOf(w)).participants[0];
+    await prisma.financialTransaction.create({
+      data: {
+        type: 'CAPITAL_CONTRIBUTION',
+        category: 'contribution',
+        direction: 'INFLOW',
+        amount: 100,
+        currency: 'EGP',
+        cycleId: r.id,
+        relatedType: 'CYCLE_PARTICIPANT',
+        relatedId: seat.participantId,
+        reason: 'test: capital arriving behind an approval',
+        createdBy: actor,
+      },
+    });
+    expect(
+      await refusal(
+        settlements.markPaid(again.id, actor, { acceptRemainingStock: true }),
+      ),
+    ).toBe('SETTLEMENT_STALE_FUNDING');
+  });
+
+  it('review 2 — no investor exit while the cycle has a remainder open, nor on the remainder (EXIT_REMAINDER_OPEN)', async () => {
+    const w = await world({ investor: true });
+    const r = (await keep(w)).data!;
+    const onParent = w.p.participants.find(
+      (x) => x.participantType === 'TEMP_INVESTOR',
+    )!;
+    expect(
+      await refusal(draws.exit(w.p.cycle.id, onParent.id, {}, actor)),
+    ).toBe('EXIT_REMAINDER_OPEN');
+    const onR = await prisma.cycleParticipant.findFirstOrThrow({
+      where: { cycleId: r.id, participantType: 'TEMP_INVESTOR' },
+    });
+    expect(await refusal(draws.exit(r.id, onR.id, {}, actor))).toBe(
+      'EXIT_REMAINDER_OPEN',
+    );
+    // Undone, the parent's exit is open again.
+    await remainders.undo(w.p.cycle.id, 'undo', actor);
+    await draws.exit(w.p.cycle.id, onParent.id, {}, actor);
+  });
+
+  it('S36 (review 3) — a running cost dated while R sells takes no part on R; a cost recorded on R still lands on it', async () => {
+    const w = await world();
+    const r = (await keep(w)).data!;
+    const rent = (await ledger.create(
+      {
+        kind: 'EXPENSE',
+        category: 'rent',
+        amount: 3000,
+        currency: 'EGP',
+        occurredOn: businessToday(),
+      },
+      actor,
+    )) as { data: { id: string } };
+    const parts = await prisma.runningCostAllocation.findMany({
+      where: { costEntryId: rent.data.id },
+    });
+    expect(parts.some((p) => p.cycleId === r.id)).toBe(false);
+    expect(parts.some((p) => p.cycleId === w.p.cycle.id)).toBe(true);
+    expect(parts.reduce((s, p) => s.add(p.amountEgp), D(0)).toFixed(2)).toBe(
+      '3000.00',
+    );
+  });
+
+  it('review 4 — R approved or paid only while its parent stays paid (rechecked under its lock at Approve and Mark paid)', async () => {
+    const w = await world({ samples: false });
+    const r = (await keep(w, { helmets: 20 })).data!;
+    await settle(w.p.cycle.id);
+    const draft = (await settlements.calculate(r.id, actor)).data!;
+    const funded = (
+      await prisma.importCycle.findUniqueOrThrow({ where: { id: r.id } })
+    ).fundedBySettlementId;
+    await prisma.importCycle.update({
+      where: { id: r.id },
+      data: { fundedBySettlementId: null },
+    });
+    expect(await refusal(settlements.approve(draft.id, actor))).toBe(
+      'REMAINDER_PARENT_NOT_PAID',
+    );
+    await prisma.importCycle.update({
+      where: { id: r.id },
+      data: { fundedBySettlementId: funded },
+    });
+    await settlements.approve(draft.id, actor);
+    await prisma.importCycle.update({
+      where: { id: r.id },
+      data: { fundedBySettlementId: null },
+    });
+    expect(
+      await refusal(
+        settlements.markPaid(draft.id, actor, { acceptRemainingStock: true }),
+      ),
+    ).toBe('REMAINDER_PARENT_NOT_PAID');
+    await prisma.importCycle.update({
+      where: { id: r.id },
+      data: { fundedBySettlementId: funded },
+    });
+  });
+
+  it('review 5 — a parent payout of nothing or less leaves 0.00 recorded and the whole share owed (never null)', async () => {
+    // 78,130.00 of customs: 80,000.00 of costs, most carried into R; P loses
+    // more than its capital, both payouts fall below zero.
+    const { w } = await lossWorld(78130);
+    await settle(w.p.cycle.id);
+    const seats = (await remainderOf(w)).participants;
+    for (const s of seats) {
+      expect(s.leftInEgp).toBe('0.00');
+      expect(s.putInEgp).toBe('0.00');
+      expect(s.owedEgp).toBe(s.shareEgp);
+    }
+  });
+
+  it('review 6 — a partner’s totals count what arrived on R, not its shares: no double count before P is paid', async () => {
+    const w = await world();
+    await keep(w);
+    const mine = async () =>
+      (
+        (await users.participation()).data as {
+          id: string;
+          contributedEgp: number;
+          atRiskEgp: number;
+          putInEgp: number;
+        }[]
+      ).find((u) => u.id === w.b.id)!;
+    // Before P is paid: his 8,000.00 on P, nothing yet on R.
+    expect(await mine()).toMatchObject({
+      contributedEgp: 8000,
+      atRiskEgp: 8000,
+      putInEgp: 8000,
+    });
+    await settle(w.p.cycle.id);
+    // Paid: P handed his capital back; his 6,453.33 is now in R.
+    expect(await mine()).toMatchObject({
+      contributedEgp: 14453.33,
+      atRiskEgp: 6453.33,
+    });
+  });
+
+  it('review UI (a) — P closed while R sells: still under Selling (and its count) and among the active cycles', async () => {
+    const w = await world();
+    await keep(w);
+    const active = async () =>
+      (await analytics.getDashboardKPIs()).data.activeCycles;
+    const before = await active();
+    await settle(w.p.cycle.id);
+    expect(
+      (
+        await prisma.importCycle.findUniqueOrThrow({
+          where: { id: w.p.cycle.id },
+        })
+      ).status,
+    ).toBe('CLOSED');
+    expect(await active()).toBe(before);
+    const selling = await cycles.findAll({
+      status: 'SELLING',
+      search: w.p.cycle.code,
+      page: 1,
+      pageSize: 20,
+    });
+    expect((selling.data as { id: string }[]).map((c) => c.id)).toEqual([
+      w.p.cycle.id,
+    ]);
+    expect(
+      (selling.meta as { statusCounts: Record<string, number> }).statusCounts
+        .SELLING,
+    ).toBeGreaterThan(0);
   });
 });

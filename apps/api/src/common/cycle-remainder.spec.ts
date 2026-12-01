@@ -361,8 +361,8 @@ describe('REMAINDER_DATE_BEFORE (decision 9)', () => {
   const r = {
     kind: 'REMAINDER',
     code: 'CYC-2026-0001 · R',
-    // 2026-12-01 in Cairo
-    createdAt: new Date('2026-12-01T08:00:00Z'),
+    // Kept open 2026-12-01: its startedOn, the day the page shows.
+    startedOn: new Date('2026-12-01T00:00:00Z'),
   };
   it('S37 — an expense on R dated 2026-11-30 is refused; the day itself and after are fine', () => {
     expect(
@@ -377,10 +377,10 @@ describe('REMAINDER_DATE_BEFORE (decision 9)', () => {
       remainderDateRefusal({ ...r, kind: 'MAIN' }, '2020-01-01'),
     ).toBeNull();
   });
-  it('the Cairo day, not UTC: kept open 00:30 Cairo on the 2nd is the 2nd', () => {
-    const late = { ...r, createdAt: new Date('2026-12-01T22:30:00Z') };
-    expect(remainderDateRefusal(late, '2026-12-01')).not.toBeNull();
-    expect(remainderDateRefusal(late, '2026-12-02')).toBeNull();
+  it('one field for the page and the guard: a remainder with no startedOn is not refused here', () => {
+    expect(
+      remainderDateRefusal({ ...r, startedOn: null }, '2020-01-01'),
+    ).toBeNull();
   });
 });
 

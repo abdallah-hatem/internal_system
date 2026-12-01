@@ -506,7 +506,7 @@ handed over and not arrived as waiting at the UAE. Every place that counts goods
 
 The slow tail of a cycle kept open as its remainder (§8, the rules) is not a cycle of its own here: the Cycles list shows
 the parent's one row with a **Remainder open** tag (**Remainder settled** once its settlement is paid), the status counts
-and the dashboard's Active cycles do not count it, and searching its code (`CYC-2026-0001 · R`) finds the parent. It
+and the dashboard's Active cycles do not count it as a cycle of its own — but while it sells, its parent stays under Selling and among the Active cycles even when the parent is Closed — and searching its code (`CYC-2026-0001 · R`) finds the parent. It
 takes no cycle number. Its own status runs Selling → Settlement → Closed like any cycle's (CANCELLED when undone, and
 then it is gone everywhere); the parent may be Closed while its remainder still sells, and its page keeps both tabs,
 **Main part** and **Remainder** (`?part=remainder`), with header pills "Main part settled" · "Remainder open". It has no

@@ -23,7 +23,10 @@ preview's "Only 0 of … can be moved" after a move (the form previewed stale li
 `REMAINDER_NOTHING_LEFT`, `REMAINDER_PARENT_LOCKED`, `REMAINDER_PARENT_NOT_SELLING`, `REMAINDER_ALREADY_OPEN`,
 `REMAINDER_OF_REMAINDER`, `REMAINDER_PARENT_NOT_PAID`, `REMAINDER_HAS_ACTIVITY`, `REMAINDER_NO_MOVE_OUT`,
 `REMAINDER_DATE_BEFORE`, `REMAINDER_PAID_IN_MORE_THAN_OWED`, `TRANSFER_TARGET_REMAINDER`, `TRANSFER_UNDO_REMAINDER`,
-`TRANSFER_UNITS_HELD`. check-data 14.2–14.7. Details and guesses in §8.
+`TRANSFER_UNITS_HELD`, `EXIT_REMAINDER_OPEN`. check-data 14.2–14.7. After review: a remainder takes no share of running
+costs (GUESS, flagged); no investor exit while a remainder is open; a share paid in or taken back after the remainder is
+calculated makes its draft stale; the parent counts as Selling/active while its remainder sells; partners' totals count
+what has arrived on the remainder. Details and guesses in §8.
 
 ---
 

@@ -183,6 +183,11 @@ export async function loadCycleHistories(
   db: Pick<Db, 'importCycle'>,
 ): Promise<CycleHistory[]> {
   const rows = await db.importCycle.findMany({
+    // A remainder takes no share of the running costs (§8, decision
+    // 2026-12-01, GUESS flagged to the owner): its tail of a shipment would
+    // otherwise take a whole cycle's part of the rent. Costs recorded on it
+    // directly still land on it.
+    where: { kind: 'MAIN' },
     select: {
       id: true,
       status: true,

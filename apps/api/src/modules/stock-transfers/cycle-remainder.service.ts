@@ -86,7 +86,7 @@ const nameOf = (p: ParticipantRow) => {
  * Keep the rest open makes the remainder — a cycle row with the parent's
  * participants still on it, each with his capital share as his contribution —
  * and moves the chosen goods into it through the one move there is
- * (`StockTransfersService.moveIn`: the shelf, the samples at shops, and their
+ * (`StockTransfersService.createIn`: the shelf, the samples at shops, and their
  * share of the parent's costs). Undo keep open undoes that move
  * (`undoIn`) and marks the remainder CANCELLED. Every write runs in one
  * transaction holding the parent's lock, then the remainder's; nothing else
@@ -168,6 +168,7 @@ export class CycleRemainderService {
         code: true,
         status: true,
         createdAt: true,
+        startedOn: true,
         remainderTransferId: true,
         fundedBySettlementId: true,
         remainderTransfer: {
@@ -215,6 +216,8 @@ export class CycleRemainderService {
         code: r.code,
         status: r.status,
         createdAt: r.createdAt,
+        // The day it was kept open: what REMAINDER_DATE_BEFORE reads too.
+        startedOn: r.startedOn,
         parent: { id: parent.id, code: parent.code, status: parent.status },
         state: settled ? 'SETTLED' : 'OPEN',
         settlementStatus:
@@ -328,7 +331,7 @@ export class CycleRemainderService {
         },
       });
       await lockCycle(tx, r.id);
-      const moved: MoveResult = await this.transfers.moveIn(
+      const moved: MoveResult = await this.transfers.createIn(
         tx,
         parent,
         { id: r.id, code: r.code, status: r.status },
@@ -367,9 +370,8 @@ export class CycleRemainderService {
         where: { id: r.id },
         data: { remainderTransferId: moved.transfer.id },
       });
-      // Selling from today, it takes running costs like any running cycle
-      // (spec 10; decision 2026-12-01).
-      await assignWaitingRunningCosts(tx);
+      // It takes no share of the running costs (decision 2026-12-01, GUESS
+      // flagged to the owner): `loadCycleHistories` reads main cycles only.
       return { r, moved, capital, parent };
     });
 
@@ -425,8 +427,9 @@ export class CycleRemainderService {
       }
       await assertNoRemainderActivity(tx, r);
 
-      // Its running-cost parts go back to be shared again (decision
-      // 2026-12-01: not activity; undo re-shares them under the rules).
+      // A remainder takes no running costs (decision 2026-12-01); should one
+      // hold a part all the same (one kept open before that rule), it goes
+      // back to be shared again under the existing rules.
       const parts = await tx.runningCostAllocation.findMany({
         where: { cycleId: r.id },
         select: { costEntryId: true },

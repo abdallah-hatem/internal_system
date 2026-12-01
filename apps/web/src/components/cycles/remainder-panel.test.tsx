@@ -281,10 +281,34 @@ describe('the Remainder tab (spec 12)', () => {
     await waitFor(() => expect(within(card).getByTestId('cycle-profit-value').textContent).toMatch(/609\.24/));
   });
 
-  it('Settle the remainder opens the settlements view with the remainder chosen', async () => {
+  it('Settle the remainder opens the settlements view with the remainder chosen (parent paid)', async () => {
+    state.remainder = { ...structuredClone(S1), funded: true };
     await panel();
     fireEvent.click(screen.getByTestId('remainder-settle'));
     expect(state.pushes.map((p) => p.to)).toEqual([`/en${viewPath('settlements', { cycle: 'r-1' })}`]);
+  });
+
+  it('S20 — before the parent is paid: no Settle, and why in one line', async () => {
+    await panel();
+    expect(screen.queryByTestId('remainder-settle')).toBeNull();
+    expect(screen.getByTestId('remainder-settle-why').textContent).toBe(
+      en.remainder.settleAfterParent.replace('{code}', 'CYC-2026-0001'),
+    );
+  });
+
+  it('S18 — once settled: no Settle, and it says so', async () => {
+    state.remainder = { ...structuredClone(S1), funded: true, state: 'SETTLED' };
+    await panel();
+    expect(screen.queryByTestId('remainder-settle')).toBeNull();
+    expect(screen.getByTestId('remainder-settle-why').textContent).toBe(en.remainder.settleDone);
+  });
+
+  it('an investor sees no Settle the remainder', async () => {
+    state.role = 'TEMP_INVESTOR';
+    state.remainder = { ...structuredClone(S1), funded: true };
+    await panel();
+    expect(screen.queryByTestId('remainder-settle')).toBeNull();
+    expect(screen.queryByTestId('remainder-settle-why')).toBeNull();
   });
 
   it('S22 — Undo keep open asks why, posts it, then hands back to Main part', async () => {

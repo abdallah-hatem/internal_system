@@ -2003,7 +2003,7 @@ export class SalesService {
     /** The cycles the sale draws from, read once each (a remainder's day). */
     const cyclesSeen = new Map<
       string,
-      { kind: string; code: string; createdAt: Date }
+      { kind: string; code: string; startedOn: Date | null }
     >();
 
     const allocations: unknown[] = [];
@@ -2114,7 +2114,7 @@ export class SalesService {
           (batch.cycleId && typeof cyclesTable?.findUnique === 'function'
             ? await tx.importCycle.findUnique({
                 where: { id: batch.cycleId },
-                select: { kind: true, code: true, createdAt: true },
+                select: { kind: true, code: true, startedOn: true },
               })
             : null);
         if (owner) {
@@ -2670,7 +2670,7 @@ export class SalesService {
         select: {
           inventoryBatch: {
             select: {
-              cycle: { select: { kind: true, code: true, createdAt: true } },
+              cycle: { select: { kind: true, code: true, startedOn: true } },
             },
           },
         },

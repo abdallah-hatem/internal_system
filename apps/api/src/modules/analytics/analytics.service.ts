@@ -3,6 +3,7 @@ import {
   carriedInEgp,
   carriedNetEgp,
 } from '../../common/carried-costs';
+import { PARENT_OF_ACTIVE_REMAINDER } from '../../common/cycle-remainder';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
 import { Injectable } from '@nestjs/common';
 import { sharedRunningCosts } from '../../common/running-cost-allocation';
@@ -1214,7 +1215,9 @@ export class AnalyticsService {
     // of a finished cycle (rule 11). This read 'CLOSED' alone, so a cancelled
     // cycle stayed "active" on the dashboard for good (owner, 2026-10-17).
     const activeCycles = await this.prisma.importCycle.count({
-      where: ACTIVE_CYCLE_WHERE,
+      // A parent Closed while its remainder still sells counts as active (§8,
+      // review of PR #26): one shipment, one count, while any of it is open.
+      where: { OR: [ACTIVE_CYCLE_WHERE, PARENT_OF_ACTIVE_REMAINDER] },
     });
 
     // Inventory value: sum of remainingQty * landedUnitCostEgp from InventoryBatch

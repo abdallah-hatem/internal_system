@@ -438,7 +438,7 @@ export class StockTransfersService {
       if (sourceNo) throw sourceNo;
       const targetNo = targetRefusal(from, to);
       if (targetNo) throw targetNo;
-      return this.moveIn(tx, from, to, dto, actorId, reason);
+      return this.createIn(tx, from, to, dto, actorId, reason);
     });
 
     await this.logMove(result, reason, actorId);
@@ -494,7 +494,7 @@ export class StockTransfersService {
    * (§8, 2026-12-01), which makes the remainder first — one implementation
    * of a move (CLAUDE.md §11). `keptOpen` only words the ledger rows.
    */
-  async moveIn(
+  async createIn(
     tx: Db,
     from: { id: string; code: string; status: string },
     to: { id: string; code: string; status: string },

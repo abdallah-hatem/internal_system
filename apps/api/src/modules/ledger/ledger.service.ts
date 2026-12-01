@@ -199,7 +199,7 @@ export class LedgerService {
           code: true,
           status: true,
           kind: true,
-          createdAt: true,
+          startedOn: true,
         },
       });
       if (!cycle) throw notFound('cycle');

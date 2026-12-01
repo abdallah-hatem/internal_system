@@ -1,7 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; money in EGP must not become a float
 import { Prisma } from '@prisma/client';
 import { badRequest } from './api-error';
-import { businessDay } from './dates';
 import {
   distributeCycleProfit,
   type ParticipantInput,
@@ -38,6 +37,27 @@ export function remainderCode(parentCode: string) {
 export const OPEN_REMAINDER = {
   kind: 'REMAINDER',
   status: { not: 'CANCELLED' },
+} as const satisfies Prisma.ImportCycleWhereInput;
+
+/**
+ * A main cycle whose remainder is still selling (review of PR #26): the Cycles
+ * list's Selling filter lists it, whatever its own status — its tail is on the
+ * shelf.
+ */
+export const PARENT_OF_SELLING_REMAINDER = {
+  kind: 'MAIN',
+  remainders: { some: { kind: 'REMAINDER', status: 'SELLING' } },
+} as const satisfies Prisma.ImportCycleWhereInput;
+
+/**
+ * A main cycle whose remainder is not yet closed or undone: the dashboard
+ * counts it among the active cycles while its own status is Closed.
+ */
+export const PARENT_OF_ACTIVE_REMAINDER = {
+  kind: 'MAIN',
+  remainders: {
+    some: { kind: 'REMAINDER', status: { notIn: ['CLOSED', 'CANCELLED'] } },
+  },
 } as const satisfies Prisma.ImportCycleWhereInput;
 
 /** What a parent's row and page say of its remainder. */
@@ -119,6 +139,18 @@ export function remainderLockedRefusal(parentCode: string) {
   );
 }
 
+/**
+ * No investor exit while a remainder is open on the cycle, nor on a
+ * remainder (decision 2026-12-01): `code` is the remainder's.
+ */
+export function exitRemainderOpenRefusal(code: string) {
+  return badRequest(
+    'EXIT_REMAINDER_OPEN',
+    `${code} is open as a remainder; an investor cannot be paid out and removed while it is. Settle it, or undo keep open, first.`,
+    { cycle: code },
+  );
+}
+
 /** Nothing on the shelf and nothing at shops chosen (spec 14). */
 export function remainderNothingLeftRefusal(parentCode: string) {
   return badRequest(
@@ -151,11 +183,13 @@ export function remainderParentNotPaidRefusal(
  * or when the cycle is not a remainder.
  */
 export function remainderDateRefusal(
-  cycle: { kind?: string | null; code: string; createdAt: Date },
+  cycle: { kind?: string | null; code: string; startedOn: Date | null },
   day: string,
 ) {
-  if (cycle.kind !== 'REMAINDER') return null;
-  const opened = businessDay(cycle.createdAt);
+  // The day it was kept open is its `startedOn` — the one field the page
+  // shows and this guard reads (review of PR #26).
+  if (cycle.kind !== 'REMAINDER' || !cycle.startedOn) return null;
+  const opened = cycle.startedOn.toISOString().slice(0, 10);
   if (day >= opened) return null;
   return badRequest(
     'REMAINDER_DATE_BEFORE',

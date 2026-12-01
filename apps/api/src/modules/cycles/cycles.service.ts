@@ -44,6 +44,7 @@ import {
 import { assertFundingOpen, fundingLockOf } from '../../common/funding-lock';
 import {
   OPEN_REMAINDER,
+  PARENT_OF_SELLING_REMAINDER,
   REMAINDER_TAG_SELECT,
   remainderTag,
 } from '../../common/cycle-remainder';
@@ -141,7 +142,13 @@ export class CyclesService {
         ? { id: { in: [...scope] }, kind: 'MAIN' }
         : { kind: 'MAIN' };
     const where: Prisma.ImportCycleWhereInput = { AND: [visible] };
-    if (status) where.status = status;
+    // A parent whose remainder is still selling is selling too, whatever its
+    // own status (review of PR #26): its tail is on the shelf.
+    if (status === 'SELLING') {
+      where.OR = [{ status: 'SELLING' }, PARENT_OF_SELLING_REMAINDER];
+    } else if (status) {
+      where.status = status;
+    }
     // The cycle's code, as the list's search box always searched it — a
     // remainder's code finds its parent.
     if (search) {
@@ -201,14 +208,23 @@ export class CyclesService {
       where: visible,
       _count: { _all: true },
     });
+    // And the Selling pill counts what the Selling filter lists: parents of
+    // another status whose remainder is selling, too.
+    const sellingThroughRemainder = await this.prisma.importCycle.count({
+      where: {
+        AND: [visible, PARENT_OF_SELLING_REMAINDER],
+        status: { not: 'SELLING' },
+      },
+    });
+    const counts: Record<string, number> = Object.fromEntries(
+      byStatus.map((g) => [g.status, g._count._all]),
+    );
+    if (sellingThroughRemainder > 0) {
+      counts.SELLING = (counts.SELLING ?? 0) + sellingThroughRemainder;
+    }
     return {
       data,
-      meta: {
-        ...meta,
-        statusCounts: Object.fromEntries(
-          byStatus.map((g) => [g.status, g._count._all]),
-        ),
-      },
+      meta: { ...meta, statusCounts: counts },
     };
   }
 
