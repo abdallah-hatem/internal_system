@@ -267,6 +267,10 @@ export function carriedCostLines(
   >();
   for (const r of rows) {
     const outgoing = r.transfer.fromCycleId === cycleId;
+    // A row of a move this cycle neither gave nor took is not its cost —
+    // whoever handed it the rows (`carriedCostRows` filters by cycle; a
+    // caller holding more must not have them read as "carried in").
+    if (!outgoing && r.transfer.toCycleId !== cycleId) continue;
     const kind = outgoing ? 'carriedOut' : 'carriedIn';
     const cycle = outgoing
       ? { id: r.transfer.toCycleId, code: r.transfer.toCycle.code }
