@@ -3,132 +3,94 @@
 import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
-import type { IconComponent } from '@/components/ui/icons';
-import { ArrowRightLeft, ChevronDown, Factory, PackageX, ShoppingBag, Ship, Store, Truck, Warehouse } from '@/components/ui/icons';
+import { ArrowRightLeft, ChevronDown } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Shipment } from '@/components/shipment/shipment-model';
 import { LatinText } from '@/components/ui/latin-text';
 import { useNumberFormat } from '@/lib/numbers';
 import { Skeleton, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, type Column } from '@/components/ui/data-table';
-import { locateGoods, type GoodsBuckets, type LocationBatch, type LocationTransfer } from './goods-location';
+import { locateGoods, type GoodsBuckets, type LocationBatch, type LocationTransfer, type ProductLocation } from './goods-location';
 
-type Place = 'inChina' | 'toUae' | 'inUae' | 'toEgypt' | 'inEgypt' | 'sold' | 'lost' | 'moved';
-
-/** Icon and badge colour per place, in the dashboard tiles' look. */
-const LOOK: Record<Place, { icon: IconComponent; color: string }> = {
-  inChina: { icon: Factory, color: 'bg-slate-500' },
-  toUae: { icon: Ship, color: 'bg-sky-500' },
-  inUae: { icon: Warehouse, color: 'bg-amber-500' },
-  toEgypt: { icon: Truck, color: 'bg-indigo-500' },
-  inEgypt: { icon: Store, color: 'bg-emerald-600' },
-  sold: { icon: ShoppingBag, color: 'bg-green-500' },
-  lost: { icon: PackageX, color: 'bg-rose-500' },
-  moved: { icon: ArrowRightLeft, color: 'bg-violet-500' },
-};
+type Place = 'inChina' | 'toUae' | 'inUae' | 'toEgypt' | 'inEgypt' | 'atShops' | 'sold' | 'lost' | 'moved';
 
 /**
- * Columns per number of cards, so no row is left half empty: four in one row;
- * five in a row from 1024px; six in two rows of three, then one row from
- * 1024px (the badge sits above the label, owner 2026-10-19); seven in a row from 1280px. Written out whole for Tailwind.
+ * Each stage's colour (globals.css, `--stage-*`): the tile's top edge and the
+ * chip's dot. Both legs on the road share one colour — they are the same kind
+ * of stage, and the label says which.
  */
-/** How many product cards a phone shows before "See more". */
+const STAGE: Record<Place, { edge: string; dot: string }> = {
+  inChina: { edge: 'border-t-stage-china', dot: 'bg-stage-china' },
+  toUae: { edge: 'border-t-stage-road', dot: 'bg-stage-road' },
+  inUae: { edge: 'border-t-stage-uae', dot: 'bg-stage-uae' },
+  toEgypt: { edge: 'border-t-stage-road', dot: 'bg-stage-road' },
+  inEgypt: { edge: 'border-t-stage-egypt', dot: 'bg-stage-egypt' },
+  atShops: { edge: 'border-t-stage-samples', dot: 'bg-stage-samples' },
+  sold: { edge: 'border-t-stage-sold', dot: 'bg-stage-sold' },
+  lost: { edge: 'border-t-stage-lost', dot: 'bg-stage-lost' },
+  moved: { edge: 'border-t-stage-moved', dot: 'bg-stage-moved' },
+};
+
+/** How many product lines a phone shows before "See more" (owner 2026-10-23). */
 const PHONE_FIRST_PRODUCTS = 3;
 
-const GRID: Record<number, string> = {
-  4: 'sm:grid-cols-4',
-  5: 'sm:grid-cols-3 lg:grid-cols-5',
-  6: 'sm:grid-cols-3 lg:grid-cols-6',
-  7: 'sm:grid-cols-4 xl:grid-cols-7',
-  8: 'sm:grid-cols-4 xl:grid-cols-8',
-};
+/** The tiles' grid: as many as fit at 7rem each, wrapping on a narrow screen. */
+const TILE_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2';
 
 /**
- * Each place's column width in the per-product table: its title on one line
- * in English and Arabic ("To Egypt", "إلى الإمارات"; longer titles before 2026-10-19).
+ * The stages a cycle of this route shows, in the order the goods travel
+ * (owner 2026-12-01, option C): every one, even at 0, so the journey reads
+ * from start to end — a UAE-direct cycle has no China and no To-UAE stage.
+ * Moved to another cycle (§8, L5) is not part of the journey: shown only once
+ * something was.
  */
-const PLACE_WIDTH: Record<Place | 'ordered', string> = {
-  ordered: '5rem',
-  inChina: '5rem',
-  toUae: '8.25rem',
-  inUae: '5rem',
-  toEgypt: '8.75rem',
-  inEgypt: '6rem',
-  sold: '4rem',
-  lost: '4rem',
-  moved: '7.5rem',
-};
-
-type ProductRow = ReturnType<typeof locateGoods>['products'][number];
-
-/**
- * The per-product table's columns (components/ui/data-table.tsx): the product
- * — which takes what is left and wraps to two lines — then Ordered and a
- * column per place. Counts never cut.
- */
-function useLocationColumns(places: Place[], fmt: (n: number) => string, forwarder = false): Column<ProductRow>[] {
-  const t = useTranslations('goodsLocation');
-  const locale = useLocale();
-  return [
-    {
-      key: 'product', header: t('product'), width: 'auto', kind: 'name', className: 'font-medium text-foreground',
-      title: (p) => localName({ name: p.productName, nameAr: p.productNameAr }, locale),
-      skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (p) => <LatinText>{localName({ name: p.productName, nameAr: p.productNameAr }, locale)}</LatinText>,
-    },
-    {
-      key: 'ordered', header: t('ordered'), width: PLACE_WIDTH.ordered, kind: 'value', align: 'end', className: 'text-foreground',
-      cellProps: () => ({ 'data-place': 'ordered' }), skeleton: { kind: 'text', share: 'w-1/3' },
-      cell: (p) => fmt(p.ordered),
-    },
-    ...places.map((place): Column<ProductRow> => ({
-      key: place, header: placeLabel(t, place, forwarder), width: place === 'inUae' && forwarder ? '9.5rem' : PLACE_WIDTH[place], align: 'end', className: 'tabular-nums text-foreground',
-      cellProps: () => ({ 'data-place': place }), skeleton: { kind: 'text', share: 'w-1/3' },
-      cell: (p) => (
-        <>
-          <span className="whitespace-nowrap">{fmt(p[place])}</span>
-          {place === 'inEgypt' && p.notCheckedIn > 0 && (
-            <span className="block text-xs font-normal text-muted-foreground">
-              {t('notCheckedIn', { count: fmt(p.notCheckedIn) })}
-            </span>
-          )}
-          {place === 'lost' && p.damaged > 0 && (
-            <span className="block text-xs font-normal text-muted-foreground">
-              {t('damagedInStorage', { count: fmt(p.damaged) })}
-            </span>
-          )}
-        </>
-      ),
-    })),
-  ];
-}
-
-/**
- * A place's title per product. With goods at the forwarder (§1, 2026-11-20)
- * nobody knows which products they are until they arrive, so per product
- * In UAE holds both.
- */
-function placeLabel(t: ReturnType<typeof useTranslations<'goodsLocation'>>, place: Place, forwarder: boolean): string {
-  return place === 'inUae' && forwarder ? t('inUaeOrForwarder') : t(place);
-}
-
-/**
- * The places a cycle of this route shows, in the order the goods travel. Lost
- * only when something was; Moved to another cycle (§8, L5) only when something was.
- */
-export function placesFor(direct: boolean, totals: GoodsBuckets): Place[] {
+export function placesFor(direct: boolean, totals: Pick<GoodsBuckets, 'moved'>): Place[] {
   const places: Place[] = direct
-    ? ['inUae', 'toEgypt', 'inEgypt', 'sold']
-    : ['inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'sold'];
-  if (totals.lost > 0) places.push('lost');
+    ? ['inUae', 'toEgypt', 'inEgypt', 'atShops', 'sold', 'lost']
+    : ['inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'atShops', 'sold', 'lost'];
   if (totals.moved > 0) places.push('moved');
   return places;
 }
 
+type T = ReturnType<typeof useTranslations<'goodsLocation'>>;
+
+/** One coloured chip on a product's line. */
+interface Chip {
+  place: Place;
+  /** For lost: why — on the way, or damaged in storage (§3, 2026-11-28). */
+  reason?: 'onTheWay' | 'damaged';
+  label: string;
+}
+
 /**
- * Where the cycle's goods are, at the top of its page (I3, layout A, chosen by
- * the owner 2026-10-11): a card per place with the cycle's total, then the same
- * places per product — a table, or a small card per product on a phone.
+ * The chips of one product: only the stages it has units in, in travel order.
+ * Lost is split by why, each on one line with its reason. With goods at the
+ * forwarder (§1, 2026-11-20) nobody knows which products they are until they
+ * arrive, so per product In UAE says "or with the forwarder".
+ */
+export function chipsFor(p: ProductLocation, places: Place[], t: T, fmt: (n: number) => string, forwarder: boolean): Chip[] {
+  const chips: Chip[] = [];
+  for (const place of places) {
+    if (place === 'lost') {
+      const onTheWay = p.lost - p.damaged;
+      if (onTheWay > 0) chips.push({ place, reason: 'onTheWay', label: t('chip.lostOnTheWay', { count: fmt(onTheWay) }) });
+      if (p.damaged > 0) chips.push({ place, reason: 'damaged', label: t('chip.lostDamaged', { count: fmt(p.damaged) }) });
+      continue;
+    }
+    const n = p[place];
+    if (!(n > 0)) continue;
+    let label = place === 'inUae' && forwarder ? t('chip.inUaeOrForwarder', { count: fmt(n) }) : t(`chip.${place}`, { count: fmt(n) });
+    if (place === 'inEgypt' && p.notCheckedIn > 0) label += ` · ${t('notCheckedIn', { count: fmt(p.notCheckedIn) })}`;
+    chips.push({ place, label });
+  }
+  return chips;
+}
+
+/**
+ * Where the cycle's goods are, at the top of its page — option C, "Stage
+ * totals, then products" (owner 2026-12-01; it replaced the per-product table
+ * he found "looks too bad"): a tile per stage with the cycle's total, then a
+ * line per product with a chip for each stage it has units in. Samples out at
+ * shops are their own stage ("yes show samples as their own stage").
  *
  * Every figure is `locateGoods` over the shipment the page already holds and
  * the cycle's own batches: nothing is entered, nothing is fetched.
@@ -154,94 +116,87 @@ export function GoodsLocationCards({
     () => locateGoods({ originType, shipment, batches, transfers }),
     [originType, shipment, batches, transfers],
   );
-  const forwarder = located.withForwarder > 0 || located.withForwarderUnknown > 0;
-  const locationColumns = useLocationColumns(
-    placesFor(located.direct, located.totals),
-    (n) => formatNumber(n, { maximumFractionDigits: 3 }),
-    forwarder,
-  );
   if (!shipment || (located.products.length === 0 && located.fromCycles.length === 0)) return null;
 
+  const forwarder = located.withForwarder > 0 || located.withForwarderUnknown > 0;
   const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
   const places = placesFor(located.direct, located.totals);
   const { totals } = located;
-  const columns = locationColumns;
 
   return (
     <section data-testid="goods-location" aria-label={t('title')} className="space-y-3">
       <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
       {located.products.length > 0 && (
         <>
-          <div data-testid="location-cards" className={`grid grid-cols-2 gap-3 ${GRID[places.length] ?? GRID[6]}`}>
+          <div data-testid="location-cards" className={TILE_GRID}>
             {places.map((place) => {
-              const { icon: Icon, color } = LOOK[place];
+              const empty = !(totals[place] > 0);
               return (
-                <div key={place} data-testid="location-card" data-place={place} className="min-h-11 rounded-xl border border-border bg-card p-3 sm:p-4">
-                  {/* Option A (owner 2026-10-19): the badge above the label, so six fit in
-                      one row without the badge being dropped or the cards stretched. */}
-                  <div data-testid="location-badge" className={`${color} mb-2 flex size-8 items-center justify-center rounded-lg`} aria-hidden="true">
-                    <Icon className="size-4 text-primary-foreground" />
-                  </div>
-                  <div className="min-w-0">
-                      <p className="text-xs font-medium text-muted-foreground sm:text-sm">{t(place)}</p>
-                      <p data-testid="location-value" className="mt-1 text-base font-bold tabular-nums text-card-foreground sm:text-2xl">
-                        <bdi dir="ltr">{fmt(totals[place])}</bdi>
-                      </p>
-                      {place === 'inEgypt' && totals.notCheckedIn > 0 && (
-                        <p data-testid="location-not-checked-in" className="mt-0.5 text-xs text-muted-foreground">
-                          {t('notCheckedIn', { count: fmt(totals.notCheckedIn) })}
-                        </p>
-                      )}
-                      {place === 'lost' && totals.damaged > 0 && (
-                        <p data-testid="location-damaged" className="mt-0.5 text-xs text-muted-foreground">
-                          {t('damagedInStorage', { count: fmt(totals.damaged) })}
-                        </p>
-                      )}
-                      {place === 'toEgypt' && located.withForwarderUnknown > 0 && (
-                        <p data-testid="location-forwarder-unknown" className="mt-0.5 text-xs text-muted-foreground">
-                          {t('toEgyptPlusUnknown')}
-                        </p>
-                      )}
-                  </div>
+                <div
+                  key={place}
+                  data-testid="location-card"
+                  data-place={place}
+                  data-empty={empty || undefined}
+                  className={`min-w-0 rounded-xl border border-t-[3px] border-border ${STAGE[place].edge} bg-card px-3 py-2.5 ${empty ? 'opacity-50' : ''}`}
+                >
+                  <p className="text-xs font-medium text-muted-foreground">{t(place)}</p>
+                  <p data-testid="location-value" className="mt-0.5 text-xl font-semibold tabular-nums text-card-foreground">
+                    <bdi dir="ltr">{fmt(totals[place])}</bdi>
+                  </p>
+                  {place === 'inEgypt' && totals.notCheckedIn > 0 && (
+                    <p data-testid="location-not-checked-in" className="mt-0.5 text-xs text-muted-foreground">
+                      {t('notCheckedIn', { count: fmt(totals.notCheckedIn) })}
+                    </p>
+                  )}
+                  {place === 'lost' && totals.damaged > 0 && (
+                    <p data-testid="location-damaged" className="mt-0.5 text-xs text-muted-foreground">
+                      {t('damagedInStorage', { count: fmt(totals.damaged) })}
+                    </p>
+                  )}
+                  {place === 'toEgypt' && located.withForwarderUnknown > 0 && (
+                    <p data-testid="location-forwarder-unknown" className="mt-0.5 text-xs text-muted-foreground">
+                      {t('toEgyptPlusUnknown')}
+                    </p>
+                  )}
                 </div>
               );
             })}
           </div>
 
-          {/* Per product: a table from 640px up, a card per product below it. */}
-          <DataTable
-            className="hidden sm:block bg-card"
-            density="dense"
-            autoMin="10rem"
-            tableTestId="location-table"
-            rows={located.products}
-            rowKey={(p) => p.productId}
-            rowProps={(p) => ({ 'data-testid': 'location-row', 'data-product': p.productName })}
-            columns={columns}
-          />
-          <ul className="space-y-2 sm:hidden">
-            {(allProducts ? located.products : located.products.slice(0, PHONE_FIRST_PRODUCTS)).map((p) => (
-              <li key={p.productId} data-testid="location-product-card" data-product={p.productName} className="rounded-lg border border-border bg-card p-3">
-                <p className="break-words text-sm font-medium text-foreground">
-                  <LatinText>{localName({ name: p.productName, nameAr: p.productNameAr }, locale)}</LatinText>
-                </p>
-                <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <dt className="text-muted-foreground">{t('ordered')}</dt>
-                    <dd data-place="ordered" className="font-medium tabular-nums text-foreground">{fmt(p.ordered)}</dd>
-                  </div>
-                  {places.map((place) => (
-                    <div key={place}>
-                      <dt className="text-muted-foreground">{placeLabel(t, place, forwarder)}</dt>
-                      <dd data-place={place} className="font-medium tabular-nums text-foreground">{fmt(p[place])}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {p.notCheckedIn > 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">{t('notCheckedIn', { count: fmt(p.notCheckedIn) })}</p>
-                )}
-              </li>
-            ))}
+          {/* A line per product: its name and what was ordered, then a chip per stage it has units in. */}
+          <ul data-testid="location-products" className="divide-y divide-border rounded-xl border border-border bg-card px-3">
+            {located.products.map((p, i) => {
+              const folded = !allProducts && i >= PHONE_FIRST_PRODUCTS;
+              return (
+                <li
+                  key={p.productId}
+                  data-testid="location-row"
+                  data-product={p.productName}
+                  className={`${folded ? 'hidden sm:flex' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5`}
+                >
+                  <p className="min-w-0 break-words text-sm font-medium text-foreground">
+                    <LatinText>{localName({ name: p.productName, nameAr: p.productNameAr }, locale)}</LatinText>
+                    <span data-place="ordered" className="ms-1.5 whitespace-nowrap text-xs font-normal text-muted-foreground">
+                      · {t('orderedCount', { count: fmt(p.ordered) })}
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {chipsFor(p, places, t, fmt, forwarder).map((c) => (
+                      <li
+                        key={`${c.place}-${c.reason ?? ''}`}
+                        data-testid="location-chip"
+                        data-place={c.place}
+                        data-reason={c.reason}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-xs tabular-nums text-foreground"
+                      >
+                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STAGE[c.place].dot}`} />
+                        {c.label}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
           </ul>
           {forwarder && (
             <p data-testid="location-forwarder-note" className="text-xs text-muted-foreground">
@@ -305,58 +260,36 @@ export function GoodsLocationCards({
 
 /**
  * The section above, traced, for the cycle page while the cycle loads: the
- * heading, a card per place (six on a China route, four on a UAE one — the
+ * heading, a tile per stage (eight on a China route, six on a UAE one — the
  * caller says which, from the cycle list it came from; China when it cannot)
- * and the per-product table, or a card per product on a phone. The labels are
- * the real ones; only the figures wait.
+ * with its real label, and a line per product with a name and two chips. Only
+ * the figures and names wait.
  */
 export function GoodsLocationSkeleton({ direct = false, products = 2 }: { direct?: boolean; products?: number }) {
   const t = useTranslations('goodsLocation');
-  const places = placesFor(direct, { lost: 0, moved: 0 } as GoodsBuckets);
-  const columns = useLocationColumns(places, String);
+  const places = placesFor(direct, { moved: 0 });
   return (
     <section aria-hidden="true" className="space-y-3">
       <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
-      <div className={`grid grid-cols-2 gap-3 ${GRID[places.length]}`}>
+      <div className={TILE_GRID}>
         {places.map((place) => (
-          // The real card's own structure (Option A, 2026-10-19: the badge above the
-          // label) and its own type classes, so each line is as tall as the real one:
-          // the old side-by-side trace came out a pixel short on every width.
-          <div key={place} data-testid="skeleton-row" className="min-h-11 rounded-xl border border-border bg-card p-3 sm:p-4">
-            <Skeleton className="mb-2 size-8 rounded-lg" />
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-muted-foreground sm:text-sm">{t(place)}</p>
-              <p className="mt-1 text-base font-bold tabular-nums sm:text-2xl">
-                {/* An inline block on its own line still gets the paragraph's line box, so the line is the real one's height. */}
-                <span className="inline-block h-[0.75em] w-10 rounded bg-muted align-middle motion-safe:animate-pulse" />
-              </p>
-            </div>
+          <div
+            key={place}
+            data-testid="skeleton-row"
+            className={`min-w-0 rounded-xl border border-t-[3px] border-border ${STAGE[place].edge} bg-card px-3 py-2.5`}
+          >
+            <p className="text-xs font-medium text-muted-foreground">{t(place)}</p>
+            <SkeletonText size="xl" className="w-10" lineClassName="mt-0.5" />
           </div>
         ))}
       </div>
-      {/* The section's skeleton is counted by its place cards; the table's rows carry no test id. */}
-      <DataTable
-        className="hidden sm:block bg-card"
-        density="dense"
-        autoMin="10rem"
-        isLoading
-        skeletonRows={products}
-        skeletonRowTestId={null}
-        rows={[]}
-        rowKey={(p) => p.productId}
-        columns={columns}
-      />
-      <ul className="space-y-2 sm:hidden">
+      <ul className="divide-y divide-border rounded-xl border border-border bg-card px-3">
         {repeat(products, (i) => (
-          <li key={i} className="rounded-lg border border-border bg-card p-3">
-            <SkeletonText className="w-32" />
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {repeat(places.length + 1, (c) => (
-                <div key={c}>
-                  <SkeletonText size="xs" className="w-14" />
-                  <SkeletonText size="xs" className="w-8" />
-                </div>
-              ))}
+          <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
+            <SkeletonText className="w-40" />
+            <div className="flex gap-1.5">
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
             </div>
           </li>
         ))}

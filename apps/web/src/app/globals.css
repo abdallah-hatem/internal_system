@@ -64,6 +64,18 @@
   /* A gain: profit and ROI above zero. The partner of destructive for money. */
   --color-success: #16a34a;
 
+  /* Where the goods are (cycle page, owner 2026-12-01, option C): one colour
+     per stage of the journey — the tile's top edge and the chip's dot. Values
+     in :root / .dark below, so a dark theme can change them. */
+  --color-stage-china: var(--stage-china);
+  --color-stage-road: var(--stage-road);
+  --color-stage-uae: var(--stage-uae);
+  --color-stage-egypt: var(--stage-egypt);
+  --color-stage-samples: var(--stage-samples);
+  --color-stage-sold: var(--stage-sold);
+  --color-stage-lost: var(--stage-lost);
+  --color-stage-moved: var(--stage-moved);
+
   --color-border: #e5e7eb;
   --color-input: #e5e7eb;
   --color-ring: #3b82f6;
@@ -226,6 +238,26 @@ a:focus-visible,
    WebKit pseudo-elements on any element that sets `scrollbar-width`, so the
    two could not coexist, and the global one painted a grey track down every
    rounded edge it touched. */
+:root {
+  --stage-china: #8b5cf6;
+  --stage-road: #3b82f6;
+  --stage-uae: #06b6d4;
+  --stage-egypt: #f59e0b;
+  --stage-samples: #ec4899;
+  --stage-sold: #16a34a;
+  --stage-lost: #dc2626;
+  --stage-moved: #64748b;
+}
+.dark {
+  --stage-china: #a78bfa;
+  --stage-road: #60a5fa;
+  --stage-uae: #22d3ee;
+  --stage-egypt: #fbbf24;
+  --stage-samples: #f472b6;
+  --stage-sold: #4ade80;
+  --stage-lost: #f87171;
+  --stage-moved: #94a3b8;
+}
 :root {
   --scrollbar-thumb: rgb(0 0 0 / 0.18);
   --scrollbar-thumb-hover: rgb(0 0 0 / 0.32);
