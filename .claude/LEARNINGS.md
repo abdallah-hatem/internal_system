@@ -411,6 +411,14 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   sub cycle so it shares all the data already from the parent cycle … just so I can clear the big cycle". Before
   designing a flow, check it against the purpose he states, not against the nearest existing feature. — 2026-12-01
 
+## Where money came from is a question, not an inference
+
+- Before telling the owner how a payout was used or which money funded a cycle, ask; never infer it from the totals.
+  On 2026-12-01 I told him his cycle 1 payout "covered" his cycle 2 supplier payments and that Mark paid without
+  "leave in account" was right; he had paid cycle 2 from his own pocket and nobody was handed cycle 1's money, so the
+  settlement had to be reversed ("I said I got paid, but i did not get anything"). Mark paid = cash handed over;
+  money that stays with the business is "leave in account". — 2026-12-02
+
 ## Summary cards on a list tab
 
 - The cards above a list (Most revenue, Largest order, the stock cards…) are all time and never follow the list's
