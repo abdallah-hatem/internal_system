@@ -415,10 +415,15 @@ export default function ProductsPage() {
       <ProductsSummary filters={cardFilters} />
 
       {/* Search + Filters — the shared toolbar every list uses. */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
+      {/* The search takes what the three dropdowns leave (no fixed 28rem), so all four
+          share one row from ~1024px up, 1280 included (owner-visible CI, 2026-12-01). */}
+      <ListToolbar
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        searchClassName="sm:min-w-56 sm:grow sm:basis-56"
+      >
         <Select
           id="category-filter"
-          className="w-full sm:w-44"
+          className="w-full sm:w-40"
           value={categoryFilter}
           onChange={(id) => list.set('category', id || null)}
           clearable
@@ -430,7 +435,7 @@ export default function ProductsPage() {
         {/* Status and stock: dropdowns built as the category's is (owner 2026-12-01). */}
         <Select
           id="status-filter"
-          className="w-full sm:w-44"
+          className="w-full sm:w-40"
           value={statusFilter}
           onChange={(v) => list.set('status', v)}
           options={STATUS_FILTERS.map((key) => ({
@@ -440,7 +445,7 @@ export default function ProductsPage() {
         />
         <Select
           id="stock-filter"
-          className="w-full sm:w-44"
+          className="w-full sm:w-40"
           value={stockFilter}
           onChange={(v) => list.set('stock', v)}
           options={STOCK_FILTERS.map((key) => ({

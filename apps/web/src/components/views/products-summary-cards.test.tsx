@@ -261,8 +261,8 @@ describe('the Products tab’s cards follow its filters', () => {
       const trigger = document.getElementById(id)!;
       expect(trigger.getAttribute('role')).toBe('combobox');
       // The same shared Select: same class of control, same width as the category's.
-      expect(trigger.closest('.sm\\:w-44')).not.toBeNull();
-      expect(category.closest('.sm\\:w-44')).not.toBeNull();
+      expect(trigger.closest('.sm\\:w-40')).not.toBeNull();
+      expect(category.closest('.sm\\:w-40')).not.toBeNull();
     }
     const optionsOf = (id: string) => {
       fireEvent.click(document.getElementById(id)!);
