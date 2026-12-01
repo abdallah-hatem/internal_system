@@ -893,3 +893,48 @@ describe('top products: ranked by units, with bars, no toggle', () => {
     });
   });
 });
+
+// ── Stock tile: samples out at shops (owner 2026-12-01) ──────────────
+describe('Stock tile shows samples out at shops beneath its value', () => {
+  const withAtShops = (extra: Record<string, unknown>) =>
+    get.mockImplementation((url: string) => {
+      if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, ...extra } } });
+      if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: [] } });
+      if (url.startsWith('/customers/to-collect')) {
+        return Promise.resolve({ data: { data: { totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] } } });
+      }
+      return Promise.resolve({ data: { data: [] } });
+    });
+
+  it('shows the amount and the units, the main figure staying the shelf value', async () => {
+    withAtShops({ inventoryValue: 13734.2, unitsInStock: 20, atShopsValueEgp: 3170.67, atShopsUnits: 4 });
+    renderPage();
+    const el = await tile('stock');
+    expect(within(el).getByTestId('stock-at-shops').textContent).toBe('+ 3,170.67 EGP at shops as samples (4 units)');
+    expect(within(el).getByTestId('stat-figure').textContent).toContain('13,734.20');
+    expect(within(el).getByTestId('stat-badge').textContent).toBe('20');
+  });
+
+  it('one unit reads singular', async () => {
+    withAtShops({ atShopsValueEgp: 600.25, atShopsUnits: 1 });
+    renderPage();
+    expect(within(await tile('stock')).getByTestId('stock-at-shops').textContent).toContain('(1 unit)');
+  });
+
+  it.each([[{ atShopsValueEgp: 0, atShopsUnits: 0 }], [{}]])('nothing at shops (%j): no line', async (extra) => {
+    withAtShops(extra);
+    renderPage();
+    const el = await tile('stock');
+    expect(within(el).queryByTestId('stock-at-shops')).toBeNull();
+    expect(el.textContent).not.toMatch(/samples/i);
+  });
+
+  it('Arabic: the line in Arabic, with the Arabic plural', async () => {
+    withAtShops({ atShopsValueEgp: 3170.67, atShopsUnits: 4 });
+    renderPage('ar');
+    const text = within(await tile('stock')).getByTestId('stock-at-shops').textContent!;
+    expect(text).toContain('عند المحلات كعينات');
+    expect(text).toContain('4 قطع');
+    expect(text).not.toMatch(/samples/i);
+  });
+});
