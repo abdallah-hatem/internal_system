@@ -368,14 +368,15 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     const rows = rowsOf('paid-row');
     expect(rows).toHaveLength(3);
     expect(text(rows[0])).toContain('Abdallah');
-    expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('50,775.00 EGP');
-    // An advance keeps its day, and says it is not yet drawn into capital.
-    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('paid Oct 20, 2026, not drawn yet');
-    expect(text(within(rows[0]).getByTestId('paid-into-capital'))).toContain('—');
-    // Several payments: their count, not one day.
-    expect(text(within(rows[1]).getByTestId('paid-how'))).toBe('2 payments, not drawn yet');
+    // Put in is what went into capital (owner 2026-12-02): nothing yet — a dash — and the
+    // advance not drawn yet is the leftover line under his name, tied to this cycle.
+    expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('—');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover'))).toBe('10,000.00 EGP left in his account · for this cycle');
     expect(text(within(rows[2]).getByTestId('paid-amount'))).toBe('—');
-    expect(text(within(rows[2]).getByTestId('paid-into-capital'))).toBe('');
+    expect(within(rows[2]).queryByTestId('paid-leftover')).toBeNull();
+    // The header still counts the undrawn money; the line under it says how it splits.
+    expect(text(screen.getByTestId('paid-breakdown'))).toBe('Into capital 0.00 EGP · 60,775.00 EGP more left in partners’ accounts for this cycle');
     expect(screen.getByTestId('record-advance').textContent).toContain(en.fundingCard.recordWhatIPaid);
   });
 
@@ -434,8 +435,8 @@ describe('production’s cycle 2 (2026-10-26)', () => {
       ['Details', 'button', "Shady's money in this cycle"],
       ['Details', 'button', "Fares's money in this cycle"],
     ]);
-    // The How text itself is unchanged by the link beside it.
-    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('paid Oct 20, 2026, not drawn yet');
+    // The leftover line is unchanged by the link beside it.
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in his account · for this cycle');
     fireEvent.click(links[0]);
     const dialog = await screen.findByTestId('partner-money-dialog');
     expect(text(dialog)).toContain("Abdallah's money in CYC-2026-0002");
@@ -481,13 +482,12 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     });
     wrap();
     const rows = await screen.findAllByTestId('paid-row');
-    expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('50,775.00 EGP');
-    expect(text(within(rows[0]).getByTestId('paid-into-capital'))).toContain('10,000.00 EGP');
-    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe(
-      'from his account 10,000.00 EGP · paid Oct 20, 2026, not drawn yet 40,775.00 EGP',
-    );
+    // Put in = into capital: the 10,000 drawn; the 40,775 not drawn is the leftover line.
+    expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('10,000.00 EGP');
+    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('from his account');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('40,775.00 EGP left in his account · for this cycle');
     // Paid, none of it drawn yet: a dash, not a zero that looks like a figure.
-    expect(text(within(rows[1]).getByTestId('paid-into-capital'))).toContain('—');
+    expect(text(within(rows[1]).getByTestId('paid-amount'))).toBe('—');
   });
 
   it('nothing contributed yet: the split says settling is refused, and names who is on the cycle', async () => {
@@ -572,7 +572,6 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
       'repaid Ahmad Eraiby',
       'repaid Ahmad Eraiby',
     ]);
-    expect(text(within(rows[0]).getByTestId('paid-into-capital'))).toContain('67,056.33 EGP');
   });
 
   it('shares are what each repaid him, as agreed — 67,056.33 each, every one covered with nothing left over', async () => {
@@ -780,7 +779,6 @@ describe('production’s cycle 1 as corrected: investors in the funding (owner 2
       'invested',
       'invested',
     ]);
-    expect(text(within(rows[3]).getByTestId('paid-into-capital'))).toContain('60,000.00 EGP');
   });
 
   it('each partner’s share is what he put in, as agreed — 55,000 / 33,084.50 / 33,084.49, all covered — under a heading that is true', async () => {
@@ -1639,5 +1637,90 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(text(within(payer).getAllByTestId('payer-line')[0])).toContain('AED');
     expect(text(within(box).getByTestId('receiver-card').querySelector('bdi'))).toBe('يحصل Mohammed Youssef على');
     for (const m of box.querySelectorAll('[data-slot="money"]')) expect(m.getAttribute('dir')).toBe('ltr');
+  });
+});
+
+/**
+ * CYC-2026-0002 on 2026-12-02 (owner: "in running account they all got 137.74
+ * like me, so why it looks confusing"). Each partner put 65,862.26 into capital.
+ * Abdallah's 137.74 is untied (it came from the 10,000 owed back from cycle 1);
+ * Shady's 137.74 and Fares's 144.74 are tied to this cycle. The card used to
+ * count tied leftovers into "Put in" and ignore untied ones.
+ */
+function cycleTwoLeftovers(): AccountFunding {
+  const f = cycleTwoEqual();
+  f.putIn = {
+    totalEgp: '197869.26',
+    inTargetCurrency: null,
+    byPartner: [
+      putInRow('a', 'Abdallah', { total: '65862.26', fromAccount: '65862.26' }),
+      putInRow('s', 'Shady', { total: '66000.00', fromAccount: '65862.26', undrawn: '137.74', advances: [advance('s1', '137.74')] }),
+      putInRow('f', 'Fares', { total: '66007.00', fromAccount: '65862.26', undrawn: '144.74', advances: [advance('f1', '144.74')] }),
+    ],
+  };
+  f.partners = f.partners.map((p) => (p.partnerUserId === 'u-a' ? { ...p, untiedEgp: '137.74' } : p));
+  return f;
+}
+
+describe('one reading for every partner’s row (owner 2026-12-02)', () => {
+  it('all three show 65,862.26 put in, each with a line for what is left in his account — tied or free', async () => {
+    state.funding = cycleTwoLeftovers();
+    wrap();
+    const rows = await screen.findAllByTestId('paid-row');
+    expect(rows.map((r) => text(within(r).getByTestId('paid-amount')))).toEqual(['65,862.26 EGP', '65,862.26 EGP', '65,862.26 EGP']);
+    expect(rows.map((r) => text(within(r).getByTestId('paid-leftover')))).toEqual([
+      '137.74 EGP left in his account · free for any cycle',
+      '137.74 EGP left in his account · for this cycle',
+      '144.74 EGP left in his account · for this cycle',
+    ]);
+    // No second column repeating the same figure.
+    expect(screen.queryByTestId('paid-into-capital')).toBeNull();
+  });
+
+  it('the header and rows agree: the total is the capital plus the tied money, and the line says so', async () => {
+    state.funding = cycleTwoLeftovers();
+    wrap();
+    expect(text(await screen.findByTestId('paid-so-far'))).toBe('197,869.26 EGP put in so far');
+    // 197,586.78 (three rows) + 137.74 + 144.74 = 197,869.26; the free 137.74 is not in the total.
+    expect(text(screen.getByTestId('paid-breakdown'))).toBe(
+      'Into capital 197,586.78 EGP · 282.48 EGP more left in partners’ accounts for this cycle',
+    );
+  });
+
+  it('a partner with nothing left has no leftover line, and a total with nothing tied has no breakdown', async () => {
+    const f = cycleTwoLeftovers();
+    f.putIn.byPartner = [putInRow('a', 'Abdallah', { total: '65862.26', fromAccount: '65862.26' })];
+    f.putIn.totalEgp = '65862.26';
+    f.partners = f.partners.map((p) => ({ ...p, untiedEgp: '0.00' }));
+    state.funding = f;
+    wrap();
+    const [row] = await screen.findAllByTestId('paid-row');
+    expect(within(row).queryByTestId('paid-leftover')).toBeNull();
+    expect(screen.queryByTestId('paid-breakdown')).toBeNull();
+  });
+
+  it('a partner with both tied and free money gets both lines', async () => {
+    const f = cycleTwoLeftovers();
+    f.partners = f.partners.map((p) => (p.partnerUserId === 'u-s' ? { ...p, untiedEgp: '500.00' } : p));
+    state.funding = f;
+    wrap();
+    const rows = await screen.findAllByTestId('paid-row');
+    expect(text(within(rows[1]).getByTestId('paid-leftover-tied'))).toBe('137.74 EGP left in his account · for this cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover-free'))).toBe('500.00 EGP left in his account · free for any cycle');
+  });
+
+  it('in Arabic: the same three rows and lines, translated, figures left-to-right', async () => {
+    state.funding = cycleTwoLeftovers();
+    wrap('ar');
+    const rows = await screen.findAllByTestId('paid-row');
+    for (const r of rows) expect(text(within(r).getByTestId('paid-amount'))).toContain('65,862.26');
+    const lines = rows.map((r) => within(r).getByTestId('paid-leftover'));
+    expect(text(lines[0])).toContain('متاح لأي دورة');
+    expect(text(lines[1])).toContain('لهذه الدورة');
+    expect(text(lines[2])).toContain('لهذه الدورة');
+    expect(text(lines[2])).toContain('144.74');
+    expect(text(screen.getByTestId('paid-breakdown'))).toContain('في حسابات الشركاء لهذه الدورة');
+    expect(screen.queryByTestId('paid-into-capital')).toBeNull();
+    for (const line of lines) for (const m of line.querySelectorAll('[data-slot="money"]')) expect(m.getAttribute('dir')).toBe('ltr');
   });
 });
