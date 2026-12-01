@@ -5,6 +5,15 @@ feature by feature at the owner's word, each on its own branch, merged and shipp
 Goal (current, 2026-10-27): the "Next up" list below, top first.
 
 ## Current stage
+- **2026-12-01 (evening) — shipped (master = dev = 2d7364ab; backup run 46747574576 ok; migrations
+  `20261201100000_transfer_carried_costs` and `20261202100000_cycle_remainder` applied, schema up to date; api, web,
+  store Ready; smoke ok):** #23 Funding card's "share of the cycle" box; #24 dashboard Stock tile shows samples at shops;
+  #25 moving leftovers carries their share of the giving cycle's costs and can move samples at shops; #26 a cycle's
+  remainder ("Keep the rest open": settle the main part, the slow tail stays open as a second tab, left in from the
+  payout); #27 one rounding for every stock move and the remainder's capital, plus the local scenario-run fixes (damage
+  date guard, remainder tiles add up, ROI on capital, Analytics rows include stock-less cycles with money). The owner
+  tested the remainder on a local production copy before shipping. Open: CYC-2026-0001's real remainder is not made in
+  production yet (the owner does it); remainder takes no running costs (GUESS, owner may change).
 - **2026-12-01 — shipped to production (master = dev = 2fe63d06; backup run 46566307185 succeeded; no migrations; api,
   web, store Ready; smoke ok):** PR #14/#15 (Mark damaged, stock race) were already live. New: #16 dashboard Top products
   without the Units/Revenue toggle; #17 Products Status + Stock dropdowns (one row at 1280); #18 Inventory filters
