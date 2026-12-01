@@ -63,6 +63,13 @@
   --color-destructive-foreground: #ffffff;
   /* A gain: profit and ROI above zero. The partner of destructive for money. */
   --color-success: #16a34a;
+  /* Against an equal share (the Funding card's bars, owner 2026-12-01): what
+     is still missing up to the share, and what was put in over it. Text is
+     the strong shade on the soft one: 6.4:1 and 4.8:1 (WCAG AA asks 4.5). */
+  --color-short: #92400e;
+  --color-short-soft: #fef3c7;
+  --color-over: #7c3aed;
+  --color-over-soft: #ede9fe;
 
   --color-border: #e5e7eb;
   --color-input: #e5e7eb;
@@ -233,6 +240,12 @@ a:focus-visible,
 .dark {
   --scrollbar-thumb: rgb(255 255 255 / 0.20);
   --scrollbar-thumb-hover: rgb(255 255 255 / 0.34);
+}
+
+/* The part of a bar still missing up to the line it should reach: hatched,
+   so it reads as empty space owed, not as a second amount. */
+@utility bar-missing {
+  background: repeating-linear-gradient(135deg, var(--color-short-soft) 0 6px, transparent 6px 10px);
 }
 
 @utility scrollbar-clean {
