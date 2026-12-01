@@ -400,7 +400,43 @@ day, week or month buckets). `GET /analytics/profit-and-loss?from=&to=`
   answered with zeros; a reversed range `DATE_RANGE_REVERSED`, a malformed day `BAD_DATE`. All time's months
   start at the first day anything that counts was recorded. The share of sales is shown only when sales are
   above zero.
-- **Redesign "Option A" — DECIDED 2026-10-18 (owner, mockup approved); bucket sizes and the week GUESSED.**
+- **Redesign "Where the money went" — DECIDED 2026-12-01 (owner: the chart was "so basic and bad"; shown three
+  mockups, picked option A); on `feature/pnl-where-the-money-went`, PR to `dev`, not merged.** Presentation only:
+  the API, its figures and the buckets below are unchanged, and nothing shown is added up in the browser (rule 11).
+  It replaces Option A's four tiles, "How it adds up" and the sales-and-net-profit chart; the period picker, the
+  largest expenses' fold (top four) and the phone's days-into-weeks are kept.
+  - **The net profit line:** net profit for the period, large, to the piastre — green from zero up; below zero red
+    and called "Net loss" — with a pill "X% of sales" (hidden when nothing was sold, as the share is then null).
+  - **The waterfall:** one row per line — Sales → Cost of goods (−) → **Gross profit** (subtotal, with its share
+    of sales) → Expenses (−) → Refunds recovered and Other income (+, only when not zero) → the exchange line (only
+    when not zero, "Exchange-rate loss" when the API's figure is above zero and "Exchange-rate gain" below, as
+    everywhere — `exchangeResult`) → **Net profit** (the total, after a rule; "Net loss" when below zero). Each row
+    a label, a track with its bar and the amount in whole pounds (the exact figure on hover and to a screen
+    reader). One scale for every bar: sales, or with nothing sold the largest line, so a period with only costs
+    still draws; a running level below zero (a loss larger than the gross profit) widens the scale to take it in,
+    with a zero mark. A cost's bar sits where it falls in the cascade (cost of goods ends at sales and starts at
+    the gross-profit edge). Logical properties, so it mirrors in Arabic.
+  - **A row opens what made the period** (the "What made a bar" popup, below) — but only for a period of at most
+    31 days, the breakdown's own limit (`PNL_BREAKDOWN_TOO_LONG`). For This year or All time the rows are plain
+    and the hint says to open a period from the strip. GUESS (the agent's): the API was not to change, and a
+    button that answers with a refusal is a dead end.
+  - **Under it, two columns** (one below ~560px of the card's width): **Largest expenses** as bars, and **By
+    period** — a tile per week or month as the API sends them, each with its name, its net profit (+ green, − red,
+    a quiet one 0) and its sales ("no sales" at zero), oldest first in the reading direction. **A period the API
+    sends by day is shown as Saturday–Friday weeks on every screen**, not only on a phone (review 2026-12-01: Last
+    month as thirty day tiles, capped at the newest twelve, showed a row of quiet days and hid Nov 5's +12,037 and
+    Nov 1's −1,624 behind "Show all"). The weeks are the phone's existing fold (`pnl-weeks.ts`): the API's days
+    added up, cut at the period's edges, so a month is about five tiles. Tapping a week lists its days, each opening
+    its own breakdown, and "What made this week" opens the week's. The tiles wrap in a grid (about 110px each) and
+    never scroll sideways — a first strip that scrolled clipped tiles at the card's edge (review 2026-12-01). Weeks
+    or months past twelve (All time by week) show the newest twelve, and "Show all (N)" opens the rest in place
+    (GUESS: twelve, and newest first to show). A week or month tile opens that bucket's breakdown.
+  - **A period with nothing in it** — every figure, category and bucket zero — shows one calm line ("Nothing was
+    sold, spent or recorded in this period.") instead of a zero hero and a row of empty bars.
+  - **Loading** traces the new shape: the net line, five waterfall rows, four expense rows beside four tiles.
+- **Redesign "Option A" — DECIDED 2026-10-18 (owner, mockup approved); bucket sizes and the week GUESSED.
+  Its screen (tiles, "How it adds up", the chart) SUPERSEDED 2026-12-01 by "Where the money went" above; the
+  buckets and the phone's weeks below still hold.**
   Under the period: four tiles (Sales · Gross profit with its share of sales · Expenses · Net profit with its
   share, green from zero up and red below, "—" when nothing was sold), a "How it adds up" disclosure (open by
   default — owner 2026-10-31; its header still folds it) with the full Sales − COGS = Gross − Expenses ± Recovered / Other income / Exchange difference = Net list, one chart
@@ -416,8 +452,9 @@ day, week or month buckets). `GET /analytics/profit-and-loss?from=&to=`
   - **On a phone (below 640px) a by-day period is drawn by week** (owner 2026-10-19, mockup "Option 1"):
     the app adds the API's day buckets into the same Saturday–Friday weeks, cut at the period's edges,
     summed in piastres, so the weeks equal their days and the totals. The week still running is labelled
-    "today". Tapping a week opens its days (sales and net profit each, losses red, the week's total). The
-    desktop keeps the days; by-week and by-month periods are the same on both. No second server path.
+    "today". Tapping a week opens its days (sales and net profit each, losses red, the week's total). ~~The
+    desktop keeps the days~~ **superseded 2026-12-01:** every screen shows a by-day period as these weeks (see
+    "Where the money went" above). By-week and by-month periods are the same on both. No second server path.
   - **The buckets add up to the totals exactly**, because both are the same parts: `profitParts` reads every
     source once for the period (twelve queries however many buckets — asking `profitFigures` per bucket had
     cost twelve per bucket, 26 for a month by month, would have been 372 by day), each row put on its day by
@@ -434,7 +471,7 @@ day, week or month buckets). `GET /analytics/profit-and-loss?from=&to=`
     net profit (`cashOutEgp`, `common/cash-position.ts`). It costs two queries, so a period is fifteen.
 - **What made a bar — DECIDED 2026-10-28 (owner: "in the Profit and loss analytics chart, maybe clicking on a day
   or a month should open a popup or show me the details of loss"), built 2026-10-28 on `feature/pnl-drilldown`,
-  merged into `dev` (not yet in production), details GUESSED.** Clicking a bar of the chart — a day, a week or a month — opens a popup of that
+  merged into `dev` (not yet in production), details GUESSED.** Clicking a bar of the chart — a day, a week or a month (since 2026-12-01 a tile of the By period strip, or a line of the waterfall for a period of up to 31 days) — opens a popup of that
   bar's figures broken down, so a loss can be traced to the lines that made it. On a phone, an opened week's days
   are each a button to their own breakdown, and "What made this week" opens the week's.
   - **One definition** (rule 11): `GET /analytics/profit-and-loss/breakdown?from=&to=` reads the bar's days with

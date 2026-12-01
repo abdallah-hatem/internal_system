@@ -1100,16 +1100,6 @@
       "nothingYet": "لم يُسجَّل شيء بعد",
       "netProfit": "صافي الربح",
       "ofSales": "<n>{pct}</n> من المبيعات",
-      "howItAddsUp": "كيف تُحسب",
-      "cogsShort": "تكلفة البضاعة <amount></amount>",
-      "categoriesCount": "{count, plural, =0 {لا فئات} one {فئة واحدة} two {فئتان} few {# فئات} other {# فئة}}",
-      "chartTitle": "المبيعات وصافي الربح",
-      "by": {
-        "day": "يوميًا",
-        "week": "أسبوعيًا، من السبت إلى الجمعة",
-        "month": "شهريًا"
-      },
-      "loss": "خسارة",
       "moreCategories": "{count, plural, one {فئة أخرى} two {فئتان أخريان} few {# فئات أخرى} other {# فئة أخرى}}",
       "showFewer": "عرض أقل",
       "sales": "المبيعات",
@@ -1118,18 +1108,15 @@
       "expenses": "المصروفات",
       "recovered": "مبالغ مستردة",
       "otherIncome": "إيرادات أخرى",
-      "expensesByCategory": "المصروفات حسب الفئة",
       "goodsLost": "بضاعة فُقدت في الطريق",
       "noExpenses": "لا توجد مصروفات في هذه الفترة.",
-      "noMonths": "لم يُسجَّل شيء بعد.",
       "loadFailed": "تعذّر تحميل الأرباح والخسائر.",
       "samplesWrittenOff": "عينات مشطوبة",
-      "byWeekShort": "أسبوعيًا",
       "day": "اليوم",
       "weekTotal": "الأسبوع",
       "weekDaysNote": "كل يوم من الأسبوع، بالجنيه المصري.",
       "breakdown": {
-        "clickHint": "اضغط على عمود لترى ما كوّنه.",
+        "clickHint": "اضغط على أي سطر أو فترة لترى ما تتكوّن منه.",
         "open": "اعرض ما كوّن {label}",
         "note": "كل سطر أدناه جزء من هذا العمود، بالجنيه.",
         "empty": "لم يُسجَّل شيء في هذه الفترة.",
@@ -1161,9 +1148,21 @@
         "none": "لا شيء في هذه الفترة.",
         "wholeWeek": "ما كوّن هذا الأسبوع",
         "dayOpen": "اعرض ما كوّن {label}",
-        "damaged": "{product} ×{qty} تلف في المخزن"
+        "damaged": "{product} ×{qty} تلف في المخزن",
+        "clickHintLong": "اضغط على فترة لترى ما تتكوّن منه؛ التفصيل يغطي 31 يومًا كحد أقصى."
       },
-      "damagedInStorage": "تلف في المخزن"
+      "damagedInStorage": "تلف في المخزن",
+      "netLoss": "صافي الخسارة",
+      "empty": "لم يُبَع أو يُصرَف أو يُسجَّل شيء في هذه الفترة.",
+      "largestExpenses": "أكبر المصروفات",
+      "byTitle": {
+        "day": "يوميًا",
+        "week": "أسبوعيًا",
+        "month": "شهريًا"
+      },
+      "noSales": "لا مبيعات",
+      "sold": "مبيعات <n>{amount}</n>",
+      "showAllPeriods": "عرض الكل ({count})"
     }
   },
   "notifications": {

@@ -7,10 +7,11 @@ import ar from '@/i18n/locales/ar.json';
 import en from '@/i18n/locales/en.json';
 import { ProfitAndLossSection, type PnlBucket, type ProfitAndLoss } from './profit-and-loss-section';
 import type { PnlBreakdownData } from './pnl-breakdown';
+import { weekStartOf } from './pnl-weeks';
 
 /**
  * What made a bar (owner 2026-10-28; BUSINESS_LOGIC §9 "What made a bar"):
- * clicking a bar of the profit and loss chart opens its breakdown — asked
+ * clicking a period's tile (formerly a bar of the chart) opens its breakdown — asked
  * for by the bar's own days, a skeleton while it loads, an empty period said
  * so, every row linked to its order, expense or cycle, the API's totals shown
  * as they come (nothing added up here), and "Show more" asking for the next
@@ -242,9 +243,19 @@ function renderIn(locale: 'en' | 'ar' = 'en') {
 
 const breakdownCalls = () => get.mock.calls.filter(([url]) => url === '/analytics/profit-and-loss/breakdown').map(([, p]) => p);
 
+/** What the opened week said a day's net profit was, read before the day's own breakdown replaced it. */
+const dayNetShown: Record<string, string> = {};
+
+/**
+ * A day's breakdown, reached as a person does: the period's days are folded
+ * into weeks on every screen (2026-12-01), so its week's tile, then the day.
+ */
 async function openBar(key: string) {
-  const chart = await screen.findByTestId('pnl-chart');
-  fireEvent.click(chart.querySelector(`[data-bucket="${key}"]`)!);
+  const tiles = await screen.findByTestId('pnl-buckets');
+  fireEvent.click(tiles.querySelector(`[data-bucket="${weekStartOf(key)}"]`)!);
+  const day = screen.getByTestId('pnl-week').querySelector(`li[data-day="${key}"]`)!;
+  dayNetShown[key] = day.querySelector('[data-testid="pnl-day-net"]')!.textContent!;
+  fireEvent.click(day.querySelector('button')!);
   return screen.getByTestId('pnl-breakdown');
 }
 
@@ -279,7 +290,7 @@ describe('clicking a bar opens what made it', () => {
     expect(line('net').textContent).toBe('-530.00 EGP');
     expect(line('net').className).toContain('text-destructive');
     // The popup's net is the bar's own (the API reads the same parts; here, its figure is shown as sent).
-    expect(screen.getByTestId('pnl-chart').querySelector('[data-bucket="2026-10-08"]')!.getAttribute('aria-label')).toContain('-530.00 EGP');
+    expect(dayNetShown['2026-10-08']).toBe('-530.00');
     // Zero lines that are not part of every bar stay out.
     expect(totals.querySelector('[data-line="recovered"]')).toBeNull();
   });
@@ -476,7 +487,7 @@ describe('an order’s figures fit a phone', () => {
   });
 });
 
-/** A phone: the days are folded into weeks; a week's day, or the whole week, opens its breakdown. */
+/** A phone (and since 2026-12-01 every width): the days are folded into weeks; a week's day, or the whole week, opens its breakdown. */
 describe('on a phone', () => {
   const realMatchMedia = window.matchMedia;
   beforeEach(() => {
@@ -497,7 +508,7 @@ describe('on a phone', () => {
 
   it('a day of an opened week opens that day; "What made this week" opens the week cut to the period', async () => {
     renderIn();
-    const chart = await screen.findByTestId('pnl-chart');
+    const chart = await screen.findByTestId('pnl-buckets');
     expect(chart.getAttribute('data-folded')).toBe('week');
     fireEvent.click(chart.querySelector('[data-bucket="2026-10-03"]')!);
     const week = screen.getByTestId('pnl-week');
