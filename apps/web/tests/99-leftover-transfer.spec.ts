@@ -77,6 +77,11 @@ async function fillMove(page: Page, targetCode: string, qty: string | null, reas
   await page.getByRole('option', { name: new RegExp(targetCode) }).click();
   await d.getByTestId('move-reason').fill(reason);
   if (qty !== null) await d.getByTestId('move-qty').first().fill(qty);
+  // These are the landed-cost-only move (§8, L5): the switch to carry the
+  // costs too (owner 2026-12-01) starts on, so it is turned off here — the
+  // suite proving that switched off is the 2026-10-11 move exactly.
+  const carry = d.getByTestId('move-carry');
+  if ((await carry.isEnabled()) && (await carry.isChecked())) await carry.uncheck();
   void locale;
 }
 

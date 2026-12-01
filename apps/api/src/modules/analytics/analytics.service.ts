@@ -1,3 +1,4 @@
+import { carriedCostRows, carriedNetEgp } from '../../common/carried-costs';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
 import { Injectable } from '@nestjs/common';
 import { sharedRunningCosts } from '../../common/running-cost-allocation';
@@ -19,6 +20,7 @@ import {
   otherIncomeEgp,
   recoveredEgp,
   TRANSFER_CATEGORY,
+  CARRIED_COST_CATEGORY,
   transferNetEgp,
 } from '../../common/ledger-categories';
 import { cashPosition } from '../../common/cash-position';
@@ -1783,7 +1785,15 @@ export class AnalyticsService {
     const exchangeByCycle = new Map<string, Prisma.Decimal>();
     // A leg's freight still an estimate (handovers open, §2 2026-11-20).
     const estimateByCycle = new Map<string, boolean>();
+    // Costs carried with leftovers, in less out (§8, 2026-12-01), as
+    // settlement reads them: the giving cycle's costs down, the taking
+    // cycle's up. Across cycles they cancel.
+    const carriedByCycle = new Map<string, Prisma.Decimal>();
     for (const c of withStock) {
+      carriedByCycle.set(
+        c.id,
+        carriedNetEgp(await carriedCostRows(this.prisma, c.id), c.id),
+      );
       if (c.shippingLegs?.some((l) => l.usesHandovers)) {
         estimateByCycle.set(
           c.id,
@@ -1858,8 +1868,11 @@ export class AnalyticsService {
             // in `purchase` already, and repaying him would count them twice.
             // What the loan really cost is the exchange difference (§18).
             !isLenderCategory(t.category) &&
-            // Leftovers moved between cycles (§8, L5): netted, signed, below.
+            // Leftovers moved between cycles (§8, L5): netted, signed, below
+            // — and the costs carried with them (§8, 2026-12-01), from the
+            // moves' own lines.
             t.category !== TRANSFER_CATEGORY &&
+            t.category !== CARRIED_COST_CATEGORY &&
             // Profit a partner took early (§8, 2026-11-08) is profit paid
             // out, not what the cycle cost; capital taken back early is his
             // own money handed back.
@@ -1870,6 +1883,7 @@ export class AnalyticsService {
         // Stock taken on from another cycle is part of what this cycle cost;
         // stock handed on is cost recovered. Signed, so both cycles agree.
         .add(transferNetEgp(cycle.financialTransactions))
+        .add(carriedByCycle.get(cycle.id) ?? D(0))
         .sub(supplierRefunds)
         .add(exchangeByCycle.get(cycle.id) ?? D(0));
 
@@ -1887,9 +1901,10 @@ export class AnalyticsService {
       // the cycle's expenses.
       // And its part of the running costs (§8, 2026-11-08), as settlement
       // reads it.
-      const expenses = netOperatingExpenseEgp(cycle.financialTransactions).add(
-        sharedByCycle.get(cycle.id)?.totalEgp ?? 0,
-      );
+      const expenses = netOperatingExpenseEgp(cycle.financialTransactions)
+        .add(sharedByCycle.get(cycle.id)?.totalEgp ?? 0)
+        // Costs carried with leftovers (§8, 2026-12-01), as settlement reads them.
+        .add(carriedByCycle.get(cycle.id) ?? D(0));
       const otherIncome = netOtherIncomeEgp(cycle.financialTransactions);
       const profit = revenue
         .sub(cogs)

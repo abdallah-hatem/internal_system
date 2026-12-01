@@ -133,6 +133,8 @@ function fakeDb(rows: Row[]) {
     },
     // No running cost shared to it (§8, 2026-11-08).
     runningCostAllocation: { findMany: () => Promise.resolve([]) },
+    // No costs carried with leftovers (§8, 2026-12-01).
+    stockTransferCarriedCost: { findMany: () => Promise.resolve([]) },
     importCycle: {
       findMany: () =>
         Promise.resolve([

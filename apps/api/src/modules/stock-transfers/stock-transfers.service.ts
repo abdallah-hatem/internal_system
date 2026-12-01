@@ -23,18 +23,35 @@ import {
   businessDay,
   businessToday,
 } from '../../common/dates';
-import { TRANSFER_CATEGORY } from '../../common/ledger-categories';
+import {
+  CARRIED_COST_CATEGORY,
+  TRANSFER_CATEGORY,
+} from '../../common/ledger-categories';
 import { formatMoney } from '../../common/money';
 import {
+  carryLockedRefusal,
   fifo,
   movableOn,
+  planSampleTransferLines,
   planTransferLines,
   sourceRefusal,
   targetRefusal,
   transferTotalEgp,
   undoRefusal,
+  type PlannedLine,
+  type PlannedSampleLine,
   type ShelfBatch,
 } from '../../common/stock-transfers';
+import { cycleSampleDraws } from '../../common/samples-out';
+import { SAMPLES_OPEN_STATUS } from '../../common/samples';
+import { cycleCosts } from '../../common/cycle-costs';
+import {
+  goodsCostEgp,
+  grossCostLines,
+  noGoodsCostRefusal,
+  planCarriedCosts,
+  type PlannedCarriedLine,
+} from '../../common/carried-costs';
 
 type Db = Prisma.TransactionClient;
 
@@ -44,6 +61,36 @@ export interface CreateTransferInput {
   movedOn?: string;
   reason: string;
   lines: { productId: string; qty: number | string }[];
+  /**
+   * Units out at shops moved too (§8, owner 2026-12-01), per samples order
+   * and product. None when not given.
+   */
+  samples?: { orderId: string; productId: string; qty: number | string }[];
+  /**
+   * Carry the leftovers' share of this cycle's costs with them (§8, owner
+   * 2026-12-01). The form's switch is on by default; a caller that says
+   * nothing moves them at landed cost only, as every move did before.
+   */
+  carryCosts?: boolean;
+}
+
+/** What `preview` reads: the move as it would be, nothing written. */
+export type PreviewTransferInput = Omit<
+  CreateTransferInput,
+  'reason' | 'movedOn' | 'toCycleId'
+> & { toCycleId?: string };
+
+/** A move worked out: its lines, what it costs, and what it carries. */
+interface TransferPlan {
+  lines: (PlannedLine & { arrivedOn: Date | null; createdAt: Date })[];
+  samples: (PlannedSampleLine & { arrivedOn: Date | null; createdAt: Date })[];
+  total: Prisma.Decimal;
+  carry: {
+    goodsCostEgp: Prisma.Decimal;
+    share: Prisma.Decimal;
+    lines: PlannedCarriedLine[];
+    totalEgp: Prisma.Decimal;
+  } | null;
 }
 
 const D = (v: Prisma.Decimal.Value | null | undefined) =>
@@ -101,9 +148,29 @@ export class StockTransfersService {
       rows.map((r) => r.fromCycleId),
       this.prisma,
     );
+    const settled = await this.settledCycles(
+      rows.filter((r) => r.carriesCosts).map((r) => r.fromCycleId),
+      this.prisma,
+    );
+    const draws = await this.movedDraws(
+      this.prisma,
+      rows.flatMap((r) => r.lines),
+    );
+    const shops = await this.shopsOf(
+      this.prisma,
+      rows.flatMap((r) => r.lines),
+    );
 
     const shape = (r: (typeof rows)[number]) => {
-      const refusal = undoRefusal(undoInput(r, paid.has(r.fromCycleId)));
+      const refusal = undoRefusal(
+        undoInput(
+          r,
+          paid.has(r.fromCycleId),
+          r.carriesCosts && settled.has(r.fromCycleId),
+          draws,
+          shops,
+        ),
+      );
       const body = refusal?.getResponse() as
         { code: string; params?: Record<string, string | number> } | undefined;
       return {
@@ -129,6 +196,24 @@ export class StockTransfersService {
           qty: D(l.qty).toFixed(3),
           unitCostEgp: D(l.unitCostEgp).toFixed(4),
           costEgp: D(l.costEgp).toFixed(2),
+          /** Units out at a shop moved with the leftovers (§8, 2026-12-01). */
+          samples: l.sampleOrderId
+            ? {
+                orderId: l.sampleOrderId,
+                shop: shops.get(l.sampleOrderId)?.shop ?? '—',
+                orderNo: shops.get(l.sampleOrderId)?.orderNo ?? '',
+              }
+            : null,
+        })),
+        /** The leftovers' share of the giving cycle's costs, carried (§8, 2026-12-01). */
+        carriesCosts: r.carriesCosts,
+        goodsCostEgp: r.goodsCostEgp ? D(r.goodsCostEgp).toFixed(2) : null,
+        carriedTotalEgp: D(r.carriedTotalEgp).toFixed(2),
+        carriedCosts: (r.carriedCosts ?? []).map((c) => ({
+          kind: c.kind,
+          category: c.category,
+          totalEgp: D(c.totalEgp).toFixed(2),
+          carriedEgp: D(c.carriedEgp).toFixed(2),
         })),
         undo: body
           ? { allowed: false, code: body.code, params: body.params ?? {} }
@@ -194,6 +279,43 @@ export class StockTransfersService {
       });
       products.set(b.productId, p);
     }
+    // Units out at shops (§8, owner 2026-12-01), per samples order and
+    // product — the same draws the settlement gate counts.
+    const atShops = new Map<
+      string,
+      {
+        orderId: string;
+        orderNo: string;
+        shop: string;
+        branch: string | null;
+        productId: string;
+        productName: string;
+        sku: string;
+        available: Prisma.Decimal;
+        batches: { id: string; available: string; unitCostEgp: string }[];
+      }
+    >();
+    for (const d of await cycleSampleDraws(this.prisma, cycleId)) {
+      const key = `${d.orderId}|${d.productId}`;
+      const s = atShops.get(key) ?? {
+        orderId: d.orderId,
+        orderNo: d.orderNo ?? '',
+        shop: d.shop,
+        branch: d.branch ?? null,
+        productId: d.productId,
+        productName: d.productName,
+        sku: d.sku ?? '',
+        available: D(0),
+        batches: [],
+      };
+      s.available = s.available.add(D(d.qty));
+      s.batches.push({
+        id: d.batchId,
+        available: D(d.qty).toFixed(3),
+        unitCostEgp: D(d.landedUnitCostEgp).toFixed(4),
+      });
+      atShops.set(key, s);
+    }
     const body = refusal?.getResponse() as
       | { code: string; message: string; params?: Record<string, unknown> }
       | undefined;
@@ -205,8 +327,49 @@ export class StockTransfersService {
           ...p,
           available: p.available.toFixed(3),
         })),
+        samples: [...atShops.values()].map((x) => ({
+          ...x,
+          available: x.available.toFixed(3),
+        })),
+        // Why its costs cannot be carried now, or null (§8, 2026-12-01): the
+        // form then offers the switch off, saying why, instead of a refusal
+        // at confirm.
+        carryRefusal: refusal ? null : await this.carryGate(cycle),
       },
     };
+  }
+
+  /** Why `cycle`'s costs cannot be carried with its leftovers now, or null. */
+  private async carryGate(cycle: { id: string; code: string }) {
+    const no = (await this.settledCycles([cycle.id], this.prisma)).has(cycle.id)
+      ? carryLockedRefusal(cycle.code)
+      : (await goodsCostEgp(this.prisma, cycle.id)).gt(0)
+        ? null
+        : noGoodsCostRefusal(cycle.code);
+    return (
+      (no?.getResponse() as
+        | { code: string; message: string; params?: Record<string, unknown> }
+        | undefined) ?? null
+    );
+  }
+
+  /**
+   * What a move would be, worked out exactly as `create` works it out and
+   * written nowhere (§8, 2026-12-01): its lines, what they cost, and — with
+   * the switch on — the table of costs it would carry. The form shows it
+   * before confirming; `create` works it out again under its locks and
+   * stores what it found then (decision 2026-12-01: the preview is a
+   * preview).
+   */
+  async preview(fromCycleId: string, dto: PreviewTransferInput) {
+    assertUuid(fromCycleId, 'cycleId');
+    const from = await this.prisma.importCycle.findUnique({
+      where: { id: fromCycleId },
+      select: { id: true, code: true, status: true },
+    });
+    if (!from) throw notFound('cycle');
+    const plan = await this.plan(this.prisma, from, dto);
+    return { data: planShape(plan) };
   }
 
   // ─── Writes ───────────────────────────────────────────────────────────
@@ -222,10 +385,7 @@ export class StockTransfersService {
       );
     }
     assertNotFuture(dto.movedOn, 'STOCK_MOVED');
-    const wanted = Array.isArray(dto.lines) ? dto.lines : [];
-    for (const w of wanted) {
-      if (!isUuid(w?.productId)) throw notFound('product');
-    }
+    checkIds(dto);
 
     const result = await this.prisma.$transaction(async (tx) => {
       for (const id of [...new Set([fromCycleId, dto.toCycleId])].sort()) {
@@ -247,20 +407,27 @@ export class StockTransfersService {
       const targetNo = targetRefusal(from, to);
       if (targetNo) throw targetNo;
 
+      // Each samples order whose units move is claimed first, as the shop's
+      // own decisions claim it (sales.service `claimOpenSamples`): a "They're
+      // buying" or a return on it now waits for this move, and reads what
+      // it left.
+      for (const orderId of [
+        ...new Set((dto.samples ?? []).map((w) => w.orderId)),
+      ].sort()) {
+        await tx.saleOrder.updateMany({
+          where: { id: orderId, status: SAMPLES_OPEN_STATUS },
+          data: { version: { increment: 1 } },
+        });
+      }
       // The batches of what is moving, after the cycles (the one order every
       // writer takes, common/batch-stock.ts): a sale or a shop's hold on them
       // now waits, so the shelf and holds read next stay true.
-      await lockBatchesOf(
-        tx,
-        wanted.map((w) => w.productId),
-      );
-      const shelf = await this.shelf(tx, from.id);
-      const names = await this.productNames(
-        tx,
-        wanted.map((w) => w.productId),
-      );
-      const lines = planTransferLines(shelf, wanted, names);
-      const total = transferTotalEgp(lines);
+      await lockBatchesOf(tx, [
+        ...dto.lines.map((w) => w.productId),
+        ...(dto.samples ?? []).map((w) => w.productId),
+      ]);
+      const plan = await this.plan(tx, from, dto);
+      const { lines, samples, total, carry } = plan;
 
       const transfer = await tx.stockTransfer.create({
         data: {
@@ -269,14 +436,16 @@ export class StockTransfersService {
           movedOn: dayOf(dto.movedOn),
           reason,
           createdBy: actorId,
+          carriesCosts: !!carry,
+          goodsCostEgp: carry ? carry.goodsCostEgp : null,
+          carriedTotalEgp: carry ? carry.totalEgp : 0,
         },
       });
 
-      const byId = new Map(shelf.map((b) => [b.id, b]));
       for (const line of lines) {
-        const source = byId.get(line.sourceBatchId)!;
+        const source = line;
         // Guarded as well as locked: `takeFromBatch`, the one decrement.
-        await takeFromBatch(tx, source.id, line.qty, () =>
+        await takeFromBatch(tx, line.sourceBatchId, line.qty, () =>
           badRequest(
             'TRANSFER_MORE_THAN_ON_SHELF',
             `${line.productName} changed on the shelf while it was being moved; try again.`,
@@ -289,7 +458,7 @@ export class StockTransfersService {
         );
         await tx.inventoryMovement.create({
           data: {
-            batchId: source.id,
+            batchId: line.sourceBatchId,
             movementType: 'TRANSFER_OUT',
             qtyDelta: line.qty.neg(),
             referenceType: REFERENCE,
@@ -304,7 +473,7 @@ export class StockTransfersService {
           data: {
             cycleId: to.id,
             productId: line.productId,
-            transferredFromBatchId: source.id,
+            transferredFromBatchId: line.sourceBatchId,
             arrivedOn: source.arrivedOn,
             createdAt: source.createdAt,
             receivedQty: line.qty,
@@ -328,13 +497,118 @@ export class StockTransfersService {
           data: {
             transferId: transfer.id,
             productId: line.productId,
-            sourceBatchId: source.id,
+            sourceBatchId: line.sourceBatchId,
             destBatchId: dest.id,
             qty: line.qty,
             unitCostEgp: line.unitCostEgp,
             costEgp: line.costEgp,
           },
         });
+      }
+
+      // Units out at a shop (§8, owner 2026-12-01): they stay at the shop.
+      // The moved batch on the taking cycle receives them with nothing on its
+      // shelf, and the shop's draw is pointed at it — so a later "They're
+      // buying", return or write-off lands on the taking cycle. The giving
+      // batch gives up nothing on its shelf: those units left it when they
+      // went to the shop.
+      for (const line of samples) {
+        let allocationId = line.allocationId;
+        if (line.qty.lt(line.drawQty)) {
+          // Part of a draw: cut it, as the shop's decisions cut one, and give
+          // the part that moves a draw of its own.
+          const draw = await tx.saleItemAllocation.findUniqueOrThrow({
+            where: { id: line.allocationId },
+            select: { saleItemId: true, unitCostEgp: true },
+          });
+          const rest = line.drawQty.sub(line.qty);
+          await tx.saleItemAllocation.update({
+            where: { id: line.allocationId },
+            data: {
+              qty: rest,
+              cogsEgp: rest.mul(draw.unitCostEgp).toDecimalPlaces(2),
+            },
+          });
+          const part = await tx.saleItemAllocation.create({
+            data: {
+              saleItemId: draw.saleItemId,
+              inventoryBatchId: line.sourceBatchId,
+              qty: line.qty,
+              unitCostEgp: draw.unitCostEgp,
+              cogsEgp: line.qty.mul(draw.unitCostEgp).toDecimalPlaces(2),
+            },
+          });
+          allocationId = part.id;
+        }
+        const dest = await tx.inventoryBatch.create({
+          data: {
+            cycleId: to.id,
+            productId: line.productId,
+            transferredFromBatchId: line.sourceBatchId,
+            arrivedOn: line.arrivedOn,
+            createdAt: line.createdAt,
+            receivedQty: line.qty,
+            remainingQty: 0,
+            saleableQty: 0,
+            landedUnitCostEgp: line.unitCostEgp,
+            verificationStatus: 'VERIFIED',
+          },
+        });
+        // Its history adds up: in with the move, out at the shop.
+        await tx.inventoryMovement.create({
+          data: {
+            batchId: dest.id,
+            movementType: 'TRANSFER_IN',
+            qtyDelta: line.qty,
+            referenceType: REFERENCE,
+            referenceId: transfer.id,
+            createdBy: actorId,
+          },
+        });
+        await tx.inventoryMovement.create({
+          data: {
+            batchId: dest.id,
+            movementType: 'SAMPLE_OUT',
+            qtyDelta: line.qty.neg(),
+            referenceType: 'SAMPLES_ORDER',
+            referenceId: line.orderId,
+            createdBy: actorId,
+          },
+        });
+        await tx.saleItemAllocation.update({
+          where: { id: allocationId },
+          data: { inventoryBatchId: dest.id },
+        });
+        await tx.stockTransferLine.create({
+          data: {
+            transferId: transfer.id,
+            productId: line.productId,
+            sourceBatchId: line.sourceBatchId,
+            destBatchId: dest.id,
+            qty: line.qty,
+            unitCostEgp: line.unitCostEgp,
+            costEgp: line.costEgp,
+            sampleOrderId: line.orderId,
+            sampleAllocationId: allocationId,
+          },
+        });
+      }
+
+      // The costs carried, line by line, frozen (§8, 2026-12-01).
+      if (carry) {
+        let position = 0;
+        for (const c of carry.lines) {
+          await tx.stockTransferCarriedCost.create({
+            data: {
+              transferId: transfer.id,
+              position: position++,
+              kind: c.kind,
+              category: c.category,
+              totalEgp: c.totalEgp,
+              carriedEgp: c.carriedEgp,
+            },
+          });
+        }
       }
 
       // The cost moves with the goods: A recovers it, B takes it on. Not
@@ -346,13 +620,30 @@ export class StockTransfersService {
         total,
         actorId,
         type: 'STOCK_TRANSFER',
+        category: TRANSFER_CATEGORY,
         reason: `Leftover stock moved from ${from.code} to ${to.code} at landed cost (${formatMoney(total)} EGP)`,
       });
+      // And their share of A's costs (§8, 2026-12-01), the same way: A's
+      // costs down, B's up. Not cash, not income, not an expense business-
+      // wide (ledger-categories.ts) — each cycle's profit reads the carry from
+      // the lines above, never from these rows.
+      if (carry && !carry.totalEgp.isZero()) {
+        await this.ledgerPair(tx, {
+          transferId: transfer.id,
+          from,
+          to,
+          total: carry.totalEgp,
+          actorId,
+          type: 'STOCK_TRANSFER',
+          category: CARRIED_COST_CATEGORY,
+          reason: `${from.code}'s costs carried to ${to.code} with its leftovers (${formatMoney(carry.totalEgp)} EGP)`,
+        });
+      }
 
       await refreshOpenSettlementStock(tx, from.id);
       await refreshOpenSettlementStock(tx, to.id);
 
-      return { transfer, from, to, lines, total };
+      return { transfer, from, to, plan, total };
     });
 
     await this.audit.log({
@@ -366,12 +657,20 @@ export class StockTransfersService {
         movedOn: result.transfer.movedOn,
         reason,
         totalCostEgp: result.total.toFixed(2),
-        lines: result.lines.map((l) => ({
+        lines: [...result.plan.lines, ...result.plan.samples].map((l) => ({
           productId: l.productId,
           sourceBatchId: l.sourceBatchId,
           qty: l.qty.toFixed(3),
           unitCostEgp: l.unitCostEgp.toFixed(4),
+          ...('orderId' in l ? { samplesOrderId: l.orderId } : {}),
         })),
+        carriedTotalEgp: result.plan.carry?.totalEgp.toFixed(2) ?? null,
+        carriedCosts:
+          result.plan.carry?.lines.map((c) => ({
+            kind: c.kind,
+            category: c.category,
+            carriedEgp: c.carriedEgp.toFixed(2),
+          })) ?? null,
       },
     });
 
@@ -380,15 +679,7 @@ export class StockTransfersService {
         id: result.transfer.id,
         fromCycle: { id: result.from.id, code: result.from.code },
         toCycle: { id: result.to.id, code: result.to.code },
-        totalCostEgp: result.total.toFixed(2),
-        lines: result.lines.map((l) => ({
-          productId: l.productId,
-          productName: l.productName,
-          sourceBatchId: l.sourceBatchId,
-          qty: l.qty.toFixed(3),
-          unitCostEgp: l.unitCostEgp.toFixed(4),
-          costEgp: l.costEgp.toFixed(2),
-        })),
+        ...planShape(result.plan),
       },
     };
   }
@@ -425,8 +716,35 @@ export class StockTransfersService {
         include: TRANSFER_INCLUDE,
       });
       if (!t) throw notFound('stockTransfer');
+      // Samples orders whose units moved are claimed first, as the shop's
+      // decisions claim them (see `create`), so none is decided underneath.
+      for (const orderId of [
+        ...new Set(
+          t.lines
+            .map((l) => l.sampleOrderId)
+            .filter((id): id is string => !!id),
+        ),
+      ].sort()) {
+        await tx.saleOrder.updateMany({
+          where: { id: orderId, status: SAMPLES_OPEN_STATUS },
+          data: { version: { increment: 1 } },
+        });
+      }
       const paid = await this.paidCycles([t.fromCycleId], tx);
-      const refusal = undoRefusal(undoInput(t, paid.has(t.fromCycleId)));
+      const settled = t.carriesCosts
+        ? await this.settledCycles([t.fromCycleId], tx)
+        : new Set<string>();
+      const draws = await this.movedDraws(tx, t.lines);
+      const shops = await this.shopsOf(tx, t.lines);
+      const refusal = undoRefusal(
+        undoInput(
+          t,
+          paid.has(t.fromCycleId),
+          settled.has(t.fromCycleId),
+          draws,
+          shops,
+        ),
+      );
       if (refusal) throw refusal;
 
       // Both sides of every line, locked once in id order before any is
@@ -441,6 +759,43 @@ export class StockTransfersService {
 
       for (const line of t.lines) {
         const qty = D(line.qty);
+        if (line.sampleAllocationId) {
+          // Units out at a shop: the draw goes back to the batch it left, the
+          // moved batch — holding nothing else, the gate saw — goes.
+          await tx.saleItemAllocation.update({
+            where: { id: line.sampleAllocationId },
+            data: { inventoryBatchId: line.sourceBatchId },
+          });
+          await tx.inventoryMovement.deleteMany({
+            where: { batchId: line.destBatchId! },
+          });
+          await tx.stockTransferLine.update({
+            where: { id: line.id },
+            data: { destBatchId: null },
+          });
+          const goneSample = await tx.inventoryBatch.deleteMany({
+            where: {
+              id: line.destBatchId!,
+              remainingQty: 0,
+              saleableQty: 0,
+              saleItemAllocations: { none: {} },
+              reservations: { none: {} },
+              damages: { none: {} },
+            },
+          });
+          if (goneSample.count !== 1) {
+            throw badRequest(
+              'TRANSFER_UNDO_SAMPLES_CHANGED',
+              `The ${line.product.name} moved to ${t.toCycle.code} while at a shop has been bought, returned or written off since; the move is permanent now.`,
+              {
+                product: line.product.name,
+                shop: shops.get(line.sampleOrderId!)?.shop ?? '—',
+                cycle: t.toCycle.code,
+              },
+            );
+          }
+          continue;
+        }
         // Remove the moved batch only as it was made: untouched since.
         await tx.inventoryMovement.deleteMany({
           where: { batchId: line.destBatchId! },
@@ -485,6 +840,8 @@ export class StockTransfersService {
         });
       }
 
+      // Every pair the move wrote — its cost, and the costs it carried —
+      // balanced by its mirror, in its own category.
       const originals = await tx.financialTransaction.findMany({
         where: {
           relatedType: REFERENCE,
@@ -497,7 +854,7 @@ export class StockTransfersService {
         await tx.financialTransaction.create({
           data: {
             type: 'STOCK_TRANSFER_REVERSAL',
-            category: TRANSFER_CATEGORY,
+            category: o.category,
             direction: o.direction === 'INFLOW' ? 'OUTFLOW' : 'INFLOW',
             amount: o.amount,
             currency: o.currency,
@@ -559,6 +916,150 @@ export class StockTransfersService {
     return null;
   }
 
+  /**
+   * Work a move out — shelf lines, units at shops, and what it carries —
+   * reading through `db` and writing nothing. `create` runs it under its
+   * locks, `preview` without; the same arithmetic either way.
+   */
+  private async plan(
+    db: Db | PrismaService,
+    from: { id: string; code: string },
+    dto: PreviewTransferInput,
+  ): Promise<TransferPlan> {
+    checkIds(dto);
+    const wanted = dto.lines;
+    const wantedSamples = dto.samples ?? [];
+    if (wanted.length === 0 && wantedSamples.length === 0) {
+      throw badRequest(
+        'TRANSFER_NO_LINES',
+        'Say how many of which product to move.',
+      );
+    }
+    const shelf = await this.shelf(db, from.id);
+    const byId = new Map(shelf.map((b) => [b.id, b]));
+    const lines =
+      wanted.length === 0
+        ? []
+        : planTransferLines(
+            shelf,
+            wanted,
+            await this.productNames(
+              db,
+              wanted.map((w) => w.productId),
+            ),
+          ).map((l) => ({
+            ...l,
+            arrivedOn: byId.get(l.sourceBatchId)!.arrivedOn,
+            createdAt: byId.get(l.sourceBatchId)!.createdAt,
+          }));
+
+    let samples: TransferPlan['samples'] = [];
+    if (wantedSamples.length > 0) {
+      const draws = await cycleSampleDraws(db, from.id);
+      const planned = planSampleTransferLines(draws, wantedSamples);
+      const batches = await db.inventoryBatch.findMany({
+        where: {
+          id: { in: [...new Set(planned.map((l) => l.sourceBatchId))] },
+        },
+        select: { id: true, arrivedOn: true, createdAt: true },
+      });
+      const batchOf = new Map(batches.map((b) => [b.id, b]));
+      samples = planned.map((l) => ({
+        ...l,
+        arrivedOn: batchOf.get(l.sourceBatchId)?.arrivedOn ?? null,
+        createdAt: batchOf.get(l.sourceBatchId)?.createdAt ?? new Date(),
+      }));
+    }
+    const total = transferTotalEgp([...lines, ...samples]);
+
+    let carry: TransferPlan['carry'] = null;
+    if (dto.carryCosts) {
+      // An agreed split is not reopened by a carry (decision 2026-12-01).
+      const settled = await this.settledCycles([from.id], db);
+      if (settled.has(from.id)) throw carryLockedRefusal(from.code);
+      const goods = await goodsCostEgp(db, from.id);
+      const costs = await cycleCosts(db, from.id);
+      const planned = planCarriedCosts({
+        lines: grossCostLines(costs.costLines),
+        movedEgp: total,
+        goodsCostEgp: goods,
+        cycleCode: from.code,
+      });
+      carry = { goodsCostEgp: goods, ...planned };
+    }
+    return { lines, samples, total, carry };
+  }
+
+  /** Cycles among `ids` with an APPROVED or PAID settlement — split agreed (§8). */
+  private async settledCycles(ids: string[], db: Db | PrismaService) {
+    const out = new Set<string>();
+    for (const id of new Set(ids)) {
+      const agreed = await db.settlement.findFirst({
+        where: { cycleId: id, status: { in: ['APPROVED', 'PAID'] } },
+        select: { id: true },
+      });
+      if (agreed) out.add(id);
+    }
+    return out;
+  }
+
+  /** The draws moved samples lines pointed at, as they are now (§8, 2026-12-01). */
+  private async movedDraws(
+    db: Db | PrismaService,
+    lines: { sampleAllocationId: string | null }[],
+  ) {
+    const ids = lines
+      .map((l) => l.sampleAllocationId)
+      .filter((id): id is string => !!id);
+    if (ids.length === 0) return new Map<string, MovedDraw>();
+    const rows = await db.saleItemAllocation.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        qty: true,
+        inventoryBatchId: true,
+        saleItem: { select: { saleOrder: { select: { status: true } } } },
+      },
+    });
+    return new Map<string, MovedDraw>(
+      rows.map((r) => [
+        r.id,
+        {
+          batchId: r.inventoryBatchId,
+          qty: r.qty,
+          orderStatus: r.saleItem.saleOrder.status,
+        },
+      ]),
+    );
+  }
+
+  /** The shop each moved samples order is at, by order id. */
+  private async shopsOf(
+    db: Db | PrismaService,
+    lines: { sampleOrderId: string | null }[],
+  ) {
+    const ids = [
+      ...new Set(
+        lines.map((l) => l.sampleOrderId).filter((id): id is string => !!id),
+      ),
+    ];
+    if (ids.length === 0) return new Map<string, Shop>();
+    const orders = await db.saleOrder.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        orderNo: true,
+        customer: { select: { displayName: true } },
+      },
+    });
+    return new Map<string, Shop>(
+      orders.map((o) => [
+        o.id,
+        { shop: o.customer.displayName, orderNo: o.orderNo },
+      ]),
+    );
+  }
+
   /** Cycles among `ids` with a PAID settlement — paid out (§8). */
   private async paidCycles(ids: string[], db: Db | PrismaService) {
     const out = new Set<string>();
@@ -617,7 +1118,7 @@ export class StockTransfersService {
   }
 
   /** Names for products the cycle has none of, so the refusal names them. */
-  private async productNames(db: Db, ids: string[]) {
+  private async productNames(db: Db | PrismaService, ids: string[]) {
     const names = new Map<string, string>();
     for (const id of new Set(ids)) {
       const p = await db.product.findUnique({
@@ -639,18 +1140,24 @@ export class StockTransfersService {
       total: Prisma.Decimal;
       actorId: string;
       type: string;
+      category: string;
       reason: string;
     },
   ) {
-    const amount = p.total.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    // A gain carried (a negative total) runs the other way round.
+    const amount = p.total
+      .abs()
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    const giving = p.total.isNegative() ? 'OUTFLOW' : 'INFLOW';
+    const taking = p.total.isNegative() ? 'INFLOW' : 'OUTFLOW';
     for (const [cycleId, direction] of [
-      [p.from.id, 'INFLOW'],
-      [p.to.id, 'OUTFLOW'],
+      [p.from.id, giving],
+      [p.to.id, taking],
     ] as const) {
       await tx.financialTransaction.create({
         data: {
           type: p.type,
-          category: TRANSFER_CATEGORY,
+          category: p.category,
           direction,
           amount,
           currency: 'EGP',
@@ -675,6 +1182,7 @@ const PERSON = {
 
 const TRANSFER_INCLUDE = {
   fromCycle: { select: { id: true, code: true, status: true } },
+  carriedCosts: { orderBy: { position: 'asc' } },
   toCycle: { select: { id: true, code: true, status: true } },
   actor: PERSON,
   reverser: PERSON,
@@ -718,16 +1226,97 @@ function personOf(u: {
   return { id: u.id, name: u.partner?.displayName ?? u.email };
 }
 
+interface MovedDraw {
+  batchId: string;
+  qty: Prisma.Decimal.Value;
+  orderStatus: string;
+}
+
+interface Shop {
+  shop: string;
+  orderNo: string;
+}
+
+/** Ids the caller named are ids, before anything is read (rule: 404, never 500). */
+function checkIds(dto: PreviewTransferInput) {
+  if (!Array.isArray(dto?.lines)) dto.lines = [];
+  for (const w of dto.lines) {
+    if (!isUuid(w?.productId)) throw notFound('product');
+  }
+  if (dto.samples !== undefined && !Array.isArray(dto.samples)) {
+    dto.samples = [];
+  }
+  for (const w of dto.samples ?? []) {
+    if (!isUuid(w?.productId)) throw notFound('product');
+    if (!isUuid(w?.orderId)) throw notFound('saleOrder');
+  }
+}
+
+/** A plan as the form and the create answer show it. */
+function planShape(plan: TransferPlan) {
+  const line = (l: PlannedLine) => ({
+    productId: l.productId,
+    productName: l.productName,
+    sourceBatchId: l.sourceBatchId,
+    qty: l.qty.toFixed(3),
+    unitCostEgp: l.unitCostEgp.toFixed(4),
+    costEgp: l.costEgp.toFixed(2),
+  });
+  return {
+    totalCostEgp: plan.total.toFixed(2),
+    lines: plan.lines.map(line),
+    samples: plan.samples.map((l) => ({
+      ...line(l),
+      orderId: l.orderId,
+      shop: l.shop,
+    })),
+    carry: plan.carry
+      ? {
+          goodsCostEgp: plan.carry.goodsCostEgp.toFixed(2),
+          /** moved ÷ goods, exact to 6 places — for display; every line uses the exact ratio. */
+          share: plan.carry.share.toDecimalPlaces(6).toFixed(6),
+          totalEgp: plan.carry.totalEgp.toFixed(2),
+          lines: plan.carry.lines.map((c) => ({
+            kind: c.kind,
+            category: c.category,
+            totalEgp: c.totalEgp.toFixed(2),
+            carriedEgp: c.carriedEgp.toFixed(2),
+          })),
+        }
+      : null,
+  };
+}
+
 /** A loaded transfer as `undoRefusal` reads it. */
-function undoInput(t: LoadedTransfer, fromPaid: boolean) {
+function undoInput(
+  t: LoadedTransfer,
+  fromPaid: boolean,
+  carryLocked: boolean,
+  draws: Map<string, MovedDraw>,
+  shops: Map<string, Shop>,
+) {
   return {
     status: t.status,
     from: t.fromCycle,
     fromPaid,
     to: t.toCycle,
+    carryLocked,
     lines: t.lines.map((l) => ({
       productName: l.product.name,
       qty: l.qty,
+      sample: l.sampleAllocationId
+        ? {
+            shop: shops.get(l.sampleOrderId ?? '')?.shop ?? '—',
+            draw: ((d: MovedDraw | undefined) =>
+              d
+                ? {
+                    onMovedBatch: d.batchId === l.destBatchId,
+                    qty: d.qty,
+                    orderStatus: d.orderStatus,
+                  }
+                : null)(draws.get(l.sampleAllocationId)),
+          }
+        : null,
       dest: l.destBatch
         ? {
             remainingQty: l.destBatch.remainingQty,

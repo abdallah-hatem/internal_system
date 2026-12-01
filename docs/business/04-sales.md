@@ -434,6 +434,13 @@ status `SAMPLES_BOUGHT`; nullable `sale_items.from_samples_order_id`, indexed, a
 - GUESS: no below-cost warning on a sample line — its units cost what they left at, not the shelf's FIFO cost the check
   reads (as in "They're buying").
 
+**Samples moved to another cycle** (owner 2026-12-01: "i want to move the samples as well to cycle 3"). Units out at
+a shop can move with a cycle's leftovers (§8, "moving leftovers can carry their share …"): they stay at the shop on the
+same samples order, and its draw is pointed at a new batch on the taking cycle, so whatever the shop then does — buys,
+returns, keeps them (written off) — lands on that cycle. The giving cycle no longer has them out, so they no longer stop
+it being settled. Undo puts the draw back only while the order is still open and that draw unchanged
+(`TRANSFER_UNDO_SAMPLES_CHANGED`).
+
 **Samples by branch** (owner 2026-10-27: "what happens when having samples for 2 branches, then we start an order on
 the third branch, or even one of the 2?" — the proposal below, then "build it"). Built 2026-10-27 on
 `feature/samples-by-branch`, no migration; live 2026-10-27 (a short heading per samples order replaced the sentence that repeated its rows).

@@ -28,7 +28,8 @@ export class CostingController {
     // payment is a loan the partners repay, so since 2026-10-19 it is not
     // taken off; it is reported beside it, for the cycle page to say so.
     const funding = await this.costing.fundingFor(cycleId);
-    const { financed, toFund, transferredIn, expenses, cycleCost } = funding;
+    const { financed, toFund, transferredIn, carriedIn, expenses, cycleCost } =
+      funding;
     // What settling would split the profit on; NONE is the cycle page's
     // "Funding not entered yet" note (owner 2026-10-18).
     const profitBasis = await this.costing.profitBasis(cycleId);
@@ -45,7 +46,9 @@ export class CostingController {
         /** What friends paid of it: a loan the partners repay (§18). */
         lenderFinancedEgp: financed.toFixed(2),
         transferredInEgp: transferredIn.toFixed(2),
-        /** What the partners fund, directly or by repaying friends: cost + moved in. */
+        /** Costs carried in with those leftovers (§8, 2026-12-01), signed. */
+        carriedInEgp: carriedIn.toFixed(2),
+        /** What the partners fund, directly or by repaying friends: cost + moved in + carried in. */
         toFundEgp: toFund.toFixed(2),
         /** CUSTOM_SPLIT or CONTRIBUTIONS — or NONE: settling would be refused. */
         profitBasis,

@@ -33,6 +33,13 @@ business and are left out of cash in, cash out and cash on hand
 (`NOT_CASH_CATEGORIES`, `common/cash-position.ts`), and out of every expense and
 profit figure (`CAPITALISED_CATEGORIES`). Undoing the move writes the mirror pair.
 
+**DECIDED 2026-12-01 (owner, §8) — the costs a move carries are a second pair,
+`cycle_carried_cost`.** The giving cycle INFLOW, the taking cycle OUTFLOW, for the
+carried total (the other way round when it is a gain); in `CAPITALISED_CATEGORIES`
+and `NOT_CASH_CATEGORIES` like `cycle_transfer`, never typed by hand, mirrored on
+undo. Each cycle's profit reads the carry from the move's own stored lines; the
+pair only records it (`check-data` 20.7 checks they agree).
+
 **DECIDED 2026-08-22 — the ledger records money as it is received, not as it
 is earned.** Confirming a sale raises no ledger entry; a payment does. Revenue
 was previously booked at both points, so 31,200 of orders produced 72,710 of

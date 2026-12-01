@@ -73,6 +73,8 @@ function world() {
     settlementLine: [],
     profitDraw: [],
     runningCostAllocation: [],
+    // No leftovers moved with their costs in these worlds (§8, 2026-12-01).
+    stockTransferCarriedCost: [],
   };
   const withRelations = (table: string, row: Row) => {
     if (table === 'cycleParticipant') {

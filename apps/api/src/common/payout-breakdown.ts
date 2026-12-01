@@ -38,11 +38,22 @@ const fixed = (v: Prisma.Decimal) => v.toFixed(2);
  * - `otherIncome`: other income credited to the cycle (§9).
  * - `shared`: its part of the running costs recorded with no cycle while it
  *   was selling — rent, fuel, packaging (§8, 2026-11-08), by category.
+ * - `carriedOut` / `carriedIn`: part of one of the lines above that leftovers
+ *   moved to another cycle took with them (§8, owner 2026-12-01) — negative
+ *   on the giving cycle ("carried to B"), positive on the taking one
+ *   ("carried from A"). `of` is the line's own kind, `cycle` the other cycle.
  */
+export type OwnCostKind =
+  'charge' | 'loss' | 'exchange' | 'recovery' | 'otherIncome' | 'shared';
+
 export interface CycleCostLine {
-  kind: 'charge' | 'loss' | 'exchange' | 'recovery' | 'otherIncome' | 'shared';
+  kind: OwnCostKind | 'carriedOut' | 'carriedIn';
   category: string | null;
   amountEgp: string;
+  /** For a carried line: the kind of the line it is part of. */
+  of?: OwnCostKind;
+  /** For a carried line: the cycle it went to or came from. */
+  cycle?: { id: string; code: string };
 }
 
 type Row = {
@@ -83,6 +94,8 @@ export function cycleCostLines(input: {
   exchangeDifferenceEgp: Prisma.Decimal;
   /** Its part of the running costs, by category (§8, 2026-11-08). */
   sharedByCategory?: Map<string, Prisma.Decimal>;
+  /** Costs carried out with leftovers, or in with them (§8, 2026-12-01). */
+  carried?: CycleCostLine[];
 }): CycleCostLine[] {
   const lines: CycleCostLine[] = [
     ...byCategory(input.expenseRows, 'charge', operatingExpenseEgp),
@@ -124,6 +137,7 @@ export function cycleCostLines(input: {
     ...byCategory(input.otherIncomeRows, 'otherIncome', (r) =>
       otherIncomeEgp(r).neg(),
     ),
+    ...(input.carried ?? []),
   );
   return lines;
 }

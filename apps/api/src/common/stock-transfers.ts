@@ -198,6 +198,121 @@ export function planTransferLines(
   return lines;
 }
 
+/**
+ * One draw of an open samples order on the giving cycle's batches — units
+ * out at a shop (§4, samples at shops), as `planSampleTransferLines` reads it.
+ */
+export interface SampleDrawForMove {
+  allocationId: string;
+  orderId: string;
+  shop: string;
+  orderNo?: string;
+  branch?: string | null;
+  sku?: string;
+  productId: string;
+  productName: string;
+  batchId: string;
+  qty: Prisma.Decimal.Value;
+  /** The batch's landed unit cost — what the moved units carry, never re-priced. */
+  landedUnitCostEgp: Prisma.Decimal.Value;
+  batchCreatedAt: Date;
+}
+
+/** What one draw gives: the line written, and how much of the draw moves. */
+export interface PlannedSampleLine extends PlannedLine {
+  allocationId: string;
+  orderId: string;
+  shop: string;
+  /** The draw's units before the move: less than it, the draw is split. */
+  drawQty: Prisma.Decimal;
+}
+
+/**
+ * Units out at shops moved with the leftovers (§8, owner 2026-12-01: "i want
+ * to move the samples as well"): per samples order and product, how many —
+ * taken from that order's draws of the product, oldest batch first, as the
+ * shop's own decisions take them. Each line is costed at its batch's landed
+ * unit cost, to the piastre, as a shelf line is.
+ *
+ * Refuses: a zero, negative or unreadable quantity; the same order and
+ * product twice; more than the order holds of it on this cycle
+ * (`TRANSFER_MORE_THAN_AT_SHOP`).
+ */
+export function planSampleTransferLines(
+  draws: SampleDrawForMove[],
+  wanted: { orderId: string; productId: string; qty: Prisma.Decimal.Value }[],
+): PlannedSampleLine[] {
+  const seen = new Set<string>();
+  const lines: PlannedSampleLine[] = [];
+  for (const w of wanted) {
+    const own = draws
+      .filter((d) => d.orderId === w.orderId && d.productId === w.productId)
+      .sort(
+        (a, b) =>
+          a.batchCreatedAt.getTime() - b.batchCreatedAt.getTime() ||
+          (a.batchId < b.batchId ? -1 : a.batchId > b.batchId ? 1 : 0),
+      );
+    const name = own[0]?.productName ?? w.productId;
+    const shop = own[0]?.shop ?? '—';
+    const key = `${w.orderId}|${w.productId}`;
+    if (seen.has(key)) {
+      throw badRequest(
+        'TRANSFER_DUPLICATE_PRODUCT',
+        `${name} is listed twice; give one quantity per product.`,
+        { product: name },
+      );
+    }
+    seen.add(key);
+    let qty: Prisma.Decimal;
+    try {
+      qty = D(w.qty);
+    } catch {
+      qty = ZERO;
+    }
+    if (!qty.isFinite() || qty.lte(0)) {
+      throw badRequest(
+        'TRANSFER_QTY_NOT_POSITIVE',
+        `The quantity of ${name} to move must be more than zero.`,
+        { product: name },
+      );
+    }
+    const available = own.reduce((s, d) => s.add(D(d.qty)), ZERO);
+    if (qty.gt(available)) {
+      throw badRequest(
+        'TRANSFER_MORE_THAN_AT_SHOP',
+        `Only ${formatQty(available)} of ${name} is at ${shop} as samples of this cycle; ${formatQty(qty)} was asked for.`,
+        {
+          product: name,
+          shop,
+          available: formatQty(available),
+          requested: formatQty(qty),
+        },
+      );
+    }
+    let left = qty;
+    for (const d of own) {
+      if (left.lte(0)) break;
+      const take = Prisma.Decimal.min(left, D(d.qty));
+      if (take.lte(0)) continue;
+      const unit = D(d.landedUnitCostEgp);
+      lines.push({
+        allocationId: d.allocationId,
+        orderId: d.orderId,
+        shop: d.shop,
+        drawQty: D(d.qty),
+        productId: d.productId,
+        productName: d.productName,
+        sourceBatchId: d.batchId,
+        qty: take,
+        unitCostEgp: unit,
+        costEgp: money(take.mul(unit)),
+      });
+      left = left.sub(take);
+    }
+  }
+  return lines;
+}
+
 /** Sum of the lines' costs — the amount each side of the ledger pair carries. */
 export function transferTotalEgp(lines: { costEgp: Prisma.Decimal.Value }[]) {
   return lines.reduce<Prisma.Decimal>((s, l) => s.add(D(l.costEgp)), ZERO);
@@ -220,6 +335,19 @@ export interface DestBatchState {
 }
 
 /**
+ * For a line of units out at a shop (§8, 2026-12-01): the draw the move
+ * pointed at the moved batch, as it is now. Null: the draw is gone — bought,
+ * returned or written off since.
+ */
+export interface MovedSampleState {
+  /** Still on the moved batch, with the units the move gave it. */
+  onMovedBatch: boolean;
+  qty: Prisma.Decimal.Value;
+  /** Its order's status — still SAMPLES while the shop holds them. */
+  orderStatus: string;
+}
+
+/**
  * Why a transfer cannot be undone, or null (§8: "only while none of the moved
  * units has sold in B and A has not been paid out").
  *
@@ -237,7 +365,14 @@ export function undoRefusal(input: {
     productName: string;
     qty: Prisma.Decimal.Value;
     dest: DestBatchState | null;
+    /** Set on a line of units out at a shop (§8, 2026-12-01). */
+    sample?: { draw: MovedSampleState | null; shop: string } | null;
   }[];
+  /**
+   * The move carried costs and the giving cycle's settlement is approved or
+   * paid (§8, decision 2026-12-01): undoing would change an agreed split.
+   */
+  carryLocked?: boolean;
 }) {
   if (input.status !== 'ACTIVE') {
     return badRequest(
@@ -266,9 +401,39 @@ export function undoRefusal(input: {
       { cycle: input.to.code, status: input.to.status },
     );
   }
+  if (input.carryLocked) {
+    return carryLockedRefusal(input.from.code);
+  }
   for (const l of input.lines) {
     const d = l.dest;
     const qty = D(l.qty);
+    if (l.sample) {
+      // Units out at a shop: the moved batch holds none on its shelf, only
+      // the draw the move pointed at it — still open, still those units.
+      const draw = l.sample.draw;
+      const unchanged =
+        !!d &&
+        !!draw &&
+        draw.onMovedBatch &&
+        draw.orderStatus === 'SAMPLES' &&
+        D(draw.qty).eq(qty) &&
+        d.allocations === 1 &&
+        d.reservations === 0 &&
+        d.returns === 0 &&
+        d.movedOn === 0 &&
+        (d.damages ?? 0) === 0 &&
+        D(d.remainingQty).eq(0) &&
+        D(d.saleableQty).eq(0) &&
+        D(d.reservedQty).eq(0);
+      if (!unchanged) {
+        return badRequest(
+          'TRANSFER_UNDO_SAMPLES_CHANGED',
+          `The ${l.productName} moved to ${input.to.code} while at ${l.sample.shop} has been bought, returned or written off since; the move is permanent now.`,
+          { product: l.productName, shop: l.sample.shop, cycle: input.to.code },
+        );
+      }
+      continue;
+    }
     const untouched =
       !!d &&
       d.allocations === 0 &&
@@ -308,8 +473,15 @@ export function toFundEgp(input: {
    */
   landed: Prisma.Decimal.Value;
   transferredIn: Prisma.Decimal.Value;
+  /**
+   * The giving cycles' costs carried in with those leftovers (§8,
+   * 2026-12-01), signed: a gain carried in lowers it.
+   */
+  carriedIn?: Prisma.Decimal.Value;
 }) {
-  const rest = D(input.landed).add(D(input.transferredIn));
+  const rest = D(input.landed)
+    .add(D(input.transferredIn))
+    .add(D(input.carriedIn));
   return { toFund: rest.isNegative() ? ZERO : rest };
 }
 
@@ -354,4 +526,18 @@ export async function cycleTransfersOutEgp(
     _sum: { costEgp: true },
   });
   return D(_sum.costEgp);
+}
+
+/**
+ * Carrying costs from a giving cycle whose settlement is approved or paid
+ * (§8, decision 2026-12-01): the split there is agreed, and a carry would
+ * change its profit. The move itself keeps its own rules — without the costs
+ * it still goes where it went before.
+ */
+export function carryLockedRefusal(cycleCode: string) {
+  return badRequest(
+    'TRANSFER_CARRY_LOCKED',
+    `Cycle ${cycleCode} has an approved or paid settlement, so its costs can no longer be carried with leftovers. Move them without their costs, or reverse the settlement first.`,
+    { cycle: cycleCode },
+  );
 }

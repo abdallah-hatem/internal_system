@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsNumber,
   IsOptional,
@@ -25,8 +26,48 @@ export class TransferLineDto {
   qty: number;
 }
 
+/** Units out at a shop to move with the leftovers (§8, owner 2026-12-01). */
+export class TransferSampleLineDto {
+  /** The open samples order the units are on. */
+  @IsUUID('all')
+  orderId: string;
+
+  @IsUUID('all')
+  productId: string;
+
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Type(() => Number)
+  qty: number;
+}
+
+/**
+ * POST /cycles/:id/transfers/preview — what a move would be, nothing written
+ * (§8, 2026-12-01). The lines and the switch only; the server works the rest
+ * out, and works it out again when the move is made.
+ */
+export class PreviewStockTransferDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TransferLineDto)
+  lines: TransferLineDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TransferSampleLineDto)
+  samples?: TransferSampleLineDto[];
+
+  /**
+   * Carry the leftovers' share of this cycle's costs (§8, owner
+   * 2026-12-01). The form's switch is on by default; absent here is off.
+   */
+  @IsOptional()
+  @IsBoolean()
+  carryCosts?: boolean;
+}
+
 /** POST /cycles/:id/transfers — move this cycle's leftovers to another cycle (§8, L5). */
-export class CreateStockTransferDto {
+export class CreateStockTransferDto extends PreviewStockTransferDto {
   @IsUUID('all')
   toCycleId: string;
 
@@ -38,11 +79,6 @@ export class CreateStockTransferDto {
   @IsString()
   @MaxLength(500)
   reason: string;
-
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => TransferLineDto)
-  lines: TransferLineDto[];
 }
 
 /** POST /stock-transfers/:id/undo — a reason travels with every undo (§9). */

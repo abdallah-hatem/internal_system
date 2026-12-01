@@ -122,6 +122,10 @@ export function GoodsLocationCards({
   const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
   const places = placesFor(located.direct, located.totals);
   const { totals } = located;
+  // Samples moved in while at a shop (§8, owner 2026-12-01) are at shops
+  // here too: the At shops tile counts them, and says how many came in.
+  const movedInAtShops = located.fromCycles.reduce((s, f) => s + f.atShops, 0);
+  const valueOf = (place: Place) => totals[place] + (place === 'atShops' ? movedInAtShops : 0);
 
   return (
     <section data-testid="goods-location" aria-label={t('title')} className="space-y-3">
@@ -130,7 +134,7 @@ export function GoodsLocationCards({
         <>
           <div data-testid="location-cards" className={TILE_GRID}>
             {places.map((place) => {
-              const empty = !(totals[place] > 0);
+              const empty = !(valueOf(place) > 0);
               return (
                 <div
                   key={place}
@@ -141,8 +145,13 @@ export function GoodsLocationCards({
                 >
                   <p className="text-xs font-medium text-muted-foreground">{t(place)}</p>
                   <p data-testid="location-value" className="mt-0.5 text-xl font-semibold tabular-nums text-card-foreground">
-                    <bdi dir="ltr">{fmt(totals[place])}</bdi>
+                    <bdi dir="ltr">{fmt(valueOf(place))}</bdi>
                   </p>
+                  {place === 'atShops' && movedInAtShops > 0 && (
+                    <p data-testid="location-at-shops-moved-in" className="text-xs text-muted-foreground">
+                      {t('atShopsMovedIn', { count: fmt(movedInAtShops) })}
+                    </p>
+                  )}
                   {place === 'inEgypt' && totals.notCheckedIn > 0 && (
                     <p data-testid="location-not-checked-in" className="mt-0.5 text-xs text-muted-foreground">
                       {t('notCheckedIn', { count: fmt(totals.notCheckedIn) })}
@@ -249,6 +258,11 @@ export function GoodsLocationCards({
               </span>
               {f.movedOn > 0 && (
                 <span className="text-muted-foreground">{t('fromCycleMovedOn', { count: fmt(f.movedOn) })}</span>
+              )}
+              {f.atShops > 0 && (
+                <span data-testid="from-cycle-at-shops" className="text-muted-foreground">
+                  {t('fromCycleAtShops', { count: fmt(f.atShops) })}
+                </span>
               )}
             </li>
           ))}

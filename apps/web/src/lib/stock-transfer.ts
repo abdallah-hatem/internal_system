@@ -35,10 +35,50 @@ export interface MovableProduct {
   batches: { id: string; available: string; unitCostEgp: string; arrivedOn: string | null }[];
 }
 
+/**
+ * Units of the cycle out at one shop as samples, one product on one samples
+ * order (§8, owner 2026-12-01: "i want to move the samples as well").
+ */
+export interface MovableSample {
+  orderId: string;
+  orderNo: string;
+  shop: string;
+  branch: string | null;
+  productId: string;
+  productName: string;
+  sku: string;
+  available: string;
+  /** Oldest batch first — the order the server takes them in. */
+  batches: { id: string; available: string; unitCostEgp: string }[];
+}
+
 export interface MovableAnswer {
   cycle: { id: string; code: string; status: string };
   refusal: { code: string; message: string; params?: Record<string, string | number> } | null;
   products: MovableProduct[];
+  /** Absent from a server that predates moving samples. */
+  samples?: MovableSample[];
+  /**
+   * Why this cycle's costs cannot be carried now (§8, 2026-12-01) — an
+   * approved or paid settlement, or no goods cost — or null.
+   */
+  carryRefusal?: { code: string; message: string; params?: Record<string, string | number> } | null;
+}
+
+/** One of the giving cycle's cost lines a move carries (§8, 2026-12-01). */
+export interface CarriedCostLine {
+  kind: 'charge' | 'loss' | 'exchange' | 'recovery' | 'otherIncome' | 'shared';
+  category: string | null;
+  /** The line on the giving cycle when the move was made. */
+  totalEgp: string;
+  /** The part carried, signed (a gain carries a negative amount). */
+  carriedEgp: string;
+}
+
+/** `POST /cycles/:id/transfers/preview` — what the move would be, nothing written. */
+export interface TransferPreview {
+  totalCostEgp: string;
+  carry: { goodsCostEgp: string; share: string; totalEgp: string; lines: CarriedCostLine[] } | null;
 }
 
 /**
@@ -46,7 +86,7 @@ export interface MovableAnswer {
  * batch's own landed cost, to the piastre — the preview of the server's
  * `planTransferLines`, which has the last word.
  */
-export function moveCost(product: Pick<MovableProduct, 'batches'>, qty: number): number {
+export function moveCost(product: { batches: { available: string; unitCostEgp: string }[] }, qty: number): number {
   let left = Math.round(qty * 1000);
   let cents = 0;
   for (const b of product.batches) {
@@ -69,6 +109,8 @@ export interface TransferLine {
   qty: string;
   unitCostEgp: string;
   costEgp: string;
+  /** Units out at a shop moved with the leftovers (§8, 2026-12-01); null for shelf units. */
+  samples?: { orderId: string; shop: string; orderNo: string } | null;
 }
 
 export interface Transfer {
@@ -85,6 +127,11 @@ export interface Transfer {
   toCycle: { id: string; code: string };
   totalCostEgp: string;
   lines: TransferLine[];
+  /** Whether the move carried the leftovers' share of the giving cycle's costs (§8, 2026-12-01). */
+  carriesCosts?: boolean;
+  goodsCostEgp?: string | null;
+  carriedTotalEgp?: string;
+  carriedCosts?: CarriedCostLine[];
   undo: { allowed: true } | { allowed: false; code: string; params: Record<string, string | number> };
 }
 

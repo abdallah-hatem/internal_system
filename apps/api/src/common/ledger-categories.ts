@@ -44,6 +44,14 @@ export * from './manual-ledger-categories';
  *   the receiving cycle takes it on (OUTFLOW). The goods were already paid for
  *   once, so neither side is income or an expense — and no money moved at all,
  *   which is why it is in NOT_CASH_CATEGORIES too.
+ * - `cycle_carried_cost` (§8, owner 2026-12-01) is the leftovers' share of the
+ *   giving cycle's costs carried with them to the taking cycle: one pair per
+ *   move, the giving cycle's costs down, the taking cycle's up. The costs were
+ *   operating expenses (or losses, or gains) once, on the day they happened;
+ *   counting the carry as well would charge them twice business-wide. Each
+ *   cycle's profit reads the carry from the move's own lines
+ *   (`common/carried-costs.ts`), never from these rows. No money moved, so it
+ *   is in NOT_CASH_CATEGORIES too.
  * - `profit_draw` (§8, 2026-11-08) is profit a core partner took before his
  *   cycle was settled. Cash leaves, the cycle's profit does not change, and
  *   the settlement takes it off his payout — so like `settlement` it is
@@ -69,6 +77,7 @@ export const CAPITALISED_CATEGORIES = [
   'lender_financing',
   'lender_repayment',
   'cycle_transfer',
+  'cycle_carried_cost',
   'running_cost_share',
   // Profit a partner took before settlement (§8, 2026-11-08,
   // common/profit-draws.ts): his profit paid early, as `settlement` is his
@@ -84,6 +93,9 @@ export const RUNNING_COST_SHARE_CATEGORY = 'running_cost_share';
 /** Leftover stock moved between cycles at its cost (§8, L5). */
 export const TRANSFER_CATEGORY = 'cycle_transfer';
 
+/** The leftovers' share of the giving cycle's costs, carried with them (§8, 2026-12-01). */
+export const CARRIED_COST_CATEGORY = 'cycle_carried_cost';
+
 /**
  * Ledger rows that record no money moving: the business's cash is the same
  * before and after. Only a transfer between cycles today — one cycle's
@@ -96,6 +108,7 @@ export const TRANSFER_CATEGORY = 'cycle_transfer';
  */
 export const NOT_CASH_CATEGORIES = [
   TRANSFER_CATEGORY,
+  CARRIED_COST_CATEGORY,
   RUNNING_COST_SHARE_CATEGORY,
 ] as const;
 

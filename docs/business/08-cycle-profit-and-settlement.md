@@ -84,7 +84,9 @@ open (or to a new cycle started for them). Exactly how:
 - **What moves:** per product, all or some of the units on the shelf. The rest can still be written off by closing
   as today. A damaged unit is written off, not moved.
 - **At what price:** exactly its landed cost, never re-priced. The moved units keep their original check-in date, so
-  they still sell first (§3).
+  they still sell first (§3). *Since 2026-12-01 a move can optionally also carry the leftovers' share of the giving
+  cycle's costs, on by default — see "moving leftovers can carry their share of the giving cycle's costs" below; with
+  the switch off, everything here holds exactly.*
 - **Cycle A (the one giving):** the units leave its stock and it recovers their cost, so they make no profit and no
   loss for A. Its partners get their capital back in full; nothing is written off.
 - **Cycle B (the one receiving):** the units join its stock at that cost, and its cost to fund rises by the same
@@ -108,7 +110,7 @@ Settled while building it (L5, autonomous run 2026-10-11) — **guesses, each OP
 | The record's "why" | Required (500 characters at most), as for every undo. The date defaults to Cairo's today and cannot be later. | Records of things that happened (rule 1). |
 | Ledger | Two `cycle_transfer` rows: an INFLOW on the giving cycle (cost recovered), an OUTFLOW on the taking cycle (cost taken on), both pointing at the transfer (`relatedType` `STOCK_TRANSFER`), so neither can be reversed on its own (§9). `cycle_transfer` is in `CAPITALISED_CATEGORIES` and in a new `NOT_CASH_CATEGORIES` (`common/ledger-categories.ts`): not income, not an expense, and not cash — the dashboard's cash in, cash out and cash on hand leave it out through `common/cash-position.ts`. It cannot be typed by hand in the ledger (`LEDGER_CATEGORY_RESERVED`). | No money moved; the goods were paid for once. |
 | The taking cycle's cost to fund | `CostingService.fundingFor`: landed cost + stock moved in (transfers that stand). Until 2026-10-19 it also took off what friends paid; it no longer does (§18, "The partners repay the friend"). "Split equally" uses it. The giving cycle's cost to fund is unchanged: its partners did fund those goods and get that capital back at settlement. | §8: "its cost to fund rises by the same amount". |
-| Analytics' cycle "investment" | Nets transfers, signed: lower on the giving cycle, higher on the taking one. Profit is not touched on either side. | So the two cycles' figures agree with each other. |
+| Analytics' cycle "investment" | Nets transfers, signed: lower on the giving cycle, higher on the taking one. Profit is not touched on either side — *unless the move carried costs (2026-12-01, below): then the giving cycle's profit rises and the taking cycle's falls by the carried total.* | So the two cycles' figures agree with each other. |
 | Paying out after a move | Paying a settlement reads what the cycle holds **now**, not the figures from when it was calculated, so leftovers moved after approval leave nothing to write off. A move and its undo also refresh the unsold figures on either cycle's open (draft or approved) settlement; profit and payouts do not change. | Otherwise the "still holds N units" refusal would describe stock that has left. |
 | "None of the moved units has sold in B" | Strict: undo is refused once any sale ever drew from the moved batch — even one since cancelled — or any hold, return, or onward move touched it. The taking cycle must also not be settling, closed or cancelled. | The batch then has history of its own; undoing would erase it. |
 | What undo does | Units back on the giving cycle's batches (movement `TRANSFER_IN`), the moved batch and its movements removed (nothing depends on them — the gate above), two balancing ledger rows pointing at the originals, the transfer kept and marked undone with who, when and why. | §9: history is never rewritten; the record stays. |
@@ -116,6 +118,101 @@ Settled while building it (L5, autonomous run 2026-10-11) — **guesses, each OP
 | Where the goods are | The giving cycle gains a **Moved to another cycle** place, so its units still add up to what it ordered; the taking cycle lists **From CYC-A** apart, with how many are still on its shelf, sold, or moved on — not inside its own ordered total. Recent activity did not list a moved batch as a receipt (the feed was removed 2026-10-17). | §8. |
 | "Start a new cycle for them" | Opens the cycle wizard (`?leftoversFrom=`); once the new cycle exists, a link goes back to the giving cycle's page with Move leftovers open and the new cycle chosen. There is one Move form. | A cycle has no honest minimal form (CLAUDE.md §13). |
 | The dialog's default | Every product starts at all of it on the shelf; a number typed is never overwritten. | The usual case is moving everything. |
+
+**DECIDED 2026-12-01 (owner) — moving leftovers can carry their share of the giving cycle's costs, in one step, every
+line shown; and units out at shops as samples can move with them.** *Built 2026-12-01 on `feature/transfer-carries-costs`,
+PR to `dev`, not merged.* The owner: "I would like option 2 where you can do it all in one go, it should also show all
+these details so we know this was a part of cycle 1"; and, the same day, "i want to move the samples as well to cycle 3".
+
+- **Optional, per move.** The Move leftovers form has a switch "Carry their share of this cycle's costs", **on by default**
+  (the owner asked for it in one go). Off is the 2026-10-11 move exactly. From the API, a caller that says nothing
+  (`carryCosts` absent) moves at landed cost only, as every move did before (GUESS — the form always says).
+- **The share** = landed cost of what this move takes ÷ the giving cycle's **goods cost**, **exact** — never a rounded
+  percent (decision 2026-12-01). The spec's figures for CYC-2026-0001 (fuel 188.20, exchange 269.01, total 987.01) came
+  from a share rounded to 7.102%; with the exact share 13,734.20 ÷ 193,382.30 they are **355.10, 188.21, 59.35, 115.35,
+  269.02 = 987.03**. The form shows the share to three places of a percent; the lines use the exact ratio.
+- **Goods cost** (the denominator, decision 2026-12-01) = the landed cost of every unit the cycle bought and accounted
+  for: every unit received into its stock at its batch's landed unit cost, whatever became of it (sold, unsold, at shops,
+  damaged, written off, moved out earlier), units moved in from another cycle included, plus every unit lost on the way
+  at the cost it was marked lost at (`goodsCostEgp`, `common/carried-costs.ts`). Zero: refused
+  `TRANSFER_NO_GOODS_COST`; the move without its costs still goes.
+- **Which costs** — exactly the lines the giving cycle's settlement subtracts, read from the one place it reads them
+  (`cycleCosts`, `common/cycle-costs.ts`, lifted out of `SettlementsService.project`): expenses charged to it, its parts of
+  running costs, goods lost on the way, samples written off, damaged in storage, the exchange difference on repaying
+  friends (a gain carries a negative share — decision 19: the financing cost follows the goods, frozen at the move),
+  refunds and other income as negatives. Not cost of goods sold and not shipping (inside landed cost already).
+- **Per line, to the piastre, half away from zero** (−0.125 → −0.13, decision 2026-12-01). The total is the sum of the
+  rounded lines; no line takes a residual. A line whose part rounds to 0.00 is not stored.
+- **Every move on the gross lines** (decision 2026-12-01, replacing the spec's rule 5): each move's line = the giving
+  cycle's own line before anything it carried out × that move's landed cost ÷ goods cost. Earlier moves stay in the
+  denominator and earlier carries are **not** taken off the line, so 10% then 20% carry exactly what one 30% move would,
+  in either order, and undoing one move never changes another. (The spec's rule — net of earlier carries — made two moves
+  carry less than one, and the order of moves decide who paid.)
+- **Frozen.** Worked out on the server when the move is confirmed, under its locks, and stored on the transfer
+  (`stock_transfers.carries_costs / goods_cost_egp / carried_total_egp` and a `stock_transfer_carried_costs` row per line:
+  kind, category, the line's total on the giving cycle, the part carried). Never recomputed. "As of the move" = costs that
+  exist (recorded and not reversed) when it is confirmed (decision 2026-12-01); the form's table is a preview only
+  (`POST /cycles/:id/transfers/preview`, nothing written) and the confirm stores what it then finds.
+- **A cost recorded after the move** is not carried; a later move carries its share of it. **A carried cost reversed
+  later** on the giving cycle is allowed: its line there can go negative, and that is shown as it is (decision 2026-12-01);
+  `check-data` flags nothing for it.
+- **Money.** Nothing is cash. The giving cycle's settlement lists "Carried to CYC-B: salaries −355.10 …" (negative cost
+  lines, `kind: carriedOut`), the taking cycle's "Carried from CYC-A: salaries 355.10 …" (`carriedIn`); each cycle's
+  costs move by the total and the two cancel. A paired `cycle_carried_cost` ledger row per move, like the move's own
+  `cycle_transfer` pair — the giving cycle INFLOW, the taking one OUTFLOW (the other way round for a gain) — in
+  `CAPITALISED_CATEGORIES` and `NOT_CASH_CATEGORIES`, so the dashboard's cash and net profit, Analytics' profit and loss and
+  the ledger's expense figures never see it; each cycle's profit reads the carry from the move's own lines, not from these
+  rows. Not typed by hand (`LEDGER_CATEGORY_RESERVED`). Undo writes the mirror pair.
+- **Where it shows.** The form: the units, their landed cost, the switch, and before confirming the table (cost, total on
+  the giving cycle, share, carried) with the total — "No costs to carry." when there are none, "carries a gain of X over"
+  when negative. Each cycle's transfer row: "N units to CYC-B at cost X, with Y of costs" / "from CYC-A: N units at cost X
+  + Y of CYC-A's costs", a button opening the same table. Both settlements' breakdowns, Take money, the Partners page and
+  the exit preview read the one projection, so all see the carried lines. Analytics' cycle profitability: the giving cycle
+  up, the taking one down; its "investment" nets the carry like the move's cost (decision 2026-12-01). The Partners
+  page's Running costs section is unchanged (decision 9 — no carried display there).
+- **Funding.** The taking cycle's cost to fund rises by landed cost **plus** the carried total, all lines (its running-
+  cost parts included); a negative total lowers it (decisions 10/12). This differs from the running-costs rule above that
+  a cycle's own part "is not part of the cycle's cost to fund": a carried line is a cost the taking cycle's partners take
+  on with goods they fund, so they fund it. Capital taken back early reads the same cost to fund, so its recovered share
+  on the taking cycle is a little lower.
+- **Profit split.** On the giving cycle the carried total raises profit, split by its split; an investor who exited
+  keeps his frozen figures and the relief goes only to those still on (decision 2026-12-01, the exits rule: later changes
+  fall on those still on). On the taking cycle it lowers profit the same way.
+- **Refused:** `TRANSFER_NO_GOODS_COST` (above); `TRANSFER_CARRY_LOCKED` — carrying from a giving cycle whose settlement is
+  approved or paid (decision 2026-12-01; switch off, the move keeps its existing rules), and undoing a carrying move
+  there. A draft settlement on either cycle goes stale when a carrying move is made or undone: approving it is refused with
+  the existing `SETTLEMENT_STALE_COSTS` (its words now "Costs shared or carried to this cycle changed …"; decision 14).
+- **Undo** (existing gates) undoes the carry with it; undoing an earlier move while a later one stands is allowed (they are
+  independent).
+- **The chain** (decision 13): costs carried in are the taking cycle's own from then on — a later move from it carries
+  them on in proportion, merged with its own line of the same kind and category — and the units moved in count in its
+  goods cost.
+- **Who:** core partners, like the move itself.
+
+**Samples moved with the leftovers** (owner 2026-12-01, "i want to move the samples as well to cycle 3"). The form also
+lists the giving cycle's units out at shops — open samples orders' draws on its batches, the one reading in
+`common/samples-out.ts` — per shop and product, each starting at all the shop holds (GUESS, as the shelf's do), a number
+typed never overwritten. Moved samples units:
+- move at their batch's landed cost exactly like shelf units, and count in the landed cost moved (so in the share);
+- get a new batch on the taking cycle, as shelf units do — received the units, nothing on its shelf, same unit cost and
+  check-in — and the shop's draw is pointed at it (same units, same cost; a part of a draw is cut off into a draw of its
+  own, GUESS). The units stay at the shop. A later "They're buying", return or write-off lands on the taking cycle: the
+  sale's revenue and cost of goods, the units back on its shelf, the loss.
+- leave the giving cycle with no units at shops for them, so its settlement gate (`CYCLE_HAS_SAMPLES_OUT`) no longer
+  counts them; the taking cycle's does. The goods card follows: the giving cycle's At shops drops (they are "Moved to
+  another cycle"), the taking cycle's At shops tile counts them with "of which N moved in", and its "From CYC-A" line says
+  "N at shops as samples" (GUESS: the tile counts moved-in samples though its other stages are the cycle's own order).
+- Each samples order is claimed first, as the shop's own decisions claim it, under the cycle locks and before the batch
+  locks, so a decision and a move on the same order run one after the other.
+- **Undo** points the draw back at the batch it left and removes the moved batch — only while the samples order is still
+  open and that draw unchanged on the moved batch; bought, returned, written off or cut since: refused
+  `TRANSFER_UNDO_SAMPLES_CHANGED`.
+- `check-data` 20.8: while a move stands, no draw it moved points back at a batch of the giving cycle.
+
+Guesses made while building it (each OPEN until the owner confirms): the API default off when `carryCosts` is absent; the
+taking cycle's At shops tile counting moved-in samples; samples rows starting at all the shop holds; a part of a draw cut
+into its own draw; costs waiting to be shared (running costs not yet assigned) are not assigned by the move — only what the
+settlement would read at that moment is carried.
 
 **SUPERSEDED 2026-11-08 (see "investors pay for every cost too" below) — was DECIDED 2026-10-11 (owner): general running costs are the three core partners', equally, and come out of
 their payouts.** *Built 2026-10-12 (L7): API, screens, unit, component and browser tests (99-running-costs, 34 TC-INV-59..64, 79 TC-RP-10).* An expense recorded with no cycle (rent, salaries, utilities…) is shared equally by

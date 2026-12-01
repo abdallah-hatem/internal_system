@@ -27,6 +27,10 @@ const state = vi.hoisted(() => ({
   movable: null as unknown,
   transfers: { out: [] as unknown[], in: [] as unknown[] },
   writes: [] as Array<{ url: string; body: unknown }>,
+  /** What `/transfers/preview` answers (§8, 2026-12-01), and what it was asked. */
+  preview: null as unknown,
+  previewRefusal: null as Refusal,
+  previews: [] as unknown[],
   gets: [] as string[],
 }));
 
@@ -81,6 +85,14 @@ vi.mock('@/lib/api', () => ({
       return Promise.resolve({ data: { data: [] } });
     },
     post: (url: string, body?: unknown) => {
+      // The form's preview writes nothing (§8, 2026-12-01): kept apart.
+      if (url.endsWith('/transfers/preview')) {
+        state.previews.push(body);
+        if (state.previewRefusal) {
+          return Promise.reject({ response: { status: 400, data: { error: state.previewRefusal } } });
+        }
+        return Promise.resolve({ data: { data: state.preview } });
+      }
       state.writes.push({ url, body });
       if (state.refusal) return Promise.reject({ response: { status: 400, data: { error: state.refusal } } });
       return Promise.resolve({ data: { data: {} } });
@@ -103,6 +115,9 @@ beforeEach(() => {
   state.transfers = { out: [], in: [] };
   state.writes = [];
   state.gets = [];
+  state.preview = { totalCostEgp: '4300.00', lines: [], samples: [], carry: null };
+  state.previewRefusal = null;
+  state.previews = [];
 });
 afterEach(() => cleanup());
 
@@ -162,6 +177,9 @@ describe('Move leftovers', () => {
           movedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
           reason: 'End of season',
           lines: [{ productId: 'p-pad', qty: 12 }],
+          samples: [],
+          // The switch starts on (§8, owner 2026-12-01).
+          carryCosts: true,
         },
       },
     ]);

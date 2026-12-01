@@ -2,10 +2,10 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { Money } from '@/components/ui/money';
-import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
 import { SkeletonText, repeat } from '@/components/ui/skeleton';
 import { ExchangeAccountLine } from '@/components/lenders/exchange-result';
+import { useCostLineLabel, type CostLineLike } from './cost-label';
 
 /**
  * A payout explains itself (BUSINESS_LOGIC §8, owner 2026-10-11; built L7).
@@ -24,14 +24,13 @@ import { ExchangeAccountLine } from '@/components/lenders/exchange-result';
  * over — which is the promise the screen makes.
  */
 
-export interface CycleCostLine {
+export interface CycleCostLine extends CostLineLike {
   /**
    * `shared`: the cycle's part of the running costs recorded with no cycle
    * while it was selling (§8, 2026-11-08), by ledger category — a cost like
-   * `charge`.
+   * `charge`. `carriedOut` / `carriedIn`: part of a line that leftovers took
+   * with them to another cycle, or brought from one (§8, 2026-12-01).
    */
-  kind: 'charge' | 'loss' | 'exchange' | 'recovery' | 'otherIncome' | 'shared';
-  category: string | null;
   amountEgp: string;
 }
 
@@ -194,30 +193,9 @@ export function PayoutBreakdownView({
   const t = useTranslations('settlementsPage');
   const { formatDate } = useDateFormat();
   const day = (iso: string) => wholeDate(formatDate(iso));
-  const codeLabel = useCodeLabel();
   const open = status === 'DRAFT' || status === 'APPROVED';
 
-  const costLabel = (c: CycleCostLine) => {
-    const category = codeLabel('ledgerCategory', c.category);
-    switch (c.kind) {
-      case 'loss':
-        // Samples the shops kept or lost (§4) are a loss line of their own.
-        // And goods damaged in storage (§3, 2026-11-28).
-        return c.category === 'samples_written_off'
-          ? t('costSamplesWrittenOff')
-          : c.category === 'damaged_in_storage'
-            ? t('costDamagedInStorage')
-            : t('costLoss');
-      case 'recovery':
-        return t('costRecovery', { category });
-      case 'otherIncome':
-        return t('costOtherIncome', { category });
-      case 'shared':
-        return t('costShared', { category });
-      default:
-        return category;
-    }
-  };
+  const costLabel = useCostLineLabel();
 
   return (
     <section data-testid="payout-breakdown" className="space-y-4 px-4 py-4 text-sm sm:px-5">
@@ -248,7 +226,11 @@ export function PayoutBreakdownView({
                     amountForTotal={-num(c.amountEgp)}
                   />
                 ) : (
-                  <Line key={`${c.kind}-${c.category ?? i}`} label={costLabel(c)} amount={-num(c.amountEgp)} />
+                  <Line
+                    key={`${c.kind}-${c.cycle?.id ?? ''}-${c.of ?? ''}-${c.category ?? i}`}
+                    label={costLabel(c)}
+                    amount={-num(c.amountEgp)}
+                  />
                 ),
               )
             )}

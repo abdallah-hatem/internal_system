@@ -148,7 +148,7 @@ export default function CycleDetailsPage() {
     : undefined;
   const lenderPaid = num(costing?.totals?.lenderFinancedEgp);
   const fullyLent =
-    lenderPaid >= num(costing?.totals?.cycleCostEgp ?? costing?.totals?.landedEgp) + num(costing?.totals?.transferredInEgp);
+    lenderPaid >= num(costing?.totals?.cycleCostEgp ?? costing?.totals?.landedEgp) + num(costing?.totals?.transferredInEgp) + num(costing?.totals?.carriedInEgp);
   // Friends already paid the whole cost: the server would refuse another
   // friend's payment (FINANCING_EXCEEDS_CYCLE_COST), so none is offered.
   const fullyPaidByFriends = lenderPaid > 0 && fullyLent;
@@ -200,6 +200,12 @@ export default function CycleDetailsPage() {
             num(costing?.totals?.transferredInEgp) > 0 ? (
               <span data-testid="landed-moved-in">
                 {t('movedInAtCost')} <Money value={num(costing?.totals?.transferredInEgp)} />
+                {/* And the giving cycles' costs carried with them (§8, 2026-12-01). */}
+                {num(costing?.totals?.carriedInEgp) !== 0 && (
+                  <span data-testid="landed-carried-in" className="block">
+                    {t('carriedInCosts')} <Money value={num(costing?.totals?.carriedInEgp)} />
+                  </span>
+                )}
               </span>
             ) : undefined
           }

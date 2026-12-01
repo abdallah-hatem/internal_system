@@ -11,6 +11,7 @@ import {
 import { isUuid } from '../../common/uuid';
 import { cycleFinancedEgp } from '../../common/lender-debt';
 import { cycleTransfersInEgp, toFundEgp } from '../../common/stock-transfers';
+import { carriedCostRows, carriedInEgp } from '../../common/carried-costs';
 import { cycleExpensesEgp } from '../../common/cycle-expenses';
 import { profitBasisOf } from '../settlements/settlement-math';
 const D = (v: Prisma.Decimal.Value | null | undefined) =>
@@ -134,7 +135,18 @@ export class CostingService {
     const cost = await this.cycleCost(cycleId, { db });
     const financed = await this.lenderFinancedEgp(cycleId, db);
     const transferredIn = await cycleTransfersInEgp(db ?? this.prisma, cycleId);
-    const { toFund } = toFundEgp({ landed: cost.totalEgp, transferredIn });
+    // The giving cycles' costs carried in with those leftovers (§8,
+    // 2026-12-01): its partners fund them too. Negative when what came was a
+    // gain, and then it lowers the cost to fund (decision 2026-12-01).
+    const carriedIn = carriedInEgp(
+      await carriedCostRows(db ?? this.prisma, cycleId),
+      cycleId,
+    );
+    const { toFund } = toFundEgp({
+      landed: cost.totalEgp,
+      transferredIn,
+      carriedIn,
+    });
     return {
       landed: cost.landedEgp,
       expenses: cost.expensesEgp,
@@ -142,6 +154,8 @@ export class CostingService {
       /** What friends paid towards it — a loan the partners repay, not their funding. */
       financed,
       transferredIn,
+      /** Costs carried in with leftovers from other cycles (§8, 2026-12-01). */
+      carriedIn,
       toFund,
     };
   }

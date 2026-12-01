@@ -367,3 +367,50 @@ describe('both languages, logical sides only', () => {
     expect(source).not.toMatch(/\b(ml|mr|pl|pr|left|right)-\d|text-(left|right)\b/);
   });
 });
+
+// §8, owner 2026-12-01: leftovers moved with their share of the costs. The
+// giving cycle lists what went, as negatives; the taking cycle what came.
+describe('costs carried with leftovers', () => {
+  it('S21 — the giving cycle lists "Carried to CYC-B: …" lines, each off its costs, and they still add up', () => {
+    const giving: PayoutBreakdown = {
+      ...BREAKDOWN,
+      costs: [
+        { kind: 'charge', category: 'salaries', amountEgp: '5000.00' },
+        { kind: 'carriedOut', of: 'charge', category: 'salaries', cycle: { id: 'cyc-b', code: 'CYC-B' }, amountEgp: '-355.10' },
+        { kind: 'carriedOut', of: 'exchange', category: null, cycle: { id: 'cyc-b', code: 'CYC-B' }, amountEgp: '-269.02' },
+      ],
+      expensesEgp: '4375.88',
+      cycleProfitEgp: '35624.12',
+    };
+    renderIn('en', giving);
+    const cycle = screen.getByTestId('breakdown-cycle');
+    expect(labels(cycle)).toEqual([
+      en.settlementsPage.revenue,
+      en.settlementsPage.cogsLine,
+      en.codes.ledgerCategory.salaries,
+      'Carried to CYC-B: Salaries',
+      `Carried to CYC-B: ${en.settlementsPage.exchangeDifference}`,
+    ]);
+    expect(amounts(cycle).slice(3)).toEqual([355.1, 269.02]);
+    expect(cents(amounts(cycle).reduce((s, a) => s + a, 0))).toBe(cents(total(cycle)));
+  });
+
+  it('S21 — the taking cycle lists "Carried from CYC-A: …", each a cost; in Arabic too', () => {
+    const taking: PayoutBreakdown = {
+      ...BREAKDOWN,
+      costs: [
+        { kind: 'carriedIn', of: 'charge', category: 'fuel', cycle: { id: 'cyc-a', code: 'CYC-A' }, amountEgp: '188.21' },
+      ],
+      expensesEgp: '188.21',
+      cycleProfitEgp: '39811.79',
+    };
+    renderIn('en', taking);
+    expect(labels(screen.getByTestId('breakdown-cycle'))).toContain('Carried from CYC-A: Fuel');
+    expect(amounts(screen.getByTestId('breakdown-cycle'))).toContain(-188.21);
+    cleanup();
+    renderIn('ar', taking);
+    expect(labels(screen.getByTestId('breakdown-cycle'))).toContain(
+      ar.settlementsPage.costCarriedFrom.replace('{cycle}', 'CYC-A').replace('{cost}', ar.codes.ledgerCategory.fuel),
+    );
+  });
+});
