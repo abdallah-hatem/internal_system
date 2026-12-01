@@ -325,8 +325,9 @@ describe('POST /cycles/:id/transfers', () => {
       qty: D(8),
       expiresAt: null,
     });
+    // Refused naming the hold (spec 18, 2026-12-01), not a bare "Only 22".
     expect((await refusal(move(a, b, [[pad, 23]]))).code).toBe(
-      'TRANSFER_MORE_THAN_ON_SHELF',
+      'TRANSFER_UNITS_HELD',
     );
     await move(a, b, [[pad, 22]]);
     expect(onShelf(a)).toBe(8);

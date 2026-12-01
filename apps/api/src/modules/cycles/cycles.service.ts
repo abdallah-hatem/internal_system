@@ -42,6 +42,12 @@ import {
   unitsAtShopsByProduct,
 } from '../../common/samples-out';
 import { assertFundingOpen, fundingLockOf } from '../../common/funding-lock';
+import {
+  OPEN_REMAINDER,
+  PARENT_OF_SELLING_REMAINDER,
+  REMAINDER_TAG_SELECT,
+  remainderTag,
+} from '../../common/cycle-remainder';
 import { recordContributionChange } from '../../common/contribution-ledger';
 import {
   STANDING_FINANCING,
@@ -129,23 +135,36 @@ export class CyclesService {
     const { orderBy } = sortOf(query, CYCLE_SORTS);
     const scope = await cyclesVisibleTo(viewer, this.prisma);
     // An investor: only the cycles they put money into (R1).
+    // A remainder is never a row of its own (§8, 2026-12-01): its parent's
+    // row carries it, as a tag.
     const visible: Prisma.ImportCycleWhereInput =
-      scope !== null ? { id: { in: [...scope] } } : {};
+      scope !== null
+        ? { id: { in: [...scope] }, kind: 'MAIN' }
+        : { kind: 'MAIN' };
     const where: Prisma.ImportCycleWhereInput = { AND: [visible] };
-    if (status) where.status = status;
-    // The cycle's code, as the list's search box always searched it.
+    // A parent whose remainder is still selling is selling too, whatever its
+    // own status (review of PR #26): its tail is on the shelf.
+    if (status === 'SELLING') {
+      where.OR = [{ status: 'SELLING' }, PARENT_OF_SELLING_REMAINDER];
+    } else if (status) {
+      where.status = status;
+    }
+    // The cycle's code, as the list's search box always searched it — a
+    // remainder's code finds its parent.
     if (search) {
+      const ids = await searchIds(
+        this.prisma,
+        `import_cycles t`,
+        [`t.code`],
+        search,
+      );
       where.AND = [
         visible,
         {
-          id: {
-            in: await searchIds(
-              this.prisma,
-              `import_cycles t`,
-              [`t.code`],
-              search,
-            ),
-          },
+          OR: [
+            { id: { in: ids } },
+            { remainders: { some: { id: { in: ids }, ...OPEN_REMAINDER } } },
+          ],
         },
       ];
     }
@@ -162,11 +181,25 @@ export class CyclesService {
             participants: ownRows ? { where: ownRows } : true,
             purchaseOrders: true,
             shippingLegs: true,
+            // Its remainder, for the "Remainder open" tag and the pickers'
+            // "<code> · Remainder" option (§8, 2026-12-01).
+            remainders: {
+              where: OPEN_REMAINDER,
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: REMAINDER_TAG_SELECT,
+            },
           },
           ...window,
         }),
       count: () => this.prisma.importCycle.count({ where }),
-    });
+    }).then(({ rows, meta }) => ({
+      meta,
+      rows: rows.map(({ remainders, ...row }) => ({
+        ...row,
+        remainder: remainders?.[0] ? remainderTag(remainders[0]) : null,
+      })),
+    }));
     if (meta.page === undefined) return { data, meta };
     // The status pills' counts: every cycle the reader may see, by status —
     // not only the page's, which is all the browser has now.
@@ -175,14 +208,23 @@ export class CyclesService {
       where: visible,
       _count: { _all: true },
     });
+    // And the Selling pill counts what the Selling filter lists: parents of
+    // another status whose remainder is selling, too.
+    const sellingThroughRemainder = await this.prisma.importCycle.count({
+      where: {
+        AND: [visible, PARENT_OF_SELLING_REMAINDER],
+        status: { not: 'SELLING' },
+      },
+    });
+    const counts: Record<string, number> = Object.fromEntries(
+      byStatus.map((g) => [g.status, g._count._all]),
+    );
+    if (sellingThroughRemainder > 0) {
+      counts.SELLING = (counts.SELLING ?? 0) + sellingThroughRemainder;
+    }
     return {
       data,
-      meta: {
-        ...meta,
-        statusCounts: Object.fromEntries(
-          byStatus.map((g) => [g.status, g._count._all]),
-        ),
-      },
+      meta: { ...meta, statusCounts: counts },
     };
   }
 
@@ -259,7 +301,26 @@ export class CyclesService {
             .toString(),
           atShopsQty: (atShops.get(b.id) ?? new Prisma.Decimal(0)).toString(),
         })),
-        fundingLock: fundingLockOf(cycle.status, cycle.settlements),
+        fundingLock: fundingLockOf(cycle.status, cycle.settlements, cycle.kind),
+        // A remainder's parent, and a parent's remainder (§8, 2026-12-01):
+        // the page shows the two parts as tabs of one cycle.
+        parent: cycle.parentCycleId
+          ? await this.prisma.importCycle.findUnique({
+              where: { id: cycle.parentCycleId },
+              select: { id: true, code: true, status: true },
+            })
+          : null,
+        // Only a main cycle has one (a remainder never has its own).
+        remainder:
+          cycle.kind === 'MAIN'
+            ? await this.prisma.importCycle
+                .findFirst({
+                  where: { parentCycleId: id, ...OPEN_REMAINDER },
+                  orderBy: { createdAt: 'desc' },
+                  select: REMAINDER_TAG_SELECT,
+                })
+                .then((r) => (r ? remainderTag(r) : null))
+            : null,
       },
     };
   }
@@ -693,7 +754,9 @@ export class CyclesService {
     if (!code) {
       const year = new Date().getFullYear();
       const last = await this.prisma.importCycle.findFirst({
-        where: { code: { startsWith: `CYC-${year}` } },
+        // A remainder takes its parent's code plus " · R" and consumes no
+        // number (§8, 2026-12-01).
+        where: { code: { startsWith: `CYC-${year}` }, kind: 'MAIN' },
         orderBy: { code: 'desc' },
         select: { code: true },
       });

@@ -11,6 +11,7 @@ import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
 import { businessToday } from '@/lib/dates';
 import { useAllRecords } from '@/lib/list-all';
+import { cycleChoices, useRemainderLabel, type CycleListRow } from '@/lib/cycle-options';
 import { useCurrencyRates } from '@/lib/currency-rates';
 import {
   CLOSED_CYCLE_STATUSES,
@@ -23,12 +24,6 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { MoneyInput } from '@/components/ui/money-input';
 import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
 import { useToast } from '@/components/ui/toast';
-
-interface CycleRow {
-  id: string;
-  code: string;
-  status: string;
-}
 
 /** The Paid by picker's "the business" — what it opens on, and sends as nothing (§9 "Paid by"). */
 export const PAID_BY_BUSINESS = 'BUSINESS';
@@ -127,13 +122,16 @@ function LedgerEntryForm({
   // Escape closes the form — never while a picker inside it is open, and
   // never mid-save. One definition for every dialog (lib/use-escape-to-close).
 
-  const { items: cycles } = useAllRecords<CycleRow>(['cycles'], '/cycles');
+  const { items: cycles } = useAllRecords<CycleListRow>(['cycles'], '/cycles');
+  // A cycle's open remainder is a cycle to charge too (§8, 2026-12-01) — its
+  // own option, offered while its parent, once closed, is not.
+  const remainderLabel = useRemainderLabel();
   const cycleOptions = useMemo(
     () =>
-      (Array.isArray(cycles) ? cycles : [])
+      cycleChoices(Array.isArray(cycles) ? cycles : [], remainderLabel)
         .filter((c) => !CLOSED_CYCLE_STATUSES.includes(c.status))
-        .map((c) => ({ value: c.id, label: `${c.code} · ${codeLabel('cycleStatus', c.status)}` })),
-    [cycles, codeLabel],
+        .map((c) => ({ value: c.id, label: `${c.label} · ${codeLabel('cycleStatus', c.status)}` })),
+    [cycles, codeLabel, remainderLabel],
   );
 
   // Who can have paid: the core partners with an account, active ones only —

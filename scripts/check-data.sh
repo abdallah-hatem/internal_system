@@ -336,8 +336,12 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
            SELECT coalesce(sum(i.qty), 0) FROM sale_price_adjustment_items i
             WHERE i.adjustment_id = pa.id)
       OR pa.new_unit_price < 0 OR pa.new_unit_price >= pa.previous_unit_price
+  -- A remainder (2026-12-01) is left out of 14 and 14.1: there a contribution
+  -- is the capital share fixed when it was kept open, and the ledger holds
+  -- what has arrived of it. 14.2 to 14.7 check it instead.
   UNION ALL SELECT 14, 'partner capital declared but never recorded as arriving',
          count(*) FROM cycle_participants cp
+           JOIN import_cycles c ON c.id = cp.cycle_id AND c.kind = 'MAIN'
    WHERE cp.contribution_amount > 0
      AND NOT EXISTS (
        SELECT 1 FROM financial_transactions f
@@ -347,6 +351,7 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
          count(*) FROM (
            SELECT cp.id
              FROM cycle_participants cp
+             JOIN import_cycles c ON c.id = cp.cycle_id AND c.kind = 'MAIN'
              LEFT JOIN (
                SELECT related_id,
                       sum(CASE WHEN direction='INFLOW' THEN amount ELSE -amount END) AS net
@@ -356,6 +361,69 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
              ) f ON f.related_id = cp.id
             WHERE cp.contribution_amount <> COALESCE(f.net, 0)
          ) drifted
+  -- A remainder: what arrived of a capital share is never below nothing nor
+  -- above the share; before its parent is paid nothing has arrived; once paid,
+  -- what arrived is at least what the payout left in.
+  UNION ALL SELECT 14.2, 'remainder capital arrived outside its share or before the parent was paid',
+         count(*) FROM (
+           SELECT cp.id
+             FROM cycle_participants cp
+             JOIN import_cycles c ON c.id = cp.cycle_id AND c.kind = 'REMAINDER'
+             LEFT JOIN (
+               SELECT related_id,
+                      sum(CASE WHEN direction='INFLOW' THEN amount ELSE -amount END) AS net
+                 FROM financial_transactions
+                WHERE related_type='CYCLE_PARTICIPANT'
+                GROUP BY related_id
+             ) f ON f.related_id = cp.id
+            WHERE COALESCE(f.net, 0) < 0
+               OR COALESCE(f.net, 0) > cp.contribution_amount
+               OR (c.funded_by_settlement_id IS NULL AND COALESCE(f.net, 0) <> 0)
+               OR (c.funded_by_settlement_id IS NOT NULL
+                   AND COALESCE(f.net, 0) < COALESCE(cp.left_in_egp, 0))
+         ) outside
+  -- An open remainder: its capital shares add up to its capital, the goods
+  -- kept open at cost and the costs the move carried (owner 2026-12-01).
+  UNION ALL SELECT 14.3, 'remainder capital shares do not add up to its capital',
+         count(*) FROM import_cycles c
+           JOIN stock_transfers t ON t.id = c.remainder_transfer_id
+   WHERE c.kind = 'REMAINDER' AND c.status <> 'CANCELLED'
+     AND COALESCE((SELECT sum(cp.contribution_amount) FROM cycle_participants cp
+                    WHERE cp.cycle_id = c.id), 0)
+         <> COALESCE((SELECT sum(l.cost_egp) FROM stock_transfer_lines l
+                       WHERE l.transfer_id = t.id), 0) + t.carried_total_egp
+  -- Once its parent is paid, all of a remainder capital is in, less only what
+  -- a payout too small could not leave (the part still owed).
+  UNION ALL SELECT 14.4, 'remainder funded by a payout that is not its parent paid settlement',
+         count(*) FROM import_cycles c
+           LEFT JOIN settlements s ON s.id = c.funded_by_settlement_id
+   WHERE c.funded_by_settlement_id IS NOT NULL
+     AND (c.kind <> 'REMAINDER' OR s.status <> 'PAID' OR s.cycle_id <> c.parent_cycle_id)
+  UNION ALL SELECT 14.5, 'parent paid but its open remainder never funded',
+         count(*) FROM import_cycles c
+   WHERE c.kind = 'REMAINDER' AND c.status <> 'CANCELLED'
+     AND c.funded_by_settlement_id IS NULL
+     AND EXISTS (SELECT 1 FROM settlements s
+                  WHERE s.cycle_id = c.parent_cycle_id AND s.status = 'PAID')
+  -- A remainder has exactly one parent, a main cycle, no purchase order and no
+  -- leg of its own, and was kept open by a move from that parent; a parent
+  -- has at most one open remainder.
+  UNION ALL SELECT 14.6, 'remainder without one main parent, or with orders, legs or a foreign move',
+         count(*) FROM import_cycles c
+           LEFT JOIN import_cycles p ON p.id = c.parent_cycle_id
+           LEFT JOIN stock_transfers t ON t.id = c.remainder_transfer_id
+   WHERE (c.kind = 'REMAINDER'
+          AND (p.id IS NULL OR p.kind <> 'MAIN'
+               OR t.id IS NULL OR t.from_cycle_id <> p.id OR t.to_cycle_id <> c.id
+               OR EXISTS (SELECT 1 FROM purchase_orders o WHERE o.cycle_id = c.id)
+               OR EXISTS (SELECT 1 FROM shipping_legs g WHERE g.cycle_id = c.id)))
+      OR (c.kind = 'MAIN' AND c.parent_cycle_id IS NOT NULL)
+  UNION ALL SELECT 14.7, 'a cycle with more than one open remainder',
+         count(*) FROM (
+           SELECT parent_cycle_id FROM import_cycles
+            WHERE kind = 'REMAINDER' AND status <> 'CANCELLED'
+            GROUP BY parent_cycle_id HAVING count(*) > 1
+         ) twice
   UNION ALL SELECT 15, 'a shop account is a participant on a cycle',
          count(*) FROM cycle_participants cp
            JOIN users u ON u.id = COALESCE(cp.partner_user_id, cp.investor_user_id)

@@ -1,0 +1,371 @@
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import en from '@/i18n/locales/en.json';
+import ar from '@/i18n/locales/ar.json';
+import { ToastProvider } from '@/components/ui/toast';
+import { viewPath } from '@/lib/page-views';
+import type { RemainderView } from '@/lib/cycle-remainder';
+import { RemainderPanel } from './remainder-panel';
+import { CyclePartPills, CyclePartTabs, RemainderPill, useCyclePart } from './cycle-parts';
+
+/**
+ * The two parts of a cycle that kept its rest open (§8, owner 2026-12-01,
+ * option A; spec 12, 13): the tabs and their address, the header's pills, and
+ * the Remainder tab — where its goods are, what it cost, who is on it and how
+ * much of his share has arrived, its expenses, Settle the remainder, and Undo
+ * keep open or why not. Figures from remainder-scenarios F1/S1.
+ */
+
+const state = vi.hoisted(() => ({
+  role: 'CORE_PARTNER' as string,
+  search: '',
+  pushes: [] as Array<{ to: string; opts: unknown }>,
+  remainder: null as unknown,
+  ledgerParams: [] as Array<Record<string, unknown>>,
+  expenses: [] as unknown[],
+  posts: [] as Array<{ url: string; body: unknown }>,
+  refusal: null as null | { code: string; message: string; params?: Record<string, string | number> },
+}));
+
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({ user: { id: 'u-1', email: 'x@y.z', role: state.role }, isLoading: false }),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: (to: string, opts?: unknown) => state.pushes.push({ to, opts }),
+    replace: vi.fn(),
+  }),
+  usePathname: () => '/en/cycles/c-1/details',
+  useSearchParams: () => new URLSearchParams(state.search),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+}));
+
+const BATCHES = [
+  { id: 'b1', productId: 'p-h', product: { name: 'Phone holder H' }, receivedQty: '2', remainingQty: '2', atShopsQty: '0', damagedQty: '0' },
+  { id: 'b2', productId: 'p-pad', product: { name: 'Brake pad' }, receivedQty: '18', remainingQty: '18', atShopsQty: '0', damagedQty: '0' },
+  { id: 'b3', productId: 'p-y30', product: { name: 'Y30' }, receivedQty: '2', remainingQty: '0', atShopsQty: '2', damagedQty: '0' },
+  { id: 'b4', productId: 'p-mirror', product: { name: 'Mirror' }, receivedQty: '2', remainingQty: '0', atShopsQty: '2', damagedQty: '0' },
+];
+
+const participant = (id: string, name: string, pct: string, share: string) => ({
+  participantId: id,
+  userId: `u-${id}`,
+  name,
+  type: 'CORE_PARTNER',
+  sharePct: pct,
+  shareEgp: share,
+  leftInEgp: null,
+  putInEgp: '0.00',
+  toComeEgp: share,
+  owedEgp: '0.00',
+});
+
+const S1: RemainderView = {
+  id: 'r-1',
+  code: 'CYC-2026-0001 · R',
+  status: 'SELLING',
+  createdAt: '2026-12-01T10:00:00Z',
+  parent: { id: 'c-1', code: 'CYC-2026-0001', status: 'SELLING' },
+  state: 'OPEN',
+  settlementStatus: null,
+  movedOn: '2026-12-01T00:00:00Z',
+  reason: 'Settle the main part now',
+  units: '20.000',
+  samplesUnits: '4.000',
+  goodsEgp: '16904.87',
+  carriedEgp: '1214.88',
+  capitalEgp: '18119.75',
+  carriedCosts: [
+    { kind: 'charge', category: 'salaries', totalEgp: '5000.00', carriedEgp: '437.08' },
+    { kind: 'charge', category: 'fuel', totalEgp: '2650.00', carriedEgp: '231.65' },
+    { kind: 'charge', category: 'other', totalEgp: '835.70', carriedEgp: '73.05' },
+    { kind: 'loss', category: null, totalEgp: '1624.17', carriedEgp: '141.98' },
+    { kind: 'exchange', category: null, totalEgp: '3787.84', carriedEgp: '331.12' },
+  ],
+  share: '0.087417',
+  funded: false,
+  participants: [
+    participant('pa', 'Abdallah', '37.6277', '6818.04'),
+    participant('ps', 'Shady', '31.1862', '5650.85'),
+    participant('pf', 'Fares', '31.1862', '5650.86'),
+  ],
+  undo: { allowed: true },
+};
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    get: (url: string, config?: { params?: Record<string, unknown> }) => {
+      if (url === '/cycles/c-1/remainder') return Promise.resolve({ data: { data: state.remainder } });
+      if (url === '/cycles/r-1') return Promise.resolve({ data: { data: { id: 'r-1', inventoryBatches: BATCHES } } });
+      if (url === '/analytics/cycle-profitability') {
+        return Promise.resolve({
+          data: {
+            data: [
+              { cycleId: 'c-1', cycleCode: 'CYC-2026-0001', kind: 'MAIN', parent: null, profit: 33188.91, totalRevenue: 1, totalCost: 1, roiPct: 10 },
+              { cycleId: 'r-1', cycleCode: 'CYC-2026-0001 · R', kind: 'REMAINDER', parent: { id: 'c-1', code: 'CYC-2026-0001' }, profit: 609.24, totalRevenue: 1800, totalCost: 1190.76, roiPct: 3.4 },
+            ],
+          },
+        });
+      }
+      if (url === '/ledger') {
+        state.ledgerParams.push(config?.params ?? {});
+        return Promise.resolve({ data: { data: state.expenses, meta: { total: state.expenses.length, totalPages: 1, page: 1, pageSize: 10 } } });
+      }
+      return Promise.resolve({ data: { data: [] } });
+    },
+    post: (url: string, body?: unknown) => {
+      state.posts.push({ url, body });
+      if (state.refusal) return Promise.reject({ response: { status: 400, data: { error: state.refusal } } });
+      return Promise.resolve({ data: { data: { id: 'r-1', status: 'CANCELLED' } } });
+    },
+  },
+}));
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  Element.prototype.scrollIntoView ??= () => {};
+});
+beforeEach(() => {
+  state.role = 'CORE_PARTNER';
+  state.search = '';
+  state.pushes = [];
+  state.remainder = structuredClone(S1);
+  state.ledgerParams = [];
+  state.expenses = [];
+  state.posts = [];
+  state.refusal = null;
+});
+afterEach(() => cleanup());
+
+function wrap(node: ReactNode, locale: 'en' | 'ar' = 'en') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar} timeZone="Africa/Cairo">
+      <QueryClientProvider client={client}>
+        <ToastProvider>{node}</ToastProvider>
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+function Tabs() {
+  const [part, setPart] = useCyclePart();
+  return <CyclePartTabs value={part} onChange={setPart} />;
+}
+
+describe('the two tabs and their address (spec 12, 13)', () => {
+  it('S1 — opens on Main part; Remainder writes ?part=remainder as a history entry, never scrolling', () => {
+    wrap(<Tabs />);
+    expect(screen.getByTestId('tab-main').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('tab-remainder').getAttribute('aria-selected')).toBe('false');
+    fireEvent.click(screen.getByTestId('tab-remainder'));
+    expect(state.pushes).toEqual([{ to: '/en/cycles/c-1/details?part=remainder', opts: { scroll: false } }]);
+  });
+
+  it('S31 — the address decides the tab (a reload, Back); Main part takes the part — and the remainder’s page number — off it', () => {
+    state.search = 'part=remainder&page=2';
+    wrap(<Tabs />);
+    expect(screen.getByTestId('tab-remainder').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByTestId('tab-main'));
+    expect(state.pushes).toEqual([{ to: '/en/cycles/c-1/details', opts: { scroll: false } }]);
+  });
+
+  it('an address naming a part that does not exist opens Main part', () => {
+    state.search = 'part=nonsense';
+    wrap(<Tabs />);
+    expect(screen.getByTestId('tab-main').getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('the pills and the list’s tag (S1, S7, S18)', () => {
+  it('S1 — “Remainder open”, and no “Main part settled” before the main part is paid', () => {
+    wrap(<CyclePartPills mainSettled={false} tag={{ id: 'r-1', code: 'X · R', status: 'SELLING', state: 'OPEN' }} />);
+    expect(screen.getByTestId('remainder-pill').textContent).toBe(en.remainder.pillOpen);
+    expect(screen.queryByTestId('main-settled-pill')).toBeNull();
+  });
+
+  it('S7 — once the main part is paid: “Main part settled” · “Remainder open”', () => {
+    wrap(<CyclePartPills mainSettled tag={{ id: 'r-1', code: 'X · R', status: 'SELLING', state: 'OPEN' }} />);
+    expect(screen.getByTestId('main-settled-pill').textContent).toBe(en.remainder.pillMainSettled);
+    expect(screen.getByTestId('remainder-pill').textContent).toBe(en.remainder.pillOpen);
+  });
+
+  it('S18 — the cycles list’s tag reads “Remainder settled” once its own settlement is paid; Arabic too', () => {
+    wrap(<RemainderPill tag={{ id: 'r-1', code: 'X · R', status: 'CLOSED', state: 'SETTLED' }} />);
+    expect(screen.getByTestId('remainder-pill').textContent).toBe(en.remainder.pillSettled);
+    cleanup();
+    wrap(<RemainderPill tag={{ id: 'r-1', code: 'X · R', status: 'SELLING', state: 'OPEN' }} />, 'ar');
+    expect(screen.getByTestId('remainder-pill').textContent).toBe(ar.remainder.pillOpen);
+  });
+});
+
+describe('the Remainder tab (spec 12)', () => {
+  const panel = async (locale: 'en' | 'ar' = 'en') => {
+    const onUndone = vi.fn();
+    wrap(<RemainderPanel parentId="c-1" onUndone={onUndone} />, locale);
+    await screen.findByTestId('remainder-panel');
+    return { onUndone };
+  };
+
+  it('S1 — where its goods are: 20 on the shelf, 4 at shops, none sold; a line per product', async () => {
+    await panel();
+    await waitFor(() => expect(screen.getAllByTestId('remainder-product')).toHaveLength(4));
+    const tiles = Object.fromEntries(
+      screen.getAllByTestId('remainder-tile').map((t) => [t.dataset.place, within(t).getByTestId('remainder-tile-value').textContent]),
+    );
+    expect(tiles).toEqual({ shelf: '20', atShops: '4', sold: '0' });
+    const y30 = screen.getAllByTestId('remainder-product').find((p) => p.dataset.product === 'Y30')!;
+    expect(y30.textContent).toContain('0 on the shelf · 2 at shops · 0 sold');
+  });
+
+  it('S1 — its cost: goods 16,904.87 + carried 1,214.88 = 18,119.75, with the same five carried lines', async () => {
+    await panel();
+    const cost = screen.getByTestId('remainder-cost');
+    expect(within(cost).getByTestId('remainder-capital').textContent).toMatch(/16,904\.87.*1,214\.88.*18,119\.75/);
+    expect(within(cost).getAllByTestId('carried-line')).toHaveLength(5);
+  });
+
+  it('S1 — before the main part is paid, every share is “to come from CYC-2026-0001’s payout”', async () => {
+    await panel();
+    const rows = screen.getAllByTestId('remainder-partner');
+    expect(rows.map((r) => r.dataset.name)).toEqual(['Abdallah', 'Shady', 'Fares']);
+    expect(rows[0].textContent).toMatch(/37\.6277%/);
+    expect(rows[0].textContent).toMatch(/6,818\.04/);
+    for (const cell of screen.getAllByTestId('remainder-partner-funding')) {
+      expect(cell.textContent).toBe(en.remainder.toCome.replace('{cycle}', 'CYC-2026-0001'));
+    }
+  });
+
+  it('S7, S10 — once paid: left in from the payout; a partner whose payout fell short still owes the rest', async () => {
+    const r = structuredClone(S1);
+    r.funded = true;
+    r.participants = r.participants.map((p) => ({ ...p, leftInEgp: p.shareEgp, putInEgp: p.shareEgp, toComeEgp: '0.00' }));
+    r.participants[2] = { ...r.participants[2], leftInEgp: '2998.88', putInEgp: '2998.88', owedEgp: '2651.98' };
+    state.remainder = r;
+    await panel();
+    const cells = screen.getAllByTestId('remainder-partner-funding').map((c) => c.textContent);
+    expect(cells[0]).toBe(en.remainder.leftIn.replace('{cycle}', 'CYC-2026-0001'));
+    expect(cells[2]).toContain(en.remainder.leftIn.replace('{cycle}', 'CYC-2026-0001'));
+    expect(cells[2]).toMatch(/2,651\.98/);
+  });
+
+  it('S12 — its expenses are the ledger’s own list, asked of the server for the remainder’s expense rows only', async () => {
+    state.expenses = [
+      { id: 'l-1', category: 'fuel', amount: 300, currency: 'EGP', reason: 'Fuel for deliveries', occurredOn: '2026-12-05', createdAt: '2026-12-05T10:00:00Z' },
+    ];
+    await panel();
+    const row = await screen.findByTestId('remainder-expense');
+    expect(row.textContent).toContain(en.codes.ledgerCategory.fuel);
+    expect(row.textContent).toMatch(/300\.00/);
+    expect(state.ledgerParams.at(-1)).toMatchObject({ cycleId: 'r-1', type: 'EXPENSE', page: 1 });
+  });
+
+  it('no expenses yet: says so, and where one is recorded', async () => {
+    await panel();
+    const box = screen.getByTestId('remainder-expenses');
+    await within(box).findByText(en.remainder.expensesEmpty);
+  });
+
+  it('its profit is its own line of the profitability figure, not the main part’s', async () => {
+    await panel();
+    const card = screen.getByTestId('remainder-profit-card');
+    await waitFor(() => expect(within(card).getByTestId('cycle-profit-value').textContent).toMatch(/609\.24/));
+  });
+
+  it('Settle the remainder opens the settlements view with the remainder chosen (parent paid)', async () => {
+    state.remainder = { ...structuredClone(S1), funded: true };
+    await panel();
+    fireEvent.click(screen.getByTestId('remainder-settle'));
+    expect(state.pushes.map((p) => p.to)).toEqual([`/en${viewPath('settlements', { cycle: 'r-1' })}`]);
+  });
+
+  it('S20 — before the parent is paid: no Settle, and why in one line', async () => {
+    await panel();
+    expect(screen.queryByTestId('remainder-settle')).toBeNull();
+    expect(screen.getByTestId('remainder-settle-why').textContent).toBe(
+      en.remainder.settleAfterParent.replace('{code}', 'CYC-2026-0001'),
+    );
+  });
+
+  it('S18 — once settled: no Settle, and it says so', async () => {
+    state.remainder = { ...structuredClone(S1), funded: true, state: 'SETTLED' };
+    await panel();
+    expect(screen.queryByTestId('remainder-settle')).toBeNull();
+    expect(screen.getByTestId('remainder-settle-why').textContent).toBe(en.remainder.settleDone);
+  });
+
+  it('an investor sees no Settle the remainder', async () => {
+    state.role = 'TEMP_INVESTOR';
+    state.remainder = { ...structuredClone(S1), funded: true };
+    await panel();
+    expect(screen.queryByTestId('remainder-settle')).toBeNull();
+    expect(screen.queryByTestId('remainder-settle-why')).toBeNull();
+  });
+
+  it('S22 — Undo keep open asks why, posts it, then hands back to Main part', async () => {
+    const { onUndone } = await panel();
+    fireEvent.click(screen.getByTestId('remainder-undo'));
+    const d = document.querySelector('[data-shipment-dialog="undo-keep-open"]') as HTMLElement;
+    fireEvent.click(within(d).getByRole('button', { name: en.remainder.undo }));
+    expect(within(d).getByRole('alert').textContent).toBe(en.transfers.reasonRequired);
+    expect(state.posts).toEqual([]);
+    fireEvent.change(within(d).getByTestId('undo-keep-open-reason'), { target: { value: 'Kept open by mistake' } });
+    fireEvent.click(within(d).getByRole('button', { name: en.remainder.undo }));
+    await waitFor(() => expect(onUndone).toHaveBeenCalled());
+    expect(state.posts).toEqual([{ url: '/cycles/c-1/remainder/undo', body: { reason: 'Kept open by mistake' } }]);
+  });
+
+  it('S22 second time — a refusal from the server is shown translated, and nothing hands back', async () => {
+    state.refusal = { code: 'REMAINDER_HAS_ACTIVITY', message: 'x', params: { cycle: 'CYC-2026-0001 · R', what: 'sale' } };
+    const { onUndone } = await panel();
+    fireEvent.click(screen.getByTestId('remainder-undo'));
+    const d = document.querySelector('[data-shipment-dialog="undo-keep-open"]') as HTMLElement;
+    fireEvent.change(within(d).getByTestId('undo-keep-open-reason'), { target: { value: 'x' } });
+    fireEvent.click(within(d).getByRole('button', { name: en.remainder.undo }));
+    const alert = await within(d).findByTestId('shipment-refusal');
+    expect(alert.textContent).toContain(`(${en.codes.remainderActivity.sale})`);
+    expect(onUndone).not.toHaveBeenCalled();
+  });
+
+  it('S13/S24 — when the server would refuse, no Undo, and why — what happened said in words (Arabic too)', async () => {
+    state.remainder = { ...structuredClone(S1), undo: { allowed: false, code: 'REMAINDER_HAS_ACTIVITY', params: { cycle: 'CYC-2026-0001 · R', what: 'expense' } } };
+    await panel();
+    expect(screen.queryByTestId('remainder-undo')).toBeNull();
+    expect(screen.getByTestId('remainder-undo-why').textContent).toBe(
+      en.errors.REMAINDER_HAS_ACTIVITY.replace('{cycle}', 'CYC-2026-0001 · R').replace('{what}', en.codes.remainderActivity.expense),
+    );
+    cleanup();
+    await panel('ar');
+    expect(screen.getByTestId('remainder-undo-why').textContent).toContain(ar.codes.remainderActivity.expense);
+  });
+
+  it('S23 — after the main part is paid: no Undo, and the main part’s lock is said', async () => {
+    state.remainder = { ...structuredClone(S1), undo: { allowed: false, code: 'REMAINDER_PARENT_LOCKED', params: { cycle: 'CYC-2026-0001' } } };
+    await panel();
+    expect(screen.queryByTestId('remainder-undo')).toBeNull();
+    expect(screen.getByTestId('remainder-undo-why').textContent).toBe(
+      en.errors.REMAINDER_PARENT_LOCKED.replace('{cycle}', 'CYC-2026-0001'),
+    );
+  });
+
+  it('an investor sees the tab and no Undo', async () => {
+    state.role = 'TEMP_INVESTOR';
+    await panel();
+    expect(screen.queryByTestId('remainder-undo')).toBeNull();
+  });
+
+  it('S22 — a remainder undone elsewhere: the tab says there is none, rather than a blank', async () => {
+    state.remainder = null;
+    wrap(<RemainderPanel parentId="c-1" onUndone={() => {}} />);
+    expect(await screen.findByText(en.remainder.goneTitle)).toBeTruthy();
+  });
+});

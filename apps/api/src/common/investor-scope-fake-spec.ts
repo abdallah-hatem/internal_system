@@ -28,6 +28,9 @@ const REL: Record<string, Record<string, Rel>> = {
     inventoryBatches: many('inventoryBatch', 'cycleId'),
     settlements: many('settlement', 'cycleId'),
     financialTransactions: many('financialTransaction', 'cycleId'),
+    // A cycle's remainder (§8, 2026-12-01).
+    remainders: many('importCycle', 'parentCycleId'),
+    parent: one('importCycle', 'parentCycleId'),
   },
   cycleParticipant: {
     cycle: one('importCycle', 'cycleId'),
@@ -90,6 +93,7 @@ export function fakeDb(tables: Tables) {
       if (v === undefined) return true;
       if (k === 'AND') return (v as any[]).every((w) => matches(model, row, w));
       if (k === 'OR') return (v as any[]).some((w) => matches(model, row, w));
+      if (k === 'NOT') return !matches(model, row, v);
       const rel = REL[model]?.[k];
       if (rel) {
         const rs = related(model, row, rel);
@@ -108,6 +112,7 @@ export function fakeDb(tables: Tables) {
             .includes(String(v.contains).toLowerCase());
         }
         if ('equals' in v) return row[k] === v.equals;
+        if ('not' in v && typeof v.not !== 'object') return row[k] !== v.not;
         throw new Error(
           `fake: unsupported filter on ${model}.${k}: ${JSON.stringify(v)}`,
         );

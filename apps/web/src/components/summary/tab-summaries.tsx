@@ -10,6 +10,7 @@ import { mostProfitableCycles } from '@/components/analytics/analytics-top';
 import { useNumberFormat } from '@/lib/numbers';
 import { useDateFormat } from '@/lib/dates';
 import { useCodeLabel } from '@/lib/labels';
+import { profitRowHref, profitRowLabel, useRemainderLabel } from '@/lib/cycle-options';
 
 /**
  * The summary at the top of Cycles, Products, Inventory, Sales, Customers and
@@ -25,6 +26,9 @@ import { useCodeLabel } from '@/lib/labels';
 export interface CycleProfitRow {
   cycleId: string;
   cycleCode: string;
+  /** A remainder's own row names its parent (§8, 2026-12-01). */
+  kind?: 'MAIN' | 'REMAINDER';
+  parent?: { id: string; code: string } | null;
   profit: number;
   roiPct: number | null;
 }
@@ -67,13 +71,15 @@ export function CyclesSummary() {
     queryKey: ['analytics', 'cycle-profitability'],
     queryFn: () => api.get('/analytics/cycle-profitability').then(rows<CycleProfitRow[]>),
   });
+  const remainderLabel = useRemainderLabel();
   const cards: SummaryCard[] = topEarningCycles(Array.isArray(data) ? data : []).map((c, i) => ({
     key: c.cycleId,
     label: t('cycleRank', { rank: formatNumber(i + 1) }),
-    subject: c.cycleCode,
+    // A remainder's own row (§8, 2026-12-01): its parent's code, its parent's page.
+    subject: profitRowLabel(c, remainderLabel),
     value: <Money value={c.profit} className="text-success" />,
     sub: c.roiPct == null ? undefined : t('roi', { pct: formatNumber(c.roiPct, { maximumFractionDigits: 1 }) }),
-    href: `/cycles/${c.cycleId}/details`,
+    href: profitRowHref(c),
     icon: TrendingUp,
     color: 'bg-blue-500',
   }));

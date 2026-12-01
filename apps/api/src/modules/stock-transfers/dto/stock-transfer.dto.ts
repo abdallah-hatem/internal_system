@@ -87,3 +87,21 @@ export class UndoStockTransferDto {
   @MaxLength(500)
   reason: string;
 }
+
+/**
+ * POST /cycles/:id/remainder — keep the rest of a cycle open as its remainder
+ * (§8, owner 2026-12-01): the move's lines and switch, the day and why. No
+ * target and no amounts: the remainder is made by the call, and its capital
+ * and shares are worked out on the server (a body sending its own is
+ * refused by the whitelist).
+ */
+export class KeepOpenDto extends PreviewStockTransferDto {
+  /** The Cairo day the goods were kept open; today when not given. */
+  @IsOptional()
+  @IsDateString()
+  movedOn?: string;
+
+  @IsString()
+  @MaxLength(500)
+  reason: string;
+}

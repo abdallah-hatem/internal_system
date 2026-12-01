@@ -1,5 +1,6 @@
 'use client';
 import { useAllRecords } from '@/lib/list-all';
+import { cycleChoices, useRemainderLabel, type CycleListRow } from '@/lib/cycle-options';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
 import { Select } from '@/components/ui/select';
@@ -106,6 +107,7 @@ export default function SettlementsPage() {
   const { items: cycles } = useAllRecords(['cycles'], '/cycles', undefined, {
     enabled: may.calculate,
   });
+  const remainderLabel = useRemainderLabel();
 
   // Settlements is a tab of Partners (2026-10-18), so the Partners tab's
   // figures — payouts, profit earned, running costs taken — are usually in
@@ -132,6 +134,12 @@ export default function SettlementsPage() {
       refetchNow(['users', 'participation']),
       refetchNow(['running-costs']),
       queryClient.invalidateQueries({ queryKey: ['cycles'] }),
+      // The cycle's own page, usually unmounted here and fresh for a minute:
+      // its status, its settlement (the "Main part settled" pill), and its
+      // remainder — funded by Mark paid, "to come" again on a reversal (§8,
+      // 2026-12-01; e2e TC-REM-01 found the page showing Selling after the pay).
+      refetchNow(['cycle']),
+      refetchNow(['cycle-remainder']),
       // A payout takes what was taken off it (§8): the cycle's Take money card says so.
       queryClient.invalidateQueries({ queryKey: ['take-money'] }),
     ]);
@@ -243,7 +251,9 @@ export default function SettlementsPage() {
   };
 
   const list: Settlement[] = Array.isArray(settlements) ? settlements : [];
-  const cycleList: any[] = Array.isArray(cycles) ? cycles : [];
+  // A cycle's open remainder is settled like any cycle (§8, 2026-12-01): its
+  // own option, so "Settle the remainder" lands here with it chosen.
+  const cycleList = cycleChoices(Array.isArray(cycles) ? (cycles as CycleListRow[]) : [], remainderLabel);
   // An address naming a cycle that is not in the list (deleted, mistyped) picks nothing,
   // rather than a blank picker whose Calculate would answer "not found".
   const chosenCycle = cycleList.some((c) => c.id === selectedCycle) ? selectedCycle : '';
@@ -267,9 +277,9 @@ export default function SettlementsPage() {
             onChange={setSelectedCycle}
             placeholder={t('selectCycle')}
             searchPlaceholder={tph('searchCycles')}
-            options={cycleList.map((c: any) => ({
+            options={cycleList.map((c) => ({
               value: c.id,
-              label: c.code,
+              label: c.label,
               hint: [c.originType && codeLabel('originType', c.originType), c.status && codeLabel('cycleStatus', c.status)].filter(Boolean).join(' · '),
             }))}
           />

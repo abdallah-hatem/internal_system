@@ -12,6 +12,7 @@ import {
 
 import { conflict, notFound } from '../../common/api-error';
 import { assertStrongPassword } from '../../common/assert-password';
+import { putInByParticipant } from '../../common/remainder-reads';
 import {
   investorName,
   madeUpInvestorEmail,
@@ -111,7 +112,9 @@ export class UsersService {
             exitCapitalEgp: true,
             exitProfitEgp: true,
             exitPaidEgp: true,
-            cycle: { select: { id: true, code: true, status: true } },
+            cycle: {
+              select: { id: true, code: true, status: true, kind: true },
+            },
           },
         },
         cycleInvestorEntries: {
@@ -122,11 +125,35 @@ export class UsersService {
             exitCapitalEgp: true,
             exitProfitEgp: true,
             exitPaidEgp: true,
-            cycle: { select: { id: true, code: true, status: true } },
+            cycle: {
+              select: { id: true, code: true, status: true, kind: true },
+            },
           },
         },
       },
     });
+
+    // On a remainder (§8, 2026-12-01) a contribution is a capital share still
+    // arriving from the parent's payout: what is counted as his is what has
+    // arrived, or the same money would be counted on the parent and again on
+    // the remainder before the parent is paid.
+    const remainderSeats = users.flatMap((u) =>
+      [...u.cyclePartnerEntries, ...u.cycleInvestorEntries]
+        .filter((e) => e.cycle.kind === 'REMAINDER')
+        .map((e) => e.id),
+    );
+    const arrivedOnRemainder = await putInByParticipant(
+      this.prisma,
+      remainderSeats,
+    );
+    const capitalOf = (entry: {
+      id: string;
+      contributionAmount: Prisma.Decimal;
+      cycle: { kind?: string };
+    }) =>
+      entry.cycle.kind === 'REMAINDER'
+        ? (arrivedOnRemainder.get(entry.id) ?? new Prisma.Decimal(0))
+        : new Prisma.Decimal(entry.contributionAmount);
 
     // Settled amounts hang off the participant row, not the user, so they are
     // fetched once and indexed rather than queried per person.
@@ -319,7 +346,7 @@ export class UsersService {
       >();
 
       for (const entry of entries) {
-        contributed = contributed.add(entry.contributionAmount);
+        contributed = contributed.add(capitalOf(entry));
         // Paid out and taken off the cycle before it settled (§8,
         // 2026-11-27): what he was handed is his capital back and his profit,
         // already — not a projection, and not counted again when the cycle's
@@ -355,7 +382,7 @@ export class UsersService {
           profit: new Prisma.Decimal(0),
           accrued: new Prisma.Decimal(0),
         };
-        row.contribution = row.contribution.add(entry.contributionAmount);
+        row.contribution = row.contribution.add(capitalOf(entry));
         row.profit = row.profit.add(settled?.profit ?? 0);
         row.accrued = row.accrued.add(entryAccrued);
         if (exit) {

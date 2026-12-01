@@ -3,6 +3,7 @@ import {
   carriedInEgp,
   carriedNetEgp,
 } from '../../common/carried-costs';
+import { PARENT_OF_ACTIVE_REMAINDER } from '../../common/cycle-remainder';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
 import { Injectable } from '@nestjs/common';
 import { sharedRunningCosts } from '../../common/running-cost-allocation';
@@ -94,6 +95,9 @@ import { unitsOnShelf } from '../../common/repositories/units-on-shelf';
 /** A cycle still running: anything but closed or cancelled (CLOSED_CYCLE_STATUSES). */
 export const ACTIVE_CYCLE_WHERE = {
   status: { notIn: [...CLOSED_CYCLE_STATUSES] as CycleStatus[] },
+  // A remainder is part of its parent, not a cycle of its own (§8, decision
+  // 2026-12-01): one shipment, one count.
+  kind: 'MAIN',
 } satisfies Prisma.ImportCycleWhereInput;
 
 /** How the top products are ranked. */
@@ -1211,7 +1215,9 @@ export class AnalyticsService {
     // of a finished cycle (rule 11). This read 'CLOSED' alone, so a cancelled
     // cycle stayed "active" on the dashboard for good (owner, 2026-10-17).
     const activeCycles = await this.prisma.importCycle.count({
-      where: ACTIVE_CYCLE_WHERE,
+      // A parent Closed while its remainder still sells counts as active (§8,
+      // review of PR #26): one shipment, one count, while any of it is open.
+      where: { OR: [ACTIVE_CYCLE_WHERE, PARENT_OF_ACTIVE_REMAINDER] },
     });
 
     // Inventory value: sum of remainingQty * landedUnitCostEgp from InventoryBatch
@@ -1716,11 +1722,18 @@ export class AnalyticsService {
     const money = (v: Prisma.Decimal) => Number(v.toDecimalPlaces(2));
 
     const cycles = await this.prisma.importCycle.findMany({
-      where: scope === null ? undefined : { id: { in: [...scope] } },
+      // A remainder is its own row ("<code> · Remainder", decision
+      // 2026-12-01) — except one undone (CANCELLED), which is gone.
+      where: {
+        ...(scope === null ? {} : { id: { in: [...scope] } }),
+        NOT: { kind: 'REMAINDER', status: 'CANCELLED' },
+      },
       select: {
         id: true,
         code: true,
         status: true,
+        kind: true,
+        parent: { select: { id: true, code: true } },
         originType: true,
         // A leg in handovers makes the profit an estimate until its freight
         // is final (§2, 2026-11-20).
@@ -1930,6 +1943,9 @@ export class AnalyticsService {
         cycleId: cycle.id,
         cycleCode: cycle.code,
         status: cycle.status,
+        /** MAIN, or a remainder of `parent` (§8, 2026-12-01): "<parent> · Remainder". */
+        kind: cycle.kind ?? 'MAIN',
+        parent: cycle.parent ?? null,
         originType: cycle.originType,
         investment: money(investment),
         supplierRefundsEgp: money(supplierRefunds),

@@ -19,6 +19,11 @@ import {
 import { parseCurrencyCode, parseRateToEgp } from '../../common/fx-rate';
 import { recordContributionChange } from '../../common/contribution-ledger';
 import {
+  remainderParentNotPaidRefusal,
+  stillOwedIntoRemainder,
+} from '../../common/cycle-remainder';
+import { putInByParticipant } from '../../common/remainder-reads';
+import {
   agreedSplitIsEqual,
   exitedShareOf,
   profitShareOf,
@@ -1082,22 +1087,60 @@ export class PartnerAccountsService {
         amountEgp: string;
         movementId: string;
       }[] = [];
+      // A remainder's share still owed (§8, 2026-12-01): what is paid in
+      // arrives against his fixed share, never above it.
+      const arrived =
+        cycle.kind === 'REMAINDER'
+          ? await putInByParticipant(
+              tx,
+              lines.map((l) => l.participant.id),
+            )
+          : null;
       for (const l of lines) {
-        const before = l.participant.contributionAmount;
-        const after = D(before).add(l.amount);
-        await tx.cycleParticipant.update({
-          where: { id: l.participant.id },
-          data: { contributionAmount: after },
-        });
-        await recordContributionChange(tx, {
-          cycleId,
-          cycleCode: cycle.code,
-          participantId: l.participant.id,
-          before,
-          after,
-          isInvestor: false,
-          actorId,
-        });
+        if (arrived) {
+          const putIn = arrived.get(l.participant.id) ?? D(0);
+          const owed = stillOwedIntoRemainder(
+            l.participant.contributionAmount,
+            putIn,
+          );
+          if (l.amount.gt(owed)) {
+            throw badRequest(
+              'REMAINDER_PAID_IN_MORE_THAN_OWED',
+              `${nameOf(l.participant)} owes ${formatMoney(owed)} EGP into ${cycle.code}; ${formatMoney(l.amount)} EGP is more than that.`,
+              {
+                partner: nameOf(l.participant),
+                cycle: cycle.code,
+                owed: formatMoney(owed),
+                amount: formatMoney(l.amount),
+              },
+            );
+          }
+          await recordContributionChange(tx, {
+            cycleId,
+            cycleCode: cycle.code,
+            participantId: l.participant.id,
+            before: putIn,
+            after: putIn.add(l.amount),
+            isInvestor: false,
+            actorId,
+          });
+        } else {
+          const before = l.participant.contributionAmount;
+          const after = D(before).add(l.amount);
+          await tx.cycleParticipant.update({
+            where: { id: l.participant.id },
+            data: { contributionAmount: after },
+          });
+          await recordContributionChange(tx, {
+            cycleId,
+            cycleCode: cycle.code,
+            participantId: l.participant.id,
+            before,
+            after,
+            isInvestor: false,
+            actorId,
+          });
+        }
         const m = await tx.partnerAccountMovement.create({
           data: {
             partnerUserId: l.participant.partnerUserId!,
@@ -1219,7 +1262,7 @@ export class PartnerAccountsService {
       const m = await tx.partnerAccountMovement.findUniqueOrThrow({
         where: { id: movementId },
         include: {
-          cycle: { select: { id: true, code: true, status: true } },
+          cycle: { select: { id: true, code: true, status: true, kind: true } },
           participant: true,
         },
       });
@@ -1269,6 +1312,34 @@ export class PartnerAccountsService {
         if (!m.cycle || !m.participant) throw notFound('participant');
         if (CLOSED_FOR_ACCOUNTS.includes(m.cycle.status))
           throw closedCycle(m.cycle);
+        if (m.cycle.kind === 'REMAINDER') {
+          // A share still owed into a remainder, paid in from his account
+          // (§8, 2026-12-01): taking it back leaves his share as it was and
+          // the ledger's put-in lower — owed again.
+          await assertRemainderSettlementOpen(tx, m.cycle);
+          const putIn =
+            (await putInByParticipant(tx, [m.participant.id])).get(
+              m.participant.id,
+            ) ?? D(0);
+          await recordContributionChange(tx, {
+            cycleId: m.cycle.id,
+            cycleCode: m.cycle.code,
+            participantId: m.participant.id,
+            before: putIn,
+            after: putIn.sub(m.amountEgp),
+            isInvestor: false,
+            actorId,
+          });
+          return tx.partnerAccountMovement.update({
+            where: { id: movementId },
+            data: {
+              reversedAt: new Date(),
+              reversedBy: actorId,
+              reversalReason: reason.trim(),
+            },
+            include: { cycle: { select: { id: true, code: true } } },
+          });
+        }
         await assertFundingOpen(tx, m.cycle.id);
         const before = m.participant.contributionAmount;
         if (D(before).lt(m.amountEgp)) {
@@ -1344,12 +1415,59 @@ export class PartnerAccountsService {
     await lockCycle(tx, cycleId);
     const cycle = await tx.importCycle.findUnique({
       where: { id: cycleId },
-      select: { id: true, code: true, status: true, currency: true },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        currency: true,
+        kind: true,
+        parentCycleId: true,
+        fundedBySettlementId: true,
+      },
     });
     if (!cycle) throw notFound('cycle');
     if (CLOSED_FOR_ACCOUNTS.includes(cycle.status)) throw closedCycle(cycle);
+    if (cycle.kind === 'REMAINDER') {
+      // Into a remainder only a capital share still owed is paid in, once
+      // the parent's payout has left in what it could (decision 2026-12-01).
+      if (!cycle.fundedBySettlementId) {
+        const parent = await tx.importCycle.findUnique({
+          where: { id: cycle.parentCycleId ?? cycleId },
+          select: { code: true },
+        });
+        throw remainderParentNotPaidRefusal(cycle.code, parent?.code ?? '');
+      }
+      await assertRemainderSettlementOpen(tx, cycle);
+      return cycle;
+    }
     await assertFundingOpen(tx, cycleId);
     return cycle;
+  }
+}
+
+/**
+ * A remainder whose own settlement is approved or paid takes no more capital
+ * in and gives none back: its split is agreed (§8, 2026-10-18 rule, applied
+ * to a remainder 2026-12-01).
+ */
+async function assertRemainderSettlementOpen(
+  tx: Db,
+  cycle: { id: string; code: string },
+) {
+  const agreed = await tx.settlement.findFirst({
+    where: { cycleId: cycle.id, status: { in: ['APPROVED', 'PAID'] } },
+    select: { status: true },
+  });
+  if (agreed) {
+    throw badRequest(
+      'FUNDING_LOCKED_AFTER_SETTLEMENT',
+      `Cycle ${cycle.code}'s settlement is ${agreed.status === 'PAID' ? 'paid' : 'approved'}; its funding can no longer change. Reverse the settlement first.`,
+      {
+        cycle: cycle.code,
+        reason:
+          agreed.status === 'PAID' ? 'SETTLEMENT_PAID' : 'SETTLEMENT_APPROVED',
+      },
+    );
   }
 }
 

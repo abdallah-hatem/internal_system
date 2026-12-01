@@ -69,6 +69,9 @@ export const PARAM_KINDS: Record<string, Record<string, CodeKind>> = {
   TRANSFER_TARGET_CLOSED: { status: 'cycleStatus' },
   // A settlement's status (APPROVED/PAID) or the cycle's (SETTLEMENT/CLOSED/CANCELLED).
   PROFIT_DRAW_CYCLE_LOCKED: { status: 'profitDrawLock' },
+  // A cycle's remainder (§8, 2026-12-01): its parent's status, and what happened on it.
+  REMAINDER_PARENT_NOT_SELLING: { status: 'cycleStatus' },
+  REMAINDER_HAS_ACTIVITY: { what: 'remainderActivity' },
 };
 
 export function resolveApiError(

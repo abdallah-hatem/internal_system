@@ -44,6 +44,11 @@ import {
 } from '../../common/investor-exit';
 import { deductionsFor } from '../../common/profit-draws';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
+import {
+  openRemainderOf,
+  putInByParticipant,
+} from '../../common/remainder-reads';
+import { exitRemainderOpenRefusal } from '../../common/cycle-remainder';
 import type {
   CreateCapitalBackDto,
   CreateProfitDrawDto,
@@ -593,6 +598,27 @@ export class ProfitDrawsService {
       anyExited: exited.length > 0,
     });
 
+    // On a remainder (§8, 2026-12-01) a contribution is a capital share,
+    // arriving from the parent's payout: only what has arrived can come back
+    // early — before the parent is paid, nothing (scenario S17).
+    const cycleTable = db.importCycle as Partial<Db['importCycle']> | undefined;
+    const kind =
+      typeof cycleTable?.findUnique === 'function'
+        ? (
+            await db.importCycle.findUnique({
+              where: { id: cycleId },
+              select: { kind: true },
+            })
+          )?.kind
+        : undefined;
+    const arrived =
+      kind === 'REMAINDER'
+        ? await putInByParticipant(
+            db,
+            participants.map((p) => p.id),
+          )
+        : null;
+
     const seen = new Set<string>();
     const people: CapitalRoom[] = [];
     for (const p of participants) {
@@ -601,7 +627,9 @@ export class ProfitDrawsService {
       seen.add(userId);
       const who = p.partner ?? p.investor;
       const taken = takenBy(userId);
-      const contribution = new Prisma.Decimal(p.contributionAmount);
+      const contribution = arrived
+        ? (arrived.get(p.id) ?? ZERO)
+        : new Prisma.Decimal(p.contributionAmount);
       const r = p.exitedOn
         ? { recoveredEgp: contribution, availableEgp: ZERO }
         : capitalRoom({ share: liveShare, contribution, taken });
@@ -933,9 +961,18 @@ export class ProfitDrawsService {
     await lockCycle(tx, cycleId);
     const cycle = await tx.importCycle.findUnique({
       where: { id: cycleId },
-      select: { id: true, code: true, status: true },
+      select: { id: true, code: true, status: true, kind: true },
     });
     if (!cycle) throw notFound('cycle');
+    // Not while the cycle has a remainder open, nor on a remainder (§8,
+    // decision 2026-12-01): the remainder's shares and capital were fixed
+    // with him on it, and an exit priced on the parent alone would pay him
+    // a profit the remainder may still change.
+    const open =
+      cycle.kind === 'REMAINDER' ? null : await openRemainderOf(tx, cycleId);
+    if (cycle.kind === 'REMAINDER' || open) {
+      throw exitRemainderOpenRefusal(open?.code ?? cycle.code);
+    }
     const row = await tx.cycleParticipant.findFirst({
       where: { id: participantId, cycleId },
       include: {

@@ -21,10 +21,10 @@ import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { localName } from '@/lib/localized-name';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../../../lib/api';
 import { Money } from '../../../../../components/ui/money';
-import { ShoppingCart, Boxes, Scale, TrendingUp } from '@/components/ui/icons';
+import { ShoppingCart, Boxes, Scale } from '@/components/ui/icons';
 import { BackLink } from '../../../../../components/ui/back-link';
 import { ContinueSetupLink } from '@/components/cycles/continue-setup';
 import { CycleStatusButton } from '@/components/cycles/cycle-status-button';
@@ -40,32 +40,13 @@ import { FundingCard, FundingCardSkeleton } from '@/components/cycles/funding-ca
 import { TakeMoneyCard } from '@/components/cycles/take-money-card';
 import { CycleDamagesSection, MarkDamagedButton, damageableOf, useCycleDamages } from '@/components/cycles/cycle-damages';
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
-import { CarriedCostsNote } from '@/components/cycles/carried-costs-note';
+import { ProfitCard, ProfitCardSkeleton, type CycleProfit } from '@/components/cycles/profit-card';
+import { KeepOpenButton } from '@/components/cycles/keep-open-dialog';
+import { CyclePartPills, CyclePartTabs, useCyclePart } from '@/components/cycles/cycle-parts';
+import { RemainderPanel, RemainderPanelSkeleton } from '@/components/cycles/remainder-panel';
+import { hasSettlement } from '@/lib/cycle-remainder';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
 
-/**
- * One cycle's line from the analytics profitability figure — the same one the
- * cycle list and the Analytics page read, so profit is defined once (rule 11).
- * A cycle with nothing received yet has no line.
- */
-interface CycleProfit {
-  cycleCode: string;
-  profit: number;
-  totalRevenue: number;
-  totalCost: number;
-  lossesEgp?: number;
-  supplierRefundsEgp?: number;
-  /** Expenses charged to the cycle, already off profit (L6). */
-  expensesEgp?: number;
-  /** Other income credited to the cycle, already in profit (L6). */
-  otherIncomeEgp?: number;
-  /** Of the expenses, costs carried in with leftovers, and carried out (§8, 2026-12-01). */
-  carriedInEgp?: number;
-  carriedOutEgp?: number;
-  roiPct: number | null;
-  /** A leg in handovers whose freight is not final yet: the profit is an estimate (§2, 2026-11-20). */
-  freightEstimate?: boolean;
-}
 const num = (v: unknown) => Number(v ?? 0);
 
 export default function CycleDetailsPage() {
@@ -116,13 +97,23 @@ export default function CycleDetailsPage() {
   });
   const lenderNames = (financing?.financings ?? []).map((f) => f.lender?.name).filter(Boolean) as string[];
 
-  if (isLoading) {
+  // A cycle that kept its rest open has two parts, as tabs (§8, owner
+  // 2026-12-01, option A); the open one is in the address (`?part=remainder`).
+  const [part, setPart] = useCyclePart();
+  // A remainder's own address is its parent's page on the Remainder tab.
+  const parentOfRemainder = cycle?.kind === 'REMAINDER' ? (cycle.parent?.id as string | undefined) : undefined;
+  useEffect(() => {
+    if (parentOfRemainder) router.replace(`/${locale}/cycles/${parentOfRemainder}/details?part=remainder`, { scroll: false });
+  }, [parentOfRemainder, router, locale]);
+
+  if (isLoading || parentOfRemainder) {
     return (
       <div className="space-y-6">
         <BackLink onClick={() => router.push(`/${locale}/cycles`)} />
         {/* The list the person came from already knows the route: a China cycle's six places, or a UAE one's four. */}
         <CycleDetailSkeleton
           direct={cachedListRow<{ id: string; originType?: string }>(queryClient, 'cycles', id)?.originType === 'UAE_DIRECT'}
+          remainder={part === 'remainder' || !!parentOfRemainder}
         />
       </div>
     );
@@ -158,6 +149,8 @@ export default function CycleDetailsPage() {
   const fullyPaidByFriends = lenderPaid > 0 && fullyLent;
   const financingClosed =
     ['SETTLEMENT', 'CLOSED', 'CANCELLED'].includes(cycle.status) || !!fundingLock;
+  const remainderTag = cycle.remainder ?? null;
+  const showRemainder = !!remainderTag && part === 'remainder';
 
   return (
     <div className="space-y-6">
@@ -170,24 +163,41 @@ export default function CycleDetailsPage() {
             {cycle.originType === 'CHINA' ? t('china') : t('uaeDirect')} · {cycle.currency} ·{' '}
             <span data-testid="cycle-status">{codeLabel('cycleStatus', cycle.status)}</span>
           </p>
+          {remainderTag && (
+            <div className="mt-2">
+              <CyclePartPills mainSettled={hasSettlement(cycle.settlements, ['PAID'])} tag={remainderTag} />
+            </div>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ContinueSetupLink
-            cycleId={cycle.id}
-            status={cycle.status}
-            className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-700 touch-manipulation"
-          />
-          <CycleStatusButton cycleId={cycle.id} status={cycle.status} />
-          <MoveLeftoversButton cycleId={cycle.id} cycleCode={cycle.code} status={cycle.status} />
-          <button
-            type="button"
-            onClick={() => router.push(`/${locale}${viewPath('settlements', { cycle: cycle.id })}`)}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            <Scale className="h-4 w-4" /> {t('settlement')}
-          </button>
-        </div>
+        {/* The main part's actions; the remainder's are on its tab. */}
+        {!showRemainder && (
+          <div className="flex flex-wrap items-center gap-2">
+            <ContinueSetupLink
+              cycleId={cycle.id}
+              status={cycle.status}
+              className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-700 touch-manipulation"
+            />
+            <CycleStatusButton cycleId={cycle.id} status={cycle.status} />
+            <MoveLeftoversButton cycleId={cycle.id} cycleCode={cycle.code} status={cycle.status} />
+            {/* Settle the main part, keep its slow tail open (§8, 2026-12-01). */}
+            <KeepOpenButton cycle={cycle} />
+            <button
+              type="button"
+              onClick={() => router.push(`/${locale}${viewPath('settlements', { cycle: cycle.id })}`)}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Scale className="h-4 w-4" /> {t('settlement')}
+            </button>
+          </div>
+        )}
       </div>
+
+      {remainderTag && <CyclePartTabs value={showRemainder ? 'remainder' : 'main'} onChange={setPart} />}
+
+      {showRemainder ? (
+        <RemainderPanel parentId={cycle.id} onUndone={() => setPart('main')} />
+      ) : (
+      <>
 
       {/* Where the goods are — layout A, chosen by the owner (I3). */}
       <GoodsLocationCards originType={cycle.originType} shipment={shipment} batches={batches} transfers={transfers} />
@@ -316,6 +326,8 @@ export default function CycleDetailsPage() {
 
       {/* What was written off as damaged in storage, with Undo (§3, 2026-11-28). */}
       <CycleDamagesSection cycleId={cycle.id} />
+      </>
+      )}
     </div>
   );
 }
@@ -351,8 +363,9 @@ function SectionSkeleton({ title, icon, sizes }: { title: string; icon: React.Re
   );
 }
 
-function CycleDetailSkeleton({ direct }: { direct: boolean }) {
+function CycleDetailSkeleton({ direct, remainder = false }: { direct: boolean; remainder?: boolean }) {
   const t = useTranslations('cycles');
+  const tr = useTranslations('remainder');
   return (
     <SkeletonRegion className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -361,13 +374,27 @@ function CycleDetailSkeleton({ direct }: { direct: boolean }) {
           <SkeletonText className="w-44" lineClassName="mt-1" />
         </div>
         {/* Change status, Move leftovers, Settlement: bordered text-sm buttons, 38px. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-9.5 w-36 rounded-lg" />
-          <Skeleton className="h-9.5 w-36 rounded-lg" />
-          <Skeleton className="h-9.5 w-32 rounded-lg" />
-        </div>
+        {!remainder && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-9.5 w-36 rounded-lg" />
+            <Skeleton className="h-9.5 w-36 rounded-lg" />
+            <Skeleton className="h-9.5 w-32 rounded-lg" />
+          </div>
+        )}
       </div>
 
+      {/* Opened on the Remainder tab (§8, 2026-12-01): the tabs, then that panel's tracing. */}
+      {remainder ? (
+        <>
+          <div className="flex gap-1 border-b border-border">
+            {[tr('tabMain'), tr('tabRemainder')].map((label) => (
+              <span key={label} className="px-4 py-2.5 text-sm font-medium text-muted-foreground">{label}</span>
+            ))}
+          </div>
+          <RemainderPanelSkeleton />
+        </>
+      ) : (
+      <>
       <GoodsLocationSkeleton direct={direct} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -379,20 +406,7 @@ function CycleDetailSkeleton({ direct }: { direct: boolean }) {
         ))}
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-          <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          {t('profit')}
-        </h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {repeat(6, (i) => (
-            <div key={i}>
-              <SkeletonText size="xs" className="w-16" />
-              <SkeletonText size={i < 2 ? 'lg' : 'sm'} className="w-24" />
-            </div>
-          ))}
-        </div>
-      </div>
+      <ProfitCardSkeleton />
 
       <ShipmentPanelSkeleton inside />
 
@@ -410,76 +424,9 @@ function CycleDetailSkeleton({ direct }: { direct: boolean }) {
         icon={<Boxes className="h-4 w-4 text-muted-foreground" />}
         sizes={['sm', 'xs', 'xs', 'sm', 'xs']}
       />
+      </>
+      )}
     </SkeletonRegion>
-  );
-}
-
-/** Profit as the analytics figure states it — revenue less cost of goods sold, plus refunds, less losses, less expenses charged to the cycle, plus its other income. */
-function ProfitCard({ figure }: { figure?: CycleProfit }) {
-  const t = useTranslations('cycles');
-  const th = useTranslations('handovers');
-  return (
-    <div data-testid="cycle-profit-card" className="rounded-xl border border-border bg-card p-5">
-      <h2 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-        <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        {t('profit')}
-        {figure?.freightEstimate && (
-          <span
-            data-testid="cycle-profit-estimate"
-            title={th('profitEstimateHint')}
-            className="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-medium text-accent-800"
-          >
-            {th('profitEstimate')}
-          </span>
-        )}
-      </h2>
-      {figure?.freightEstimate && (
-        <p data-testid="cycle-profit-estimate-hint" className="-mt-1 mb-3 text-xs text-muted-foreground">
-          {th('profitEstimateHint')}
-        </p>
-      )}
-      {!figure ? (
-        <p className="text-sm text-muted-foreground">{t('profitNotYet')}</p>
-      ) : (
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <div>
-            <dt className="text-xs text-muted-foreground">{t('profit')}</dt>
-            <dd data-testid="cycle-profit-value" className={`text-lg font-bold ${figure.profit > 0 ? 'text-success' : figure.profit < 0 ? 'text-destructive' : 'text-foreground'}`}>
-              <Money value={figure.profit} />
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t('roi')}</dt>
-            <dd className="text-lg font-bold text-foreground">
-              {figure.roiPct === null ? '—' : <span dir="ltr">{figure.roiPct}%</span>}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t('profitRevenue')}</dt>
-            <dd className="text-sm text-foreground"><Money value={figure.totalRevenue} /></dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t('profitCost')}</dt>
-            <dd className="text-sm text-foreground"><Money value={figure.totalCost} /></dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t('profitLosses')}</dt>
-            <dd data-testid="cycle-profit-losses" className="text-sm text-foreground"><Money value={figure.lossesEgp ?? 0} /></dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">{t('profitExpenses')}</dt>
-            <dd data-testid="cycle-profit-expenses" className="text-sm text-foreground"><Money value={figure.expensesEgp ?? 0} /></dd>
-            <CarriedCostsNote inEgp={figure.carriedInEgp} outEgp={figure.carriedOutEgp} />
-          </div>
-          {!!figure.otherIncomeEgp && (
-            <div>
-              <dt className="text-xs text-muted-foreground">{t('profitOtherIncome')}</dt>
-              <dd data-testid="cycle-profit-other-income" className="text-sm text-foreground"><Money value={figure.otherIncomeEgp} /></dd>
-            </div>
-          )}
-        </dl>
-      )}
-    </div>
   );
 }
 

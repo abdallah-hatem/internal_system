@@ -86,6 +86,7 @@ function tables(): Tables {
     id: cid,
     code,
     status: 'SELLING',
+    kind: 'MAIN',
     originType: 'UAE_DIRECT',
     createdAt: new Date(),
   });

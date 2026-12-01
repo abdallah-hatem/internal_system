@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Forklift, Undo2 } from '@/components/ui/icons';
@@ -15,7 +15,8 @@ import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
 import { useToast } from '@/components/ui/toast';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
-import { MoveLeftoversDialog, TRANSFER_QUERY_KEYS } from './move-leftovers-dialog';
+import { MoveLeftoversDialog } from './move-leftovers-dialog';
+import { TRANSFER_QUERY_KEYS } from './movable-lines';
 import { CarriedCostsTable } from './carried-costs-table';
 
 /** Leftovers moved out of and into a cycle (§8, L5) — one cache entry per cycle. */
@@ -32,27 +33,11 @@ export function useCycleTransfers(cycleId: string | undefined) {
  * selling or settling — the statuses the server takes leftovers from. Whether
  * there is anything to move, and whether the cycle is paid out or still has
  * goods on the way, the dialog asks the server and says.
- *
- * Coming back from "Start a new cycle for them" the page carries `?moveTo=`,
- * which opens the dialog with that cycle chosen (and is then dropped, so a
- * reload does not open it again).
  */
 export function MoveLeftoversButton({ cycleId, cycleCode, status }: { cycleId: string; cycleCode: string; status: string | undefined }) {
   const t = useTranslations('transfers');
   const allowed = useCan('stockTransfer.create');
-  const [open, setOpen] = useState<{ target?: string } | null>(null);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    const target = url.searchParams.get('moveTo');
-    if (!target) return;
-    url.searchParams.delete('moveTo');
-    window.history.replaceState(window.history.state, '', url.toString());
-    // Reading the address once, after it rendered: there is nothing to sync.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOpen({ target });
-  }, []);
+  const [open, setOpen] = useState(false);
 
   if (!allowed || !canMoveFrom(status)) return null;
   return (
@@ -60,19 +45,12 @@ export function MoveLeftoversButton({ cycleId, cycleCode, status }: { cycleId: s
       <button
         type="button"
         data-testid="move-leftovers"
-        onClick={() => setOpen({})}
+        onClick={() => setOpen(true)}
         className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted touch-manipulation"
       >
         <Forklift className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('moveLeftovers')}
       </button>
-      {open && (
-        <MoveLeftoversDialog
-          cycleId={cycleId}
-          cycleCode={cycleCode}
-          initialTargetId={open.target}
-          onClose={() => setOpen(null)}
-        />
-      )}
+      {open && <MoveLeftoversDialog cycleId={cycleId} cycleCode={cycleCode} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -148,24 +126,35 @@ function TransferList({
           const units = r.lines.reduce((s, l) => s + Number(l.qty), 0);
           const carried = Number(r.carriedTotalEgp ?? 0);
           const carries = !!r.carriesCosts && (r.carriedCosts?.length ?? 0) > 0 && carried !== 0;
-          const summaryKey = direction === 'out'
-            ? carries ? (carried < 0 ? 'summaryOutGain' : 'summaryOutCarried') : 'summaryOut'
-            : carries ? (carried < 0 ? 'summaryInGain' : 'summaryInCarried') : 'summaryIn';
+          // The keep-open move (§8, 2026-12-01) reads "kept open in the
+          // remainder", never "moved to CYC-… · R": it is the same cycle's tail.
+          const keptOpen = direction === 'out' && !!r.keptOpen;
+          const summaryKey = keptOpen
+            ? carries ? (carried < 0 ? 'summaryKeptOpenGain' : 'summaryKeptOpenCarried') : 'summaryKeptOpen'
+            : direction === 'out'
+              ? carries ? (carried < 0 ? 'summaryOutGain' : 'summaryOutCarried') : 'summaryOut'
+              : carries ? (carried < 0 ? 'summaryInGain' : 'summaryInCarried') : 'summaryIn';
           const share = r.goodsCostEgp && Number(r.goodsCostEgp) > 0
             ? Number(r.totalCostEgp) / Number(r.goodsCostEgp)
             : null;
           return (
-            <li key={r.id} data-testid="transfer-row" data-direction={direction} data-status={r.status} className="space-y-1 py-3">
+            <li key={r.id} data-testid="transfer-row" data-direction={direction} data-status={r.status} data-kept-open={keptOpen || undefined} className="space-y-1 py-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span className="text-muted-foreground">{formatDate(r.movedOn)}</span>
                 <span className="font-medium text-foreground">
-                  {t.rich(direction === 'out' ? 'toCycle' : 'fromCycle', {
-                    code: () => (
-                      <Link href={`/cycles/${other.id}/details`} className="font-mono underline-offset-2 hover:underline">
-                        <bdi dir="ltr">{other.code}</bdi>
-                      </Link>
-                    ),
-                  })}
+                  {keptOpen ? (
+                    <Link href={`/cycles/${r.fromCycle.id}/details?part=remainder`} className="underline-offset-2 hover:underline">
+                      {t('keptOpenInRemainder')}
+                    </Link>
+                  ) : (
+                    t.rich(direction === 'out' ? 'toCycle' : 'fromCycle', {
+                      code: () => (
+                        <Link href={`/cycles/${other.id}/details`} className="font-mono underline-offset-2 hover:underline">
+                          <bdi dir="ltr">{other.code}</bdi>
+                        </Link>
+                      ),
+                    })
+                  )}
                 </span>
                 <span data-testid="transfer-cost" className={undone ? 'text-muted-foreground line-through' : 'text-foreground'}>
                   <Money value={Number(r.totalCostEgp)} />

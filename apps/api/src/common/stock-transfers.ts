@@ -30,7 +30,13 @@ export const TRANSFER_TARGET_REFUSED = [
 ] as const;
 
 /** Codes the transfer refusals carry (rule 9) — the web translates each. */
-type Cycle = { id: string; code: string; status: string };
+type Cycle = {
+  id: string;
+  code: string;
+  status: string;
+  /** MAIN, or REMAINDER (§8, 2026-12-01); absent reads as MAIN. */
+  kind?: string;
+};
 
 /**
  * Why `cycle` cannot hand leftovers on, or null. `paid`: the cycle has a PAID
@@ -38,6 +44,16 @@ type Cycle = { id: string; code: string; status: string };
  * now would take value from a cycle already split.
  */
 export function sourceRefusal(cycle: Cycle, opts: { paid: boolean }) {
+  // A remainder keeps its goods until it settles (decision 2026-12-01,
+  // GUESS): its capital was fixed when it was kept open, and moving goods on
+  // would leave it paying for goods it no longer holds.
+  if (cycle.kind === 'REMAINDER') {
+    return badRequest(
+      'REMAINDER_NO_MOVE_OUT',
+      `${cycle.code} is a remainder; its goods stay in it until it is settled.`,
+      { cycle: cycle.code },
+    );
+  }
   if (!(TRANSFER_SOURCE_STATUSES as readonly string[]).includes(cycle.status)) {
     return badRequest(
       'TRANSFER_SOURCE_NOT_SELLING',
@@ -64,6 +80,15 @@ export function targetRefusal(from: Pick<Cycle, 'id' | 'code'>, to: Cycle) {
       { cycle: from.code },
     );
   }
+  // Goods reach a remainder once, by Keep the rest open (decision 2026-12-01,
+  // GUESS): its capital is that move's cost and the costs it carried.
+  if (to.kind === 'REMAINDER') {
+    return badRequest(
+      'TRANSFER_TARGET_REMAINDER',
+      `${to.code} is a remainder; nothing more can be moved into it once it is kept open.`,
+      { cycle: to.code },
+    );
+  }
   if ((TRANSFER_TARGET_REFUSED as readonly string[]).includes(to.status)) {
     return badRequest(
       'TRANSFER_TARGET_CLOSED',
@@ -83,6 +108,8 @@ export interface ShelfBatch {
   saleableQty: Prisma.Decimal.Value;
   /** Units on this batch held for a shop's request right now. */
   heldQty: Prisma.Decimal.Value;
+  /** The shops those holds are for, by name (spec 18): the refusal names them. */
+  heldFor?: string[];
   landedUnitCostEgp: Prisma.Decimal.Value;
   createdAt: Date;
 }
@@ -167,6 +194,29 @@ export function planTransferLines(
     const own = fifo(batches.filter((b) => b.productId === w.productId));
     const available = own.reduce((s, b) => s.add(movableOn(b)), ZERO);
     const requested = D(w.qty);
+    // Units on the shelf held for a shop's request (spec 18, 2026-12-01):
+    // named, so "Only 0 can be moved" never reads as a wrong count of a
+    // product that is plainly on the shelf.
+    const held = own.reduce(
+      (s, b) => s.add(Prisma.Decimal.min(D(b.heldQty), D(b.saleableQty))),
+      ZERO,
+    );
+    if (requested.gt(available) && held.gt(0)) {
+      const shops = [...new Set(own.flatMap((b) => b.heldFor ?? []))].join(
+        ', ',
+      );
+      throw badRequest(
+        'TRANSFER_UNITS_HELD',
+        `Only ${formatQty(available)} of ${nameOf(w.productId)} can be moved; ${formatQty(held)} on the shelf ${held.eq(1) ? 'is' : 'are'} held for ${shops || "a shop's request"}. ${formatQty(requested)} was asked for.`,
+        {
+          product: nameOf(w.productId),
+          available: formatQty(available),
+          requested: formatQty(requested),
+          held: formatQty(held),
+          shops: shops || '—',
+        },
+      );
+    }
     if (requested.gt(available)) {
       throw badRequest(
         'TRANSFER_MORE_THAN_ON_SHELF',

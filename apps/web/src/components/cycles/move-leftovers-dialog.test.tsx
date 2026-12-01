@@ -32,6 +32,10 @@ const state = vi.hoisted(() => ({
   previewRefusal: null as Refusal,
   previews: [] as unknown[],
   gets: [] as string[],
+  /** What `/transfers/movable` answers once a move is accepted — the shelf after it (spec 18). */
+  afterMove: null as unknown,
+  /** Holds `/transfers/movable` back until released (spec 18: a slow fresh read). */
+  movableGate: null as Promise<void> | null,
 }));
 
 vi.mock('@/lib/auth-context', () => ({
@@ -79,7 +83,10 @@ vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string) => {
       state.gets.push(url);
-      if (url === '/cycles/cyc-a/transfers/movable') return Promise.resolve({ data: { data: state.movable } });
+      if (url === '/cycles/cyc-a/transfers/movable') {
+        const answer = () => ({ data: { data: structuredClone(state.movable) } });
+        return state.movableGate ? state.movableGate.then(answer) : Promise.resolve(answer());
+      }
       if (url === '/cycles/cyc-a/transfers') return Promise.resolve({ data: { data: state.transfers } });
       if (url === '/cycles') return Promise.resolve({ data: { data: CYCLES, meta: { nextCursor: null } } });
       return Promise.resolve({ data: { data: [] } });
@@ -95,6 +102,8 @@ vi.mock('@/lib/api', () => ({
       }
       state.writes.push({ url, body });
       if (state.refusal) return Promise.reject({ response: { status: 400, data: { error: state.refusal } } });
+      // The units have moved: the shelf the server now reports is the one after.
+      if (url === '/cycles/cyc-a/transfers' && state.afterMove) state.movable = state.afterMove;
       return Promise.resolve({ data: { data: {} } });
     },
   },
@@ -118,12 +127,14 @@ beforeEach(() => {
   state.preview = { totalCostEgp: '4300.00', lines: [], samples: [], carry: null };
   state.previewRefusal = null;
   state.previews = [];
+  state.afterMove = null;
+  state.movableGate = null;
 });
 afterEach(() => cleanup());
 
 let client: QueryClient;
-function wrap(node: ReactNode) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function wrap(node: ReactNode, existing?: QueryClient) {
+  client = existing ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
       <QueryClientProvider client={client}>
@@ -196,14 +207,10 @@ describe('Move leftovers', () => {
     }
   });
 
-  it('a target chosen before opening (back from a new cycle) is already picked', async () => {
-    await open({ initialTargetId: 'cyc-b' });
-    expect(within(dialog()).getByRole('combobox').textContent).toContain('CYC-B');
-  });
-
-  it('“Start a new cycle for them” goes to the wizard, saying which cycle the leftovers are from', async () => {
+  it('spec 6 — there is no “Start a new cycle for them” link any more (a slow tail is kept open in the remainder)', async () => {
     await open();
-    expect(within(dialog()).getByTestId('move-new-cycle').getAttribute('href')).toBe('/cycles/new?leftoversFrom=cyc-a');
+    expect(within(dialog()).queryByTestId('move-new-cycle')).toBeNull();
+    expect(dialog().querySelector('a[href*="leftoversFrom"]')).toBeNull();
   });
 
   it('a number typed is never overwritten when what is on the shelf is read again', async () => {
@@ -270,6 +277,86 @@ describe('Move leftovers', () => {
   });
 });
 
+/**
+ * Spec 18 / S38 (2026-12-01): the owner was refused "Only 0 of Universal
+ * motorcycle screws 177 pcs — Green can be moved; 1 was asked for" by
+ * POST /transfers/preview with a screw on the shelf. Two ways the form asked
+ * the server to preview units that were no longer there:
+ *
+ * 1. After a move, refreshing the cycle's transfers (`['cycle-transfers']`)
+ *    also refetched the still-mounted preview — its key began with the movable
+ *    key — with the old lines, against stock that had just moved.
+ * 2. Reopened within the office's minute of freshness, the cached shelf was
+ *    taken as current and previewed before the server was asked again.
+ *
+ * Each test counts the preview POSTs, the way the 400 reached the server.
+ */
+describe('S38 — the preview never prices units that have moved (spec 18)', () => {
+  const SCREWS = {
+    productId: 'p-screw',
+    productName: 'Universal motorcycle screws 177 pcs — Green',
+    sku: 'SCR',
+    available: '1.000',
+    batches: [{ id: 'b3', available: '1.000', unitCostEgp: '5.0000', arrivedOn: '2026-09-20' }],
+  };
+
+  it('after a move is accepted, no preview is asked again — not for the old lines, not for the shelf read afterwards', async () => {
+    state.afterMove = { ...SHELF, products: [] };
+    const { onSaved } = await open();
+    // The switch starts on and every line is chosen: one preview, of what is there.
+    await waitFor(() => expect(state.previews).toHaveLength(1));
+    await pickTarget('CYC-B');
+    reason('End of season');
+    submit();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    // The dialog's caller has not unmounted it yet (onClose is a spy): give the
+    // refetches the move started every chance to land.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(state.previews).toHaveLength(1);
+  });
+
+  it('reopened while the shelf is cached as fresh, nothing is previewed until this open’s own read lands — then only what is there', async () => {
+    // The office's QueryClient keeps answers a minute (lib/query-provider.tsx).
+    const office = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    // What the last open read: one screw on the shelf, since moved.
+    office.setQueryData(['cycle-transfers', 'cyc-a', 'movable'], { ...SHELF, products: [...SHELF.products, SCREWS] });
+    let release: () => void = () => {};
+    state.movableGate = new Promise<void>((r) => {
+      release = r;
+    });
+    wrap(<MoveLeftoversDialog cycleId="cyc-a" cycleCode="CYC-A" onClose={() => {}} />, office);
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    // The shelf is asked again on open, and until it answers nothing is offered or priced.
+    expect(state.gets).toContain('/cycles/cyc-a/transfers/movable');
+    expect(state.previews).toEqual([]);
+    expect(document.querySelector('[data-testid="move-qty"]')).toBeNull();
+
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(state.previews).toHaveLength(1));
+    const asked = state.previews[0] as { lines: { productId: string }[] };
+    expect(asked.lines.map((l) => l.productId)).toEqual(['p-pad', 'p-chain']);
+    expect(qty(SCREWS.productName)).toBeNull();
+  });
+
+  it('a unit held for a shop’s request is named, never “Only 0 can be moved” with no reason', async () => {
+    state.previewRefusal = {
+      code: 'TRANSFER_UNITS_HELD',
+      message: 'english fallback',
+      params: { product: 'Brake pad', available: '29', requested: '30', held: '1', shops: 'Koshary Motors' },
+    };
+    await open();
+    const why = await within(dialog()).findByTestId('carry-preview-refused');
+    expect(why.textContent).toBe('Only 29 of Brake pad can be moved — 1 on the shelf held for Koshary Motors. 30 was asked for.');
+  });
+});
+
 describe('the button and the Transfers section', () => {
   it('Move leftovers shows for a core partner on a selling or settling cycle only', () => {
     wrap(<MoveLeftoversButton cycleId="cyc-a" cycleCode="CYC-A" status="SELLING" />);
@@ -281,14 +368,6 @@ describe('the button and the Transfers section', () => {
     state.role = 'TEMP_INVESTOR';
     wrap(<MoveLeftoversButton cycleId="cyc-a" cycleCode="CYC-A" status="SELLING" />);
     expect(screen.queryByTestId('move-leftovers')).toBeNull();
-  });
-
-  it('?moveTo= opens the dialog with that cycle chosen, and is dropped from the address', async () => {
-    window.history.replaceState(null, '', '/en/cycles/cyc-a/details?moveTo=cyc-b');
-    wrap(<MoveLeftoversButton cycleId="cyc-a" cycleCode="CYC-A" status="SELLING" />);
-    await waitFor(() => expect(qty('Brake pad')).toBeTruthy());
-    expect(within(dialog()).getByRole('combobox').textContent).toContain('CYC-B');
-    expect(window.location.search).toBe('');
   });
 
   const row = (over: Record<string, unknown>) => ({
