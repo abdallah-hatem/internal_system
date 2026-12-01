@@ -381,6 +381,18 @@ request held stock the same way, so holds could exceed the shelf.
 | The database | CHECK constraints: `saleable_qty`, `remaining_qty`, `reserved_qty`, `received_qty` ≥ 0 on `inventory_batches` (migration `20261129100000_stock_never_negative`); a hold's `qty` > 0 was already there (`20260830170725_customer_storefront`). Production checked read-only first: 14 batches, none negative, no holds. | DECIDED |
 | Recurrence | `batch-stock.spec.ts` fails if any shipped file but `common/batch-stock.ts` decrements `saleableQty`/`remainingQty`, writes a hold without locking first, or writes a batch row (update, delete, take) in a function that has not locked the batches before it — or, for a helper, whose every caller has not; `stock-race.db.spec.ts` races two confirms, a sale and a damage, a hold and a damage, two holds, a hold and a confirm, a two-product sale and its leg's re-cost, a sale and a move undone, a sale and samples coming back. A shop's request number reads only this year's `REQ-YYYY-` numbers under a lock on the series (two shops at once, or a number of another shape, took a number already used). `scripts/check-data.sh` 7.3: live holds exceeding what is sellable. | — |
 
+### The Products tab's Status and Stock dropdowns — DECIDED 2026-12-01 (owner: "also a filter with in stock or out of stock"; "active and inactive and all needs to be in their own dropdown like the categories dropdown")
+
+On `fix/products-status-stock-dropdowns`, PR to `dev`, not merged. The Products tab's toolbar is search, then three dropdowns of the one shared Select: **Category**, **Status** (Active — the default — / Inactive / All; `?status=`, as before) and **Stock** (All stock — the default — / In stock / Out of stock; `?stock=in|out`, none for all).
+
+| Question | Rule | Status |
+|---|---|---|
+| In stock | A product whose units on the shelf are above 0 — the figure the list's In stock column shows, the sum of its batches' `remainingQty` (`stockOnHand`). Out of stock is 0, which includes a product never received. Not "above its minimum": a product at or under its minimum is low, not out. | DECIDED (the figure reused, never a second one) |
+| Where it lives | `productListWhere`, the one `where` the table, its count and the cards above it read — so the cards follow the Stock filter as they follow the others, and paging and totals stay right. A batch is never negative (CHECK `inventory_batches_remaining_qty_not_negative`), so "some batch above 0" is the same set as "sum above 0". | DECIDED |
+| A bad value | Any `stock` other than `in` or `out` is a 400 `LIST_FILTER_INVALID` naming the field, as `status` is — never a 500. Empty is no filter. | DECIDED |
+| Not "Available to sell" | Products' In stock / Out of stock means units on the shelf (`remainingQty`), which is deliberately different from Inventory's "Available to sell" (units a sale can draw, after holds). | DECIDED |
+| Inactive products | The filter does not look at status: Out of stock with Status Active lists the active products with nothing on the shelf; with All, the switched-off ones too. | DECIDED |
+
 ---
 
 ### Inventory filters — DECIDED 2026-12-01 (owner: "in inventory tab there are no filters at all, need to filter by category, samples, available, low etc"), on `feature/inventory-filters`, not merged, definitions GUESSED where marked

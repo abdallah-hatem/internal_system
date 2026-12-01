@@ -82,6 +82,7 @@ export function ListToolbar({
   children,
   after,
   className,
+  searchClassName,
 }: {
   search: {
     value: string;
@@ -94,6 +95,8 @@ export function ListToolbar({
   children?: ReactNode;
   after?: ReactNode;
   className?: string;
+  /** Overrides the search's 28rem basis on one page (Products: four controls on one row). */
+  searchClassName?: string;
 }) {
   const row = (
     <div
@@ -103,7 +106,7 @@ export function ListToolbar({
       {/* 28rem on every list: filters that do not fit after it wrap to the
           next row rather than squeezing the search narrower on one page than
           on the next. Only a window too narrow for the search alone shrinks it. */}
-      <SearchField {...search} className="sm:w-auto sm:min-w-64 sm:shrink sm:grow-0 sm:basis-[28rem]" />
+      <SearchField {...search} className={cn("sm:w-auto sm:min-w-64 sm:shrink sm:grow-0 sm:basis-[28rem]", searchClassName)} />
       {children}
     </div>
   );

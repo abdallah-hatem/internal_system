@@ -387,14 +387,19 @@ test.describe('Switching a product off and on — the office app', () => {
     await login(page);
     await openProducts(page);
     await search(page, label);
-    const filter = page.getByRole('main').getByTestId('status-filter');
-    await expect(filter.getByRole('button', { name: m.products.active, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const filter = page.getByRole('main').locator('#status-filter');
+    const pick = async (name: string) => {
+      await filter.click();
+      await page.getByRole('option', { name, exact: true }).click();
+    };
+    await expect(filter).toHaveText(m.products.active);
     await expect(rowNames(page)).toHaveText([on.name]);
 
-    await filter.getByRole('button', { name: m.products.inactive, exact: true }).click();
+    await pick(m.products.inactive);
+    await expect(filter).toHaveText(m.products.inactive);
     await expect(rowNames(page)).toHaveText([off.name]);
 
-    await filter.getByRole('button', { name: m.products.filterAll, exact: true }).click();
+    await pick(m.products.filterAll);
     // Oldest first, as the list orders since 2026-11-06 (owner): Off was made first.
     await expect(rowNames(page)).toHaveText([off.name, on.name]);
   });
@@ -423,7 +428,8 @@ test.describe('Switching a product off and on — the office app', () => {
     await search(page, label);
     const main = page.getByRole('main');
     await expect(rowNames(page)).toHaveCount(0);
-    await main.getByTestId('status-filter').getByRole('button', { name: m.products.inactive, exact: true }).click();
+    await main.locator('#status-filter').click();
+    await page.getByRole('option', { name: m.products.inactive, exact: true }).click();
     const row = main.locator('table tbody tr').filter({ hasText: product.name });
     await row.getByRole('button', { name: m.products.reactivate }).click();
     const dialog = page.getByRole('dialog');
@@ -432,7 +438,8 @@ test.describe('Switching a product off and on — the office app', () => {
     await expect(dialog).toBeHidden();
 
     await expect(rowNames(page)).toHaveCount(0); // it left the Inactive view
-    await main.getByTestId('status-filter').getByRole('button', { name: m.products.active, exact: true }).click();
+    await main.locator('#status-filter').click();
+    await page.getByRole('option', { name: m.products.active, exact: true }).click();
     await expect(rowNames(page)).toHaveText([product.name]);
     expect(await statusOf(request, headers, product.id)).toBe('ACTIVE');
 

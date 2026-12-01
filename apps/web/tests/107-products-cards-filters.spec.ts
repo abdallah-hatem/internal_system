@@ -60,13 +60,17 @@ test.describe('Products cards follow the filters', () => {
     await page.goto(page.url().replace(/\?.*$/, '') + `?category=${category.id}`);
     // Opens on Active: the inactive visor is not counted.
     await cardsSay(page, 1, 4);
-    const pills = page.getByRole('main').getByTestId('status-filter');
-    await pills.getByRole('button', { name: en.products.filterAll }).click();
+    const status = page.getByRole('main').locator('#status-filter');
+    const pick = async (name: string) => {
+      await status.click();
+      await page.getByRole('option', { name, exact: true }).click();
+    };
+    await pick(en.products.filterAll);
     await cardsSay(page, 2, 10);
-    await pills.getByRole('button', { name: en.products.inactive }).click();
+    await pick(en.products.inactive);
     await cardsSay(page, 1, 6);
 
-    await pills.getByRole('button', { name: en.products.filterAll }).click();
+    await pick(en.products.filterAll);
     const search = page.getByRole('main').getByRole('textbox', { name: en.products.search });
     await search.fill(`Helmet${stamp}`);
     await cardsSay(page, 1, 4);

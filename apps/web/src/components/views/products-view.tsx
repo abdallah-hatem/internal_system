@@ -30,13 +30,15 @@ import { namedOption } from '@/components/entities/entity-forms';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { useNumberFormat } from '@/lib/numbers';
-import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
+import { ListToolbar } from '@/components/ui/list-toolbar';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceTag } from '@/components/products/default-price-hint';
 
 /** The status filter: Active by default (§3, 2026-10-14). */
 const STATUS_FILTERS = ['ACTIVE', 'INACTIVE', 'ALL'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
+/** The stock filter: all by default; `in`/`out` are the API's own values (owner 2026-12-01). */
+const STOCK_FILTERS = ['all', 'in', 'out'] as const;
 // ─── Types ────────────────────────────────────────────────────────────
 interface ProductRaw {
   id: string;
@@ -179,15 +181,24 @@ export default function ProductsPage() {
     path: '/products',
     filters: {
       category: 'categoryId',
-      status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v) },
+      // An address can say anything; the API is only sent what the list offers
+      // (a stray value would be a 400). Unknown status -> the default, unknown stock -> all.
+      status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') },
+      stock: { param: 'stock', toApi: (v) => (v === 'in' || v === 'out' ? v : '') },
     },
-    defaults: { status: 'ACTIVE' },
+    defaults: { status: 'ACTIVE', stock: 'all' },
     // Oldest first, so the first product added leads (owner 2026-11-06).
     fixed: { sort: 'oldest' },
   });
   const { rows: products, isLoading, reloading } = list;
   const categoryFilter = list.get('category');
-  const statusFilter = list.get('status') as StatusFilter;
+  // What the dropdowns show is what is sent: a value nobody offers reads as the default.
+  const rawStatus = list.get('status');
+  const statusFilter: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(rawStatus)
+    ? (rawStatus as StatusFilter)
+    : 'ACTIVE';
+  const rawStock = list.get('stock');
+  const stockFilter = (STOCK_FILTERS as readonly string[]).includes(rawStock) ? rawStock : 'all';
   // The cards ask for the table's own search, category and status — the
   // parameters it sends, less its page and its order.
   const cardFilters = Object.fromEntries(
@@ -265,7 +276,7 @@ export default function ProductsPage() {
       />
     ) : (
       <NoMatch
-        filtered={!!categoryFilter || statusFilter !== 'ACTIVE'}
+        filtered={!!categoryFilter || statusFilter !== 'ACTIVE' || stockFilter !== 'all'}
         onClear={list.clear}
       />
     );
@@ -404,10 +415,15 @@ export default function ProductsPage() {
       <ProductsSummary filters={cardFilters} />
 
       {/* Search + Filters — the shared toolbar every list uses. */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
+      {/* The search takes what the three dropdowns leave (no fixed 28rem), so all four
+          share one row from ~1024px up, 1280 included (owner-visible CI, 2026-12-01). */}
+      <ListToolbar
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        searchClassName="sm:min-w-56 sm:grow sm:basis-56"
+      >
         <Select
           id="category-filter"
-          className="w-full sm:w-56"
+          className="w-full sm:w-40"
           value={categoryFilter}
           onChange={(id) => list.set('category', id || null)}
           clearable
@@ -416,14 +432,25 @@ export default function ProductsPage() {
           // Filtered by the category's id on the server; shown in the reader's language.
           options={categoryList.map((cat) => namedOption(cat, String(locale)))}
         />
-        <FilterPills
-          label={t('statusFilter')}
-          testId="status-filter"
+        {/* Status and stock: dropdowns built as the category's is (owner 2026-12-01). */}
+        <Select
+          id="status-filter"
+          className="w-full sm:w-40"
           value={statusFilter}
           onChange={(v) => list.set('status', v)}
           options={STATUS_FILTERS.map((key) => ({
             value: key,
             label: key === 'ACTIVE' ? t('active') : key === 'INACTIVE' ? t('inactive') : t('filterAll'),
+          }))}
+        />
+        <Select
+          id="stock-filter"
+          className="w-full sm:w-40"
+          value={stockFilter}
+          onChange={(v) => list.set('stock', v)}
+          options={STOCK_FILTERS.map((key) => ({
+            value: key,
+            label: key === 'in' ? t('stockIn') : key === 'out' ? t('stockOut') : t('stockAll'),
           }))}
         />
       </ListToolbar>

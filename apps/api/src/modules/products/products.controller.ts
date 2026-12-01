@@ -33,6 +33,7 @@ export class ProductsController {
     query: ListQuery & {
       categoryId?: string;
       status?: string;
+      stock?: string;
     },
     @CurrentUser() user: Viewer,
   ) {
