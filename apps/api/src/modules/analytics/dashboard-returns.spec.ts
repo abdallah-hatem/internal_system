@@ -132,13 +132,22 @@ describe('samples at shops on the dashboard payload (Stock tile, 2026-12-01)', (
       get: (t, k: string) =>
         k === 'saleItemAllocation'
           ? {
-              findMany: () =>
+              // Every other reader of the table (profit parts, cycle losses)
+              // finds nothing; only the samples-out query gets the draws.
+              aggregate: () => Promise.resolve({ _sum: {} }),
+              count: () => Promise.resolve(0),
+              groupBy: () => Promise.resolve([]),
+              findMany: (args?: {
+                where?: { saleItem?: { saleOrder?: { status?: string } } };
+              }) =>
                 Promise.resolve(
-                  draws.map((d, i) => ({
-                    qty: D(d.qty),
-                    unitCostEgp: D(d.unitCostEgp),
-                    inventoryBatchId: `b${i}`,
-                  })),
+                  args?.where?.saleItem?.saleOrder?.status === 'SAMPLES'
+                    ? draws.map((d, i) => ({
+                        qty: D(d.qty),
+                        unitCostEgp: D(d.unitCostEgp),
+                        inventoryBatchId: `b${i}`,
+                      }))
+                    : [],
                 ),
             }
           : t[k],
