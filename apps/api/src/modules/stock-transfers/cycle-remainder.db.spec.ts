@@ -54,6 +54,9 @@ import { businessToday } from '../../common/dates';
 const url = process.env.INTEGRATION_DATABASE_URL;
 const suite = url ? describe : describe.skip;
 
+// Each test builds a whole cycle in Postgres; on a busy CI machine that can pass Jest's 5 s default.
+jest.setTimeout(60_000);
+
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
 const daysAgo = (n: number) =>
   businessToday(new Date(Date.now() - n * 86_400_000));
