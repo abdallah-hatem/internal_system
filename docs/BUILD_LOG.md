@@ -5,6 +5,17 @@ feature by feature at the owner's word, each on its own branch, merged and shipp
 Goal (current, 2026-10-27): the "Next up" list below, top first.
 
 ## Current stage
+- **2026-12-01 — shipped to production (master = dev = 2fe63d06; backup run 46566307185 succeeded; no migrations; api,
+  web, store Ready; smoke ok):** PR #14/#15 (Mark damaged, stock race) were already live. New: #16 dashboard Top products
+  without the Units/Revenue toggle; #17 Products Status + Stock dropdowns (one row at 1280); #18 Inventory filters
+  (Category, Available to sell / Low / None available, Samples at shops); #19 Sales cards all time; #20 Profit and loss
+  "Where the money went" (option A; day periods fold into weeks); #21 cycle "where the goods are" as stage tiles + product
+  chips, samples their own stage (option C); #22 Funding card equal shares as bars + per-person payment cards (option A).
+  Production data the same day (one-offs in apps/api/prisma/one-off/2026-12-01-*): Mohammed Youssef the 4th core partner
+  (login joe@gmail.com), his CYC-2026-0002 contribution 89,400, 835.70 extra paid to cycle 1's exiting investors as cycle-1
+  expenses, cycle 1's last Y30 marked lost; CYC-2026-0002's funding target cleared by the owner.
+  Open: cycle 1 close via option A (new cycle 3 for the three partners: funding split and running costs undecided; Zogmar's
+  4 samples to resolve first). Merged remote branches #16/#18/#21 not deleted on GitHub (auto mode refused the delete).
 - **2026-11-29 — stock never below zero, and Mark damaged only where the server accepts (owner: "fix both"), on
   `fix/stock-race-and-damage-button`, PR to `dev`, not merged:** `common/batch-stock.ts` — `lockBatches` /
   `lockBatchesOf` (`FOR UPDATE`, id order), `liveHeldByBatch`, `freeOnBatch` (now behind `damageableOn` and
