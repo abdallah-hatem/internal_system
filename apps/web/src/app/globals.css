@@ -63,6 +63,25 @@
   --color-destructive-foreground: #ffffff;
   /* A gain: profit and ROI above zero. The partner of destructive for money. */
   --color-success: #16a34a;
+  /* Against an equal share (the Funding card's bars, owner 2026-12-01): what
+     is still missing up to the share, and what was put in over it. Text is
+     the strong shade on the soft one: 6.4:1 and 4.8:1 (WCAG AA asks 4.5). */
+  --color-short: #92400e;
+  --color-short-soft: #fef3c7;
+  --color-over: #7c3aed;
+  --color-over-soft: #ede9fe;
+
+  /* Where the goods are (cycle page, owner 2026-12-01, option C): one colour
+     per stage of the journey — the tile's top edge and the chip's dot. Values
+     in :root / .dark below, so a dark theme can change them. */
+  --color-stage-china: var(--stage-china);
+  --color-stage-road: var(--stage-road);
+  --color-stage-uae: var(--stage-uae);
+  --color-stage-egypt: var(--stage-egypt);
+  --color-stage-samples: var(--stage-samples);
+  --color-stage-sold: var(--stage-sold);
+  --color-stage-lost: var(--stage-lost);
+  --color-stage-moved: var(--stage-moved);
 
   --color-border: #e5e7eb;
   --color-input: #e5e7eb;
@@ -227,12 +246,38 @@ a:focus-visible,
    two could not coexist, and the global one painted a grey track down every
    rounded edge it touched. */
 :root {
+  --stage-china: #8b5cf6;
+  --stage-road: #3b82f6;
+  --stage-uae: #06b6d4;
+  --stage-egypt: #f59e0b;
+  --stage-samples: #ec4899;
+  --stage-sold: #16a34a;
+  --stage-lost: #dc2626;
+  --stage-moved: #64748b;
+}
+.dark {
+  --stage-china: #a78bfa;
+  --stage-road: #60a5fa;
+  --stage-uae: #22d3ee;
+  --stage-egypt: #fbbf24;
+  --stage-samples: #f472b6;
+  --stage-sold: #4ade80;
+  --stage-lost: #f87171;
+  --stage-moved: #94a3b8;
+}
+:root {
   --scrollbar-thumb: rgb(0 0 0 / 0.18);
   --scrollbar-thumb-hover: rgb(0 0 0 / 0.32);
 }
 .dark {
   --scrollbar-thumb: rgb(255 255 255 / 0.20);
   --scrollbar-thumb-hover: rgb(255 255 255 / 0.34);
+}
+
+/* The part of a bar still missing up to the line it should reach: hatched,
+   so it reads as empty space owed, not as a second amount. */
+@utility bar-missing {
+  background: repeating-linear-gradient(135deg, var(--color-short-soft) 0 6px, transparent 6px 10px);
 }
 
 @utility scrollbar-clean {

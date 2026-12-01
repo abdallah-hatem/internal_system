@@ -866,7 +866,7 @@ function SalesPageContent() {
       </div>
 
       {/* The sale that brought in the most and the largest one (owner 2026-10-18). */}
-      <SalesSummary status={statusParam} onOpen={(id) => void openOrderById(id).catch((e) => addToast(apiError(e, tc('error')), 'error'))} />
+      <SalesSummary onOpen={(id) => void openOrderById(id).catch((e) => addToast(apiError(e, tc('error')), 'error'))} />
 
       {/* Search + Filter Tabs */}
       <ListToolbar

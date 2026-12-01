@@ -570,7 +570,7 @@ const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<voi
       await openNav(page, m.nav.cycles);
       await page.getByPlaceholder(m.cycles.search).fill(cycleCode);
       await page.getByTestId('cycle-row').filter({ hasText: cycleCode }).locator('td').first().click();
-      await expect(page.getByTestId('location-table')).toBeVisible();
+      await expect(page.getByTestId('location-products')).toBeVisible();
       // A finished leg starts folded (2026-10-18): open each, as a person would to see its lines.
       await expect(page.getByTestId('leg-toggle').first()).toBeVisible();
       for (const toggle of await page.locator('[data-testid="leg-toggle"][aria-expanded="false"]').all()) await toggle.click();

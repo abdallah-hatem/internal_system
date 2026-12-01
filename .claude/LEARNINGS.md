@@ -389,6 +389,27 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   rewrites or clears it to match storage on every load, sign-in, sign-out, 401 and cross-tab sign-out. Freeze the
   server's paint in a test by aborting `/_next/static/*.js` and reloading (99-no-flash-on-refresh). — 2026-10-15
 
+## Typecheck the whole project, not the files you touched
+
+- An agent's "tsc clean on my files" let PR #18 fail CI's API typecheck (2026-12-01): narrowing `getStock`'s return
+  type broke casts in the assistant's tools, files it never opened. The output had been filtered to its own files
+  because a stale Prisma client flooded the rest with noise. Regenerate first (`DATABASE_URL=postgresql://x@localhost/x
+  npx prisma generate` in apps/api), then `npx tsc --noEmit -p tsconfig.json` for the whole app, and say so in every
+  agent brief. — 2026-12-01
+
+## Screenshot at 1280px, the width CI's visual run uses
+
+- A toolbar checked at 1440px fit on one row and still wrapped at CI's 1280px (Products, 2026-12-01: two rounds of
+  fixes). When screenshotting a layout change for the owner, take desktop at 1280 (and 1440 if it matters), never only
+  1440. — 2026-12-01
+
+## Summary cards on a list tab
+
+- The cards above a list (Most revenue, Largest order, the stock cards…) are all time and never follow the list's
+  filters; only the list filters. The Sales cards followed the status filter and the owner: "the cards like most
+  revenue shouldnt be affected by filters like they are just all time for now" (2026-12-01). A new tab's cards do the
+  same unless he asks otherwise. — 2026-12-01
+
 ## Tables
 
 - Every table goes through `components/ui/data-table.tsx`. There were 29 hand-written `<table>`s, so fixing column

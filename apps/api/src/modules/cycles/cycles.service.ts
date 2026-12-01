@@ -37,7 +37,10 @@ import {
   lockCycle,
 } from '../../common/shipment-load';
 import { assertShipmentAccounted } from '../../common/shipment-accounted';
-import { assertCycleHasNoSamplesOut } from '../../common/samples-out';
+import {
+  assertCycleHasNoSamplesOut,
+  unitsAtShopsByProduct,
+} from '../../common/samples-out';
 import { assertFundingOpen, fundingLockOf } from '../../common/funding-lock';
 import { recordContributionChange } from '../../common/contribution-ledger';
 import {
@@ -235,6 +238,14 @@ export class CyclesService {
       },
     });
     if (!cycle) throw notFound('cycle');
+    // Units of each batch out at shops on open samples orders (§4, owner
+    // 2026-12-01: "yes show samples as their own stage"): off the shelf and
+    // not sold, so "where the goods are" shows them as At shops, not Sold.
+    // The one definition of samples out — the same count Inventory's "At
+    // shops" and the settlement gate read (CLAUDE.md §11). No batches, no read.
+    const atShops = cycle.inventoryBatches?.length
+      ? (await unitsAtShopsByProduct(this.prisma, { cycleId: id })).byBatch
+      : new Map<string, Prisma.Decimal>();
     // Why the funding can no longer change, if it cannot (§8, 2026-10-18):
     // the page shows it beside the locked controls.
     return {
@@ -246,6 +257,7 @@ export class CyclesService {
           damagedQty: (damages ?? [])
             .reduce((sum, d) => sum + Number(d.qty), 0)
             .toString(),
+          atShopsQty: (atShops.get(b.id) ?? new Prisma.Decimal(0)).toString(),
         })),
         fundingLock: fundingLockOf(cycle.status, cycle.settlements),
       },

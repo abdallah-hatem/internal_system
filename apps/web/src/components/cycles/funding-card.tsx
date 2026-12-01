@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -617,7 +617,7 @@ export function FundingCard({
       {/* ── 2. Contributions ──────────────────────────────────────────── */}
       <div data-testid="funding-contributions" className="mt-5 border-t border-border pt-4">
         {data.equalShares ? (
-          <EqualSharesRows gap={data.equalShares} />
+          <EqualSharesRows gap={data.equalShares} friends={friendNames} />
         ) : (
         <>
         <SectionHeading first>
@@ -1008,72 +1008,153 @@ function SectionHeading({ children, first }: { children: ReactNode; first?: bool
 /**
  * Everyone shares equally by the agreed split, investors too (owner
  * 2026-11-20: "we 4 share everything equally so 25% contribution each" —
- * "this must be shown"): each one's equal share of what funds the cycle, what
- * he contributed, over / short / even, and who pays whom to make it
- * equal. Every figure is the server's (`equalShareGap`); nothing is recorded.
+ * "this must be shown"). Redesigned 2026-12-01 (owner picked option A, "bars
+ * to the line, then each person's payments"): one bar per participant against
+ * a line at his equal share — what he put in, what is missing up to the line,
+ * what is over it — then one card per person saying what he pays and to whom,
+ * or what he gets.
+ *
+ * Every amount is the server's (`equalShareGap`, `equalShareSettleUp`); the
+ * browser only scales the bars and groups the server's payment lines by
+ * person. Nothing is recorded.
  */
-function EqualSharesRows({ gap }: { gap: EqualShares }) {
+function EqualSharesRows({ gap, friends }: { gap: EqualShares; friends: string }) {
   const t = useTranslations('fundingCard');
+  const tcy = useTranslations('cycles');
   const abs = (v: string) => Math.abs(num(v));
+  const amount = (v: string | number) =>
+    function EqualAmount() {
+      return <Money value={v} />;
+    };
+  const basisKey =
+    gap.basis === 'TARGET'
+      ? 'equal.basisTarget'
+      : gap.basis === 'REPAID'
+        ? 'equal.basisRepaid'
+        : gap.basis === 'PUT_IN'
+          ? 'equal.basisPutIn'
+          : 'equal.basisCost';
+  // The bars share one scale: the largest of anyone's share or what he put in.
+  const scale = Math.max(...gap.lines.flatMap((l) => [num(l.shareEgp), num(l.contributedEgp)]), 0);
+  const pct = (v: number) => `${scale > 0 ? ((Math.max(v, 0) / scale) * 100).toFixed(2) : '0.00'}%`;
   return (
-    <div data-testid="equal-shares">
-      <SectionHeading first>
-        {t.rich('equal.heading', { count: gap.lines.length, amount: () => <Money value={gap.ofEgp} /> })}
-      </SectionHeading>
-      <div className="divide-y divide-border">
-        <ColumnHeads cols={[t('colName'), t('equal.colShare'), t('equal.colContributed'), t('equal.colDifference')]} />
-        {gap.lines.map((l) => (
-          <div key={l.participantId} data-testid="equal-row" data-state={l.state} className={ROW}>
-            <span className="min-w-0">
-              <bdi className="block truncate font-medium text-foreground">{l.name}</bdi>
-              {l.participantType !== 'CORE_PARTNER' && (
-                <span className="block text-[11px] text-muted-foreground">{t('equal.investor')}</span>
-              )}
-            </span>
-            <span data-testid="equal-share" className="hidden text-sm tabular-nums md:block">
-              <Money value={l.shareEgp} />
-            </span>
-            <span data-testid="equal-contributed" className="hidden text-sm tabular-nums md:block">
-              <Money value={l.contributedEgp} />
-            </span>
-            <span className="col-span-2 justify-self-start md:col-span-1">
-              <StatusPill short={l.state === 'SHORT'}>
-                {l.state === 'SHORT'
-                  ? t.rich('short', { amount: () => <Money value={abs(l.differenceEgp)} /> })
-                  : l.state === 'OVER'
-                    ? t.rich('equal.over', { amount: () => <Money value={abs(l.differenceEgp)} /> })
-                    : t('equal.even')}
-              </StatusPill>
-            </span>
-            {/* A phone has no column titles: the two figures, labelled, on their own line. */}
-            <span className="col-span-2 flex flex-wrap gap-x-4 text-xs text-muted-foreground md:hidden" aria-hidden="true">
-              <span className="tabular-nums">{t('equal.colShare')} <Money value={l.shareEgp} className="text-foreground" /></span>
-              <span className="tabular-nums">{t('equal.colContributed')} <Money value={l.contributedEgp} className="text-foreground" /></span>
-            </span>
-          </div>
-        ))}
+    <div data-testid="equal-shares" className="@container">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold text-foreground">{t('equal.title')}</h3>
+        <span data-testid="equal-basis" className="text-xs text-muted-foreground tabular-nums">
+          {t.rich(basisKey, {
+            count: gap.lines.length,
+            n: String(gap.lines.length),
+            friends: friends || tcy('fundingNoteSomeLender'),
+            share: amount(gap.lines[0]?.shareEgp ?? '0'),
+            amount: amount(gap.ofEgp),
+          })}
+        </span>
       </div>
-      <SettleUpList lines={gap.settleUp ?? []} owed={gap.freightToPay?.byCurrency ?? []} />
+      <div className="space-y-3.5">
+        {gap.lines.map((l) => {
+          const share = num(l.shareEgp);
+          const put = num(l.contributedEgp);
+          const diff = abs(l.differenceEgp);
+          return (
+            <div
+              key={l.participantId}
+              data-testid="equal-row"
+              data-state={l.state}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 @xl:grid-cols-[8.5rem_minmax(0,1fr)_11rem]"
+            >
+              <span className="col-start-1 row-start-1 min-w-0">
+                <bdi className="block truncate text-sm font-medium text-foreground">{l.name}</bdi>
+                <span data-testid="equal-put-in" className="block text-xs text-muted-foreground tabular-nums">
+                  {t.rich('equal.putIn', { amount: amount(l.contributedEgp) })}
+                </span>
+                {l.participantType === 'TEMP_INVESTOR' && (
+                  <span data-testid="equal-investor" className="block text-[11px] text-muted-foreground">
+                    {t('equal.investor')}
+                  </span>
+                )}
+              </span>
+              <span
+                data-testid="equal-bar"
+                aria-hidden="true"
+                className="relative col-span-2 row-start-2 h-4 rounded-full bg-muted @xl:col-span-1 @xl:col-start-2 @xl:row-start-1"
+              >
+                <span
+                  data-testid="bar-put-in"
+                  className={cn(
+                    'absolute inset-y-0 start-0 w-(--w) bg-primary',
+                    l.state === 'OVER' ? 'rounded-s-full' : 'rounded-full',
+                  )}
+                  style={{ '--w': pct(Math.min(put, share)) } as CSSProperties}
+                />
+                {l.state === 'SHORT' && (
+                  <span
+                    data-testid="bar-missing"
+                    className="bar-missing absolute inset-y-0 start-(--at) w-(--w) rounded-full border border-dashed border-short"
+                    style={{ '--at': pct(put), '--w': pct(diff) } as CSSProperties}
+                  />
+                )}
+                {l.state === 'OVER' && (
+                  <span
+                    data-testid="bar-over"
+                    className="absolute inset-y-0 start-(--at) w-(--w) rounded-e-full bg-over"
+                    style={{ '--at': pct(share), '--w': pct(diff) } as CSSProperties}
+                  />
+                )}
+                <span
+                  data-testid="bar-share"
+                  className="absolute -inset-y-1.5 start-(--at) -ms-px w-0.5 rounded-sm bg-foreground"
+                  style={{ '--at': pct(share) } as CSSProperties}
+                />
+              </span>
+              <span className="col-start-2 row-start-1 justify-self-end @xl:col-start-3">
+                <EqualPill state={l.state}>
+                  {l.state === 'SHORT'
+                    ? t.rich('short', { amount: amount(diff) })
+                    : l.state === 'OVER'
+                      ? t.rich('equal.over', { amount: amount(diff) })
+                      : t('equal.even')}
+                </EqualPill>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p data-testid="equal-legend" className="mt-3 text-xs text-muted-foreground">
+        {t('equal.legend')}
+      </p>
+      <EqualPayments gap={gap} />
     </div>
+  );
+}
+
+function EqualPill({ state, children }: { state: EqualShares['lines'][number]['state']; children: ReactNode }) {
+  return (
+    <span
+      data-testid="equal-pill"
+      data-state={state}
+      className={cn(
+        'inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
+        state === 'SHORT' ? 'bg-short-soft text-short' : state === 'OVER' ? 'bg-over-soft text-over' : 'bg-success/10 text-success',
+      )}
+    >
+      {children}
+    </span>
   );
 }
 
 /**
  * Who pays whom to make everyone's share equal (owner 2026-11-27: "beside
- * showing short we should show also, pay for who to be equal"), one line a
- * payment, as the server planned it (`equalShareSettleUp`). Lines that say the
- * same thing of several people read as one: "Abdallah, Shady, and Fares each
- * pay 13,509.43 toward the freight still to pay", "Mohammed Youssef pays
- * Abdallah, Shady, and Fares 1,665.57 each". Nothing is recorded.
+ * showing short we should show also, pay for who to be equal"), as the server
+ * planned it (`equalShareSettleUp`), one card a person: what each one short
+ * pays — toward the freight still to pay, into the cycle, to a person over —
+ * with his shortfall as the total (the server's lines add up to it, to the
+ * piastre); and what each one over gets, from whom, or takes back.
  */
-function SettleUpList({ lines, owed }: { lines: SettleUpLine[]; owed: { currency: string; amount: string }[] }) {
+function EqualPayments({ gap }: { gap: EqualShares }) {
   const t = useTranslations('fundingCard');
-  const locale = useLocale();
-  const list = (names: string[]) => lenderList(names, locale);
-  const amount = (v: string) =>
-    function SettleAmount() {
-      return <Money value={num(v)} />;
-    };
+  const lines = gap.settleUp ?? [];
+  const owed = gap.freightToPay?.byCurrency ?? [];
   const owedTag = () =>
     owed.map((o, i) => (
       <span key={o.currency}>
@@ -1081,101 +1162,104 @@ function SettleUpList({ lines, owed }: { lines: SettleUpLine[]; owed: { currency
         <Money value={num(o.amount)} currency={o.currency} />
       </span>
     ));
-  const items: { key: string; kind: SettleUpLine['toKind']; node: ReactNode }[] = [];
-  const taken = new Set<SettleUpLine>();
-  const groupBy = (pick: (l: SettleUpLine) => boolean, key: (l: SettleUpLine) => string) => {
-    const groups = new Map<string, SettleUpLine[]>();
-    for (const l of lines) {
-      if (taken.has(l) || !pick(l)) continue;
-      const k = key(l);
-      groups.set(k, [...(groups.get(k) ?? []), l]);
-    }
-    return [...groups.values()];
-  };
-  const take = (g: SettleUpLine[]) => g.forEach((l) => taken.add(l));
 
-  // Toward the freight still to pay, and into the cycle: by amount.
-  for (const kind of ['FREIGHT', 'COST'] as const) {
-    for (const g of groupBy((l) => l.toKind === kind, (l) => l.amountEgp)) {
-      take(g);
-      const one = g.length === 1;
-      const names = list(g.map((l) => l.fromName));
-      const key =
-        kind === 'FREIGHT'
-          ? one
-            ? 'equal.towardFreight'
-            : 'equal.towardFreightEach'
-          : one
-            ? 'equal.intoCycle'
-            : 'equal.intoCycleEach';
-      items.push({
-        key: `${kind}-${g[0].fromParticipantId}`,
-        kind,
-        node: t.rich(key, { name: names, names, amount: amount(g[0].amountEgp), owed: owedTag }),
-      });
-    }
+  if (lines.length === 0) {
+    return (
+      <div data-testid="equal-settle" className="mt-4">
+        <p data-testid="equal-all-even" className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-foreground">
+          {t('equal.allEven')}
+        </p>
+      </div>
+    );
   }
-  // One payer, several people, the same figure: "Youssef pays A, B, and C X each".
-  for (const g of groupBy((l) => l.toKind === 'PARTICIPANT', (l) => `${l.fromParticipantId}|${l.amountEgp}`)) {
-    if (g.length < 2) continue;
-    take(g);
-    items.push({
-      key: `from-${g[0].fromParticipantId}-${g[0].amountEgp}`,
-      kind: 'PARTICIPANT',
-      node: t.rich('equal.paysToEach', {
-        name: g[0].fromName,
-        names: list(g.map((l) => l.toName ?? '')),
-        amount: amount(g[0].amountEgp),
-      }),
-    });
-  }
-  // Several payers, one person, the same figure: "A and B each pay C X"; otherwise one by one.
-  for (const g of groupBy((l) => l.toKind === 'PARTICIPANT', (l) => `${l.toParticipantId}|${l.amountEgp}`)) {
-    take(g);
-    items.push({
-      key: `to-${g[0].fromParticipantId}-${g[0].toParticipantId}`,
-      kind: 'PARTICIPANT',
-      node: t.rich(g.length === 1 ? 'equal.paysTo' : 'equal.eachPayTo', {
-        name: g[0].fromName,
-        names: list(g.map((l) => l.fromName)),
-        to: g[0].toName ?? '',
-        amount: amount(g[0].amountEgp),
-      }),
-    });
-  }
-  // Nobody short left to pay them: partners back to their accounts, an investor as himself.
-  for (const g of groupBy(
-    (l) => l.toKind === 'TAKE_BACK',
-    (l) => `${l.fromParticipantType === 'CORE_PARTNER' ? 'p' : l.fromParticipantId}|${l.amountEgp}`,
-  )) {
-    take(g);
-    const partner = g[0].fromParticipantType === 'CORE_PARTNER';
-    const key = !partner ? 'equal.takesBackInvestor' : g.length === 1 ? 'equal.takesBack' : 'equal.takesBackEach';
-    const names = list(g.map((l) => l.fromName));
-    items.push({
-      key: `back-${g[0].fromParticipantId}`,
-      kind: 'TAKE_BACK',
-      node: t.rich(key, { name: names, names, amount: amount(g[0].amountEgp) }),
-    });
-  }
+
+  const payers = gap.lines
+    .map((p) => ({ p, out: lines.filter((l) => l.fromParticipantId === p.participantId && l.toKind !== 'TAKE_BACK') }))
+    .filter((x) => x.out.length > 0);
+  const receivers = gap.lines
+    .map((p) => ({
+      p,
+      in: lines.filter((l) => l.toKind === 'PARTICIPANT' && l.toParticipantId === p.participantId),
+      back: lines.filter((l) => l.toKind === 'TAKE_BACK' && l.fromParticipantId === p.participantId),
+    }))
+    .filter((x) => x.in.length > 0 || x.back.length > 0);
 
   return (
-    <div data-testid="equal-settle" className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-foreground">
-      {items.length === 0 ? (
-        <p>{t('equal.allEven')}</p>
-      ) : (
-        <>
-          <p className="font-medium">{t('equal.settleTitle')}</p>
-          <ul className="mt-1 space-y-1">
-            {items.map((x) => (
-              <li key={x.key} data-testid="settle-line" data-kind={x.kind} className="flex gap-2">
-                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground" />
-                <span className="min-w-0">{x.node}</span>
-              </li>
+    <div data-testid="equal-settle" className="mt-4">
+      <h3 className="mb-2 text-sm font-semibold text-foreground">{t('equal.settleTitle')}</h3>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2.5">
+        {payers.map(({ p, out }) => (
+          <div
+            key={`pays-${p.participantId}`}
+            data-testid="payer-card"
+            data-participant={p.participantId}
+            className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-muted p-3"
+          >
+            <bdi className="truncate text-sm font-semibold text-foreground">{t('equal.pays', { name: p.name })}</bdi>
+            {out.map((l, i) => (
+              <PaymentLine key={i} testId="payer-line" kind={l.toKind} value={l.amountEgp}>
+                {l.toKind === 'FREIGHT'
+                  ? t.rich('equal.lineFreight', { owed: owedTag })
+                  : l.toKind === 'COST'
+                    ? t('equal.lineCost')
+                    : t('equal.lineTo', { name: l.toName ?? '' })}
+              </PaymentLine>
             ))}
-          </ul>
-        </>
-      )}
+            <div
+              data-testid="payer-total"
+              className="flex justify-between gap-2 border-t border-border pt-1.5 text-sm font-semibold text-foreground"
+            >
+              <span>{t('equal.total')}</span>
+              <Money value={Math.abs(num(p.differenceEgp))} className="tabular-nums" />
+            </div>
+          </div>
+        ))}
+        {receivers.map(({ p, in: from, back }) => (
+          <div
+            key={`gets-${p.participantId}`}
+            data-testid="receiver-card"
+            data-participant={p.participantId}
+            className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-over-soft/60 p-3"
+          >
+            <bdi className="truncate text-sm font-semibold text-foreground">
+              {from.length > 0 ? t('equal.gets', { name: p.name }) : t('equal.takesBackTitle', { name: p.name })}
+            </bdi>
+            {from.map((l, i) => (
+              <PaymentLine key={i} testId="receiver-line" kind={l.toKind} value={l.amountEgp}>
+                {t('equal.lineFrom', { name: l.fromName })}
+              </PaymentLine>
+            ))}
+            {back.map((l, i) => (
+              <PaymentLine key={`b${i}`} testId="receiver-line" kind={l.toKind} value={l.amountEgp}>
+                {l.fromParticipantType === 'CORE_PARTNER' ? t('equal.lineBackToAccount') : t('equal.lineTakeBack')}
+              </PaymentLine>
+            ))}
+            <div className="flex justify-between gap-2 border-t border-border pt-1.5 text-sm text-foreground">
+              <span className="text-muted-foreground">{t('equal.thenEven')}</span>
+              <Money value={p.shareEgp} className="tabular-nums" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PaymentLine({
+  testId,
+  kind,
+  value,
+  children,
+}: {
+  testId: string;
+  kind: SettleUpLine['toKind'];
+  value: string;
+  children: ReactNode;
+}) {
+  return (
+    <div data-testid={testId} data-kind={kind} className="flex justify-between gap-2 text-sm">
+      <span className="min-w-0 text-muted-foreground">{children}</span>
+      <Money value={value} className="shrink-0 tabular-nums text-foreground" />
     </div>
   );
 }

@@ -18,6 +18,12 @@
  * Every unit ordered is in exactly one place, so the places always add up to
  * what was ordered (lost is its own place). Pure: no clock, no requests.
  *
+ * Samples are their own place (owner 2026-12-01, "yes show samples as their
+ * own stage"): units out at shops on open samples orders left the shelf like a
+ * sale, but nobody bought them. The server counts them per batch
+ * (`atShopsQty`, from common/samples-out.ts — the same count Inventory's "At
+ * shops" and the settlement gate read) and they move from Sold to At shops.
+ *
  * Leftovers moved to another cycle at their cost (§8, L5) are a place of their
  * own on the cycle that gave them — **moved** — so its units still add up to
  * what it ordered. On the cycle that took them they are not part of what it
@@ -48,6 +54,11 @@ export interface GoodsBuckets {
   inEgypt: number;
   /** Part of `inEgypt`: delivered to Egypt, not yet received into stock. */
   notCheckedIn: number;
+  /**
+   * Units of this cycle's batches out at shops on open samples orders (§4,
+   * owner 2026-12-01): off the shelf, not sold.
+   */
+  atShops: number;
   /** Units of this cycle's batches that have left the shelf through a sale. */
   sold: number;
   lost: number;
@@ -104,6 +115,11 @@ export interface LocationBatch {
   transferredFromBatchId?: string | null;
   /** Units of it damaged in storage that stand (§3, 2026-11-28). */
   damagedQty?: number | string;
+  /**
+   * Units of it out at shops on open samples orders (§4, owner 2026-12-01) —
+   * `GET /cycles/:id` counts them with common/samples-out.ts. Absent: none.
+   */
+  atShopsQty?: number | string;
 }
 
 /** The parts of `GET /cycles/:id/transfers` this reads. */
@@ -114,13 +130,13 @@ export interface LocationTransfer {
   lines: { sourceBatchId: string; destBatchId: string | null; qty: number | string }[];
 }
 
-const PLACES = ['ordered', 'inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'notCheckedIn', 'sold', 'lost', 'damaged', 'moved'] as const;
+const PLACES = ['ordered', 'inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'notCheckedIn', 'atShops', 'sold', 'lost', 'damaged', 'moved'] as const;
 
 /** Whole thousandths — the precision quantities are stored at — so sums stay exact. */
 const milli = (v: unknown) => Math.round(num(v) * 1000);
 const fromMilli = (m: number) => m / 1000;
 const zero = (): GoodsBuckets => ({
-  ordered: 0, inChina: 0, toUae: 0, inUae: 0, toEgypt: 0, inEgypt: 0, notCheckedIn: 0, sold: 0, lost: 0, damaged: 0, moved: 0,
+  ordered: 0, inChina: 0, toUae: 0, inUae: 0, toEgypt: 0, inEgypt: 0, notCheckedIn: 0, atShops: 0, sold: 0, lost: 0, damaged: 0, moved: 0,
 });
 
 /** The places in milli-units, then the same in units. */
@@ -187,15 +203,19 @@ export function locateGoods(input: {
   // them back; a move to another cycle takes them off too, and is `moved`.
   // Batches moved in from another cycle are not this cycle's order.
   // Damaged in storage takes units off `remainingQty` too, and is not a sale.
+  // Nor are samples out at shops (owner 2026-12-01): they are At shops.
   const soldByProduct = new Map<string, number>();
+  const atShopsByProduct = new Map<string, number>();
   const movedByProduct = new Map<string, number>();
   const damagedByProduct = new Map<string, number>();
   for (const batch of input.batches) {
     if (batch.transferredFromBatchId) continue;
     const moved = batch.id ? (movedOutOf.get(batch.id) ?? 0) : 0;
     const damaged = milli(batch.damagedQty ?? 0);
-    const sold = Math.max(0, milli(batch.receivedQty) - milli(batch.remainingQty) - moved - damaged);
-    soldByProduct.set(batch.productId, (soldByProduct.get(batch.productId) ?? 0) + sold);
+    const off = Math.max(0, milli(batch.receivedQty) - milli(batch.remainingQty) - moved - damaged);
+    const atShops = Math.min(off, Math.max(0, milli(batch.atShopsQty ?? 0)));
+    soldByProduct.set(batch.productId, (soldByProduct.get(batch.productId) ?? 0) + off - atShops);
+    atShopsByProduct.set(batch.productId, (atShopsByProduct.get(batch.productId) ?? 0) + atShops);
     movedByProduct.set(batch.productId, (movedByProduct.get(batch.productId) ?? 0) + moved);
     damagedByProduct.set(batch.productId, (damagedByProduct.get(batch.productId) ?? 0) + damaged);
   }
@@ -205,16 +225,18 @@ export function locateGoods(input: {
   for (const [productId, p] of byProduct) {
     const moved = Math.min(p.received, movedByProduct.get(productId) ?? 0);
     const damaged = Math.min(p.received - moved, damagedByProduct.get(productId) ?? 0);
-    const sold = Math.min(p.received - moved - damaged, soldByProduct.get(productId) ?? 0);
+    const atShops = Math.min(p.received - moved - damaged, atShopsByProduct.get(productId) ?? 0);
+    const sold = Math.min(p.received - moved - damaged - atShops, soldByProduct.get(productId) ?? 0);
+    p.b.atShops = atShops;
     p.b.sold = sold;
     p.b.moved = moved;
     p.b.damaged = damaged;
     p.b.lost += damaged;
-    p.b.inEgypt = p.received - sold - moved - damaged + p.b.notCheckedIn;
+    p.b.inEgypt = p.received - atShops - sold - moved - damaged + p.b.notCheckedIn;
 
     // Whatever no leg accounts for has not been put on one: it is still where
     // the cycle starts. With every leg recorded this is zero.
-    const placed = p.b.inChina + p.b.toUae + p.b.inUae + p.b.toEgypt + p.b.inEgypt + p.b.sold + p.b.lost + p.b.moved;
+    const placed = p.b.inChina + p.b.toUae + p.b.inUae + p.b.toEgypt + p.b.inEgypt + p.b.atShops + p.b.sold + p.b.lost + p.b.moved;
     const unplaced = p.b.ordered - placed;
     if (unplaced > 0) {
       if (direct) p.b.inUae += unplaced;
@@ -296,4 +318,4 @@ export function legLinePlaces(
 }
 
 /** The places that add up to `ordered` — `notCheckedIn` is inside `inEgypt`, so it is not one. */
-export const LOCATION_PLACES = ['inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'sold', 'lost', 'moved'] as const;
+export const LOCATION_PLACES = ['inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'atShops', 'sold', 'lost', 'moved'] as const;

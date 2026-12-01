@@ -8,8 +8,9 @@ import { ToastProvider } from '@/components/ui/toast';
 /**
  * Sales opens on the orders still being paid for (owner 2026-10-28: "make the
  * default filter confirmed and partially paid"): with no `?status=` the list and
- * its cards ask for Confirmed + Partially paid; a status in the link, or All, is
- * respected — on the second visit too, because it is in the address.
+ * its list asks for Confirmed + Partially paid; a status in the link, or All, is
+ * respected — on the second visit too, because it is in the address. The cards
+ * above the list are all time and never take the filter (owner 2026-12-01).
  */
 
 const nav = vi.hoisted(() => ({ query: '', replace: vi.fn() }));
@@ -73,10 +74,12 @@ const pill = (label: string) =>
   screen.getByTestId('sales-status-filter').querySelector<HTMLElement>(`[aria-pressed][data-value="${label}"]`)!;
 
 describe('Sales opens on Confirmed + Partially paid', () => {
-  it('with no status in the address, the list and its cards ask for both, and the pill says so', async () => {
+  it('with no status in the address, the list asks for both, and the pill says so', async () => {
     renderPage();
     await waitFor(() => expect(asked('/sales/orders')).toContain('CONFIRMED,PARTIALLY_PAID'));
-    expect(asked('/analytics/top-orders')).toContain('CONFIRMED,PARTIALLY_PAID');
+    // The cards ask with no filter at all.
+    expect(asked('/analytics/top-orders').length).toBeGreaterThan(0);
+    expect(asked('/analytics/top-orders')).toEqual(asked('/analytics/top-orders').map(() => ''));
     expect(pill('owing').getAttribute('aria-pressed')).toBe('true');
     expect(pill('owing').textContent).toBe(en.sales.owing);
     expect(pill('all').getAttribute('aria-pressed')).toBe('false');
@@ -99,12 +102,34 @@ describe('Sales opens on Confirmed + Partially paid', () => {
     expect(pill('all').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('a link with its own status keeps it, for the list and the cards', async () => {
+  it('a link with its own status keeps it for the list, and the cards stay all time', async () => {
     nav.query = 'status=PAID';
     renderPage();
     await waitFor(() => expect(asked('/sales/orders')).toContain('PAID'));
     expect(asked('/sales/orders')).not.toContain('CONFIRMED,PARTIALLY_PAID');
-    expect(asked('/analytics/top-orders')).toContain('PAID');
+    await waitFor(() => expect(asked('/analytics/top-orders').length).toBeGreaterThan(0));
+    expect(asked('/analytics/top-orders')).toEqual(asked('/analytics/top-orders').map(() => ''));
     expect(pill('paid').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('changing the filters changes the list request; the cards request and figures stay the same', async () => {
+    renderPage();
+    await waitFor(() => expect(asked('/sales/orders')).toContain('CONFIRMED,PARTIALLY_PAID'));
+    await waitFor(() => expect(asked('/analytics/top-orders').length).toBeGreaterThan(0));
+    const cardCalls = () => calls.get.filter((c) => c.url === '/analytics/top-orders');
+    const firstCards = cardCalls()[0];
+    // A person chooses another status: the address changes and the page is rendered again with it.
+    for (const q of ['status=PAID', 'status=ALL', 'status=PAID&search=zzz&customerId=c-1']) {
+      cleanup();
+      calls.get = [];
+      nav.query = q;
+      renderPage();
+      await waitFor(() => expect(asked('/sales/orders').length).toBeGreaterThan(0));
+      await waitFor(() => expect(cardCalls().length).toBeGreaterThan(0));
+      expect(cardCalls().every((c) => c.params === undefined || Object.keys(c.params).length === 0)).toBe(true);
+      expect(cardCalls()[0].params).toEqual(firstCards.params);
+    }
+    // The list did change with the filter, so the test could tell.
+    expect(asked('/sales/orders')).not.toContain('CONFIRMED,PARTIALLY_PAID');
   });
 });

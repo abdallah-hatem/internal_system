@@ -103,7 +103,7 @@ function InventoryPageContent() {
   const list = useServerList<InventorySummary>({
     queryKey: 'inventory',
     path: '/inventory',
-    filters: { stock: 'stock' },
+    filters: INVENTORY_FILTERS,
   });
   const { rows: inventory, isLoading, reloading } = list;
   const lowOnly = list.get('stock') === 'low';
@@ -129,7 +129,7 @@ function InventoryPageContent() {
         action={{ label: t('emptyAction'), href: '/cycles' }}
       />
     ) : (
-      <NoMatch filtered={lowOnly} onClear={list.clear} />
+      <NoMatch filtered={list.filtered} onClear={list.clear} />
     );
 
   // ── Columns ───────────────────────────────────────────────────────
@@ -298,8 +298,8 @@ function InventoryPageContent() {
 
       {canReceive && showReceive && <ReceiveStockList />}
 
-      {/* Search */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }} />
+      {/* Search and filters: category, stock, samples (owner 2026-12-01) */}
+      <InventoryToolbar list={list} />
 
       {lowOnly && (
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="low-stock-chip">
@@ -490,7 +490,7 @@ function InventoryPageContent() {
 // ─── Helpers ──────────────────────────────────────────────────────────
 
 import { useDateFormat } from '../../../lib/dates';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { INVENTORY_FILTERS, InventoryToolbar } from '@/components/inventory/inventory-toolbar';
 import { StockSummary } from '@/components/summary/tab-summaries';
 function VerificationBadge({ status }: { status: string }) {
   const t = useTranslations('inventory');

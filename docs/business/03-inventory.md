@@ -392,3 +392,26 @@ On `fix/products-status-stock-dropdowns`, PR to `dev`, not merged. The Products 
 | A bad value | Any `stock` other than `in` or `out` is a 400 `LIST_FILTER_INVALID` naming the field, as `status` is — never a 500. Empty is no filter. | DECIDED |
 | Not "Available to sell" | Products' In stock / Out of stock means units on the shelf (`remainingQty`), which is deliberately different from Inventory's "Available to sell" (units a sale can draw, after holds). | DECIDED |
 | Inactive products | The filter does not look at status: Out of stock with Status Active lists the active products with nothing on the shelf; with All, the switched-off ones too. | DECIDED |
+
+---
+
+### Inventory filters — DECIDED 2026-12-01 (owner: "in inventory tab there are no filters at all, need to filter by category, samples, available, low etc"), on `feature/inventory-filters`, not merged, definitions GUESSED where marked
+
+The Inventory tab's search gains three pickers beside it, in the same toolbar every list uses. Each is a URL parameter, sent to the API and applied in the query (§3, lists), so the page count and the total follow the filter, and a refresh or shared link shows the same rows. "All" is a picker left empty.
+
+| Filter | Values (URL) | Rule | Status |
+|---|---|---|---|
+| Category | `?category=<id>` (sent as `categoryId`) | The products of that category. Together with the search, never instead of it. A category with nothing in stock is an empty list. | DECIDED |
+| Stock | `?stock=available` ("Available to sell") | Units a sale can draw: `availableByProduct` (`common/available-stock.ts`, the one definition the catalogue and `sales.create` use) is above zero — verified batches' sellable units less units held by live reservations. | DECIDED (owner: "available"); definition GUESS (units a sale can draw, not the shelf count) |
+| Stock | `?stock=low` | The one low-stock rule (`common/low-stock.ts`, §3): active, a minimum set, the shelf total below it. The dashboard's Low stock tile opens this same filter. An inactive product, or one with no minimum, is never low. | DECIDED (owner: "low"; the rule was already decided 2026-10-10) |
+| Stock | `?stock=out` ("None available to sell") | Nothing a sale can draw: `availableByProduct` is zero — including a product whose shelf units are all held by a live reservation. | GUESS (the owner named available and low; this option is the assistant's addition and its definition) |
+| Samples | `?samples=with` | Products with units out at shops as samples now: "At shops" above zero, counted from the open samples orders — the same draws as the Samples column and the settlement gate, never a second count. | DECIDED (owner: "samples"); the single value "with samples at shops" is a GUESS |
+| Combined | any of the above together | All must hold: Category and Stock and Samples and the search. | DECIDED |
+| A value in the address the list does not offer | e.g. `?stock=maybe`, `?samples=x`, a category that is not an id | The page shows the default and sends no parameter. | DECIDED |
+| A value sent to the API that the list does not offer | e.g. `?stock=plenty`, `?samples=none` | `400 LIST_FILTER_INVALID`; a category id that is not an id, `400 VALIDATION_FAILED`. Never a 500. | DECIDED |
+
+**Where it is filtered.** Category is in the query (`where.product`). Stock and samples are decided in the service after the matching batches are loaded and grouped by product — low, available and at-shops are sums over a product's batches, which a `where` cannot express — and the count and page are taken from the products that pass.
+
+**Two "out of stock"s, deliberately different.** The Products tab's In stock / Out of stock means units **on the shelf**; this tab's Available to sell / None available to sell means units **a sale can draw** (shelf less live holds). A product with its whole shelf held for a shop's request is In stock on Products and None available to sell here. The labels differ so they are not read as the same thing.
+
+Open: the owner's "etc" may mean more filters (batch verification, cycle, supplier) — none built until named.

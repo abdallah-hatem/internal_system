@@ -638,6 +638,23 @@ as `equalShares.settleUp` (and `equalShares.freightToPay`) by `GET /cycles/:id/a
 | The 2026-11-20 case | Cost 256,786.78, nothing to pay: "Mohammed Youssef pays Abdallah, Shady, and Fares 1,665.57 EGP each" (4,996.71). | DECIDED (arithmetic) |
 | Mixed example | 317,586.78 to fund (4,000 AED to pay = 60,800), contributions 90,000 / 85,000 / 60,000 / 40,000: Fares 14,049.92 and Youssef 28,536.86 toward the freight (42,586.78 nobody put in, in proportion to 19,396.69 and 39,396.71), Youssef pays Abdallah 10,603.31, Fares pays Shady 5,346.77, Youssef pays Shady 256.54. | — |
 
+*The table of share / contributed / difference and the one-bullet-a-payment list above are redrawn 2026-12-01, below. The figures and the payment plan are unchanged.*
+
+#### Redesigned: bars to the line, then each person's payments — DECIDED 2026-12-01 (owner said the section "needs a redesign", saw three mockups and picked **option A**), on `feature/equal-shares-bars`, not merged, details GUESSED where marked
+
+Presentation only: every amount is still the server's (`equalShareGap` for the lines, `equalShareSettleUp` for the payments, CLAUDE.md §11). The browser only scales the bars and groups the server's payment lines by person; it works out no split.
+
+| Question | Rule | Status |
+|---|---|---|
+| Heading | "Everyone shares equally", and beside it "4 shares of 79,346.69 · cost to fund 317,386.78" — the first line's share (the last carries the odd piastre) and `ofEgp`. On another basis the same line says "the target", "what was repaid to <friends>" or "everything put into the cycle". | DECIDED (mockup A); other bases GUESS |
+| One row a person | Name, "put in X" under it; a bar; a pill "X short" (amber) / "X over" (purple) / "even" (green). "Temporary investor — an equal share too" only under a `TEMP_INVESTOR` — never under a core partner (Youssef is one since 2026-12-01). | DECIDED (mockup A) |
+| The bar | One scale for every row: the largest of anyone's share or contribution. Blue = what he put in (up to his share); hatched with a dashed edge = what is missing up to the share; purple = what is over it; a thin dark line at his equal share. On a narrow card the bar drops under the name. | DECIDED (mockup A) |
+| Legend | One line under the rows: the line is the equal share; blue put in; dashed missing; purple over. | DECIDED (mockup A) |
+| Payments to make it equal | A card per person who pays (the server's lines grouped by payer, in the cycle's order): "Freight still to pay · 2,000.00 AED" (the freight still to pay in its own currency, several joined with "+"), "Into the cycle", "To <name>", each with its amount in pounds; **Total = his shortfall**, the server's figure (the server's lines add up to it, to the piastre). Then a card per person over: "<name> gets", "From <name>" per payment, and an over with nobody left to pay him "takes back" — an investor "Takes back", a partner "Back to his account" — and "Then he's even at <his share>". Cards wrap in a grid (about 190px each). | DECIDED (mockup A); take-back wording GUESS |
+| Everyone even | The existing line "Everyone has put in exactly his equal share.", no cards. | DECIDED |
+| Colours | Two new tokens: `short` (amber text on amber-soft, 6.4:1) and `over` (violet on violet-soft, 4.8:1); one light palette as everywhere in the office. | GUESS |
+| Arabic | «الجميع يتقاسمون بالتساوي»، «مدفوعات لتصبح متساوية»، «يدفع …»، «الشحن الباقي · …»، «إلى …»، «يحصل … على»، «من …»، «ثم تتساوى حصته عند». | GUESS |
+
 ### A temporary investor paid out and removed before the cycle settles — DECIDED 2026-11-27 (owner), on `feature/investor-exit`, not merged, details GUESSED where marked
 
 The owner on CYC-2026-0001 (Selling, no settlement yet; Abdallah 55,000, Shady 45,584.50, Fares 45,584.49, and the

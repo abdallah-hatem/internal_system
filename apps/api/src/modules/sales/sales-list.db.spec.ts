@@ -561,23 +561,15 @@ suite('the Sales list, searched, filtered and paged by Postgres', () => {
         ),
       ).toBe('LIST_FILTER_INVALID');
 
-      // The cards above the list: the paid 900,000 order leads on every order,
-      // but not among those still being paid for; a draft is never a sale.
+      // The cards above the list are all time (owner 2026-12-01): the paid
+      // 900,000 order leads whatever the list is filtered to, and a larger
+      // draft is never a sale. The endpoint takes no filter.
       const analytics = new AnalyticsService(
         prisma as unknown as PrismaService,
       );
       type Top = { data: { mostRevenue: { orderId: string } | null } };
-      const owingTop = (await analytics.getTopOrders(
-        'CONFIRMED,PARTIALLY_PAID',
-      )) as Top;
-      expect(owingTop.data.mostRevenue?.orderId).not.toBe(paid);
       const allTop = (await analytics.getTopOrders()) as Top;
-      expect(allTop.data.mostRevenue?.orderId).toBe(paid); // not the larger draft
-      const draftsTop = (await analytics.getTopOrders('DRAFT')) as Top;
-      expect(draftsTop.data.mostRevenue).toBeNull();
-      expect(await refusal(analytics.getTopOrders('PAID,nope'))).toBe(
-        'LIST_FILTER_INVALID',
-      );
+      expect(allTop.data.mostRevenue?.orderId).toBe(paid);
     });
   });
 

@@ -29,7 +29,7 @@ interface Scenario {
   deliveries?: Array<{ leg: number; line: typeof PAD; qty: number; id?: string }>;
   losses?: Array<{ leg: number; line: typeof PAD; qty: number }>;
   /** Batches received from the last leg: received, and what is left on the shelf. */
-  batches?: Array<{ line: typeof PAD; received: number; remaining: number; damaged?: number }>;
+  batches?: Array<{ line: typeof PAD; received: number; remaining: number; damaged?: number; atShops?: number }>;
   /** Batches the position does not see (no source order line — older data). */
   extraBatches?: LocationBatch[];
   /** Transfers out of and into the cycle (§8, L5); batches are `batch-1`, `batch-2`… in order. */
@@ -48,6 +48,7 @@ function scenario(s: Scenario) {
     receivedQty: String(b.received),
     remainingQty: String(b.remaining),
     ...(b.damaged ? { damagedQty: String(b.damaged) } : {}),
+    ...(b.atShops ? { atShopsQty: String(b.atShops) } : {}),
   }));
   const extra = s.extraBatches ?? [];
   return locateGoods({
@@ -95,7 +96,7 @@ function build(s: Scenario) {
 }
 
 const expectPlaces = (actual: GoodsBuckets, expected: Partial<GoodsBuckets>) => {
-  const all: GoodsBuckets = { ordered: 0, inChina: 0, toUae: 0, inUae: 0, toEgypt: 0, inEgypt: 0, notCheckedIn: 0, sold: 0, lost: 0, damaged: 0, moved: 0, ...expected };
+  const all: GoodsBuckets = { ordered: 0, inChina: 0, toUae: 0, inUae: 0, toEgypt: 0, inEgypt: 0, notCheckedIn: 0, atShops: 0, sold: 0, lost: 0, damaged: 0, moved: 0, ...expected };
   const picked = Object.fromEntries(Object.keys(all).map((k) => [k, actual[k as keyof GoodsBuckets]]));
   expect(picked).toEqual(all);
 };
@@ -285,7 +286,11 @@ describe('the places always add up to what was ordered', () => {
           entering = delivered;
           if (i === legs.length - 1 && (direct || i === 1) && delivered) {
             const received = rnd(delivered + 1);
-            if (received) batches.push({ line, received, remaining: rnd(received + 1) });
+            if (received) {
+              const remaining = rnd(received + 1);
+              // Some of what left the shelf is out at shops as samples (owner 2026-12-01).
+              batches.push({ line, received, remaining, atShops: rnd(received - remaining + 1) });
+            }
           }
         });
       }
@@ -520,5 +525,67 @@ describe('goods damaged in storage (§3, 2026-11-28)', () => {
       batches: [{ line: PAD, received: 100, remaining: 60 }],
     });
     expectPlaces(r.totals, { ordered: 100, inEgypt: 60, sold: 40 });
+  });
+});
+
+describe('samples are their own place (owner 2026-12-01: "yes show samples as their own stage")', () => {
+  // 40 pads delivered and checked in; 15 off the shelf, 3 of them out at shops on open samples orders.
+  const withSamples = (atShops: number, extra: Partial<Scenario> = {}) =>
+    scenario({
+      direct: true,
+      ordered: [[PAD, 40]],
+      legs: ['2026-09-01'],
+      deliveries: [{ leg: 1, line: PAD, qty: 40 }],
+      batches: [{ line: PAD, received: 40, remaining: 25, atShops }],
+      ...extra,
+    });
+
+  it('units at shops leave Sold and show under At shops; In Egypt is untouched', () => {
+    const r = withSamples(3);
+    expectPlaces(r.totals, { ordered: 40, inEgypt: 25, atShops: 3, sold: 12 });
+    expectPlaces(r.products[0], { ordered: 40, inEgypt: 25, atShops: 3, sold: 12 });
+  });
+
+  it('INVARIANT: with samples out the places still add up to what was ordered', () => {
+    const r = withSamples(3);
+    expect(placesSum(r.totals)).toBe(40);
+    expect(placesSum(r.products[0])).toBe(40);
+  });
+
+  it('no samples out: everything off the shelf is Sold, as before', () => {
+    expectPlaces(withSamples(0).totals, { ordered: 40, inEgypt: 25, sold: 15 });
+  });
+
+  it('every unit off the shelf at shops: nothing sold, nothing negative', () => {
+    expectPlaces(withSamples(15).totals, { ordered: 40, inEgypt: 25, atShops: 15 });
+  });
+
+  it('a server count larger than what left the shelf cannot make Sold negative or invent units', () => {
+    const r = withSamples(99);
+    expectPlaces(r.totals, { ordered: 40, inEgypt: 25, atShops: 15 });
+    expect(placesSum(r.totals)).toBe(40);
+  });
+
+  it('a negative count is read as none', () => {
+    expectPlaces(withSamples(-5).totals, { ordered: 40, inEgypt: 25, sold: 15 });
+  });
+
+  it('with damaged units too: samples come out of Sold, damaged stays Lost', () => {
+    const r = scenario({
+      direct: true,
+      ordered: [[PAD, 40]],
+      legs: ['2026-09-01'],
+      deliveries: [{ leg: 1, line: PAD, qty: 40 }],
+      batches: [{ line: PAD, received: 40, remaining: 25, damaged: 2, atShops: 3 }],
+    });
+    expectPlaces(r.totals, { ordered: 40, inEgypt: 25, atShops: 3, sold: 10, lost: 2, damaged: 2 });
+    expect(placesSum(r.totals)).toBe(40);
+  });
+
+  it('samples from a batch moved in from another cycle are not this cycle\'s own', () => {
+    const r = withSamples(0, {
+      extraBatches: [{ id: 'moved-in', productId: 'p-pad', receivedQty: 10, remainingQty: 5, transferredFromBatchId: 'elsewhere', atShopsQty: 5 }],
+    });
+    expectPlaces(r.totals, { ordered: 40, inEgypt: 25, sold: 15 });
   });
 });

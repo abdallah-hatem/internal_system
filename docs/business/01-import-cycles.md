@@ -318,6 +318,42 @@ Guesses, open until confirmed (autonomous run, 2026-10-11):
 - A unit marked lost after reaching Egypt (never found at the count) is in Lost,
   not in Egypt.
 
+**DECIDED 2026-12-01 (owner) — where the goods are: stage totals, then products
+(option C); samples are their own stage.** The owner found the per-product table
+(Product, Ordered, In China … Sold, Lost — mostly-zero columns, and the Lost cell
+wrapping "1 / 1 damaged in storage" into a tall stack) "looks too bad". Of three
+mockups he picked **C — "Stage totals, then products"**, and on samples: "yes show
+samples as their own stage". Built on `feature/goods-stages-card`, PR to `dev`.
+- **Top: a tile per stage**, in travel order — In China, To UAE, In UAE, To Egypt,
+  In Egypt, **At shops (samples)**, Sold, Lost — each with the cycle's total and a
+  coloured top edge (`--stage-*` in `globals.css`). A stage at 0 is shown faded, not
+  hidden, so the journey reads start to end (Lost included, which before showed only
+  once something was lost). A UAE-direct cycle still has no China or To-UAE stage;
+  Moved to another cycle (§8, L5) still shows only once something was. The tiles
+  wrap to the width (auto-fit), never a fixed column count.
+- **Below: a line per product** — its name, "N ordered", then a chip only for each
+  stage it has units in ("43 sold", "1 in Egypt", "1 at shops"), each with its
+  stage's colour dot. One line high where it fits; on a phone the chips wrap under
+  the name. No table. A phone still lists three products until See more (owner
+  2026-10-23).
+- **Lost keeps its reason**, one chip per reason, each on one line: "N lost · on the
+  way" and "N lost · damaged in storage" (§3, 2026-11-28).
+- **At shops (samples)** — units of this cycle's own batches out at shops on open
+  samples orders (§4 "Samples at shops"). They left the shelf like a sale but nobody
+  bought them, so they move from **Sold** to **At shops**. The count is
+  `unitsAtShopsByProduct` (`apps/api/src/common/samples-out.ts`) — the one
+  definition Inventory's Samples column, the cycle's unsold stock and the
+  settlement gate already read (CLAUDE.md §11) — sent per batch as `atShopsQty` on
+  `GET /cycles/:id`; `locateGoods` takes it out of Sold. The places still add up to
+  what was ordered (unit test "INVARIANT: with samples out …"). Bought samples are
+  sold; returned ones are back on the shelf; written-off ones stay in Sold as
+  before (GUESS — a written-off sample is neither on the shelf nor at a shop; it
+  was not asked).
+- Nothing else reads this Sold: Analytics' units sold, the dashboard and the
+  settlement have their own figures, unchanged. Stock moved in from another cycle
+  (its "From CYC-A … sold" line) still counts samples drawn from it as sold there
+  (GUESS — left as it was; no moved-in stock is at a shop today).
+
 **DECIDED 2026-10-27 (owner) — a Preparing status between Purchasing and In
 transit.** *Built 2026-10-27 on `feature/preparing-status` (migration
 `20261028100000_cycle_status_preparing`), not yet on `dev`.* The owner: "it now
