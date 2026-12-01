@@ -1738,6 +1738,8 @@ export class AnalyticsService {
         // A leg in handovers makes the profit an estimate until its freight
         // is final (§2, 2026-11-20).
         shippingLegs: { select: { usesHandovers: true } },
+        // A remainder's capital: its participants' contributions (§8, 2026-12-01).
+        participants: { select: { contributionAmount: true } },
         financialTransactions: {
           select: {
             amount: true,
@@ -1794,18 +1796,39 @@ export class AnalyticsService {
 
     // Goods lost on the way, per cycle: the figure settlement subtracts,
     // read through the one definition (§2, §9; rule 11).
-    const withStock = cycles.filter((c) => c.inventoryBatches.length > 0);
+    // A cycle with goods, or one that already carries money the business
+    // figure counts — an exchange difference on repaying a friend, an expense,
+    // other income, a share of running costs — before any goods arrived. Left
+    // out, the rows fell short of the dashboard's net profit by exactly that
+    // (2026-12-01: cycle 2's 304.71 exchange gain, repaid while it was still
+    // purchasing).
+    const stockless = cycles.filter((c) => c.inventoryBatches.length === 0);
+    // Each cycle's part of the running costs (§8, 2026-11-08).
+    const sharedByCycle = await sharedRunningCosts(
+      this.prisma,
+      cycles.map((c) => c.id),
+    );
+    const carriesMoney = new Set<string>();
+    for (const c of stockless) {
+      const diff = await exchangeDifferenceEgp(this.prisma, c.id);
+      if (
+        !diff.isZero() ||
+        !netOperatingExpenseEgp(c.financialTransactions).isZero() ||
+        !netOtherIncomeEgp(c.financialTransactions).isZero() ||
+        !D(sharedByCycle.get(c.id)?.totalEgp ?? 0).isZero()
+      ) {
+        carriesMoney.add(c.id);
+      }
+    }
+    const withStock = cycles.filter(
+      (c) => c.inventoryBatches.length > 0 || carriesMoney.has(c.id),
+    );
     const lossesByCycle = new Map<string, Prisma.Decimal>();
     // Units out at shops as samples are unsold stock (§4, samples at shops).
     const atShopsByCycle = new Map<
       string,
       { units: Prisma.Decimal; value: Prisma.Decimal }
     >();
-    // Each cycle's part of the running costs (§8, 2026-11-08).
-    const sharedByCycle = await sharedRunningCosts(
-      this.prisma,
-      cycles.map((c) => c.id),
-    );
     const exchangeByCycle = new Map<string, Prisma.Decimal>();
     // A leg's freight still an estimate (handovers open, §2 2026-11-20).
     const estimateByCycle = new Map<string, boolean>();
@@ -1938,6 +1961,11 @@ export class AnalyticsService {
         .sub(expenses)
         .add(otherIncome);
 
+      const roiBasis = cycle.kind === 'REMAINDER' ? 'capital' : 'cogs';
+      const capital = (cycle.participants ?? []).reduce(
+        (t, p) => t.add(D(p.contributionAmount)),
+        D(0),
+      );
       return {
         // So a row can link to its cycle (an investor's dashboard, R1).
         cycleId: cycle.id,
@@ -1969,9 +1997,17 @@ export class AnalyticsService {
         totalRevenue: money(revenue),
         profit: money(profit),
         // Return on the cost of goods actually sold; meaningless with no sales.
-        roiPct: cogs.gt(0)
-          ? Number(profit.div(cogs).mul(100).toDecimalPlaces(1))
-          : null,
+        // A remainder's is on its capital instead (§8, 2026-12-01): what it
+        // was kept open with, not the few units sold so far.
+        roiPct:
+          roiBasis === 'capital'
+            ? capital.gt(0)
+              ? Number(profit.div(capital).mul(100).toDecimalPlaces(1))
+              : null
+            : cogs.gt(0)
+              ? Number(profit.div(cogs).mul(100).toDecimalPlaces(1))
+              : null,
+        roiBasis,
         unitsSold: Number(unitsSold.toDecimalPlaces(3)),
         unitsRemaining: Number(unitsRemaining.toDecimalPlaces(3)),
         unsoldValueEgp: money(unsoldValue),

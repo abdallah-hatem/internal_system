@@ -383,7 +383,9 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
     if (!cycle || !isResuming) return;
 
     if (!WIZARD_STATUSES.includes(cycle.status)) {
-      router.replace(`/${locale}/cycles/${cycle.id}/details`);
+      // Keep the query (?part=remainder opens the Remainder tab).
+      const query = typeof window === 'undefined' ? '' : window.location.search;
+      router.replace(`/${locale}/cycles/${cycle.id}/details${query}`);
       return;
     }
 

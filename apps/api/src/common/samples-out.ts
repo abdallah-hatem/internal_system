@@ -207,6 +207,32 @@ export async function unitsAtShopsByProduct(
 }
 
 /**
+ * Units of a cycle's batches that left as samples WRITTEN OFF (§4): off the
+ * shelf, never sold, their cost a loss of the cycle. Per batch, so "where the
+ * goods are" counts them as lost, not sold.
+ */
+export async function unitsWrittenOffByBatch(
+  db: Db,
+  where: Prisma.InventoryBatchWhereInput,
+) {
+  const draws = await db.saleItemAllocation.findMany({
+    where: {
+      inventoryBatch: where,
+      saleItem: { saleOrder: { status: 'SAMPLES_WRITTEN_OFF' } },
+    },
+    select: { qty: true, inventoryBatchId: true },
+  });
+  const byBatch = new Map<string, Prisma.Decimal>();
+  for (const d of draws) {
+    byBatch.set(
+      d.inventoryBatchId,
+      (byBatch.get(d.inventoryBatchId) ?? new Prisma.Decimal(0)).add(d.qty),
+    );
+  }
+  return byBatch;
+}
+
+/**
  * Refuse to settle a cycle while any of its units are out as samples
  * (DECIDED, owner 2026-10-18): calculate, approve, pay, and the plain move to
  * Settlement all ask this. Names how many units at which shops.

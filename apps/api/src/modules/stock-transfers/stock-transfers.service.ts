@@ -401,6 +401,9 @@ export class StockTransfersService {
       select: { id: true, code: true, status: true, kind: true },
     });
     if (!from) throw notFound('cycle');
+    // A remainder keeps its goods: its preview is refused like its move.
+    const no = sourceRefusal(from, { paid: false });
+    if (no && from.kind === 'REMAINDER') throw no;
     const plan = await this.plan(this.prisma, from, dto);
     return { data: planShape(plan) };
   }

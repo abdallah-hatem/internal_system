@@ -209,7 +209,7 @@ export function remainderActivityRefusal(
 ) {
   return badRequest(
     'REMAINDER_HAS_ACTIVITY',
-    `Something has happened on ${code} since it was kept open (${what}); it can no longer be undone or have its capital taken back.`,
+    `Something has happened on ${code} since it was kept open (${what}); it can no longer be undone or have its capital taken back. Settle it instead.`,
     { cycle: code, what },
   );
 }

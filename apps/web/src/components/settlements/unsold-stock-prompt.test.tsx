@@ -151,3 +151,12 @@ describe('CYCLE_HAS_UNSOLD_STOCK offers Move leftovers in place', () => {
     expect(within(prompt()!).queryByTestId('unsold-move')).toBeNull();
   });
 });
+
+describe('on a remainder the refusal does not offer Move leftovers (it would be refused)', () => {
+  it('shows the sell-or-write-off wording and no Move button, Close anyway still there', () => {
+    wrap({ remainder: true });
+    expect(within(prompt()!).queryByTestId('unsold-move')).toBeNull();
+    expect(within(prompt()!).getByTestId('unsold-remainder-hint').textContent).toBe(en.transfers.remainderInstead);
+    expect(within(prompt()!).getByTestId('unsold-close-anyway')).toBeTruthy();
+  });
+});

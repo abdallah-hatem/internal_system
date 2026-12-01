@@ -16,6 +16,7 @@ import { ProfitDrawsService } from '../profit-draws/profit-draws.service';
 import { SalesService } from '../sales/sales.service';
 import { SettlementsService } from '../settlements/settlements.service';
 import { DeliveriesService } from '../shipping/deliveries.service';
+import { StockDamagesService } from '../inventory/stock-damages.service';
 import { StockTransfersService } from './stock-transfers.service';
 import { CycleRemainderService } from './cycle-remainder.service';
 import { UsersService } from '../users/users.service';
@@ -644,11 +645,20 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
       cycleId: string;
       kind: string;
       parent: { id: string } | null;
+      profit: number;
+      roiPct: number | null;
+      roiBasis: string;
     }[];
     expect(rows.find((x) => x.cycleId === r.id)).toMatchObject({
       kind: 'REMAINDER',
       parent: { id: w.p.cycle.id },
     });
+    // ROI: a remainder's is over its capital (14,520.00), the parent's over
+    // the cost of goods sold (§8, 2026-12-01).
+    const own = rows.find((x) => x.cycleId === r.id)!;
+    expect(own.roiBasis).toBe('capital');
+    expect(own.roiPct).toBe(Number(((own.profit / 14520) * 100).toFixed(1)));
+    expect(rows.find((x) => x.cycleId === w.p.cycle.id)!.roiBasis).toBe('cogs');
   });
 
   // ─── B. The parent paid ──────────────────────────────────────────────
@@ -1227,6 +1237,39 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
       ),
     ).toBe('REMAINDER_NO_MOVE_OUT');
     expect(await count()).toBe(1);
+    // Its preview is refused like its move (was a 201).
+    expect(
+      await refusal(
+        transfers.preview(r.id, { lines: [{ productId: w.pad.id, qty: 1 }] }),
+      ),
+    ).toBe('REMAINDER_NO_MOVE_OUT');
+  });
+
+  it('Mark damaged dated before R was kept open → REMAINDER_DATE_BEFORE (was accepted)', async () => {
+    const w = await world();
+    await keep(w);
+    const r = await remainderOf(w);
+    const batch = await prisma.inventoryBatch.findFirstOrThrow({
+      where: { cycleId: r.id, productId: w.pad.id },
+    });
+    // The moved batch keeps its check-in, so its receipt is long before R.
+    await prisma.inventoryBatch.update({
+      where: { id: batch.id },
+      data: { createdAt: new Date(`${daysAgo(10)}T08:00:00Z`) },
+    });
+    const damages = new StockDamagesService(
+      prisma as unknown as PrismaService,
+      { log: jest.fn() } as unknown as AuditService,
+      { create: jest.fn() } as unknown as NotificationsService,
+    );
+    expect(
+      await refusal(
+        damages.mark(batch.id, { qty: 1, damagedOn: daysAgo(1) }, actor),
+      ),
+    ).toBe('REMAINDER_DATE_BEFORE');
+    expect(
+      await prisma.stockDamage.count({ where: { batchId: batch.id } }),
+    ).toBe(0);
   });
 
   it('S26 — P approved → REMAINDER_PARENT_LOCKED; P not selling → REMAINDER_PARENT_NOT_SELLING; a draft goes stale', async () => {
@@ -1301,6 +1344,12 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
       (await prisma.settlement.findUniqueOrThrow({ where: { id } })).status,
     ).toBe('PAID');
     expect((await remainderOf(w)).funded).toBe(true);
+    // The hint says the real reason: nothing undoes it (reversing the parent
+    // is refused too), not "reverse the settlement first".
+    expect((await remainderOf(w)).undo).toMatchObject({
+      allowed: false,
+      code: 'REMAINDER_HAS_ACTIVITY',
+    });
   });
 
   // ─── I. Over time ────────────────────────────────────────────────────

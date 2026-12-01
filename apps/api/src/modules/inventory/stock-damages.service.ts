@@ -10,6 +10,7 @@ import {
 import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
 import { businessDay, chosenDay } from '../../common/dates';
+import { remainderDateRefusal } from '../../common/cycle-remainder';
 import { lockCycle } from '../../common/shipment-load';
 import {
   liveHeldByBatch,
@@ -212,7 +213,15 @@ export class StockDamagesService {
         where: { id: batchId },
         include: {
           product: { select: { id: true, name: true } },
-          cycle: { select: { id: true, code: true, status: true } },
+          cycle: {
+            select: {
+              id: true,
+              code: true,
+              status: true,
+              kind: true,
+              startedOn: true,
+            },
+          },
         },
       });
       if (!batch) throw notFound('inventoryBatch');
@@ -222,6 +231,9 @@ export class StockDamagesService {
       );
       if (gate) throw gate;
       assertNotBeforeReceived(day, businessDay(batch.createdAt));
+      // A remainder did not exist before it was kept open (§8, 2026-12-01).
+      const before = remainderDateRefusal(batch.cycle, day);
+      if (before) throw before;
 
       const held = await liveHeldByBatch(tx, [batchId]);
       const available = damageableOn({

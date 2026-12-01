@@ -285,20 +285,21 @@ export class CycleRemainderService {
               };
             })
           : [],
-        undo:
-          parentLocked || parentPaid
+        // Activity first: reversing the parent's settlement is refused for it
+        // too (S29), so "reverse the settlement first" would be a dead end.
+        undo: activity
+          ? {
+              allowed: false,
+              code: 'REMAINDER_HAS_ACTIVITY',
+              params: { cycle: r.code, what: activity },
+            }
+          : parentLocked || parentPaid
             ? {
                 allowed: false,
                 code: 'REMAINDER_PARENT_LOCKED',
                 params: { cycle: parent.code },
               }
-            : activity
-              ? {
-                  allowed: false,
-                  code: 'REMAINDER_HAS_ACTIVITY',
-                  params: { cycle: r.code, what: activity },
-                }
-              : { allowed: true },
+            : { allowed: true },
       },
     };
   }
