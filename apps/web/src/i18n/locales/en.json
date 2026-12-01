@@ -476,7 +476,13 @@
     "onShelf": "On shelf",
     "atShops": "Samples",
     "allStock": "Total",
-    "atShopsHint": "Units out at shops as samples — off the shelf, not sold"
+    "atShopsHint": "Units out at shops as samples — off the shelf, not sold",
+    "filterStockAll": "All stock",
+    "filterAvailable": "Available to sell",
+    "filterLow": "Low stock",
+    "filterOut": "None available to sell",
+    "filterSamplesAll": "All samples",
+    "filterSamplesWith": "With samples at shops"
   },
   "sales": {
     "title": "Sales Orders",

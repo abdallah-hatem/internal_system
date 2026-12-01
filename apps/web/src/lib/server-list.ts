@@ -40,9 +40,10 @@ export interface ServerListOptions {
   /**
    * URL parameter -> API parameter, for each filter the list offers; or
    * `{ param, toApi }` when the URL says it in the reader's terms and the API
-   * in its own (a ledger type name standing for several type codes).
+   * in its own (a ledger type name standing for several type codes). `toApi`
+   * returning null sends nothing: a value the list does not offer.
    */
-  filters?: Record<string, string | { param: string; toApi: (value: string) => string }>;
+  filters?: Record<string, string | { param: string; toApi: (value: string) => string | null }>;
   /**
    * A filter's value when the URL does not name one (Products opens on the
    * active ones). Choosing it again takes it off the URL.
@@ -113,7 +114,12 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
       const spec = filters[name];
       if (!value) continue;
       if (typeof spec === 'string') out[spec] = value;
-      else out[spec.param] = spec.toApi(value);
+      else {
+        // null: the URL's value is not one the list offers — nothing is sent,
+        // as when it is absent. ('' is a value: Products sends status= for All.)
+        const sent = spec.toApi(value);
+        if (sent !== null) out[spec.param] = sent;
+      }
     }
     return out;
     // `filters` is a literal at the call site; the values it maps are in filterKey.
