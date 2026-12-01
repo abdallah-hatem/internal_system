@@ -3224,6 +3224,7 @@
     "short": "ينقصه <amount></amount>",
     "putIn": "ساهم بـ <amount></amount>",
     "investorOwnMoney": "ماله الخاص — ليس حصة",
+    "pctOfProfit": "<pct></pct> من الربح",
     "sharesOfCycle": "حصة كل مشارك من الدورة، بما فيها سداد {lenders}:",
     "exchangeCost": "خسارة فرق سعر الصرف في السداد لـ {friends}: <amount></amount><parts></parts> — في المحصلة دفعتم <net></net> أكثر مما كلّف الدورة، فهي تكلفة على الدورة تُخصم من ربحها؛ ويسترد كل شريك مساهمته كاملة كرأس مال.",
     "exchangeGain": "ربح فرق سعر الصرف في السداد لـ {friends}: <amount></amount><parts></parts> — في المحصلة دفعتم <net></net> أقل مما كلّف الدورة، فيُضاف إلى ربح الدورة؛ ويسترد كل شريك مساهمته كاملة كرأس مال.",

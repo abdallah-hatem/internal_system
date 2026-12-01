@@ -451,7 +451,7 @@ describe('the funding actions — the note’s friend’s payment, the card’s 
     await waitFor(() => expect(note()).toBeNull());
     const shares = await screen.findByTestId('repay-shares');
     expect(shares.textContent).toContain("Each partner's share of repaying Ahmad Eraiby:");
-    expect(screen.getByTestId('repay-share-part-3').textContent?.replace(/\u00a0/g, ' ')).toBe('Partner 3 68,862.20 EGP (40%)');
+    expect(screen.getByTestId('repay-share-part-3').textContent?.replace(/\u00a0/g, ' ')).toBe('Partner 3 68,862.20 EGP · 40% of the profit');
   });
 
   it('Enter amounts opens each participant’s contribution, recorded value first; Save writes only what changed and the note goes', async () => {
