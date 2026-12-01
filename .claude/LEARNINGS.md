@@ -397,6 +397,12 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   npx prisma generate` in apps/api), then `npx tsc --noEmit -p tsconfig.json` for the whole app, and say so in every
   agent brief. — 2026-12-01
 
+## Screenshot at 1280px, the width CI's visual run uses
+
+- A toolbar checked at 1440px fit on one row and still wrapped at CI's 1280px (Products, 2026-12-01: two rounds of
+  fixes). When screenshotting a layout change for the owner, take desktop at 1280 (and 1440 if it matters), never only
+  1440. — 2026-12-01
+
 ## Summary cards on a list tab
 
 - The cards above a list (Most revenue, Largest order, the stock cards…) are all time and never follow the list's
