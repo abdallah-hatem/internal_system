@@ -403,6 +403,14 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   fixes). When screenshotting a layout change for the owner, take desktop at 1280 (and 1440 if it matters), never only
   1440. — 2026-12-01
 
+## A cycle's slow tail stays part of that cycle
+
+- Settling most of a cycle while a slow 10% sells is a **remainder of the same cycle** (same partners, shares, shipment
+  and history; no wizard, no legs), not a move to a new cycle. On 2026-12-01 "Move leftovers → start a new cycle" sent
+  the owner through the full cycle wizard; he: "you added a new cycle with new legs new shipments new data ??? … maybe a
+  sub cycle so it shares all the data already from the parent cycle … just so I can clear the big cycle". Before
+  designing a flow, check it against the purpose he states, not against the nearest existing feature. — 2026-12-01
+
 ## Summary cards on a list tab
 
 - The cards above a list (Most revenue, Largest order, the stock cards…) are all time and never follow the list's
