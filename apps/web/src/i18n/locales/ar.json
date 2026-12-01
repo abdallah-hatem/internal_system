@@ -349,7 +349,7 @@
     "goToShipments": "الذهاب إلى الشحنات",
     "noBatchesTitle": "لم يدخل المخزون شيء بعد",
     "noBatchesHint": "يظهر المخزون هنا بعد استلام شحنة من هذه الدورة.",
-    "profitExpenses": "المصروفات المحمّلة عليها، والتكاليف المنقولة إليها أو منها مع البضاعة المتبقية",
+    "profitExpenses": "مصروفات محمّلة عليها",
     "profitOtherIncome": "دخل آخر",
     "movedInAtCost": "+ منقول إليها بالتكلفة",
     "byContributionHint": "اتركه فارغًا للتقسيم حسب المساهمة",
@@ -370,7 +370,9 @@
     "amountsPctNot100": "مجموع النسب {total}٪ وليس 100٪.",
     "repayShares": "حصة كل شريك من سداد {lenders}:",
     "repaySharesPartial": "حصة كل شريك من الدورة، بما فيها سداد {lenders}:",
-    "carriedInCosts": "+ تكاليفها المنقولة معها"
+    "carriedInCosts": "+ تكاليفها المنقولة معها",
+    "profitCarriedIn": "منها {amount} منقولة إليها",
+    "profitCarriedOut": "منها {amount} منقولة منها"
   },
   "purchases": {
     "title": "المشتريات",

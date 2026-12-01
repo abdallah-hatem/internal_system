@@ -40,6 +40,7 @@ import { FundingCard, FundingCardSkeleton } from '@/components/cycles/funding-ca
 import { TakeMoneyCard } from '@/components/cycles/take-money-card';
 import { CycleDamagesSection, MarkDamagedButton, damageableOf, useCycleDamages } from '@/components/cycles/cycle-damages';
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
+import { CarriedCostsNote } from '@/components/cycles/carried-costs-note';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
 
 /**
@@ -58,6 +59,9 @@ interface CycleProfit {
   expensesEgp?: number;
   /** Other income credited to the cycle, already in profit (L6). */
   otherIncomeEgp?: number;
+  /** Of the expenses, costs carried in with leftovers, and carried out (§8, 2026-12-01). */
+  carriedInEgp?: number;
+  carriedOutEgp?: number;
   roiPct: number | null;
   /** A leg in handovers whose freight is not final yet: the profit is an estimate (§2, 2026-11-20). */
   freightEstimate?: boolean;
@@ -465,6 +469,7 @@ function ProfitCard({ figure }: { figure?: CycleProfit }) {
           <div>
             <dt className="text-xs text-muted-foreground">{t('profitExpenses')}</dt>
             <dd data-testid="cycle-profit-expenses" className="text-sm text-foreground"><Money value={figure.expensesEgp ?? 0} /></dd>
+            <CarriedCostsNote inEgp={figure.carriedInEgp} outEgp={figure.carriedOutEgp} />
           </div>
           {!!figure.otherIncomeEgp && (
             <div>

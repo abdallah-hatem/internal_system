@@ -349,7 +349,7 @@
     "goToShipments": "Go to shipments",
     "noBatchesTitle": "Nothing received into stock yet",
     "noBatchesHint": "Stock appears here once a delivery from this cycle is received.",
-    "profitExpenses": "Expenses charged to it, and costs carried in or out with leftovers",
+    "profitExpenses": "Expenses charged to it",
     "profitOtherIncome": "Other income",
     "movedInAtCost": "+ moved in at cost",
     "byContributionHint": "Leave blank to split by contribution",
@@ -370,7 +370,9 @@
     "amountsPctNot100": "The percentages add up to {total}%, not 100%.",
     "repayShares": "Each partner's share of repaying {lenders}:",
     "repaySharesPartial": "Each partner's share of the cycle, repaying {lenders} included:",
-    "carriedInCosts": "+ their costs carried in"
+    "carriedInCosts": "+ their costs carried in",
+    "profitCarriedIn": "incl. {amount} carried in",
+    "profitCarriedOut": "incl. {amount} carried out"
   },
   "purchases": {
     "title": "Purchases",
