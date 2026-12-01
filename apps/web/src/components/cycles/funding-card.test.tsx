@@ -1342,27 +1342,64 @@ function cycleTwoFreightOwed(): AccountFunding {
   return f;
 }
 
-describe('everyone shares equally: the gap to an equal share (owner 2026-11-20)', () => {
-  it('production’s cycle 2: four equal shares of 256,786.78, Youssef short, each partner over, and one line settling it — the investor is a share, not "their own money"', async () => {
+/**
+ * Production's CYC-2026-0002 on 2026-12-01 (the figures option A was drawn
+ * with): 317,386.78 to fund, four shares of 79,346.69 (the last 79,346.71).
+ * The three partners put in 65,862.26 each, Mohammed Youssef — a core partner
+ * since 2026-12-01 — 89,400. 2,000 AED of freight still to pay at 15.20
+ * (30,400). The server split the freight and what Youssef is over between the
+ * three to the piastre: Fares carries the odd one each way.
+ */
+function cycleTwoDecember(): AccountFunding {
+  const f = cycleTwoEqual();
+  const line = (id: string, name: string, share: string, contributed: string, diff: string, st: 'OVER' | 'SHORT') => ({
+    participantId: `p-${id}`, participantType: 'CORE_PARTNER', name, shareEgp: share, contributedEgp: contributed, differenceEgp: diff, state: st,
+  });
+  const core = <T extends { fromParticipantType: string }>(l: T): T => ({ ...l, fromParticipantType: 'CORE_PARTNER' });
+  f.toFundEgp = '317386.78';
+  f.equalShares = {
+    basis: 'COST_TO_FUND',
+    ofEgp: '317386.78',
+    lines: [
+      line('a', 'Abdallah', '79346.69', '65862.26', '-13484.43', 'SHORT'),
+      line('s', 'Shady', '79346.69', '65862.26', '-13484.43', 'SHORT'),
+      line('f', 'Fares', '79346.69', '65862.26', '-13484.43', 'SHORT'),
+      line('y', 'Mohammed Youssef', '79346.71', '89400.00', '10053.29', 'OVER'),
+    ],
+    freightToPay: { egp: '30400.00', byCurrency: [{ currency: 'AED', amount: '2000.00', amountEgp: '30400.00' }] },
+    settleUp: [
+      settle('a', 'Abdallah', 'FREIGHT', '10133.33'),
+      settle('s', 'Shady', 'FREIGHT', '10133.33'),
+      settle('f', 'Fares', 'FREIGHT', '10133.34'),
+      settle('a', 'Abdallah', 'PARTICIPANT', '3351.10', 'y', 'Mohammed Youssef'),
+      settle('s', 'Shady', 'PARTICIPANT', '3351.10', 'y', 'Mohammed Youssef'),
+      settle('f', 'Fares', 'PARTICIPANT', '3351.09', 'y', 'Mohammed Youssef'),
+    ].map(core),
+  };
+  return f;
+}
+
+/** A displayed amount back to a number: "13,484.43 EGP" → 13484.43. */
+const amountOf = (el: Element) => Number(text(el.querySelector('[data-slot="money"]')).replace(/[^\d.-]/g, ''));
+const cssVar = (el: Element, name: string) => (el as HTMLElement).style.getPropertyValue(name);
+
+describe('everyone shares equally: bars to the line, then each person’s payments (owner 2026-11-20; option A 2026-12-01)', () => {
+  it('production’s cycle 2: the heading names the shares and what they are of; one bar per person with his pill; the investor marked as one', async () => {
     state.funding = cycleTwoEqual();
     wrap();
     const section = await screen.findByTestId('equal-shares');
-    expect(text(section.querySelector('h3'))).toContain('4 equal shares of');
-    expect(text(section.querySelector('h3'))).toContain('256,786.78');
+    expect(text(section.querySelector('h3'))).toBe('Everyone shares equally');
+    expect(text(within(section).getByTestId('equal-basis'))).toBe('4 shares of 64,196.69 EGP · cost to fund 256,786.78 EGP');
     const rows = within(section).getAllByTestId('equal-row');
-    expect(rows.map((r) => [r.dataset.state, text(within(r).getByTestId('equal-share')), text(within(r).getByTestId('share-status'))])).toEqual([
-      ['OVER', expect.stringContaining('64,196.69'), '1,665.57 EGP over'],
-      ['OVER', expect.stringContaining('64,196.69'), '1,665.57 EGP over'],
-      ['OVER', expect.stringContaining('64,196.69'), '1,665.57 EGP over'],
-      ['SHORT', expect.stringContaining('64,196.71'), '4,996.71 EGP short'],
+    expect(rows.map((r) => [r.dataset.state, text(within(r).getByTestId('equal-put-in')), text(within(r).getByTestId('equal-pill'))])).toEqual([
+      ['OVER', 'put in 65,862.26 EGP', '1,665.57 EGP over'],
+      ['OVER', 'put in 65,862.26 EGP', '1,665.57 EGP over'],
+      ['OVER', 'put in 65,862.26 EGP', '1,665.57 EGP over'],
+      ['SHORT', 'put in 59,200.00 EGP', '4,996.71 EGP short'],
     ]);
-    expect(text(within(rows[3]).getByTestId('equal-contributed'))).toContain('59,200.00');
-    // Who pays whom: Youssef pays each partner his 1,665.57, read as one line.
-    const settleBox = screen.getByTestId('equal-settle');
-    expect(text(settleBox)).toMatch(/^To make it equal/);
-    expect(within(settleBox).getAllByTestId('settle-line').map((l) => [l.dataset.kind, text(l)])).toEqual([
-      ['PARTICIPANT', 'Mohammed Youssef pays Abdallah, Shady, and Fares 1,665.57 EGP each'],
-    ]);
+    // "Temporary investor" only under the one who is: never under a core partner.
+    expect(rows.map((r) => within(r).queryByTestId('equal-investor') !== null)).toEqual([false, false, false, true]);
+    expect(text(within(section).getByTestId('equal-legend'))).toBe(en.fundingCard.equal.legend);
     // The old rows are gone: no "not a share" line for him, no second set of partner shares.
     const contributions = screen.getByTestId('funding-contributions');
     expect(contributions.textContent).not.toContain(en.fundingCard.investorOwnMoney);
@@ -1371,79 +1408,162 @@ describe('everyone shares equally: the gap to an equal share (owner 2026-11-20)'
     expect(text(contributions)).toContain(en.fundingCard.equal.hint.slice(0, 40));
   });
 
-  it('nobody over or short reads "everyone has put in his equal share"; one partner over on his own takes back to his account', async () => {
+  it('the bars: blue to what he put in, dashed up to the share when short, purple past it when over, the line at the share — on one scale, the largest figure', async () => {
+    state.funding = cycleTwoEqual();
+    wrap();
+    const rows = within(await screen.findByTestId('equal-shares')).getAllByTestId('equal-row');
+    // Scale: 65,862.26, what each partner put in. A partner's share 64,196.69 sits at 97.47%.
+    const over = rows[0];
+    expect(cssVar(within(over).getByTestId('bar-put-in'), '--w')).toBe('97.47%');
+    expect(cssVar(within(over).getByTestId('bar-over'), '--at')).toBe('97.47%');
+    expect(cssVar(within(over).getByTestId('bar-over'), '--w')).toBe('2.53%');
+    expect(cssVar(within(over).getByTestId('bar-share'), '--at')).toBe('97.47%');
+    expect(within(over).queryByTestId('bar-missing')).toBeNull();
+    // Youssef short: blue to 59,200 (89.88%), dashed 4,996.71 (7.59%) up to his line at 64,196.71 (97.47%).
+    const short = rows[3];
+    expect(cssVar(within(short).getByTestId('bar-put-in'), '--w')).toBe('89.88%');
+    expect(cssVar(within(short).getByTestId('bar-missing'), '--at')).toBe('89.88%');
+    expect(cssVar(within(short).getByTestId('bar-missing'), '--w')).toBe('7.59%');
+    expect(cssVar(within(short).getByTestId('bar-share'), '--at')).toBe('97.47%');
+    expect(within(short).queryByTestId('bar-over')).toBeNull();
+    // The marker is where the blue would end for someone even: missing ends exactly on it.
+    const end = Number(cssVar(within(short).getByTestId('bar-missing'), '--at').slice(0, -1)) + Number(cssVar(within(short).getByTestId('bar-missing'), '--w').slice(0, -1));
+    expect(end).toBeCloseTo(97.47, 1);
+  });
+
+  it('even: blue to the line, nothing dashed or purple, the "even" pill — and the all-even line instead of payment cards', async () => {
     const even = cycleTwoEqual();
     even.equalShares!.lines = even.equalShares!.lines.map((l) => ({ ...l, contributedEgp: l.shareEgp, differenceEgp: '0.00', state: 'EVEN' as const }));
     even.equalShares!.settleUp = [];
     state.funding = even;
     wrap();
-    expect(text(await screen.findByTestId('equal-settle'))).toBe(en.fundingCard.equal.allEven);
-    expect(screen.getAllByTestId('equal-row').every((r) => text(within(r).getByTestId('share-status')) === 'even')).toBe(true);
-    cleanup();
-
-    const one = cycleTwoEqual();
-    one.equalShares!.lines = [
-      { ...one.equalShares!.lines[0], differenceEgp: '100.00', state: 'OVER' },
-      { ...one.equalShares!.lines[1], differenceEgp: '-100.00', state: 'SHORT' },
-    ];
-    one.equalShares!.settleUp = [settle('s', 'Shady', 'PARTICIPANT', '100.00', 'a', 'Abdallah')];
-    state.funding = one;
-    wrap();
-    const lines = within(await screen.findByTestId('equal-settle')).getAllByTestId('settle-line');
-    expect(lines.map(text)).toEqual(['Shady pays Abdallah 100.00 EGP']);
-  });
-
-  it('production’s cycle 2 today: everyone short by the 3,000 AED still to pay — every payment goes toward the freight, the partners’ three as one line; nobody pays a person', async () => {
-    state.funding = cycleTwoFreightOwed();
-    wrap();
     const rows = within(await screen.findByTestId('equal-shares')).getAllByTestId('equal-row');
-    expect(rows.map((r) => text(within(r).getByTestId('share-status')))).toEqual([
-      '13,509.43 EGP short',
-      '13,509.43 EGP short',
-      '13,509.43 EGP short',
-      '5,071.71 EGP short',
-    ]);
-    const lines = within(screen.getByTestId('equal-settle')).getAllByTestId('settle-line');
-    expect(lines.map((l) => [l.dataset.kind, text(l)])).toEqual([
-      ['FREIGHT', 'Abdallah, Shady, and Fares each pay 13,509.43 EGP toward the freight still to pay (3,000.00 AED)'],
-      ['FREIGHT', 'Mohammed Youssef pays 5,071.71 EGP toward the freight still to pay (3,000.00 AED)'],
-    ]);
-    expect(screen.queryAllByText(/take back/)).toHaveLength(0);
+    for (const r of rows) {
+      expect(text(within(r).getByTestId('equal-pill'))).toBe('even');
+      expect(within(r).queryByTestId('bar-missing')).toBeNull();
+      expect(within(r).queryByTestId('bar-over')).toBeNull();
+      expect(cssVar(within(r).getByTestId('bar-put-in'), '--w')).toBe('100.00%');
+      expect(cssVar(within(r).getByTestId('bar-share'), '--at')).toBe('100.00%');
+    }
+    expect(text(screen.getByTestId('equal-all-even'))).toBe(en.fundingCard.equal.allEven);
+    expect(screen.queryAllByTestId('payer-card')).toHaveLength(0);
+    expect(screen.queryAllByTestId('receiver-card')).toHaveLength(0);
+    expect(screen.queryByText(en.fundingCard.equal.settleTitle)).toBeNull();
   });
 
-  it('a mixed plan reads every payment once, grouped only where it says the same thing: toward the freight, into the cycle, two paying one, one paying two, taking back', async () => {
+  it('nothing to share yet (every share and contribution zero): bars at zero, never NaN', async () => {
+    const zero = cycleTwoEqual();
+    zero.equalShares!.ofEgp = '0.00';
+    zero.equalShares!.lines = zero.equalShares!.lines.map((l) => ({ ...l, shareEgp: '0.00', contributedEgp: '0.00', differenceEgp: '0.00', state: 'EVEN' as const }));
+    zero.equalShares!.settleUp = [];
+    state.funding = zero;
+    wrap();
+    const section = await screen.findByTestId('equal-shares');
+    for (const bar of within(section).getAllByTestId('bar-put-in')) expect(cssVar(bar, '--w')).toBe('0.00%');
+    expect(section.innerHTML).not.toContain('NaN');
+  });
+
+  it('production’s cycle 2 on 2026-12-01: each partner’s card — the freight in its own currency, then to Youssef — totals his shortfall; Youssef’s card says what he gets, from whom, and where he ends', async () => {
+    state.funding = cycleTwoDecember();
+    wrap();
+    const settleBox = await screen.findByTestId('equal-settle');
+    expect(text(settleBox.querySelector('h3'))).toBe('Payments to make it equal');
+    const payers = within(settleBox).getAllByTestId('payer-card');
+    expect(payers.map((c) => text(c.querySelector('bdi')))).toEqual(['Abdallah pays', 'Shady pays', 'Fares pays']);
+    expect(within(payers[2]).getAllByTestId('payer-line').map((l) => [l.dataset.kind, text(l)])).toEqual([
+      ['FREIGHT', 'Freight still to pay · 2,000.00 AED10,133.34 EGP'],
+      ['PARTICIPANT', 'To Mohammed Youssef3,351.09 EGP'],
+    ]);
+    // Every payer's lines add up, to the piastre, to the shortfall the server gave him.
+    const funding = cycleTwoDecember();
+    for (const card of payers) {
+      const who = funding.equalShares!.lines.find((l) => l.participantId === card.dataset.participant)!;
+      const sum = within(card).getAllByTestId('payer-line').reduce((s, l) => s + Math.round(amountOf(l) * 100), 0);
+      expect(sum).toBe(Math.round(Math.abs(Number(who.differenceEgp)) * 100));
+      expect(Math.round(amountOf(within(card).getByTestId('payer-total')) * 100)).toBe(sum);
+    }
+    // The payment lines are the server's, not a split worked out here: Fares carries the odd piastre each way.
+    expect(within(payers[0]).getAllByTestId('payer-line').map(amountOf)).toEqual([10133.33, 3351.1]);
+    const receivers = within(settleBox).getAllByTestId('receiver-card');
+    expect(receivers).toHaveLength(1);
+    expect(text(receivers[0].querySelector('bdi'))).toBe('Mohammed Youssef gets');
+    expect(within(receivers[0]).getAllByTestId('receiver-line').map(text)).toEqual([
+      'From Abdallah3,351.10 EGP',
+      'From Shady3,351.10 EGP',
+      'From Fares3,351.09 EGP',
+    ]);
+    expect(text(receivers[0])).toContain('Then he’s even at79,346.71 EGP');
+    // All four are core partners now: nobody is labelled an investor.
+    expect(screen.queryAllByTestId('equal-investor')).toHaveLength(0);
+  });
+
+  it('an investor over with nobody short to pay him takes it back; a partner over takes it back to his account; into the cycle reads as its own line', async () => {
     const mixed = cycleTwoEqual();
-    mixed.equalShares!.freightToPay = {
-      egp: '1500.00',
-      byCurrency: [
-        { currency: 'AED', amount: '50.00', amountEgp: '760.00' },
-        { currency: 'USD', amount: '15.00', amountEgp: '740.00' },
-      ],
-    };
+    mixed.equalShares!.lines = [
+      { ...mixed.equalShares!.lines[0], differenceEgp: '10.00', state: 'OVER' },
+      { ...mixed.equalShares!.lines[1], differenceEgp: '-20.00', state: 'SHORT' },
+      { ...mixed.equalShares!.lines[2], differenceEgp: '0.00', state: 'EVEN' },
+      { ...mixed.equalShares!.lines[3], differenceEgp: '500.00', state: 'OVER' },
+    ];
     mixed.equalShares!.settleUp = [
-      settle('s', 'Shady', 'FREIGHT', '1000.00'),
-      settle('y', 'Mohammed Youssef', 'FREIGHT', '500.00'),
-      settle('y', 'Mohammed Youssef', 'COST', '20.00'),
-      settle('s', 'Shady', 'PARTICIPANT', '300.00', 'a', 'Abdallah'),
-      settle('y', 'Mohammed Youssef', 'PARTICIPANT', '300.00', 'a', 'Abdallah'),
-      settle('s', 'Shady', 'PARTICIPANT', '45.50', 'f', 'Fares'),
-      settle('f', 'Fares', 'TAKE_BACK', '10.00'),
+      settle('s', 'Shady', 'COST', '5.00'),
+      settle('s', 'Shady', 'PARTICIPANT', '15.00', 'y', 'Mohammed Youssef'),
       settle('a', 'Abdallah', 'TAKE_BACK', '10.00'),
+      settle('y', 'Mohammed Youssef', 'TAKE_BACK', '485.00'),
     ];
     state.funding = mixed;
     wrap();
-    const lines = within(await screen.findByTestId('equal-settle')).getAllByTestId('settle-line');
-    expect(lines.map((l) => [l.dataset.kind, text(l)])).toEqual([
-      ['FREIGHT', 'Shady pays 1,000.00 EGP toward the freight still to pay (50.00 AED + 15.00 USD)'],
-      ['FREIGHT', 'Mohammed Youssef pays 500.00 EGP toward the freight still to pay (50.00 AED + 15.00 USD)'],
-      ['COST', 'Mohammed Youssef puts 20.00 EGP more into the cycle'],
-      ['PARTICIPANT', 'Shady and Mohammed Youssef each pay Abdallah 300.00 EGP'],
-      ['PARTICIPANT', 'Shady pays Fares 45.50 EGP'],
-      ['TAKE_BACK', 'Fares and Abdallah each take back 10.00 EGP to their accounts'],
+    const settleBox = await screen.findByTestId('equal-settle');
+    const payers = within(settleBox).getAllByTestId('payer-card');
+    expect(payers).toHaveLength(1);
+    expect(within(payers[0]).getAllByTestId('payer-line').map((l) => [l.dataset.kind, text(l)])).toEqual([
+      ['COST', 'Into the cycle5.00 EGP'],
+      ['PARTICIPANT', 'To Mohammed Youssef15.00 EGP'],
     ]);
-    // Every payment of the plan is on the screen exactly once: 1,000 + 500 + 20 + 2×300 + 45.50 + 2×10.
-    const shown = lines.map(text).join(' ');
-    expect(shown.match(/EGP/g)).toHaveLength(6);
+    expect(text(within(payers[0]).getByTestId('payer-total'))).toBe('Total20.00 EGP');
+    const receivers = within(settleBox).getAllByTestId('receiver-card');
+    expect(receivers.map((c) => text(c.querySelector('bdi')))).toEqual(['Abdallah takes back', 'Mohammed Youssef gets']);
+    expect(within(receivers[0]).getAllByTestId('receiver-line').map(text)).toEqual(['Back to his account10.00 EGP']);
+    expect(within(receivers[1]).getAllByTestId('receiver-line').map((l) => [l.dataset.kind, text(l)])).toEqual([
+      ['PARTICIPANT', 'From Shady15.00 EGP'],
+      ['TAKE_BACK', 'Takes back485.00 EGP'],
+    ]);
+    // Every line of the plan is on a card exactly once.
+    expect(within(settleBox).getAllByTestId(/^(payer|receiver)-line$/)).toHaveLength(5);
+  });
+
+  it('a second load with new figures redraws every bar and card — nothing kept from the first', async () => {
+    state.funding = cycleTwoEqual();
+    const { client } = wrap();
+    await screen.findByTestId('equal-shares');
+    expect(screen.queryAllByTestId('payer-card').map((c) => c.dataset.participant)).toEqual(['p-y']);
+    state.funding = cycleTwoDecember();
+    await client.invalidateQueries();
+    await waitFor(() => expect(screen.getAllByTestId('payer-card').map((c) => c.dataset.participant)).toEqual(['p-a', 'p-s', 'p-f']));
+    expect(screen.getAllByTestId('equal-pill').map(text)).toEqual([
+      '13,484.43 EGP short',
+      '13,484.43 EGP short',
+      '13,484.43 EGP short',
+      '10,053.29 EGP over',
+    ]);
+    expect(screen.queryAllByTestId('equal-investor')).toHaveLength(0);
+  });
+
+  it('production’s cycle 2 on 2026-11-27: everyone short by the 3,000 AED still to pay — four cards, each only the freight, nobody receives', async () => {
+    state.funding = cycleTwoFreightOwed();
+    wrap();
+    const settleBox = await screen.findByTestId('equal-settle');
+    const payers = within(settleBox).getAllByTestId('payer-card');
+    expect(payers.map((c) => [c.dataset.participant, within(c).getAllByTestId('payer-line').map((l) => l.dataset.kind), text(within(c).getByTestId('payer-total'))])).toEqual([
+      ['p-a', ['FREIGHT'], 'Total13,509.43 EGP'],
+      ['p-s', ['FREIGHT'], 'Total13,509.43 EGP'],
+      ['p-f', ['FREIGHT'], 'Total13,509.43 EGP'],
+      ['p-y', ['FREIGHT'], 'Total5,071.71 EGP'],
+    ]);
+    expect(text(within(payers[0]).getByTestId('payer-line'))).toBe('Freight still to pay · 3,000.00 AED13,509.43 EGP');
+    expect(within(settleBox).queryAllByTestId('receiver-card')).toHaveLength(0);
+    expect(screen.queryAllByTestId('bar-over')).toHaveLength(0);
+    expect(screen.getAllByTestId('bar-missing')).toHaveLength(4);
   });
 
   it('no equal split: the contributions table is as it was, with no equal-shares section', async () => {
@@ -1453,31 +1573,55 @@ describe('everyone shares equally: the gap to an equal share (owner 2026-11-20)'
     expect(screen.getAllByTestId('share-row')).toHaveLength(3);
   });
 
-  it('in Arabic: the heading, the pills and the settling line are Arabic, figures left-to-right', async () => {
+  it('in Arabic the share count is a proper plural: حصتان for two, 4 حصص for four, 11 حصة for eleven — digits Latin', async () => {
+    const basisFor = async (n: number) => {
+      const f = cycleTwoEqual();
+      const base = f.equalShares!.lines[0];
+      f.equalShares!.lines = Array.from({ length: n }, (_, i) => ({ ...base, participantId: `p-${i}`, name: `P${i}` }));
+      f.equalShares!.settleUp = [];
+      state.funding = f;
+      wrap('ar');
+      const basis = text(await screen.findByTestId('equal-basis'));
+      cleanup();
+      return basis;
+    };
+    expect(await basisFor(2)).toMatch(/^حصتان من /);
+    expect(await basisFor(4)).toMatch(/^4 حصص من /);
+    expect(await basisFor(11)).toMatch(/^11 حصة من /);
+    // English: "2 shares", "4 shares".
+    const f = cycleTwoEqual();
+    f.equalShares!.lines = f.equalShares!.lines.slice(0, 2);
+    f.equalShares!.settleUp = [];
+    state.funding = f;
+    wrap();
+    expect(text(await screen.findByTestId('equal-basis'))).toMatch(/^2 shares of /);
+  });
+
+  it('in Arabic: heading, pills, legend and cards are Arabic, figures left-to-right', async () => {
     state.funding = cycleTwoEqual();
     wrap('ar');
     const section = await screen.findByTestId('equal-shares');
     expect(section.textContent).not.toMatch(/(fundingCard|equal)\.[a-zA-Z]/);
-    expect(text(section.querySelector('h3'))).toContain('بالتساوي');
-    const pills = within(section).getAllByTestId('share-status');
+    expect(text(section.querySelector('h3'))).toBe(ar.fundingCard.equal.title);
+    expect(text(within(section).getByTestId('equal-basis'))).toContain('تكلفة التمويل');
+    const pills = within(section).getAllByTestId('equal-pill');
     expect(text(pills[0])).toContain('زيادة');
     expect(text(pills[3])).toContain('ينقصه');
-    const settle = text(screen.getByTestId('equal-settle'));
-    expect(settle).toContain('لتصبح متساوية');
-    expect(settle).toContain('يدفع Mohammed Youssef مبلغ');
-    expect(settle).toContain('لكلٍّ من');
+    expect(text(within(section).getByTestId('equal-investor'))).toBe(ar.fundingCard.equal.investor);
+    expect(text(within(section).getByTestId('equal-legend'))).toBe(ar.fundingCard.equal.legend);
     expect(pills[3].querySelector('[data-slot="money"]')?.getAttribute('dir')).toBe('ltr');
     cleanup();
 
-    state.funding = cycleTwoFreightOwed();
+    state.funding = cycleTwoDecember();
     wrap('ar');
     const box = await screen.findByTestId('equal-settle');
-    expect(box.textContent).not.toMatch(/(fundingCard|equal)\.[a-zA-Z]|toward|each/);
-    const lines = within(box).getAllByTestId('settle-line');
-    expect(lines).toHaveLength(2);
-    expect(text(lines[0])).toContain('يدفع كلٌّ من');
-    expect(text(lines[0])).toContain('لسداد الشحن الباقي');
-    expect(text(lines[0])).toContain('AED');
+    expect(box.textContent).not.toMatch(/(fundingCard|equal)\.[a-zA-Z]|Freight|pays|Total|gets/);
+    expect(text(box.querySelector('h3'))).toBe(ar.fundingCard.equal.settleTitle);
+    const payer = within(box).getAllByTestId('payer-card')[0];
+    expect(text(payer.querySelector('bdi'))).toBe('يدفع Abdallah');
+    expect(text(within(payer).getAllByTestId('payer-line')[0])).toContain('الشحن الباقي');
+    expect(text(within(payer).getAllByTestId('payer-line')[0])).toContain('AED');
+    expect(text(within(box).getByTestId('receiver-card').querySelector('bdi'))).toBe('يحصل Mohammed Youssef على');
     for (const m of box.querySelectorAll('[data-slot="money"]')) expect(m.getAttribute('dir')).toBe('ltr');
   });
 });
