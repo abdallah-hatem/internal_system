@@ -373,6 +373,13 @@ export function undoRefusal(input: {
    * paid (§8, decision 2026-12-01): undoing would change an agreed split.
    */
   carryLocked?: boolean;
+  /**
+   * A later move out of the taking cycle that carried costs on, and still
+   * stands (review of PR #25): its code. The taking cycle's costs and goods
+   * that move was sized on included this one's; undoing this would leave the
+   * third cycle holding a share of costs the taking cycle no longer has.
+   */
+  carriedOnTo?: string | null;
 }) {
   if (input.status !== 'ACTIVE') {
     return badRequest(
@@ -403,6 +410,13 @@ export function undoRefusal(input: {
   }
   if (input.carryLocked) {
     return carryLockedRefusal(input.from.code);
+  }
+  if (input.carriedOnTo) {
+    return badRequest(
+      'TRANSFER_UNDO_CARRIED_ON',
+      `${input.to.code} has since moved leftovers to ${input.carriedOnTo} carrying its costs, and those were worked out with this move in them. Undo that move first.`,
+      { cycle: input.to.code, onTo: input.carriedOnTo },
+    );
   }
   for (const l of input.lines) {
     const d = l.dest;

@@ -143,11 +143,17 @@ these details so we know this was a part of cycle 1"; and, the same day, "i want
   refunds and other income as negatives. Not cost of goods sold and not shipping (inside landed cost already).
 - **Per line, to the piastre, half away from zero** (−0.125 → −0.13, decision 2026-12-01). The total is the sum of the
   rounded lines; no line takes a residual. A line whose part rounds to 0.00 is not stored.
-- **Every move on the gross lines** (decision 2026-12-01, replacing the spec's rule 5): each move's line = the giving
-  cycle's own line before anything it carried out × that move's landed cost ÷ goods cost. Earlier moves stay in the
-  denominator and earlier carries are **not** taken off the line, so 10% then 20% carry exactly what one 30% move would,
-  in either order, and undoing one move never changes another. (The spec's rule — net of earlier carries — made two moves
-  carry less than one, and the order of moves decide who paid.)
+- **Every move on the gross lines, sized cumulatively** (decision 2026-12-01, replacing the spec's rule 5; cumulative
+  sizing after the review of PR #25): each move's line = round(the giving cycle's own line before anything it carried
+  out × (landed cost moved out before, by moves that stand + this move's) ÷ goods cost) − round(the same line × moved out
+  before ÷ goods cost). With the line unchanged, any number of moves carry between them exactly the line's share of all
+  that moved, rounded once — 1.00 in thirds is 0.33 + 0.34 + 0.33, 0.03 in halves 0.02 + 0.01 — so a part never passes
+  its line or takes the other sign; **the last move absorbs the rounding residual**. 10% then 20% carry what one 30% move
+  would, in either order. Undoing an earlier move leaves later ones frozen as made (they were right when made); the next
+  move is sized on what stands then. A cost recorded between moves: each later move takes only its own slice of it.
+  (The spec's rule — net of earlier carries — made two moves carry less than one, and the order decide who paid.)
+- **Landed cost moved** for the share is summed as goods cost is: quantity × unit cost exactly, rounded once (not the
+  rounded line costs), so a move's share is never above one; a share above one is held at one.
 - **Frozen.** Worked out on the server when the move is confirmed, under its locks, and stored on the transfer
   (`stock_transfers.carries_costs / goods_cost_egp / carried_total_egp` and a `stock_transfer_carried_costs` row per line:
   kind, category, the line's total on the giving cycle, the part carried). Never recomputed. "As of the move" = costs that
@@ -182,8 +188,19 @@ these details so we know this was a part of cycle 1"; and, the same day, "i want
   approved or paid (decision 2026-12-01; switch off, the move keeps its existing rules), and undoing a carrying move
   there. A draft settlement on either cycle goes stale when a carrying move is made or undone: approving it is refused with
   the existing `SETTLEMENT_STALE_COSTS` (its words now "Costs shared or carried to this cycle changed …"; decision 14).
-- **Undo** (existing gates) undoes the carry with it; undoing an earlier move while a later one stands is allowed (they are
-  independent).
+- **Undo** (existing gates) undoes the carry with it; undoing an earlier move while a later one stands is allowed (later
+  moves stay frozen). **Refused** `TRANSFER_UNDO_CARRIED_ON` (review of PR #25) while the taking cycle has since made a
+  carrying move out that stands: that move's share was worked out with this one's goods and costs in it, so undoing this
+  would leave the third cycle holding a share of costs the taking cycle no longer has. Undo the later move first.
+- **Profit already taken from the taking cycle (S18, decided 2026-12-01).** A carry into B after a partner took profit
+  from B is allowed. B's profit falls, so his Take money room shrinks (never below zero); a draw already beyond the new
+  room comes off his payout at B's settlement under the existing profit-draw rule (PROFIT_DRAWN, and owed beyond the
+  payout) — no new refusal.
+- **An investor who exited the taking cycle (S29).** His frozen figures never move; the cost carried in falls on those
+  still on B, as any later cost does (the exits rule).
+- **What an investor sees.** On the taking cycle's page, an investor in that cycle sees what came — units, cost, the
+  carried amounts — but the giving cycle's goods cost and its line totals only when the giving cycle is his too (R1,
+  review of PR #25).
 - **The chain** (decision 13): costs carried in are the taking cycle's own from then on — a later move from it carries
   them on in proportion, merged with its own line of the same kind and category — and the units moved in count in its
   goods cost.
@@ -206,7 +223,8 @@ typed never overwritten. Moved samples units:
   locks, so a decision and a move on the same order run one after the other.
 - **Undo** points the draw back at the batch it left and removes the moved batch — only while the samples order is still
   open and that draw unchanged on the moved batch; bought, returned, written off or cut since: refused
-  `TRANSFER_UNDO_SAMPLES_CHANGED`.
+  `TRANSFER_UNDO_SAMPLES_CHANGED`. A draw the move cut in two is put back together on undo: the cut splits its cost
+  exactly (the moved part at quantity × unit cost, the rest keeping the difference), so the whole is the draw it was.
 - `check-data` 20.8: while a move stands, no draw it moved points back at a batch of the giving cycle.
 
 Guesses made while building it (each OPEN until the owner confirms): the API default off when `carryCosts` is absent; the

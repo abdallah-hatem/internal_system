@@ -397,6 +397,25 @@ describe('both cycles’ transfer rows', () => {
     expect(within(r).queryByTestId('transfer-carried-toggle')).toBeNull();
   });
 
+  it('an investor who does not see the giving cycle: its line totals and goods cost are not sent — shown as a dash', async () => {
+    state.transfers = {
+      out: [],
+      in: [
+        row({
+          goodsCostEgp: null,
+          carriedCosts: CARRY.lines.map((l) => ({ ...l, totalEgp: null })),
+        }),
+      ],
+    };
+    wrap(<CycleTransfersSection cycleId="cyc-b" />);
+    const r = await screen.findByTestId('transfer-row');
+    fireEvent.click(within(r).getByTestId('transfer-carried-toggle'));
+    const first = within(r).getAllByTestId('carried-line')[0];
+    expect(first.dataset.amount).toBe('355.10');
+    expect(first.textContent).toContain('—');
+    expect(first.textContent).not.toContain('5,000.00');
+  });
+
   it('Arabic, right to left: the row and its table render with Arabic words', async () => {
     state.transfers = { out: [row({})], in: [] };
     const { container } = wrap(

@@ -21,7 +21,7 @@ import path from 'path';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { psqlStdin } from './support/database';
 import { DB_CONTAINER, DB_NAME } from './support/env';
-import { API, apiCtx, refusedCallers } from './support/fixtures';
+import { API, apiCtx, daysAgo, refusedCallers } from './support/fixtures';
 import { leftoverWorld } from './support/leftovers';
 import { login, messages, openView, type Locale } from './support/ui';
 
@@ -70,7 +70,7 @@ async function cards(page: Page) {
 }
 
 /** In the open Move leftovers dialog: the target, the reason, and how many of the one product. */
-async function fillMove(page: Page, targetCode: string, qty: string | null, reason = 'End of season', locale: Locale = 'en') {
+async function fillMove(page: Page, targetCode: string, qty: string | null, reason = 'End of season', locale: Locale = 'en', carry = false) {
   const d = dialog(page, 'move-leftovers');
   await expect(d.getByTestId('move-qty').first()).toBeVisible();
   await d.getByRole('combobox').click();
@@ -80,8 +80,8 @@ async function fillMove(page: Page, targetCode: string, qty: string | null, reas
   // These are the landed-cost-only move (§8, L5): the switch to carry the
   // costs too (owner 2026-12-01) starts on, so it is turned off here — the
   // suite proving that switched off is the 2026-10-11 move exactly.
-  const carry = d.getByTestId('move-carry');
-  if ((await carry.isEnabled()) && (await carry.isChecked())) await carry.uncheck();
+  const box = d.getByTestId('move-carry');
+  if (!carry && (await box.isEnabled()) && (await box.isChecked())) await box.uncheck();
   void locale;
 }
 
@@ -176,6 +176,65 @@ test.describe('Moving leftovers from the cycle page', () => {
     const r = await request.post(`${API}/stock-transfers/${t.id}/undo`, { headers, data: { reason: 'try' } });
     expect(r.status()).toBe(400);
     expect((await r.json()).error.code).toBe('TRANSFER_UNITS_SOLD');
+  });
+});
+
+test.describe('Carrying the costs with them (§8, owner 2026-12-01)', () => {
+  test('TC-L5-10: switch on — the form shows the table before confirming; both cycles’ rows and settlements list the carried line; B funds landed cost + carried', async ({ page, request }) => {
+    const { headers, mk, a, b } = await leftoverWorld(request, 'L5 Carry', { bFunding: 3000 });
+    // 1,000 of salaries on A; its goods cost 4,000 (40 at 100).
+    await mk('ledger', { kind: 'EXPENSE', category: 'salaries', amount: 1000, currency: 'EGP', occurredOn: daysAgo(1), cycleId: a.id });
+    const fund = async () => Number((await (await request.get(`${API}/costing/cycles/${b.id}/landed-cost`, { headers })).json()).totals.toFundEgp);
+    const fundBefore = await fund();
+
+    await login(page);
+    await openCycle(page, a.code, a.id);
+    await page.getByTestId('move-leftovers').click();
+    const d = dialog(page, 'move-leftovers');
+    await fillMove(page, b.code, '20', 'Cycle closing', 'en', true);
+    // On by default, and the table before confirming: 2,000 of 4,000 carries 500.00 of the 1,000.00.
+    await expect(d.getByTestId('move-carry')).toBeChecked();
+    const table = d.getByTestId('carried-costs');
+    await expect(table).toBeVisible();
+    // A running cost shared to A by another suite would add a line of its own; the salaries line is ours.
+    const salariesLine = table.getByTestId('carried-line').filter({ hasText: en.codes.ledgerCategory.salaries });
+    await expect(salariesLine).toHaveAttribute('data-amount', '500.00');
+    await expect(table).toContainText('50.000%');
+    await d.getByRole('button', { name: en.transfers.move, exact: true }).click();
+    await expect(d).toHaveCount(0);
+
+    // A's row: "20 units to B at cost 2,000.00 EGP, with 500.00 EGP of costs", opening the table.
+    const out = page.getByTestId('cycle-transfers').getByTestId('transfer-row');
+    const stored = (await (await request.get(`${API}/cycles/${a.id}/transfers`, { headers })).json()).data.out[0];
+    const carried = Number(stored.carriedTotalEgp);
+    expect(carried).toBeGreaterThanOrEqual(500);
+    await expect(out.first().getByTestId('transfer-summary')).toContainText(`with ${stored.carriedTotalEgp.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} EGP of costs`);
+    await out.first().getByTestId('transfer-carried-toggle').click();
+    await expect(out.first().getByTestId('carried-total')).toHaveAttribute('data-total', stored.carriedTotalEgp);
+
+    // B's row, reached by clicking: "from A: … + 500.00 EGP of A’s costs"; its tile names the carried costs.
+    await openCycle(page, b.code, b.id);
+    const inn = page.getByTestId('cycle-transfers').getByTestId('transfer-row');
+    await expect(inn.first().getByTestId('transfer-summary')).toContainText(`EGP of ${a.code}`);
+    await inn.first().getByTestId('transfer-carried-toggle').click();
+    await expect(
+      inn.first().getByTestId('carried-line').filter({ hasText: en.codes.ledgerCategory.salaries }),
+    ).toHaveAttribute('data-amount', '500.00');
+    await expect(page.getByTestId('landed-carried-in')).toBeVisible();
+    // B funds the goods at cost and the costs carried with them.
+    expect(Math.round(((await fund()) - fundBefore) * 100)).toBe(Math.round((2000 + carried) * 100));
+
+    // Both settlements list the carried line, through the menu.
+    await mk(`settlements/calculate/${a.id}`, {});
+    await mk(`settlements/calculate/${b.id}`, {});
+    await openView(page, 'settlements');
+    const card = (code: string) => page.locator(`[data-testid="settlement-card"][data-cycle="${code}"]`);
+    await expect(card(a.code).getByTestId('payout-breakdown')).toContainText(
+      en.settlementsPage.costCarriedTo.replace('{cycle}', b.code).replace('{cost}', en.codes.ledgerCategory.salaries),
+    );
+    await expect(card(b.code).getByTestId('payout-breakdown')).toContainText(
+      en.settlementsPage.costCarriedFrom.replace('{cycle}', a.code).replace('{cost}', en.codes.ledgerCategory.salaries),
+    );
   });
 });
 

@@ -57,7 +57,7 @@ export function CarriedCostsTable({
             <tr key={`${l.kind}-${l.category ?? ''}-${i}`} data-testid="carried-line" data-amount={l.carriedEgp}>
               <td className="px-3 py-2 text-foreground">{label({ kind: l.kind, category: l.category })}</td>
               <td className="whitespace-nowrap px-3 py-2 text-end tabular-nums text-muted-foreground">
-                <Money value={l.totalEgp} />
+                {l.totalEgp === null ? '—' : <Money value={l.totalEgp} />}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-end tabular-nums text-muted-foreground">{pct}</td>
               <td className="whitespace-nowrap px-3 py-2 text-end tabular-nums text-foreground">

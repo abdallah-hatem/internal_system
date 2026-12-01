@@ -349,7 +349,7 @@
     "goToShipments": "Go to shipments",
     "noBatchesTitle": "Nothing received into stock yet",
     "noBatchesHint": "Stock appears here once a delivery from this cycle is received.",
-    "profitExpenses": "Expenses charged to it",
+    "profitExpenses": "Expenses charged to it, and costs carried in or out with leftovers",
     "profitOtherIncome": "Other income",
     "movedInAtCost": "+ moved in at cost",
     "byContributionHint": "Leave blank to split by contribution",
@@ -2050,7 +2050,8 @@
     "TRANSFER_NO_GOODS_COST": "{cycle} has no goods cost, so its leftovers’ share of its costs cannot be worked out. Move them without their costs.",
     "TRANSFER_CARRY_LOCKED": "{cycle} has an approved or paid settlement, so its costs can no longer be carried with leftovers. Move them without their costs, or reverse the settlement first.",
     "TRANSFER_MORE_THAN_AT_SHOP": "Only {available} of {product} is at {shop} as samples of this cycle; {requested} was asked for.",
-    "TRANSFER_UNDO_SAMPLES_CHANGED": "The {product} moved to {cycle} while at {shop} has been bought, returned or written off since; the move is permanent now."
+    "TRANSFER_UNDO_SAMPLES_CHANGED": "The {product} moved to {cycle} while at {shop} has been bought, returned or written off since; the move is permanent now.",
+    "TRANSFER_UNDO_CARRIED_ON": "{cycle} has since moved leftovers to {onTo} carrying its costs, and those were worked out with this move in them. Undo that move first."
   },
   "requests": {
     "tabs": {

@@ -649,8 +649,11 @@ export function fakePrisma(db: Store) {
             )
             .sort(
               ({ c: a }, { c: b }) =>
-                (a.transferId < b.transferId ? -1 : 1) ||
-                a.position - b.position,
+                (a.transferId < b.transferId
+                  ? -1
+                  : a.transferId > b.transferId
+                    ? 1
+                    : 0) || a.position - b.position,
             )
             .map(({ c, t }) => ({
               ...c,

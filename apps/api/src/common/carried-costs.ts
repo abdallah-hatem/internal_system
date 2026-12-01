@@ -80,40 +80,77 @@ export function grossCostLines(lines: CycleCostLine[]): GrossCostLine[] {
 }
 
 /**
- * What a move carries: each gross line × moved ÷ goods cost, to the piastre.
+ * What a move carries: each gross line's slice for this move's goods, to the
+ * piastre, sized cumulatively (review of PR #25, 2026-12-01) —
+ *
+ *   part = round(line × (moved before + this move) ÷ goods)
+ *        − round(line × moved before ÷ goods)
+ *
+ * where "moved before" is the landed cost of every earlier move out of the
+ * giving cycle that stands (carrying or not). With the line unchanged, the
+ * parts of any number of moves add up to round(line × all moved ÷ goods)
+ * exactly — 1.00 in thirds is 0.33 + 0.34 + 0.33, 0.03 in halves 0.02 + 0.01
+ * — so no residual is lost or invented, and the last move takes it. Each part
+ * has the line's sign and, the share never above one, the parts never pass
+ * the line. A move undone later leaves the others frozen: they were right
+ * when made; the next move is sized on what stands then.
  *
  * Refused when the share cannot be worked out — a giving cycle whose goods
  * cost is not above zero (`TRANSFER_NO_GOODS_COST`). A line whose part rounds
- * to nothing is not carried (no 0.00 rows are stored).
+ * to nothing is not stored.
  */
 export function planCarriedCosts(input: {
   lines: GrossCostLine[];
+  /** This move's landed cost, summed exactly and rounded once (`movedCostEgp`). */
   movedEgp: Prisma.Decimal.Value;
+  /** Earlier moves out of the cycle that stand, the same way; zero for the first. */
+  movedBeforeEgp?: Prisma.Decimal.Value;
   goodsCostEgp: Prisma.Decimal.Value;
   cycleCode: string;
 }): {
-  /** The share, exact; for display only — every line uses moved ÷ goods. */
+  /** This move's share, exact; for display only. */
   share: Prisma.Decimal;
   lines: PlannedCarriedLine[];
   totalEgp: Prisma.Decimal;
 } {
   const goods = D(input.goodsCostEgp);
   if (!goods.gt(0)) throw noGoodsCostRefusal(input.cycleCode);
+  const before = D(input.movedBeforeEgp);
   const moved = D(input.movedEgp);
+  // Never more than every unit the cycle had: a share above one would carry
+  // more than the line.
+  const upTo = (m: Prisma.Decimal) => Prisma.Decimal.min(m, goods);
+  const slice = (line: Prisma.Decimal, m: Prisma.Decimal) =>
+    // Multiply first, divide last: the exact share, never a rounded one.
+    piastres(line.mul(upTo(m)).div(goods));
   const lines = input.lines
     .map((l) => ({
       kind: l.kind,
       category: l.category,
       totalEgp: piastres(l.totalEgp),
-      // Multiply first, divide last: the exact share, never a rounded one.
-      carriedEgp: piastres(l.totalEgp.mul(moved).div(goods)),
+      carriedEgp: slice(l.totalEgp, before.add(moved)).sub(
+        slice(l.totalEgp, before),
+      ),
     }))
     .filter((l) => !l.carriedEgp.isZero());
   return {
-    share: moved.div(goods),
+    share: upTo(moved).div(goods),
     lines,
     totalEgp: lines.reduce((s, l) => s.add(l.carriedEgp), ZERO),
   };
+}
+
+/**
+ * Landed cost of lines moved, the way goods cost is summed: quantity × unit
+ * cost, exactly, rounded once — so a move's share is never above one through
+ * per-line rounding.
+ */
+export function movedCostEgp(
+  lines: { qty: Prisma.Decimal.Value; unitCostEgp: Prisma.Decimal.Value }[],
+): Prisma.Decimal {
+  return piastres(
+    lines.reduce((s, l) => s.add(D(l.qty).mul(D(l.unitCostEgp))), ZERO),
+  );
 }
 
 /** The share cannot be worked out: the giving cycle has no goods cost. */

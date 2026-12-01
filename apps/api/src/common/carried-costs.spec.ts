@@ -6,6 +6,7 @@ import {
   carriedInEgp,
   carriedNetEgp,
   grossCostLines,
+  movedCostEgp,
   planCarriedCosts,
   type CarriedCostRow,
   type GrossCostLine,
@@ -28,10 +29,16 @@ const line = (
   category: string | null,
   total: string,
 ): GrossCostLine => ({ kind, category, totalEgp: D(total) });
-const plan = (lines: GrossCostLine[], moved: string, goods: string) =>
+const plan = (
+  lines: GrossCostLine[],
+  moved: string,
+  goods: string,
+  before = '0',
+) =>
   planCarriedCosts({
     lines,
     movedEgp: moved,
+    movedBeforeEgp: before,
     goodsCostEgp: goods,
     cycleCode: 'CYC-A',
   });
@@ -184,7 +191,7 @@ describe('the share and the lines (§8, 2026-12-01)', () => {
   });
 });
 
-describe('every move sized on the gross lines (decision 2026-12-01: order-independent)', () => {
+describe('every move sized cumulatively on the gross lines (review of PR #25)', () => {
   /** A's cost lines after moves, as the projection lists them. */
   const asProjected = (
     gross: GrossCostLine[],
@@ -206,7 +213,19 @@ describe('every move sized on the gross lines (decision 2026-12-01: order-indepe
     ),
   ];
 
-  it('S7 — a second move later: 20% of the gross lines (fuel recorded since included) = 1,290.00, the first move untouched', () => {
+  /** Moves made one after another, each sized after those before it. */
+  const inTurn = (lines: GrossCostLine[], moves: string[], goods: string) => {
+    let before = D(0);
+    return moves.map((m) => {
+      const p = plan(lines, m, goods, before.toFixed(2));
+      before = before.add(m);
+      return p;
+    });
+  };
+  const sum = (ps: ReturnType<typeof plan>[]) =>
+    ps.reduce((s, p) => s.add(p.totalEgp), D(0)).toFixed(2);
+
+  it('S7 — a second move later: its slice of the gross lines (fuel recorded since included) = 1,290.00, the first move untouched', () => {
     const first = plan(F2, '10000', '100000');
     const withFuel = [...F2, line('charge', 'fuel', '2000.00')];
     const projected = asProjected(withFuel, [
@@ -222,28 +241,117 @@ describe('every move sized on the gross lines (decision 2026-12-01: order-indepe
     expect(gross.map((l) => l.totalEgp.toFixed(2))).toEqual(
       withFuel.map((l) => l.totalEgp.toFixed(2)),
     );
-    const second = plan(gross, '20000', '100000');
+    const second = plan(gross, '20000', '100000', '10000');
     expect(second.totalEgp.toFixed(2)).toBe('1290.00');
     expect(first.totalEgp.toFixed(2)).toBe('445.00');
   });
 
   it('S7 — 10% then 20% carries exactly what one 30% move carries', () => {
-    const a = plan(F2, '10000', '100000').totalEgp;
-    const b = plan(F2, '20000', '100000').totalEgp;
-    const once = plan(F2, '30000', '100000').totalEgp;
-    expect(a.add(b).toFixed(2)).toBe(once.toFixed(2));
+    const once = plan(F2, '30000', '100000').totalEgp.toFixed(2);
+    expect(sum(inTurn(F2, ['10000', '20000'], '100000'))).toBe(once);
   });
 
-  it('S8 — two moves to two cycles: who pays does not depend on the order', () => {
-    const toB = plan(F2, '10000', '100000').totalEgp.toFixed(2);
-    const toC = plan(F2, '5000', '100000').totalEgp.toFixed(2);
-    expect([toB, toC]).toEqual(['445.00', '222.50']);
-    // Same figures whichever goes first: nothing of one is taken off the other.
+  it('rounding across moves: 1.00 in thirds is 0.33 + 0.34 + 0.33 — the parts make the whole', () => {
+    const ps = inTurn([line('charge', 'x', '1.00')], ['1', '1', '1'], '3');
+    expect(ps.map((p) => p.totalEgp.toFixed(2))).toEqual([
+      '0.33',
+      '0.34',
+      '0.33',
+    ]);
+    expect(sum(ps)).toBe('1.00');
   });
 
-  it('S16 — undoing the first move leaves the second as it was sized (independent)', () => {
-    const second = plan(F2, '20000', '100000');
+  it('rounding across moves: 0.03 in halves is 0.02 + 0.01 — never more than the line', () => {
+    const ps = inTurn([line('charge', 'x', '0.03')], ['1', '1'], '2');
+    expect(ps.map((p) => p.totalEgp.toFixed(2))).toEqual(['0.02', '0.01']);
+    expect(sum(ps)).toBe('0.03');
+  });
+
+  it('a gain in thirds: −1.00 is −0.33 − 0.34 − 0.33, each with the line’s sign', () => {
+    const ps = inTurn([line('exchange', null, '-1.00')], ['1', '1', '1'], '3');
+    expect(ps.map((p) => p.totalEgp.toFixed(2))).toEqual([
+      '-0.33',
+      '-0.34',
+      '-0.33',
+    ]);
+  });
+
+  it('S8 — order reversed: B then C, or C then B, carry the same between them; each within a piastre of its exact share', () => {
+    const lines = [line('charge', 'odd', '100.01'), ...F2];
+    const bc = inTurn(lines, ['10000', '5000'], '100000');
+    const cb = inTurn(lines, ['5000', '10000'], '100000');
+    expect(sum(bc)).toBe(sum(cb));
+    expect(sum(bc)).toBe(plan(lines, '15000', '100000').totalEgp.toFixed(2));
+    for (const [p, share] of [
+      [bc[0], 0.1],
+      [bc[1], 0.05],
+      [cb[0], 0.05],
+      [cb[1], 0.1],
+    ] as const) {
+      for (const l of p.lines) {
+        const exact = l.totalEgp.mul(share);
+        expect(l.carriedEgp.sub(exact).abs().lte('0.01')).toBe(true);
+      }
+    }
+  });
+
+  it('S16 — the first move undone: the second stays as made; a move after it is sized on what stands (the first left out)', () => {
+    const [, second] = inTurn(F2, ['10000', '20000'], '100000');
     expect(second.totalEgp.toFixed(2)).toBe('890.00');
+    // Undone, the first no longer counts as moved before: a third move of
+    // 10,000 takes the slice after the second's 20,000 alone.
+    const third = plan(F2, '10000', '100000', '20000');
+    expect(sum([second, third])).toBe(
+      plan(F2, '30000', '100000').totalEgp.toFixed(2),
+    );
+  });
+
+  it('invariant: whatever the moves, every part has its line’s sign and the parts never pass the line', () => {
+    const lines = [
+      line('charge', 'a', '0.07'),
+      line('exchange', null, '-0.05'),
+      line('charge', 'b', '1234.57'),
+    ];
+    for (const moves of [
+      ['1', '1', '1', '1', '1', '1', '1'],
+      ['3', '4'],
+      ['6.99', '0.01'],
+      ['7'],
+    ]) {
+      const ps = inTurn(lines, moves, '7');
+      for (const l of lines) {
+        const parts = ps.map(
+          (p) =>
+            p.lines.find((x) => x.category === l.category)?.carriedEgp ?? D(0),
+        );
+        for (const part of parts) {
+          expect(
+            part.isZero() || part.isNegative() === l.totalEgp.isNegative(),
+          ).toBe(true);
+        }
+        const all = parts.reduce((s, x) => s.add(x), D(0));
+        expect(all.abs().lte(l.totalEgp.abs())).toBe(true);
+      }
+    }
+  });
+
+  it('a share above one is held at one: never more than the line', () => {
+    const p = plan([line('charge', 'x', '10.00')], '150', '100');
+    expect(p.totalEgp.toFixed(2)).toBe('10.00');
+  });
+});
+
+describe('the moved cost, summed as goods cost is', () => {
+  it('quantity × unit cost exactly, rounded once — not line by line', () => {
+    // 0.3333 a line rounds to 0.33 — 0.99 line by line; 0.9999 summed, rounded once, is 1.00.
+    expect(
+      movedCostEgp([
+        { qty: '1', unitCostEgp: '0.3333' },
+        { qty: '1', unitCostEgp: '0.3333' },
+        { qty: '1', unitCostEgp: '0.3333' },
+      ]).toFixed(2),
+    ).toBe('1.00');
+    expect(movedCostEgp([]).toFixed(2)).toBe('0.00');
   });
 });
 

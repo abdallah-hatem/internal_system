@@ -293,7 +293,16 @@ suite(
      * shop (a cycle with samples out cannot be calculated or approved, §4);
      * `investor` adds a temporary investor to A.
      */
-    async function world(opts: { samples?: boolean; investor?: boolean } = {}) {
+    async function world(
+      opts: {
+        samples?: boolean;
+        investor?: boolean;
+        /** B sold 5 crates at 2,000, paid: profit there to take (S18). */
+        bSold?: boolean;
+        /** A temporary investor on B too (S29). */
+        bInvestor?: boolean;
+      } = {},
+    ) {
       const pad = await product('Pad');
       const helmet = await product('Helmet');
       const sold = await product('Chain');
@@ -315,10 +324,18 @@ suite(
             ]
           : [{ userId: actor, type: 'CORE_PARTNER', put: 20570 }],
       );
+      const bInvestorUser = opts.bInvestor
+        ? await person('B investor', 'TEMP_INVESTOR')
+        : null;
       const b = await cycleOf(
         [{ productId: crate.id, qty: 10, unitPrice: 1000 }],
         100,
-        [{ userId: actor, type: 'CORE_PARTNER', put: 10100 }],
+        bInvestorUser
+          ? [
+              { userId: actor, type: 'CORE_PARTNER', put: 6100 },
+              { userId: bInvestorUser.id, type: 'TEMP_INVESTOR', put: 4000 },
+            ]
+          : [{ userId: actor, type: 'CORE_PARTNER', put: 10100 }],
       );
       const customer = await shop();
       // 50 chains sold at 200 and paid: revenue 10,000, cost of goods 5,500.
@@ -342,6 +359,28 @@ suite(
         actor,
       );
       await salaries(a.cycle.id, 1870);
+      if (opts.bSold) {
+        // 5 crates at 2,000 on B, paid: 10,000 of revenue, 5,050 of cost.
+        const bSale = (await sales.create(
+          {
+            customerId: customer.id,
+            channel: 'B2B',
+            currency: 'EGP',
+            confirm: true,
+            items: [{ productId: crate.id, quantity: 5, unitPrice: 2000 }],
+          },
+          actor,
+        )) as { data: { id: string } };
+        await payments.create(
+          {
+            customerId: customer.id,
+            amount: 10000,
+            currency: 'EGP',
+            orderId: bSale.data.id,
+          },
+          actor,
+        );
+      }
       let samplesOrder: string | null = null;
       if (opts.samples !== false) {
         const left = (await sales.create(
@@ -366,6 +405,7 @@ suite(
         customer,
         samplesOrder,
         investor,
+        bInvestorUser,
       };
     }
 
@@ -1090,6 +1130,190 @@ suite(
         });
         expect(d.inventoryBatch.cycleId).not.toBe(w.a.cycle.id);
       }
+    });
+
+    // ─── Review of PR #25 ───────────────────────────────────────────────
+
+    it('chain — undoing A→B is refused while B has since carried its costs on to C (TRANSFER_UNDO_CARRIED_ON); undo B→C first, then it goes', async () => {
+      const w = await world({ samples: false });
+      const ab = await move(w, { pads: 14 });
+      const filler = await product('Filler');
+      const c = await cycleOf(
+        [{ productId: filler.id, qty: 10, unitPrice: 100 }],
+        10,
+        [{ userId: actor, type: 'CORE_PARTNER', put: 1010 }],
+      );
+      const bc = await transfers.create(
+        w.b.cycle.id,
+        {
+          toCycleId: c.cycle.id,
+          reason: 'B closing',
+          lines: [{ productId: w.crate.id, qty: 5 }],
+          carryCosts: true,
+        },
+        actor,
+      );
+      // B's carried-in salaries went on with the crates.
+      expect(D(bc.data.carry!.totalEgp).gt(0)).toBe(true);
+      expect(
+        await refusal(transfers.undo(ab.data.id, 'Wrong cycle', actor)),
+      ).toBe('TRANSFER_UNDO_CARRIED_ON');
+      const row = (await transfers.forCycle(w.a.cycle.id)).data.out[0];
+      expect(row.undo).toMatchObject({
+        allowed: false,
+        code: 'TRANSFER_UNDO_CARRIED_ON',
+      });
+      await transfers.undo(bc.data.id, 'Undo the onward move first', actor);
+      await transfers.undo(ab.data.id, 'Wrong cycle', actor);
+      expect(
+        (
+          await prisma.stockTransfer.findUniqueOrThrow({
+            where: { id: ab.data.id },
+          })
+        ).status,
+      ).toBe('REVERSED');
+    });
+
+    it('rounding across moves: three moves carry, between them, exactly the line’s share of all three', async () => {
+      const w = await world({ samples: false });
+      const parts = [];
+      for (const pads of [3, 3, 3]) {
+        parts.push(D((await move(w, { pads })).data.carry!.totalEgp));
+      }
+      // 9 pads, 990.00 of 18,700.00: 1,870.00 × 990 / 18,700 = 99.00.
+      expect(parts.reduce((s, x) => s.add(x), D(0)).toFixed(2)).toBe('99.00');
+    });
+
+    it('S18 — profit already taken on B: the carry is allowed; B’s room shrinks; what he took comes off his payout as before', async () => {
+      const w = await world({ samples: false, bSold: true });
+      const roomBefore = D(
+        (await draws.takeForCycle(w.b.cycle.id)).data.people.find(
+          (p) => p.userId === actor,
+        )!.profit!.availableEgp,
+      );
+      expect(roomBefore.gt(0)).toBe(true);
+      const taken = roomBefore.div(2).toDecimalPlaces(2);
+      await draws.take(
+        w.b.cycle.id,
+        { userId: actor, amountEgp: Number(taken) },
+        actor,
+      );
+      const roomTaken = D(
+        (await draws.takeForCycle(w.b.cycle.id)).data.people.find(
+          (p) => p.userId === actor,
+        )!.profit!.availableEgp,
+      );
+      await move(w, { pads: 14 });
+      const roomAfter = D(
+        (await draws.takeForCycle(w.b.cycle.id)).data.people.find(
+          (p) => p.userId === actor,
+        )!.profit!.availableEgp,
+      );
+      expect(roomAfter.lt(roomTaken)).toBe(true);
+      expect(roomAfter.isNegative()).toBe(false);
+      const draft = (await settlements.calculate(w.b.cycle.id, actor)).data!;
+      const drawn = draft.lines
+        .filter((l) => l.component === 'PROFIT_DRAWN')
+        .reduce((s, l) => s.add(l.amount), D(0));
+      expect(drawn.toFixed(2)).toBe(taken.neg().toFixed(2));
+    });
+
+    it('S29 — an investor who exited B keeps his frozen figures; the cost carried in falls on those still on B', async () => {
+      const w = await world({ samples: false, bSold: true, bInvestor: true });
+      const investorRow = (
+        await prisma.cycleParticipant.findMany({
+          where: { cycleId: w.b.cycle.id },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).find((p) => p.participantType === 'TEMP_INVESTOR')!;
+      await draws.exit(w.b.cycle.id, investorRow.id, {}, actor);
+      const frozen = await prisma.cycleParticipant.findUniqueOrThrow({
+        where: { id: investorRow.id },
+      });
+      const lineOf = async (participantId: string) =>
+        (await preview(w.b.cycle.id)).lines.find(
+          (l) => l.participantId === participantId,
+        )!;
+      const partnerId = w.b.participants[0].id;
+      const [investorBefore, partnerBefore] = [
+        await lineOf(investorRow.id),
+        await lineOf(partnerId),
+      ];
+      const made = await move(w, { pads: 14 });
+      expect(await lineOf(investorRow.id)).toEqual(investorBefore);
+      expect(
+        D((await lineOf(partnerId)).netProfitEgp)
+          .sub(partnerBefore.netProfitEgp)
+          .toFixed(2),
+      ).toBe(D(made.data.carry!.totalEgp).neg().toFixed(2));
+      expect(
+        await prisma.cycleParticipant.findUniqueOrThrow({
+          where: { id: investorRow.id },
+        }),
+      ).toEqual(frozen);
+    });
+
+    it('scope — an investor on B alone sees what came to B, not A’s goods cost or A’s cost lines; on A too, he sees them', async () => {
+      const w = await world({ samples: false });
+      await move(w, { pads: 14 });
+      const inv = await person('Scoped', 'TEMP_INVESTOR');
+      await prisma.cycleParticipant.create({
+        data: {
+          cycleId: w.b.cycle.id,
+          participantType: 'TEMP_INVESTOR',
+          investorUserId: inv.id,
+          contributionAmount: 100,
+        },
+      });
+      const viewer = { id: inv.id, role: 'TEMP_INVESTOR' };
+      const seen = (await transfers.forCycle(w.b.cycle.id, viewer)).data.in[0];
+      expect(seen.goodsCostEgp).toBeNull();
+      expect(seen.carriedCosts).toEqual([
+        {
+          kind: 'charge',
+          category: 'salaries',
+          totalEgp: null,
+          carriedEgp: '154.00',
+        },
+      ]);
+      await prisma.cycleParticipant.create({
+        data: {
+          cycleId: w.a.cycle.id,
+          participantType: 'TEMP_INVESTOR',
+          investorUserId: inv.id,
+          contributionAmount: 100,
+        },
+      });
+      const both = (await transfers.forCycle(w.b.cycle.id, viewer)).data.in[0];
+      expect(both.goodsCostEgp).toBe('18700.00');
+      expect(both.carriedCosts[0].totalEgp).toBe('1870.00');
+    });
+
+    it('a part of a draw moved and undone: the draw is whole again, its cost exactly what it was', async () => {
+      const w = await world();
+      const before = await prisma.saleItemAllocation.findMany({
+        where: { saleItem: { saleOrderId: w.samplesOrder! } },
+      });
+      const made = await move(w, { pads: 0, helmets: 3 });
+      await transfers.undo(made.data.id, 'Wrong cycle', actor);
+      const after = await prisma.saleItemAllocation.findMany({
+        where: { saleItem: { saleOrderId: w.samplesOrder! } },
+      });
+      expect(
+        after.map((a) => [
+          a.id,
+          a.inventoryBatchId,
+          D(a.qty).toFixed(3),
+          D(a.cogsEgp).toFixed(2),
+        ]),
+      ).toEqual(
+        before.map((a) => [
+          a.id,
+          a.inventoryBatchId,
+          D(a.qty).toFixed(3),
+          D(a.cogsEgp).toFixed(2),
+        ]),
+      );
     });
   },
 );

@@ -69,8 +69,11 @@ export interface MovableAnswer {
 export interface CarriedCostLine {
   kind: 'charge' | 'loss' | 'exchange' | 'recovery' | 'otherIncome' | 'shared';
   category: string | null;
-  /** The line on the giving cycle when the move was made. */
-  totalEgp: string;
+  /**
+   * The line on the giving cycle when the move was made — null for an
+   * investor who does not see the giving cycle (R1).
+   */
+  totalEgp: string | null;
   /** The part carried, signed (a gain carries a negative amount). */
   carriedEgp: string;
 }

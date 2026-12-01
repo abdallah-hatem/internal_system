@@ -12,13 +12,13 @@ Last updated 2026-12-01 (§8: moving leftovers can carry their share of the givi
 you can do it all in one go, it should also show all these details so we know this was a part of cycle 1"; "i want to
 move the samples as well to cycle 3"). On `feature/transfer-carries-costs`, PR to `dev`, not merged. Move leftovers has a
 switch, on by default, "Carry their share of this cycle's costs": each of the giving cycle's settlement cost lines ×
-landed cost moved ÷ its goods cost (exact share, per line, half away from zero), frozen on the transfer, shown in a table
+landed cost moved ÷ its goods cost (exact share, per line, half away from zero, sized cumulatively across moves so the parts make the whole), frozen on the transfer, shown in a table
 before confirming and on both cycles' transfer rows; the giving cycle's settlement lists "Carried to B" lines, the taking
 cycle's "Carried from A", and the taking cycle's cost to fund includes them. A `cycle_carried_cost` ledger pair, not cash,
 not an expense business-wide — the dashboard and the P&L do not move. Units out at shops as samples can move too: the
 shop's draw is pointed at a new batch on the taking cycle. Migration `20261201100000_transfer_carried_costs` (additive).
 New refusals `TRANSFER_NO_GOODS_COST`, `TRANSFER_CARRY_LOCKED`, `TRANSFER_MORE_THAN_AT_SHOP`,
-`TRANSFER_UNDO_SAMPLES_CHANGED`; `SETTLEMENT_STALE_COSTS` now also covers carried costs. Details and guesses in §8.
+`TRANSFER_UNDO_SAMPLES_CHANGED`, `TRANSFER_UNDO_CARRIED_ON` (a move whose taking cycle has since carried its costs on); `SETTLEMENT_STALE_COSTS` now also covers carried costs. Details and guesses in §8.
 
 ---
 

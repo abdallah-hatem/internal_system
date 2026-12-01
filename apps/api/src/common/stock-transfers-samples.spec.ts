@@ -234,6 +234,19 @@ describe('undo: samples lines and a carry', () => {
     );
   });
 
+  it('chain — B has since carried its costs on to C: TRANSFER_UNDO_CARRIED_ON, naming C', () => {
+    const r = undoRefusal(
+      input(
+        { onMovedBatch: true, qty: '4', orderStatus: 'SAMPLES' },
+        { carriedOnTo: 'CYC-4' },
+      ),
+    );
+    expect(r!.getResponse()).toMatchObject({
+      code: 'TRANSFER_UNDO_CARRIED_ON',
+      params: { cycle: 'CYC-3', onTo: 'CYC-4' },
+    });
+  });
+
   it('S15 — A paid out: refused as before, carry or not (TRANSFER_SOURCE_PAID)', () => {
     const r = undoRefusal(
       input(

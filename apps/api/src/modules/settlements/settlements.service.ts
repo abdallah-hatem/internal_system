@@ -29,7 +29,7 @@ import {
 } from '../../common/ledger-categories';
 import { cycleWriteOffsEgp } from '../../common/cycle-losses';
 import { cycleCosts } from '../../common/cycle-costs';
-import { carriedCostRows, carriedNetEgp } from '../../common/carried-costs';
+import { carriedCostLines, carriedCostRows } from '../../common/carried-costs';
 import { STANDING_DAMAGE } from '../../common/stock-damage';
 import { assertCycleHasNoSamplesOut } from '../../common/samples-out';
 import { lockCycle } from '../../common/shipment-load';
@@ -55,6 +55,7 @@ import {
 import {
   buildPayoutBreakdown,
   isStoredCostBreakdown,
+  type CycleCostLine,
   type PayoutBreakdown,
 } from '../../common/payout-breakdown';
 import {
@@ -1770,20 +1771,35 @@ async function assertSharedCostsCurrent(
  * use (decision 2026-12-01: reuse the existing one) — the reader is told the
  * costs changed and to calculate again.
  */
+const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
+
 async function assertCarriedCostsCurrent(
   tx: Prisma.TransactionClient,
   settlement: { cycleId: string; costBreakdown: Prisma.JsonValue | null },
 ) {
+  // Line by line — which cycle, which cost, how much — not only the net: two
+  // changes that cancel in total still change what the draft lists.
+  const key = (c: CycleCostLine) =>
+    [
+      c.kind,
+      c.cycle?.id ?? '',
+      c.of ?? '',
+      c.category ?? '',
+      D(c.amountEgp).toFixed(2),
+    ].join('|');
   const stored = isStoredCostBreakdown(settlement.costBreakdown)
     ? settlement.costBreakdown.costs
         .filter((c) => c.kind === 'carriedOut' || c.kind === 'carriedIn')
-        .reduce((sum, c) => sum.add(c.amountEgp), new Prisma.Decimal(0))
-    : new Prisma.Decimal(0);
-  const now = carriedNetEgp(
+        .map(key)
+        .sort()
+    : [];
+  const now = carriedCostLines(
     await carriedCostRows(tx, settlement.cycleId),
     settlement.cycleId,
-  );
-  if (!now.eq(stored)) {
+  )
+    .map(key)
+    .sort();
+  if (stored.join('\n') !== now.join('\n')) {
     throw badRequest(
       'SETTLEMENT_STALE_COSTS',
       'Costs shared or carried to this cycle changed after this settlement was calculated. Calculate it again.',
