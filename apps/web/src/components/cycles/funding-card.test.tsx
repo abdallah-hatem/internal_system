@@ -544,7 +544,7 @@ describe('no target, a friend paid, an investor', () => {
     expect(screen.queryByTestId('funding-note')).toBeNull();
     const shares = await screen.findByTestId('repay-shares');
     expect(text(shares)).toContain("Each partner's share of repaying Ahmad Eraiby:");
-    expect(text(screen.getByTestId('repay-share-p-f'))).toBe('Fares 38,000.00 EGP (40%)');
+    expect(text(screen.getByTestId('repay-share-p-f'))).toBe('Fares 38,000.00 EGP · 40% of the profit');
   });
 
   it('an investor keeps his own contribution row, with no share and no status', async () => {
@@ -803,11 +803,11 @@ describe('production’s cycle 1 as corrected: investors in the funding (owner 2
     expect(text(box.querySelector('p'))).toBe("Each one's share of the cycle, repaying Ahmad Eraiby included:");
     const items = [...box.querySelectorAll('li')].map(text);
     expect(items).toEqual([
-      'Abdallah 55,000.00 EGP (27.34%)',
-      'Shady 33,084.50 EGP (16.45%)',
-      'Fares 33,084.49 EGP (16.45%)',
-      'Ahmad Eraiby 60,000.00 EGP (29.82%)',
-      'Mohammed Setta 20,000.00 EGP (9.94%)',
+      'Abdallah 55,000.00 EGP · 27.34% of the profit',
+      'Shady 33,084.50 EGP · 16.45% of the profit',
+      'Fares 33,084.49 EGP · 16.45% of the profit',
+      'Ahmad Eraiby 60,000.00 EGP · 29.82% of the profit',
+      'Mohammed Setta 20,000.00 EGP · 9.94% of the profit',
     ]);
     expect(text(box)).not.toContain('45.39');
     // The same figures as the profit split line under it.
@@ -1384,6 +1384,22 @@ const amountOf = (el: Element) => Number(text(el.querySelector('[data-slot="mone
 const cssVar = (el: Element, name: string) => (el as HTMLElement).style.getPropertyValue(name);
 
 describe('everyone shares equally: bars to the line, then each person’s payments (owner 2026-11-20; option A 2026-12-01)', () => {
+  // Owner 2026-12-01: "this looks kinda wrong or confusing" — beside the equal shares the old box
+  // listed unequal amounts each marked 25%. It is gone there; elsewhere it stays, the % named as profit.
+  it('the "share of the cycle" box is not shown beside the equal shares, and is shown without them', async () => {
+    totals = { ...totals, lenderFinancedEgp: '197586.78' };
+    state.funding = cycleTwoEqual();
+    wrap('en', { lenders: ['Mohamed Youssef'] });
+    await screen.findByTestId('equal-shares');
+    expect(screen.queryByTestId('repay-shares')).toBeNull();
+    cleanup();
+    state.funding = { ...cycleTwoEqual(), equalShares: null };
+    wrap('en', { lenders: ['Mohamed Youssef'] });
+    const box = await screen.findByTestId('repay-shares');
+    expect(text(box)).toContain('25% of the profit');
+    expect(text(box)).not.toMatch(/\(25%\)/);
+  });
+
   it('production’s cycle 2: the heading names the shares and what they are of; one bar per person with his pill; the investor marked as one', async () => {
     state.funding = cycleTwoEqual();
     wrap();

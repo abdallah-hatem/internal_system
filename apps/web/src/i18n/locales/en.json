@@ -3224,6 +3224,7 @@
     "short": "<amount></amount> short",
     "putIn": "Contributed <amount></amount>",
     "investorOwnMoney": "Their own money — not a share",
+    "pctOfProfit": "<pct></pct> of the profit",
     "sharesOfCycle": "Each one's share of the cycle, repaying {lenders} included:",
     "exchangeCost": "Exchange-rate loss on repaying {friends}: <amount></amount><parts></parts> — on net, you paid <net></net> more than it cost the cycle, so it is a cost to the cycle, taken from its profit; each partner still gets his full contribution back as capital.",
     "exchangeGain": "Exchange-rate gain on repaying {friends}: <amount></amount><parts></parts> — on net, you paid <net></net> less than it cost the cycle, so it adds to the cycle’s profit; each partner still gets his full contribution back as capital.",

@@ -581,6 +581,8 @@ carries what is to pay at the Exchange rates page's rate, so the Funding card's 
 money and the settlement preview read the estimate (CYC-2026-0002 with 4,000 at 15.2 to pay: cost to fund 317,586.78,
 four equal shares of it).
 
+**The "share of the cycle" box beside the friend's repayment — DECIDED 2026-12-01 (owner: "this looks kinda wrong or confusing").** It lists each participant's contribution with his profit percentage. Beside the equal-shares section it is not shown (that section shows the shares, what each put in and the gap; there unequal amounts each read "25%"). Elsewhere each line names the percentage as the profit's: "Abdallah 55,000.00 EGP · 27.34% of the profit". Display only.
+
 ### Mohammed Youssef joins as the fourth core partner — DECIDED 2026-12-01 (owner), production data, details GUESSED where marked
 
 The owner, 2026-12-01: "make mohammed youssef a 4th partner, he joined". He had been a temporary investor since

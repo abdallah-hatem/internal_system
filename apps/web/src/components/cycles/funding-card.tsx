@@ -729,7 +729,10 @@ export function FundingCard({
 
         {/* Each one's share of the cycle (owner 2026-10-27): everyone on it, investors too, at the
             profit split's own percentages (`profitSplitView`) — never a second sum over the partners. */}
-        {lenderPaid > 0 && coreTotal > 0 && (
+        {/* Not beside the equal-shares section (owner 2026-12-01: "this looks kinda wrong or confusing"):
+            that section already shows each one's share, what he put in and the gap, and here unequal
+            amounts each read "25%". */}
+        {lenderPaid > 0 && coreTotal > 0 && !data.equalShares && (
           <div data-testid="repay-shares" className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">
               {investors.length > 0
@@ -744,8 +747,12 @@ export function FundingCard({
                   <bdi>{p.name}</bdi> <Money value={p.contributionEgp} />
                   {p.profitPct !== null && (
                     <>
-                      {' '}
-                      <span dir="ltr">({formatNumber(num(p.profitPct), { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%)</span>
+                      {' · '}
+                      {t.rich('pctOfProfit', {
+                        pct: () => (
+                          <span dir="ltr">{formatNumber(num(p.profitPct!), { minimumFractionDigits: 0, maximumFractionDigits: 2 })}%</span>
+                        ),
+                      })}
                     </>
                   )}
                 </li>
