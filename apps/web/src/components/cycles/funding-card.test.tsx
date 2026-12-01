@@ -1573,6 +1573,30 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(screen.getAllByTestId('share-row')).toHaveLength(3);
   });
 
+  it('in Arabic the share count is a proper plural: حصتان for two, 4 حصص for four, 11 حصة for eleven — digits Latin', async () => {
+    const basisFor = async (n: number) => {
+      const f = cycleTwoEqual();
+      const base = f.equalShares!.lines[0];
+      f.equalShares!.lines = Array.from({ length: n }, (_, i) => ({ ...base, participantId: `p-${i}`, name: `P${i}` }));
+      f.equalShares!.settleUp = [];
+      state.funding = f;
+      wrap('ar');
+      const basis = text(await screen.findByTestId('equal-basis'));
+      cleanup();
+      return basis;
+    };
+    expect(await basisFor(2)).toMatch(/^حصتان من /);
+    expect(await basisFor(4)).toMatch(/^4 حصص من /);
+    expect(await basisFor(11)).toMatch(/^11 حصة من /);
+    // English: "2 shares", "4 shares".
+    const f = cycleTwoEqual();
+    f.equalShares!.lines = f.equalShares!.lines.slice(0, 2);
+    f.equalShares!.settleUp = [];
+    state.funding = f;
+    wrap();
+    expect(text(await screen.findByTestId('equal-basis'))).toMatch(/^2 shares of /);
+  });
+
   it('in Arabic: heading, pills, legend and cards are Arabic, figures left-to-right', async () => {
     state.funding = cycleTwoEqual();
     wrap('ar');

@@ -1044,6 +1044,7 @@ function EqualSharesRows({ gap, friends }: { gap: EqualShares; friends: string }
         <span data-testid="equal-basis" className="text-xs text-muted-foreground tabular-nums">
           {t.rich(basisKey, {
             count: gap.lines.length,
+            n: String(gap.lines.length),
             friends: friends || tcy('fundingNoteSomeLender'),
             share: amount(gap.lines[0]?.shareEgp ?? '0'),
             amount: amount(gap.ofEgp),
