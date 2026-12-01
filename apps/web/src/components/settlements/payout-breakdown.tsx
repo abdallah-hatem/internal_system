@@ -66,6 +66,22 @@ export interface ParticipantPayout {
   /** Paid out and taken off the cycle before it settled (§8, 2026-11-27): the day and what he was handed. */
   exitedOn?: string | null;
   exitPaidEgp?: string | null;
+  /**
+   * On a remainder's own settlement (§8, 2026-12-01): his capital share that
+   * never arrived, taken off this payout (negative). Absent before remainders.
+   */
+  remainderOwedEgp?: string;
+  /**
+   * On the parent of a remainder: his capital share of it left in out of this
+   * payout (negative) — `left` once paid, `projected` ("if paid today") before,
+   * `none` when he has no share there.
+   */
+  leftInRemainderEgp?: string;
+  leftInRemainderStatus?: 'left' | 'projected' | 'none';
+  /** Of his share, what this payout cannot cover: still owed into the remainder. */
+  stillOwedIntoRemainderEgp?: string;
+  /** What he is handed: paid less what stays in the remainder. */
+  handedEgp?: string;
 }
 
 export interface PayoutBreakdown {
@@ -75,6 +91,8 @@ export interface PayoutBreakdown {
   expensesEgp: string;
   cycleProfitEgp: string;
   leftoversMovedEgp: string;
+  /** The remainder these payouts fund (§8, 2026-12-01), or null. */
+  remainderCode?: string | null;
   participants: ParticipantPayout[];
 }
 
@@ -126,6 +144,56 @@ function Total({ label, amount, tone }: { label: string; amount: number; tone?: 
         <Money value={amount} />
       </dd>
     </div>
+  );
+}
+
+/**
+ * Under a payout on the parent of a remainder (§8, 2026-12-01): his capital
+ * share left in the remainder out of it — "if paid today" until it is paid —
+ * and what he is handed; and, when the payout could not cover the share, what
+ * he still owes into it. Below the payout's own total, which they start from:
+ * paid − left in = handed over.
+ */
+function RemainderLines({ p, code }: { p: ParticipantPayout; code: string | null }) {
+  const t = useTranslations('settlementsPage');
+  const leftIn = num(p.leftInRemainderEgp ?? 0);
+  const stillOwed = num(p.stillOwedIntoRemainderEgp ?? 0);
+  if (!p.leftInRemainderStatus || p.leftInRemainderStatus === 'none' || (leftIn === 0 && stillOwed <= 0)) return null;
+  const projected = p.leftInRemainderStatus === 'projected';
+  return (
+    <dl data-testid={`breakdown-remainder-${p.participantId}`} data-status={p.leftInRemainderStatus} className="mt-2 border-t border-dashed border-border pt-1">
+      {leftIn !== 0 && (
+        <>
+          <div data-remainder-line="left-in" data-amount={leftIn} className="flex items-baseline justify-between gap-3 py-1">
+            <dt className="min-w-0 text-muted-foreground">
+              <span data-label>{code ? t('leftInRemainder', { code }) : t('leftInRemainderNoCode')}</span>
+              {projected && <span className="ms-2 text-[11px] text-muted-foreground">{t('ifPaidToday')}</span>}
+            </dt>
+            <dd className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
+              <Money value={leftIn} />
+            </dd>
+          </div>
+          <div data-remainder-line="handed" data-amount={num(p.handedEgp ?? 0)} className="flex items-baseline justify-between gap-3 py-1 font-semibold">
+            <dt className="min-w-0 text-foreground">
+              <span data-label>{t('handedOver')}</span>
+            </dt>
+            <dd className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
+              <Money value={num(p.handedEgp ?? 0)} />
+            </dd>
+          </div>
+        </>
+      )}
+      {stillOwed > 0 && (
+        <div data-remainder-line="still-owed" data-amount={stillOwed} className="flex items-baseline justify-between gap-3 py-1">
+          <dt className="min-w-0 text-muted-foreground">
+            <span data-label>{t('stillOwedIntoRemainder')}</span>
+          </dt>
+          <dd className="shrink-0 whitespace-nowrap tabular-nums text-destructive">
+            <Money value={stillOwed} />
+          </dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
@@ -238,7 +306,7 @@ export function PayoutBreakdownView({
           </dl>
           {num(b.leftoversMovedEgp) !== 0 && (
             <p data-testid="breakdown-leftovers" className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
-              <span>{t('leftoversMoved')}</span>
+              <span>{b.remainderCode ? t('leftoversKeptOpen', { code: b.remainderCode }) : t('leftoversMoved')}</span>
               <span className="whitespace-nowrap tabular-nums">
                 <Money value={b.leftoversMovedEgp} />
               </span>
@@ -302,8 +370,13 @@ export function PayoutBreakdownView({
                 {/* Beyond his payout: he owes it, and it comes off his next one —
                     so this payout is 0, not below it (owner 2026-11-08). */}
                 {num(p.owedEgp ?? 0) > 0 && <Line label={t('owedLine')} amount={num(p.owedEgp ?? 0)} />}
+                {/* On a remainder's settlement: his capital share that never arrived (§8, 2026-12-01). */}
+                {num(p.remainderOwedEgp ?? 0) !== 0 && (
+                  <Line label={t('remainderOwedLine')} amount={num(p.remainderOwedEgp ?? 0)} />
+                )}
                 <Total label={open ? t('wouldBePaid') : t('paidToHim')} amount={num(p.paidEgp)} />
               </dl>
+              <RemainderLines p={p} code={b.remainderCode ?? null} />
             </div>
           );
         })}

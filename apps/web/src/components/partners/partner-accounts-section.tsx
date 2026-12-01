@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useCan } from '@/lib/can';
 import { useAllRecords } from '@/lib/list-all';
+import { cycleChoices, useRemainderLabel, type CycleListRow } from '@/lib/cycle-options';
 import { useDateFormat } from '@/lib/dates';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
@@ -51,8 +52,12 @@ export function PartnerAccountsSection() {
     enabled: canRead,
   });
   const { items: cycles } = useAllRecords(['cycles'], '/cycles', undefined, { enabled: canAdvance });
-  const openCycles = (cycles as { id: string; code: string; currency: string; status: string }[])
-    .filter((c) => !CLOSED_FOR_ACCOUNTS.includes(c.status));
+  // A cycle's open remainder takes a partner's still-owed capital share from
+  // his account (§8, 2026-12-01): its own option, "<code> · Remainder".
+  const remainderLabel = useRemainderLabel();
+  const openCycles = cycleChoices(cycles as CycleListRow[], remainderLabel)
+    .filter((c) => !CLOSED_FOR_ACCOUNTS.includes(c.status))
+    .map((c) => ({ id: c.id, code: c.label, currency: c.currency ?? 'EGP', status: c.status }));
   const [advanceFor, setAdvanceFor] = useState<string | null>(null);
   const [withdrawFrom, setWithdrawFrom] = useState<PartnerAccount | null>(null);
   const [reversing, setReversing] = useState<{ partnerUserId: string; movementId: string } | null>(null);

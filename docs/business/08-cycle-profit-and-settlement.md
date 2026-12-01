@@ -818,3 +818,55 @@ recovery; no money moves.
 CYC-2026-0001 on a copy of production (2026-11-28): 2 phone holders at 595.382 → **1,190.76**; profit 34,433.90 →
 33,243.14; Abdallah's payout 64,414.30 → 63,966.24, Shady 53,387.15 → 53,015.80, Fares 53,387.14 → 53,015.79; each
 exited investor stays at 32,207.15. Undone: back to 34,433.90.
+
+### A cycle's remainder: settle the main part, keep the slow tail open — DECIDED 2026-12-01 (owner), on `feature/cycle-remainder`, not merged, details GUESSED where marked
+
+Owner, 2026-12-01: "lets say we finished 90% of cycle 1 we want to settle to take money but there is still another 10%,
+and its slow … so i move to a smaller section just so I can clear the big cycle"; on the first attempt, which moved the
+leftovers to a new cycle through the wizard: "you added a new cycle with new legs new shipments new data ??? … maybe a
+sub cycle so it shares all the data already from the parent cycle". Expenses can be recorded on it ("yes"). Layout:
+option A, two tabs on the same cycle page (mockup card A). Migration `20261202100000_cycle_remainder` (additive).
+
+| Rule | What | Status |
+|---|---|---|
+| What it is | A **remainder** belongs to one cycle (its parent). It is a cycle row of its own kind (`import_cycles.kind = REMAINDER`, `parent_cycle_id`), so every path scoped to a cycle — expenses, sales, returns, samples, its settlement, running costs, stock — works on it unchanged. No purchase order, no leg, no shipment, no wizard; it shows its parent's by link. A CHECK constraint keeps exactly one parent on a remainder and none on a main cycle. | DECIDED (owner: "sub cycle"); the data model GUESS |
+| Its code | The parent's code + " · R" (`CYC-2026-0001 · R`). It uses no cycle number: the next new cycle is still the next number. | DECIDED (spec 1) |
+| One at a time | At most one open remainder per cycle (`REMAINDER_ALREADY_OPEN`); a remainder never has one of its own (`REMAINDER_OF_REMAINDER`). | GUESS |
+| Where it is listed | Not a row in the Cycles list, the dashboard's Active cycles or the status counts: the parent's row carries a **Remainder open** tag, **Remainder settled** once its settlement is paid. Searching its code finds the parent. Where a cycle is picked (New Entry, the settlements picker, a partner's Contribute) and in Analytics' cycle profitability it is its own option/row, "**<parent code> · Remainder**". | DECIDED (decisions 3, 8, 2026-12-01) |
+| Who is on it | The parent's participants still on it — partners and temporary investors not exited (an exited investor none; a partner not on the parent none, as Mohammed Youssef on CYC-2026-0001). An investor keeps his fee %. | DECIDED (decisions 17, 21) |
+| Keep the rest open | On the parent's page while it is Selling and its settlement is not approved or paid: a dialog with every unit on the shelf and every unit at shops as samples (each line adjustable; a line at 0 stays on the parent), the carry switch (on by default; off allowed), the reason and day, and before confirming the costs carried, "what stays open: goods + carried costs = capital" and each one's share. One confirm makes the remainder and moves the goods through **the one move there is** (§8 leftovers, carried costs and samples moving, 2026-12-01). The ledger rows read "kept open in its remainder". | DECIDED (spec 4, 5; decision 7) |
+| Refused | Nothing chosen (`REMAINDER_NOTHING_LEFT`); the parent's settlement approved or paid (`REMAINDER_PARENT_LOCKED`); the parent not Selling (`REMAINDER_PARENT_NOT_SELLING`); a second one (`REMAINDER_ALREADY_OPEN`); units still on the way, more than there is, a future day — the move's own refusals. A draft on the parent goes stale (`SETTLEMENT_STALE_COSTS`). | DECIDED (spec 14; decisions 10–13) |
+| Its capital | Goods kept at landed cost + the costs the move carried, frozen on the move. CYC-2026-0001: 16,904.87 + 1,214.88 = **18,119.75**. | DECIDED (spec 7) |
+| Each one's share | The capital split by the parent's own split among those still on it — `distributeCycleProfit`, the one function, to the piastre, the last line taking the residual: CYC-2026-0001 **6,818.04 / 5,650.85 / 5,650.86** (the spec's 6,818.13 / 5,650.86 / 5,650.76 were wrong). Stored as each one's **contribution** on the remainder, and its profit splits **by contribution** — the parent's ratio, with no agreed % to fail `SPLIT_NOT_100` (37.6277 + 31.1862 + 31.1862 = 100.0001). | DECIDED (decisions 1, 2) |
+| Funded from the parent's payout | When the parent's settlement is marked paid, each one's payout leaves his share in the remainder, never more than the payout: a line **Left in the remainder −X** on the payout, "If paid today" on a draft or approved one. No cash moves for it: his payout row stands in full and his contribution to the remainder arrives beside it (a `contribution` row through the one contribution writer), so cash goes down by what he is **handed** only — CYC-2026-0001: 169,943.60 of payouts, 151,823.85 handed. A partner who also leaves his payout in his account leaves only what he is handed. Until then the remainder reads "to come from <parent>'s payout". | DECIDED (spec 8, owner's intent); mechanism GUESS — see below |
+| A payout smaller than the share | What it can is left in; the rest is **still owed into the remainder**, shown on its tab and his payout. He pays it in from his account (Contribute on the remainder, never above what he owes: `REMAINDER_PAID_IN_MORE_THAN_OWED`); still unpaid at the remainder's settlement, it comes off his payout there (line `REMAINDER_OWED`, "Capital share not put in"). Never a negative payout and never a CARRIED owed row for it. | DECIDED (decision 4) |
+| Its funding | Its participants and shares cannot be edited (funding lock `REMAINDER`); only a share still owed is paid in. Contributions before the parent is paid are refused (`REMAINDER_PARENT_NOT_PAID`). | GUESS |
+| On it | Expenses, sales, returns and the shops' samples decisions land on it alone; the parent's figures do not move. Its goods keep their check-in, so they still sell first. Nothing on it may be dated before it was kept open (`REMAINDER_DATE_BEFORE`, ledger and sales). Running costs: it is a running cycle under the existing rules — a rent dated while it sells is shared to it like any selling cycle. | DECIDED (spec 10; decisions 9, 11) |
+| Goods in and out | Nothing is moved into an open remainder later (`TRANSFER_TARGET_REMAINDER`) and nothing out of it (`REMAINDER_NO_MOVE_OUT`); a returned parent unit stays on the parent under the closed-cycle rules. | GUESS (decisions 6, 14) |
+| Its settlement | Calculate → Approve → Mark paid, as any cycle: its sales − cost of its goods sold − its costs (the carried-in lines and anything recorded on it), split by its contributions. Not before the parent is paid (`REMAINDER_PARENT_NOT_PAID`). Settled, the parent shows "Remainder settled". | DECIDED (spec 11); the order GUESS (decision 5) |
+| The page | Once a remainder exists the parent's page has two tabs, **Main part** (the page as before) and **Remainder** (`?part=remainder`): where its goods are, its cost (goods + carried, the carried-costs table), partners and their shares, left in / to come / still owed, its expenses, its profit, **Settle the remainder** and **Undo keep open**. Header pills "Main part settled" · "Remainder open"/"Remainder settled". The parent may be Closed while its remainder is open; the tabs stay. A remainder's own address opens its parent on the Remainder tab. | DECIDED (spec 12, 13; decision 20) |
+| Undo keep open | While the parent's settlement is not approved or paid (`REMAINDER_PARENT_LOCKED`) and nothing has happened on the remainder (`REMAINDER_HAS_ACTIVITY`: a sale, even cancelled; an expense, even reversed; a samples decision; a draw; a settlement; a payment in), everything goes back through the move's own undo and the remainder is CANCELLED — gone from the page, list and pickers; its running-cost parts are shared again. The keep-open move is never undone on its own (`TRANSFER_UNDO_REMAINDER`). A running cost shared to it is not activity. | DECIDED (spec 15; decisions 10–12) |
+| Reversing the parent's paid settlement | Refused once anything has happened on the remainder (`REMAINDER_HAS_ACTIVITY`). Otherwise the left-in contributions are mirrored out and the remainder is "to come" again; paying again writes the same. | DECIDED (spec 16, decision 16); details GUESS |
+| Who | Core partners (Keep the rest open, undo). | DECIDED (spec 17) |
+| Exited investors | Untouched: their frozen figures, their settlement lines and their place on nothing of the remainder. The carried relief on the parent goes only to those still on it (CYC-2026-0001: +457.13 / +378.88 / +378.87). | DECIDED (decision 17) |
+
+**The left-in mechanism (GUESS, differs from decision 15).** Decision 15 asked to reuse the payout-left-in machinery:
+`PAYOUT_LEFT_IN` into the partner's account, then a `CONTRIBUTION` drawn from it into the remainder. A temporary investor
+still on the parent has no account, so that path cannot carry his share (decision 21). Built instead: the payout row
+stands in full (as for a payout left in an account), and the remainder's contribution arrives as a `contribution` row
+through `recordContributionChange`, the one writer — the same cash result (151,823.85 out on CYC-2026-0001), check 14.1's
+rule that contribution rows sum to what was put in holds for the remainder as "rows = what arrived of the share", and no
+new category. What the payout left in is kept on the remainder's participant (`left_in_egp`) for the payout line.
+
+Shares on the remainder, as a contribution: on a remainder `contribution_amount` is the **share**, and the ledger's
+`contribution` rows are what has **arrived** of it — checks 14 and 14.1 skip remainders; 14.2–14.7 check them (arrived
+within the share and never before the parent is paid; shares add up to the capital; funded only by the parent's paid
+settlement; one main parent, no orders or legs; one open remainder at a time).
+
+The transfer preview's "Only 0 of … can be moved" (spec 18, fixed with this): the owner's 400 on
+`POST /cycles/:id/transfers/preview` came from the form, not the shelf. The preview was cached under the movable list's
+key, so saving a move refetched it with the old lines against the stock that had just moved; and with the office's
+one-minute freshness a reopened dialog showed the last list as current and previewed units already gone. The list is read
+fresh on every open, the preview waits for it, and saving drops the preview before anything is refreshed. Units held for
+a shop's request are now refused by name (`TRANSFER_UNITS_HELD`, "1 on the shelf held for <shop>"), never a bare
+"Only 0". The "Start a new cycle for them" link in Move leftovers is gone (spec 6, GUESS: it is what misled).

@@ -75,6 +75,20 @@ import {
   owedAfterPayout,
 } from '../../common/profit-draws';
 import { CAPITAL_TAKEN_EARLY_COMPONENT } from '../../common/capital-back-early';
+import { recordContributionChange } from '../../common/contribution-ledger';
+import {
+  REMAINDER_OWED_COMPONENT,
+  leftInFromPayout,
+  remainderParentNotPaidRefusal,
+  stillOwedIntoRemainder,
+} from '../../common/cycle-remainder';
+import {
+  assertNoRemainderActivity,
+  openRemainderOf,
+  remainderFundedBy,
+  putInByParticipant,
+  withdrawLeftIn,
+} from '../../common/remainder-reads';
 
 /**
  * What a participant is actually handed: capital back, their profit share
@@ -95,6 +109,8 @@ const PAYABLE_COMPONENTS = [
   'RUNNING_COSTS',
   PROFIT_DRAWN_COMPONENT,
   CAPITAL_TAKEN_EARLY_COMPONENT,
+  // Capital share of a remainder he never put in (§8, 2026-12-01), negative.
+  REMAINDER_OWED_COMPONENT,
 ];
 
 /**
@@ -615,6 +631,15 @@ export class SettlementsService {
       where: { id: cycleId },
     });
     if (!cycle) throw notFound('cycle');
+    // A remainder settles after its parent is paid (decision 2026-12-01):
+    // until then its capital is still inside the parent's payout.
+    if (cycle.kind === 'REMAINDER' && !cycle.fundedBySettlementId) {
+      const parent = await this.prisma.importCycle.findUnique({
+        where: { id: cycle.parentCycleId ?? cycleId },
+        select: { code: true },
+      });
+      throw remainderParentNotPaidRefusal(cycle.code, parent?.code ?? '');
+    }
 
     const participants = await this.prisma.cycleParticipant.findMany({
       where: { cycleId },
@@ -785,6 +810,31 @@ export class SettlementsService {
               participantId: rowOf.get(userId)!,
               component,
               amount: taken.neg(),
+            },
+          });
+        }
+      }
+
+      // On a remainder (§8, 2026-12-01): a capital share never put in comes
+      // off that participant's payout — his capital back is his share, so
+      // what did not arrive is taken off it, and his profit share stands.
+      if (cycle.kind === 'REMAINDER') {
+        const arrived = await putInByParticipant(
+          tx,
+          participants.map((p) => p.id),
+        );
+        for (const p of participants) {
+          const owed = stillOwedIntoRemainder(
+            p.contributionAmount,
+            arrived.get(p.id) ?? 0,
+          );
+          if (owed.lte(0)) continue;
+          await tx.settlementLine.create({
+            data: {
+              settlementId: created.id,
+              participantId: p.id,
+              component: REMAINDER_OWED_COMPONENT,
+              amount: owed.neg(),
             },
           });
         }
@@ -1040,6 +1090,7 @@ export class SettlementsService {
       }
     }
     const leftIn: { partnerUserId: string; amount: string }[] = [];
+    const leftInRemainder: { participantId: string; amount: string }[] = [];
 
     const payouts = new Map<string, Prisma.Decimal>();
     const carried: { partnerUserId: string; amount: string }[] = [];
@@ -1084,6 +1135,31 @@ export class SettlementsService {
       const userOf = new Map(
         [...participantOf.entries()].map(([userId, pid]) => [pid, userId]),
       );
+
+      // The cycle's remainder, kept open and not yet funded (§8, owner
+      // 2026-12-01): each participant's payout leaves his capital share in
+      // it — "so I can clear the big cycle". No cash moves for that part: his
+      // payout row stands in full and his contribution comes in beside it.
+      const remainder = await openRemainderOf(tx, settlement.cycleId);
+      const toFund =
+        remainder && !remainder.fundedBySettlementId
+          ? await tx.cycleParticipant.findMany({
+              where: { cycleId: remainder.id },
+              select: {
+                id: true,
+                participantType: true,
+                partnerUserId: true,
+                investorUserId: true,
+                contributionAmount: true,
+              },
+            })
+          : [];
+      if (remainder && toFund.length > 0) await lockCycle(tx, remainder.id);
+      const arrived = await putInByParticipant(
+        tx,
+        toFund.map((p) => p.id),
+      );
+
       for (const [participantId, amount] of payableByParticipant(
         settlement.lines,
       )) {
@@ -1150,23 +1226,60 @@ export class SettlementsService {
           },
         });
 
+        // Left in the remainder (spec 8): his capital share still to come,
+        // never more than this payout. It arrives as his contribution there
+        // through the one contribution writer; the rest stays owed.
+        const who = participant ? userOfParticipant(participant) : null;
+        const seat = who
+          ? toFund.find((p) => (p.partnerUserId ?? p.investorUserId) === who)
+          : undefined;
+        let inRemainder = new Prisma.Decimal(0);
+        if (remainder && seat) {
+          const before = arrived.get(seat.id) ?? new Prisma.Decimal(0);
+          inRemainder = leftInFromPayout(
+            net,
+            stillOwedIntoRemainder(seat.contributionAmount, before),
+          );
+          if (inRemainder.gt(0)) {
+            await recordContributionChange(tx, {
+              cycleId: remainder.id,
+              cycleCode: remainder.code,
+              participantId: seat.id,
+              before,
+              after: before.add(inRemainder),
+              isInvestor: seat.participantType === 'TEMP_INVESTOR',
+              actorId: actorId ?? '',
+            });
+          }
+          await tx.cycleParticipant.update({
+            where: { id: seat.id },
+            data: { leftInEgp: inRemainder },
+          });
+          leftInRemainder.push({
+            participantId: seat.id,
+            amount: inRemainder.toFixed(2),
+          });
+        }
+        const handed = net.sub(inRemainder);
+
         // Left in his running account: the payout row above stands — the
         // business paid him — and his account holds it until he draws it into
         // a cycle or takes it out. The account is his money, not the
-        // business's cash (common/partner-account.ts).
+        // business's cash (common/partner-account.ts). What his remainder
+        // kept is not his to leave in as well (never twice).
         const holder = participant?.partnerUserId;
         if (
           holder &&
           participant?.participantType === 'CORE_PARTNER' &&
           leaveIn.has(holder) &&
-          net.gt(0)
+          handed.gt(0)
         ) {
           await tx.partnerAccountMovement.create({
             data: {
               partnerUserId: holder,
               kind: 'PAYOUT_LEFT_IN',
-              amount: net.toDecimalPlaces(2),
-              amountEgp: net.toDecimalPlaces(2),
+              amount: handed.toDecimalPlaces(2),
+              amountEgp: handed.toDecimalPlaces(2),
               occurredOn: new Date(`${businessToday()}T00:00:00Z`),
               cycleId: settlement.cycleId,
               settlementId: settlement.id,
@@ -1174,8 +1287,14 @@ export class SettlementsService {
               createdBy: actorId,
             },
           });
-          leftIn.push({ partnerUserId: holder, amount: net.toFixed(2) });
+          leftIn.push({ partnerUserId: holder, amount: handed.toFixed(2) });
         }
+      }
+      if (remainder && toFund.length > 0) {
+        await tx.importCycle.update({
+          where: { id: remainder.id },
+          data: { fundedBySettlementId: settlement.id },
+        });
       }
 
       // The draws this payout took off are settled: no longer undone on
@@ -1215,6 +1334,7 @@ export class SettlementsService {
         })),
         acceptedRemainingStock: opts.acceptRemainingStock ?? false,
         payoutsLeftIn: leftIn,
+        leftInRemainder,
         profitDrawsSettled: drawsSettled,
         owedCarriedOver: carried,
       },
@@ -1259,6 +1379,16 @@ export class SettlementsService {
     });
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // The remainder its payouts funded (§8, 2026-12-01): its capital goes
+      // back to "to come from the payout" — refused once anything has
+      // happened on it (spec 16, `REMAINDER_HAS_ACTIVITY`).
+      const funded = await remainderFundedBy(tx, settlement.id);
+      for (const r of funded ? [funded] : []) {
+        await lockCycle(tx, r.id);
+        await assertNoRemainderActivity(tx, r);
+        await withdrawLeftIn(tx, r, actorId ?? '');
+      }
+
       // What it left a partner owing (§8, 2026-11-08) is undone with it —
       // unless a later payout already took it off, which must be undone first.
       const carriedRows = await tx.profitDraw.findMany({
@@ -1443,6 +1573,63 @@ export class SettlementsService {
       leftovers.set(cycleId, await cycleTransfersOutEgp(this.prisma, cycleId));
     }
 
+    // The remainder each settlement's payouts fund (§8, 2026-12-01): the one
+    // a paid settlement funded, or the cycle's open one still to be funded.
+    const remainderSeats = async (s: S) => {
+      const found =
+        s.status === 'PAID' || s.status === 'REVERSED'
+          ? await remainderFundedBy(this.prisma, s.id)
+          : await openRemainderOf(this.prisma, s.cycleId);
+      if (!found) return null;
+      // A draft or approved settlement funds only a remainder not yet funded.
+      if (s.status !== 'PAID' && found.fundedBySettlementId) return null;
+      const r = {
+        code: found.code,
+        participants: await this.prisma.cycleParticipant.findMany({
+          where: { cycleId: found.id },
+          select: {
+            id: true,
+            partnerUserId: true,
+            investorUserId: true,
+            contributionAmount: true,
+            leftInEgp: true,
+          },
+        }),
+      };
+      const arrived = await putInByParticipant(
+        this.prisma,
+        r.participants.map((p) => p.id),
+      );
+      const parentRows = await this.prisma.cycleParticipant.findMany({
+        where: {
+          id: { in: [...new Set(s.lines.map((l) => l.participantId))] },
+        },
+        select: { id: true, partnerUserId: true, investorUserId: true },
+      });
+      const seats = new Map<
+        string,
+        { toComeEgp: Prisma.Decimal; leftInEgp: Prisma.Decimal | null }
+      >();
+      for (const row of parentRows) {
+        const who = row.partnerUserId ?? row.investorUserId;
+        const seat = r.participants.find(
+          (p) => (p.partnerUserId ?? p.investorUserId) === who,
+        );
+        if (!seat) continue;
+        const paid = s.status === 'PAID';
+        seats.set(row.id, {
+          toComeEgp: paid
+            ? stillOwedIntoRemainder(
+                seat.contributionAmount,
+                arrived.get(seat.id) ?? 0,
+              )
+            : stillOwedIntoRemainder(seat.contributionAmount, 0),
+          leftInEgp: paid ? new Prisma.Decimal(seat.leftInEgp ?? 0) : null,
+        });
+      }
+      return { code: r.code, seats };
+    };
+
     for (const s of settlements) {
       const running = new Map<
         string,
@@ -1485,6 +1672,7 @@ export class SettlementsService {
           lines: s.lines,
           runningCosts: running,
           leftoversMovedEgp: leftovers.get(s.cycleId) ?? new Prisma.Decimal(0),
+          remainder: await remainderSeats(s),
         }),
       );
     }

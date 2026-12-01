@@ -355,7 +355,36 @@ model ImportCycle {
   fundingTargetCurrency String?  @map("funding_target_currency")
   fundingTargetRate     Decimal? @map("funding_target_rate") @db.Decimal(18, 4)
 
+  /// MAIN for every cycle the wizard makes. REMAINDER: the slow tail of
+  /// `parentCycleId`, kept open after its main part is settled (§8, owner
+  /// 2026-12-01). It has no purchase orders, legs or shipment of its own.
+  kind                 CycleKind @default(MAIN)
+  /// The cycle a remainder is the tail of; null for a main cycle. Exactly one
+  /// (a CHECK constraint in the migration).
+  parentCycleId        String?   @map("parent_cycle_id") @db.Uuid
+  /// The move that kept its goods open ("Keep the rest open"): its goods at
+  /// cost and the costs it carried are the remainder's capital.
+  remainderTransferId  String?   @unique @map("remainder_transfer_id") @db.Uuid
+  /// The parent's settlement whose Mark paid left each partner's capital
+  /// share in the remainder; null until then, and again after it is reversed.
+  fundedBySettlementId String?   @map("funded_by_settlement_id") @db.Uuid
+
+  parent             ImportCycle?   @relation("CycleRemainder", fields: [parentCycleId], references: [id])
+  remainders         ImportCycle[]  @relation("CycleRemainder")
+  remainderTransfer  StockTransfer? @relation("RemainderTransfer", fields: [remainderTransferId], references: [id])
+  fundedBySettlement Settlement?    @relation("RemainderFundedBy", fields: [fundedBySettlementId], references: [id])
+
+  @@index([parentCycleId])
+  @@index([fundedBySettlementId])
   @@map("import_cycles")
+}
+
+/// A main cycle, or the slow tail of one kept open after its main part is
+/// settled (§8, owner 2026-12-01: "maybe a sub cycle so it shares all the data
+/// already from the parent cycle … just so I can clear the big cycle").
+enum CycleKind {
+  MAIN
+  REMAINDER
 }
 
 /// What a running account movement is (§8, owner 2026-10-25).
@@ -510,6 +539,11 @@ model CycleParticipant {
   exitPaidEgp        Decimal?        @map("exit_paid_egp") @db.Decimal(18, 2)
   exitedAt           DateTime?       @map("exited_at") @db.Timestamptz()
   exitedBy           String?         @map("exited_by") @db.Uuid
+  /// On a remainder (§8, 2026-12-01): what the parent's payout left in as his
+  /// contribution when the parent was marked paid; null until then. His
+  /// `contributionAmount` there is his capital share, fixed when the remainder
+  /// was made — what the ledger shows put in is what has arrived of it.
+  leftInEgp          Decimal?        @map("left_in_egp") @db.Decimal(18, 2)
 
   cycle              ImportCycle              @relation(fields: [cycleId], references: [id])
   partner            User?                    @relation("CyclePartnerUser", fields: [partnerUserId], references: [id])
@@ -1131,6 +1165,8 @@ model StockTransfer {
   reverser     User?                      @relation("StockTransferReversedBy", fields: [reversedBy], references: [id])
   lines        StockTransferLine[]
   carriedCosts StockTransferCarriedCost[]
+  /// The remainder this move kept open, when it was "Keep the rest open".
+  remainderOf  ImportCycle?               @relation("RemainderTransfer")
 
   @@index([fromCycleId])
   @@index([toCycleId])
@@ -1732,6 +1768,8 @@ model Settlement {
   profitDrawsSettled ProfitDraw[]             @relation("ProfitDrawSettledBy")
   /// What a partner still owed after its payout, carried to his next one.
   profitDrawsCarried ProfitDraw[]             @relation("ProfitDrawCarriedFrom")
+  /// The remainder whose capital this payout left in (§8, 2026-12-01).
+  remaindersFunded   ImportCycle[]            @relation("RemainderFundedBy")
 
   @@map("settlements")
 }

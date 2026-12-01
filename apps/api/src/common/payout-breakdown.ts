@@ -9,6 +9,7 @@ import {
 } from './ledger-categories';
 import { PROFIT_DRAWN_COMPONENT, owedAfterPayout } from './profit-draws';
 import { CAPITAL_TAKEN_EARLY_COMPONENT } from './capital-back-early';
+import { REMAINDER_OWED_COMPONENT, leftInFromPayout } from './cycle-remainder';
 
 /**
  * A payout explains itself (§8, owner 2026-10-11; built L7).
@@ -205,6 +206,22 @@ export interface ParticipantPayout {
    */
   exitedOn: string | null;
   exitPaidEgp: string | null;
+  /**
+   * On a remainder's settlement (§8, 2026-12-01): his capital share that never
+   * arrived, taken off this payout (negative). Zero otherwise.
+   */
+  remainderOwedEgp: string;
+  /**
+   * On the parent of a remainder (§8, 2026-12-01): his capital share of it
+   * left in out of this payout (negative) — `left` once paid, `projected`
+   * ("if paid today") before; `none` when he has no share there.
+   */
+  leftInRemainderEgp: string;
+  leftInRemainderStatus: 'left' | 'projected' | 'none';
+  /** Of his share, what this payout cannot cover: still owed into the remainder. */
+  stillOwedIntoRemainderEgp: string;
+  /** What he is handed: paid less what stays in the remainder. */
+  handedEgp: string;
 }
 
 export interface PayoutBreakdown {
@@ -216,7 +233,24 @@ export interface PayoutBreakdown {
   cycleProfitEgp: string;
   /** Leftovers moved to another cycle at cost (§8, L5): shown, not a cost. */
   leftoversMovedEgp: string;
+  /** The remainder this settlement's payouts fund (§8, 2026-12-01), or null. */
+  remainderCode: string | null;
   participants: ParticipantPayout[];
+}
+
+/** A remainder's seat for each of the parent's participants (§8, 2026-12-01). */
+export interface RemainderSeats {
+  code: string;
+  /** By the parent's participant id. */
+  seats: Map<
+    string,
+    {
+      /** His capital share still to come (before the payout). */
+      toComeEgp: Prisma.Decimal;
+      /** What the payout left in, once paid; null before. */
+      leftInEgp: Prisma.Decimal | null;
+    }
+  >;
 }
 
 type SettlementLineIn = {
@@ -253,6 +287,8 @@ export function buildPayoutBreakdown(input: {
     { amountEgp: Prisma.Decimal; from: string | null; to: string | null }
   >;
   leftoversMovedEgp: Prisma.Decimal;
+  /** The remainder these payouts fund (§8, 2026-12-01); absent or null: none. */
+  remainder?: RemainderSeats | null;
 }): PayoutBreakdown {
   const s = input.settlement;
   const profit = D(s.grossProfitEgp);
@@ -281,6 +317,7 @@ export function buildPayoutBreakdown(input: {
       const stored = pick('RUNNING_COSTS');
       const drawn = pick(PROFIT_DRAWN_COMPONENT);
       const capitalEarly = pick(CAPITAL_TAKEN_EARLY_COMPONENT);
+      const remainderOwed = pick(REMAINDER_OWED_COMPONENT);
       const rc = input.runningCosts.get(participantId);
 
       let running = stored;
@@ -299,8 +336,22 @@ export function buildPayoutBreakdown(input: {
         .add(capital)
         .add(running)
         .add(drawn)
-        .add(capitalEarly);
+        .add(capitalEarly)
+        .add(remainderOwed);
       const owed = owedAfterPayout(payable, drawn.add(capitalEarly).neg());
+      const paid = payable.add(owed);
+
+      // His capital share of the remainder these payouts fund: left in once
+      // paid, or what paying now would leave in (Mark paid's own reading).
+      const seat = input.remainder?.seats.get(participantId);
+      const inRemainder = seat
+        ? (seat.leftInEgp ?? leftInFromPayout(paid, seat.toComeEgp))
+        : ZERO;
+      const stillOwed = seat
+        ? seat.leftInEgp === null
+          ? seat.toComeEgp.sub(inRemainder)
+          : seat.toComeEgp
+        : ZERO;
 
       return {
         participantId,
@@ -319,7 +370,16 @@ export function buildPayoutBreakdown(input: {
         profitDrawnEgp: fixed(drawn),
         capitalTakenEarlyEgp: fixed(capitalEarly),
         owedEgp: fixed(owed),
-        paidEgp: fixed(payable.add(owed)),
+        paidEgp: fixed(paid),
+        remainderOwedEgp: fixed(remainderOwed),
+        leftInRemainderEgp: fixed(inRemainder.neg()),
+        leftInRemainderStatus: !seat
+          ? 'none'
+          : seat.leftInEgp === null
+            ? 'projected'
+            : 'left',
+        stillOwedIntoRemainderEgp: fixed(stillOwed),
+        handedEgp: fixed(paid.sub(inRemainder)),
         exitedOn: group[0].participant.exitedOn
           ? group[0].participant.exitedOn.toISOString().slice(0, 10)
           : null,
@@ -339,6 +399,7 @@ export function buildPayoutBreakdown(input: {
     expensesEgp: fixed(D(s.expensesEgp)),
     cycleProfitEgp: fixed(profit),
     leftoversMovedEgp: fixed(input.leftoversMovedEgp),
+    remainderCode: input.remainder?.code ?? null,
     participants,
   };
 }

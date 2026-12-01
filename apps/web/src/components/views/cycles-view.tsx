@@ -23,6 +23,8 @@ import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/
 import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
 import { ListToolbar } from '@/components/ui/list-toolbar';
 import { CyclesSummary } from '@/components/summary/tab-summaries';
+import { RemainderPill } from '@/components/cycles/cycle-parts';
+import type { RemainderTag } from '@/lib/cycle-remainder';
 // ─── Types ────────────────────────────────────────────────────────────
 interface Cycle {
   id: string;
@@ -35,6 +37,8 @@ interface Cycle {
   purchaseOrders?: any[];
   shippingLegs?: any[];
   inventoryBatches?: any[];
+  /** Its remainder (§8, 2026-12-01), for the "Remainder open" tag; null when none. */
+  remainder?: RemainderTag | null;
 }
 
 /** The filter chips, in the order a cycle passes through them (cancelled last). */
@@ -191,7 +195,17 @@ export default function CyclesPage() {
         // Inline, around an empty line of text-xs, as the real chip is.
         render: () => <Skeleton className="inline-flex w-2/3 rounded-full py-0.5 text-xs before:content-['\200b']" />,
       },
-      cell: (cycle) => <StatusBadge status={cycle.status} label={codeLabel('cycleStatus', cycle.status)} />,
+      cell: (cycle) => (
+        <>
+          <StatusBadge status={cycle.status} label={codeLabel('cycleStatus', cycle.status)} />
+          {/* Its slow tail, kept open (§8, 2026-12-01): never a row of its own. */}
+          {cycle.remainder && (
+            <div className="mt-1">
+              <RemainderPill tag={cycle.remainder} />
+            </div>
+          )}
+        </>
+      ),
     },
     {
       key: 'participants', header: t('participants'), width: '6.5rem', kind: 'value', className: 'text-gray-600',
@@ -363,7 +377,10 @@ export default function CyclesPage() {
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-mono text-sm font-bold text-gray-900">{cycle.code}</span>
-                  <StatusBadge status={cycle.status} label={codeLabel('cycleStatus', cycle.status)} />
+                  <span className="flex flex-wrap items-center justify-end gap-1.5">
+                    {cycle.remainder && <RemainderPill tag={cycle.remainder} />}
+                    <StatusBadge status={cycle.status} label={codeLabel('cycleStatus', cycle.status)} />
+                  </span>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-gray-500">
                   <span>{cycle.originType === 'CHINA' ? t('china') : t('uaeDirect')}</span>

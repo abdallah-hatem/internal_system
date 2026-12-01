@@ -414,3 +414,158 @@ describe('costs carried with leftovers', () => {
     );
   });
 });
+
+/**
+ * A cycle's remainder (§8, owner 2026-12-01): on the parent's payout, each
+ * partner's capital share left in the remainder — "if paid today" until it is
+ * paid — and what he is handed; what a smaller payout could not cover; and on
+ * the remainder's own settlement, a share never put in. The figures are the
+ * API's (payout-breakdown.ts); this pins that each is said and that the
+ * payout's own lines still add up to its total.
+ */
+describe('the remainder’s lines (§8, 2026-12-01)', () => {
+  const R = 'CYC-2026-0001 · R';
+  const remainderLines = (pid: string) =>
+    [...screen.getByTestId(`breakdown-remainder-${pid}`).querySelectorAll<HTMLElement>('[data-remainder-line]')].map((l) => [
+      l.dataset.remainderLine,
+      Number(l.dataset.amount),
+    ]);
+
+  it('S2/S9 — before it is paid: “Left in the remainder −X” marked “If paid today”, then what he is handed; the payout itself still adds up', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      remainderCode: R,
+      participants: [
+        {
+          ...BREAKDOWN.participants[0],
+          leftInRemainderEgp: '-6818.04',
+          leftInRemainderStatus: 'projected',
+          stillOwedIntoRemainderEgp: '0.00',
+          handedEgp: '37370.96',
+        },
+      ],
+    }, 'APPROVED');
+    const box = screen.getByTestId('breakdown-remainder-p-a');
+    expect(box.textContent).toContain(en.settlementsPage.leftInRemainder.replace('{code}', R));
+    expect(box.textContent).toContain(en.settlementsPage.ifPaidToday);
+    expect(box.textContent).toContain(en.settlementsPage.handedOver);
+    expect(remainderLines('p-a')).toEqual([
+      ['left-in', -6818.04],
+      ['handed', 37370.96],
+    ]);
+    // paid − left in = handed over, to the piastre.
+    const a = screen.getByTestId('breakdown-p-a');
+    expect(cents(total(a)) - 681804).toBe(3737096);
+    expect(cents(amounts(a).reduce((s, x) => s + x, 0))).toBe(cents(total(a)));
+  });
+
+  it('S7 — once paid: the same line without “If paid today”', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      remainderCode: R,
+      participants: [
+        {
+          ...BREAKDOWN.participants[0],
+          leftInRemainderEgp: '-6818.04',
+          leftInRemainderStatus: 'left',
+          stillOwedIntoRemainderEgp: '0.00',
+          handedEgp: '37370.96',
+        },
+      ],
+    });
+    const box = screen.getByTestId('breakdown-remainder-p-a');
+    expect(box.dataset.status).toBe('left');
+    expect(box.textContent).not.toContain(en.settlementsPage.ifPaidToday);
+  });
+
+  it('S10 — a payout smaller than his share: all of it left in, handed 0, and the rest still owed into the remainder', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      remainderCode: R,
+      participants: [
+        {
+          ...BREAKDOWN.participants[0],
+          profitDrawnEgp: '-41190.12',
+          paidEgp: '2998.88',
+          leftInRemainderEgp: '-2998.88',
+          leftInRemainderStatus: 'left',
+          stillOwedIntoRemainderEgp: '2651.98',
+          handedEgp: '0.00',
+        },
+      ],
+    });
+    expect(remainderLines('p-a')).toEqual([
+      ['left-in', -2998.88],
+      ['handed', 0],
+      ['still-owed', 2651.98],
+    ]);
+    expect(screen.getByTestId('breakdown-remainder-p-a').textContent).toContain(en.settlementsPage.stillOwedIntoRemainder);
+  });
+
+  it('S10 edge — a payout of nothing leaves nothing in, and says only what is still owed', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      remainderCode: R,
+      participants: [
+        {
+          ...BREAKDOWN.participants[0],
+          leftInRemainderEgp: '0.00',
+          leftInRemainderStatus: 'left',
+          stillOwedIntoRemainderEgp: '5650.86',
+          handedEgp: '44189.00',
+        },
+      ],
+    });
+    expect(remainderLines('p-a')).toEqual([['still-owed', 5650.86]]);
+  });
+
+  it('on the remainder’s own settlement: “Capital share not put in” comes off his payout, inside the lines that add up', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      participants: [{ ...BREAKDOWN.participants[0], remainderOwedEgp: '-2651.98', paidEgp: '41537.02' }],
+    });
+    const a = screen.getByTestId('breakdown-p-a');
+    expect(labels(a)).toContain(en.settlementsPage.remainderOwedLine);
+    expect(amounts(a)).toContain(-2651.98);
+    expect(cents(amounts(a).reduce((s, x) => s + x, 0))).toBe(cents(total(a)));
+  });
+
+  it('S2 — leftovers kept open are named for the remainder, not “moved to another cycle”', () => {
+    renderIn('en', { ...BREAKDOWN, remainderCode: R });
+    const note = screen.getByTestId('breakdown-leftovers');
+    expect(note.textContent).toContain(en.settlementsPage.leftoversKeptOpen.replace('{code}', R));
+    expect(note.textContent).not.toContain(en.settlementsPage.leftoversMoved);
+  });
+
+  it('no share in a remainder, or a breakdown from before remainders: no such lines', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      participants: [{ ...BREAKDOWN.participants[0], leftInRemainderStatus: 'none', leftInRemainderEgp: '0.00', stillOwedIntoRemainderEgp: '0.00', handedEgp: '44189.00' }],
+    });
+    expect(screen.queryByTestId('breakdown-remainder-p-a')).toBeNull();
+    cleanup();
+    renderIn('en');
+    expect(screen.queryByTestId('breakdown-remainder-p-a')).toBeNull();
+    expect(screen.getByTestId('breakdown-leftovers').textContent).toContain(en.settlementsPage.leftoversMoved);
+  });
+
+  it('in Arabic: the remainder’s lines are Arabic', () => {
+    renderIn('ar', {
+      ...BREAKDOWN,
+      remainderCode: R,
+      participants: [
+        {
+          ...BREAKDOWN.participants[0],
+          leftInRemainderEgp: '-6818.04',
+          leftInRemainderStatus: 'projected',
+          stillOwedIntoRemainderEgp: '0.00',
+          handedEgp: '37370.96',
+        },
+      ],
+    }, 'APPROVED');
+    const box = screen.getByTestId('breakdown-remainder-p-a');
+    expect(box.textContent).toContain(ar.settlementsPage.leftInRemainder.replace('{code}', R));
+    expect(box.textContent).toContain(ar.settlementsPage.ifPaidToday);
+    expect(box.textContent).toContain(ar.settlementsPage.handedOver);
+  });
+});

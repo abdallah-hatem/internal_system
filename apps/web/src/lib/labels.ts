@@ -39,7 +39,9 @@ export type CodeKind =
   // Why a cycle's funding is locked (api common/funding-lock.ts, 2026-10-18).
   | 'fundingLock'
   // Why a cycle's profit taken can no longer change (api profit-draws, 2026-11-08).
-  | 'profitDrawLock';
+  | 'profitDrawLock'
+  // What has happened on a cycle's remainder (api common/cycle-remainder.ts, 2026-12-01).
+  | 'remainderActivity';
 
 /**
  * Translate an API code for display.

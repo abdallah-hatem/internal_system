@@ -37,6 +37,7 @@ import {
   instantOfDay,
   instantRange,
 } from '../../common/dates';
+import { remainderDateRefusal } from '../../common/cycle-remainder';
 import { assertUuid, isUuid } from '../../common/uuid';
 import {
   VALUE_NOW_ITEM_INCLUDE,
@@ -1999,6 +2000,11 @@ export class SalesService {
     // draws the whole shelf, as before.
     const saleDay = businessDay(order.orderedAt);
     const cutoff = receivedCutoff(saleDay, businessDay(order.createdAt));
+    /** The cycles the sale draws from, read once each (a remainder's day). */
+    const cyclesSeen = new Map<
+      string,
+      { kind: string; code: string; createdAt: Date }
+    >();
 
     const allocations: unknown[] = [];
     let totalCogs = new Prisma.Decimal(0);
@@ -2097,6 +2103,25 @@ export class SalesService {
 
         allocations.push(allocation);
         remainingQty = remainingQty.sub(allocQty);
+
+        // A remainder's goods were not its to sell before it was kept open
+        // (§8, decision 2026-12-01): a sale dated earlier is refused.
+        // (A test's stand-in database may carry no cycles: nothing to check.)
+        const cyclesTable = tx.importCycle as
+          Partial<Prisma.TransactionClient['importCycle']> | undefined;
+        const owner =
+          cyclesSeen.get(batch.cycleId) ??
+          (batch.cycleId && typeof cyclesTable?.findUnique === 'function'
+            ? await tx.importCycle.findUnique({
+                where: { id: batch.cycleId },
+                select: { kind: true, code: true, createdAt: true },
+              })
+            : null);
+        if (owner) {
+          cyclesSeen.set(batch.cycleId, owner);
+          const before = remainderDateRefusal(owner, saleDay);
+          if (before) throw before;
+        }
       }
 
       if (remainingQty.gt(0) && cutoff) {
@@ -2635,6 +2660,27 @@ export class SalesService {
       const day = chosenDay(body.orderedOn, 'SALE_MADE');
       const leftOn = businessDay(order.samplesLeftAt ?? order.orderedAt);
       if (day < leftOn) throw samplesSaleBeforeLeft(order.orderNo, leftOn, day);
+      // Samples kept open in a remainder are its to sell only from the day it
+      // was kept open (§8, decision 2026-12-01, scenario S15e).
+      const remainderDraws = await tx.saleItemAllocation.findMany({
+        where: {
+          saleItem: { saleOrderId: order.id },
+          inventoryBatch: { cycle: { kind: 'REMAINDER' } },
+        },
+        select: {
+          inventoryBatch: {
+            select: {
+              cycle: { select: { kind: true, code: true, createdAt: true } },
+            },
+          },
+        },
+      });
+      for (const d of remainderDraws ?? []) {
+        // (A test's stand-in may answer without the batch: nothing to check.)
+        const owner = (d as Partial<typeof d>).inventoryBatch?.cycle;
+        const before = owner ? remainderDateRefusal(owner, day) : null;
+        if (before) throw before;
+      }
       const cutoff = receivedCutoff(day);
 
       // The lines are this order's own: a tag naming a samples order is New

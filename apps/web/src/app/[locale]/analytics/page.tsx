@@ -14,6 +14,7 @@ import {
   TrendingUp, TrendingDown, Package, Route,
 } from '@/components/ui/icons';
 import { useCodeLabel } from '@/lib/labels';
+import { profitRowLabel, useRemainderLabel } from '@/lib/cycle-options';
 import { useNumberFormat } from '@/lib/numbers';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -34,6 +35,9 @@ interface TopProduct {
 
 interface CycleProfit {
   cycleCode: string;
+  /** A remainder's own row names its parent (§8, 2026-12-01). */
+  kind?: 'MAIN' | 'REMAINDER';
+  parent?: { id: string; code: string } | null;
   status: string;
   originType: string;
   investment: number;
@@ -110,6 +114,7 @@ export default function AnalyticsPage() {
   const t = useTranslations('analytics');
   const td = useTranslations('dashboard');
   const { formatNumber } = useNumberFormat();
+  const remainderLabel = useRemainderLabel();
   const pct = (v: number) => `${formatNumber(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
   // Units or revenue — the same choice the dashboard's card keeps (owner 2026-10-18).
@@ -305,7 +310,8 @@ export default function AnalyticsPage() {
                     <div key={c.cycleCode} className="rounded-lg bg-gray-50 px-4 py-3">
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-medium text-gray-900">{c.cycleCode}</p>
+                          {/* A remainder's own row: "<parent code> · Remainder" (§8, 2026-12-01). */}
+                          <p className="font-medium text-gray-900">{profitRowLabel(c, remainderLabel)}</p>
                           <p className="text-xs text-gray-500">
                             {codeLabel('originType', c.originType)} · {codeLabel('cycleStatus', c.status)}
                           </p>

@@ -138,6 +138,8 @@ const ENDPOINTS = {
   'customer.editBranches': ['customers/customers.controller.ts', 'CustomersController', 'Post', ':id/branches'],
   'stockTransfer.create': ['stock-transfers/stock-transfers.controller.ts', 'CycleTransfersController', 'Post', ':id/transfers'],
   'stockTransfer.undo': ['stock-transfers/stock-transfers.controller.ts', 'StockTransfersController', 'Post', ':id/undo'],
+  'cycleRemainder.keepOpen': ['stock-transfers/stock-transfers.controller.ts', 'CycleRemainderController', 'Post', ':id/remainder'],
+  'cycleRemainder.undo': ['stock-transfers/stock-transfers.controller.ts', 'CycleRemainderController', 'Post', ':id/remainder/undo'],
   'partnerAccount.read': ['partner-accounts/partner-accounts.controller.ts', 'PartnerAccountsController', 'Get', ''],
   'partnerAccount.advance': ['partner-accounts/partner-accounts.controller.ts', 'PartnerAccountsController', 'Post', ':partnerUserId/advances'],
   'partnerAccount.withdraw': ['partner-accounts/partner-accounts.controller.ts', 'PartnerAccountsController', 'Post', ':partnerUserId/withdrawals'],

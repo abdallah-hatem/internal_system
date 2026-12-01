@@ -94,6 +94,9 @@ import { unitsOnShelf } from '../../common/repositories/units-on-shelf';
 /** A cycle still running: anything but closed or cancelled (CLOSED_CYCLE_STATUSES). */
 export const ACTIVE_CYCLE_WHERE = {
   status: { notIn: [...CLOSED_CYCLE_STATUSES] as CycleStatus[] },
+  // A remainder is part of its parent, not a cycle of its own (§8, decision
+  // 2026-12-01): one shipment, one count.
+  kind: 'MAIN',
 } satisfies Prisma.ImportCycleWhereInput;
 
 /** How the top products are ranked. */
@@ -1716,11 +1719,18 @@ export class AnalyticsService {
     const money = (v: Prisma.Decimal) => Number(v.toDecimalPlaces(2));
 
     const cycles = await this.prisma.importCycle.findMany({
-      where: scope === null ? undefined : { id: { in: [...scope] } },
+      // A remainder is its own row ("<code> · Remainder", decision
+      // 2026-12-01) — except one undone (CANCELLED), which is gone.
+      where: {
+        ...(scope === null ? {} : { id: { in: [...scope] } }),
+        NOT: { kind: 'REMAINDER', status: 'CANCELLED' },
+      },
       select: {
         id: true,
         code: true,
         status: true,
+        kind: true,
+        parent: { select: { id: true, code: true } },
         originType: true,
         // A leg in handovers makes the profit an estimate until its freight
         // is final (§2, 2026-11-20).
@@ -1930,6 +1940,9 @@ export class AnalyticsService {
         cycleId: cycle.id,
         cycleCode: cycle.code,
         status: cycle.status,
+        /** MAIN, or a remainder of `parent` (§8, 2026-12-01): "<parent> · Remainder". */
+        kind: cycle.kind ?? 'MAIN',
+        parent: cycle.parent ?? null,
         originType: cycle.originType,
         investment: money(investment),
         supplierRefundsEgp: money(supplierRefunds),

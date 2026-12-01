@@ -18,6 +18,7 @@ import { businessToday } from '../../common/dates';
 import { CLOSED_CYCLE_STATUSES } from '../../common/manual-ledger-categories';
 import { CreateLedgerEntryDto } from './dto/ledger.dto';
 import { checkManualEntry } from './manual-entry';
+import { remainderDateRefusal } from '../../common/cycle-remainder';
 import {
   assignWaitingRunningCosts,
   releaseRunningCost,
@@ -193,7 +194,13 @@ export class LedgerService {
       if (!isUuid(dto.cycleId)) throw notFound('cycle');
       const cycle = await this.prisma.importCycle.findUnique({
         where: { id: dto.cycleId },
-        select: { id: true, code: true, status: true },
+        select: {
+          id: true,
+          code: true,
+          status: true,
+          kind: true,
+          createdAt: true,
+        },
       });
       if (!cycle) throw notFound('cycle');
       if (CLOSED_CYCLE_STATUSES.includes(cycle.status)) {
@@ -203,6 +210,9 @@ export class LedgerService {
           { cycle: cycle.code, status: cycle.status },
         );
       }
+      // A remainder did not exist before it was kept open (§8, 2026-12-01).
+      const before = remainderDateRefusal(cycle, entry.occurredOn);
+      if (before) throw before;
       cycleId = cycle.id;
     }
 

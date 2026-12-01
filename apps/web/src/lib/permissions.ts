@@ -91,6 +91,9 @@ export const ACTION_ROLES = {
   // Leftovers moved to another cycle at cost (§8, L5) — CycleTransfersController, StockTransfersController
   'stockTransfer.create': PARTNERS, //    POST /cycles/:id/transfers
   'stockTransfer.undo': PARTNERS, //      POST /stock-transfers/:id/undo
+  // A cycle's remainder (§8, 2026-12-01) — CycleRemainderController
+  'cycleRemainder.keepOpen': PARTNERS, // POST /cycles/:id/remainder
+  'cycleRemainder.undo': PARTNERS, //     POST /cycles/:id/remainder/undo
   // The exchange-rate page (§22) — CurrencyRatesController
   'fxRate.edit': PARTNERS, //             PUT  /currency-rates/:code
   'fxRate.add': PARTNERS, //              POST /currency-rates

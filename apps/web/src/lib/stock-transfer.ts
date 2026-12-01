@@ -135,7 +135,12 @@ export interface Transfer {
   goodsCostEgp?: string | null;
   carriedTotalEgp?: string;
   carriedCosts?: CarriedCostLine[];
-  undo: { allowed: true } | { allowed: false; code: string; params: Record<string, string | number> };
+  /**
+   * The move Keep the rest open made into the cycle's remainder (§8,
+   * 2026-12-01): "kept open in the remainder"; undone with the remainder.
+   */
+  keptOpen?: boolean;
+  undo:{ allowed: true } | { allowed: false; code: string; params: Record<string, string | number> };
 }
 
 /** `GET /cycles/:id/transfers`. */

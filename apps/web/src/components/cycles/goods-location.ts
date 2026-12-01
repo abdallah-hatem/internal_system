@@ -133,6 +133,8 @@ export interface LocationTransfer {
   fromCycle: { id: string; code: string };
   toCycle: { id: string; code: string };
   lines: { sourceBatchId: string; destBatchId: string | null; qty: number | string }[];
+  /** The keep-open move into the cycle's own remainder (§8, 2026-12-01). */
+  keptOpen?: boolean;
 }
 
 const PLACES = ['ordered', 'inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'notCheckedIn', 'atShops', 'sold', 'lost', 'damaged', 'moved'] as const;

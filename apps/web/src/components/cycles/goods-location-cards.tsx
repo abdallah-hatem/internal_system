@@ -126,6 +126,11 @@ export function GoodsLocationCards({
   // here too: the At shops tile counts them, and says how many came in.
   const movedInAtShops = located.fromCycles.reduce((s, f) => s + f.atShops, 0);
   const valueOf = (place: Place) => totals[place] + (place === 'atShops' ? movedInAtShops : 0);
+  // Every unit moved out went into the cycle's own remainder (§8, 2026-12-01):
+  // the tile says "Kept open in the remainder", not "To another cycle".
+  const standingOut = (transfers?.out ?? []).filter((x) => x.status === 'ACTIVE');
+  const allKeptOpen = standingOut.length > 0 && standingOut.every((x) => x.keptOpen);
+  const placeLabel = (place: Place) => (place === 'moved' && allKeptOpen ? t('keptOpen') : t(place));
 
   return (
     <section data-testid="goods-location" aria-label={t('title')} className="space-y-3">
@@ -143,7 +148,7 @@ export function GoodsLocationCards({
                   data-empty={empty || undefined}
                   className={`min-w-0 rounded-xl border border-t-[3px] border-border ${STAGE[place].edge} bg-card px-3 py-2.5 ${empty ? 'opacity-50' : ''}`}
                 >
-                  <p className="text-xs font-medium text-muted-foreground">{t(place)}</p>
+                  <p className="text-xs font-medium text-muted-foreground">{placeLabel(place)}</p>
                   <p data-testid="location-value" className="mt-0.5 text-xl font-semibold tabular-nums text-card-foreground">
                     <bdi dir="ltr">{fmt(valueOf(place))}</bdi>
                   </p>

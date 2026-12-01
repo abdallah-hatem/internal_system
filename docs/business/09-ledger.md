@@ -252,3 +252,13 @@ credit on his running account: it is held in the handover's currency and handled
 that section). The ledger: money in (`lender_financing`) on the handover day for the pounds at that day's rate — the
 freight itself is booked out with the goods at receipt, as every leg's cost is — and money out on each repayment. No
 business cash moves on the handover day.
+
+### A cycle's remainder in the ledger — 2026-12-01 (§8), on `feature/cycle-remainder`, not merged, GUESS
+
+No new category. Keep the rest open writes the move's own pairs (`cycle_transfer`, `cycle_carried_cost`) between the
+parent and its remainder, worded "kept open in its remainder"; undone, their mirrors. When the parent is marked paid each
+payout row (`settlement`) stands in full and the capital share it leaves in the remainder arrives there as a
+`contribution` row (INFLOW, the participant's row on the remainder) — so cash falls only by what is handed over. A share
+still owed and paid in later from his account is another `contribution` row; reversing the parent's settlement mirrors
+the left-in rows out. A New Entry on a remainder dated before it was kept open is refused (`REMAINDER_DATE_BEFORE`); the
+closed parent takes none (`LEDGER_CYCLE_NOT_OPEN`, unchanged).
