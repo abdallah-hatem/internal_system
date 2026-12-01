@@ -38,7 +38,7 @@ import {
   DAMAGED_IN_STORAGE_CATEGORY,
   stockDamageWhere,
 } from '../../common/stock-damage';
-import { cycleUnitsAtShops } from '../../common/samples-out';
+import { cycleUnitsAtShops, unitsAtShopsValue } from '../../common/samples-out';
 import { SAMPLES_WRITTEN_OFF_CATEGORY } from '../../common/samples';
 import {
   exchangeDifferenceEgp,
@@ -1217,6 +1217,11 @@ export class AnalyticsService {
     // Units on the shelf across every product (§3) — one definition with the
     // Products and Inventory tabs' cards (`common/repositories/units-on-shelf.ts`).
     const unitsInStock = await unitsOnShelf(this.prisma);
+    // Units out at shops as samples are off the shelf, so neither figure above
+    // counts them; the Stock tile shows them beside its value (owner
+    // 2026-12-01) — from the one definition of samples out, each unit at its
+    // batch's landed cost (`common/samples-out.ts`).
+    const atShops = await unitsAtShopsValue(this.prisma);
 
     // Receivables: sum of outstanding > 0 from confirmed sales orders
     const receivableOrders = await this.prisma.saleOrder.findMany({
@@ -1310,6 +1315,8 @@ export class AnalyticsService {
         activeCycles,
         inventoryValue,
         unitsInStock,
+        atShopsValueEgp: money(atShops.value),
+        atShopsUnits: Number(atShops.units),
         receivables,
         lowStockAlerts,
         totalCustomers,

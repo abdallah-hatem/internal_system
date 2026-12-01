@@ -124,3 +124,38 @@ describe('a sale return on the dashboard', () => {
     expect(r).toMatchObject({ totalExpenses: 200, netProfit: 500 });
   });
 });
+
+describe('samples at shops on the dashboard payload (Stock tile, 2026-12-01)', () => {
+  const withDraws = (draws: { qty: number; unitCostEgp: number }[]) => {
+    const base = db([], 0, 0);
+    const proxy = new Proxy(base, {
+      get: (t, k: string) =>
+        k === 'saleItemAllocation'
+          ? {
+              findMany: () =>
+                Promise.resolve(
+                  draws.map((d, i) => ({
+                    qty: D(d.qty),
+                    unitCostEgp: D(d.unitCostEgp),
+                    inventoryBatchId: `b${i}`,
+                  })),
+                ),
+            }
+          : t[k],
+    });
+    return new AnalyticsService(proxy as never).getDashboardKPIs();
+  };
+
+  it('two units from two batches: each at its own landed cost', async () => {
+    const { data } = await withDraws([
+      { qty: 1, unitCostEgp: 600.25 },
+      { qty: 1, unitCostEgp: 984.17 },
+    ]);
+    expect(data).toMatchObject({ atShopsUnits: 2, atShopsValueEgp: 1584.42 });
+  });
+
+  it('none out: zero and zero, never absent', async () => {
+    const { data } = await withDraws([]);
+    expect(data).toMatchObject({ atShopsUnits: 0, atShopsValueEgp: 0 });
+  });
+});

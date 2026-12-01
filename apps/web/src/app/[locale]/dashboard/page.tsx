@@ -61,6 +61,9 @@ interface DashboardData {
   activeCycles: number;
   inventoryValue: number;
   unitsInStock?: number;
+  /** Units out at shops as samples and their landed cost: off the shelf, so not in the two above. Absent from an older API. */
+  atShopsUnits?: number;
+  atShopsValueEgp?: number;
   receivables: number;
   collected: number;
   lowStockAlerts: number;
@@ -260,6 +263,18 @@ export default function DashboardPage() {
 
   // Units can be fractional (metres, kilos), as everywhere else stock is counted.
   const units = formatNumber(Number(data.unitsInStock ?? 0), { maximumFractionDigits: 3 });
+  // Samples out at shops are not on the shelf, so the Stock figure leaves them
+  // out; they show beneath it, at landed cost, only while there are some
+  // (owner 2026-12-01).
+  const atShopsUnits = Number(data.atShopsUnits ?? 0);
+  const atShopsLine =
+    atShopsUnits > 0
+      ? t('stockAtShops', {
+          amount: egp(Number(data.atShopsValueEgp ?? 0)),
+          count: atShopsUnits,
+          n: formatNumber(atShopsUnits, { maximumFractionDigits: 3 }),
+        })
+      : null;
   const profitPill = useProfitPill();
 
   const tiles: Record<
@@ -343,6 +358,11 @@ export default function DashboardPage() {
       value: egp(data.inventoryValue),
       icon: Package,
       color: 'bg-orange-500',
+      sub: atShopsLine ? (
+        <span data-testid="stock-at-shops" className="block truncate" title={atShopsLine}>
+          {atShopsLine}
+        </span>
+      ) : undefined,
       badge: {
         label: units,
         srLabel: t('stockUnits', { units }),
