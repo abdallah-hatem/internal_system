@@ -232,6 +232,8 @@ const primaryButton =
 
 /** Section rows: on a phone the name and the last value, then the two middle ones; on a computer one line. */
 const ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-0.5 py-2 md:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_14rem]';
+/** "Put in so far" rows: name, put in (= into capital), how it came in. */
+const PUT_IN_ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-0.5 py-2 md:grid-cols-[minmax(0,1fr)_9.5rem_14rem]';
 
 export function FundingCard({
   cycle,
@@ -402,6 +404,11 @@ export function FundingCard({
   const pct = target && num(target.amount) > 0 ? Math.floor((paidInTarget / num(target.amount)) * 100) : null;
   // The server lists the cycle's partners first, then its investors, then anyone else who paid for it.
   const putInRows = data.putIn.byPartner;
+  // Every row reads the same (owner 2026-12-02): "Put in" is what went into this cycle's capital;
+  // money still sitting in his running account is a line under his name, tied to this cycle or not.
+  const capitalIn = Math.round(putInRows.reduce((sum, r) => sum + num(r.contributionEgp), 0) * 100) / 100;
+  const leftForCycle = Math.round(putInRows.reduce((sum, r) => sum + num(r.undrawnAdvancesEgp), 0) * 100) / 100;
+  const untiedOf = (partnerUserId: string) => num(data.partners.find((p) => p.partnerUserId === partnerUserId)?.untiedEgp);
   const friends = data.friends;
   const friendNames = friends ? lenderList(friends.names, locale) : '';
 
@@ -421,16 +428,6 @@ export function FundingCard({
       });
     }
     if (num(r.fromAccountEgp) > 0) parts.push({ key: 'account', label: t('howFromAccount'), amount: r.fromAccountEgp });
-    if (num(r.undrawnAdvancesEgp) > 0) {
-      parts.push({
-        key: 'advances',
-        label:
-          r.advances.length === 1
-            ? t('howPaidOn', { day: formatDate(r.advances[0].occurredOn) })
-            : t('howPayments', { count: r.advances.length }),
-        amount: r.undrawnAdvancesEgp,
-      });
-    }
     return parts;
   }
 
@@ -546,25 +543,44 @@ export function FundingCard({
           </p>
         )}
 
+        {leftForCycle > 0 && (
+          <p data-testid="paid-breakdown" className="mt-1 text-xs text-muted-foreground">
+            {t.rich('putInBreakdown', {
+              capital: () => <Money value={capitalIn} className="text-foreground" />,
+              left: () => <Money value={leftForCycle} className="text-foreground" />,
+            })}
+          </p>
+        )}
+
         <SectionHeading>{t('putInHeading')}</SectionHeading>
         <div className="divide-y divide-border">
-          <ColumnHeads cols={[t('colName'), t('colPutIn'), t('colIntoCapital'), t('colHow')]} />
+          <ColumnHeads cols={[t('colName'), t('colPutIn'), t('colHow')]} rowClass={PUT_IN_ROW} />
           {putInRows.length === 0 && <p className="py-2 text-sm text-muted-foreground">{ta('nothingPaid')}</p>}
           {putInRows.map((r) => {
             const parts = howParts(r);
+            const tied = num(r.undrawnAdvancesEgp);
+            const untied = untiedOf(r.partnerUserId);
             return (
-              <div key={r.partnerUserId} data-testid="paid-row" className={ROW}>
-                <bdi className="truncate font-medium text-foreground">{r.name}</bdi>
-                <span data-testid="paid-amount" className="text-end text-sm tabular-nums md:text-start">
-                  {num(r.totalEgp) > 0 ? <Money value={r.totalEgp} /> : '—'}
-                </span>
-                <span data-testid="paid-into-capital" className="text-xs text-muted-foreground">
-                  {num(r.totalEgp) > 0 && (
-                    <>
-                      <span className="md:hidden">{t('colIntoCapital')} </span>
-                      {num(r.contributionEgp) > 0 ? <Money value={r.contributionEgp} className="whitespace-nowrap text-sm text-foreground" /> : '—'}
-                    </>
+              <div key={r.partnerUserId} data-testid="paid-row" className={PUT_IN_ROW}>
+                <span className="min-w-0">
+                  <bdi className="block truncate font-medium text-foreground">{r.name}</bdi>
+                  {(tied > 0 || untied > 0) && (
+                    <span data-testid="paid-leftover" className="block text-xs text-muted-foreground">
+                      {tied > 0 && (
+                        <span data-testid="paid-leftover-tied" className="block">
+                          {t.rich('leftForCycle', { amount: () => <Money value={tied} className="text-foreground" /> })}
+                        </span>
+                      )}
+                      {untied > 0 && (
+                        <span data-testid="paid-leftover-free" className="block">
+                          {t.rich('leftFree', { amount: () => <Money value={untied} className="text-foreground" /> })}
+                        </span>
+                      )}
+                    </span>
                   )}
+                </span>
+                <span data-testid="paid-amount" className="text-end text-sm tabular-nums md:text-start">
+                  {num(r.contributionEgp) > 0 ? <Money value={r.contributionEgp} /> : '—'}
                 </span>
                 <span className="text-end text-xs text-muted-foreground md:text-start">
                   <span data-testid="paid-how">
@@ -1272,9 +1288,9 @@ function PaymentLine({
 }
 
 /** Column titles over a section's rows — on a computer; a phone labels each value instead. */
-function ColumnHeads({ cols }: { cols: string[] }) {
+function ColumnHeads({ cols, rowClass = ROW }: { cols: string[]; rowClass?: string }) {
   return (
-    <div className={cn(ROW, 'hidden py-1.5 text-xs text-muted-foreground md:grid')} aria-hidden="true">
+    <div className={cn(rowClass, 'hidden py-1.5 text-xs text-muted-foreground md:grid')} aria-hidden="true">
       {cols.map((c) => (
         <span key={c}>{c}</span>
       ))}
