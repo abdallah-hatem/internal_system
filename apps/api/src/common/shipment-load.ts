@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { businessDay } from './dates';
+import { ENTRY_ORDER } from './entry-order';
 import { shipmentPosition, type ShipmentPosition } from './shipment-position';
 
 /**
@@ -34,7 +35,7 @@ const SHIPMENT_SELECT = {
       costBasis: true,
       amountEgp: true,
       departures: {
-        orderBy: [{ departedOn: 'asc' }, { createdAt: 'asc' }],
+        orderBy: [{ departedOn: 'asc' }, ...ENTRY_ORDER],
         select: {
           id: true,
           legId: true,
@@ -52,7 +53,7 @@ const SHIPMENT_SELECT = {
           allArrivedOn: true,
           // Its freight paid in parts (§2, owner 2026-11-20).
           freightPayments: {
-            orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }],
+            orderBy: [{ paidOn: 'asc' }, ...ENTRY_ORDER],
             select: {
               id: true,
               paidOn: true,
@@ -69,6 +70,7 @@ const SHIPMENT_SELECT = {
         },
       },
       deliveries: {
+        orderBy: [{ arrivedOn: 'asc' }, ...ENTRY_ORDER],
         select: {
           id: true,
           legId: true,
@@ -81,6 +83,7 @@ const SHIPMENT_SELECT = {
         },
       },
       losses: {
+        orderBy: ENTRY_ORDER,
         select: {
           id: true,
           legId: true,
@@ -95,10 +98,14 @@ const SHIPMENT_SELECT = {
       },
     },
   },
+  // The order of entry (§2, 2026-12-05), the costing's own: never the order
+  // the rows happen to lie on disk.
   purchaseOrders: {
+    orderBy: ENTRY_ORDER,
     select: {
       orderedOn: true,
       items: {
+        orderBy: ENTRY_ORDER,
         select: {
           id: true,
           orderedQty: true,

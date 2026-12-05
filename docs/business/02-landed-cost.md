@@ -12,6 +12,10 @@ per-piece allocation and says so in a warning rather than failing silently.
 
 Allocation gives the last line the residual, so the parts always re-sum to the
 leg total exactly.
+The last line is the last one entered — orders and their lines in the order they
+were entered (`createdAt`, then id) — never whichever row the database returns
+last (DECIDED 2026-12-05: CYC-2026-0002's lines changed order when a receipt
+updated one, and its Q08 line computed 0.02 more than its batch was received at).
 
 **Landed cost is computed, not typed.** Verification suggests it; a manual value
 still overrides.
