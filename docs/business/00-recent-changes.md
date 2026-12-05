@@ -9,6 +9,10 @@ Last updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the main 
 
 ---
 
+**Freight's rounding residual goes to the line entered last, always** — 2026-12-05, production bug. On `fix/stable-cost-allocation-order`, PR to `dev`. The costing read a cycle's order lines with no ORDER BY, so the line taking each leg's rounding residual was whichever Postgres returned last; after the 2026-12-02 delivery updated CYC-2026-0002's Q08 row it came back last and computed 873.6774 against the 873.6778 its batch was received at, and every leg change (a handover freight payment included) was refused with LEG_COST_LOCKED_OVERRIDE. Lines are now read in the order entered (`createdAt`, then id) everywhere costs are computed — the costing, the shipment load, and the participant reads a profit split's residual depends on. On production's data this order gives back the stored 646.3329 (SU8) and 873.6778 (Q08) and the leg is editable again. §2.
+
+---
+
 **Funding card: every partner's row reads the same** — 2026-12-02, owner ("in running account they all got 137.74 like me, so why it looks confusing"). On `fix/funding-leftover-rows`, PR to `dev`, display only. "Put in" on each row is what went into this cycle's capital (65,862.26 for all three on CYC-2026-0002; the "Into capital" column is gone), and a partner with money left in his running account gets a line under his name: "<amount> left in his account · for this cycle" (tied) or "· free for any cycle" (untied). The header total keeps counting tied undrawn money; a line under it splits it ("Into capital X · Y more left in partners' accounts for this cycle"). Details in §8.
 
 ---

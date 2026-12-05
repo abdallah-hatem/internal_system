@@ -13,6 +13,7 @@ import {
 } from '../settlements/settlement-math';
 import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
+import { ENTRY_ORDER } from '../../common/entry-order';
 import { lockCycle } from '../../common/shipment-load';
 import { lockAccounts } from '../../common/partner-account';
 import {
@@ -279,7 +280,7 @@ export class ProfitDrawsService {
     // rounding residual lands on the same line it will at settlement.
     const all = await db.cycleParticipant.findMany({
       where: { cycleId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: ENTRY_ORDER,
       include: {
         partner: {
           select: { email: true, partner: { select: { displayName: true } } },

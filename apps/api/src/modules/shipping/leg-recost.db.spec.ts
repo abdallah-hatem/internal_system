@@ -17,6 +17,8 @@ import { StockTransfersService } from '../stock-transfers/stock-transfers.servic
 import { DeliveriesService } from './deliveries.service';
 import { ShippingService } from './shipping.service';
 import { quietRunningCosts } from '../../common/running-costs-quiet-spec';
+import { loadShipment } from '../../common/shipment-load';
+import { planRecost } from '../costing/leg-recost';
 
 /**
  * Correcting a leg's cost after goods arrived re-costs the cycle (BUSINESS_LOGIC
@@ -61,6 +63,7 @@ suite(
     let analytics: AnalyticsService;
     let settlements: SettlementsService;
     let transfers: StockTransfersService;
+    let costing: CostingService;
 
     beforeAll(async () => {
       prisma = new PrismaClient({ datasources: { db: { url } } });
@@ -78,7 +81,7 @@ suite(
       const notifications = {
         createForMultipleUsers: jest.fn(),
       } as unknown as NotificationsService;
-      const costing = new CostingService(db);
+      costing = new CostingService(db);
       cycles = new CyclesService(db, auditService, notifications, costing);
       deliveries = new DeliveriesService(
         db,
@@ -896,6 +899,117 @@ suite(
           (a) => `${a.unitCostEgp.toFixed(4)}=${a.cogsEgp.toFixed(2)}`,
         ),
       ).toEqual(['150.0000=300.00']);
+    });
+
+    // ─── The order the lines are allocated in ────────────────────────────────
+
+    /**
+     * CYC-2026-0002 (production, 2026-12-05). Seven lines entered SU8, Y50,
+     * Q08, Y06, Q58, Y20, Q30 PRO; 167,595.18 of freight spread per piece, the
+     * last line taking the residual. Received: 30 SU8 at 646.3329 and 49 Q08
+     * at 873.6778. The lines were read with no ORDER BY; once a receipt had
+     * updated Q08's row it came back last, took the residual (20,949.38, not
+     * 20,949.40), computed 873.6774 — and every change to the leg was refused
+     * as a cost typed by hand (LEG_COST_LOCKED_OVERRIDE).
+     */
+    it('Lines read back in another physical order (rows updated after entry) → the same costs, the residual still on the line entered last, and a leg change still allowed (CYC-2026-0002)', async () => {
+      const entered = [
+        { qty: 100, lineTotal: 22734.49 }, // SU8
+        { qty: 100, lineTotal: 36943.6 }, // Y50
+        { qty: 50, lineTotal: 22734.49 }, // Q08
+        { qty: 50, lineTotal: 16624.7 }, // Y06
+        { qty: 60, lineTotal: 33249.24 }, // Q58
+        { qty: 20, lineTotal: 7559.26 }, // Y20
+        { qty: 20, lineTotal: 9945.82 }, // Q30 PRO
+      ];
+      const w = await arrivedCycle(entered, 167595.18);
+      const ids = w.items.map((i) => i.id);
+      const [su8, , q08, , , , q30] = ids;
+      // The order of entry, stated (rows created in one millisecond would
+      // otherwise be ordered by their random ids) — written last line first,
+      // so the newest row versions lie in reverse on disk.
+      const base = Date.parse('2026-10-27T15:14:42.000Z');
+      for (let i = ids.length - 1; i >= 0; i--) {
+        await prisma.purchaseOrderItem.update({
+          where: { id: ids[i] },
+          data: { createdAt: new Date(base + i * 1000) },
+        });
+      }
+
+      const d = await deliver(w.leg.id, [su8, q08], [30, 49]);
+      await receive(w.cycle.id, d, [30, 49]);
+      const unitOf = async (itemId: string) =>
+        (
+          await prisma.inventoryBatch.findFirstOrThrow({
+            where: { sourcePoItemId: itemId },
+          })
+        ).landedUnitCostEgp.toFixed(4);
+      expect(await unitOf(su8)).toBe('646.3329');
+      expect(await unitOf(q08)).toBe('873.6778');
+
+      // Reads as the rows lie on disk: no index, so no order but the heap's.
+      const onDisk = <T>(
+        read: (tx: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> =>
+        prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SET LOCAL enable_indexscan = off`;
+          await tx.$executeRaw`SET LOCAL enable_indexonlyscan = off`;
+          await tx.$executeRaw`SET LOCAL enable_bitmapscan = off`;
+          return read(tx);
+        });
+      const lastOnDisk = () =>
+        onDisk(async (tx) => {
+          const rows = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id::text AS id FROM purchase_order_items
+            WHERE purchase_order_id = ${w.items[0].purchaseOrderId}::uuid`;
+          return rows[rows.length - 1].id;
+        });
+      // Touch Q08 until the disk no longer gives Q30 PRO last — the state
+      // production was in. Asserted, so the test cannot pass by reading the
+      // lines in entry order by luck.
+      for (let i = 0; i < 10 && (await lastOnDisk()) === q30; i++) {
+        await prisma.purchaseOrderItem.update({
+          where: { id: q08 },
+          data: { receivedQty: { increment: 0 } },
+        });
+      }
+      expect(await lastOnDisk()).not.toBe(q30);
+
+      const { costs, verdict } = await onDisk(async (tx) => {
+        const loaded = (await loadShipment(tx, w.cycle.id))!;
+        return {
+          costs: await costing.computeCycleLandedCosts(w.cycle.id, { db: tx }),
+          verdict: await planRecost(tx, costing, loaded.cycle, loaded.position),
+        };
+      });
+      expect(costs.items.map((i) => i.purchaseOrderItemId)).toEqual(ids);
+      expect(
+        costs.items.map(
+          (i) =>
+            `${i.shippingCostEgp.toFixed(2)} ${i.landedUnitCostEgp.toFixed(4)}`,
+        ),
+      ).toEqual([
+        '41898.80 646.3329',
+        '41898.80 788.4240',
+        '20949.40 873.6778',
+        '20949.40 751.4820',
+        '25139.28 973.1420',
+        '8379.76 796.9510',
+        '8379.74 916.2780',
+      ]);
+      expect(verdict.state).toEqual({
+        editable: true,
+        reason: null,
+        params: {},
+        recosts: true,
+      });
+
+      // And the leg can be corrected: nothing is refused as a hand-typed cost.
+      // 167,600 is 419 a piece: Q08's 50 carry 20,950.00 → 873.6898.
+      const shipment = (await cycles.getShipment(w.cycle.id)).data;
+      expect(shipment.costLockedReason).toBeNull();
+      await setLeg(w.leg.id, 167600);
+      expect(await unitOf(q08)).toBe('873.6898');
     });
   },
 );

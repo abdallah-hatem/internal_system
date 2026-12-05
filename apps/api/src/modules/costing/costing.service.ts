@@ -9,6 +9,7 @@ import {
   type ScopeViewer,
 } from '../../common/investor-scope';
 import { isUuid } from '../../common/uuid';
+import { ENTRY_ORDER } from '../../common/entry-order';
 import { cycleFinancedEgp } from '../../common/lender-debt';
 import { cycleTransfersInEgp, toFundEgp } from '../../common/stock-transfers';
 import { carriedCostRows, carriedInEgp } from '../../common/carried-costs';
@@ -285,8 +286,13 @@ export class CostingService {
       where: { id: cycleId },
       include: {
         shippingLegs: { orderBy: { sequence: 'asc' } },
+        // The order of entry, always (§2, 2026-12-05): the last line takes
+        // each leg's rounding residual, so the order decides a line's cost.
         purchaseOrders: {
-          include: { items: { include: { product: true } } },
+          orderBy: ENTRY_ORDER,
+          include: {
+            items: { orderBy: ENTRY_ORDER, include: { product: true } },
+          },
         },
       },
     });
@@ -403,6 +409,8 @@ export class CostingService {
 
       // Largest-remainder style: allocate to all but the last line, then give
       // the last line the residual so the parts always re-sum to the total.
+      // "Last" is the last entered (`ENTRY_ORDER`), never whatever order the
+      // database returned the rows in.
       let allocated = ZERO;
       lines.forEach((line, idx) => {
         const numerator =

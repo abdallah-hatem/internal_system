@@ -43,6 +43,7 @@ import {
   type ScopeViewer,
 } from '../../common/investor-scope';
 import { isUuid } from '../../common/uuid';
+import { ENTRY_ORDER } from '../../common/entry-order';
 import { settlementWarnings } from './settlement-warnings';
 import { unsoldStock } from '../../common/unsold-stock';
 import { assertDayRange, businessDay, businessToday } from '../../common/dates';
@@ -352,7 +353,7 @@ export class SettlementsService {
   ) {
     const participants = await db.cycleParticipant.findMany({
       where: { cycleId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: ENTRY_ORDER,
     });
     if (participants.length === 0) return null;
 
@@ -644,7 +645,7 @@ export class SettlementsService {
 
     const participants = await this.prisma.cycleParticipant.findMany({
       where: { cycleId },
-      orderBy: { createdAt: 'asc' },
+      orderBy: ENTRY_ORDER,
     });
     if (participants.length === 0) {
       throw badRequest(
