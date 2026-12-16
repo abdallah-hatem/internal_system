@@ -131,7 +131,10 @@ test.describe('A purchase paid by a friend, repaid in pounds', () => {
     await page.getByTestId('funding-card').getByTestId('split-equally').click();
     await expect(page.getByText('Split equally — 403,000 EGP')).toBeVisible();
     await expect(page.getByTestId('funding-note')).toHaveCount(0);
-    await expect(page.getByTestId('repay-shares')).toContainText(friend);
+    // A new cycle splits its profit equally (§8, 2026-12-16), so the card shows the equal shares, and the
+    // "share of the cycle" box beside his repayment stays hidden beside them (§8, 2026-12-01).
+    await expect(page.getByTestId('equal-shares')).toBeVisible();
+    await expect(page.getByTestId('repay-shares')).toHaveCount(0);
     const after = await (await request.get(`${API}/cycles/${cycle.id}`, { headers })).json();
     const funded = ((after.data ?? after).participants as { contributionAmount: string }[])
       .reduce((s, p) => s + Number(p.contributionAmount), 0);
