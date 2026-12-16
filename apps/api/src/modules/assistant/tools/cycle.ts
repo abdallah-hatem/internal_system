@@ -215,7 +215,7 @@ export function registerCycleTools(
     {
       title: 'Create an import cycle',
       description:
-        'Start a new import cycle (one physical shipment) in PLANNING. The active core partners join it with zero contributions.',
+        "Start a new import cycle (one physical shipment) in PLANNING. The active core partners join it with zero contributions and an equal profit split (25% each with four), changeable later with the cycle's Change split.",
       inputSchema: createShape,
     },
     {
@@ -225,6 +225,9 @@ export function registerCycleTools(
         const partners = (plan.defaultPartners ?? []).map(
           (p) => p.partner?.displayName ?? p.email,
         );
+        // The split the service will store (§8, 2026-12-16), not one worked
+        // out here.
+        const split = plan.defaultSplit.map((pct) => Number(pct.toFixed(4)));
         return {
           summary: [
             `Create cycle ${plan.code} (${plan.originType}, ${plan.currency}), starting ${plan.startedOn.toISOString().slice(0, 10)}, in PLANNING.`,
@@ -232,7 +235,7 @@ export function registerCycleTools(
               .map((l) => `${l.sequence}. ${route(l.origin, l.destination)}`)
               .join('; ')}. Add them with add_shipping_leg.`,
             partners.length
-              ? `Participants: ${partners.join(', ')}, contributions to be set once the cycle is costed.`
+              ? `Participants: ${partners.join(', ')}, contributions to be set once the cycle is costed. Profit split equally: ${split.map((v) => `${v}%`).join(' / ')}.`
               : 'No active core partner will be added.',
             'The code is the next free one now; if another cycle is created first it moves on by one.',
           ].join('\n'),
@@ -243,6 +246,7 @@ export function registerCycleTools(
             startedOn: plan.startedOn,
             expectedLegs: legs,
             participants: partners,
+            profitSplitPct: split,
           },
         };
       },

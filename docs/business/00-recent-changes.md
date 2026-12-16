@@ -9,6 +9,10 @@ Last updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the main 
 
 ---
 
+**A new cycle splits its profit equally** — 2026-12-16, owner ("we 4 always take 25% until we say otherwise"). On `feature/default-equal-split`, PR to `dev`. Every new cycle's active core partners start with 100 ÷ n of the profit each (25 with four; four decimals, the last to join taking the residual), set once in `CyclesService.create` for the wizard, the assistant and the seeds; Change split stays the way to say otherwise. Capital still comes back by contribution. Guesses: the default alone is no basis while nothing is put in (the funding note and `CYCLE_NOT_FUNDED` stay); a core partner added while the split is still the default re-splits it equally; an investor added gets no default share, so the split reads partial until it is agreed. Existing cycles untouched. §8.
+
+---
+
 **Freight's rounding residual goes to the line entered last, always** — 2026-12-05, production bug. On `fix/stable-cost-allocation-order`, PR to `dev`. The costing read a cycle's order lines with no ORDER BY, so the line taking each leg's rounding residual was whichever Postgres returned last; after the 2026-12-02 delivery updated CYC-2026-0002's Q08 row it came back last and computed 873.6774 against the 873.6778 its batch was received at, and every leg change (a handover freight payment included) was refused with LEG_COST_LOCKED_OVERRIDE. Lines are now read in the order entered (`createdAt`, then id) everywhere costs are computed — the costing, the shipment load, and the participant reads a profit split's residual depends on. On production's data this order gives back the stored 646.3329 (SU8) and 873.6778 (Q08) and the leg is editable again. §2.
 
 ---

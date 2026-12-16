@@ -401,15 +401,61 @@ export function assertCustomSplit(pcts: (Prisma.Decimal | null)[]): void {
  */
 export type ProfitBasis = 'CUSTOM_SPLIT' | 'CONTRIBUTIONS' | 'NONE';
 
+/**
+ * A new cycle's profit split: `n` equal shares at the column's four places,
+ * the last taking what rounding leaves so they add up to exactly 100 (§8,
+ * owner 2026-12-16: "we 4 always take 25% until we say otherwise"). Four
+ * partners: 25 each; three: 33.3333 / 33.3333 / 33.3334; one: 100. The one
+ * definition — creating a cycle and re-dividing it when a partner joins both
+ * read it, and `isDefaultEqualSplit` recognises it (CLAUDE.md §11).
+ */
+export function equalSplit(n: number): Prisma.Decimal[] {
+  if (!Number.isInteger(n) || n < 1) return [];
+  const each = HUNDRED.div(n).toDecimalPlaces(4, Prisma.Decimal.ROUND_DOWN);
+  const last = HUNDRED.sub(each.mul(n - 1));
+  return [...Array.from({ length: n - 1 }, () => each), last];
+}
+
+/**
+ * Whether a cycle's split is still the default a new cycle starts with (§8,
+ * 2026-12-16): only core partners, none exited, and their percentages exactly
+ * `equalSplit` of how many they are — in any order, so the row that holds the
+ * odd ten-thousandth does not matter. A split anyone changed to something
+ * else, or one naming an investor, is an agreed split and is left alone.
+ * An equal split entered by hand reads the same, and is treated the same:
+ * there is nothing to tell them apart and nothing that should.
+ */
+export function isDefaultEqualSplit(
+  participants: Pick<ParticipantInput, 'type' | 'customProfitPct' | 'exited'>[],
+): boolean {
+  if (participants.length === 0) return false;
+  if (participants.some((p) => p.type !== 'CORE_PARTNER' || p.exited))
+    return false;
+  if (participants.some((p) => p.customProfitPct === null)) return false;
+  const have = participants
+    .map((p) => new Prisma.Decimal(p.customProfitPct!))
+    .sort((a, b) => a.comparedTo(b));
+  const want = equalSplit(participants.length);
+  return have.every((v, i) => v.equals(want[i]));
+}
+
 export function profitBasisOf(
   participants: Pick<
     ParticipantInput,
-    'type' | 'contribution' | 'customProfitPct'
+    'type' | 'contribution' | 'customProfitPct' | 'exited'
   >[],
 ): ProfitBasis {
-  if (participants.some((p) => p.customProfitPct !== null))
-    return 'CUSTOM_SPLIT';
   const total = participants.reduce((s, p) => s.add(p.contribution), ZERO);
+  if (participants.some((p) => p.customProfitPct !== null)) {
+    // The default equal split is not funding (§8, 2026-12-16). Every new
+    // cycle carries it, so letting it settle a cycle nobody put money into
+    // would hand out the goods' cost as profit and return nobody's capital
+    // — the CYCLE_NOT_FUNDED refusal (CLAUDE.md §10) gone for every cycle.
+    // A split the partners agreed (50 / 30 / 20) still settles with nothing
+    // entered, as it always has (TC-INV-47).
+    if (total.lte(0) && isDefaultEqualSplit(participants)) return 'NONE';
+    return 'CUSTOM_SPLIT';
+  }
   if (total.gt(0)) return 'CONTRIBUTIONS';
   return 'NONE';
 }
@@ -466,15 +512,25 @@ export function profitSplitView(
   }
   const basis = profitBasisOf(participants);
   if (basis === 'CUSTOM_SPLIT') {
+    const problem =
+      customSplitProblem(participants.map((p) => p.customProfitPct))?.code ??
+      null;
     return {
       basis,
       equal: false,
-      problem:
-        customSplitProblem(participants.map((p) => p.customProfitPct))?.code ??
-        null,
-      pcts: participants.map((p) =>
-        p.customProfitPct === null ? null : p.customProfitPct.toFixed(2),
-      ),
+      problem,
+      // A whole split reads to two places by largest remainder, so the
+      // default thirds (33.3333 / 33.3333 / 33.3334) read 33.33 / 33.33 /
+      // 33.34 and the line adds up to 100, not 99.99 (2026-12-16). A split
+      // with a problem shows as stored, so the reader sees what is wrong.
+      pcts:
+        problem === null
+          ? percentagesOf(
+              participants.map((p) => p.customProfitPct ?? ZERO),
+            ).map((v) => v.toFixed(2))
+          : participants.map((p) =>
+              p.customProfitPct === null ? null : p.customProfitPct.toFixed(2),
+            ),
     };
   }
   if (basis === 'NONE') {
