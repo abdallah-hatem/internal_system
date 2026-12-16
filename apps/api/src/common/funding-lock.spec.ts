@@ -652,8 +652,22 @@ describe('profitBasisOf — the note shows exactly when settling would refuse', 
   it('an agreed split: CUSTOM_SPLIT, whatever was put in', () => {
     expect(
       profitBasisOf([
+        p(0, { customProfitPct: D(60) }),
+        p(0, { customProfitPct: D(40) }),
+      ]),
+    ).toBe('CUSTOM_SPLIT');
+  });
+  it('the default equal split with nothing put in: NONE — it is no funding (§8, 2026-12-16)', () => {
+    expect(
+      profitBasisOf([
         p(0, { customProfitPct: D(50) }),
         p(0, { customProfitPct: D(50) }),
+      ]),
+    ).toBe('NONE');
+    expect(
+      profitBasisOf([
+        p(0, { customProfitPct: D(50) }),
+        p(1000, { customProfitPct: D(50) }),
       ]),
     ).toBe('CUSTOM_SPLIT');
   });
