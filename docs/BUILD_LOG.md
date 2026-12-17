@@ -82,6 +82,11 @@ Stops only for: money, missing access, irreversible data loss.
     destructive buttons 2.3:1 in dark, assistant FAB covering content at 390, InstaPay copy on cash orders, maintenance
     hiding a running order page, no `dir="auto"` on address/notes, hero callouts over the dial in RTL.
     Wave 6: shop/fixsite (site findings) and shop/fixoffice (office findings + the settings 500), then re-audit.
+  - ✅ **Office audit fixes merged** (990ef47f): settings save 500 fixed (fixed UUID audit id, one transaction; 5 DB
+    tests); dark destructive text token `--apex-on-loss` (8.2:1, computed-contrast test); on phones the assistant opens
+    from the top bar (e2e 108 checks nothing is covered on 7 pages); order drawer items stack, 2×2 summary cards,
+    in-drawer status instead of a toast, Website Products as cards, filter pills, LTR counters, format-hint placeholders.
+    web vitest 2247, guards 134. Queued nits: categories-view `text-white` on destructive; WhatsApp button 4.4:1.
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
