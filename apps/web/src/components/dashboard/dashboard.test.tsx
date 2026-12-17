@@ -545,7 +545,7 @@ describe('two groups: Right now, then This month', () => {
     // Six tiles: three across wide, two across below — full rows either way,
     // so no tile needs to stretch over the row (2026-11-06).
     expect(screen.getByTestId('dashboard-right-now-grid').className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['grid-cols-2', '@[68rem]:grid-cols-4']),
+      expect.arrayContaining(['grid-cols-2', '@[68rem]:grid-cols-3']),
     );
     for (const key of ['cashFromSales', 'receivables', 'owedToLenders', 'stock', 'lowStockAlerts', 'activeCycles']) {
       expect((await classes(key)).some((c) => c.includes('col-span')), key).toBe(false);
@@ -573,7 +573,7 @@ describe('two groups: Right now, then This month', () => {
     expect(within(first).getByRole('heading', { name: 'Right now' })).toBeTruthy();
     expect(within(second).getByRole('heading', { name: 'This month' })).toBeTruthy();
     // The same grid as the tiles, and no spans on either.
-    expect(first.querySelector('.grid')!.className.split(/\s+/)).toContain('@[68rem]:grid-cols-4');
+    expect(first.querySelector('.grid')!.className.split(/\s+/)).toContain('@[68rem]:grid-cols-3');
     const rn = within(first).getAllByTestId('skeleton-row');
     expect(rn.every((el) => !el.className.includes('col-span'))).toBe(true);
     // Hidden on a phone exactly where the tiles are: the last two.

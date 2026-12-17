@@ -116,7 +116,7 @@ function phoneClass(key: TileKey, allTiles: boolean): string {
  * because the tiles need room for their figures whatever the sidebar takes
  * (stat-tile.tsx). Six in two columns is three full rows: no tile alone.
  */
-const RIGHT_NOW_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-4';
+const RIGHT_NOW_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-3';
 const THIS_MONTH_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-4';
 
 /**
