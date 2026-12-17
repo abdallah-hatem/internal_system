@@ -546,6 +546,12 @@ list when it is off.
 
 ### v2: Old Storefront & Requests removed, replaced by B2B Public Website & Website CMS — DECIDED 2026-12-17 (owner, on `v2`)
 
+> **Corrected 2026-12-17 (owner): "this website is a b2c shop".** The public website sells to riders at the B2C price,
+> with a cart, checkout and online orders that become sales in the office — not a B2B showcase with wholesale prices
+> and a quote form. The B2B parts below (wholesale price toggle, inquiries) are superseded; the plan, with its GUESSes
+> and OPEN questions (payment, delivery, returns, domain), is `docs/specs/2026-12-17-b2c-shop-plan.md`. Rules move here
+> once the owner answers it.
+
 - **Old storefront (`apps/storefront`) removed** and **Requests** removed from the office sidebar (`nav-model.ts`).
 - Replaced by a brand-new **B2B Public Website (`apps/site`, planned)** controlled 100% from the Office Dashboard's **Website CMS (`/website`, `CORE_PARTNER`)**:
   - `SiteSettings` stores company branding, hero copy (EN/AR), WhatsApp/phone/address, and a global `showWholesalePrices` toggle.
