@@ -88,6 +88,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       // GET /sales/orders — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller
       { key: 'sales', href: '/sales', roles: BOOKS_READERS },
+      // The riders' orders from the public shop (§24) — GET /shop/orders,
+      // @Roles('CORE_PARTNER') on ShopOfficeController.
+      { key: 'onlineOrders', href: '/online-orders', roles: ['CORE_PARTNER'] },
       // GET /customers — @Roles(CORE_PARTNER, ADMIN_SUPPORT) since R1
       { key: 'customers', href: '/customers', roles: BOOKS_READERS },
     ],

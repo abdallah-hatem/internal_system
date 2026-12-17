@@ -35,7 +35,9 @@ describe('Arabic vocabulary', () => {
     let checked = 0;
     for (const [path, text] of english) {
       const aboutDeliveryOrBatch = /\bdeliver(y|ies)\b|\bbatch(es)?\b/i.test(text) || /deliver|batch/i.test(path.split('.').pop() ?? '');
-      if (!aboutDeliveryOrBatch || /payment/i.test(text) || /payment/i.test(path)) continue;
+      // "Cash on delivery" is a way of paying (الدفع عند الاستلام), not a delivery (shop, §24).
+      const aboutPaying = /payment|cash[- ]on[- ]delivery/i.test(text) || /payment/i.test(path);
+      if (!aboutDeliveryOrBatch || aboutPaying) continue;
       checked += 1;
       const translated = arabic.get(path) ?? '';
       if (/دفع/.test(translated)) offenders.push(`${path}: ${translated}`);

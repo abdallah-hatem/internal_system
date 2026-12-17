@@ -69,6 +69,12 @@ export function notificationHref(
     case 'SAMPLES_REMINDER':
       return payload.orderId ? `/sales?order=${payload.orderId}` : '/sales';
 
+    // A rider's order from the shop, or the transfer proof they sent (§24):
+    // the order itself, opened on Online orders.
+    case 'SHOP_ORDER_PLACED':
+    case 'SHOP_PAYMENT_PROOF_SENT':
+      return payload.shopOrderId ? `/online-orders?order=${payload.shopOrderId}` : '/online-orders';
+
     case 'PAYMENT_RECEIVED':
     case 'PAYMENT_REVERSED':
       return '/payments';

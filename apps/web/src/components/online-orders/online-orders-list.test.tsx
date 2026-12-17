@@ -1,0 +1,141 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import en from '@/i18n/locales/en.json';
+import { ToastProvider } from '@/components/ui/toast';
+import type { OfficeShopOrder } from '@/shared-contract/shop';
+import { OnlineOrdersList } from './online-orders-list';
+import { useShopNeedsActionCount } from './use-shop-counts';
+import { makeOrder } from './fixtures.test-util';
+
+let search = '';
+const replace = vi.fn((url: string) => {
+  search = url.includes('?') ? url.slice(url.indexOf('?') + 1) : '';
+});
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace }),
+  usePathname: () => '/en/online-orders',
+  useSearchParams: () => new URLSearchParams(search),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+/** What the API answers to GET /shop/orders, per call: the rows in the order it chose, and its meta. */
+let rows: OfficeShopOrder[] = [];
+let needsAction = 0;
+const get = vi.fn();
+vi.mock('@/lib/api', () => ({
+  api: {
+    get: (url: string, opts?: { params?: Record<string, unknown> }) => {
+      get(url, opts?.params);
+      if (url === '/shop/orders') {
+        return Promise.resolve({
+          data: { data: opts?.params?.pageSize === 1 ? rows.slice(0, 1) : rows, meta: { total: rows.length, totalPages: 1, page: 1, pageSize: 10, needsAction } },
+        });
+      }
+      if (url.startsWith('/shop/orders/')) return Promise.resolve({ data: { data: rows.find((r) => url.endsWith(r.id)) } });
+      return Promise.reject({ response: { status: 404, data: { error: { code: 'NOT_FOUND', params: { entity: 'route' } } } } });
+    },
+    post: vi.fn(),
+  },
+}));
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+beforeEach(() => {
+  search = '';
+  replace.mockClear();
+  get.mockReset();
+  needsAction = 0;
+});
+afterEach(cleanup);
+
+function wrap(children: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return (
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
+      <QueryClientProvider client={client}>
+        <ToastProvider>{children}</ToastProvider>
+      </QueryClientProvider>
+    </NextIntlClientProvider>
+  );
+}
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+describe('the Online orders list', () => {
+  it('asks the API for its default order (no status) and keeps the needs-action orders it puts first, marked', async () => {
+    // As the API sends them: a proof to check and a call to make first, then newest.
+    rows = [
+      makeOrder({ id: id(1), number: 'SHOP-1', status: 'PAYMENT_SUBMITTED' }),
+      makeOrder({ id: id(2), number: 'SHOP-2', status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD' }),
+      makeOrder({ id: id(3), number: 'SHOP-3', status: 'SHIPPED' }),
+      makeOrder({ id: id(4), number: 'SHOP-4', status: 'DELIVERED' }),
+    ];
+    render(wrap(<OnlineOrdersList />));
+    const shown = await screen.findAllByTestId('online-order-row');
+    expect(shown.map((r) => r.textContent?.match(/SHOP-\d/)?.[0])).toEqual(['SHOP-1', 'SHOP-2', 'SHOP-3', 'SHOP-4']);
+    expect(shown.map((r) => r.getAttribute('data-needs-action'))).toEqual(['true', 'true', null, null]);
+    const listCall = get.mock.calls.find(([u, p]) => u === '/shop/orders' && p.pageSize !== 1)!;
+    expect(listCall[1]).not.toHaveProperty('status');
+  });
+
+  it('a status chip sends that status to the API, To ship both of its statuses', async () => {
+    rows = [];
+    const { rerender } = render(wrap(<OnlineOrdersList />));
+    fireEvent.click(await screen.findByRole('button', { name: en.onlineOrders.filter.toShip, pressed: false }));
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=toShip', { scroll: false });
+    rerender(wrap(<OnlineOrdersList />));
+    await waitFor(() =>
+      expect(get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.status === 'PAID,CONFIRMED' && p.pageSize !== 1)).toBe(true),
+    );
+  });
+
+  it('the summary counts come from the API per filter', async () => {
+    rows = [makeOrder()];
+    render(wrap(<OnlineOrdersList />));
+    await screen.findByTestId('online-orders-summary');
+    const counted = get.mock.calls.filter(([u, p]) => u === '/shop/orders' && p.pageSize === 1).map(([, p]) => p.status);
+    expect(counted).toEqual(expect.arrayContaining(['PAYMENT_SUBMITTED', 'AWAITING_CONFIRMATION', 'PAID,CONFIRMED']));
+  });
+
+  it("a notification's ?order= opens that order", async () => {
+    rows = [makeOrder({ id: id(7), number: 'SHOP-7' })];
+    search = `order=${id(7)}`;
+    render(wrap(<OnlineOrdersList />));
+    expect(await screen.findByTestId('online-order-detail')).toBeTruthy();
+  });
+});
+
+function Badge({ enabled }: { enabled: boolean }) {
+  return <span data-testid="badge">{useShopNeedsActionCount(enabled)}</span>;
+}
+
+describe("the sidebar's badge", () => {
+  it("is the API's needs-action count, not the rows on a page", async () => {
+    rows = [makeOrder()];
+    needsAction = 5;
+    render(wrap(<Badge enabled />));
+    await waitFor(() => expect(screen.getByTestId('badge').textContent).toBe('5'));
+  });
+
+  it('asks nothing for a role that cannot see Online orders', async () => {
+    needsAction = 5;
+    render(wrap(<Badge enabled={false} />));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId('badge').textContent).toBe('0');
+    expect(get).not.toHaveBeenCalled();
+  });
+});

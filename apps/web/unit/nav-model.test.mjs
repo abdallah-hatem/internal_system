@@ -37,8 +37,9 @@ test('every phone-bar key is a real menu entry — a renamed key cannot vanish s
 test('"More" holds the whole menu, grouped as the sidebar is, bar entries included', () => {
   const groups = navForRole('CORE_PARTNER', NAV_GROUPS, ['requests']);
   assert.deepEqual(groups.map((g) => g.key), NAV_GROUPS.map((g) => g.key));
-  assert.equal(allKeys(groups).length, 14 - SYSTEM_ITEMS.length);
-  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 14);
+  // 15 with Website and Online orders (§24, 2026-12-17).
+  assert.equal(allKeys(groups).length, 15 - SYSTEM_ITEMS.length);
+  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 15);
 });
 
 const restricted = [

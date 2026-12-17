@@ -32,6 +32,8 @@ vi.mock('@/lib/auth-context', () => ({
 vi.mock('@/components/layout/notification-bell', () => ({ NotificationBell: () => null }));
 vi.mock('@/components/layout/account-menu', () => ({ AccountMenu: () => null }));
 vi.mock('@/components/assistant/assistant-chat', () => ({ AssistantChat: () => null }));
+// The Online orders badge asks the API; the shell's layout is what these tests are about.
+vi.mock('@/components/online-orders/use-shop-counts', () => ({ useShopNeedsActionCount: () => 0 }));
 
 import { AppShell } from './app-shell';
 
