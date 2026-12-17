@@ -1377,8 +1377,15 @@ function cycleTwoDecember(): AccountFunding {
   return f;
 }
 
-/** A displayed amount back to a number: "13,484.43 EGP" → 13484.43. */
-const amountOf = (el: Element) => Number(text(el.querySelector('[data-slot="money"]')).replace(/[^\d.-]/g, ''));
+/**
+ * A displayed amount back to a number: "13,484.43 EGP" → 13484.43. The line's
+ * own amount is its last money: a freight line names what is owed in its own
+ * currency first ("2,000.00 AED") and then its EGP amount.
+ */
+const amountOf = (el: Element) => {
+  const all = el.querySelectorAll('[data-slot="money"]');
+  return Number(text(all[all.length - 1]).replace(/[^\d.-]/g, ''));
+};
 const cssVar = (el: Element, name: string) => (el as HTMLElement).style.getPropertyValue(name);
 
 describe('everyone shares equally: bars to the line, then each person’s payments (owner 2026-11-20; option A 2026-12-01)', () => {
