@@ -36,7 +36,14 @@ Stops only for: money, missing access, irreversible data loss.
     rate limits. Local v2 DB migrated and shop settings seeded (InstaPay marked PLACEHOLDER). Known e2e clash:
     TC-PORTAL-03 vs spec 34's "Cost Check" product name.
   - Wave 2 started: **office** (shop/office) — Online orders page + shop settings in the Website CMS, against the contract.
-  - Wave 2: **integrate** (shop/integrate) — site on the real API, codes aligned, e2e purchase flow against the API.
+  - ✅ **Integration merged locally** (merge 35e019e5; f98819e7…70c20180, not pushed while CI run 50127613466 finishes
+    e2e): site speaks to the real API (refusals by code only, strict `{data}` bodies, 4 new codes); site fonts
+    self-hosted (`next/font/local`, build passes with the network blocked); `npm run db:seed:shop` publishes six
+    products with B2C prices, stocked through cycle → PO → leg → verified receipt; `agent-servers.sh` starts the site;
+    real-API e2e `npm run test:e2e:real` 15/15 (InstaPay and COD end to end + abuse, at 390 and 1440), 15 guards proven
+    to fail when broken. Mock matches the API on 26 requests.
+  - Polish queued: the site's hero still shows the B2B default copy ("…Off Your Shelves") — the SiteSettings defaults
+    and seed get B2C copy.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
   - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
   - **Completed Office Tabs (mockup-approved & visually verified):**
