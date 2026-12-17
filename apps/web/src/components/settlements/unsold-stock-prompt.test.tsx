@@ -48,6 +48,8 @@ vi.mock('@/lib/api', () => ({
       return Promise.resolve({ data: { data: [] } });
     },
     post: (url: string, body?: unknown) => {
+      // A move's preview is priced by POST but writes nothing (spec 4).
+      if (url.endsWith('/preview')) return Promise.resolve({ data: { data: {} } });
       state.writes.push({ url, body });
       return Promise.resolve({ data: { data: {} } });
     },
