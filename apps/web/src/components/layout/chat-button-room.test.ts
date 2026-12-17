@@ -20,17 +20,30 @@ const cls = (all: string, re: RegExp) => re.exec(all)?.[1] ?? '';
 describe('room under the chat button', () => {
   const size = TW(cls(button, /(?:^|\s)size-(\d+)/));
 
-  it('on a phone, the page pads past the top of the button', () => {
-    const bottom = rem(cls(button, /(?:^|\s)bottom-\[([^\]]+)\]/));
-    const pad = rem(cls(main, /(?:^|\s)pb-\[([^\]]+)\]/));
-    // Both are measured from the same phone-bar inset.
-    expect(cls(button, /(?:^|\s)bottom-\[([^\]]+)\]/)).toContain('--phone-bar-inset');
-    expect(cls(main, /(?:^|\s)pb-\[([^\]]+)\]/)).toContain('--phone-bar-inset');
-    expect(pad).toBeGreaterThanOrEqual(bottom + size);
+  // On a phone the floating button sat on whatever scrolled under it (UI audit
+  // 2026-12-17, 7): there the chat opens from the top bar, and the page only
+  // pads past the phone bar. Measured on the real pages in
+  // tests/108-chat-button-clearance.spec.ts.
+  it('on a phone, the floating button is not drawn; the top bar carries the opener', () => {
+    expect(button.split(/\s+/)).toContain('hidden');
+    expect(button).toMatch(/(?:^|\s)md:inline-flex(?:\s|$)/);
+    const shell = src('layout/app-shell.tsx');
+    const header = shell.slice(shell.indexOf('<header'), shell.indexOf('</header>'));
+    expect(header).toContain('<AssistantChatBarButton />');
+    const bar = /data-testid="assistant-chat-open-bar"[\s\S]*?className="([^"]+)"/.exec(src('assistant/assistant-chat.tsx'))![1];
+    expect(bar).toMatch(/(?:^|\s)md:hidden(?:\s|$)/);
   });
 
-  it('on a wider screen too', () => {
-    const bottom = TW(cls(button, /(?:^|\s)md:bottom-(\d+)/));
+  it('on a phone, the page pads past the phone bar', () => {
+    const pad = rem(cls(main, /(?:^|\s)pb-\[([^\]]+)\]/));
+    expect(cls(main, /(?:^|\s)pb-\[([^\]]+)\]/)).toContain('--phone-bar-inset');
+    // The bar is min-h-14 (3.5rem) plus its hairline; a little room past it.
+    expect(src('layout/phone-bar.tsx')).toContain('min-h-14');
+    expect(pad).toBeGreaterThanOrEqual(3.5 + 1);
+  });
+
+  it('on a wider screen, the page pads past the top of the floating button', () => {
+    const bottom = TW(cls(button, /(?:^|\s)bottom-(\d+)/));
     const pad = TW(cls(main, /(?:^|\s)md:pb-(\d+)/));
     expect(pad).toBeGreaterThanOrEqual(bottom + size);
   });

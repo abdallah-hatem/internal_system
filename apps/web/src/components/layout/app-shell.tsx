@@ -43,7 +43,7 @@ import {
 
 import { PhoneBar } from './phone-bar';
 import { ThemeToggle } from './theme-toggle';
-import { AssistantChat } from '@/components/assistant/assistant-chat';
+import { AssistantChat, AssistantChatBarButton } from '@/components/assistant/assistant-chat';
 import { ENABLED_FEATURES } from '../../lib/features';
 import {
   NAV_GROUPS,
@@ -340,6 +340,9 @@ export function AppShell({
               )}
             </div>
 
+            {/* The office chat's opener on a phone; from md up it floats. */}
+            <AssistantChatBarButton />
+
             {/* Apex Light/Dark Theme Toggle */}
             <ThemeToggle />
 
@@ -352,8 +355,10 @@ export function AppShell({
         {/* Page content */}
         {/* Below md the page is padded by the phone bar's height and the
             home-indicator inset, so the last row and a page's own buttons
-            can always be scrolled clear of the bar. */}
-        <main className="scrollbar-clean relative flex-1 overflow-y-auto px-4 pt-4 pb-[calc(8.5rem+var(--phone-bar-inset))] sm:px-6 sm:pt-6 md:pb-20">
+            can always be scrolled clear of the bar. Nothing else floats over
+            a phone's page: the chat opens from the top bar there. From md up
+            the padding clears the floating chat button. */}
+        <main className="scrollbar-clean relative flex-1 overflow-y-auto px-4 pt-4 pb-[calc(5rem+var(--phone-bar-inset))] sm:px-6 sm:pt-6 md:pb-20">
           {children}
         </main>
       </div>
