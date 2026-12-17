@@ -86,6 +86,13 @@ start() {
   done
   need_docker
 
+  # The shop imports @sf/shared from its built dist/, which git does not carry:
+  # a fresh checkout's site otherwise fails on "Can't resolve '@sf/shared'".
+  # Built every start (a few seconds), so a changed contract is never stale.
+  [ -x "$ROOT/node_modules/.bin/tsc" ] || die "The root has no node_modules (packages/shared needs TypeScript). Run: npm ci"
+  (cd "$ROOT/packages/shared" && npm run --silent build) || die "packages/shared did not build."
+  say "Built packages/shared"
+
   # The API reads its secrets (JWT, VAPID) from apps/api/.env, which git does
   # not carry into a new worktree. Take the main checkout's; everything this
   # agent must differ in is passed below and wins over the file.
