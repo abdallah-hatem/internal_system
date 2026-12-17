@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -152,7 +152,9 @@ describe('the invoice wears the contract’s header, and has no signature lines 
     renderPage('en');
     const doc = await screen.findByTestId('invoice');
     const header = doc.querySelector('header')!;
-    expect(header.querySelector('img')?.getAttribute('alt')).toBe('S&F');
+    // v2's mark is the racing-stripe wordmark, drawn rather than an <img>,
+    // and still named S&F for a screen reader.
+    expect(within(header).getByRole('img').getAttribute('aria-label')).toBe('S&F');
     expect(header.querySelector('h1')?.textContent).toBe(ar.sales.invoice.title);
     expect(header.textContent).toContain(DOCUMENT_TAGLINE.ar);
     expect(header.querySelector('[data-testid="invoice-number"]')?.textContent).toContain('ORD-');
