@@ -33,7 +33,7 @@ test.describe('Products cards follow the filters', () => {
   test('TC-PCARDS-01: a category of 12 products over two pages — the cards count all 12 and their units, on either page', async ({ page, request }) => {
     const { headers, mk } = await apiCtx(request);
     const category = await mk('categories', { name: `PCards ${stamp}` });
-    // 1 + 2 + … + 12 = 78 units; the first page of 10 alone would be 55.
+    // 1 + 2 + … + 12 = 78 units; v2's first page of 9 cards alone would be 45.
     for (let i = 1; i <= 12; i++) {
       await stockedProduct(request, headers, mk, `PCards${stamp}-${i}`, i, category.id);
     }
@@ -43,7 +43,7 @@ test.describe('Products cards follow the filters', () => {
     await page.goto(page.url().replace(/\?.*$/, '') + `?category=${category.id}`);
     await cardsSay(page, 12, 78);
     await page.getByRole('button', { name: en.pagination.next }).click();
-    await expect(page.getByRole('main').getByTestId('product-on-hand')).toHaveCount(2, { timeout: 15000 });
+    await expect(page.getByRole('main').getByTestId('product-on-hand')).toHaveCount(3, { timeout: 15000 });
     await cardsSay(page, 12, 78);
   });
 
