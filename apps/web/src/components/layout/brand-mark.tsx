@@ -29,7 +29,7 @@ export function BrandMark({
           width: barWidth,
           height: barHeight,
           background:
-            'repeating-linear-gradient(90deg, #f62e39 0 25%, transparent 25% 37.5%)',
+            'repeating-linear-gradient(90deg, var(--brand-stripe) 0 25%, transparent 25% 37.5%)',
         }}
       />
       {showWordmark && (
@@ -40,7 +40,7 @@ export function BrandMark({
             fontSize: Math.round(size * 0.95),
           }}
         >
-          S&amp;F
+          {BRAND_NAME}
         </span>
       )}
     </span>

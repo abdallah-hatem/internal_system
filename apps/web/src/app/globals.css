@@ -97,6 +97,8 @@
     --apex-muted: #525C6B;
     --apex-primary: #D8222C;
     --apex-on-primary: #FFFFFF;
+    /* The wordmark's racing stripes: the brand's own red in every theme. */
+    --brand-stripe: #F62E39;
     --apex-accent: #335ED1;
     --apex-profit: #087348;
     --apex-loss: #BA233D;

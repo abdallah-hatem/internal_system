@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { toast } from '@/components/ui/toast';
+import { Select } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Check,
   Globe,
@@ -102,10 +104,10 @@ export default function WebsiteCmsPage() {
     },
   });
 
-  const [form, setForm] = useState<SiteSettings | null>(null);
-  useEffect(() => {
-    if (settingsQuery.data) setForm(settingsQuery.data);
-  }, [settingsQuery.data]);
+  // The form shows the saved settings until someone edits it; from then on
+  // it shows their draft, so a background refetch never overwrites typing.
+  const [draft, setForm] = useState<SiteSettings | null>(null);
+  const form = draft ?? settingsQuery.data ?? null;
 
   const saveSettings = useMutation({
     mutationFn: async (payload: SiteSettings) =>
@@ -204,7 +206,7 @@ export default function WebsiteCmsPage() {
           <MessageCircle className="h-4 w-4" />
           <span>{isAr ? 'استفسارات الجملة' : 'B2B Inquiries'}</span>
           {newInquiriesCount > 0 && (
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs tabular-nums">
+            <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs tabular-nums">
               {newInquiriesCount}
             </span>
           )}
@@ -225,15 +227,16 @@ export default function WebsiteCmsPage() {
                 className="w-full rounded-[6px] border border-border bg-card py-2 ps-9 pe-3 text-sm text-foreground"
               />
             </div>
-            <select
+            <Select
               value={publishedFilter}
-              onChange={(e) => setPublishedFilter(e.target.value as 'all' | 'true' | 'false')}
-              className="rounded-[6px] border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground"
-            >
-              <option value="all">{isAr ? 'كل المنتجات' : 'All products'}</option>
-              <option value="true">{isAr ? 'منشور على الموقع' : 'Published'}</option>
-              <option value="false">{isAr ? 'مخفي' : 'Hidden'}</option>
-            </select>
+              onChange={(v) => setPublishedFilter(v as 'all' | 'true' | 'false')}
+              className="w-48"
+              options={[
+                { value: 'all', label: isAr ? 'كل المنتجات' : 'All products' },
+                { value: 'true', label: isAr ? 'منشور على الموقع' : 'Published' },
+                { value: 'false', label: isAr ? 'مخفي' : 'Hidden' },
+              ]}
+            />
           </div>
 
           <div className="overflow-x-auto rounded-[10px] border border-border bg-card">
@@ -266,7 +269,7 @@ export default function WebsiteCmsPage() {
                           p.stockBand === 'IN_STOCK'
                             ? 'bg-success/15 text-success'
                             : p.stockBand === 'LOW_STOCK'
-                              ? 'bg-amber-500/15 text-amber-600'
+                              ? 'bg-short-soft text-short'
                               : 'bg-muted text-muted-foreground'
                         }`}
                       >
@@ -283,42 +286,41 @@ export default function WebsiteCmsPage() {
                         : isAr ? 'مخفي (اطلب السعر)' : 'Hidden (Ask)'}
                     </td>
                     <td className="px-3 py-3">
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        label={null}
                         checked={p.publishedOnWebsite}
                         onChange={(e) =>
                           updateProduct.mutate({ ...p, publishedOnWebsite: e.target.checked })
                         }
-                        aria-label={`Publish ${p.name}`}
-                        className="h-4 w-4 accent-primary"
+                        aria-label={`${isAr ? 'نشر' : 'Publish'} ${p.name}`}
                       />
                     </td>
                     <td className="px-3 py-3">
-                      <input
-                        type="checkbox"
+                      <Checkbox
+                        label={null}
                         checked={p.websiteFeatured}
                         onChange={(e) =>
                           updateProduct.mutate({ ...p, websiteFeatured: e.target.checked })
                         }
-                        aria-label={`Feature ${p.name}`}
-                        className="h-4 w-4 accent-primary"
+                        aria-label={`${isAr ? 'تمييز' : 'Feature'} ${p.name}`}
                       />
                     </td>
                     <td className="px-3 py-3">
-                      <select
+                      <Select
                         value={p.websitePriceVisibility}
-                        onChange={(e) =>
+                        onChange={(v) =>
                           updateProduct.mutate({
                             ...p,
-                            websitePriceVisibility: e.target.value as 'INHERIT' | 'SHOW' | 'HIDE',
+                            websitePriceVisibility: v as 'INHERIT' | 'SHOW' | 'HIDE',
                           })
                         }
-                        className="rounded-[6px] border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground"
-                      >
-                        <option value="INHERIT">{isAr ? 'حسب الإعداد العام' : 'Inherit global'}</option>
-                        <option value="SHOW">{isAr ? 'إظهار دائماً' : 'Always show'}</option>
-                        <option value="HIDE">{isAr ? 'إخفاء دائماً' : 'Always hide'}</option>
-                      </select>
+                        className="w-40"
+                        options={[
+                          { value: 'INHERIT', label: isAr ? 'حسب الإعداد العام' : 'Inherit global' },
+                          { value: 'SHOW', label: isAr ? 'إظهار دائماً' : 'Always show' },
+                          { value: 'HIDE', label: isAr ? 'إخفاء دائماً' : 'Always hide' },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -349,7 +351,7 @@ export default function WebsiteCmsPage() {
               {isAr ? 'المحتوى الإنجليزي' : 'English Content'}
             </h2>
             <label className="block text-sm font-semibold">
-              Brand name (EN) *
+              {isAr ? 'اسم العلامة (EN) *' : 'Brand name (EN) *'}
               <input
                 required
                 value={form.brandNameEn}
@@ -358,7 +360,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              Tagline (EN)
+              {isAr ? 'الشعار (EN)' : 'Tagline (EN)'}
               <input
                 value={form.taglineEn}
                 onChange={(e) => setForm({ ...form, taglineEn: e.target.value })}
@@ -366,7 +368,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              Hero headline (EN) *
+              {isAr ? 'العنوان الرئيسي (EN) *' : 'Hero headline (EN) *'}
               <input
                 required
                 value={form.heroTitleEn}
@@ -375,7 +377,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              Hero subtitle (EN)
+              {isAr ? 'الوصف الرئيسي (EN)' : 'Hero subtitle (EN)'}
               <textarea
                 rows={3}
                 value={form.heroSubtitleEn}
@@ -384,7 +386,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              Address (EN)
+              {isAr ? 'العنوان (EN)' : 'Address (EN)'}
               <input
                 value={form.addressEn}
                 onChange={(e) => setForm({ ...form, addressEn: e.target.value })}
@@ -398,7 +400,7 @@ export default function WebsiteCmsPage() {
               {isAr ? 'المحتوى العربي والتواصل' : 'Arabic Content & Contact'}
             </h2>
             <label className="block text-sm font-semibold">
-              اسم العلامة (AR) *
+              {isAr ? 'اسم العلامة (AR) *' : 'Brand name (AR) *'}
               <input
                 required
                 dir="rtl"
@@ -408,7 +410,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              الشعار (AR)
+              {isAr ? 'الشعار (AR)' : 'Tagline (AR)'}
               <input
                 dir="rtl"
                 value={form.taglineAr}
@@ -417,7 +419,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              العنوان الرئيسي (AR) *
+              {isAr ? 'العنوان الرئيسي (AR) *' : 'Hero headline (AR) *'}
               <input
                 required
                 dir="rtl"
@@ -427,7 +429,7 @@ export default function WebsiteCmsPage() {
               />
             </label>
             <label className="block text-sm font-semibold">
-              الوصف الرئيسي (AR)
+              {isAr ? 'الوصف الرئيسي (AR)' : 'Hero subtitle (AR)'}
               <textarea
                 rows={3}
                 dir="rtl"
@@ -470,24 +472,18 @@ export default function WebsiteCmsPage() {
 
           <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
             <div className="flex flex-wrap gap-6">
-              <label className="inline-flex items-center gap-2.5 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  checked={form.showPricesGlobally}
-                  onChange={(e) => setForm({ ...form, showPricesGlobally: e.target.checked })}
-                  className="h-4 w-4 accent-primary"
-                />
-                <span>{isAr ? 'إظهار أسعار الجملة على الموقع' : 'Show wholesale prices globally'}</span>
-              </label>
-              <label className="inline-flex items-center gap-2.5 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  checked={form.maintenanceMode}
-                  onChange={(e) => setForm({ ...form, maintenanceMode: e.target.checked })}
-                  className="h-4 w-4 accent-primary"
-                />
-                <span>{isAr ? 'وضع الصيانة' : 'Maintenance mode'}</span>
-              </label>
+              <Checkbox
+                className="font-semibold"
+                checked={form.showPricesGlobally}
+                onChange={(e) => setForm({ ...form, showPricesGlobally: e.target.checked })}
+                label={isAr ? 'إظهار أسعار الجملة على الموقع' : 'Show wholesale prices globally'}
+              />
+              <Checkbox
+                className="font-semibold"
+                checked={form.maintenanceMode}
+                onChange={(e) => setForm({ ...form, maintenanceMode: e.target.checked })}
+                label={isAr ? 'وضع الصيانة' : 'Maintenance mode'}
+              />
             </div>
             <button
               type="submit"
@@ -547,21 +543,19 @@ export default function WebsiteCmsPage() {
                     href={`https://wa.me/${inq.phone.replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-[6px] bg-success px-3 py-1.5 text-xs font-bold text-white hover:opacity-90"
+                    className="inline-flex items-center gap-1.5 rounded-[6px] bg-success px-3 py-1.5 text-xs font-bold text-primary-foreground hover:opacity-90"
                   >
                     <Globe className="h-3.5 w-3.5" />
-                    <span>WhatsApp</span>
+                    <span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
                   </a>
-                  <select
+                  <Select
                     value={inq.status}
-                    onChange={(e) => updateInquiry.mutate({ id: inq.id, status: e.target.value })}
-                    className="rounded-[6px] border border-border bg-card px-2.5 py-1.5 text-xs font-bold text-foreground"
-                  >
-                    <option value="NEW">NEW</option>
-                    <option value="CONTACTED">CONTACTED</option>
-                    <option value="CONVERTED">CONVERTED</option>
-                    <option value="ARCHIVED">ARCHIVED</option>
-                  </select>
+                    onChange={(v) => updateInquiry.mutate({ id: inq.id, status: v })}
+                    className="w-36"
+                    options={(['NEW', 'CONTACTED', 'CONVERTED', 'ARCHIVED'] as const).map(
+                      (st) => ({ value: st, label: st }),
+                    )}
+                  />
                 </div>
               </div>
             ))}

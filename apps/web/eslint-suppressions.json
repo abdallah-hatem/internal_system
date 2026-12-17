@@ -1,35 +1,7 @@
 {
   "src/app/[locale]/analytics/page.tsx": {
     "local/no-raw-colors": {
-      "count": 35
-    }
-  },
-  "src/components/views/audit-logs-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 15
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/views/categories-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 5
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "i18next/no-literal-string": {
-      "count": 3
-    },
-    "local/no-raw-colors": {
-      "count": 38
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
     }
   },
   "src/app/[locale]/customers/[id]/page.tsx": {
@@ -49,61 +21,22 @@
     },
     "local/no-raw-colors": {
       "count": 62
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
     }
   },
   "src/app/[locale]/cycles/[cycleId]/details/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 5
     },
     "local/no-raw-colors": {
-      "count": 45
-    }
-  },
-  "src/components/views/cycles-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "local/no-raw-colors": {
-      "count": 20
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/requests/import-requests-list.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "local/no-raw-colors": {
-      "count": 32
+      "count": 23
     }
   },
   "src/app/[locale]/inventory/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
     },
-    "local/no-physical-direction": {
-      "count": 1
-    },
     "local/no-raw-colors": {
-      "count": 51
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/app/[locale]/layout.tsx": {
-    "local/no-raw-colors": {
-      "count": 1
+      "count": 42
     }
   },
   "src/app/[locale]/ledger/page.tsx": {
@@ -115,9 +48,6 @@
     },
     "local/no-raw-colors": {
       "count": 36
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
     }
   },
   "src/app/[locale]/login/page.tsx": {
@@ -139,28 +69,6 @@
       "count": 13
     }
   },
-  "src/components/requests/order-requests-list.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "local/no-raw-colors": {
-      "count": 38
-    },
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
-  "src/components/views/partners-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "i18next/no-literal-string": {
-      "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 27
-    }
-  },
   "src/app/[locale]/payments/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
@@ -170,9 +78,6 @@
     },
     "local/no-raw-colors": {
       "count": 48
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
     }
   },
   "src/app/[locale]/products/[id]/page.tsx": {
@@ -183,49 +88,7 @@
       "count": 3
     },
     "local/no-raw-colors": {
-      "count": 92
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/views/products-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 10
-    },
-    "@typescript-eslint/no-floating-promises": {
       "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 25
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/views/providers-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "local/no-raw-colors": {
-      "count": 40
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/views/purchases-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 13
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 49
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -236,53 +99,9 @@
       "count": 9
     },
     "local/no-raw-colors": {
-      "count": 68
+      "count": 67
     },
     "no-restricted-syntax": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
-  "src/components/views/settings-view.tsx": {
-    "local/no-raw-colors": {
-      "count": 39
-    }
-  },
-  "src/components/views/settlements-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "local/no-raw-colors": {
-      "count": 29
-    }
-  },
-  "src/components/views/shipments-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "local/no-raw-colors": {
-      "count": 21
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/views/suppliers-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "local/no-raw-colors": {
-      "count": 34
-    },
-    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -294,7 +113,7 @@
       "count": 1
     },
     "local/no-raw-colors": {
-      "count": 72
+      "count": 70
     },
     "react-hooks/set-state-in-effect": {
       "count": 3
@@ -310,13 +129,13 @@
       "count": 3
     },
     "i18next/no-literal-string": {
-      "count": 3
+      "count": 2
     },
     "local/no-physical-direction": {
       "count": 2
     },
     "local/no-raw-colors": {
-      "count": 30
+      "count": 20
     }
   },
   "src/components/layout/notification-bell.tsx": {
@@ -325,16 +144,35 @@
     }
   },
   "src/components/products/product-photos.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "local/no-raw-colors": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/components/requests/import-requests-list.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
     "local/no-raw-colors": {
-      "count": 12
+      "count": 32
+    }
+  },
+  "src/components/requests/order-requests-list.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
     },
-    "no-restricted-syntax": {
+    "local/no-raw-colors": {
+      "count": 38
+    },
+    "react-hooks/purity": {
       "count": 1
     }
   },
@@ -380,6 +218,112 @@
       "count": 4
     }
   },
+  "src/components/views/audit-logs-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "local/no-raw-colors": {
+      "count": 15
+    }
+  },
+  "src/components/views/categories-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "i18next/no-literal-string": {
+      "count": 3
+    },
+    "local/no-raw-colors": {
+      "count": 7
+    }
+  },
+  "src/components/views/cycles-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    },
+    "local/no-raw-colors": {
+      "count": 20
+    }
+  },
+  "src/components/views/partners-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "i18next/no-literal-string": {
+      "count": 2
+    },
+    "local/no-raw-colors": {
+      "count": 27
+    }
+  },
+  "src/components/views/products-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
+  "src/components/views/providers-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "local/no-raw-colors": {
+      "count": 40
+    }
+  },
+  "src/components/views/purchases-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 13
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "local/no-raw-colors": {
+      "count": 49
+    }
+  },
+  "src/components/views/settings-view.tsx": {
+    "local/no-raw-colors": {
+      "count": 39
+    }
+  },
+  "src/components/views/settlements-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "local/no-raw-colors": {
+      "count": 29
+    }
+  },
+  "src/components/views/shipments-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    },
+    "local/no-raw-colors": {
+      "count": 21
+    }
+  },
+  "src/components/views/suppliers-view.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "local/no-raw-colors": {
+      "count": 34
+    }
+  },
   "src/lib/api.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -392,7 +336,7 @@
   },
   "tests/02-cycles.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 3
     }
   },
   "tests/03-products.spec.ts": {
@@ -457,7 +401,7 @@
   },
   "tests/16-settlements.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 12
+      "count": 9
     }
   },
   "tests/17-shipping-costing.spec.ts": {
@@ -477,7 +421,7 @@
   },
   "tests/21-settlement-close.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 16
+      "count": 10
     }
   },
   "tests/22-returns.spec.ts": {
@@ -487,7 +431,7 @@
   },
   "tests/23-supplier-refunds.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 14
+      "count": 13
     }
   },
   "tests/24-ledger-reversal.spec.ts": {
@@ -565,11 +509,6 @@
       "count": 9
     }
   },
-  "tests/43-full-cycle.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 23
-    }
-  },
   "tests/44-provider-link-and-expenses.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -587,7 +526,7 @@
   },
   "tests/49-roles-and-cash.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "tests/50-date-formatting.spec.ts": {
@@ -602,7 +541,7 @@
   },
   "tests/53-portal.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 5
     }
   },
   "tests/55-cursors.spec.ts": {
