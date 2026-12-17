@@ -150,11 +150,18 @@ model Product {
   descriptionAr String?  @map("description_ar")
   barcode       String?
   status        String   @default("ACTIVE")
-  minStock      Decimal? @map("min_stock") @db.Decimal(18, 3)
-  unitWeightKg  Decimal? @map("unit_weight_kg") @db.Decimal(18, 3)
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz()
-  version       Int      @default(1)
+  minStock               Decimal? @map("min_stock") @db.Decimal(18, 3)
+  unitWeightKg           Decimal? @map("unit_weight_kg") @db.Decimal(18, 3)
+  publishedOnWebsite     Boolean  @default(false) @map("published_on_website")
+  websiteFeatured        Boolean  @default(false) @map("website_featured")
+  websiteSortOrder       Int      @default(0) @map("website_sort_order")
+  websiteBadgeEn         String?  @map("website_badge_en")
+  websiteBadgeAr         String?  @map("website_badge_ar")
+  websitePriceVisibility String   @default("INHERIT") @map("website_price_visibility")
+  websiteGalleryUrls     Json     @default("[]") @map("website_gallery_urls")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  version                Int      @default(1)
 
   category           Category?              @relation(fields: [categoryId], references: [id])
   suppliers          ProductSupplier[]
@@ -167,6 +174,7 @@ model Product {
   fileAssets         FileAsset[]
   orderRequestItems  OrderRequestItem[]
   stockTransferLines StockTransferLine[]
+  websiteInquiries   WebsiteInquiry[]
 
   @@map("products")
 }
@@ -2185,4 +2193,56 @@ model UsedNonce {
 
   @@index([expiresAt])
   @@map("used_nonces")
+}
+
+/**
+ * Singleton CMS settings for the public B2B website (apps/site), controlled
+ * from the Office Dashboard (apps/web). Row id is always 'default'.
+ */
+model SiteSettings {
+  id                 String   @id @default("default")
+  brandNameEn        String   @default("S&F Moto Wholesale") @map("brand_name_en")
+  brandNameAr        String   @default("S&F لتجارة قطع الغيار بالجملة") @map("brand_name_ar")
+  taglineEn          String   @default("Direct China & UAE Import · B2B Wholesale") @map("tagline_en")
+  taglineAr          String   @default("استيراد مباشر من الصين والإمارات · جملة فقط") @map("tagline_ar")
+  heroTitleEn        String   @default("Motorcycle Gear Built to Move Off Your Shelves.") @map("hero_title_en")
+  heroTitleAr        String   @default("إكسسوارات وسماعات موتوسيكلات بجودة استيراد مباشر لمحلك.") @map("hero_title_ar")
+  heroSubtitleEn     String   @default("") @map("hero_subtitle_en")
+  heroSubtitleAr     String   @default("") @map("hero_subtitle_ar")
+  heroImageUrl       String?  @map("hero_image_url")
+  whatsappNumber     String   @default("201000000000") @map("whatsapp_number")
+  phoneNumber        String   @default("") @map("phone_number")
+  addressEn          String   @default("Cairo, Egypt") @map("address_en")
+  addressAr          String   @default("القاهرة، مصر") @map("address_ar")
+  showPricesGlobally Boolean  @default(true) @map("show_prices_globally")
+  maintenanceMode    Boolean  @default(false) @map("maintenance_mode")
+  updatedByUserId    String?  @map("updated_by_user_id") @db.Uuid
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("site_settings")
+}
+
+/**
+ * B2B quote / inquiry submitted from the public website (apps/site).
+ * Managed by core partners inside the Office Dashboard's Website CMS section.
+ */
+model WebsiteInquiry {
+  id          String   @id @default(uuid()) @db.Uuid
+  shopName    String   @map("shop_name")
+  contactName String   @map("contact_name")
+  phone       String
+  city        String?
+  productId   String?  @map("product_id") @db.Uuid
+  message     String
+  /// 'NEW' | 'CONTACTED' | 'CONVERTED' | 'ARCHIVED'
+  status      String   @default("NEW")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([productId])
+  @@map("website_inquiries")
 }

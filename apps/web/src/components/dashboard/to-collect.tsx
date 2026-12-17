@@ -125,16 +125,16 @@ export function ToCollect() {
   ];
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-6" data-testid="to-collect">
+    <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6" data-testid="to-collect">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-lg font-semibold text-card-foreground">
-          <Banknote aria-hidden="true" className="size-5 text-muted-foreground" />
+        <h3 className="apex-heading flex items-center gap-2 text-lg font-extrabold text-card-foreground">
+          <Banknote aria-hidden="true" className="size-5 text-primary" />
           {t('toCollect')}
         </h3>
         {rows.length > 0 && (
           <Link
             href="/customers?sort=balance"
-            className="shrink-0 text-sm font-medium text-primary-600 hover:underline"
+            className="shrink-0 text-sm font-bold text-accent-500 hover:underline"
             data-testid="to-collect-all"
           >
             {t('toCollectAll')}

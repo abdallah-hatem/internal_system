@@ -134,7 +134,15 @@ const shownProducts = () => {
   expect(namesIn(productCards())).toEqual(table);
   return table;
 };
-const shownCycles = () => within(cycleSection()).queryAllByText(/^CYC-/).map((e) => e.textContent);
+const cycleTable = () => within(cycleSection()).queryByTestId('cycle-profitability-table');
+const cycleCards = () => within(cycleSection()).queryByTestId('cycle-profitability-cards');
+const cycleCodesIn = (el: HTMLElement | null) =>
+  el ? within(el).queryAllByText(/^CYC-/).map((e) => e.textContent) : [];
+const shownCycles = () => {
+  const table = cycleCodesIn(cycleTable());
+  expect(cycleCodesIn(cycleCards())).toEqual(table);
+  return table;
+};
 
 // Eight products whose order differs by units and by revenue, plus three that sold nothing.
 const EIGHT = [

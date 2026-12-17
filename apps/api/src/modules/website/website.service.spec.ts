@@ -1,0 +1,113 @@
+import {
+  WebsiteService,
+  resolvePublicPrice,
+  resolveStockBand,
+} from './website.service';
+
+describe('WebsiteService helpers', () => {
+  it('resolves public price respecting global toggle and per-product override', () => {
+    expect(resolvePublicPrice(450, true, 'INHERIT')).toBe('450.00');
+    expect(resolvePublicPrice(450, false, 'INHERIT')).toBeNull();
+    expect(resolvePublicPrice(450, false, 'SHOW')).toBe('450.00');
+    expect(resolvePublicPrice(450, true, 'HIDE')).toBeNull();
+    expect(resolvePublicPrice(null, true, 'SHOW')).toBeNull();
+    expect(resolvePublicPrice(0, true, 'SHOW')).toBeNull();
+    expect(resolvePublicPrice(-10, true, 'SHOW')).toBeNull();
+  });
+
+  it('computes stock band without exposing unit counts', () => {
+    expect(resolveStockBand(0, 5)).toBe('OUT_OF_STOCK');
+    expect(resolveStockBand(-2, 5)).toBe('OUT_OF_STOCK');
+    expect(resolveStockBand(5, 5)).toBe('LOW_STOCK');
+    expect(resolveStockBand(6, 5)).toBe('IN_STOCK');
+    expect(resolveStockBand(3, null)).toBe('LOW_STOCK');
+    expect(resolveStockBand(10, null)).toBe('IN_STOCK');
+  });
+});
+
+describe('WebsiteService validation & abuse cases', () => {
+  const prisma = {
+    siteSettings: { findUnique: jest.fn(), create: jest.fn(), upsert: jest.fn() },
+    product: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    websiteInquiry: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    user: { findMany: jest.fn().mockResolvedValue([{ id: 'partner-1' }]) },
+  };
+  const audit = { log: jest.fn() };
+  const notifications = { createForMultipleUsers: jest.fn().mockResolvedValue(undefined) };
+  const svc = new WebsiteService(prisma as any, audit as any, notifications as any);
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('refuses settings update with missing titles or short WhatsApp number', async () => {
+    await expect(
+      svc.updateSettings({ brandNameEn: '', brandNameAr: 'س', heroTitleEn: 'H', heroTitleAr: 'ع', whatsappNumber: '201012345678' }, 'u1'),
+    ).rejects.toThrow();
+
+    await expect(
+      svc.updateSettings({ brandNameEn: 'S&F', brandNameAr: 'س', heroTitleEn: 'H', heroTitleAr: 'ع', whatsappNumber: '123' }, 'u1'),
+    ).rejects.toThrow();
+  });
+
+  it('refuses invalid heroImageUrl protocol (javascript:)', async () => {
+    await expect(
+      svc.updateSettings(
+        {
+          brandNameEn: 'S&F',
+          brandNameAr: 'س',
+          heroTitleEn: 'H',
+          heroTitleAr: 'ع',
+          whatsappNumber: '201012345678',
+          heroImageUrl: 'javascript:alert(1)',
+        },
+        'u1',
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('refuses non-UUID productId and invalid price visibility on product update', async () => {
+    await expect(svc.updateProductWebsite('not-a-uuid', {}, 'u1')).rejects.toThrow();
+
+    const pid = '11111111-1111-4111-8111-111111111111';
+    prisma.product.findUnique.mockResolvedValue({ id: pid, status: 'ACTIVE' });
+    await expect(
+      svc.updateProductWebsite(pid, { websitePriceVisibility: 'FREE' }, 'u1'),
+    ).rejects.toThrow();
+    await expect(
+      svc.updateProductWebsite(pid, { websitePriceVisibility: 'INHERIT', websiteSortOrder: -1 }, 'u1'),
+    ).rejects.toThrow();
+  });
+
+  it('refuses inquiry with missing fields or unpublished productId', async () => {
+    await expect(svc.submitInquiry({ shopName: 'A', contactName: 'B', phone: '123', message: 'hi' })).rejects.toThrow();
+
+    const pid = '11111111-1111-4111-8111-111111111111';
+    prisma.product.findFirst.mockResolvedValue(null);
+    await expect(
+      svc.submitInquiry({
+        shopName: 'El Nasr Motors',
+        contactName: 'Ahmed',
+        phone: '01012345678',
+        productId: pid,
+        message: 'Need 50 units',
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('saves valid inquiry and notifies partners', async () => {
+    prisma.websiteInquiry.create.mockResolvedValue({ id: 'inq-1', createdAt: new Date() });
+    const res = await svc.submitInquiry({
+      shopName: 'El Nasr Motors',
+      contactName: 'Ahmed',
+      phone: '01012345678',
+      message: 'Wholesale quote for Y20 MAX',
+    });
+    expect(res.data.id).toBe('inq-1');
+    expect(notifications.createForMultipleUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses invalid inquiry status update', async () => {
+    const id = '22222222-2222-4222-8222-222222222222';
+    prisma.websiteInquiry.findUnique.mockResolvedValue({ id, status: 'NEW', note: null });
+    await expect(svc.updateInquiry(id, { status: 'DELETED' }, 'u1')).rejects.toThrow();
+  });
+});

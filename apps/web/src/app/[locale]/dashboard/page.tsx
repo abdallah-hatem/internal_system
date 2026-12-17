@@ -115,7 +115,7 @@ function phoneClass(key: TileKey, allTiles: boolean): string {
  * because the tiles need room for their figures whatever the sidebar takes
  * (stat-tile.tsx). Six in two columns is three full rows: no tile alone.
  */
-const RIGHT_NOW_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-3';
+const RIGHT_NOW_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-4';
 const THIS_MONTH_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-4';
 
 /**
@@ -143,14 +143,14 @@ function TileGroup({
   return (
     <section data-testid={testId} aria-labelledby={`${testId}-title`} className="@container space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`${testId}-title`} className="text-base font-semibold text-foreground">
+        <h2 id={`${testId}-title`} className="apex-heading text-lg font-extrabold text-foreground">
           {title}
         </h2>
         {withPnlLink && (
           <Link
             href={PNL_THIS_MONTH_HREF}
             data-testid="dashboard-pnl-link"
-            className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-600 hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-accent-500 hover:underline"
           >
             {ta('pnl.title')}
             <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
@@ -421,7 +421,7 @@ export default function DashboardPage() {
           that they take their own row rather than leave one button alone on a second line. */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
         <QuickActions role={role} />
@@ -460,11 +460,11 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ToCollect />
 
-        <section data-testid="top-products" className="relative rounded-xl border border-border bg-card p-4 sm:p-6">
-          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-card-foreground">
-            <Route aria-hidden="true" className="size-5 text-muted-foreground" />
+        <section data-testid="top-products" className="relative rounded-[10px] border border-border bg-card p-5 sm:p-6">
+          <h2 className="apex-heading mb-4 flex items-center gap-2 text-lg font-extrabold text-card-foreground">
+            <Route aria-hidden="true" className="size-5 text-primary" />
             {t('topProducts')}
-          </h3>
+          </h2>
           {loadingProducts ? (
             <SkeletonGroup as="ul" className="divide-y divide-border">
               {repeat(5, (i) => <TopProductRowSkeleton key={i} />)}

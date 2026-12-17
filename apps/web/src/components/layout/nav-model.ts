@@ -79,6 +79,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // Categories are a tab of Products: they exist only to group them.
       { key: 'products', href: '/products' },
       { key: 'inventory', href: '/inventory' },
+      // B2B Public Website CMS — @Roles('CORE_PARTNER') on WebsiteController
+      { key: 'website', href: '/website', roles: ['CORE_PARTNER'] },
     ],
   },
   {

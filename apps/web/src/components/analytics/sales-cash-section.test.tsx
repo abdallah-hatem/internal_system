@@ -189,8 +189,8 @@ describe('Analytics — Sales cash, all time', () => {
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row.querySelector('[data-testid="skeleton-badge"]')!.className.split(/\s+/)).toContain('w-20');
-      // Label and figure: no second line, as the tiles have none.
-      expect(row.querySelector('.flex-1')!.children).toHaveLength(2);
+      // Label row, figure, and phone pill line (no sub line).
+      expect(row.querySelector('.flex-1')!.children).toHaveLength(3);
     }
     // The same grid the tiles land in.
     expect(rows[0].parentElement!.className.split(/\s+/)).toEqual(
@@ -201,7 +201,7 @@ describe('Analytics — Sales cash, all time', () => {
   it('…and the tiles have the shape the skeleton traced', async () => {
     renderPage();
     const tiles = [await screen.findByTestId('sales-cash-collected'), screen.getByTestId('sales-cash-to-collect')];
-    for (const tile of tiles) expect(tile.querySelector('.flex-1')!.children).toHaveLength(2);
+    for (const tile of tiles) expect(tile.querySelector('[class*="@container"]')!.children).toHaveLength(3);
     expect(screen.getByTestId('analytics-sales-cash-grid').className).toBe('grid grid-cols-2 gap-3 sm:gap-4');
   });
 });
@@ -398,11 +398,11 @@ describe('the (i) beside a profit pill', () => {
     expect(layout(tileRow)).toEqual(layout(skelRow));
     expect(layout(tileRow)).toEqual(expect.arrayContaining(['flex-col', 'items-start', 'gap-2']));
     expect(layout(tileRow)).not.toContain('flex-wrap');
-    // The same two lines in the same order: the icon, then the pill and its (i), hidden from sm.
-    expect([...tileRow.children].map((c) => c.getAttribute('data-testid'))).toEqual(['tile-icon', 'stat-pill-line-phone']);
-    expect(skelRow.children).toHaveLength(2);
-    expect(skelRow.children[1].className).toBe(tileRow.children[1].className);
-    expect(tileRow.children[1].className.split(/\s+/)).toEqual(expect.arrayContaining(['@container', 'flex', 'w-full', 'sm:hidden']));
+    // The phone pill line sits under the figure on both tile and skeleton, hidden from sm.
+    expect([...tileRow.children].map((c) => c.getAttribute('data-testid'))).toEqual(['stat-pill-line-phone']);
+    expect(skelRow.children).toHaveLength(1);
+    expect(skelRow.children[0].className).toBe(tileRow.children[0].className);
+    expect(tileRow.children[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['@container', 'flex', 'w-full', 'sm:hidden']));
     // The pill keeps to its line by stepping its type down as far as its words need (never under 9px).
     const pill = within(tileRow).getByTestId('stat-badge-phone');
     const words = pill.textContent!;

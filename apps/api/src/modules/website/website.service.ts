@@ -1,0 +1,597 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { badRequest, notFound } from '../../common/api-error';
+import { isUuid } from '../../common/uuid';
+
+const PRICE_VISIBILITIES = new Set(['INHERIT', 'SHOW', 'HIDE']);
+const INQUIRY_STATUSES = new Set(['NEW', 'CONTACTED', 'CONVERTED', 'ARCHIVED']);
+const DEFAULT_SETTINGS_ID = 'default';
+
+export type PublicStockBand = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
+
+export function resolvePublicPrice(
+  b2bPrice: Prisma.Decimal | number | string | null | undefined,
+  showPricesGlobally: boolean,
+  override: string,
+): string | null {
+  const visible =
+    override === 'SHOW'
+      ? true
+      : override === 'HIDE'
+        ? false
+        : showPricesGlobally;
+  if (!visible || b2bPrice === null || b2bPrice === undefined) return null;
+  const n = Number(b2bPrice);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n.toFixed(2);
+}
+
+export function resolveStockBand(
+  availableUnits: number,
+  minStock: number | null,
+): PublicStockBand {
+  if (availableUnits <= 0) return 'OUT_OF_STOCK';
+  const threshold = minStock && minStock > 0 ? minStock : 5;
+  return availableUnits <= threshold ? 'LOW_STOCK' : 'IN_STOCK';
+}
+
+function cleanString(v: unknown, max: number): string {
+  if (typeof v !== 'string') return '';
+  return v.trim().slice(0, max);
+}
+
+function cleanOptionalUrl(v: unknown): string | null {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v !== 'string') {
+    throw badRequest('VALIDATION_FAILED', 'URL must be a string', { field: 'url' });
+  }
+  const trimmed = v.trim();
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      throw new Error('bad protocol');
+    }
+    return trimmed;
+  } catch {
+    throw badRequest('VALIDATION_FAILED', 'Invalid URL format', { field: 'url' });
+  }
+}
+
+@Injectable()
+export class WebsiteService {
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+    private notifications: NotificationsService,
+  ) {}
+
+  async getSettings() {
+    const existing = await this.prisma.siteSettings.findUnique({
+      where: { id: DEFAULT_SETTINGS_ID },
+    });
+    if (existing) return { data: existing };
+    const created = await this.prisma.siteSettings.create({
+      data: { id: DEFAULT_SETTINGS_ID },
+    });
+    return { data: created };
+  }
+
+  async updateSettings(body: Record<string, unknown>, actorId: string) {
+    const brandNameEn = cleanString(body.brandNameEn, 80);
+    const brandNameAr = cleanString(body.brandNameAr, 80);
+    const heroTitleEn = cleanString(body.heroTitleEn, 160);
+    const heroTitleAr = cleanString(body.heroTitleAr, 160);
+    const whatsappNumber = cleanString(body.whatsappNumber, 20).replace(/[^\d+]/g, '');
+
+    if (!brandNameEn || !brandNameAr || !heroTitleEn || !heroTitleAr) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'Brand name and hero title are required in both English and Arabic.',
+      );
+    }
+    if (whatsappNumber.replace(/\D/g, '').length < 8) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'A valid WhatsApp number (at least 8 digits) is required.',
+      );
+    }
+
+    const data = {
+      brandNameEn,
+      brandNameAr,
+      taglineEn: cleanString(body.taglineEn, 160),
+      taglineAr: cleanString(body.taglineAr, 160),
+      heroTitleEn,
+      heroTitleAr,
+      heroSubtitleEn: cleanString(body.heroSubtitleEn, 400),
+      heroSubtitleAr: cleanString(body.heroSubtitleAr, 400),
+      heroImageUrl: cleanOptionalUrl(body.heroImageUrl),
+      whatsappNumber,
+      phoneNumber: cleanString(body.phoneNumber, 24),
+      addressEn: cleanString(body.addressEn, 240),
+      addressAr: cleanString(body.addressAr, 240),
+      showPricesGlobally: Boolean(body.showPricesGlobally),
+      maintenanceMode: Boolean(body.maintenanceMode),
+      updatedByUserId: actorId,
+    };
+
+    const updated = await this.prisma.siteSettings.upsert({
+      where: { id: DEFAULT_SETTINGS_ID },
+      create: { id: DEFAULT_SETTINGS_ID, ...data },
+      update: data,
+    });
+
+    await this.audit.log({
+      actorUserId: actorId,
+      action: 'UPDATE',
+      entityType: 'SiteSettings',
+      entityId: updated.id,
+      afterJson: updated,
+    });
+
+    return { data: updated };
+  }
+
+  async listProductsForCms(query: { search?: string; published?: string } = {}) {
+    const where: Prisma.ProductWhereInput = { status: 'ACTIVE' };
+    if (query.published === 'true') where.publishedOnWebsite = true;
+    if (query.published === 'false') where.publishedOnWebsite = false;
+    const term = query.search?.trim();
+    if (term) {
+      where.OR = [
+        { name: { contains: term, mode: 'insensitive' } },
+        { sku: { contains: term, mode: 'insensitive' } },
+        { nameAr: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
+    const [settingsRes, products] = await Promise.all([
+      this.getSettings(),
+      this.prisma.product.findMany({
+        where,
+        orderBy: [
+          { publishedOnWebsite: 'desc' },
+          { websiteFeatured: 'desc' },
+          { websiteSortOrder: 'asc' },
+          { createdAt: 'asc' },
+        ],
+        include: {
+          category: { select: { id: true, name: true, nameAr: true } },
+          prices: {
+            where: { channel: 'B2B' },
+            orderBy: { effectiveFrom: 'desc' },
+            take: 1,
+            select: { amount: true },
+          },
+          inventoryBatches: {
+            where: { remainingQty: { gt: 0 } },
+            select: { remainingQty: true, reservedQty: true },
+          },
+        },
+      }),
+    ]);
+
+    const showGlobally = settingsRes.data.showPricesGlobally;
+    const rows = products.map((p) => {
+      const available = p.inventoryBatches.reduce(
+        (sum, b) => sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
+        0,
+      );
+      const b2b = p.prices[0]?.amount ?? null;
+      return {
+        id: p.id,
+        sku: p.sku,
+        name: p.name,
+        nameAr: p.nameAr,
+        categoryId: p.categoryId,
+        categoryName: p.category?.name ?? null,
+        categoryNameAr: p.category?.nameAr ?? null,
+        publishedOnWebsite: p.publishedOnWebsite,
+        websiteFeatured: p.websiteFeatured,
+        websiteSortOrder: p.websiteSortOrder,
+        websiteBadgeEn: p.websiteBadgeEn,
+        websiteBadgeAr: p.websiteBadgeAr,
+        websitePriceVisibility: p.websitePriceVisibility,
+        websiteGalleryUrls: Array.isArray(p.websiteGalleryUrls)
+          ? (p.websiteGalleryUrls as string[])
+          : [],
+        b2bPriceEgp: b2b ? Number(b2b).toFixed(2) : null,
+        effectivePublicPriceEgp: resolvePublicPrice(
+          b2b,
+          showGlobally,
+          p.websitePriceVisibility,
+        ),
+        stockBand: resolveStockBand(
+          available,
+          p.minStock ? Number(p.minStock) : null,
+        ),
+      };
+    });
+
+    return { data: rows };
+  }
+
+  async updateProductWebsite(
+    productId: string,
+    body: Record<string, unknown>,
+    actorId: string,
+  ) {
+    if (!isUuid(productId)) throw notFound('product');
+    const existing = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true, status: true },
+    });
+    if (!existing) throw notFound('product');
+
+    const visibility =
+      typeof body.websitePriceVisibility === 'string'
+        ? body.websitePriceVisibility
+        : 'INHERIT';
+    if (!PRICE_VISIBILITIES.has(visibility)) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'Price visibility must be INHERIT, SHOW, or HIDE.',
+      );
+    }
+
+    const sortOrder =
+      body.websiteSortOrder === undefined ? 0 : Number(body.websiteSortOrder);
+    if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 9999) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'Sort order must be a whole number between 0 and 9999.',
+      );
+    }
+
+    const rawGallery = Array.isArray(body.websiteGalleryUrls)
+      ? body.websiteGalleryUrls
+      : [];
+    if (rawGallery.length > 10) {
+      throw badRequest('VALIDATION_FAILED', 'At most 10 gallery images are allowed.');
+    }
+    const galleryUrls = rawGallery
+      .map((u) => cleanOptionalUrl(u))
+      .filter((u): u is string => Boolean(u));
+
+    const updated = await this.prisma.product.update({
+      where: { id: productId },
+      data: {
+        publishedOnWebsite: Boolean(body.publishedOnWebsite),
+        websiteFeatured: Boolean(body.websiteFeatured),
+        websiteSortOrder: sortOrder,
+        websiteBadgeEn: cleanString(body.websiteBadgeEn, 40) || null,
+        websiteBadgeAr: cleanString(body.websiteBadgeAr, 40) || null,
+        websitePriceVisibility: visibility,
+        websiteGalleryUrls: galleryUrls,
+      },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        publishedOnWebsite: true,
+        websiteFeatured: true,
+        websiteSortOrder: true,
+        websiteBadgeEn: true,
+        websiteBadgeAr: true,
+        websitePriceVisibility: true,
+        websiteGalleryUrls: true,
+      },
+    });
+
+    await this.audit.log({
+      actorUserId: actorId,
+      action: 'UPDATE',
+      entityType: 'Product',
+      entityId: productId,
+      afterJson: updated,
+    });
+
+    return { data: updated };
+  }
+
+  async listPublicCategories() {
+    const categories = await this.prisma.category.findMany({
+      where: {
+        products: {
+          some: { status: 'ACTIVE', publishedOnWebsite: true },
+        },
+      },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        nameAr: true,
+        _count: {
+          select: {
+            products: { where: { status: 'ACTIVE', publishedOnWebsite: true } },
+          },
+        },
+      },
+    });
+    return {
+      data: categories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        nameAr: c.nameAr,
+        productCount: c._count.products,
+      })),
+    };
+  }
+
+  async listPublicProducts(query: {
+    categoryId?: string;
+    search?: string;
+    featured?: string;
+    page?: string;
+    pageSize?: string;
+  }) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const pageSize = Math.min(48, Math.max(1, Number(query.pageSize) || 24));
+    const where: Prisma.ProductWhereInput = {
+      status: 'ACTIVE',
+      publishedOnWebsite: true,
+    };
+    if (query.categoryId) {
+      if (!isUuid(query.categoryId)) {
+        return { data: [], meta: { page, pageSize, total: 0, totalPages: 0 } };
+      }
+      where.categoryId = query.categoryId;
+    }
+    if (query.featured === 'true') where.websiteFeatured = true;
+    const term = query.search?.trim();
+    if (term) {
+      where.OR = [
+        { name: { contains: term, mode: 'insensitive' } },
+        { sku: { contains: term, mode: 'insensitive' } },
+        { nameAr: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
+    const [settingsRes, total, products] = await Promise.all([
+      this.getSettings(),
+      this.prisma.product.count({ where }),
+      this.prisma.product.findMany({
+        where,
+        orderBy: [
+          { websiteFeatured: 'desc' },
+          { websiteSortOrder: 'asc' },
+          { createdAt: 'asc' },
+        ],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          category: { select: { id: true, name: true, nameAr: true } },
+          prices: {
+            where: { channel: 'B2B' },
+            orderBy: { effectiveFrom: 'desc' },
+            take: 1,
+            select: { amount: true },
+          },
+          inventoryBatches: {
+            where: { remainingQty: { gt: 0 } },
+            select: { remainingQty: true, reservedQty: true },
+          },
+        },
+      }),
+    ]);
+
+    const showGlobally = settingsRes.data.showPricesGlobally;
+    const data = products.map((p) => {
+      const available = p.inventoryBatches.reduce(
+        (sum, b) => sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
+        0,
+      );
+      return {
+        id: p.id,
+        sku: p.sku,
+        name: p.name,
+        nameAr: p.nameAr,
+        description: p.description,
+        descriptionAr: p.descriptionAr,
+        categoryId: p.categoryId,
+        categoryName: p.category?.name ?? null,
+        categoryNameAr: p.category?.nameAr ?? null,
+        featured: p.websiteFeatured,
+        sortOrder: p.websiteSortOrder,
+        badgeEn: p.websiteBadgeEn,
+        badgeAr: p.websiteBadgeAr,
+        stockBand: resolveStockBand(
+          available,
+          p.minStock ? Number(p.minStock) : null,
+        ),
+        wholesalePriceEgp: resolvePublicPrice(
+          p.prices[0]?.amount ?? null,
+          showGlobally,
+          p.websitePriceVisibility,
+        ),
+        galleryUrls: Array.isArray(p.websiteGalleryUrls)
+          ? (p.websiteGalleryUrls as string[])
+          : [],
+      };
+    });
+
+    return {
+      data,
+      meta: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    };
+  }
+
+  async getPublicProduct(id: string) {
+    if (!isUuid(id)) throw notFound('product');
+    const [settingsRes, p] = await Promise.all([
+      this.getSettings(),
+      this.prisma.product.findFirst({
+        where: { id, status: 'ACTIVE', publishedOnWebsite: true },
+        include: {
+          category: { select: { id: true, name: true, nameAr: true } },
+          prices: {
+            where: { channel: 'B2B' },
+            orderBy: { effectiveFrom: 'desc' },
+            take: 1,
+            select: { amount: true },
+          },
+          inventoryBatches: {
+            where: { remainingQty: { gt: 0 } },
+            select: { remainingQty: true, reservedQty: true },
+          },
+        },
+      }),
+    ]);
+    if (!p) throw notFound('product');
+    const available = p.inventoryBatches.reduce(
+      (sum, b) => sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
+      0,
+    );
+    return {
+      data: {
+        id: p.id,
+        sku: p.sku,
+        name: p.name,
+        nameAr: p.nameAr,
+        description: p.description,
+        descriptionAr: p.descriptionAr,
+        categoryId: p.categoryId,
+        categoryName: p.category?.name ?? null,
+        categoryNameAr: p.category?.nameAr ?? null,
+        featured: p.websiteFeatured,
+        sortOrder: p.websiteSortOrder,
+        badgeEn: p.websiteBadgeEn,
+        badgeAr: p.websiteBadgeAr,
+        stockBand: resolveStockBand(
+          available,
+          p.minStock ? Number(p.minStock) : null,
+        ),
+        wholesalePriceEgp: resolvePublicPrice(
+          p.prices[0]?.amount ?? null,
+          settingsRes.data.showPricesGlobally,
+          p.websitePriceVisibility,
+        ),
+        galleryUrls: Array.isArray(p.websiteGalleryUrls)
+          ? (p.websiteGalleryUrls as string[])
+          : [],
+      },
+    };
+  }
+
+  async submitInquiry(body: Record<string, unknown>) {
+    const shopName = cleanString(body.shopName, 120);
+    const contactName = cleanString(body.contactName, 120);
+    const phone = cleanString(body.phone, 24);
+    const city = cleanString(body.city, 80) || null;
+    const message = cleanString(body.message, 1500);
+    const productId =
+      typeof body.productId === 'string' && body.productId.trim()
+        ? body.productId.trim()
+        : null;
+
+    if (shopName.length < 2 || contactName.length < 2 || phone.length < 8 || message.length < 2) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'Shop name, contact name, phone (8+ chars), and message are required.',
+      );
+    }
+
+    if (productId) {
+      if (!isUuid(productId)) throw notFound('product');
+      const exists = await this.prisma.product.findFirst({
+        where: { id: productId, status: 'ACTIVE', publishedOnWebsite: true },
+        select: { id: true },
+      });
+      if (!exists) throw notFound('product');
+    }
+
+    const inquiry = await this.prisma.websiteInquiry.create({
+      data: { shopName, contactName, phone, city, productId, message },
+      select: { id: true, createdAt: true },
+    });
+
+    const partners = await this.prisma.user.findMany({
+      where: { role: 'CORE_PARTNER', status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (partners.length > 0) {
+      await this.notifications
+        .createForMultipleUsers(
+          partners.map((u) => u.id),
+          {
+            eventType: 'WEBSITE_INQUIRY_RECEIVED',
+            code: 'WEBSITE_INQUIRY_RECEIVED',
+            params: { shopName, contactName, phone },
+            payload: { inquiryId: inquiry.id },
+          },
+        )
+        .catch(() => undefined);
+    }
+
+    return { data: inquiry };
+  }
+
+  async listInquiries(query: { status?: string; search?: string } = {}) {
+    const where: Prisma.WebsiteInquiryWhereInput = {};
+    if (query.status && INQUIRY_STATUSES.has(query.status)) {
+      where.status = query.status;
+    }
+    const term = query.search?.trim();
+    if (term) {
+      where.OR = [
+        { shopName: { contains: term, mode: 'insensitive' } },
+        { contactName: { contains: term, mode: 'insensitive' } },
+        { phone: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+
+    const inquiries = await this.prisma.websiteInquiry.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        product: { select: { id: true, sku: true, name: true, nameAr: true } },
+      },
+    });
+    return { data: inquiries };
+  }
+
+  async updateInquiry(
+    id: string,
+    body: Record<string, unknown>,
+    actorId: string,
+  ) {
+    if (!isUuid(id)) throw notFound('inquiry');
+    const existing = await this.prisma.websiteInquiry.findUnique({ where: { id } });
+    if (!existing) throw notFound('inquiry');
+
+    const status = typeof body.status === 'string' ? body.status : existing.status;
+    if (!INQUIRY_STATUSES.has(status)) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'Status must be NEW, CONTACTED, CONVERTED, or ARCHIVED.',
+      );
+    }
+
+    const note =
+      body.note === undefined ? existing.note : cleanString(body.note, 500) || null;
+
+    const updated = await this.prisma.websiteInquiry.update({
+      where: { id },
+      data: { status, note },
+    });
+
+    await this.audit.log({
+      actorUserId: actorId,
+      action: 'UPDATE',
+      entityType: 'WebsiteInquiry',
+      entityId: id,
+      afterJson: updated,
+    });
+
+    return { data: updated };
+  }
+}

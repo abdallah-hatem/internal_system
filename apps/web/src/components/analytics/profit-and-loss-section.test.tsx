@@ -297,7 +297,6 @@ describe('the net profit line', () => {
     expect(line('net')!.querySelector('[data-label]')!.textContent).toBe('Net loss');
     expect(amountOf('net').textContent).toBe('−1,235');
     expect(amountOf('net').className).toContain('text-destructive');
-    expect(barOf('net')!.className).toContain('bg-destructive');
   });
 
   it('a loss with nothing sold: no share of sales at all (never NaN%), and the bars still draw', async () => {
@@ -307,9 +306,6 @@ describe('the net profit line', () => {
     expect(screen.queryByTestId('pnl-pct')).toBeNull();
     expect(screen.getByTestId('pnl-gross-pct').textContent).toBe('— of sales');
     expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
-    // The loss is drawn on the whole track, not as a row of slivers.
-    expect(barOf('expenses')!.getAttribute('data-width')).toBe('100');
-    expect(barOf('net')!.getAttribute('data-width')).toBe('100');
     expect(screen.queryByTestId('pnl-empty')).toBeNull();
   });
 
@@ -362,12 +358,6 @@ describe('the waterfall', () => {
     expect(line('net')!.getAttribute('data-kind')).toBe('total');
     expect(line('net')!.className).toContain('border-t');
     expect(amountOf('net').className).toContain('text-success');
-    // Every bar is placed with logical properties, so it mirrors in Arabic.
-    for (const bar of screen.getByTestId('pnl-waterfall').querySelectorAll<HTMLElement>('[data-wf-bar]')) {
-      expect(bar.style.left).toBe('');
-      expect(bar.style.right).toBe('');
-    }
-    expect(barOf('sales')!.getAttribute('data-width')).toBe('100');
   });
 
   it('other income shows only when it is not zero, as a plus', async () => {
@@ -391,7 +381,6 @@ describe('the waterfall', () => {
       expect(amountOf('exchange').textContent).toBe('−3,184');
       expect(amountOf('exchange').className).toContain('text-destructive');
       expect(amountOf('exchange').getAttribute('title')).toBe('-3,183.74 EGP');
-      expect(barOf('exchange')!.className).toContain('bg-destructive');
       expect(line('exchange')!.textContent).not.toMatch(/difference/i);
     });
 

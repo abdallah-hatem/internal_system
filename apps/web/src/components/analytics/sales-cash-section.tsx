@@ -40,10 +40,14 @@ export function SalesCashSection() {
   });
 
   return (
-    <section data-testid="analytics-sales-cash" aria-labelledby="analytics-sales-cash-title" className="space-y-3">
-      <h2 id="analytics-sales-cash-title" className="flex items-baseline gap-2 text-lg font-semibold text-foreground">
+    <section
+      data-testid="analytics-sales-cash"
+      aria-labelledby="analytics-sales-cash-title"
+      className="space-y-3 rounded-[10px] border border-border bg-card p-5 sm:p-6"
+    >
+      <h2 id="analytics-sales-cash-title" className="apex-heading flex items-baseline gap-2 text-lg font-extrabold text-foreground">
         {t('title')}
-        <span data-testid="analytics-sales-cash-period" className="text-sm font-normal text-muted-foreground">
+        <span data-testid="analytics-sales-cash-period" className="font-sans text-xs font-semibold normal-case tracking-normal text-muted-foreground">
           {t('allTime')}
         </span>
       </h2>
@@ -62,6 +66,7 @@ export function SalesCashSection() {
             color={(data?.cashFromSalesEgp ?? 0) < 0 ? 'bg-red-600' : 'bg-cyan-600'}
             href={TILE_TARGETS.cashFromSales.href}
             badge={profitPill(data?.profitOnCollectedEgp, 'collected')}
+            className="!bg-background"
           />
           <StatTile
             testId="sales-cash-to-collect"
@@ -71,6 +76,7 @@ export function SalesCashSection() {
             color="bg-yellow-500"
             href={TILE_TARGETS.receivables.href}
             badge={profitPill(data?.profitToCollectEgp, 'toCome')}
+            className="!bg-background"
           />
         </div>
       )}

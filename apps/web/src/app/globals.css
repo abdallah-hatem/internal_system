@@ -6,74 +6,63 @@
 @custom-variant sheet (&:where([data-pdf-sheet], [data-pdf-sheet] *));
 
 @theme inline {
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
-  --color-primary-950: #172554;
+  /* ── S&F Apex Primary Ramp (Racing Red) ─────────────────────────────── */
+  --color-primary-50: #fef2f2;
+  --color-primary-100: #fee2e2;
+  --color-primary-200: #fecaca;
+  --color-primary-300: #fca5a5;
+  --color-primary-400: #ff4952;
+  --color-primary-500: #e8323b;
+  --color-primary-600: #d8222c;
+  --color-primary-700: #b81b24;
+  --color-primary-800: #99171f;
+  --color-primary-900: #7f151c;
+  --color-primary-950: #45090d;
 
-  --color-accent-50: #fff7ed;
-  --color-accent-100: #ffedd5;
-  --color-accent-200: #fed7aa;
-  --color-accent-300: #fdba74;
-  --color-accent-400: #fb923c;
-  --color-accent-500: #f97316;
-  --color-accent-600: #ea580c;
-  --color-accent-700: #c2410c;
-  --color-accent-800: #9a3412;
-  --color-accent-900: #7c2d12;
+  /* ── S&F Apex Accent Ramp (Cobalt Blue) ─────────────────────────────── */
+  --color-accent-50: #eff4ff;
+  --color-accent-100: #dbe6fe;
+  --color-accent-200: #bfd3fe;
+  --color-accent-300: #84abff;
+  --color-accent-400: #5b89f5;
+  --color-accent-500: #335ed1;
+  --color-accent-600: #284cb3;
+  --color-accent-700: #213e92;
+  --color-accent-800: #1e3577;
+  --color-accent-900: #1b2d61;
 
+  /* ── S&F Apex Semantic Tokens (Light + Dark via :root / .dark) ─────── */
+  --color-background: var(--apex-canvas);
+  --color-foreground: var(--apex-text);
 
-  /* ── shadcn semantic tokens ───────────────────────────────────────────
-     Mapped onto this app's existing greys and blues rather than shadcn's
-     slate defaults, so a Radix popover reads as part of the product instead
-     of a component library bolted on.
+  --color-card: var(--apex-surface);
+  --color-card-foreground: var(--apex-text);
 
-     Note `accent`: shadcn means "subtle hover background" by it, while this
-     project's --color-accent-* scale is the orange used for highlights. Both
-     resolve fine (bg-accent vs bg-accent-500) but they are unrelated ideas. */
-  --color-background: #ffffff;
-  --color-foreground: #111827;
+  --color-popover: var(--apex-surface);
+  --color-popover-foreground: var(--apex-text);
 
-  --color-card: #ffffff;
-  --color-card-foreground: #111827;
+  --color-muted: var(--apex-tint);
+  --color-muted-foreground: var(--apex-muted);
 
-  --color-popover: #ffffff;
-  --color-popover-foreground: #111827;
+  --color-accent: var(--apex-tint);
+  --color-accent-foreground: var(--apex-text);
 
-  --color-muted: #f3f4f6;
-  --color-muted-foreground: #6b7280;
+  --color-secondary: var(--apex-tint);
+  --color-secondary-foreground: var(--apex-text);
 
-  --color-accent: #f3f4f6;
-  --color-accent-foreground: #111827;
+  --color-primary: var(--apex-primary);
+  --color-primary-foreground: var(--apex-on-primary);
 
-  --color-secondary: #f3f4f6;
-  --color-secondary-foreground: #111827;
-
-  --color-primary: #2563eb;
-  --color-primary-foreground: #ffffff;
-
-  --color-destructive: #ef4444;
+  --color-destructive: var(--apex-loss);
   --color-destructive-foreground: #ffffff;
-  /* A gain: profit and ROI above zero. The partner of destructive for money. */
-  --color-success: #16a34a;
-  /* Against an equal share (the Funding card's bars, owner 2026-12-01): what
-     is still missing up to the share, and what was put in over it. Text is
-     the strong shade on the soft one: 6.4:1 and 4.8:1 (WCAG AA asks 4.5). */
+  --color-success: var(--apex-profit);
+  --color-info: var(--apex-accent);
+
   --color-short: #92400e;
   --color-short-soft: #fef3c7;
   --color-over: #7c3aed;
   --color-over-soft: #ede9fe;
 
-  /* Where the goods are (cycle page, owner 2026-12-01, option C): one colour
-     per stage of the journey — the tile's top edge and the chip's dot. Values
-     in :root / .dark below, so a dark theme can change them. */
   --color-stage-china: var(--stage-china);
   --color-stage-road: var(--stage-road);
   --color-stage-uae: var(--stage-uae);
@@ -83,34 +72,98 @@
   --color-stage-lost: var(--stage-lost);
   --color-stage-moved: var(--stage-moved);
 
-  --color-border: #e5e7eb;
-  --color-input: #e5e7eb;
-  --color-ring: #3b82f6;
+  --color-border: var(--apex-border);
+  --color-input: var(--apex-border);
+  --color-ring: var(--apex-accent);
 
-  --radius: 0.75rem;
+  --radius: 10px;
+  --radius-lg: 10px;
+  --radius-md: 6px;
+  --radius-sm: 4px;
 
-  --font-sans: var(--font-plex-sans), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-ui), var(--font-ar), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), var(--font-ar), ui-sans-serif, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
-
-  --radius-lg: 0.75rem;
-  --radius-md: 0.5rem;
-  --radius-sm: 0.25rem;
 }
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    /* What the phone bar leaves under its buttons on an iPhone. The whole home
-       indicator inset (34pt) looked like an empty band under the bar (owner
-       2026-10-17); the indicator itself is a 5pt line 8pt from the edge, so
-       the bar keeps clear of it with 1rem less. The page's own bottom padding
-       reads the same value, so content never hides under the bar. */
+    /* S&F Apex Light tokens (SF-Apex/tokens.json) */
+    --apex-canvas: #F2F4F7;
+    --apex-surface: #FFFFFF;
+    --apex-border: #D9DEE5;
+    --apex-text: #13151A;
+    --apex-muted: #525C6B;
+    --apex-primary: #D8222C;
+    --apex-on-primary: #FFFFFF;
+    --apex-accent: #335ED1;
+    --apex-profit: #087348;
+    --apex-loss: #BA233D;
+    --apex-tint: color-mix(in srgb, #13151A 6%, #FFFFFF);
+    --apex-soft: color-mix(in srgb, #D8222C 9%, #FFFFFF);
+    --apex-sidebar: #14161B;
+
+    --background: 216 20% 96%;
+    --foreground: 223 16% 9%;
     --phone-bar-inset: max(0.25rem, calc(env(safe-area-inset-bottom, 0px) - 1rem));
   }
 
+  .dark {
+    /* S&F Apex Dark tokens (SF-Apex/tokens.json) */
+    --apex-canvas: #0E1014;
+    --apex-surface: #191C22;
+    --apex-border: #323842;
+    --apex-text: #F5F7FA;
+    --apex-muted: #B4BDCA;
+    --apex-primary: #FF4952;
+    --apex-on-primary: #130D0E;
+    --apex-accent: #84ABFF;
+    --apex-profit: #54DBA6;
+    --apex-loss: #FF8593;
+    --apex-tint: color-mix(in srgb, #F5F7FA 7%, #191C22);
+    --apex-soft: color-mix(in srgb, #FF4952 12%, #191C22);
+    --apex-sidebar: #14161B;
+  }
+
   * {
-    border-color: theme(colors.gray.200);
+    border-color: var(--apex-border);
+  }
+
+  /* Apex Display Headings: Barlow Condensed 800 uppercase in EN, Cairo 800 in AR */
+  :lang(en) h1,
+  :lang(en) .apex-heading {
+    font-family: var(--font-display), var(--font-ar), sans-serif;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.015em;
+  }
+
+  :lang(ar) h1,
+  :lang(ar) .apex-heading {
+    font-family: var(--font-ar), sans-serif;
+    font-weight: 800;
+    letter-spacing: 0;
+    line-height: 1.36;
+  }
+
+  /* Seamless dark-mode surface mapping for legacy gray utility classes across existing pages */
+  .dark .bg-white { background-color: var(--apex-surface) !important; }
+  .dark .bg-gray-50 { background-color: var(--apex-canvas) !important; }
+  .dark .bg-gray-100 { background-color: var(--apex-tint) !important; }
+  .dark .border-gray-100,
+  .dark .border-gray-200,
+  .dark .border-gray-300 { border-color: var(--apex-border) !important; }
+  .dark .text-gray-900,
+  .dark .text-gray-800 { color: var(--apex-text) !important; }
+  .dark .text-gray-700,
+  .dark .text-gray-600,
+  .dark .text-gray-500,
+  .dark .text-gray-400 { color: var(--apex-muted) !important; }
+  .dark .hover\:bg-gray-50:hover,
+  .dark .hover\:bg-gray-100:hover { background-color: var(--apex-tint) !important; }
+  .dark select {
+    background-color: var(--apex-surface);
+    color: var(--apex-text);
   }
 
   /* Typing fields sit on white, not on the page's grey. The search bars had no

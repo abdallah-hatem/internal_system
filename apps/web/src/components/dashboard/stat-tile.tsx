@@ -187,35 +187,33 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
       </span>
     );
   const icon = (
-    <div data-testid="tile-icon" className={`${color} flex-shrink-0 rounded-lg p-1.5 sm:p-3 ${FOUR_ACROSS_BADGE}`} aria-hidden="true">
-      <Icon className={`size-4 text-primary-foreground sm:size-6 ${FOUR_ACROSS_ICON}`} />
-    </div>
+    <span
+      data-testid="tile-icon"
+      className="inline-flex shrink-0 items-center justify-center text-primary"
+      aria-hidden="true"
+    >
+      <Icon className="size-5" />
+    </span>
   );
   const body = (
-    // Phone: the icon sits above the label, smaller; from sm up, beside the
-    // figure as before. The phone used to drop it, and the dashboard read as a
-    // wall of grey numbers (owner 2026-10-18, option A).
-    <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between">
-      <div className={`@container w-full min-w-0 flex-1 ${FIGURE_SIZE}`}>
-        {badge ? (
-          <p data-testid="stat-label" className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:text-sm">
-            <span id={labelId} className="min-w-0 truncate">{label}</span>
-            {pill('', LABEL_BADGE, worded ? 'max-sm:hidden' : '')}
-            <span id={srId} className="sr-only">{badge.srLabel}</span>
-          </p>
-        ) : (
-          <p data-testid="stat-label" id={labelId} className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
-        )}
-        {/* Always one line (2026-11-02): an eight-digit figure, "19,847,808.93
-            EGP", wrapped onto a second line at 1440 and at 390, and the tile
-            came out 24–34px taller than its skeleton. The figure keeps its
-            size while it fits, and steps down only as far as its length needs
-            to fit the column (`cqi`, the column's width); its line stays the
-            skeleton's height either way. */}
+    <div className="flex flex-col items-start gap-2.5">
+      <div className={`@container w-full min-w-0 ${FIGURE_SIZE}`}>
+        <div className="flex min-w-0 items-center gap-2">
+          {icon}
+          {badge ? (
+            <p data-testid="stat-label" className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
+              <span id={labelId} className="min-w-0 truncate">{label}</span>
+              {pill('', LABEL_BADGE, worded ? 'max-sm:hidden' : '')}
+              <span id={srId} className="sr-only">{badge.srLabel}</span>
+            </p>
+          ) : (
+            <p data-testid="stat-label" id={labelId} className="min-w-0 truncate text-xs font-semibold text-muted-foreground sm:text-sm">{label}</p>
+          )}
+        </div>
         <p
           data-testid="stat-figure"
           id={figureId}
-          className="mt-1 whitespace-nowrap font-bold tabular-nums text-card-foreground"
+          className="mt-2 whitespace-nowrap font-extrabold tracking-tight tabular-nums text-card-foreground"
           style={{
             fontSize: `min(var(--figure), calc(100cqi / ${(Math.max(chars, 1) * EM_PER_CHAR).toFixed(2)}))`,
             lineHeight: 'var(--figure-line)',
@@ -223,22 +221,19 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
         >
           {figure}
         </p>
-        {sub && <div id={subId} className="mt-1 text-xs text-muted-foreground">{sub}</div>}
-      </div>
-      {worded ? (
-        <div data-testid="stat-icon-row" className="flex w-full flex-col items-start gap-2 sm:w-auto">
-          {icon}
-          <div data-testid="stat-pill-line-phone" className={PHONE_PILL_LINE}>
-            {pill('-phone', PHONE_BADGE, 'sm:hidden')}
+        {worded && (
+          <div data-testid="stat-icon-row" className="mt-1.5 flex w-full flex-col items-start gap-2 sm:hidden">
+            <div data-testid="stat-pill-line-phone" className={PHONE_PILL_LINE}>
+              {pill('-phone', PHONE_BADGE, 'sm:hidden')}
+            </div>
           </div>
-        </div>
-      ) : (
-        icon
-      )}
+        )}
+        {sub && <div id={subId} className="mt-1.5 text-xs font-medium text-muted-foreground">{sub}</div>}
+      </div>
     </div>
   );
 
-  const frame = `block min-h-11 rounded-xl border border-border bg-card p-3 sm:p-6 ${className}`;
+  const frame = `block min-h-11 rounded-[10px] border border-border bg-card p-4 sm:p-5 ${className}`;
 
   if (!href) {
     return (
@@ -248,7 +243,7 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
     );
   }
 
-  const linkClass = 'cursor-pointer touch-manipulation transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99]';
+  const linkClass = 'cursor-pointer touch-manipulation transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99]';
 
   if (!badge?.info) {
     return (
@@ -270,7 +265,7 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
   return (
     <div
       data-testid={testId}
-      className={`${frame} relative transition-shadow hover:shadow-md has-[>a:active]:scale-[0.99] has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-primary`}
+      className={`${frame} relative transition-colors hover:border-primary/40 has-[>a:active]:scale-[0.99] has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-primary`}
     >
       <Link
         href={href}
@@ -329,40 +324,38 @@ export function StatTileSkeleton({
   className?: string;
 }) {
   return (
-    <div data-testid="skeleton-row" className={`block min-h-11 rounded-xl border border-border bg-card p-3 sm:p-6 ${className}`}>
-      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between">
+    <div data-testid="skeleton-row" className={`block min-h-11 rounded-[10px] border border-border bg-card p-4 sm:p-5 ${className}`}>
+      <div className="flex flex-col items-start gap-2.5">
         <div className="min-w-0 w-full flex-1">
-          {badge ? (
-            <div className="flex items-center gap-1.5">
-              <SkeletonText size="xs" lineClassName="sm:h-5" className="w-14 sm:h-3 sm:w-16" />
-              <Skeleton
-                data-testid="skeleton-badge"
-                className={`h-4 shrink-0 rounded-full ${badge === 'wide' ? 'w-20 max-sm:hidden' : 'w-7'}`}
-              />
-              {/* A worded pill is a profit pill, which carries its (i). */}
-              {badge === 'wide' && <Skeleton data-testid="skeleton-badge-info" className="size-4 shrink-0 rounded-full max-sm:hidden" />}
-            </div>
-          ) : (
-            <SkeletonText size="xs" lineClassName="sm:h-5" className="w-20 sm:h-3 sm:w-24" />
-          )}
-          <SkeletonText size="base" lineClassName={`mt-1 sm:h-8 ${FOUR_ACROSS_FIGURE_LINE}`} className="w-24 sm:h-5 sm:w-36" />
-          {sub && <SkeletonText size="xs" lineClassName="mt-1" className="w-28" />}
-        </div>
-        {badge === 'wide' ? (
-          // On a phone the worded pill and its (i) sit on their own line under
-          // the icon (StatTile, PHONE_BADGE).
-          <div data-testid="skeleton-icon-row" className="flex w-full flex-col items-start gap-2 sm:w-auto">
-            <Skeleton className={`size-7 flex-shrink-0 rounded-lg sm:size-12 ${FOUR_ACROSS_BADGE_SKELETON}`} />
-            <div data-testid="skeleton-pill-line-phone" className={PHONE_PILL_LINE}>
-              <span className="inline-flex shrink-0 items-center gap-1 sm:hidden">
-                <Skeleton data-testid="skeleton-badge-phone" className="h-4 w-20 shrink-0 rounded-full sm:hidden" />
-                <Skeleton data-testid="skeleton-badge-info-phone" className="size-4 shrink-0 rounded-full" />
-              </span>
-            </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <Skeleton className="size-5 flex-shrink-0 rounded-md" />
+            {badge ? (
+              <div className="flex items-center gap-1.5">
+                <SkeletonText size="xs" lineClassName="sm:h-5" className="w-14 sm:h-3 sm:w-16" />
+                <Skeleton
+                  data-testid="skeleton-badge"
+                  className={`h-4 shrink-0 rounded-full ${badge === 'wide' ? 'w-20 max-sm:hidden' : 'w-7'}`}
+                />
+                {/* A worded pill is a profit pill, which carries its (i). */}
+                {badge === 'wide' && <Skeleton data-testid="skeleton-badge-info" className="size-4 shrink-0 rounded-full max-sm:hidden" />}
+              </div>
+            ) : (
+              <SkeletonText size="xs" lineClassName="sm:h-5" className="w-20 sm:h-3 sm:w-24" />
+            )}
           </div>
-        ) : (
-          <Skeleton className={`size-7 flex-shrink-0 rounded-lg sm:size-12 ${FOUR_ACROSS_BADGE_SKELETON}`} />
-        )}
+          <SkeletonText size="base" lineClassName={`mt-2 sm:h-8 ${FOUR_ACROSS_FIGURE_LINE}`} className="w-24 sm:h-5 sm:w-36" />
+          {badge === 'wide' && (
+            <div data-testid="skeleton-icon-row" className="mt-1.5 flex w-full flex-col items-start gap-2 sm:hidden">
+              <div data-testid="skeleton-pill-line-phone" className={PHONE_PILL_LINE}>
+                <span className="inline-flex shrink-0 items-center gap-1 sm:hidden">
+                  <Skeleton data-testid="skeleton-badge-phone" className="h-4 w-20 shrink-0 rounded-full sm:hidden" />
+                  <Skeleton data-testid="skeleton-badge-info-phone" className="size-4 shrink-0 rounded-full" />
+                </span>
+              </div>
+            </div>
+          )}
+          {sub && <SkeletonText size="xs" lineClassName="mt-1.5" className="w-28" />}
+        </div>
       </div>
     </div>
   );

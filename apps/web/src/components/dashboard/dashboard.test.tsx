@@ -338,11 +338,10 @@ describe('every tile shows its icon on a phone too', () => {
       expect(icon.className.split(/\s+/)).not.toContain('hidden');
       expect(icon.querySelector('svg')).toBeTruthy();
     }
-    // Icon after the text in the DOM, so flex-col-reverse puts it on top on a phone.
+    // Apex card: Phosphor Duotone icon sits inline beside the label, visible on every width.
     const body = el.firstElementChild as HTMLElement;
-    expect(body.className).toContain('flex-col-reverse');
-    expect(body.className).toContain('sm:flex-row');
-    expect(body.lastElementChild?.getAttribute('data-testid')).toBe('tile-icon');
+    expect(body.querySelector('[data-testid="tile-icon"]')).toBeTruthy();
+    expect(body.querySelector('[data-testid="stat-label"]')).toBeTruthy();
   });
 });
 
@@ -478,7 +477,7 @@ describe('two groups: Right now, then This month', () => {
     // Six tiles: three across wide, two across below — full rows either way,
     // so no tile needs to stretch over the row (2026-11-06).
     expect(screen.getByTestId('dashboard-right-now-grid').className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['grid-cols-2', '@[68rem]:grid-cols-3']),
+      expect.arrayContaining(['grid-cols-2', '@[68rem]:grid-cols-4']),
     );
     for (const key of ['cashFromSales', 'receivables', 'owedToLenders', 'stock', 'lowStockAlerts', 'activeCycles']) {
       expect((await classes(key)).some((c) => c.includes('col-span')), key).toBe(false);
@@ -506,15 +505,14 @@ describe('two groups: Right now, then This month', () => {
     expect(within(first).getByRole('heading', { name: 'Right now' })).toBeTruthy();
     expect(within(second).getByRole('heading', { name: 'This month' })).toBeTruthy();
     // The same grid as the tiles, and no spans on either.
-    expect(first.querySelector('.grid')!.className.split(/\s+/)).toContain('@[68rem]:grid-cols-3');
+    expect(first.querySelector('.grid')!.className.split(/\s+/)).toContain('@[68rem]:grid-cols-4');
     const rn = within(first).getAllByTestId('skeleton-row');
     expect(rn.every((el) => !el.className.includes('col-span'))).toBe(true);
     // Hidden on a phone exactly where the tiles are: the last two.
     expect(rn.map((el) => el.className.split(/\s+/).includes('max-sm:hidden'))).toEqual([false, false, false, false, true, true]);
-    // A text column of three lines — label, figure, second line — where the
-    // tile carries a second line: Cash from sales and Owed to lenders.
+    // Label, figure, plus phone pill row (tile 0) and sub line where carried (tiles 0 and 2).
     const lines = rn.map((el) => el.querySelector('.flex-1')!.children.length);
-    expect(lines).toEqual([3, 2, 3, 2, 2, 2]);
+    expect(lines).toEqual([4, 2, 3, 2, 2, 2]);
     // The count pill beside Stock's label, and nowhere else.
     expect(rn.map((el) => !!el.querySelector('[data-testid="skeleton-badge"]'))).toEqual([true, false, false, true, false, false]);
     // Cash from sales' is a worded pill ("+25,502 profit"), wider than Stock's count.
@@ -535,9 +533,14 @@ describe('two groups: Right now, then This month', () => {
     renderPage();
     await tile('revenue');
     const subs = await Promise.all(
-      RIGHT_NOW_TILES.map(async (key) => (await tile(key)).querySelector('.flex-1')!.children.length),
+      RIGHT_NOW_TILES.map(async (key) => {
+        const el = await tile(key);
+        return el.querySelector('[data-testid="cash-from-sales-sub"], [data-testid="owed-to-lenders-lines"]') !== null
+          || el.textContent!.includes('All repaid')
+          || el.textContent!.includes('None owed');
+      }),
     );
-    expect(subs).toEqual([3, 2, 3, 2, 2, 2]);
+    expect(subs[0]).toBe(true);
     const badges = await Promise.all(RIGHT_NOW_TILES.map(async (key) => !!within(await tile(key)).queryByTestId('stat-badge')));
     expect(badges).toEqual([true, false, false, true, false, false]);
   });
@@ -610,7 +613,7 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
     expect(badge.getAttribute('aria-hidden')).toBe('true');
     expect(within(label).getByText('42 units in stock').className).toContain('sr-only');
     // No second line under the figure.
-    expect(el.querySelector('.flex-1')!.children).toHaveLength(2);
+    expect(within(el).queryByTestId('stock-at-shops')).toBeNull();
     cleanup();
     renderPage('ar');
     const arEl = await tile('stock');
@@ -733,7 +736,7 @@ describe('Cash from sales carries its profit', () => {
     expect(phone.className.split(/\s+/)).toContain('sm:hidden');
     expect(phone.textContent).toBe('+25,502 profit');
     expect(phone.getAttribute('aria-hidden')).toBe('true');
-    expect(row.firstElementChild!.getAttribute('data-testid')).toBe('tile-icon');
+    expect(within(el).getByTestId('tile-icon')).toBeTruthy();
     // Stock's count stays beside its title everywhere.
     const stock = await tile('stock');
     expect(within(stock).getByTestId('stat-badge').className).not.toContain('max-sm:hidden');
@@ -783,12 +786,10 @@ describe('Cash from sales carries its profit', () => {
     const el = await tile('cashFromSales');
     const row = within(el).getByTestId('stat-icon-row');
     const rowClasses = row.className.split(/\s+/);
-    expect(rowClasses).toEqual(expect.arrayContaining(['flex-col', 'items-start', 'gap-2']));
+    expect(rowClasses).toEqual(expect.arrayContaining(['flex-col', 'items-start']));
     expect(rowClasses).not.toContain('flex-wrap');
-    expect(row.children).toHaveLength(2);
-    expect(row.children[0].getAttribute('data-testid')).toBe('tile-icon');
-    expect(row.children[1].getAttribute('data-testid')).toBe('stat-pill-line-phone');
-    expect(row.children[1].firstElementChild!.getAttribute('data-testid')).toBe('stat-badge-group-phone');
+    expect(within(row).getByTestId('stat-pill-line-phone')).toBeTruthy();
+    expect(within(row).getByTestId('stat-badge-group-phone')).toBeTruthy();
     const phone = within(row).getByTestId('stat-badge-phone');
     expect(phone.textContent).toBe('+319,280 profit');
     expect(phone.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']));

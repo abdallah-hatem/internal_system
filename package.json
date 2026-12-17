@@ -1,8 +1,11 @@
 {
   "name": "motorcycle-parts-internal-system",
   "private": true,
-  "version": "0.1.0",
-  "description": "Internal operations system for the motorcycle parts importing business",
+  "version": "2.0.0",
+  "description": "S&F internal operations system & B2B wholesale website",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "./scripts/dev.sh",
     "stop": "./scripts/stop.sh",
@@ -16,8 +19,8 @@
     "test:api": "cd apps/api && npx jest",
     "test:web": "cd apps/web && npx playwright test",
     "test:affected": "node scripts/affected-tests.mjs",
-    "test:visual": "cd apps/web && VISUAL=1 npx playwright test tests/visual.spec.ts tests/visual-storefront.spec.ts",
-    "test:visual:update": "cd apps/web && VISUAL=1 npx playwright test tests/visual.spec.ts tests/visual-storefront.spec.ts --update-snapshots",
-    "typecheck": "cd apps/api && npx tsc --noEmit && cd ../web && npx tsc --noEmit"
+    "test:visual": "cd apps/web && VISUAL=1 npx playwright test tests/visual.spec.ts",
+    "test:visual:update": "cd apps/web && VISUAL=1 npx playwright test tests/visual.spec.ts --update-snapshots",
+    "typecheck": "cd packages/shared && npm run typecheck && cd ../../apps/api && npx tsc --noEmit && cd ../web && npx tsc --noEmit"
   }
 }

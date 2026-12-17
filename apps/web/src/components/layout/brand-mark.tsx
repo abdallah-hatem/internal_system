@@ -1,21 +1,48 @@
-import Image from 'next/image';
-
 /** The business's name beside its logo — a name, the same in every language. */
 export const BRAND_NAME = 'S&F';
 
 /**
- * The S&F logo (owner, 2026-10-14) — the same image as the installed app's
- * icon, defined once so the sidebar and the sign-in page cannot drift apart.
+ * S&F Apex racing-stripe wordmark (SF-Apex/styles.css `.d0 .logo`):
+ * three slanted racing-red bars followed by skewed Archivo "S&F".
  */
-export function BrandMark({ size }: { size: number }) {
+export function BrandMark({
+  size = 28,
+  showWordmark = false,
+  className = '',
+}: {
+  size?: number;
+  showWordmark?: boolean;
+  className?: string;
+}) {
+  const barHeight = Math.max(18, Math.round(size * 0.82));
+  const barWidth = Math.max(16, Math.round(size * 0.78));
   return (
-    <Image
-      src="/icons/icon-192.png"
-      alt="S&F"
-      width={size}
-      height={size}
-      className="shrink-0 rounded-full"
-      priority
-    />
+    <span
+      role="img"
+      className={`inline-flex items-center gap-2 select-none ${className}`}
+      style={{ transform: 'skewX(-13deg)' }}
+      aria-label={BRAND_NAME}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: barWidth,
+          height: barHeight,
+          background:
+            'repeating-linear-gradient(90deg, #f62e39 0 25%, transparent 25% 37.5%)',
+        }}
+      />
+      {showWordmark && (
+        <span
+          className="font-bold leading-none tracking-[-0.06em]"
+          style={{
+            fontFamily: 'var(--font-brand), var(--font-display), sans-serif',
+            fontSize: Math.round(size * 0.95),
+          }}
+        >
+          S&amp;F
+        </span>
+      )}
+    </span>
   );
 }

@@ -53,6 +53,16 @@ export const NOTIFICATION_MESSAGES = {
   },
 
   // ── Stock and money ───────────────────────────────────────────────────
+  WEBSITE_INQUIRY_RECEIVED: {
+    en: {
+      title: 'New B2B website inquiry from {shopName}',
+      body: '{contactName} ({phone})',
+    },
+    ar: {
+      title: 'استفسار جملة جديد من الموقع: {shopName}',
+      body: '{contactName} ({phone})',
+    },
+  },
   LOW_STOCK_DETECTED: {
     en: { title: 'Low stock detected: {products}' },
     ar: { title: 'مخزون منخفض: {products}' },

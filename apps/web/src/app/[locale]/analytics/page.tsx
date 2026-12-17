@@ -184,18 +184,19 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
       </div>
 
       {/* Loading: every section keeps its frame and heading; its body is traced. */}
       {isLoading && <LoadingStatus />}
 
-      {/* Profit and loss for a period, above the rest (owner 2026-10-18). It
-          reads its period from the address, and `useSearchParams` cannot be
-          prerendered, so it sits in a Suspense boundary traced in its shape. */}
+      {/* Sales cash, all time — top of Analytics (Apex Tab 2 layout) */}
+      <SalesCashSection />
+
+      {/* Profit and loss for a period */}
       <Suspense
         fallback={
-          <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
+          <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
             <ProfitAndLossSkeleton />
           </section>
         }
@@ -203,161 +204,184 @@ export default function AnalyticsPage() {
         <ProfitAndLossSection />
       </Suspense>
 
-      {/* Sales cash, all time: what customers paid and what they still owe,
-          each with the profit in it (owner 2026-11-06). Not on the period. */}
-      <SalesCashSection />
-
-        <>
-          {/* Revenue by month lived here; its figures are the profit and loss
-              chart's columns now (owner 2026-10-18, "Option A"). */}
-          {/* Side by side from 1280 (xl), where Top Products fits half the
-              page; below that each takes the whole width (2026-11-02). */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {/* Top Products */}
-            <section className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                  <Package className="h-5 w-5 text-gray-400" />
-                  {t('topProducts')}
-                </h2>
-                <Segmented
-                  testId="analytics-top-products-by"
-                  label={td('topProductsRankedBy')}
-                  value={topBy}
-                  onChange={setTopBy}
-                  options={[
-                    { value: 'units', label: td('byUnits') },
-                    { value: 'revenue', label: td('byRevenue') },
-                  ]}
-                />
-              </div>
-              {!loadingProducts && productList.length === 0 ? (
-                <EmptyState size="compact" icon={Package} title={t('noData')} description={t('noTopProductsHint')} />
-              ) : (
-                // The shared table (components/ui/data-table.tsx). The card is
-                // half the page wide, so the SKU sits under the name rather than
-                // in a column of its own (its header was an untranslated "SKU"),
-                // and the name takes what the three figures leave.
-                //
-                // A phone gets a row per product instead (UI audit M1,
-                // 2026-11-06): the table needs 26.25rem, and at 375 the card
-                // has 293px, so Revenue sat past the edge in a sideways scroll
-                // nobody could see. The name and SKU on top, the three figures
-                // under them, Revenue never cut.
-                <>
-                  <DataTable
-                    className="hidden md:block"
-                    tableTestId="top-products-table"
-                    frame="none"
-                    density="compact"
-                    autoMin="7rem"
-                    isLoading={loadingProducts}
-                    skeletonRows={ANALYTICS_TOP}
-                    rows={productList}
-                    rowKey={(p) => p.productId}
-                    columns={topProductColumns}
-                  />
-                  {loadingProducts ? (
-                    <SkeletonGroup as="ul" className="divide-y divide-border md:hidden">
-                      {repeat(ANALYTICS_TOP, (i) => <TopProductPhoneRowSkeleton key={i} />)}
-                    </SkeletonGroup>
-                  ) : (
-                    <ul data-testid="top-products-cards" className="divide-y divide-border md:hidden">
-                      {productList.map((p) => (
-                        <li key={p.productId} data-testid="top-product-card" className="py-2.5">
-                          <p className="text-sm font-medium text-foreground line-clamp-2 break-words" title={localName(p, locale)}>
-                            {localName(p, locale)}
-                          </p>
-                          <p className="truncate font-mono text-xs text-muted-foreground" title={p.sku}><bdi dir="ltr">{p.sku}</bdi></p>
-                          {/* Labels over values; a narrow phone wraps a figure to the next line, never past the edge. */}
-                          <dl className="mt-1.5 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs">
-                            <div>
-                              <dt className="text-muted-foreground">{t('quantitySold')}</dt>
-                              <dd className="whitespace-nowrap tabular-nums text-foreground">{formatNumber(p.totalQuantitySold)}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-muted-foreground">{t('revenue')}</dt>
-                              <dd data-testid="top-product-card-revenue" className="whitespace-nowrap tabular-nums text-foreground"><Money value={p.revenueEgp} /></dd>
-                            </div>
-                            <div className="text-end">
-                              <dt className="text-muted-foreground">{t('margin')}</dt>
-                              <dd className="whitespace-nowrap tabular-nums">{margin(p)}</dd>
-                            </div>
-                          </dl>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-            </section>
-
-            {/* Cycle Profitability */}
-            <section className="bg-white rounded-xl border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                <Route className="h-5 w-5 text-gray-400" />
-                {t('cycleProfitability')}
-              </h2>
-              {loadingCycles ? (
-                <SkeletonGroup className="space-y-3">
-                  {repeat(ANALYTICS_TOP, (i) => <CycleProfitCardSkeleton key={i} />)}
-                </SkeletonGroup>
-              ) : cycleList.length === 0 ? (
-                <EmptyState size="compact" icon={Route} title={t('noData')} description={t('noCycleProfitHint')} />
-              ) : (
-                <div className="space-y-3">
+      {/* Cycle Profitability — full-width Apex table on desktop, cards on phone */}
+      <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
+        <h2 className="apex-heading mb-4 flex items-center gap-2 text-lg font-extrabold text-card-foreground">
+          <Route className="h-5 w-5 text-primary" />
+          {t('cycleProfitability')}
+        </h2>
+        {loadingCycles ? (
+          <SkeletonGroup className="space-y-3">
+            {repeat(ANALYTICS_TOP, (i) => <CycleProfitCardSkeleton key={i} />)}
+          </SkeletonGroup>
+        ) : cycleList.length === 0 ? (
+          <EmptyState size="compact" icon={Route} title={t('noData')} description={t('noCycleProfitHint')} />
+        ) : (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table data-testid="cycle-profitability-table" className="w-full text-start text-sm">
+                <thead className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="py-2.5 pe-3 text-start font-bold">{t('cycleProfitability')}</th>
+                    <th className="px-3 py-2.5 text-end font-bold">{t('revenue')}</th>
+                    <th className="px-3 py-2.5 text-end font-bold">{t('totalCost')}</th>
+                    <th className="px-3 py-2.5 text-end font-bold">{t('unsoldStock')}</th>
+                    <th className="px-3 py-2.5 text-end font-bold">{t('pnl.netProfit')}</th>
+                    <th className="py-2.5 ps-3 text-end font-bold">ROI</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
                   {cycleList.map((c) => (
-                    <div key={c.cycleCode} className="rounded-lg bg-gray-50 px-4 py-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          {/* A remainder's own row: "<parent code> · Remainder" (§8, 2026-12-01). */}
-                          <p className="font-medium text-gray-900">{profitRowLabel(c, remainderLabel)}</p>
-                          <p className="text-xs text-gray-500">
-                            {codeLabel('originType', c.originType)} · {codeLabel('cycleStatus', c.status)}
-                          </p>
-                        </div>
-                        <div className="text-end shrink-0">
-                          <p
-                            className={`text-sm font-medium flex items-center gap-1 justify-end ${
-                              c.profit >= 0 ? 'text-green-600' : 'text-red-600'
-                            }`}
-                          >
-                            {c.profit >= 0 ? (
-                              <TrendingUp className="h-3.5 w-3.5" />
-                            ) : (
-                              <TrendingDown className="h-3.5 w-3.5" />
-                            )}
-                            <Money value={c.profit} />
-                          </p>
-                          {c.roiPct !== null && (
-                            <p className="text-xs text-gray-500">ROI {pct(c.roiPct)}</p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-2 grid grid-cols-3 gap-2 border-t border-gray-200 pt-2 text-xs">
-                        <div>
-                          <span className="block text-gray-500">{t('revenue')}</span>
-                          <Money value={c.totalRevenue} className="text-gray-900" />
-                        </div>
-                        <div>
-                          <span className="block text-gray-500">{t('totalCost')}</span>
-                          <Money value={c.totalCost} className="text-gray-900" />
-                        </div>
-                        <div>
-                          {/* Unsold stock keeps its cost with the cycle, so profit
-                              so far covers only what has actually sold. */}
-                          <span className="block text-gray-500">{t('unsoldStock')}</span>
-                          <Money value={c.unsoldValueEgp} className="text-gray-900" />
-                        </div>
-                      </div>
-                    </div>
+                    <tr key={c.cycleCode} className="hover:bg-muted/30">
+                      <td className="py-3 pe-3">
+                        <span className="font-mono text-sm font-bold text-foreground">
+                          {profitRowLabel(c, remainderLabel)}
+                        </span>
+                        <span className="ms-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                          {codeLabel('cycleStatus', c.status)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-end font-semibold tabular-nums">
+                        <Money value={c.totalRevenue} />
+                      </td>
+                      <td className="px-3 py-3 text-end font-semibold tabular-nums text-muted-foreground">
+                        <Money value={c.totalCost} />
+                      </td>
+                      <td className="px-3 py-3 text-end font-semibold tabular-nums text-muted-foreground">
+                        <Money value={c.unsoldValueEgp} />
+                      </td>
+                      <td className={`px-3 py-3 text-end font-extrabold tabular-nums ${c.profit >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        <Money value={c.profit} />
+                      </td>
+                      <td className="py-3 ps-3 text-end">
+                        {c.roiPct !== null ? (
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                            c.roiPct >= 0 ? 'bg-success/12 text-success' : 'bg-destructive/12 text-destructive'
+                          }`}>
+                            {pct(c.roiPct)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div data-testid="cycle-profitability-cards" className="space-y-3 md:hidden">
+              {cycleList.map((c) => (
+                <div key={c.cycleCode} className="rounded-[8px] border border-border bg-background px-4 py-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-sm font-bold text-foreground">{profitRowLabel(c, remainderLabel)}</p>
+                      <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                        {codeLabel('originType', c.originType)} · {codeLabel('cycleStatus', c.status)}
+                      </p>
+                    </div>
+                    <div className="text-end shrink-0">
+                      <p className={`text-sm font-extrabold flex items-center gap-1 justify-end tabular-nums ${c.profit >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        {c.profit >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                        <Money value={c.profit} />
+                      </p>
+                      {c.roiPct !== null && (
+                        <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                          c.roiPct >= 0 ? 'bg-success/12 text-success' : 'bg-destructive/12 text-destructive'
+                        }`}>
+                          ROI {pct(c.roiPct)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-2.5 text-xs">
+                    <div>
+                      <span className="block text-muted-foreground">{t('revenue')}</span>
+                      <Money value={c.totalRevenue} className="font-bold text-foreground" />
+                    </div>
+                    <div>
+                      <span className="block text-muted-foreground">{t('totalCost')}</span>
+                      <Money value={c.totalCost} className="font-bold text-foreground" />
+                    </div>
+                    <div>
+                      <span className="block text-muted-foreground">{t('unsoldStock')}</span>
+                      <Money value={c.unsoldValueEgp} className="font-bold text-foreground" />
+                    </div>
+                  </div>
                 </div>
-              )}
-            </section>
-          </div>
-        </>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Top Products — full-width Apex table */}
+      <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="apex-heading flex items-center gap-2 text-lg font-extrabold text-card-foreground">
+            <Package className="h-5 w-5 text-primary" />
+            {t('topProducts')}
+          </h2>
+          <Segmented
+            testId="analytics-top-products-by"
+            label={td('topProductsRankedBy')}
+            value={topBy}
+            onChange={setTopBy}
+            options={[
+              { value: 'units', label: td('byUnits') },
+              { value: 'revenue', label: td('byRevenue') },
+            ]}
+          />
+        </div>
+        {!loadingProducts && productList.length === 0 ? (
+          <EmptyState size="compact" icon={Package} title={t('noData')} description={t('noTopProductsHint')} />
+        ) : (
+          <>
+            <DataTable
+              className="hidden md:block"
+              tableTestId="top-products-table"
+              frame="none"
+              density="compact"
+              autoMin="7rem"
+              isLoading={loadingProducts}
+              skeletonRows={ANALYTICS_TOP}
+              rows={productList}
+              rowKey={(p) => p.productId}
+              columns={topProductColumns}
+            />
+            {loadingProducts ? (
+              <SkeletonGroup as="ul" className="divide-y divide-border md:hidden">
+                {repeat(ANALYTICS_TOP, (i) => <TopProductPhoneRowSkeleton key={i} />)}
+              </SkeletonGroup>
+            ) : (
+              <ul data-testid="top-products-cards" className="divide-y divide-border md:hidden">
+                {productList.map((p) => (
+                  <li key={p.productId} data-testid="top-product-card" className="py-2.5">
+                    <p className="text-sm font-medium text-foreground line-clamp-2 break-words" title={localName(p, locale)}>
+                      {localName(p, locale)}
+                    </p>
+                    <p className="truncate font-mono text-xs text-muted-foreground" title={p.sku}><bdi dir="ltr">{p.sku}</bdi></p>
+                    <dl className="mt-1.5 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs">
+                      <div>
+                        <dt className="text-muted-foreground">{t('quantitySold')}</dt>
+                        <dd className="whitespace-nowrap tabular-nums text-foreground">{formatNumber(p.totalQuantitySold)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">{t('revenue')}</dt>
+                        <dd data-testid="top-product-card-revenue" className="whitespace-nowrap tabular-nums text-foreground"><Money value={p.revenueEgp} /></dd>
+                      </div>
+                      <div className="text-end">
+                        <dt className="text-muted-foreground">{t('margin')}</dt>
+                        <dd className="whitespace-nowrap tabular-nums">{margin(p)}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 }

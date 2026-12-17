@@ -249,7 +249,7 @@ export function waterfallRows(d: ProfitAndLoss): { rows: WaterfallRow[]; zero: n
       start: pct(Math.min(r.a, r.b) - lo),
       width: pct(Math.abs(r.b - r.a)),
     })),
-    zero: pct(-lo),
+    zero: pct(-lo) || 0,
   };
 }
 
@@ -303,22 +303,41 @@ export function ProfitAndLossSection() {
     : '';
 
   return (
-    <section data-testid="pnl" className="rounded-xl border border-border bg-card p-4 sm:p-6">
+    <section data-testid="pnl" className="rounded-[10px] border border-border bg-card p-5 sm:p-6">
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">{t('pnl.title')}</h2>
+          <h2 className="apex-heading text-xl font-extrabold text-foreground">{t('pnl.title')}</h2>
           <p data-testid="pnl-range" className="mt-0.5 min-h-5 text-sm text-muted-foreground">
             {rangeText}
           </p>
         </div>
         <div className="flex flex-col gap-2 lg:items-end">
-          <FilterPills
-            testId="pnl-period"
-            label={t('pnl.period')}
-            value={period}
-            onChange={(next) => next !== period && go(next)}
-            options={PERIODS.map((p) => ({ value: p, label: t(`pnl.periods.${p}`) }))}
-          />
+          <div
+            role="group"
+            aria-label={t('pnl.period')}
+            data-testid="pnl-period"
+            className="inline-flex flex-wrap rounded-[6px] border border-border bg-background p-1 gap-0.5"
+          >
+            {PERIODS.map((p) => {
+              const active = p === period;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => p !== period && go(p)}
+                  className={cn(
+                    'cursor-pointer rounded-[4px] px-3 py-1.5 text-xs font-bold transition-colors',
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t(`pnl.periods.${p}`)}
+                </button>
+              );
+            })}
+          </div>
           {period === 'custom' && (
             <DateRangeFilter
               idPrefix="pnl"
@@ -407,16 +426,25 @@ function ProfitAndLossBody({
   return (
     <div className="@container space-y-5">
       <Hero data={data} />
-      <div>
-        <Waterfall data={data} onOpen={whole ? () => setOpened(whole) : undefined} />
-        <p data-testid="pnl-hint" className="mt-2 text-xs text-muted-foreground">
-          {whole ? t('pnl.breakdown.clickHint') : t('pnl.breakdown.clickHintLong')}
-        </p>
+      <div className="grid gap-5 @[44rem]:grid-cols-[1.15fr_1fr]">
+        <div className="rounded-[8px] border border-border bg-background p-4 sm:p-5">
+          <p className="mb-3 text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+            {t('pnl.howItAddsUp')}
+          </p>
+          <Waterfall data={data} onOpen={whole ? () => setOpened(whole) : undefined} />
+          <p data-testid="pnl-hint" className="mt-3 text-xs text-muted-foreground">
+            {whole ? t('pnl.breakdown.clickHint') : t('pnl.breakdown.clickHintLong')}
+          </p>
+        </div>
+        <div className="rounded-[8px] border border-border bg-background p-4 sm:p-5">
+          <WhereMoneyWent data={data} categoryLabel={categoryLabel} />
+        </div>
       </div>
-      <div className="grid gap-6 @[35rem]:grid-cols-2 @[35rem]:gap-5">
-        <Expenses rows={data.expensesByCategory} categoryLabel={categoryLabel} />
-        <Buckets buckets={data.buckets} granularity={data.granularity} onOpen={setOpened} />
-      </div>
+      {data.buckets.length > 0 && (
+        <div className="rounded-[8px] border border-border bg-background p-4 sm:p-5">
+          <Buckets buckets={data.buckets} granularity={data.granularity} onOpen={setOpened} />
+        </div>
+      )}
       {opened && (
         <PnlBreakdown
           key={`${opened.from}…${opened.to}`}
@@ -430,33 +458,65 @@ function ProfitAndLossBody({
   );
 }
 
-/** The net profit, large, in green; a loss in red and named a loss. Its share of sales beside it. */
+/** 4-across S&F Apex KPI strip: Revenue, Gross profit, Expenses, Net profit. */
 function Hero({ data }: { data: ProfitAndLoss }) {
   const t = useTranslations('analytics');
   const pct = usePct();
   const loss = data.netProfitEgp < 0;
   return (
-    <div data-testid="pnl-net" data-loss={loss || undefined} className="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
-      <p
-        data-testid="pnl-net-value"
-        className={cn('text-[1.75rem] font-semibold leading-tight tracking-tight @[35rem]:text-[2.125rem]', tone(data.netProfitEgp))}
-      >
-        <Money value={data.netProfitEgp} className="tabular-nums" />
-      </p>
-      {data.netProfitPctOfSales !== null && (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 @[42rem]:grid-cols-4">
+      <div className="rounded-[10px] border border-border bg-background p-4">
+        <p className="text-xs font-semibold text-muted-foreground">{t('pnl.sales')}</p>
+        <p className="mt-1.5 whitespace-nowrap text-lg font-extrabold tracking-tight text-foreground @[56rem]:text-2xl">
+          <Money value={data.salesEgp} className="tabular-nums" />
+        </p>
+      </div>
+
+      <div className="rounded-[10px] border border-border bg-background p-4">
+        <p className="text-xs font-semibold text-muted-foreground">{t('pnl.grossProfit')}</p>
+        <p className="mt-1.5 whitespace-nowrap text-lg font-extrabold tracking-tight text-foreground @[56rem]:text-2xl">
+          <Money value={data.grossProfitEgp} className="tabular-nums" />
+        </p>
         <span
-          data-testid="pnl-pct"
-          className={cn(
-            'rounded-full px-2.5 py-0.5 text-xs font-medium',
-            loss ? 'bg-destructive/10 text-destructive' : 'bg-success/10 text-success',
-          )}
+          data-testid="pnl-gross-pct"
+          className="mt-1.5 inline-block rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground"
         >
-          {t.rich('pnl.ofSales', { pct: pct(data.netProfitPctOfSales), n: (chunks) => <bdi dir="ltr">{chunks}</bdi> })}
+          {t.rich('pnl.ofSales', {
+            pct: data.grossProfitPctOfSales === null ? '—' : pct(data.grossProfitPctOfSales),
+            n: (chunks) => <bdi dir="ltr">{chunks}</bdi>,
+          })}
         </span>
-      )}
-      <span data-testid="pnl-net-note" className="text-xs text-muted-foreground">
-        {loss ? t('pnl.netLoss') : t('pnl.netProfit')}
-      </span>
+      </div>
+
+      <div className="rounded-[10px] border border-border bg-background p-4">
+        <p className="text-xs font-semibold text-muted-foreground">{t('pnl.expenses')}</p>
+        <p className="mt-1.5 whitespace-nowrap text-lg font-extrabold tracking-tight text-foreground @[56rem]:text-2xl">
+          <Money value={data.expensesEgp} className="tabular-nums" />
+        </p>
+      </div>
+
+      <div data-testid="pnl-net" data-loss={loss || undefined} className="rounded-[10px] border border-border bg-background p-4">
+        <p data-testid="pnl-net-note" className="text-xs font-semibold text-muted-foreground">
+          {loss ? t('pnl.netLoss') : t('pnl.netProfit')}
+        </p>
+        <p
+          data-testid="pnl-net-value"
+          className={cn('mt-1.5 whitespace-nowrap text-lg font-extrabold tracking-tight @[56rem]:text-2xl', tone(data.netProfitEgp))}
+        >
+          <Money value={data.netProfitEgp} className="tabular-nums" />
+        </p>
+        {data.netProfitPctOfSales !== null && (
+          <span
+            data-testid="pnl-pct"
+            className={cn(
+              'mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+              loss ? 'bg-destructive/12 text-destructive' : 'bg-success/12 text-success',
+            )}
+          >
+            {t.rich('pnl.ofSales', { pct: pct(data.netProfitPctOfSales), n: (chunks) => <bdi dir="ltr">{chunks}</bdi> })}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -500,9 +560,11 @@ function Waterfall({ data, onOpen }: { data: ProfitAndLoss; onOpen?: () => void 
   };
 
   return (
-    <div data-testid="pnl-waterfall" className="flex flex-col gap-2">
+    <div data-testid="pnl-waterfall" className="divide-y divide-border">
       {rows.map((r) => {
-        const strong = r.kind === 'subtotal' || r.kind === 'total';
+        const isTotal = r.kind === 'total';
+        const isSubtotal = r.kind === 'subtotal';
+        const strong = isTotal || isSubtotal;
         const Row = onOpen ? 'button' : 'div';
         return (
           <Row
@@ -514,50 +576,128 @@ function Waterfall({ data, onOpen }: { data: ProfitAndLoss; onOpen?: () => void 
             data-kind={r.kind}
             aria-label={`${label[r.key]}: ${formatMoney(r.amount)}`}
             className={cn(
-              ROW_GRID,
-              'w-full rounded-md text-start',
-              r.kind === 'total' && 'mt-1 border-t border-border pt-2.5',
-              onOpen &&
-                'cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              'flex w-full items-center justify-between gap-3 py-2.5 text-start text-sm',
+              isTotal && 'mt-1 border-t-2 border-border pt-3 text-base font-extrabold',
+              onOpen && 'cursor-pointer rounded px-1 -mx-1 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
             )}
           >
-            <span className={cn('min-w-0 leading-tight', strong ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+            <span className={cn('min-w-0', strong ? 'font-semibold text-foreground' : 'text-foreground/85')}>
               <span data-label="">{label[r.key]}</span>
-              {r.key === 'gross' && (
-                <span data-testid="pnl-gross-pct" className="block text-[11px] font-normal text-muted-foreground">
-                  {t.rich('pnl.ofSales', { pct: pct(data.grossProfitPctOfSales), n: (chunks) => <bdi dir="ltr">{chunks}</bdi> })}
-                </span>
-              )}
-            </span>
-            <span aria-hidden="true" className="relative h-6 overflow-hidden rounded-md bg-muted">
-              {r.width > 0 && (
-                <span
-                  data-wf-bar=""
-                  data-start={Math.round(r.start * 100) / 100}
-                  data-width={Math.round(r.width * 100) / 100}
-                  className={cn('absolute inset-y-0 min-w-[3px] rounded-md', BAR_TONE[r.key](r.amount))}
-                  style={{ insetInlineStart: `${r.start}%`, width: `${r.width}%` }}
-                />
-              )}
-              {zero > 0 && (
-                <span className="absolute inset-y-0 w-px bg-foreground/40" style={{ insetInlineStart: `${zero}%` }} />
-              )}
             </span>
             <span
               data-amount=""
               title={formatMoney(r.amount)}
               className={cn(
-                'whitespace-nowrap text-end tabular-nums',
-                strong ? cn('font-semibold', r.kind === 'total' ? tone(r.amount) : 'text-foreground') : 'text-foreground',
-                r.key === 'exchange' && tone(r.amount),
+                'whitespace-nowrap text-end font-bold tabular-nums',
+                isTotal || r.key === 'exchange'
+                  ? tone(r.amount)
+                  : r.kind === 'minus'
+                    ? 'text-muted-foreground'
+                    : 'text-foreground',
               )}
             >
-              {/* The digits and their sign are one LTR run; the cell aligns to the page's own end. */}
               <bdi dir="ltr">{signed(r.amount, r.kind === 'plus')}</bdi>
             </span>
           </Row>
         );
       })}
+    </div>
+  );
+}
+
+/** Right-side Apex box: "Where the money went" horizontal percentage bars + expandable expenses. */
+function WhereMoneyWent({
+  data,
+  categoryLabel,
+}: {
+  data: ProfitAndLoss;
+  categoryLabel: (category: string) => string;
+}) {
+  const t = useTranslations('analytics');
+  const { formatMoney, formatNumber } = useNumberFormat();
+  const [open, setOpen] = useState(false);
+  const totalOut = data.cogsEgp + data.expensesEgp;
+  const cogsShare = totalOut > 0 ? Math.min(100, (data.cogsEgp / totalOut) * 100) : 0;
+  const rows = data.expensesByCategory;
+  const shown = open ? rows : rows.slice(0, TOP_CATEGORIES);
+  const rest = rows.slice(TOP_CATEGORIES);
+  const restTotal = rest.reduce((s, c) => s + Math.round(c.amountEgp * 100), 0) / 100;
+
+  return (
+    <div data-testid="pnl-where-money-went" className="space-y-4">
+      <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+        {t('pnl.whereMoneyWent')}
+      </p>
+
+      {data.cogsEgp > 0 && (
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between gap-2 text-xs font-semibold">
+            <span className="truncate text-foreground">{t('pnl.breakdown.cogs')}</span>
+            <span className="shrink-0 tabular-nums text-muted-foreground">
+              <bdi dir="ltr">{formatMoney(data.cogsEgp)}</bdi> ({formatNumber(cogsShare, { maximumFractionDigits: 1 })}%)
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-[4px] bg-muted">
+            <div
+              className="h-full rounded-[4px] bg-accent-500"
+              style={{ width: `${Math.max(3, cogsShare)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2.5">
+        <h3 className="text-xs font-semibold text-muted-foreground">{t('pnl.largestExpenses')}</h3>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('pnl.noExpenses')}</p>
+        ) : (
+          <>
+            <ul data-testid="pnl-categories" className="space-y-3">
+              {shown.map((c) => {
+                const share = totalOut > 0 ? Math.min(100, (Math.abs(c.amountEgp) / totalOut) * 100) : 0;
+                return (
+                  <li key={c.category} data-category={c.category} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2 text-xs font-semibold">
+                      <span className="min-w-0 truncate text-foreground" title={categoryLabel(c.category)}>
+                        <bdi>{categoryLabel(c.category)}</bdi>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        <bdi dir="ltr">{formatMoney(c.amountEgp)}</bdi> ({formatNumber(share, { maximumFractionDigits: 1 })}%)
+                      </span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-[4px] bg-muted">
+                      <div
+                        className={cn('h-full rounded-[4px]', c.amountEgp < 0 ? 'bg-success/60' : 'bg-primary')}
+                        style={{ width: `${Math.max(c.amountEgp !== 0 ? 3 : 0, share)}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {rest.length > 0 && (
+              <button
+                type="button"
+                data-testid="pnl-more"
+                aria-expanded={open}
+                onClick={() => setOpen((o) => !o)}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {open ? (
+                  t('pnl.showFewer')
+                ) : (
+                  <>
+                    {t('pnl.moreCategories', { count: rest.length })}
+                    <span aria-hidden="true">·</span>
+                    <Money value={restTotal} />
+                  </>
+                )}
+                <ChevronDown aria-hidden="true" className={cn('size-3.5 transition-transform', open ? 'rotate-180' : '')} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -702,7 +842,7 @@ function Buckets({
                   ? () => setOpenWeek(b.key)
                   : () => onOpen({ from: b.from, to: b.to, label: bucketLabel(b, granularity, locale, 'full') })
               }
-              className="flex h-full w-full cursor-pointer flex-col items-start rounded-lg bg-muted/60 px-2.5 py-2 text-start text-xs hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="flex h-full w-full cursor-pointer flex-col items-start rounded-[8px] border border-border bg-card px-3 py-2.5 text-start text-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span className="whitespace-nowrap text-muted-foreground">{tileLabel(b, i)}</span>
               <span

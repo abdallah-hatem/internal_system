@@ -15,9 +15,9 @@ const ICONS: Record<QuickActionKey, typeof Plus> = {
 
 /** The quick-action tile's look — the first action is filled, the rest outlined. */
 function quickActionClass(primary: boolean): string {
-  return `inline-flex min-h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors active:scale-[0.98] ${
+  return `inline-flex min-h-[42px] cursor-pointer touch-manipulation select-none items-center justify-center gap-2 rounded-[6px] px-4 text-sm font-bold transition-colors active:scale-[0.98] ${
     primary
-      ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+      ? 'bg-primary text-primary-foreground hover:opacity-90'
       : 'border border-border bg-card text-card-foreground hover:bg-muted'
   }`;
 }
