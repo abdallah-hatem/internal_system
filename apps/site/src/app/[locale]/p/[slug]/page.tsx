@@ -162,14 +162,14 @@ export default async function ProductPage({ params }: Props) {
               <div className="lbl">{t('product.gaugePay')}</div>
             </div>
             <div className="gg">
-              <span className="bt" aria-hidden="true">
-                {'HOLD'}
-              </span>
+              <div className="pips" aria-hidden="true">
+                <Icon name="clock" />
+              </div>
               <div className="val">
                 <bdi className="num">{config.holdMinutes}</bdi>
                 <small>{t('product.minutesUnit')}</small>
               </div>
-              <div className="lbl">{t('product.gaugeHold')}</div>
+              <div className="lbl">{t('product.gaugePayTime')}</div>
             </div>
           </div>
           {rest.length > 0 && <p className="p-desc">{rest.join('\n').trim()}</p>}

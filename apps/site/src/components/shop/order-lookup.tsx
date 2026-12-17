@@ -42,7 +42,7 @@ export function OrderLookup({
       {!fixedNumber && (
         <Field id="lk-number" label={t('order.number')} required error={errs.number}>
           <div className={errs.number ? 'in ltr bad' : 'in ltr'}>
-            <input id="lk-number" required autoCapitalize="characters" maxLength={40} placeholder={t('order.numberPlaceholder')} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={!!errs.number} aria-describedby={describedBy('lk-number', errs.number)} />
+            <input id="lk-number" dir="ltr" required autoCapitalize="characters" maxLength={40} placeholder={t('order.numberPlaceholder')} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={!!errs.number} aria-describedby={describedBy('lk-number', errs.number)} />
           </div>
         </Field>
       )}
@@ -51,7 +51,7 @@ export function OrderLookup({
           <span className="pre" aria-hidden="true">
             {'+20'}
           </span>
-          <input id="lk-phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={phone} onChange={(e) => setPhone((p) => nextPhoneValue(p, e.target.value))} aria-invalid={!!errs.phone} aria-describedby={describedBy('lk-phone', errs.phone)} />
+          <input id="lk-phone" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={phone} onChange={(e) => setPhone((p) => nextPhoneValue(p, e.target.value))} aria-invalid={!!errs.phone} aria-describedby={describedBy('lk-phone', errs.phone)} />
         </div>
       </Field>
       {error && (

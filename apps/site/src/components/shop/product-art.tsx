@@ -1,4 +1,5 @@
 import type { ShopProduct } from '@sf/shared';
+import { useLocale, useTranslations } from 'next-intl';
 
 /**
  * Drawn product art — glowing blueprint wireframes, ported from the Night
@@ -16,11 +17,27 @@ function ticks(cx: number, cy: number, r1: number, r2: number, n: number, cls: s
   }
   return s;
 }
+/** The drawings' words, in the reader's language. Model codes (Q58 MAX, Y30, SU8) and brands stay as printed on the product. */
+interface ArtWords {
+  side: string;
+  mic: string;
+  hard: string;
+  pieces: string;
+  rtl: boolean;
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** A word under a drawing, centred on x, in the reader's direction. */
+function word(x: number, y: number, text: string, w: ArtWords): string {
+  return `<text class="lb${w.rtl ? ' ar' : ''}" x="${x}" y="${y}" text-anchor="middle"${w.rtl ? ' direction="rtl"' : ''}>${esc(text)}</text>`;
+}
+
 function speaker(cx: number, cy: number, r: number): string {
   return `<circle class="w fw" cx="${cx}" cy="${cy}" r="${r}"/><circle class="t" cx="${cx}" cy="${cy}" r="${(r * 0.62).toFixed(1)}"/><circle class="t" cx="${cx}" cy="${cy}" r="${(r * 0.25).toFixed(1)}"/>`;
 }
 
-const ARTS: Record<ArtKind, () => string> = {
+const ARTS: Record<ArtKind, (w: ArtWords) => string> = {
   q58: () =>
     '<path class="t d" d="M92 148 L94 182 L136 178 L134 144"/>' +
     '<path class="w fw" d="M58 72 C58 56 68 48 84 47 L138 43 C156 42 164 52 165 68 L169 118 C170 134 160 142 146 143 L86 148 C70 149 61 140 60 126 Z"/>' +
@@ -48,19 +65,19 @@ const ARTS: Record<ArtKind, () => string> = {
     '<path class="t" d="M140 134 C150 144 152 150 156 154"/>' +
     speaker(170, 164, 15) +
     '<text class="lb" x="94" y="130">Y30</text>',
-  'y30-side': () =>
+  'y30-side': (w) =>
     '<path class="w fw" d="M74 54 C92 46 120 48 132 58 L140 134 C128 146 98 148 80 140 Z"/>' +
     '<path class="t" d="M84 62 L90 134"/><path class="t" d="M124 64 L130 132"/>' +
     '<rect class="r" x="96" y="80" width="18" height="40" rx="9"/>' +
     '<path class="w" d="M120 54 L136 30"/><circle class="rf" cx="137" cy="28" r="3"/>' +
     '<path class="t d" d="M70 150 L140 150"/><path class="t" d="M70 146 v8 M140 146 v8"/>' +
-    '<text class="lb" x="92" y="166">SIDE</text>',
-  mic: () =>
+    word(104, 166, w.side, w),
+  mic: (w) =>
     '<path class="w" d="M160 40 C140 70 120 96 90 120 C76 131 62 138 50 142"/>' +
     '<path class="t" d="M166 44 C146 74 126 100 96 124"/>' +
     '<ellipse class="w fw d" cx="40" cy="146" rx="22" ry="16"/><ellipse class="t" cx="40" cy="146" rx="12" ry="8"/>' +
     '<rect class="r" x="150" y="28" width="26" height="18" rx="5" transform="rotate(30 163 37)"/>' +
-    '<text class="lb" x="96" y="160">MIC</text>',
+    word(105, 160, w.mic, w),
   spk: () =>
     speaker(66, 96, 34) +
     speaker(140, 112, 34) +
@@ -84,13 +101,13 @@ const ARTS: Record<ArtKind, () => string> = {
     '<path class="w" d="M60 122 C40 124 30 134 28 146"/><path class="w" d="M150 118 C168 120 176 130 178 140"/>' +
     '<rect class="r" x="170" y="138" width="14" height="10" rx="2"/>' +
     '<text class="lb" x="80" y="186">TACTICAL KNIGHT</text>',
-  waist: () =>
+  waist: (w) =>
     '<path class="w" d="M36 100 L10 104"/><path class="w" d="M164 100 L190 104"/><rect class="w" x="176" y="98" width="14" height="12" rx="2"/>' +
     '<path class="w fw" d="M36 98 C36 70 62 58 100 58 C138 58 164 70 164 98 C164 130 138 144 100 144 C62 144 36 130 36 98Z"/>' +
     '<path class="t" d="M50 80 C70 70 130 70 150 80M48 120 C70 132 130 132 152 120"/>' +
     '<path class="r" d="M42 98 C62 86 138 86 158 98"/><rect class="w" x="146" y="88" width="8" height="14" rx="2"/>' +
-    '<text class="lb" x="86" y="116">HARD</text>',
-  screws: () => {
+    word(98, 116, w.hard, w),
+  screws: (w) => {
     let s =
       '<path class="t" d="M30 52 L46 34 L186 34 L170 52"/><path class="t" d="M186 34 L186 138 L170 156"/>' +
       '<rect class="w fw" x="30" y="52" width="140" height="104" rx="8"/>';
@@ -103,7 +120,7 @@ const ARTS: Record<ArtKind, () => string> = {
         const red = (x + y) % 3 === 0;
         s += `<circle class="${red ? 'r' : 'w'}" cx="${cx}" cy="${cy}" r="6.5"/><path class="t" d="M${cx - 3} ${cy}h6M${cx} ${cy - 3}v6"/>`;
       }
-    return s + '<text class="lb" x="70" y="176">177 PCS</text>';
+    return s + word(90, 176, w.pieces, w);
   },
   box: () =>
     '<path class="t" d="M40 62 L100 34 L160 62"/>' +
@@ -133,13 +150,15 @@ export function artViews(kind: ArtKind): ArtKind[] {
 }
 
 export function ProductArt({ kind, label, className }: { kind: ArtKind; label: string; className?: string }) {
+  const t = useTranslations('art');
+  const words: ArtWords = { side: t('side'), mic: t('mic'), hard: t('hard'), pieces: t('pieces', { n: 177 }), rtl: useLocale() === 'ar' };
   return (
     <svg
       className={className ? `art ${className}` : 'art'}
       viewBox="0 0 200 200"
       role="img"
       aria-label={label}
-      dangerouslySetInnerHTML={{ __html: ARTS[kind]() }}
+      dangerouslySetInnerHTML={{ __html: ARTS[kind](words) }}
     />
   );
 }

@@ -11,7 +11,7 @@ const CY = 200;
 const N = 60;
 const angle = (v: number) => -225 + (v / 12) * 270;
 
-export function Tach({ rest = 3.4 }: { rest?: number }) {
+export function Tach({ rest = 3.4, unit }: { rest?: number; unit: string }) {
   const segs: { a: number; red: boolean; lit: boolean; i: number }[] = [];
   for (let i = 0; i < N; i++) {
     const v = ((i + 0.5) / N) * 12;
@@ -62,7 +62,7 @@ export function Tach({ rest = 3.4 }: { rest?: number }) {
         </g>
       ))}
       <text className="x1000" x="200" y="372">
-        {'x1000 r/min'}
+        {unit}
       </text>
       <g className="ptr" style={{ '--rest': `${angle(rest).toFixed(1)}deg` } as CSSProperties}>
         <path d="M150 200 L192 200 L192 196 L150 199 Z" transform="translate(196 0)" />

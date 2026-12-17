@@ -163,6 +163,23 @@ describe('checkout', () => {
     expect(screen.getByText(ar.checkout.closed)).toBeInTheDocument();
   });
 
+  it('with orders closed, no hint about paying or our call: there is no order to pay for', async () => {
+    const user = userEvent.setup();
+    renderIntl(<CheckoutForm config={{ ...config, ordersOpen: false }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    const holdHint = ar.checkout.holdHint.replace('{minutes}', '20');
+    expect(screen.queryByText(holdHint)).toBeNull();
+    await user.click(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) }));
+    expect(screen.queryByText(ar.checkout.holdHintCod)).toBeNull();
+    expect(screen.getByText(ar.checkout.estimate)).toBeInTheDocument();
+  });
+
+  it('free-text fields take their direction from what is typed, so Arabic on /en reads in order', async () => {
+    renderIntl(<CheckoutForm config={config} />, 'en');
+    for (const id of ['co-name', 'co-city', 'co-line', 'co-notes']) expect(document.getElementById(id), id).toHaveAttribute('dir', 'auto');
+    for (const id of ['co-phone', 'co-email']) expect(document.getElementById(id), id).toHaveAttribute('dir', 'ltr');
+  });
+
   it('the honeypot is out of reach: not in the tab order and hidden from assistive tech', async () => {
     renderIntl(<CheckoutForm config={config} />);
     const hp = document.getElementById('co-website')!;

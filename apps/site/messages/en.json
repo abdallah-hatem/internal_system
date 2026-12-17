@@ -77,11 +77,12 @@
     "reasonOriginalBody": "We import it ourselves, so what you see is what arrives.",
     "reasonWhatsappTitle": "Questions? WhatsApp us",
     "reasonWhatsappBody": "Fit, sizes, compatibility: ask us.",
-    "empty": "The shelves are being stocked. Come back soon."
+    "empty": "The shelves are being stocked. Come back soon.",
+    "tachUnit": "x1000 r/min"
   },
   "products": {
     "title": "All products",
-    "searchTitle": "Results for “{q}”",
+    "searchTitle": "Results for “<query>{q}</query>”",
     "categoryLabel": "Category",
     "allCategories": "All",
     "sortLabel": "Sort by",
@@ -93,7 +94,6 @@
     "emptySearch": "No products match “{q}”. Try another word.",
     "clear": "Clear filters",
     "summary": "Showing {from}–{to} of {total}",
-    "summaryNone": "No products",
     "pagination": "Pages",
     "first": "First page",
     "prev": "Previous page",
@@ -119,11 +119,12 @@
     "gaugeDeliveryFree": "Free delivery from {amount}",
     "gaugePay": "Ways to pay",
     "gaugePayValue": "{count, plural, =0 {—} one {1} other {#}}",
-    "gaugeHold": "Minutes to pay",
+    "gaugePayTime": "Time to pay",
     "minutesUnit": "min",
     "details": "Details",
     "category": "Category",
-    "sku": "Code"
+    "sku": "Code",
+    "viewTag": "VIEW {n} / {total}"
   },
   "cart": {
     "title": "Cart",
@@ -231,7 +232,7 @@
     "send": "I've paid — send proof",
     "sending": "Sending…",
     "needFile": "Choose the transfer screenshot first.",
-    "held": "Pay by {time}. Once you send the proof, we check it and confirm your order.",
+    "payBy": "Pay by {time}. Once you send the proof, we check it and confirm your order.",
     "expiredHold": "The time to pay has passed.",
     "nextTitle": "After you send the proof",
     "next1Title": "We check our account",
@@ -240,7 +241,6 @@
     "next2Body": "On WhatsApp (and email if you gave one) as soon as we confirm.",
     "next3Title": "We prepare and ship",
     "next3Body": "Track it any time with its number and your mobile.",
-    "nextCodTitle": "What happens next",
     "nextCod1Title": "We call you",
     "nextCod1Body": "To confirm the order and the address.",
     "nextCod2Title": "We prepare and ship",
@@ -250,7 +250,7 @@
     "safeTitle": "We will never ask for a card number, password or OTP code.",
     "safeBody": "The transfer is made from your own app only, and we never see your account details.",
     "helpTitle": "Need help with the transfer?",
-    "helpBody": "WhatsApp us and mention order {number}.",
+    "helpBody": "WhatsApp us and mention order <n>{number}</n>.",
     "helpMessage": "Hello S&F, about my order {number}",
     "summary": "Order {number}",
     "delivery": "Delivery: {place}",
@@ -263,7 +263,13 @@
     "trip": "Order progress",
     "timeline": "History",
     "paidWith": "Payment: {method}",
-    "refresh": "Refresh status"
+    "refresh": "Refresh status",
+    "whatNextTitle": "What happens next",
+    "next4Title": "It reaches you",
+    "next4Body": "Nothing to pay at the door: it is already paid.",
+    "safeBodyCod": "You pay the courier in cash once the order is in your hands, never before.",
+    "safeBodyPaid": "Your payment is done. Nobody from S&F will ask you to pay again, or for your account details.",
+    "helpTitleOrder": "Questions about your order?"
   },
   "status": {
     "PLACED": "Placed",
@@ -281,7 +287,23 @@
     "EXPIREDBody": "This order was cancelled because it wasn't paid or confirmed in time. You can order again.",
     "RETURNEDBody": "The order came back to us and nothing was charged.",
     "DELIVEREDBody": "Delivered. Ride safe!",
-    "orderAgain": "Order again"
+    "orderAgain": "Order again",
+    "AWAITING_PAYMENTBody": "Waiting for your InstaPay transfer.",
+    "AWAITING_CONFIRMATIONBody": "We will call you soon to confirm the order and the address. Keep your phone near you.",
+    "CONFIRMEDBody": "Confirmed. We are preparing it and will message you on WhatsApp when it leaves.",
+    "PAIDBody": "Your payment arrived. We are preparing the order and will message you when it ships.",
+    "SHIPPEDBodyCod": "On its way. Have {amount} ready in cash for the courier.",
+    "SHIPPEDBodyInstapay": "On its way. It is paid, so there is nothing to pay at the door."
+  },
+  "trip": {
+    "PLACED": "Placed",
+    "AWAITING_PAYMENT": "Payment",
+    "PAYMENT_SUBMITTED": "Checking",
+    "PAID": "Paid",
+    "AWAITING_CONFIRMATION": "Our call",
+    "CONFIRMED": "Confirmed",
+    "SHIPPED": "Shipped",
+    "DELIVERED": "Delivered"
   },
   "track": {
     "title": "Track your order",
@@ -298,7 +320,8 @@
   "closed": {
     "banner": "We are not taking new orders right now. Browsing is open.",
     "maintenanceTitle": "We'll be right back",
-    "maintenanceBody": "The shop is closed for a short while. Message us on WhatsApp if you need anything."
+    "maintenanceBody": "The shop is closed for a short while. Message us on WhatsApp if you need anything.",
+    "maintenanceBand": "The shop is closed to new orders for a short while. Orders already placed carry on as usual."
   },
   "notFound": {
     "title": "Wrong turn",
@@ -338,5 +361,11 @@
     "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for an order with another phone number. Press Place order again to start a new one.",
     "SHOP_ORDER_EXPIRED": "This order expired: it wasn't paid in time. Place it again.",
     "thisProduct": "this product"
+  },
+  "art": {
+    "side": "SIDE",
+    "mic": "MIC",
+    "hard": "HARD",
+    "pieces": "{n} PCS"
   }
 }

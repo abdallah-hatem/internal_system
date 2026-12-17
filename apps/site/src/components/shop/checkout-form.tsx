@@ -127,7 +127,7 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
           </legend>
           <Field id="co-name" label={t('checkout.name')} required error={err('name')} className="clear-both">
             <div className={err('name') ? 'in bad' : 'in'}>
-              <input id="co-name" name="name" autoComplete="name" required maxLength={80} placeholder={t('checkout.namePlaceholder')} value={input.name} onChange={set('name')} aria-invalid={!!err('name')} aria-describedby={describedBy('co-name', err('name'))} />
+              <input id="co-name" dir="auto" name="name" autoComplete="name" required maxLength={80} placeholder={t('checkout.namePlaceholder')} value={input.name} onChange={set('name')} aria-invalid={!!err('name')} aria-describedby={describedBy('co-name', err('name'))} />
             </div>
           </Field>
           <Field id="co-phone" label={t('checkout.phone')} required error={err('phone')} hint={t('checkout.phoneHint')}>
@@ -135,7 +135,7 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
               <span className="pre" aria-hidden="true">
                 {'+20'}
               </span>
-              <input id="co-phone" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={input.phone} onChange={set('phone')} aria-invalid={!!err('phone')} aria-describedby={describedBy('co-phone', err('phone'), t('checkout.phoneHint'))} />
+              <input id="co-phone" dir="ltr" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={input.phone} onChange={set('phone')} aria-invalid={!!err('phone')} aria-describedby={describedBy('co-phone', err('phone'), t('checkout.phoneHint'))} />
             </div>
           </Field>
           <div className="row2">
@@ -144,23 +144,23 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
             </Field>
             <Field id="co-city" label={t('checkout.city')} required error={err('city')}>
               <div className={err('city') ? 'in bad' : 'in'}>
-                <input id="co-city" name="city" autoComplete="address-level2" required maxLength={80} placeholder={t('checkout.cityPlaceholder')} value={input.city} onChange={set('city')} aria-invalid={!!err('city')} aria-describedby={describedBy('co-city', err('city'))} />
+                <input id="co-city" dir="auto" name="city" autoComplete="address-level2" required maxLength={80} placeholder={t('checkout.cityPlaceholder')} value={input.city} onChange={set('city')} aria-invalid={!!err('city')} aria-describedby={describedBy('co-city', err('city'))} />
               </div>
             </Field>
           </div>
           <Field id="co-line" label={t('checkout.address')} required error={err('line')}>
             <div className={err('line') ? 'in bad' : 'in'}>
-              <textarea id="co-line" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
+              <textarea id="co-line" dir="auto" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
             </div>
           </Field>
           <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')}>
             <div className="in">
-              <textarea id="co-notes" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />
+              <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />
             </div>
           </Field>
           <Field id="co-email" label={t('checkout.email')} optionalNote={t('checkout.emailHint')} error={err('email')} className="mb-0">
             <div className={err('email') ? 'in ltr bad' : 'in ltr'}>
-              <input id="co-email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'))} />
+              <input id="co-email" dir="ltr" name="email" type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'))} />
             </div>
           </Field>
           <div className="hp" aria-hidden="true">
@@ -237,10 +237,12 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
             {submitting ? <span className="spin" aria-hidden="true" /> : <Icon name="check" weight="bold" />}
             {submitting ? t('checkout.placing') : t('checkout.place')}
           </button>
-          <p className="hint">
-            <Icon name="info" />
-            {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { minutes: config.holdMinutes || SHOP_HOLD_MINUTES })}
-          </p>
+          {config.ordersOpen && (
+            <p className="hint">
+              <Icon name="info" />
+              {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { minutes: config.holdMinutes || SHOP_HOLD_MINUTES })}
+            </p>
+          )}
           <p className="hint mt-1">{t('checkout.estimate')}</p>
         </div>
       </aside>

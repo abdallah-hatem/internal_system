@@ -4,7 +4,10 @@ import type { ReactNode } from 'react';
 import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 
-/** Always shown, even when everything fits on one page: the summary and first / previous / pages / next / last. */
+/**
+ * The summary and first / previous / pages / next / last. Nothing at all when there are no results (the empty state
+ * says so), and the summary alone when everything fits on one page.
+ */
 export async function Pagination({
   meta,
   basePath,
@@ -15,6 +18,7 @@ export async function Pagination({
   query: (over: Record<string, string | number | undefined>) => Record<string, string>;
 }) {
   const t = await getTranslations('products');
+  if (meta.total === 0) return null;
   const last = Math.max(1, meta.totalPages);
   const page = Math.min(meta.page, last);
   const from = meta.total === 0 ? 0 : (page - 1) * meta.pageSize + 1;
@@ -34,9 +38,10 @@ export async function Pagination({
     );
   return (
     <div className="pager">
-      <span className="sumtxt">{meta.total === 0 ? t('summaryNone') : t('summary', { from, to, total: meta.total })}</span>
+      <span className="sumtxt">{t('summary', { from, to, total: meta.total })}</span>
+      {last > 1 && (
       <nav aria-label={t('pagination')}>
-        {step(1, t('first'), <><Icon name="caretLeft" weight="bold" className="flip-r" /><Icon name="caretLeft" weight="bold" className="flip-r -ms-2.5" /></>, page <= 1)}
+        {step(1, t('first'), <Icon name="caretFirst" weight="bold" className="flip-r" />, page <= 1)}
         {step(page - 1, t('prev'), <Icon name="caretLeft" weight="bold" className="flip-r" />, page <= 1)}
         {pages.map((p) => (
           <Link key={p} href={href(p)} scroll={false} aria-label={t('page', { n: p })} aria-current={p === page ? 'page' : undefined}>
@@ -44,8 +49,9 @@ export async function Pagination({
           </Link>
         ))}
         {step(page + 1, t('next'), <Icon name="caretRight" weight="bold" className="flip-r" />, page >= last)}
-        {step(last, t('last'), <><Icon name="caretRight" weight="bold" className="flip-r" /><Icon name="caretRight" weight="bold" className="flip-r -ms-2.5" /></>, page >= last)}
+        {step(last, t('last'), <Icon name="caretLast" weight="bold" className="flip-r" />, page >= last)}
       </nav>
+      )}
     </div>
   );
 }

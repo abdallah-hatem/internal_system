@@ -1,6 +1,8 @@
 import type { IconProps } from '@phosphor-icons/react';
 import {
   ArrowClockwiseIcon,
+  CaretDoubleLeftIcon,
+  CaretDoubleRightIcon,
   CaretDownIcon,
   CaretLeftIcon,
   CaretRightIcon,
@@ -47,6 +49,8 @@ import type { ComponentType } from 'react';
 const SET = {
   refresh: ArrowClockwiseIcon,
   caretDown: CaretDownIcon,
+  caretFirst: CaretDoubleLeftIcon,
+  caretLast: CaretDoubleRightIcon,
   caretLeft: CaretLeftIcon,
   caretRight: CaretRightIcon,
   checkCircle: CheckCircleIcon,
@@ -86,13 +90,16 @@ const SET = {
 
 export type IconName = keyof typeof SET;
 
+/** Geometric utility marks: duotone draws a grey box behind them, so they are always bold (docs/DESIGN.md, Icon Weight Rule). */
+const ALWAYS_BOLD: ReadonlySet<IconName> = new Set(['close', 'plus', 'minus', 'check']);
+
 /** Icons that point "forward" in reading order flip under RTL. */
 export function Icon({ name, className, weight = 'duotone', label }: { name: IconName; className?: string; weight?: IconProps['weight']; label?: string }) {
   const C = SET[name];
   return (
     <C
       className={className ? `ic ${className}` : 'ic'}
-      weight={weight}
+      weight={ALWAYS_BOLD.has(name) ? 'bold' : weight}
       aria-hidden={label ? undefined : true}
       aria-label={label}
       role={label ? 'img' : undefined}

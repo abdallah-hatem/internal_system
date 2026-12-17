@@ -9,6 +9,7 @@ import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, isNotFound } from '@/lib/api';
 import { countdown, formatDateTime } from '@/lib/dates';
+import { formatAmount } from '@/lib/money';
 import { pick, productName, whatsappLink } from '@/lib/localise';
 import { rememberOrderPhone, orderPhone } from '@/lib/session';
 import { useErrorText } from '@/lib/use-error-text';
@@ -21,9 +22,26 @@ import { TripMeter } from './trip-meter';
 
 type OrderConfig = Pick<ShopConfig, 'instapay' | 'whatsappNumber' | 'deliveryFees'>;
 
-const INSTAPAY_STEPS: ShopOrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID', 'SHIPPED'];
+const INSTAPAY_STEPS: ShopOrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID', 'SHIPPED', 'DELIVERED'];
 const COD_STEPS: ShopOrderStatus[] = ['AWAITING_CONFIRMATION', 'CONFIRMED', 'SHIPPED', 'DELIVERED'];
 const ENDED: ShopOrderStatus[] = ['CANCELLED', 'EXPIRED', 'RETURNED'];
+/** Nothing more will happen to these: no Refresh, no "what happens next". */
+const FINAL: ShopOrderStatus[] = [...ENDED, 'DELIVERED'];
+
+/** Before the money is in our account, an InstaPay buyer is still dealing with a transfer; after it, nobody is. */
+function aboutTransfer(o: Pick<PublicShopOrder, 'status' | 'paymentMethod'>): boolean {
+  return o.paymentMethod === 'INSTAPAY' && (o.status === 'AWAITING_PAYMENT' || o.status === 'PAYMENT_SUBMITTED');
+}
+
+type StepKey = 'next1' | 'next2' | 'next3' | 'next4' | 'nextCod1' | 'nextCod2' | 'nextCod3';
+
+/** What is still to come, from where the order is now. Empty when nothing is left to tell. */
+export function stepsFrom(o: Pick<PublicShopOrder, 'status' | 'paymentMethod'>): StepKey[] {
+  if (o.paymentMethod === 'COD') {
+    return ({ AWAITING_CONFIRMATION: ['nextCod1', 'nextCod2', 'nextCod3'], CONFIRMED: ['nextCod2', 'nextCod3'], SHIPPED: ['nextCod3'] } as Partial<Record<ShopOrderStatus, StepKey[]>>)[o.status] ?? [];
+  }
+  return ({ AWAITING_PAYMENT: ['next1', 'next2', 'next3'], PAYMENT_SUBMITTED: ['next1', 'next2', 'next3'], PAID: ['next3', 'next4'], SHIPPED: ['next4'] } as Partial<Record<ShopOrderStatus, StepKey[]>>)[o.status] ?? [];
+}
 
 /** Index on the trip meter: "Placed" is step 0 and always done. */
 export function tripIndex(o: Pick<PublicShopOrder, 'status' | 'paymentMethod'>): number {
@@ -136,7 +154,7 @@ function HoldTimer({ until }: { until: string }) {
         <b className="t num" role="timer">
           {countdown(until, now)}
         </b>
-        <span>{left > 0 ? t('held', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
+        <span>{left > 0 ? t('payBy', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
       </div>
     </div>
   );
@@ -176,16 +194,17 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
   );
 }
 
-function HelpLink({ number, config }: { number: string; config: OrderConfig }) {
+function HelpLink({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
   const t = useTranslations('order');
+  const number = order.number;
   const wa = whatsappLink(config.whatsappNumber, t('helpMessage', { number }));
   if (!wa) return null;
   return (
     <a className="wa-q m-0" href={wa} target="_blank" rel="noopener noreferrer">
       <Icon name="whatsapp" />
       <div>
-        <b>{t('helpTitle')}</b>
-        <span>{t('helpBody', { number })}</span>
+        <b>{aboutTransfer(order) ? t('helpTitle') : t('helpTitleOrder')}</b>
+        <span>{t.rich('helpBody', { number, n: (c) => <bdi className="latin whitespace-nowrap">{c}</bdi> })}</span>
       </div>
       <span className="go">
         <Forward />
@@ -194,27 +213,29 @@ function HelpLink({ number, config }: { number: string; config: OrderConfig }) {
   );
 }
 
-function SafeBox() {
+function SafeBox({ order }: { order: PublicShopOrder }) {
   const t = useTranslations('order');
+  const body = order.paymentMethod === 'COD' ? t('safeBodyCod') : aboutTransfer(order) ? t('safeBody') : t('safeBodyPaid');
   return (
     <div className="safe">
       <Icon name="shield" />
       <div>
         <b>{t('safeTitle')}</b>
-        <span>{t('safeBody')}</span>
+        <span>{body}</span>
       </div>
     </div>
   );
 }
 
-function Steps({ cod }: { cod: boolean }) {
+function Steps({ order }: { order: PublicShopOrder }) {
   const t = useTranslations('order');
-  const keys = cod ? ['nextCod1', 'nextCod2', 'nextCod3'] : ['next1', 'next2', 'next3'];
+  const keys = stepsFrom(order);
+  if (keys.length === 0) return null;
   return (
     <div className="card">
       <h2 className="card-h">
         <Icon name="path" />
-        {cod ? t('nextCodTitle') : t('nextTitle')}
+        {order.status === 'AWAITING_PAYMENT' ? t('nextTitle') : t('whatNextTitle')}
       </h2>
       <ol className="steps">
         {keys.map((k, i) => (
@@ -234,7 +255,7 @@ function Steps({ cod }: { cod: boolean }) {
 function Trip({ order }: { order: PublicShopOrder }) {
   const t = useTranslations();
   const steps = order.paymentMethod === 'INSTAPAY' ? INSTAPAY_STEPS : COD_STEPS;
-  return <TripMeter label={t('order.trip')} steps={['PLACED', ...steps].map((s) => t(`status.${s}`))} current={tripIndex(order)} />;
+  return <TripMeter label={t('order.trip')} steps={['PLACED', ...steps].map((s) => t(`trip.${s}`))} current={tripIndex(order)} />;
 }
 
 function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; phone: string; config: OrderConfig; onChange: (o: PublicShopOrder) => void }) {
@@ -270,7 +291,7 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
             <div className="kv">
               <div>
                 <small>{t('order.address')}</small>
-                <b>{withBreakAfterAt(ip.address)}</b>
+                <b>{ip.address}</b>
               </div>
               <CopyButton value={ip.address} />
             </div>
@@ -304,9 +325,9 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
         </div>
         <div className="pay-side">
           {timer && <div className="only-desk">{timer}</div>}
-          <Steps cod={false} />
-          <SafeBox />
-          <HelpLink number={order.number} config={config} />
+          <Steps order={order} />
+          <SafeBox order={order} />
+          <HelpLink order={order} config={config} />
           <OrderSummary order={order} config={config} />
         </div>
       </div>
@@ -318,7 +339,17 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const ended = ENDED.includes(order.status);
+  const final = FINAL.includes(order.status);
   const cod = order.paymentMethod === 'COD';
+  const cur = locale === 'ar' ? 'ج.م' : 'EGP';
+  const body =
+    order.status === 'PAYMENT_SUBMITTED'
+      ? t('order.proofSent')
+      : order.status === 'SHIPPED'
+        ? cod
+          ? t('status.SHIPPEDBodyCod', { amount: `${formatAmount(order.totalEgp)} ${cur}` })
+          : t('status.SHIPPEDBodyInstapay')
+        : t(`status.${order.status}Body`);
   return (
     <div className="pb-4">
       {!ended && <Trip order={order} />}
@@ -334,8 +365,7 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
               <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
               {t(`status.${order.status}`)}
             </p>
-            {order.status === 'PAYMENT_SUBMITTED' && <p className="notice good">{t('order.proofSent')}</p>}
-            {(['CANCELLED', 'EXPIRED', 'RETURNED', 'DELIVERED'] as const).map((s) => (order.status === s ? <p key={s} className={ended ? 'notice warn' : 'notice good'}>{t(`status.${s}Body`)}</p> : null))}
+            <p className={ended ? 'notice warn' : 'notice good'}>{body}</p>
             {order.reason && (
               <p className="text-sm text-fg-2">
                 <b>{t('order.reasonLabel')}</b>
@@ -343,17 +373,21 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
                 {order.reason}
               </p>
             )}
-            <div className="flex flex-wrap gap-2.5">
-              <button type="button" className="btn btn-ghost" onClick={onRefresh} disabled={busy} aria-busy={busy}>
-                <Icon name="refresh" />
-                {t('order.refresh')}
-              </button>
-              {ended && (
+            {!final && (
+              <div>
+                <button type="button" className="btn btn-ghost" onClick={onRefresh} disabled={busy} aria-busy={busy}>
+                  <Icon name="refresh" />
+                  {t('order.refresh')}
+                </button>
+              </div>
+            )}
+            {ended && (
+              <div>
                 <Link href="/products" className="btn btn-red">
                   {t('status.orderAgain')}
                 </Link>
-              )}
-            </div>
+              </div>
+            )}
           </div>
           <div className="card">
             <h2 className="card-h">
@@ -371,25 +405,12 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
           </div>
         </div>
         <div className="pay-side">
-          {!ended && order.status !== 'DELIVERED' && <Steps cod={cod} />}
-          <SafeBox />
-          <HelpLink number={order.number} config={config} />
+          {!final && <Steps order={order} />}
+          <SafeBox order={order} />
+          <HelpLink order={order} config={config} />
           <OrderSummary order={order} config={config} />
         </div>
       </div>
     </div>
-  );
-}
-
-/** "name@instapay" with a line-break opportunity after the "@", where a narrow screen should break it. */
-function withBreakAfterAt(address: string) {
-  const at = address.indexOf('@');
-  if (at < 0) return address;
-  return (
-    <>
-      {address.slice(0, at + 1)}
-      <wbr />
-      {address.slice(at + 1)}
-    </>
   );
 }

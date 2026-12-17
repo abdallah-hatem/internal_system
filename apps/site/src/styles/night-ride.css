@@ -134,6 +134,7 @@ html[lang="en"] .h-txt p { line-height: 1.55; }
 .tach .ptr { transform-box: view-box; transform-origin: 200px 200px; transform: rotate(var(--rest)); }
 .tach .ptr path { fill: var(--red); }
 .tach .x1000 { font: 600 10px var(--hud); fill: var(--dim); text-anchor: middle; letter-spacing: 0.12em; }
+html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
 .tach-glow { filter: drop-shadow(0 0 5px rgba(246, 46, 57, 0.8)); }
 [data-theme="light"] .tach-glow { filter: drop-shadow(0 0 4px rgba(246, 46, 57, 0.6)); }
 .lit-glow { filter: var(--lit-glow); }
@@ -178,8 +179,11 @@ html[lang="en"] .h-txt p { line-height: 1.55; }
   .callout { display: block; position: absolute; font: 700 13px/1.3 var(--ui); color: var(--fg2); white-space: nowrap; }
   .callout::before { content: ""; position: absolute; top: 50%; width: 56px; height: 1px; background: color-mix(in srgb, var(--fg) 45%, transparent); }
   .callout b { display: block; font: 700 22px/1 var(--hud); color: var(--fg); }
-  .callout.c1 { top: 15%; left: -6%; } .callout.c1::before { left: 100%; margin-left: 10px; }
-  .callout.c2 { top: 36%; right: -8%; text-align: right; } .callout.c2::before { right: 100%; margin-right: 10px; }
+  /* In the dash's corners, outside the dial: the leader stops short of the ring, never across the segments or ticks.
+     Physical sides on purpose — the dial is the same drawing in both directions. */
+  .callout::before { width: 40px; }
+  .callout.c1 { top: 0; left: 0; text-align: right; } .callout.c1::before { left: 100%; margin-left: 8px; }
+  .callout.c2 { bottom: 0; right: 0; text-align: left; } .callout.c2::before { right: 100%; margin-right: 8px; }
 }
 
 /* ───────────── sections ───────────── */
@@ -257,7 +261,7 @@ html[lang="en"] .sec-h h2 { font-size: 40px; }
 .crumbs a { min-height: 32px; display: inline-flex; align-items: center; }
 .crumbs [aria-current] { color: var(--fg); font-weight: 700; }
 .trip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 18px 0; padding: 0; position: relative; }
-.trip li { list-style: none; position: relative; padding-top: 22px; font-size: 12px; font-weight: 700; color: var(--dim); text-align: center; line-height: 1.3; }
+.trip li { list-style: none; position: relative; padding: 22px 3px 0; font-size: 12px; font-weight: 700; color: var(--dim); text-align: center; line-height: 1.3; }
 .trip li::before { content: ""; position: absolute; top: 7px; inset-inline: 0; height: 3px; background: var(--off); }
 .trip li::after { content: ""; position: absolute; top: 2px; left: 50%; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--carbon); box-shadow: inset 0 0 0 2px var(--ghost-ring); }
 .trip li.done { color: var(--fg3); } .trip li.done::before { background: var(--fg3); } .trip li.done::after { background: var(--fg); box-shadow: none; }
@@ -268,6 +272,7 @@ html[lang="en"] .sec-h h2 { font-size: 40px; }
 @media (min-width: 900px) { .trip li { font-size: 14px; } }
 
 .page-h { font-size: 30px; margin-top: 10px; overflow-wrap: anywhere; }
+.page-h .query { text-transform: none; }
 @media (min-width: 900px) { .page-h { font-size: 44px; } }
 html[lang="en"] .page-h { font-size: 40px; }
 @media (min-width: 900px) { html[lang="en"] .page-h { font-size: 60px; } }
@@ -302,6 +307,7 @@ html[lang="en"] .page-h { font-size: 40px; }
 .brk.bl { bottom: 12px; left: 12px; border-bottom-width: 2px; border-left-width: 2px; } .brk.br { bottom: 12px; right: 12px; border-bottom-width: 2px; border-right-width: 2px; }
 .stage .tag { position: absolute; top: 14px; inset-inline-start: 44px; background: var(--red); color: var(--on-red); font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 6px; box-shadow: 0 0 14px var(--glow); z-index: 1; }
 .stage .view { position: absolute; bottom: 14px; inset-inline-end: 44px; font: 600 11px var(--hud); color: var(--dim); letter-spacing: 0.1em; direction: ltr; }
+html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; direction: rtl; }
 .anim .stage .scan { position: absolute; left: 0; right: 0; height: 2px; top: 0; background: linear-gradient(90deg, transparent, rgba(246, 46, 57, 0.9), transparent); box-shadow: 0 0 12px var(--glow); animation: scan 4.5s ease-in-out infinite; opacity: 0.7; }
 @keyframes scan { 0%, 100% { transform: translateY(40px); } 50% { transform: translateY(calc(var(--sh, 300px) - 60px)); } }
 .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
@@ -317,6 +323,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .p-note { color: var(--mut); font-size: 13px; margin-top: 6px; }
 .p-buy { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 18px; }
 .p-buy > .btn-ghost { grid-column: 1 / -1; }
+.p-buy.sold { grid-template-columns: 1fr; }
 .qty { display: inline-flex; align-items: center; height: 54px; border-radius: 12px; border: 1px solid var(--line2); background: var(--field); }
 .qty button { width: 46px; height: 100%; border: 0; background: none; font-size: 20px; color: var(--fg); display: grid; place-items: center; }
 .qty button:disabled { color: var(--dim); }
@@ -329,8 +336,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .wa-q .go { margin-inline-start: auto; font-size: 20px; color: var(--fg); }
 .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .gg { position: relative; padding: 14px; border-radius: 14px; background: var(--stage); border: 1px solid var(--line); min-height: 124px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
-.gg .val { font: 700 30px/1 var(--hud); color: var(--fg); direction: ltr; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
-[dir="rtl"] .gg .val { justify-content: flex-end; }
+/* In the reader's direction: "20 دقيقة" reads number first on /ar, as "20 min" does on /en (the number is a <bdi>). */
+.gg .val { font: 700 30px/1 var(--hud); color: var(--fg); display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 .gg .val small { font: 700 14px/1 var(--ui); color: var(--mut); }
 .gg .lbl { font-size: 13px; color: var(--mut); font-weight: 700; margin-top: 6px; line-height: 1.3; }
 .gg .arc { position: absolute; top: 10px; inset-inline-end: 10px; width: 64px; height: 40px; }
@@ -338,10 +345,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 .gg .bars { display: flex; gap: 3px; margin-bottom: 12px; direction: ltr; }
 .gg .bars i { flex: 1; height: 14px; border-radius: 2px; background: var(--off); }
 .gg .bars.s-in i { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 45%, transparent); }
+.gg .bars.s-out i { background: transparent; box-shadow: inset 0 0 0 1px var(--line2); }
+.gg .bars.s-out i:first-child { background: var(--red); box-shadow: 0 0 8px color-mix(in srgb, var(--red) 45%, transparent); }
 .gg .bars.s-few i:nth-child(-n + 3) { background: var(--amb); box-shadow: 0 0 8px color-mix(in srgb, var(--amb) 45%, transparent); }
 .gg .pips { display: flex; gap: 6px; margin-bottom: 10px; font-size: 22px; color: var(--fg); direction: ltr; }
 [dir="rtl"] .gg .pips { justify-content: flex-end; }
-.gg .bt { position: absolute; top: 12px; inset-inline-end: 12px; font: 700 12px var(--hud); color: var(--info); padding: 3px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--info) 45%, transparent); letter-spacing: 0.08em; direction: ltr; }
 .p-desc { color: var(--fg2); margin-top: 18px; line-height: 1.8; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; padding-block: 10px 70px; align-items: start; }
@@ -372,7 +380,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .in textarea { padding-block: 14px; white-space: pre-wrap; }
 .in .pre { font: 700 15px/1 var(--latin); color: var(--mut); direction: ltr; border-inline-end: 1px solid var(--line2); padding-inline-end: 8px; }
 .in.ltr { direction: ltr; } .in.ltr input { font-family: var(--latin); letter-spacing: 0.02em; }
-[dir="rtl"] .in.ltr input { text-align: right; }
+/* Numbers, codes and emails read left to right in both languages: the value starts beside its +20 prefix. */
+.in.ltr input { text-align: left; }
 .in .ic { color: var(--mut); font-size: 18px; pointer-events: none; }
 .row2 { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
 @media (min-width: 420px) { .row2 { grid-template-columns: 1fr 1fr; } }
@@ -397,8 +406,14 @@ html[lang="en"] .p-name { font-size: 46px; }
 .line .stock { font-size: 12px; margin-top: 2px; }
 .line .end { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .line .money { font-size: 22px; }
-.line .rm { font-size: 13px; color: var(--mut); background: none; border: 0; text-decoration: underline; min-height: 44px; padding-inline: 4px; }
+.line .rm { display: block; font-size: 13px; color: var(--mut); background: none; border: 0; text-decoration: underline; min-height: 44px; padding-inline: 4px; }
 .line .warn-s { font-size: 12px; color: var(--amb); font-weight: 700; margin-top: 4px; }
+/* A phone has no room for a third column: the price and the stepper go on their own row under the name and stock,
+   so "Only a few left" never runs into them. */
+@media (max-width: 899.98px) {
+  .line { grid-template-columns: 60px minmax(0, 1fr); align-items: start; row-gap: 6px; }
+  .line .end { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+}
 .sum { display: grid; gap: 10px; margin-top: 14px; font-size: 15px; }
 .sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .sum > div > span:first-child { color: var(--fg2); min-width: 0; }
@@ -433,9 +448,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 .kv { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: var(--field); border: 1px solid var(--line2); }
 .kv > div { min-width: 0; flex: 1; }
 .kv small { display: block; font-size: 13px; color: var(--mut); font-weight: 700; }
-/* Long values (an InstaPay address) break at the <wbr> after "@" first, mid-word only when nothing else fits. */
+/* A long value (an InstaPay address) breaks mid-word only when it cannot fit its line. */
 .kv b { display: block; font: 700 20px/1.3 var(--latin); color: var(--fg); direction: ltr; text-align: end; overflow-wrap: anywhere; }
 [dir="ltr"] .kv b { text-align: start; }
+/* On a phone the copy button sits under the value, as the amount's does: an address never breaks to make room for it. */
+@media (max-width: 899.98px) { .kv { flex-wrap: wrap; } .kv > div { flex-basis: 100%; } }
 .kv.note { border-color: color-mix(in srgb, var(--amb) 55%, transparent); background: color-mix(in srgb, var(--amb) 6%, var(--field)); }
 .kv.note small { color: var(--amb); }
 .kv-foot { font-size: 13px; color: var(--fg2); line-height: 1.6; margin: -4px 4px 0; }
@@ -481,6 +498,13 @@ html[lang="en"] .p-name { font-size: 46px; }
 /* catalogue tools */
 .tools { display: grid; gap: 10px; margin-block: 14px 18px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+/* On a phone the chips run to the screen's edge and fade there, so a cut-off chip reads as "scroll for more". The
+   end padding lets the last chip scroll clear of the fade. */
+@media (max-width: 899.98px) {
+  .chips { margin-inline: -18px; padding-inline: 18px 48px; scroll-padding-inline: 18px; }
+  [dir="ltr"] .chips { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  [dir="rtl"] .chips { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+}
 .chip { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding-inline: 16px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel); font-weight: 700; font-size: 14px; color: var(--fg2); white-space: nowrap; }
 .chip[aria-current="page"] { background: var(--red); color: var(--on-red); border-color: var(--red); }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
@@ -492,7 +516,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 @media (min-width: 900px) { .tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
 
 .prose { color: var(--fg2); line-height: 1.9; font-size: 16px; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
-.center-page { display: grid; place-items: center; text-align: center; padding-block: 60px 80px; gap: 14px; }
+.center-page { display: grid; place-items: center; align-content: center; text-align: center; padding-block: 60px 80px; gap: 14px; }
+/* Fills the screen under the sticky header (62px + the 3px red line; 76px on a desktop). */
+.center-page.under-hd { min-height: calc(100dvh - 65px); padding-block: 40px; }
+@media (min-width: 900px) { .center-page.under-hd { min-height: calc(100dvh - 79px); } }
+.maint-ic { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; font-size: 40px; color: var(--red-hi); background: rgba(246, 46, 57, 0.1); box-shadow: inset 0 0 0 1px rgba(246, 46, 57, 0.35), 0 0 28px -6px var(--glow); }
 .center-page .big { font: italic 900 120px/1 var(--fig); color: transparent; -webkit-text-stroke: 2px var(--red); direction: ltr; }
 
 /* ───────────── motion (only when allowed; .anim is set on <html> by script) ───────────── */
@@ -520,7 +548,9 @@ html[lang="en"] .p-name { font-size: 46px; }
 .art .rf { fill: var(--art-r); }
 .art .fw { fill: var(--art-fill); }
 .art .d { stroke-dasharray: 3 4; }
+.art { direction: ltr; }
 .art .lb { font: 700 8px var(--hud); fill: var(--art-lb); letter-spacing: 0.12em; }
+.art .lb.ar { font: 700 9px var(--ui); letter-spacing: 0; }
 .toast-in { animation: toast-in var(--dur) var(--ease-out); }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 [dir="rtl"] .flip-r { transform: scaleX(-1); }
