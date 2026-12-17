@@ -8,12 +8,13 @@ import { useApiError } from '@/lib/api-error';
 import { toast } from '@/components/ui/toast';
 import { Select } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ListToolbar } from '@/components/ui/list-toolbar';
+import { NoMatch } from '@/components/ui/no-match';
 import {
   Check,
   Globe,
   MessageCircle,
   Package,
-  Search,
   Settings,
 } from '@/components/ui/icons';
 
@@ -216,17 +217,13 @@ export default function WebsiteCmsPage() {
       {/* TAB 1: CATALOG PUBLISHER */}
       {tab === 'catalog' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={isAr ? 'بحث بالاسم أو SKU...' : 'Search by name or SKU...'}
-                className="w-full rounded-[6px] border border-border bg-card py-2 ps-9 pe-3 text-sm text-foreground"
-              />
-            </div>
+          <ListToolbar
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: isAr ? 'بحث بالاسم أو SKU...' : 'Search by name or SKU...',
+            }}
+          >
             <Select
               value={publishedFilter}
               onChange={(v) => setPublishedFilter(v as 'all' | 'true' | 'false')}
@@ -237,7 +234,7 @@ export default function WebsiteCmsPage() {
                 { value: 'false', label: isAr ? 'مخفي' : 'Hidden' },
               ]}
             />
-          </div>
+          </ListToolbar>
 
           <div className="overflow-x-auto rounded-[10px] border border-border bg-card">
             <table className="w-full text-start text-sm">
@@ -327,7 +324,19 @@ export default function WebsiteCmsPage() {
                 {!productsQuery.isLoading && (productsQuery.data?.length ?? 0) === 0 && (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                      {isAr ? 'لا توجد منتجات مطابقة' : 'No matching products'}
+                      {search.trim() || publishedFilter !== 'all' ? (
+                        <NoMatch
+                          filtered={publishedFilter !== 'all'}
+                          onClear={() => {
+                            setSearch('');
+                            setPublishedFilter('all');
+                          }}
+                        />
+                      ) : isAr ? (
+                        'لا توجد منتجات بعد'
+                      ) : (
+                        'No products yet'
+                      )}
                     </td>
                   </tr>
                 )}

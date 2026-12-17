@@ -78,6 +78,25 @@ export function SearchField({
  * `after` sits under the row — a refusal from the server about the range just
  * picked, say — so it never pushes the filters sideways.
  */
+/**
+ * Clear all, at the end of the toolbar. Its own component so the toolbar
+ * reads translations only on the pages that ask for it.
+ */
+function ClearAllButton({ onClear, label }: { onClear: () => void; label?: string }) {
+  const tc = useTranslations('common');
+  return (
+    <button
+      type="button"
+      data-testid="clear-all-filters"
+      onClick={onClear}
+      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+    >
+      <X className="size-3.5" />
+      {label ?? tc('clearAll')}
+    </button>
+  );
+}
+
 export function ListToolbar({
   search,
   children,
@@ -104,7 +123,6 @@ export function ListToolbar({
   /** Overrides the search's 28rem basis on one page (Products: four controls on one row). */
   searchClassName?: string;
 }) {
-  const tc = useTranslations('common');
   const row = (
     <div
       data-slot="list-toolbar"
@@ -115,17 +133,7 @@ export function ListToolbar({
           on the next. Only a window too narrow for the search alone shrinks it. */}
       <SearchField {...search} className={cn("sm:w-auto sm:min-w-64 sm:shrink sm:grow-0 sm:basis-[28rem]", searchClassName)} />
       {children}
-      {onClear && (
-        <button
-          type="button"
-          data-testid="clear-all-filters"
-          onClick={onClear}
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
-        >
-          <X className="size-3.5" />
-          {clearLabel ?? tc('clearAll')}
-        </button>
-      )}
+      {onClear && <ClearAllButton onClear={onClear} label={clearLabel} />}
     </div>
   );
   if (!after) return row;
