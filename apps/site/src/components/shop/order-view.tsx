@@ -136,7 +136,7 @@ function HoldTimer({ until }: { until: string }) {
         <b className="t num" role="timer">
           {countdown(until, now)}
         </b>
-        <span>{left > 0 ? t('held', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
+        <span>{left > 0 ? t('payBy', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
       </div>
     </div>
   );

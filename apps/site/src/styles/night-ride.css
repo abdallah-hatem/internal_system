@@ -341,7 +341,6 @@ html[lang="en"] .p-name { font-size: 46px; }
 .gg .bars.s-few i:nth-child(-n + 3) { background: var(--amb); box-shadow: 0 0 8px color-mix(in srgb, var(--amb) 45%, transparent); }
 .gg .pips { display: flex; gap: 6px; margin-bottom: 10px; font-size: 22px; color: var(--fg); direction: ltr; }
 [dir="rtl"] .gg .pips { justify-content: flex-end; }
-.gg .bt { position: absolute; top: 12px; inset-inline-end: 12px; font: 700 12px var(--hud); color: var(--info); padding: 3px 7px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--info) 45%, transparent); letter-spacing: 0.08em; direction: ltr; }
 .p-desc { color: var(--fg2); margin-top: 18px; line-height: 1.8; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; padding-block: 10px 70px; align-items: start; }
