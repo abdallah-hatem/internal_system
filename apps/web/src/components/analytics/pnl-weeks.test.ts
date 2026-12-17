@@ -48,7 +48,9 @@ describe('weeksOfDays — the API’s own weeks', () => {
         expect(ours).toEqual(periodBuckets(from, to, 'week'));
       }
     }
-  });
+    // ~38,000 periods compared: about 2s on a laptop, past vitest's 5s default
+    // on a shared CI runner. The coverage is the point, so the time is given.
+  }, 30_000);
 
   it('a month starting on a Friday: a one-day first week, then full weeks', () => {
     // May 2026: the 1st is a Friday.
