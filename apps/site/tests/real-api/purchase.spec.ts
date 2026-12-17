@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test';
+import { body, office, PNG, product, SLUG } from './support';
+
+/**
+ * A rider buys on the real site against the real API, the way a person does —
+ * tapping through from the home page, never jumping to a URL past it — and a
+ * partner settles the order in the office API (BUSINESS_LOGIC §24).
+ * SHOTS=<dir> saves a screenshot of each step.
+ */
+
+async function shot(page: Page, name: string, project: string) {
+  if (!process.env.SHOTS) return;
+  await page.screenshot({ path: `${process.env.SHOTS}/real-${project}-${name}.png`, fullPage: true, caret: 'initial' });
+}
+
+/** Home → Y30 → add → cart → checkout, filled in for `phone`. Leaves the page on checkout. */
+async function toCheckout(page: Page, phone: string, project: string, prefix: string) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/ar$/);
+  await shot(page, `${prefix}-1-home`, project);
+  await page.getByRole('link', { name: 'سماعة Y30', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/ar\/p\/y30-headset$/);
+  await expect(page.locator('.p-price .money')).toContainText('1,500.00');
+  await shot(page, `${prefix}-2-product`, project);
+  await page.getByRole('button', { name: 'أضف للسلة' }).click();
+  await expect(page.getByTestId('cart-count')).toHaveText('1');
+  await page.getByTestId('cart-link').click();
+  await expect(page).toHaveURL(/\/ar\/cart$/);
+  await expect(page.getByTestId('cart-line')).toHaveCount(1);
+  await shot(page, `${prefix}-3-cart`, project);
+  await page.getByRole('link', { name: 'كمّل الطلب' }).click();
+  await expect(page).toHaveURL(/\/ar\/checkout$/);
+  await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
+  await page.getByLabel('رقم الموبايل').pressSequentially(phone);
+  await page.getByLabel('المحافظة').selectOption('CAI');
+  await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
+  await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
+  // Cairo's seeded fee is 75; nothing is free below the (unset) threshold.
+  await expect(page.locator('.sum .tot .money')).toContainText('1,575.00');
+}
+
+const placed: string[] = [];
+test.afterEach(async ({ request }) => {
+  const o = await office(request);
+  for (const n of placed.splice(0)) await o.cancelOpen(n);
+});
+
+test('InstaPay: a rider orders, sends the transfer screenshot, and the office takes the money', async ({ page, request }, info) => {
+  const p = info.project.name;
+  const phone = `010${String(Date.now()).slice(-8)}`;
+  const y30 = await product(request, SLUG.y30);
+  const o = await office(request);
+  const shelfBefore = await o.stock(y30.id);
+
+  await toCheckout(page, phone, p, 'instapay');
+  await expect(page.getByRole('radio', { name: /إنستاباي/ })).toBeChecked();
+  await shot(page, 'instapay-4-checkout', p);
+  await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
+
+  await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
+  const number = decodeURIComponent(page.url().split('/').pop()!);
+  placed.push(number);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل بإنستاباي');
+  await expect(page.locator('.amt .money')).toContainText('1,575.00');
+  await expect(page.getByText(number).first()).toBeVisible();
+  expect((await o.orderByNumber(number)).status).toBe('AWAITING_PAYMENT');
+  await shot(page, 'instapay-5-pay', p);
+
+  await page.locator('#proof-file').setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: 'دفعت، ابعت الإثبات' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('بنراجع التحويل');
+  await shot(page, 'instapay-6-proof-sent', p);
+
+  const submitted = await o.orderByNumber(number);
+  expect(submitted.status).toBe('PAYMENT_SUBMITTED');
+  expect(submitted.proofs).toHaveLength(1);
+  // A hold takes nothing off the shelf; only the sale does.
+  expect(await o.stock(y30.id)).toBe(shelfBefore);
+
+  // The partner checked the bank: payment received.
+  const { order: paid } = await o.act(number, 'payment-received');
+  expect(paid.status).toBe('PAID');
+  expect(paid.saleOrderId).toBeTruthy();
+  const sale = await o.get<{ status: string; total: string; outstanding: string; paymentAllocations: { amount: string; payment: { method: string } }[] }>(`/sales/orders/${paid.saleOrderId}`);
+  expect(Number(sale.total)).toBe(1500);
+  expect(Number(sale.outstanding)).toBe(0);
+  expect(sale.status).toBe('PAID');
+  expect(sale.paymentAllocations.map((a) => [a.payment.method, Number(a.amount)])).toEqual([['INSTAPAY', 1500]]);
+  // The fee is other income beside the sale: goods + fee = what the buyer sent.
+  const fee = await o.get<{ amount: string; reason: string; direction: string }[]>(`/ledger?category=other_income&limit=100`);
+  expect(fee.filter((r) => r.reason.includes(number)).map((r) => [r.direction, Number(r.amount)])).toEqual([['INFLOW', 75]]);
+  expect(await o.stock(y30.id)).toBe(shelfBefore - 1);
+
+  // The rider's page, opened again, says so.
+  await page.reload();
+  await expect(page.getByTestId('order-status')).toContainText('اتدفع، بنجهّز');
+  await shot(page, 'instapay-7-paid', p);
+});
+
+test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash equals the goods, the fee is other income', async ({ page, request }, info) => {
+  const p = info.project.name;
+  const phone = `011${String(Date.now()).slice(-8)}`;
+  const y30 = await product(request, SLUG.y30);
+  const o = await office(request);
+  const shelfBefore = await o.stock(y30.id);
+
+  await toCheckout(page, phone, p, 'cod');
+  await page.getByRole('radio', { name: /كاش عند الاستلام/ }).check();
+  await shot(page, 'cod-4-checkout', p);
+  await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
+  await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
+  const number = decodeURIComponent(page.url().split('/').pop()!);
+  placed.push(number);
+  await expect(page.getByTestId('order-status')).toContainText('مستني مكالمتنا');
+  await shot(page, 'cod-5-placed', p);
+
+  const { order: confirmed } = await o.act(number, 'confirm');
+  expect(confirmed.status).toBe('CONFIRMED');
+  const unpaid = await o.get<{ total: string; outstanding: string }>(`/sales/orders/${confirmed.saleOrderId}`);
+  expect([Number(unpaid.total), Number(unpaid.outstanding)]).toEqual([1500, 1500]);
+  expect(await o.stock(y30.id)).toBe(shelfBefore - 1);
+
+  expect((await o.act(number, 'ship')).order.status).toBe('SHIPPED');
+  const { order: delivered } = await o.act(number, 'deliver');
+  expect(delivered.status).toBe('DELIVERED');
+
+  const sale = await o.get<{ status: string; outstanding: string; paymentAllocations: { amount: string; payment: { method: string } }[] }>(`/sales/orders/${confirmed.saleOrderId}`);
+  expect(sale.status).toBe('PAID');
+  expect(Number(sale.outstanding)).toBe(0);
+  expect(sale.paymentAllocations.map((a) => [a.payment.method, Number(a.amount)])).toEqual([['CASH', 1500]]);
+  const fee = await o.get<{ amount: string; reason: string; direction: string }[]>(`/ledger?category=other_income&limit=100`);
+  expect(fee.filter((r) => r.reason.includes(number)).map((r) => [r.direction, Number(r.amount)])).toEqual([['INFLOW', 75]]);
+
+  // Delivering twice records nothing more.
+  const again = await request.post(`${process.env.API_BASE}/shop/orders/${delivered.id}/deliver`, { headers: o.headers, data: { version: delivered.version } });
+  expect(again.status()).toBe(400);
+  expect((await body<{ error: { code: string } }>(again)).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
+
+  await page.reload();
+  await expect(page.getByTestId('order-status')).toContainText('وصل');
+  await shot(page, 'cod-6-delivered', p);
+});
