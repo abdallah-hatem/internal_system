@@ -52,3 +52,25 @@
 - **Who:** the customer or "Walk-in", then "· branch" muted; "—" when nobody. **Record:** the number as a red monospace link when it opens something, else the record's kind in muted words; never cut.
 - Nothing wraps: every cell is one line and the table scrolls sideways inside its own frame on a narrow screen.
 - A **Check** footer row: total in / total out, the final Left after, and "Matches the batch: N left ✓" — or, when the movements and the batch's remaining quantity disagree, a rose warning "Movements give X, the batch says Y" (stored data the business could not have produced; CLAUDE.md §7). On a phone, where the footer scrolls off to the side, the verdict is repeated under the table.
+
+## Public shop (`apps/site`): "Night ride" — owner 2026-12-17
+
+Picked by the owner from four directions (A Pit lane, B Clean catalogue, C Rider culture, D Night ride): "go with the
+night ride design I love it". The mockup is kept in `docs/design/shop/night-ride.html` (one self-contained page; its
+editable source is `night-ride.src.html`).
+
+- **Idea:** the shop is a motorcycle's TFT dashboard at night. The featured product sits in a rev-counter ring, with its
+  price in the speed readout's place; a red road grid and speed streaks give depth; best sellers are A's P1…P6 timing
+  board; the reasons to buy are warning lamps; a product's specs are gauges; checkout steps are a trip meter.
+- **Brand kept from the office:** S&F wordmark, racing red `#F62E39`, Barlow Condensed italic for display, Cairo for
+  Arabic. Chakra Petch is added for readouts and gauge numbers only.
+- **The rule that keeps it usable:** spectacle stays in the hero, transitions and details. Product cards, prices,
+  buttons and forms are plain and high-contrast: prices on one line, buttons 44–60 px, fields 54 px with labels, stock
+  always in words (never a count), a big search under the hero on a phone.
+- **The InstaPay pay page is calm:** glow on the amount only; copy buttons, hold timer, upload, "what happens next",
+  "we never ask for a card number, password or OTP".
+- **Motion:** the rev sweep plays once on load; parallax by layer; all of it off under `prefers-reduced-motion`, where
+  everything shows its final state.
+- **Dark is the identity.** A light home was requested the same day to compare (open).
+- **To replace before launch:** drawn wireframe product art (real photos get a dark stage with a red glow), the
+  "6 riders / waterproof" callouts, the account name, the "Most popular" tag, the placeholder QR.

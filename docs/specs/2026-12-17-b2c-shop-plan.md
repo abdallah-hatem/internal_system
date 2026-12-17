@@ -166,7 +166,7 @@ delivered, cancelled/expired.
 |---|---|---|---|
 | 1 | Owner reads this and answers the OPEN items, or lets the GUESSes stand | owner | — |
 | 2 | Business doc §12: the online-order rules above, dated | step 1 | 3 |
-| 3 | **Design gate:** three different directions for the shop as mockups (home, product, cart/checkout; phone and desktop; Arabic and English); owner picks one | — | 2, 4 |
+| 3 | ✅ **Design gate — done 2026-12-17: "Night ride" (docs/DESIGN.md).** three different directions for the shop as mockups (home, product, cart/checkout; phone and desktop; Arabic and English); owner picks one | — | 2, 4 |
 | 4 | Backend: B2C catalogue, slugs, online orders with a stock hold, office endpoints, invariant tests | step 2 | 3 |
 | 5 | Office: an Online orders list (confirm / cancel / shipped / delivered), plus CMS fields for fees and pages | step 4 | 6 |
 | 6 | `apps/site`: every page in §2, plus cart, checkout, order page, tracking, i18n, SEO | steps 3, 4 | 5 |
