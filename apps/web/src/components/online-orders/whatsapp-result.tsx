@@ -10,7 +10,16 @@ import { Check, Mail, MessageCircle, X } from '@/components/ui/icons';
  * already written, and the partner presses send. Whether an email also went is
  * said beside it, so nobody wonders whether the buyer heard.
  */
-export function WhatsappResult({ result, onDismiss }: { result: OfficeShopActionResult; onDismiss: () => void }) {
+export function WhatsappResult({
+  result,
+  done,
+  onDismiss,
+}: {
+  result: OfficeShopActionResult;
+  /** What just happened ("SF-… is now: Confirmed"), announced as it appears. */
+  done: string;
+  onDismiss: () => void;
+}) {
   const t = useTranslations('onlineOrders.result');
   return (
     <section
@@ -19,7 +28,13 @@ export function WhatsappResult({ result, onDismiss }: { result: OfficeShopAction
       className="space-y-3 rounded-[10px] border border-success/40 bg-success/10 p-4"
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-bold text-foreground">{t('title')}</h3>
+        <div className="min-w-0 space-y-1">
+          <p role="status" data-testid="shop-action-done" className="flex items-start gap-1.5 text-sm font-semibold text-success">
+            <Check className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{done}</span>
+          </p>
+          <h3 className="text-sm font-bold text-foreground">{t('title')}</h3>
+        </div>
         <button
           type="button"
           onClick={onDismiss}

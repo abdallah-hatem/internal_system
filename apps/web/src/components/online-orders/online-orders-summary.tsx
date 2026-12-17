@@ -21,7 +21,7 @@ import { STATUS_FILTERS, type StatusFilter } from './status-filters';
  */
 export function OnlineOrdersSummary({ onFilter }: { onFilter: (filter: StatusFilter) => void }) {
   const t = useTranslations('onlineOrders.summary');
-  const { formatNumber } = useNumberFormat();
+  const { formatNumber, formatAmount } = useNumberFormat();
   const count = (filter: StatusFilter) => ({
     queryKey: [...shopCountsKey, filter],
     queryFn: () => countShopOrders(STATUS_FILTERS[filter]).then((c) => c.total),
@@ -72,6 +72,8 @@ export function OnlineOrdersSummary({ onFilter }: { onFilter: (filter: StatusFil
       ) : (
         '—'
       ),
+      // In a phone's 2×2 the money steps its type down to fit its half.
+      fit: today.data ? { text: formatAmount(today.data.todaySalesEgp), currency: true } : undefined,
       sub: today.data ? t('todayOrders', { count: today.data.todaySalesCount }) : t('todayUnavailable'),
       icon: Banknote,
       tone: 'money',

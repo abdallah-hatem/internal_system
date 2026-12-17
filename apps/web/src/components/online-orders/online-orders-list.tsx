@@ -83,7 +83,9 @@ export function OnlineOrdersList() {
     {
       key: 'number',
       header: t('col.number'),
-      width: '8.5rem',
+      // "SF-8981452" in the mono face is about 75px; what this gives up goes
+      // to Status and Hold left, whose words were cut (UI audit 2026-12-17, 21).
+      width: '7rem',
       skeleton: { kind: 'text', share: 'w-3/4' },
       cell: (o) => (
         <button
@@ -140,7 +142,8 @@ export function OnlineOrdersList() {
     {
       key: 'status',
       header: t('col.status'),
-      width: '10rem',
+      // Fits the longest status whole: "Confirmed — preparing".
+      width: '11.5rem',
       skeleton: { kind: 'pill', share: 'w-3/4' },
       cell: (o) => <ShopStatusPill status={o.status} />,
     },
@@ -154,9 +157,9 @@ export function OnlineOrdersList() {
     {
       key: 'hold',
       header: t('col.holdLeft'),
-      width: '7rem',
+      width: '8rem',
       kind: 'value',
-      cell: (o) => <HoldLeft order={o} />,
+      cell: (o) => <HoldLeft order={o} compact />,
     },
   ];
 

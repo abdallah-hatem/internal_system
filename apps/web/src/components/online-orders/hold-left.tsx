@@ -27,28 +27,40 @@ function useMinuteClock() {
 export function HoldLeft({
   order,
   withLabel = false,
+  compact = false,
 }: {
   order: Pick<OfficeShopOrder, 'status' | 'holdExpiresAt' | 'paymentMethod'>;
   withLabel?: boolean;
+  /**
+   * A table cell: one line, the short words ("No longer held") with the whole
+   * sentence on hover. The sentence ran past the column's edge, cut without an
+   * ellipsis (UI audit 2026-12-17, 21).
+   */
+  compact?: boolean;
 }) {
   const t = useTranslations('onlineOrders');
   const { formatNumber } = useNumberFormat();
   const now = useMinuteClock();
   const hold = holdState(order, now);
   if (hold.kind === 'none') return withLabel ? null : <span className="text-muted-foreground">—</span>;
-  const text =
+  const full =
     hold.kind === 'left'
       ? t('holdLeft', { minutes: formatNumber(hold.minutes) })
       : hold.kind === 'released'
         ? t('holdReleased')
         : t('holdExpired');
+  const text = compact && hold.kind === 'released' ? t('holdReleasedShort') : full;
   return (
     <span
       data-testid="hold-left"
       data-hold={hold.kind}
+      title={compact ? full : undefined}
       className={cn(
-        'inline-flex items-center gap-1 tabular-nums',
-        hold.kind === 'released' ? 'text-warning' : 'whitespace-nowrap',
+        'items-center gap-1 tabular-nums',
+        compact ? 'block truncate' : 'inline-flex',
+        // The sentence may wrap where it has room (a phone's card); nothing else does.
+        (compact || hold.kind !== 'released') && 'whitespace-nowrap',
+        hold.kind === 'released' && 'text-warning',
         hold.kind === 'expired' && 'text-destructive',
         hold.kind === 'left' && (hold.minutes < 5 ? 'font-semibold text-warning' : 'text-foreground'),
       )}

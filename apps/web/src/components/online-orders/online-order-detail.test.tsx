@@ -255,6 +255,71 @@ describe('after an action', () => {
   });
 });
 
+describe('the drawer on a phone (UI audit 2026-12-17)', () => {
+  const THREE = makeOrder({
+    lines: [
+      { productId: 'a1111111-1111-4111-8111-111111111111', slug: 'a', name: 'Tactical Knight motorcycle bag (leg bag)', nameAr: null, image: null, qty: 2, unitPriceEgp: '1250.00', lineTotalEgp: '2500.00' },
+      { productId: 'a2222222-2222-4222-8222-222222222222', slug: 'b', name: 'Universal motorcycle screws 177 pcs', nameAr: null, image: null, qty: 3, unitPriceEgp: '650.00', lineTotalEgp: '1950.00' },
+    ],
+    subtotalEgp: '4450.00',
+    deliveryFeeEgp: '0.00',
+    totalEgp: '4450.00',
+  });
+  const text = (el: Element) => el.textContent!.replace(/[\u2066-\u2069]/g, '');
+
+  it('the items stack, one block per line, with every price and the totals in it — no sideways table', () => {
+    renderDetail(THREE);
+    const stacked = screen.getByTestId('order-lines-stacked');
+    // Below md only; the four-column table is md and up only.
+    expect(stacked.className).toMatch(/(^|\s)md:hidden(\s|$)/);
+    const table = screen.getByTestId('order-lines').querySelector('table')!.parentElement!;
+    expect(table.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(table.className).toMatch(/(^|\s)md:block(\s|$)/);
+    // Nothing in the section scrolls sideways or needs a minimum width.
+    expect(screen.getByTestId('order-lines').innerHTML).not.toMatch(/overflow-x-auto|min-w-\[/);
+
+    const lines = within(stacked).getAllByTestId('order-line');
+    expect(lines).toHaveLength(2);
+    expect(text(lines[0])).toContain('Tactical Knight motorcycle bag (leg bag)');
+    expect(text(lines[0])).toContain('1,250.00 EGP');
+    expect(text(lines[0])).toContain('2,500.00 EGP');
+    expect(text(lines[1])).toContain('650.00 EGP');
+    expect(text(lines[1])).toContain('1,950.00 EGP');
+    const totals = text(stacked.querySelector('dl')!);
+    expect(totals).toContain(en.onlineOrders.detail.subtotal);
+    expect(totals).toContain(en.onlineOrders.detail.free);
+    expect(text(screen.getByTestId('order-total-stacked'))).toBe('4,450.00 EGP');
+    // The same figure as the table's.
+    expect(text(screen.getByTestId('order-total'))).toBe('4,450.00 EGP');
+  });
+
+  it('after an action, the drawer says what happened itself — no toast over its header', async () => {
+    const paid = makeOrder({ status: 'PAID', version: 8 });
+    answer = () => {
+      current = paid;
+      return Promise.resolve({ data: { data: RESULT(paid) } });
+    };
+    renderDetail(makeOrder());
+    press('payment-received');
+    confirm();
+    const done = await screen.findByTestId('shop-action-done');
+    expect(done.getAttribute('role')).toBe('status');
+    expect(done.textContent).toBe('SHOP-2026-00042 is now: Paid — preparing');
+    await flush();
+    expect(screen.getByTestId('toast-viewport').textContent).toBe('');
+  });
+
+  it('the confirm dialog over the drawer is inset, outlined and over a deeper shade', () => {
+    renderDetail(makeOrder({ paymentMethod: 'COD', status: 'SHIPPED' }));
+    press('returned');
+    const card = dialog();
+    expect(card.className).toMatch(/(^|\s)border(\s|$)/);
+    const layer = card.closest('[data-dialog]') as HTMLElement;
+    expect(layer.className).toMatch(/(^|\s)px-6(\s|$)/);
+    expect(layer.style.backgroundColor).not.toBe('');
+  });
+});
+
 describe('the payment proof', () => {
   it('is fetched through the API client (it needs the login), never a bare link', async () => {
     const url = 'http://localhost:3001/api/v1/shop/orders/1/proofs/9';
@@ -285,6 +350,18 @@ describe('the hold, in minutes (owner 2026-12-17: 20 minutes)', () => {
     expect(hold.textContent).toContain(en.onlineOrders.holdReleased);
     press('confirm');
     expect(dialog().textContent).toContain('Its hold ran out, so the stock is taken now');
+  });
+  it('in the list\'s narrow column, the released hold is the short words, the sentence on hover', async () => {
+    const { HoldLeft } = await import('./hold-left');
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
+        <HoldLeft order={{ status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD', holdExpiresAt: inMinutes(-3) }} compact />
+      </NextIntlClientProvider>,
+    );
+    const hold = screen.getByTestId('hold-left');
+    expect(hold.textContent).toBe(en.onlineOrders.holdReleasedShort);
+    expect(hold.getAttribute('title')).toBe(en.onlineOrders.holdReleased);
+    expect(hold.className).toMatch(/(^|\s)truncate(\s|$)/);
   });
   it('an InstaPay order past its deadline reads as run out', async () => {
     renderDetail(makeOrder({ status: 'AWAITING_PAYMENT', holdExpiresAt: inMinutes(-3), proofsSent: 0 }));

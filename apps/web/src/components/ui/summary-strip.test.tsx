@@ -148,6 +148,32 @@ describe('SummaryStrip', () => {
     expect(screen.queryByText('Subject 4')).toBeNull();
   });
 
+  // Online orders' four counts on a phone were a sideways strip with the third
+  // card cut at the edge (UI audit 2026-12-17, 22); DESIGN.md: 2×2 on phones.
+  it('four counts are a 2×2 grid on a phone — never a sideways strip — and four across from lg', () => {
+    show(<SummaryStrip label="Counts" max={4} cards={[card(1), card(2), card(3), card(4)]} />);
+    const strip = screen.getByRole('region', { name: 'Counts' });
+    const cls = strip.className.split(/\s+/);
+    expect(cls).toEqual(expect.arrayContaining(['grid', 'grid-cols-2', 'lg:grid-cols-4']));
+    expect(strip.className).not.toMatch(/overflow-x-auto|snap-x|(^|\s)flex(\s|$)/);
+    for (const c of screen.getAllByTestId('summary-card')) {
+      expect(c.className).not.toMatch(/w-\[78%\]|shrink-0|snap-start/);
+    }
+  });
+
+  it('a figure given its text steps its type down to fit the card, rather than being cut', () => {
+    show(<SummaryStrip label="Counts" max={4} cards={[card(1, { value: '22,300.00 EGP', fit: { text: '22,300.00', currency: true } })]} />);
+    const figure = screen.getByText('22,300.00 EGP');
+    // Fitted to its 9 characters against the card's own width (cqi, which jsdom
+    // drops from style — so the length it was fitted to is read instead).
+    expect(figure.getAttribute('data-fit-chars')).toBe('9');
+    expect(figure.closest('[class*="@container"]')).not.toBeNull();
+    // A count needs no fitting.
+    cleanup();
+    show(<SummaryStrip label="Counts" max={4} cards={[card(1, { value: '23' })]} />);
+    expect(screen.getByText('23').hasAttribute('data-fit-chars')).toBe(false);
+  });
+
   it('a card with href is a link, with onClick a button (type=button), else plain', () => {
     const onClick = vi.fn();
     show(

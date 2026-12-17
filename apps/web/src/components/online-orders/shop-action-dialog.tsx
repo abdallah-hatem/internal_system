@@ -108,7 +108,14 @@ export function ShopActionDialog({
       onClose={onClose}
       onSubmit={submit}
       busy={run.isPending}
-      cardProps={{ 'data-testid': 'shop-action-dialog' }}
+      // It opens over the order's drawer, which is as wide on a phone: inset
+      // further, outlined and over a deeper shade, so the drawer underneath
+      // reads as set back rather than as the same card going on (UI audit
+      // 2026-12-17, 28).
+      className="px-6 sm:px-4"
+      // A shade added to the scrim's, black in either theme as the scrim is.
+      style={{ backgroundColor: 'rgb(0 0 0 / 0.3)' }}
+      cardProps={{ 'data-testid': 'shop-action-dialog', className: 'border border-border' }}
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={run.isPending} label={t('back')} />
