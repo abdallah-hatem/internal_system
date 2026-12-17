@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { Suspense, type ReactNode } from 'react';
 import en from '@/i18n/locales/en.json';
@@ -223,12 +223,13 @@ describe('the office menu', () => {
     render(withIntl(<AppShell><p>page</p></AppShell>, locale));
   const links = () => screen.getAllByRole('link').map((a) => a.getAttribute('href'));
 
-  it('switched on, it has one Requests entry and neither of the two it replaced', () => {
+  // v2 took Requests out of the sidebar on purpose (BUILD_LOG 2026-12-17): the
+  // page and its old addresses stay, the menu no longer leads there.
+  it('switched on, the v2 menu still offers no Requests entry, nor the two it replaced', () => {
     renderShell();
     const hrefs = links();
-    expect(hrefs.filter((h) => h === '/requests')).toHaveLength(1);
-    expect(hrefs.filter((h) => h?.includes('order-requests') || h?.includes('import-requests'))).toEqual([]);
-    expect(screen.getByRole('link', { name: 'Requests' }).getAttribute('href')).toBe('/requests');
+    expect(hrefs.filter((h) => /requests/.test(h ?? ''))).toEqual([]);
+    expect(screen.queryByRole('link', { name: 'Requests' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Order requests' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Import requests' })).toBeNull();
   });
@@ -241,24 +242,5 @@ describe('the office menu', () => {
     expect(screen.queryByRole('link', { name: 'Requests' })).toBeNull();
     // The rest of the menu is still there.
     expect(screen.getAllByRole('link', { name: 'Sales' }).length).toBeGreaterThan(0);
-  });
-
-  it('is lit on the Requests page, on either tab', () => {
-    nav.pathname = '/en/requests';
-    renderShell();
-    expect(screen.getByRole('link', { name: 'Requests' }).getAttribute('aria-current')).toBe('page');
-  });
-
-  it('in Arabic the entry reads in Arabic, right to left, and does not clash with sales orders', () => {
-    renderShell('ar');
-    const entry = screen.getByRole('link', { name: ar.nav.requests });
-    expect(entry.getAttribute('href')).toBe('/requests');
-    expect(entry.closest('[dir]')?.getAttribute('dir')).toBe('rtl');
-    expect(ar.nav.requests).not.toBe(ar.sales.title);
-    expect(ar.nav.requests).not.toBe(ar.nav.sales);
-    // The tab names differ from the menu entry, so a reader can tell the
-    // page from its parts.
-    const menu = within(entry.closest('nav')!);
-    expect(menu.queryByRole('link', { name: ar.orderRequests.title })).toBeNull();
   });
 });
