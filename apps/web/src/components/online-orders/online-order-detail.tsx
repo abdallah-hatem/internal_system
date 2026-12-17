@@ -15,6 +15,7 @@ import { Mail, MapPin, Phone } from '@/components/ui/icons';
 import { localName } from '@/lib/localized-name';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
+import { useNumberFormat } from '@/lib/numbers';
 import { useApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import {
@@ -74,6 +75,7 @@ export function OnlineOrderDetail({
   const apiError = useApiError();
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
   const [pending, setPending] = useState<ShopAction | null>(null);
   const [result, setResult] = useState<OfficeShopActionResult | null>(null);
 
@@ -96,8 +98,10 @@ export function OnlineOrderDetail({
   const onDone = (r: OfficeShopActionResult) => {
     qc.setQueryData(shopOrderKey(id), r.order);
     setPending(null);
+    // Said inside the drawer, at the top of the result, not as a toast: on a
+    // phone the toast lay over the drawer's own header — the order number and
+    // its × (UI audit 2026-12-17, 24).
     setResult(r);
-    toast.success(t('actionDone', { number: r.order.number, status: codeLabel('shopOrderStatus', r.order.status) }));
     void refreshLists();
   };
 
@@ -129,6 +133,12 @@ export function OnlineOrderDetail({
   const actions = allowedActions(order);
   const instapay = order.paymentMethod === 'INSTAPAY';
   const fee = Number(order.deliveryFeeEgp);
+  /** Subtotal, delivery, total: the table's footer from md up, the stack's below it. */
+  const totals = [
+    { key: 'subtotal', label: td('subtotal'), value: <Money value={order.subtotalEgp} />, strong: false },
+    { key: 'delivery', label: td('delivery'), value: fee > 0 ? <Money value={order.deliveryFeeEgp} /> : td('free'), strong: false },
+    { key: 'total', label: td('total'), value: <Money value={order.totalEgp} />, strong: true },
+  ];
 
   return (
     <>
@@ -158,7 +168,13 @@ export function OnlineOrderDetail({
             </p>
           )}
 
-          {result && <WhatsappResult result={result} onDismiss={() => setResult(null)} />}
+          {result && (
+            <WhatsappResult
+              result={result}
+              done={t('actionDone', { number: result.order.number, status: codeLabel('shopOrderStatus', result.order.status) })}
+              onDismiss={() => setResult(null)}
+            />
+          )}
 
           <Section title={td('actions')} testId="online-order-actions">
             {actions.length === 0 ? (
@@ -231,9 +247,47 @@ export function OnlineOrderDetail({
             </Section>
           </div>
 
-          <Section title={td('lines')}>
-            <div className="scrollbar-clean overflow-x-auto rounded-[10px] border border-border">
-              <table className="w-full min-w-[30rem] text-sm">
+          <Section title={td('lines')} testId="order-lines">
+            {/* On a phone, one block per line and the totals under them: the
+                four-column table needed 30rem in a 308px drawer and hid its
+                prices and totals behind a sideways scroll (UI audit
+                2026-12-17, 4). The office's lists do the same: a table from
+                md up, cards below it. */}
+            <div data-testid="order-lines-stacked" className="divide-y divide-border rounded-[10px] border border-border md:hidden">
+              <ul className="divide-y divide-border">
+                {order.lines.map((l) => (
+                  <li key={l.productId} data-testid="order-line" className="space-y-1 px-3 py-2.5 text-sm">
+                    <p className="font-medium text-foreground [overflow-wrap:anywhere]">{localName(l, locale)}</p>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="text-muted-foreground">
+                        <span className="sr-only">{td('qty')} </span>
+                        <span className="tabular-nums text-foreground">{formatNumber(l.qty)}</span>
+                        <span aria-hidden="true"> × </span>
+                        <span className="sr-only">{td('unitPrice')} </span>
+                        <Money value={l.unitPriceEgp} />
+                      </span>
+                      <Money value={l.lineTotalEgp} className="ms-auto font-semibold text-foreground" />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <dl className="space-y-1 px-3 py-2.5 text-sm">
+                {totals.map((row) => (
+                  <div key={row.key} className="flex items-baseline justify-between gap-3">
+                    <dt className={row.strong ? 'font-bold text-foreground' : 'text-muted-foreground'}>{row.label}</dt>
+                    <dd
+                      data-testid={row.strong ? 'order-total-stacked' : undefined}
+                      className={cn('whitespace-nowrap', row.strong && 'font-bold text-foreground')}
+                    >
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="hidden overflow-hidden rounded-[10px] border border-border md:block">
+              <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-start font-medium">{td('product')}</th>
@@ -246,7 +300,7 @@ export function OnlineOrderDetail({
                   {order.lines.map((l) => (
                     <tr key={l.productId}>
                       <td className="px-3 py-2 font-medium text-foreground">{localName(l, locale)}</td>
-                      <td className="px-3 py-2 text-end tabular-nums">{l.qty}</td>
+                      <td className="px-3 py-2 text-end tabular-nums">{formatNumber(l.qty)}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-end">
                         <Money value={l.unitPriceEgp} />
                       </td>
@@ -257,22 +311,32 @@ export function OnlineOrderDetail({
                   ))}
                 </tbody>
                 <tfoot className="border-t border-border text-sm">
-                  <tr>
-                    <td colSpan={3} className="px-3 pt-2 text-end text-muted-foreground">{td('subtotal')}</td>
-                    <td className="whitespace-nowrap px-3 pt-2 text-end"><Money value={order.subtotalEgp} /></td>
-                  </tr>
-                  <tr>
-                    <td colSpan={3} className="px-3 text-end text-muted-foreground">{td('delivery')}</td>
-                    <td className="whitespace-nowrap px-3 text-end">
-                      {fee > 0 ? <Money value={order.deliveryFeeEgp} /> : td('free')}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td colSpan={3} className="px-3 pb-2 text-end font-bold text-foreground">{td('total')}</td>
-                    <td data-testid="order-total" className="whitespace-nowrap px-3 pb-2 text-end font-bold text-foreground">
-                      <Money value={order.totalEgp} />
-                    </td>
-                  </tr>
+                  {totals.map((row, i) => (
+                    <tr key={row.key}>
+                      <td
+                        colSpan={3}
+                        className={cn(
+                          'px-3 text-end',
+                          i === 0 && 'pt-2',
+                          i === totals.length - 1 && 'pb-2',
+                          row.strong ? 'font-bold text-foreground' : 'text-muted-foreground',
+                        )}
+                      >
+                        {row.label}
+                      </td>
+                      <td
+                        data-testid={row.strong ? 'order-total' : undefined}
+                        className={cn(
+                          'whitespace-nowrap px-3 text-end',
+                          i === 0 && 'pt-2',
+                          i === totals.length - 1 && 'pb-2',
+                          row.strong && 'font-bold text-foreground',
+                        )}
+                      >
+                        {row.value}
+                      </td>
+                    </tr>
+                  ))}
                 </tfoot>
               </table>
             </div>

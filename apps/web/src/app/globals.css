@@ -55,7 +55,10 @@
   --color-primary-foreground: var(--apex-on-primary);
 
   --color-destructive: var(--apex-loss);
-  --color-destructive-foreground: #ffffff;
+  /* Paired per theme like the primary: white on the deep rose in light, dark
+     ink on the light rose in dark (white there was 2.3:1 — UI audit
+     2026-12-17, 6). app/destructive-contrast.test.ts computes both. */
+  --color-destructive-foreground: var(--apex-on-loss);
   --color-success: var(--apex-profit);
   --color-info: var(--apex-accent);
   /* Stock and warnings on the canvas (pit-board cards, owner 2026-12-17). */
@@ -114,6 +117,7 @@
     --apex-accent: #335ED1;
     --apex-profit: #087348;
     --apex-loss: #BA233D;
+    --apex-on-loss: #FFFFFF;
     --apex-tint: color-mix(in srgb, #13151A 6%, #FFFFFF);
     --apex-soft: color-mix(in srgb, #D8222C 9%, #FFFFFF);
     --apex-skeleton: #DCE1E9;
@@ -151,6 +155,7 @@
     --apex-accent: #84ABFF;
     --apex-profit: #54DBA6;
     --apex-loss: #FF8593;
+    --apex-on-loss: #130D0E;
     --apex-tint: color-mix(in srgb, #F5F7FA 7%, #191C22);
     --apex-soft: color-mix(in srgb, #FF4952 12%, #191C22);
     --apex-skeleton: #2B313D;

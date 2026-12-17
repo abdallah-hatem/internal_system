@@ -46,6 +46,19 @@ export const signTone = (value: number, up: StatTone = 'profit', down: StatTone 
 export const statFrame = (tone?: StatTone) =>
   cn('relative block rounded-[10px] border border-t-[3px] border-border bg-card', tone ? TONE[tone].rule : 'border-t-border');
 
+/**
+ * The share of an em one digit, comma or point of the figure takes in Barlow
+ * Condensed 800 (the display face): measured 0.46 on "222,225.00" (2026-12-17);
+ * 0.48 leaves room for a rounding renderer.
+ */
+export const EM_PER_CHAR = 0.48;
+/**
+ * What the small currency beside the figure takes off the line: the space
+ * before it at the figure's size and "EGP" in 13px bold — measured 31.5px with
+ * a 32px figure (2026-12-17).
+ */
+export const CURRENCY_PX = 36;
+
 /** The small currency beside a big figure ("222,225.00 EGP"), through `Money`'s `currencyClassName`. */
 export const STAT_CURRENCY = 'font-sans text-[13px] font-bold tracking-normal text-muted-foreground';
 

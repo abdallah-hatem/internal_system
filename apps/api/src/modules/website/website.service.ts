@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { SITE_SETTINGS_AUDIT_ID } from './site-settings-audit';
 import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
@@ -140,18 +141,26 @@ export class WebsiteService {
       updatedByUserId: actorId,
     };
 
-    const updated = await this.prisma.siteSettings.upsert({
-      where: { id: DEFAULT_SETTINGS_ID },
-      create: { id: DEFAULT_SETTINGS_ID, ...data },
-      update: data,
-    });
-
-    await this.audit.log({
-      actorUserId: actorId,
-      action: 'UPDATE',
-      entityType: 'SiteSettings',
-      entityId: updated.id,
-      afterJson: updated,
+    // One transaction: the save and its audit row stand or fall together, so
+    // a failed audit write can never leave a saved row behind a 500.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.siteSettings.upsert({
+        where: { id: DEFAULT_SETTINGS_ID },
+        create: { id: DEFAULT_SETTINGS_ID, ...data },
+        update: data,
+      });
+      await this.audit.log(
+        {
+          actorUserId: actorId,
+          action: 'UPDATE',
+          entityType: 'SiteSettings',
+          // The row's own id is 'default', which the uuid column refuses.
+          entityId: SITE_SETTINGS_AUDIT_ID,
+          afterJson: row,
+        },
+        tx,
+      );
+      return row;
     });
 
     return { data: updated };

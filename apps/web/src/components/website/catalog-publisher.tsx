@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
 import { NoMatch } from '@/components/ui/no-match';
-import { Select } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
 import { Check, Loader2 } from '@/components/ui/icons';
+import { LatinText } from '@/components/ui/latin-text';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { localName } from '@/lib/localized-name';
@@ -46,6 +46,15 @@ const STOCK_TONE: Record<CmsProduct['stockBand'], string> = {
   LOW_STOCK: 'bg-warning/15 text-warning',
   OUT_OF_STOCK: 'bg-muted text-muted-foreground',
 };
+
+function StockPill({ band }: { band: CmsProduct['stockBand'] }) {
+  const t = useTranslations('website');
+  return (
+    <span className={cn('inline-flex shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold', STOCK_TONE[band])}>
+      {t(`stock.${band}`)}
+    </span>
+  );
+}
 
 /** One product's shop address, saved on its own. */
 function SlugEditor({
@@ -144,14 +153,27 @@ export function CatalogPublisher() {
   const pendingId = update.isPending ? update.variables?.p.id : undefined;
 
   const rows = products.data ?? [];
+  const empty =
+    search.trim() || published !== 'all' ? (
+      <NoMatch
+        filtered={published !== 'all'}
+        onClear={() => {
+          setSearch('');
+          setPublished('all');
+        }}
+      />
+    ) : (
+      t('catalog.noProducts')
+    );
   return (
     <div className="space-y-4">
       <ListToolbar search={{ value: search, onChange: setSearch, placeholder: t('catalog.search') }}>
-        <Select
+        {/* Three choices: the pills every office list filters with, not a picker (UI audit 2026-12-17, 25). */}
+        <FilterPills
+          label={t('catalog.filter')}
+          testId="cms-published-filter"
           value={published}
-          onChange={(v) => setPublished(v as 'all' | 'true' | 'false')}
-          className="w-48"
-          placeholder={t('catalog.all')}
+          onChange={setPublished}
           options={[
             { value: 'all', label: t('catalog.all') },
             { value: 'true', label: t('catalog.published') },
@@ -160,7 +182,59 @@ export function CatalogPublisher() {
         />
       </ListToolbar>
 
-      <div className="scrollbar-clean overflow-x-auto rounded-[10px] border border-border bg-card">
+      {/* On a phone, a card per product: the five-column table needed 44rem
+          and hid Featured and the address off the side (UI audit 2026-12-17,
+          5). A table from md up, cards below it, as the office's lists do. */}
+      <div data-testid="cms-product-cards" className="space-y-3 md:hidden">
+        {rows.map((p) => {
+          const name = localName(p, locale);
+          const category = locale === 'ar' && p.categoryNameAr ? p.categoryNameAr : p.categoryName;
+          return (
+            <article key={p.id} data-testid="cms-product-card" className="space-y-3 rounded-[10px] border border-border bg-card p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-foreground [overflow-wrap:anywhere]">{name}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    <LatinText className="font-mono">{p.sku}</LatinText>
+                    {category ? <> · {category}</> : null}
+                  </p>
+                </div>
+                <StockPill band={p.stockBand} />
+              </div>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <Checkbox
+                  label={t('catalog.publish')}
+                  checked={p.publishedOnWebsite}
+                  disabled={pendingId === p.id}
+                  onChange={(e) => update.mutate({ p, change: { publishedOnWebsite: e.target.checked } })}
+                  aria-label={t('catalog.publishOne', { name })}
+                />
+                <Checkbox
+                  label={t('catalog.feature')}
+                  checked={p.websiteFeatured}
+                  disabled={pendingId === p.id}
+                  onChange={(e) => update.mutate({ p, change: { websiteFeatured: e.target.checked } })}
+                  aria-label={t('catalog.featureOne', { name })}
+                />
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">{t('catalog.slug')}</p>
+                <SlugEditor
+                  key={p.slug ?? ''}
+                  product={p}
+                  pending={pendingId === p.id}
+                  onSave={(slug) => update.mutate({ p, change: { slug } })}
+                />
+              </div>
+            </article>
+          );
+        })}
+        {!products.isLoading && rows.length === 0 && (
+          <div className="rounded-[10px] border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{empty}</div>
+        )}
+      </div>
+
+      <div className="scrollbar-clean hidden overflow-x-auto rounded-[10px] border border-border bg-card md:block">
         <table className="w-full min-w-[44rem] text-sm">
           <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
             <tr>
@@ -185,9 +259,7 @@ export function CatalogPublisher() {
                     </div>
                   </td>
                   <td className="px-3 py-3">
-                    <span className={cn('inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold', STOCK_TONE[p.stockBand])}>
-                      {t(`stock.${p.stockBand}`)}
-                    </span>
+                    <StockPill band={p.stockBand} />
                   </td>
                   <td className="px-3 py-3">
                     <Checkbox
@@ -221,17 +293,7 @@ export function CatalogPublisher() {
             {!products.isLoading && rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                  {search.trim() || published !== 'all' ? (
-                    <NoMatch
-                      filtered={published !== 'all'}
-                      onClear={() => {
-                        setSearch('');
-                        setPublished('all');
-                      }}
-                    />
-                  ) : (
-                    t('catalog.noProducts')
-                  )}
+                  {empty}
                 </td>
               </tr>
             )}

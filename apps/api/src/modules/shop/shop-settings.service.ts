@@ -3,6 +3,7 @@ import type { SiteSettings } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { SITE_SETTINGS_AUDIT_ID } from '../website/site-settings-audit';
 import { badRequest } from '../../common/api-error';
 import {
   EGYPT_GOVERNORATES,
@@ -18,11 +19,6 @@ import {
 import { parseOrRefuse } from './zod-refusal';
 
 const SETTINGS_ID = 'default';
-/**
- * The audit log's entity id is a uuid column and the singleton's id is
- * 'default', so the settings' history is filed under this fixed id.
- */
-export const SHOP_SETTINGS_AUDIT_ID = '00000000-0000-4000-8000-000000005f00';
 
 const EMPTY_PAGES: ShopPages = {
   aboutEn: '',
@@ -112,7 +108,7 @@ export class ShopSettingsService {
       actorUserId: actorId,
       action: 'UPDATE',
       entityType: 'ShopSettings',
-      entityId: SHOP_SETTINGS_AUDIT_ID,
+      entityId: SITE_SETTINGS_AUDIT_ID,
       beforeJson: toSettings(before),
       afterJson: toSettings(updated),
     });

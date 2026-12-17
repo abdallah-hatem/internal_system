@@ -210,6 +210,16 @@ describe('the shop settings form', () => {
     expect(screen.getByText(en.shopSettings.unsaved)).toBeTruthy();
   });
 
+  // In Arabic "177 / 8000" read "8000 / 177": digits and a slash have no
+  // direction of their own (UI audit 2026-12-17, 23).
+  it('a page\'s character count reads count / limit in Arabic too, held left-to-right', () => {
+    renderForm('ar');
+    const label = ar.shopSettings.pageAr.replace('{page}', ar.shopSettings.page.about);
+    type(screen.getByLabelText(label), 'أ'.repeat(177));
+    const count = screen.getByText('177 / 8000');
+    expect(count.closest('[dir="ltr"]')).not.toBeNull();
+  });
+
   it('renders in Arabic with Arabic governorate names', () => {
     renderForm('ar');
     expect(within(feeRow('CAI')).getByText('القاهرة')).toBeTruthy();

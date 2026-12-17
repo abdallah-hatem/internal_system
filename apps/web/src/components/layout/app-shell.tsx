@@ -43,7 +43,7 @@ import {
 
 import { PhoneBar } from './phone-bar';
 import { ThemeToggle } from './theme-toggle';
-import { AssistantChat } from '@/components/assistant/assistant-chat';
+import { AssistantChat, AssistantChatBarButton } from '@/components/assistant/assistant-chat';
 import { ENABLED_FEATURES } from '../../lib/features';
 import {
   NAV_GROUPS,
@@ -308,17 +308,19 @@ export function AppShell({
             {locale === 'ar' ? 'مكتب الشركاء' : 'Partner office'}
           </span>
 
-          <div className="ms-auto flex items-center gap-2.5">
+          {/* On a phone the bar also holds the chat's button: tighter gaps and
+              no chevron on the language switch keep the row inside 390px. */}
+          <div className="ms-auto flex items-center gap-1.5 sm:gap-2.5">
             {/* Language Switcher */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setLangOpen(!langOpen)}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-foreground hover:bg-muted rounded-[6px]"
+                className="flex items-center gap-1.5 px-2 py-2 text-sm font-bold text-foreground hover:bg-muted rounded-[6px] sm:px-3"
               >
                 <Globe className="h-4 w-4 text-muted-foreground" />
                 <span>{locale === 'ar' ? 'English' : 'العربية'}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronDown className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" />
               </button>
               {langOpen && (
                 <div className="absolute end-0 mt-1 w-36 bg-popover border border-border rounded-[6px] shadow-lg z-50">
@@ -340,6 +342,9 @@ export function AppShell({
               )}
             </div>
 
+            {/* The office chat's opener on a phone; from md up it floats. */}
+            <AssistantChatBarButton />
+
             {/* Apex Light/Dark Theme Toggle */}
             <ThemeToggle />
 
@@ -352,8 +357,10 @@ export function AppShell({
         {/* Page content */}
         {/* Below md the page is padded by the phone bar's height and the
             home-indicator inset, so the last row and a page's own buttons
-            can always be scrolled clear of the bar. */}
-        <main className="scrollbar-clean relative flex-1 overflow-y-auto px-4 pt-4 pb-[calc(8.5rem+var(--phone-bar-inset))] sm:px-6 sm:pt-6 md:pb-20">
+            can always be scrolled clear of the bar. Nothing else floats over
+            a phone's page: the chat opens from the top bar there. From md up
+            the padding clears the floating chat button. */}
+        <main className="scrollbar-clean relative flex-1 overflow-y-auto px-4 pt-4 pb-[calc(5rem+var(--phone-bar-inset))] sm:px-6 sm:pt-6 md:pb-20">
           {children}
         </main>
       </div>

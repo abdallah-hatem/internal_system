@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { ShopSettings } from '@/shared-contract/shop';
 import { Checkbox } from '@/components/ui/checkbox';
+import { LatinText } from '@/components/ui/latin-text';
 import { MoneyInput } from '@/components/ui/money-input';
 import { toast } from '@/components/ui/toast';
 import { Check, Loader2 } from '@/components/ui/icons';
@@ -240,7 +241,9 @@ export function ShopSettingsForm({
                     key={key}
                     label={t(lang === 'En' ? 'pageEn' : 'pageAr', { page: t(`page.${page}`) })}
                     error={err(`pages.${key}`)}
-                    hint={t('chars', { count: value.length, max: PAGE_MAX })}
+                    // Digits and a slash have no direction of their own: in Arabic
+                    // "177 / 8000" read "8000 / 177" (UI audit 2026-12-17, 23).
+                    hint={<LatinText dir="ltr">{t('chars', { count: value.length, max: PAGE_MAX })}</LatinText>}
                   >
                     {({ id, describedBy, invalid }) => (
                       <textarea

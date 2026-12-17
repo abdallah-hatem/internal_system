@@ -5,7 +5,7 @@ import { formatAmount, parseDisplayedMoney, useNumberFormat } from '@/lib/number
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { Info } from '@/components/ui/icons';
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { STAT_BADGE, STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame, type StatTone } from '@/components/ui/stat-head';
+import { STAT_BADGE, STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame, type StatTone, CURRENCY_PX, EM_PER_CHAR } from '@/components/ui/stat-head';
 import { useId } from 'react';
 
 export type { StatTone } from '@/components/ui/stat-head';
@@ -79,18 +79,6 @@ const FIGURE_SIZE =
  */
 const FIGURE_LINE = 'h-[var(--figure)]';
 
-/**
- * The share of an em one digit, comma or point of the figure takes in Barlow
- * Condensed 800 (the display face): measured 0.46 on "222,225.00" (2026-12-17);
- * 0.48 leaves room for a rounding renderer.
- */
-const EM_PER_CHAR = 0.48;
-/**
- * What the small currency beside the figure takes off the line: the space
- * before it at the figure's size and "EGP" in 13px bold — measured 31.5px with
- * a 32px figure (2026-12-17).
- */
-const CURRENCY_PX = 36;
 
 /** Inside the frame: the label's line, the figure, the worded pill's line, the last line. */
 const BODY = 'px-3.5 pb-3.5 pt-4 sm:px-4';
