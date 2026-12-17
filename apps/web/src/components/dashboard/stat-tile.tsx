@@ -1,19 +1,19 @@
 import type { IconComponent } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import { Money } from '@/components/ui/money';
-import { formatMoney, parseDisplayedMoney, useNumberFormat } from '@/lib/numbers';
+import { formatAmount, parseDisplayedMoney, useNumberFormat } from '@/lib/numbers';
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { Info } from '@/components/ui/icons';
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
-import { BAND_BADGE, StatBand, StatBandSkeleton, type StatTone } from '@/components/ui/stat-band';
+import { STAT_BADGE, STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame, type StatTone } from '@/components/ui/stat-head';
 import { useId } from 'react';
 
-export type { StatTone } from '@/components/ui/stat-band';
+export type { StatTone } from '@/components/ui/stat-head';
 
 /**
  * A small pill on a tile. `label` is what is shown; `srLabel` what a screen
  * reader hears instead ("22 units in stock"). A count (a string label, Stock's
- * units) sits on the band beside the title; a worded pill (the cash tiles'
+ * units) sits beside the title; a worded pill (the cash tiles'
  * "+25,502 profit", owner 2026-11-06) on its own line under the figure.
  * `tone` colours the worded pill: success for a profit, danger for a loss.
  */
@@ -45,7 +45,7 @@ export interface StatTileProps {
    */
   value: string | number;
   icon: IconComponent;
-  /** What the figure means, which colours the icon's chip (stat-band.tsx). */
+  /** What the figure means, which colours its top rule and icon (stat-head.tsx). */
   tone: StatTone;
   /** The list behind the figure. Null renders a plain tile (the role cannot open it). */
   href: string | null;
@@ -53,7 +53,7 @@ export interface StatTileProps {
   /** A last line under the figure — what it is made of. */
   sub?: React.ReactNode;
   /**
-   * A small pill — the Stock tile's units on the band, the cash tiles' profit
+   * A small pill — the Stock tile's units beside the label, the cash tiles' profit
    * under the figure (owner 2026-11-06).
    */
   badge?: StatTileBadge;
@@ -62,42 +62,44 @@ export interface StatTileProps {
 }
 
 /**
- * Four tiles across a row leave a figure about 170px, and "669,584.64 EGP" in
- * the 2xl face is 200px — so it broke onto two lines at 1440 (2026-10-23).
- * Read off the width of the group the tile sits in (an `@container`, the
- * dashboard's TileGroup), not the screen: from 68rem, where the group goes four
- * across, the figure steps down a size, and back up from 76rem, where four 2xl
- * figures fit. Outside a container nothing changes.
- */
-const FIGURE_LINE = 'h-7 sm:h-8 @[68rem]:h-7 @[76rem]:h-8';
-
-/**
- * The figure's size and line, as variables set on the tile's body, which is
- * also the container the figure measures itself against (below). Set there,
- * the `@[68rem]` steps still read the TileGroup's width: an element's own
- * container queries look at its ancestors, never at itself. The line heights
- * are FIGURE_LINE's, which the skeleton draws.
+ * The figure's size at each width, as a variable set on the tile's body, read
+ * off the width of the group the tile sits in (an `@container`, the
+ * dashboard's TileGroup), not the screen: from 68rem, where the groups go
+ * three and four across, a step down, and back up from 76rem. The body is also
+ * the container the figure fits itself against (below); set there, the
+ * `@[68rem]` steps still read the TileGroup's width, as an element's own
+ * container queries look at its ancestors, never at itself.
  */
 const FIGURE_SIZE =
-  '[--figure:1.25rem] [--figure-line:1.75rem] sm:[--figure:1.5rem] sm:[--figure-line:2rem] ' +
-  '@[68rem]:[--figure:1.25rem] @[68rem]:[--figure-line:1.75rem] @[76rem]:[--figure:1.5rem] @[76rem]:[--figure-line:2rem]';
-
+  '[--figure:1.75rem] sm:[--figure:2.25rem] @[68rem]:[--figure:2rem] @[76rem]:[--figure:2.375rem]';
 /**
- * The share of an em one character of a bold Plex Sans figure takes on average:
- * measured 0.53–0.54 for "-4,692,036.46 EGP", "19,847,808.93 EGP" and
- * "-123,456,789.01 EGP" (2026-11-02); 0.6 leaves room for a rounding renderer.
+ * The figure's line is as tall as its largest size at that width (line-height
+ * 1, "Big number" option F, owner 2026-12-17), so a figure fitted smaller keeps
+ * the tile the height its skeleton draws — the skeleton sets the same variable.
  */
-const EM_PER_CHAR = 0.6;
-
-/** The card under the band: the figure, the worded pill's line, the last line. */
-const BODY = 'p-3.5 sm:p-4';
-const FRAME = 'block min-h-11 rounded-[10px] border border-border bg-card';
+const FIGURE_LINE = 'h-[var(--figure)]';
 
 /**
- * The worded pill, on its own line under the figure at every width (pit board,
- * owner 2026-12-17). It used to sit beside the label from sm up and on a line
- * of its own on a phone only; with the label on the band there is no room
- * beside it at any width, so it has the one place. It may shrink to the tile
+ * The share of an em one digit, comma or point of the figure takes in Barlow
+ * Condensed 800 (the display face): measured 0.46 on "222,225.00" (2026-12-17);
+ * 0.48 leaves room for a rounding renderer.
+ */
+const EM_PER_CHAR = 0.48;
+/**
+ * What the small currency beside the figure takes off the line: the space
+ * before it at the figure's size and "EGP" in 13px bold — measured 31.5px with
+ * a 32px figure (2026-12-17).
+ */
+const CURRENCY_PX = 36;
+
+/** Inside the frame: the label's line, the figure, the worded pill's line, the last line. */
+const BODY = 'px-3.5 pb-3.5 pt-4 sm:px-4';
+
+/**
+ * The worded pill, on its own line under the figure at every width (owner
+ * 2026-12-17). It used to sit beside the label from sm up and on a line of its
+ * own on a phone only, so the tile had two copies and two heights; under the
+ * big figure it has the one place. It may shrink to the tile
  * and wrap its words; only the figure inside it stays whole (useProfitPill).
  * rounded-lg is a full round on one line and still a pill on two.
  */
@@ -119,7 +121,7 @@ export const PHONE_PILL_FONT = (text: string | undefined) =>
     ? `max(9px, min(11px, calc((100cqi - 32px) / ${(Math.max(text.length, 1) * PILL_EM_PER_CHAR).toFixed(2)})))`
     : undefined;
 /** The worded pill's line under the figure; the container its type measures against. */
-const PILL_LINE = '@container mt-2 flex w-full';
+const PILL_LINE = '@container mt-1.5 flex w-full';
 const PILL_TONE: Record<NonNullable<StatTileBadge['tone']>, string> = {
   muted: 'bg-muted text-muted-foreground',
   success: 'bg-success/10 text-success',
@@ -127,17 +129,19 @@ const PILL_TONE: Record<NonNullable<StatTileBadge['tone']>, string> = {
 };
 
 /**
- * One dashboard figure, as a pit board (owner 2026-12-17, option C): an
- * obsidian band with the icon on a chip in the tile's `tone` and the label,
- * then on the card the figure, the worded pill and the last line. With an
+ * One dashboard figure, "Big number" (owner 2026-12-17, option F): a plain card
+ * with a top rule in the tile's `tone`, the label in the display face with a
+ * small round icon in the corner, the figure big with its currency small
+ * beside it, then the worded pill and the last line. With an
  * `href` the whole tile is the link, so the target is the full card on a phone
  * rather than a small "view" word.
  */
 export function StatTile({ label, value, icon, tone, href, testId, sub, badge, className = '' }: StatTileProps) {
   const figure = <TileFigure value={value} />;
-  const chars = useFigureText(value).length;
-  // A count ("42") sits on the band beside the title; words ("+25,502
-  // profit") do not fit there at any width and take their own line.
+  const { number: figureText, currency } = useFigureText(value);
+  const chars = figureText.length;
+  // A count ("42") sits beside the title; words ("+25,502 profit") do not fit
+  // there at any width and take their own line.
   const worded = badge !== undefined && typeof badge.label !== 'string';
   const ids = useId();
   const labelId = `${ids}-label`;
@@ -146,7 +150,7 @@ export function StatTile({ label, value, icon, tone, href, testId, sub, badge, c
   const subId = `${ids}-sub`;
 
   const count = badge && !worded && (
-    <span data-testid="stat-badge" data-tone={badge.tone ?? 'muted'} aria-hidden="true" dir="ltr" className={BAND_BADGE}>
+    <span data-testid="stat-badge" data-tone={badge.tone ?? 'muted'} aria-hidden="true" dir="ltr" className={STAT_BADGE}>
       {badge.label}
     </span>
   );
@@ -167,23 +171,22 @@ export function StatTile({ label, value, icon, tone, href, testId, sub, badge, c
   );
 
   const body = (
-    <>
-      <StatBand icon={icon} tone={tone} label={label} labelId={labelId} labelTestId="stat-label">
+    <div data-testid="stat-body" className={`@container min-w-0 ${BODY} ${FIGURE_SIZE}`}>
+      <StatHead icon={icon} tone={tone} label={label} labelId={labelId} labelTestId="stat-label">
         {count}
         {badge && (
           <span id={srId} className="sr-only">
             {badge.srLabel}
           </span>
         )}
-      </StatBand>
-      <div data-testid="stat-body" className={`@container min-w-0 ${BODY} ${FIGURE_SIZE}`}>
+      </StatHead>
         <p
           data-testid="stat-figure"
           id={figureId}
-          className="whitespace-nowrap font-extrabold tracking-tight tabular-nums text-card-foreground"
+          className={`flex items-end whitespace-nowrap font-display font-extrabold tabular-nums text-card-foreground ${FIGURE_LINE}`}
           style={{
-            fontSize: `min(var(--figure), calc(100cqi / ${(Math.max(chars, 1) * EM_PER_CHAR).toFixed(2)}))`,
-            lineHeight: 'var(--figure-line)',
+            fontSize: `min(var(--figure), calc((100cqi - ${currency ? CURRENCY_PX : 0}px) / ${(Math.max(chars, 1) * EM_PER_CHAR).toFixed(2)}))`,
+            lineHeight: 1,
           }}
         >
           {figure}
@@ -205,11 +208,10 @@ export function StatTile({ label, value, icon, tone, href, testId, sub, badge, c
             {sub}
           </div>
         )}
-      </div>
-    </>
+    </div>
   );
 
-  const frame = `${FRAME} ${className}`;
+  const frame = `${statFrame(tone)} ${className}`;
 
   if (!href) {
     return (
@@ -242,7 +244,7 @@ export function StatTile({ label, value, icon, tone, href, testId, sub, badge, c
     <div
       data-testid={testId}
       data-tone={tone}
-      className={`${frame} relative transition-colors hover:border-primary/40 has-[>a:active]:scale-[0.99] has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-primary`}
+      className={`${frame} transition-colors hover:border-primary/40 has-[>a:active]:scale-[0.99] has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-primary`}
     >
       <Link
         href={href}
@@ -285,11 +287,12 @@ function BadgeInfo({ info, testId }: { info: NonNullable<StatTileBadge['info']>;
 
 
 /**
- * A tile that has not arrived, traced from `StatTile`: the same frame, the
- * band at its height (StatBandSkeleton), the figure's line at its responsive
- * heights (FIGURE_LINE), and the lines a tile carries under it — `badge:
- * 'wide'` the worded pill's line with its (i), `sub` the last line. `badge:
- * true` is a count on the band (the Stock tile's units).
+ * A tile that has not arrived, traced from `StatTile`: the same frame and top
+ * rule, the label's line and the icon's circle (StatHeadSkeleton), the
+ * figure's line at its responsive heights (FIGURE_LINE), and the lines a tile
+ * carries under it — `badge: 'wide'` the worded pill's line with its (i), `sub`
+ * the last line. `badge: true` is a count beside the label (the Stock tile's
+ * units).
  */
 export function StatTileSkeleton({
   sub = false,
@@ -302,10 +305,10 @@ export function StatTileSkeleton({
   className?: string;
 }) {
   return (
-    <div data-testid="skeleton-row" className={`${FRAME} ${className}`}>
-      <StatBandSkeleton badge={badge === true} />
-      <div data-testid="skeleton-body" className={BODY}>
-        <SkeletonText size="base" lineClassName={FIGURE_LINE} className="w-24 sm:h-5 sm:w-36" />
+    <div data-testid="skeleton-row" className={`${statFrame()} ${className}`}>
+      <div data-testid="skeleton-body" className={`${BODY} ${FIGURE_SIZE}`}>
+        <StatHeadSkeleton badge={badge === true} />
+        <SkeletonText size="base" lineClassName={`items-end ${FIGURE_LINE}`} className="h-5 w-28 sm:h-6 sm:w-40" />
         {badge === 'wide' && (
           <div data-testid="skeleton-pill-line" className={PILL_LINE}>
             <span className="inline-flex shrink-0 items-center gap-1">
@@ -327,21 +330,29 @@ export function StatTileSkeleton({
  * screen (finding #38). Reading the figure back and rendering it through the
  * shared pieces fixes every tile without each caller having to.
  */
-/** The figure as `TileFigure` draws it, as text — for its length. */
-function useFigureText(value: string | number): string {
+/**
+ * The figure as `TileFigure` draws it, as text — for its length: the number in
+ * the big face, and the currency drawn small beside it, if any.
+ */
+function useFigureText(value: string | number): { number: string; currency: string | null } {
   const { formatNumber, locale } = useNumberFormat();
   const parsed = typeof value === 'number' ? { value, currency: null } : parseDisplayedMoney(value);
-  if (!parsed) return String(value);
-  if (parsed.currency) return formatMoney(parsed.value, { locale, currency: parsed.currency });
+  if (!parsed) return { number: String(value), currency: null };
+  if (parsed.currency) return { number: formatAmount(parsed.value, locale), currency: parsed.currency };
   const decimals = typeof value === 'string' && /[.\u066b]\d/.test(value);
-  return formatNumber(parsed.value, decimals ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
+  return {
+    number: formatNumber(parsed.value, decimals ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}),
+    currency: null,
+  };
 }
 
 function TileFigure({ value }: { value: string | number }) {
   const { formatNumber } = useNumberFormat();
   const parsed = typeof value === 'number' ? { value, currency: null } : parseDisplayedMoney(value);
   if (!parsed) return <bdi>{value}</bdi>;
-  if (parsed.currency) return <Money value={parsed.value} currency={parsed.currency} />;
+  // The currency small and muted beside the big number, through `Money`: the
+  // same LTR run and the same words ("222,225.00 EGP") for a screen reader.
+  if (parsed.currency) return <Money value={parsed.value} currency={parsed.currency} currencyClassName={STAT_CURRENCY} />;
   const decimals = typeof value === 'string' && /[.\u066b]\d/.test(value);
   return (
     <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>

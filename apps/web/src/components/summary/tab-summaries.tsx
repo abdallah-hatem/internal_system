@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Money } from '@/components/ui/money';
 import { SummaryStrip, SUMMARY_MAX, type SummaryCard } from '@/components/ui/summary-strip';
+import { STAT_CURRENCY } from '@/components/ui/stat-head';
 import { mostProfitableCycles } from '@/components/analytics/analytics-top';
 import { useNumberFormat } from '@/lib/numbers';
 import { useDateFormat } from '@/lib/dates';
@@ -19,7 +20,7 @@ import { profitRowHref, profitRowLabel, useRemainderLabel } from '@/lib/cycle-op
  * dashboard's product and stock counts, top orders, the customer and payment
  * summaries — so a figure here is the figure there (rule 11). Every card is
  * drawn as the dashboard's tiles are, its chip in the tone of what it counts
- * (stat-band.tsx): money in emerald, stock violet, customers cobalt as the
+ * (stat-head.tsx): money in emerald, stock violet, customers cobalt as the
  * dashboard's To collect.
  */
 
@@ -78,7 +79,7 @@ export function CyclesSummary() {
     label: t('cycleRank', { rank: formatNumber(i + 1) }),
     // A remainder's own row (§8, 2026-12-01): its parent's code, its parent's page.
     subject: profitRowLabel(c, remainderLabel),
-    value: <Money value={c.profit} className="text-success" />,
+    value: <Money value={c.profit} className="text-success" currencyClassName={STAT_CURRENCY} />,
     sub: c.roiPct == null ? undefined : t('roi', { pct: formatNumber(c.roiPct, { maximumFractionDigits: 1 }) }),
     href: profitRowHref(c),
     icon: TrendingUp,
@@ -231,7 +232,7 @@ export function SalesSummary({ onOpen }: { onOpen: (orderId: string) => void }) 
       key: 'most-revenue',
       label: t('mostRevenue'),
       subject: o.orderNo,
-      value: <Money value={o.revenueEgp} />,
+      value: <Money value={o.revenueEgp} currencyClassName={STAT_CURRENCY} />,
       sub: <bdi>{buyer(o)}</bdi>,
       onClick: () => onOpen(o.orderId),
       icon: DollarSign,
@@ -289,7 +290,7 @@ export function CustomersSummary() {
         key: 'top-payer',
         label: t('topPayer'),
         subject: data.topPayer.displayName,
-        value: <Money value={data.topPayer.paidEgp} />,
+        value: <Money value={data.topPayer.paidEgp} currencyClassName={STAT_CURRENCY} />,
         sub: t('allTime'),
         href: `/customers/${data.topPayer.customerId}`,
         icon: HandCoins,
@@ -342,7 +343,7 @@ export function PaymentsSummary() {
           key: 'largest-payment',
           label: t('largestPayment'),
           subject: p.customer?.isWalkIn ? ts('walkInCustomer') : (p.customer?.displayName ?? '—'),
-          value: <Money value={p.amount} currency={p.currency} />,
+          value: <Money value={p.amount} currency={p.currency} currencyClassName={STAT_CURRENCY} />,
           sub: [formatDate(`${p.receivedOn}T12:00:00Z`), p.method ? codeLabel('paymentMethod', p.method) : null]
             .filter(Boolean)
             .join(' · '),

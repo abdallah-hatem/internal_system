@@ -326,10 +326,10 @@ describe('the dashboard has no Fuel quick action', () => {
 });
 
 // Owner 2026-10-18: on a phone the tiles dropped their icons and the dashboard
-// read as grey numbers. Every tile keeps its icon at every width — since the
-// pit board (owner 2026-12-17, option C) on the band, beside the label.
+// read as grey numbers. Every tile keeps its icon at every width — since
+// "Big number" (owner 2026-12-17, option F) a round one in the card's corner.
 describe('every tile shows its icon on a phone too', () => {
-  it('no tile hides its icon below sm; it sits on the band with the label, hidden from a screen reader', async () => {
+  it('no tile hides its icon below sm; it sits in its tile beside the label, hidden from a screen reader', async () => {
     renderPage();
     await tile('revenue');
     const icons = screen.getAllByTestId('tile-icon');
@@ -338,14 +338,14 @@ describe('every tile shows its icon on a phone too', () => {
       expect(icon.className.split(/\s+/)).not.toContain('hidden');
       expect(icon.querySelector('svg')).toBeTruthy();
       expect(icon.getAttribute('aria-hidden')).toBe('true');
-      const band = icon.closest('[data-testid="stat-band"]')!;
-      expect(band).toBeTruthy();
-      expect(within(band as HTMLElement).getByTestId('stat-label')).toBeTruthy();
+      const body = icon.closest('[data-testid="stat-body"]') as HTMLElement;
+      expect(body).toBeTruthy();
+      expect(within(body).getByTestId('stat-label')).toBeTruthy();
     }
   });
 });
 
-// Owner 2026-12-17, option C "Pit board": every tile's chip is coloured by
+// Owner 2026-12-17 (option C, then F "Big number" the same day): every tile is coloured by
 // what its figure means — money in, owed to us, we owe, stock, a warning, a
 // cycle — and net profit by its sign. Before, the dashboard handed each tile a
 // raw colour class that the icon never wore.
@@ -370,7 +370,7 @@ describe('every tile wears the tone of what it means', () => {
   ])('%s → %s', async (key, tone) => {
     renderPage();
     expect(await toneOf(key)).toBe(tone);
-    // The chip wears the same tone as its tile.
+    // The corner icon wears the same tone as its tile.
     expect(within(await tile(key)).getByTestId('tile-icon').getAttribute('data-tone')).toBe(tone);
   });
 
@@ -398,9 +398,9 @@ describe('every tile wears the tone of what it means', () => {
     expect(await toneOf('cashFromSales')).toBe('money');
   });
 
-  it('the label sits on the band in the display face, uppercase in English and never in Arabic', async () => {
+  it('the label is in the display face, uppercase in English and never in Arabic', async () => {
     renderPage();
-    const label = (el: HTMLElement) => el.querySelector('[data-slot="stat-band-label"]')!;
+    const label = (el: HTMLElement) => el.querySelector('[data-slot="stat-label-text"]')!;
     const en_ = label(await tile('cashFromSales'));
     expect(en_.textContent).toBe('Cash from sales');
     expect(en_.className.split(/\s+/)).toContain('uppercase');
@@ -410,6 +410,31 @@ describe('every tile wears the tone of what it means', () => {
     expect(ar_.textContent).toBe(ar.dashboard.cashFromSales);
     expect(ar_.className.split(/\s+/)).not.toContain('uppercase');
     expect(ar_.className).not.toMatch(/tracking-|skew/);
+  });
+
+  it('the currency is small beside the big number, and the figure is still read out in one piece', async () => {
+    renderPage();
+    const el = await tile('cashFromSales');
+    const figure = within(el).getByTestId('stat-figure');
+    const currency = figure.querySelector('[data-slot="money-currency"]')!;
+    expect(currency.textContent).toBe('EGP');
+    // Apart from the number: its own element, not the big run's text.
+    const money = figure.querySelector('[data-slot="money"]')!;
+    expect(money.firstChild!.nodeType).toBe(Node.TEXT_NODE);
+    expect(money.firstChild!.textContent!.trim()).toBe('126,400.00');
+    // One LTR run, number first, reading exactly as Money does everywhere.
+    expect(money.getAttribute('dir')).toBe('ltr');
+    expect(figure.textContent).toBe('126,400.00 EGP');
+    // The tile's link is named with the whole figure, not "126,400.00" and a stray "EGP".
+    expect(linkOf(el).getAttribute('aria-labelledby')!.split(' ')).toContain(figure.id);
+    // A count has no currency to set apart.
+    expect((await tile('activeCycles')).querySelector('[data-slot="money-currency"]')).toBeNull();
+    cleanup();
+    renderPage('ar');
+    const arFigure = within(await tile('cashFromSales')).getByTestId('stat-figure');
+    expect(arFigure.textContent).toBe('126,400.00 EGP');
+    expect(arFigure.textContent).not.toMatch(/[٠-٩]/);
+    expect(arFigure.querySelector('[data-slot="money"]')!.getAttribute('dir')).toBe('ltr');
   });
 });
 
@@ -578,11 +603,13 @@ describe('two groups: Right now, then This month', () => {
     expect(rn.every((el) => !el.className.includes('col-span'))).toBe(true);
     // Hidden on a phone exactly where the tiles are: the last two.
     expect(rn.map((el) => el.className.split(/\s+/).includes('max-sm:hidden'))).toEqual([false, false, false, false, true, true]);
-    // Every tile's band, then under it the figure, plus the worded pill's line
-    // (tile 0) and the last line where carried (tiles 0 and 2).
-    expect(rn.every((el) => el.firstElementChild!.getAttribute('data-testid') === 'skeleton-band')).toBe(true);
-    const lines = rn.map((el) => el.querySelector('[data-testid="skeleton-body"]')!.children.length);
-    expect(lines).toEqual([3, 1, 2, 1, 1, 1]);
+    // Every tile's icon and label line, then the figure, plus the worded
+    // pill's line (tile 0) and the last line where carried (tiles 0 and 2).
+    const lines = rn.map((el) =>
+      [...el.querySelector('[data-testid="skeleton-body"]')!.children].map((c) => c.getAttribute('data-testid') ?? 'line'),
+    );
+    expect(lines.map((l) => l.slice(0, 2))).toEqual(Array(6).fill(['skeleton-icon', 'skeleton-label']));
+    expect(lines.map((l) => l.length)).toEqual([5, 3, 4, 3, 3, 3]);
     // A pill on Cash from sales and Stock, and nowhere else.
     expect(rn.map((el) => !!el.querySelector('[data-testid="skeleton-badge"]'))).toEqual([true, false, false, true, false, false]);
     // Cash from sales' is a worded pill ("+25,502 profit") on its own line
@@ -591,10 +618,10 @@ describe('two groups: Right now, then This month', () => {
     expect(wide.className.split(/\s+/)).toContain('w-20');
     expect(rn[0].querySelector('[data-testid="skeleton-pill-line"]')!.contains(wide)).toBe(true);
     expect(rn[0].querySelector('[data-testid="skeleton-badge-info"]')).toBeTruthy();
-    // …Stock's a count on the band, beside the label.
+    // …Stock's a count beside the label.
     const count = rn[3].querySelector('[data-testid="skeleton-badge"]')!;
     expect(count.className.split(/\s+/)).toContain('w-7');
-    expect(rn[3].querySelector('[data-testid="skeleton-band"]')!.contains(count)).toBe(true);
+    expect(rn[3].querySelector('[data-testid="skeleton-label"]')!.contains(count)).toBe(true);
     expect(rn[3].querySelector('[data-testid="skeleton-pill-line"]')).toBeNull();
   });
 
@@ -677,9 +704,8 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
     expect(badge.textContent).toBe('42');
     // Beside the title, after it, in the same line.
     expect(label.textContent).toMatch(/^Stock42/);
-    // A muted count on the band — the screen reader hears the words instead.
+    // A muted count beside the label — the screen reader hears the words instead.
     expect(badge.getAttribute('data-tone')).toBe('muted');
-    expect(badge.closest('[data-testid="stat-band"]')).toBeTruthy();
     expect(badge.getAttribute('aria-hidden')).toBe('true');
     expect(within(label).getByText('42 units in stock').className).toContain('sr-only');
     // No second line under the figure.
@@ -746,7 +772,7 @@ describe('Cash from sales carries its profit', () => {
     const badge = within(el).getByTestId('stat-badge');
     expect(badge.textContent).toBe('+25,502 profit');
     expect(badge.getAttribute('data-tone')).toBe('success');
-    // Not on the band beside the title (pit board, owner 2026-12-17): the line under the figure.
+    // Not beside the title (owner 2026-12-17): the line under the figure.
     expect(label.contains(badge)).toBe(false);
     expect(within(el).getByTestId('stat-pill-line').contains(badge)).toBe(true);
     // Figure, then the pill, then what the cash is.
@@ -810,7 +836,7 @@ describe('Cash from sales carries its profit', () => {
       expect(n.className.split(/\s+/)).not.toEqual(expect.arrayContaining(['sm:hidden']));
       expect(n.className.split(/\s+/)).not.toEqual(expect.arrayContaining(['max-sm:hidden']));
     }
-    // Stock's count stays on the band beside its title, and only there.
+    // Stock's count stays beside its title, and only there.
     const stock = await tile('stock');
     expect(within(stock).getAllByTestId('stat-badge')).toHaveLength(1);
     expect(within(stock).queryByTestId('stat-pill-line')).toBeNull();

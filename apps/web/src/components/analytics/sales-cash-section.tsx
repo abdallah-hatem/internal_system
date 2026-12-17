@@ -7,7 +7,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import { Banknote, Clock } from '@/components/ui/icons';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { StatTile, StatTileSkeleton } from '@/components/dashboard/stat-tile';
-import { signTone } from '@/components/ui/stat-band';
+import { signTone } from '@/components/ui/stat-head';
 import { useProfitPill } from '@/components/dashboard/profit-pill';
 import { TILE_TARGETS } from '@/components/dashboard/dashboard-model';
 

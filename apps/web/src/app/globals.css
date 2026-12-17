@@ -62,11 +62,8 @@
   --color-stock: var(--apex-violet);
   --color-warning: var(--apex-amber);
 
-  /* The stat cards' obsidian header band and the solid chip its icon sits on
-     (components/ui/stat-band.tsx, owner 2026-12-17 option C "Pit board"). */
-  --color-band: var(--apex-band);
-  --color-band-foreground: var(--apex-band-fg);
-  --color-band-chip: var(--apex-band-chip);
+  /* Each stat-card tone's solid colour, for the card's 3px top rule
+     (components/ui/stat-head.tsx, owner 2026-12-17 option F "Big number"). */
   --color-chip-success: var(--apex-chip-success);
   --color-chip-info: var(--apex-chip-info);
   --color-chip-destructive: var(--apex-chip-destructive);
@@ -124,13 +121,8 @@
     --apex-violet: #6B4FD8;
     --apex-amber: #A8610A;
 
-    /* The pit-board band is the sidebar's obsidian (a shade deeper in dark,
-       below), so what sits on it (its text, the count badge, the icon chips)
-       is one set of values for both themes. The chips are solid mid-tones a white icon reads on; the
-       canvas tones above go pale in dark mode and would not. */
-    --apex-band: var(--apex-sidebar);
-    --apex-band-fg: #FFFFFF;
-    --apex-band-chip: color-mix(in srgb, #FFFFFF 14%, transparent);
+    /* A stat card's top rule: one solid mid-tone per tone, the same in both
+       themes; it reads on the white card and on the graphite one. */
     --apex-chip-success: #0E8A5F;
     --apex-chip-info: #335ED1;
     --apex-chip-destructive: #C2304A;
@@ -161,10 +153,6 @@
     --apex-sidebar: #14161B;
     --apex-violet: #AE9CFF;
     --apex-amber: #F2B04C;
-    /* The sidebar's #14161B all but vanished on the #191C22 dark card (the
-       pit-board band read as part of the card); a deeper obsidian, as in the
-       owner's approved mockup (option C, dark). */
-    --apex-band: #0A0B0E;
   }
 
   * {

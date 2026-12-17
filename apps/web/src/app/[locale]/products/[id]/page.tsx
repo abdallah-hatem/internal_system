@@ -27,7 +27,7 @@ import { BelowCostPrice } from '@/components/sales/below-cost';
 import { ProductStatusAction } from '@/components/products/product-status-action';
 import { localName } from '@/lib/localized-name';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { StatBand, StatBandSkeleton, type StatTone } from '@/components/ui/stat-band';
+import { STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame, type StatTone } from '@/components/ui/stat-head';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { ProductBatches, ProductBatchesSkeleton, type ProductBatch } from '@/components/products/product-batches';
@@ -121,6 +121,8 @@ const STAT_LAYOUT_WIDE = 'flex flex-row items-center gap-3 md:flex-col md:items-
  * The page and its skeleton both read this, so they cannot disagree.
  */
 const STAT_GRID = 'grid grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-5';
+/** Inside a stat card's frame: the label's line, the figure, a note. */
+const STAT_BODY = 'flex flex-col px-4 pb-3.5 pt-4';
 const STAT_SPANS = [
   'md:col-span-2 xl:col-span-1',
   'md:col-span-2 xl:col-span-1',
@@ -151,13 +153,13 @@ function SectionCardSkeleton({ children, heading = 'w-32' }: { children: React.R
   );
 }
 
-/** `StatCard`: the pit-board band (stat-band.tsx), then the bold figure. */
+/** `StatCard`: the label's line and corner icon (stat-head.tsx), then the big figure. */
 function StatCardSkeleton({ className = '' }: { className?: string; wide?: boolean }) {
   return (
-    <div data-testid="skeleton-row" className={`rounded-[10px] border border-border bg-card ${className}`}>
-      <StatBandSkeleton label="w-16" />
-      <div className="flex flex-col gap-1 p-3.5">
-        <SkeletonText size="lg" className="w-20" />
+    <div data-testid="skeleton-row" className={`${statFrame()} ${className}`}>
+      <div className={STAT_BODY}>
+        <StatHeadSkeleton label="w-16" />
+        <SkeletonText size="lg" lineClassName="items-end" className="h-5 w-24" />
       </div>
     </div>
   );
@@ -271,7 +273,7 @@ export default function ProductDetailPage() {
   const { formatDate } = useDateFormat();
   const t = useTranslations('products');
   const tc = useTranslations('common');
-  const { formatMoney, formatNumber } = useNumberFormat();
+  const { formatNumber } = useNumberFormat();
   const router = useRouter();
   const params = useParams();
   const productId = params.id as string;
@@ -419,9 +421,9 @@ export default function ProductDetailPage() {
           tone="stock"
           label={t('stockValue')}
           value={
-            <bdi dir="ltr" data-testid="product-stock-value">
-              {formatMoney(stock?.stockValueEgp ?? 0)}
-            </bdi>
+            <span data-testid="product-stock-value">
+              <Money value={stock?.stockValueEgp ?? 0} currencyClassName={STAT_CURRENCY} />
+            </span>
           }
         />
         {/* Units out as samples at shops (§4, owner 2026-10-18 round 2), in
@@ -621,7 +623,7 @@ function StatCard({
   className = '',
 }: {
   icon: IconComponent;
-  /** What the figure means, which colours the icon's chip (stat-band.tsx). */
+  /** What the figure means, which colours its top rule and icon (stat-head.tsx). */
   tone: StatTone;
   label: string;
   value: React.ReactNode;
@@ -635,14 +637,15 @@ function StatCard({
   wide?: boolean;
 }) {
   return (
-    <div data-testid="product-stat" data-tone={tone} className={`rounded-[10px] border border-border bg-card ${className}`}>
-      <StatBand icon={icon} tone={tone} label={label} iconTestId="product-stat-icon" />
-      <div className="flex flex-col gap-1 p-3.5">
-        <p className={`whitespace-nowrap text-lg font-extrabold tracking-tight tabular-nums xl:text-xl ${valueColor}`}>
+    <div data-testid="product-stat" data-tone={tone} className={`${statFrame(tone)} ${className}`}>
+      <div className={STAT_BODY}>
+        <StatHead icon={icon} tone={tone} label={label} iconTestId="product-stat-icon" />
+        {/* Big in the display face, as the dashboard's (option F, owner 2026-12-17). */}
+        <p className={`h-7 whitespace-nowrap font-display text-[1.75rem] font-extrabold leading-7 tabular-nums ${valueColor}`}>
           {value}
         </p>
         {note && (
-          <p data-testid={noteTestId} className="text-xs font-medium text-muted-foreground">
+          <p data-testid={noteTestId} className="mt-1 text-xs font-medium text-muted-foreground">
             {note}
           </p>
         )}

@@ -19,8 +19,8 @@ import {
 /**
  * The summary strip at the top of Cycles, Products, Inventory, Sales,
  * Customers and Payments (owner 2026-10-18, reshaped 2026-10-22). The strip
- * lays out what it is given, each card drawn as the dashboard's tiles are (the
- * pit-board band, owner 2026-12-17); the tab summaries show the API's figures
+ * lays out what it is given, each card drawn as the dashboard's tiles are
+ * ("Big number", owner 2026-12-17); the tab summaries show the API's figures
  * and never add up money.
  */
 
@@ -84,7 +84,7 @@ describe('SummaryStrip', () => {
     expect(within(strip).getByText('Sub 1')).toBeTruthy();
   });
 
-  it('every card wears its icon on the band, in its tone, hidden from a screen reader', () => {
+  it('every card wears its icon in its tone, beside its label, hidden from a screen reader', () => {
     show(<SummaryStrip label="Top" cards={[card(1), card(2, { tone: 'money' })]} />);
     const [a, b] = screen.getAllByTestId('summary-card');
     expect([a.getAttribute('data-tone'), b.getAttribute('data-tone')]).toEqual(['stock', 'money']);
@@ -93,10 +93,9 @@ describe('SummaryStrip', () => {
     expect(badges.map((x) => x.getAttribute('data-tone'))).toEqual(['stock', 'money']);
     expect(badges[0].getAttribute('aria-hidden')).toBe('true');
     expect(badges[0].querySelector('svg')).toBeTruthy();
-    // On the band, with the label beside it.
-    const band = within(a).getByTestId('stat-band');
-    expect(band.contains(badges[0])).toBe(true);
-    expect(within(band).getByText('Label 1')).toBeTruthy();
+    // In the card, with the label beside it.
+    expect(a.contains(badges[0])).toBe(true);
+    expect(badges[0].nextElementSibling!.textContent).toBe('Label 1');
   });
 
   it('the label is uppercase in English, never in Arabic', () => {
@@ -114,7 +113,7 @@ describe('SummaryStrip', () => {
     expect(c.querySelector('[dir="auto"]')).toBeNull();
   });
 
-  it('the skeleton traces each card: the band, and a subject line only where the card has one', () => {
+  it('the skeleton traces each card: the icon and label, and a subject line only where the card has one', () => {
     const { container } = show(
       <SummaryStrip label="Top" cards={[]} isLoading skeletonCount={2} skeletonSubject={[false, true]} />,
     );
@@ -122,7 +121,10 @@ describe('SummaryStrip', () => {
     // Each skeleton: its text lines and the badge's block.
     const lines = (el: Element) => el.querySelectorAll('.animate-pulse, [class*="animate-pulse"]').length;
     expect(lines(named) - lines(count)).toBe(1);
-    for (const el of [count, named]) expect(el.firstElementChild!.getAttribute('data-testid')).toBe('skeleton-band');
+    for (const el of [count, named]) {
+      expect(el.querySelector('[data-testid="skeleton-icon"]')).toBeTruthy();
+      expect(el.querySelector('[data-testid="skeleton-label"]')).toBeTruthy();
+    }
   });
 
   it('no cards draws nothing at all — not an empty frame, not zeros', () => {

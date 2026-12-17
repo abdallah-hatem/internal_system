@@ -11,7 +11,7 @@ import { useAuth } from '../../../lib/auth-context';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { QuickActions } from '../../../components/dashboard/quick-actions';
 import { StatTile, StatTileSkeleton, type StatTileBadge, type StatTone } from '../../../components/dashboard/stat-tile';
-import { signTone } from '../../../components/ui/stat-band';
+import { signTone } from '../../../components/ui/stat-head';
 import { useProfitPill } from '../../../components/dashboard/profit-pill';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '../../../components/ui/skeleton';
 import {

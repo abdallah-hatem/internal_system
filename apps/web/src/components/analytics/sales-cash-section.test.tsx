@@ -199,9 +199,11 @@ describe('Analytics — Sales cash, all time', () => {
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row.querySelector('[data-testid="skeleton-badge"]')!.className.split(/\s+/)).toContain('w-20');
-      // The band, then the figure and the pill's line (no last line).
-      expect(row.firstElementChild!.getAttribute('data-testid')).toBe('skeleton-band');
-      expect(row.querySelector('[data-testid="skeleton-body"]')!.children).toHaveLength(2);
+      // The icon and label line, then the figure and the pill's line (no last line).
+      const body = row.querySelector('[data-testid="skeleton-body"]')!;
+      expect([...body.children].map((c) => c.getAttribute('data-testid') ?? 'line')).toEqual([
+        'skeleton-icon', 'skeleton-label', 'line', 'skeleton-pill-line',
+      ]);
     }
     // The same grid the tiles land in.
     expect(rows[0].parentElement!.className.split(/\s+/)).toEqual(
@@ -213,8 +215,9 @@ describe('Analytics — Sales cash, all time', () => {
     renderPage();
     const tiles = [await screen.findByTestId('sales-cash-collected'), screen.getByTestId('sales-cash-to-collect')];
     for (const tile of tiles) {
-      expect(within(tile).getByTestId('stat-band')).toBeTruthy();
-      expect(within(tile).getByTestId('stat-body').children).toHaveLength(2);
+      expect([...within(tile).getByTestId('stat-body').children].map((c) => c.getAttribute('data-testid'))).toEqual([
+        'tile-icon', 'stat-label', 'stat-figure', 'stat-pill-line',
+      ]);
     }
     expect(screen.getByTestId('analytics-sales-cash-grid').className).toBe('grid grid-cols-2 gap-3 sm:gap-4');
   });
@@ -397,7 +400,7 @@ describe('the (i) beside a profit pill', () => {
     const tile = await screen.findByTestId('sales-cash-collected');
     const tileLine = within(tile).getByTestId('stat-pill-line');
     const tileBody = [...within(tile).getByTestId('stat-body').children].map((c) => c.getAttribute('data-testid'));
-    expect(tileBody).toEqual(['stat-figure', 'stat-pill-line']);
+    expect(tileBody).toEqual(['tile-icon', 'stat-label', 'stat-figure', 'stat-pill-line']);
     const tileLineClass = tileLine.className;
     const pill = within(tileLine).getByTestId('stat-badge');
     const words = pill.textContent!;
