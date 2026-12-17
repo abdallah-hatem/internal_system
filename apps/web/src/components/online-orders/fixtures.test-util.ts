@@ -3,7 +3,7 @@ import type { OfficeShopOrder } from '@/shared-contract/shop';
 /**
  * A rider's order as the office API returns it, for component tests. A real
  * shape: 2 helmets at 1,100 plus 25 delivery = 2,225.00 EGP, its history from
- * placing, and the hold 24 hours out.
+ * placing, a proof sent (so no hold on a clock).
  */
 export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder {
   return {

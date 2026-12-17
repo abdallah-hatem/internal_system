@@ -855,6 +855,44 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
          count(*) FROM import_cycles c
    WHERE c.status IS DISTINCT FROM (SELECT h.to_status FROM cycle_status_changes h
                                       WHERE h.cycle_id = c.id ORDER BY h.changed_at DESC, h.id DESC LIMIT 1)
+  -- The public shop (BUSINESS_LOGIC §24, 2026-12-17). The database refuses a
+  -- line that is not price × qty and a total that is not goods + fee; what it
+  -- cannot see is the lines against the order, so both are summed here.
+  UNION ALL SELECT 40, 'shop order whose lines do not add up to its goods, or goods + fee to its total',
+         count(*) FROM shop_orders o
+   WHERE o.subtotal <> (SELECT coalesce(sum(l.line_total), 0) FROM shop_order_lines l
+                         WHERE l.shop_order_id = o.id)
+      OR o.subtotal + o.delivery_fee <> o.total
+  -- Payment received (InstaPay) or a call (COD) is what makes the sale; every
+  -- status from there on stands on it.
+  UNION ALL SELECT 40.1, 'shop order paid, confirmed, shipped or delivered with no sale',
+         count(*) FROM shop_orders
+   WHERE status IN ('PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED') AND sale_order_id IS NULL
+  -- An order that ended without a sale gives its units back the moment it ends.
+  UNION ALL SELECT 40.2, 'cancelled or expired shop order still holding stock',
+         count(*) FROM shop_orders o
+   WHERE o.status IN ('CANCELLED', 'EXPIRED')
+     AND EXISTS (SELECT 1 FROM inventory_reservations r
+                  WHERE r.shop_order_id = o.id AND r.status = 'ACTIVE')
+  -- Payment received records the goods as an InstaPay payment on the sale;
+  -- "paid" with nothing allocated is a sale that says paid and never was.
+  UNION ALL SELECT 40.3, 'InstaPay shop order paid or later with no payment recorded',
+         count(*) FROM shop_orders o
+   WHERE o.payment_method = 'INSTAPAY' AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED')
+     AND NOT EXISTS (SELECT 1 FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
+                      WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
+  -- Delivered, cash received: exactly the goods as a cash payment on the sale,
+  -- and the fee as other income beside it — the order total, once.
+  UNION ALL SELECT 40.4, 'delivered cash-on-delivery shop order whose payments are not its goods, or fee income not its fee',
+         count(*) FROM shop_orders o
+   WHERE o.payment_method = 'COD' AND o.status = 'DELIVERED'
+     AND (o.subtotal <> (SELECT coalesce(sum(a.amount), 0) FROM payment_allocations a
+                           JOIN payments p ON p.id = a.payment_id
+                          WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
+          OR o.delivery_fee <> (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)
+                                  FROM financial_transactions f
+                                 WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id
+                                   AND f.category = 'other_income'))
 SQL
 )
 
@@ -874,6 +912,23 @@ done < <(docker exec -i "$CONTAINER" psql -U postgres -d "$DB" -t -A -v ON_ERROR
 SELECT object_key FROM file_assets;
 SQL
 )
+
+# ── Payment proofs on disk ───────────────────────────────────────────
+#
+# A rider's InstaPay screenshot (§24) is a file beside the row, like an image:
+# a restore that brings back the rows without uploads/ leaves the office a
+# proof it cannot open. Counted here and added to the table as a check, so it
+# reads, and fails the run, like the others.
+MISSING_PROOFS=0
+while IFS= read -r key; do
+  [ -z "$key" ] && continue
+  [ -f "$UPLOADS/$key" ] || MISSING_PROOFS=$((MISSING_PROOFS + 1))
+done < <(docker exec -i "$CONTAINER" psql -U postgres -d "$DB" -t -A -v ON_ERROR_STOP=1 <<'SQL'
+SELECT object_key FROM shop_payment_proofs;
+SQL
+)
+CHECKS="$CHECKS
+  UNION ALL SELECT 40.5, 'shop payment proof whose file is not on disk', ${MISSING_PROOFS}::bigint"
 
 docker exec -i "$CONTAINER" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 <<SQL
 \pset border 2

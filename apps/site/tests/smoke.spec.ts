@@ -71,7 +71,8 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل بإنستاباي');
   await expect(page.locator('.amt .money')).toContainText('3,000.00');
   await expect(page.getByText('sf.moto@instapay')).toBeVisible();
-  await expect(page.getByRole('timer').first()).toHaveText(/^2[34]:\d\d:\d\d$/);
+  // Twenty minutes to pay, counted down in mm:ss (owner 2026-12-17).
+  await expect(page.getByRole('timer').first()).toHaveText(/^(19|20):\d\d$/);
   await noOverflow(page);
   await shot(page, '5-pay', p);
 

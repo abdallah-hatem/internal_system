@@ -267,3 +267,29 @@ describe('the payment proof', () => {
     expect(screen.getByTestId('payment-proof').textContent).toContain('IPN123');
   });
 });
+
+describe('the hold, in minutes (owner 2026-12-17: 20 minutes)', () => {
+  const inMinutes = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+  it('counts the minutes left on an unpaid InstaPay order', async () => {
+    renderDetail(makeOrder({ status: 'AWAITING_PAYMENT', holdExpiresAt: inMinutes(12.5), proofsSent: 0 }));
+    const hold = await screen.findByTestId('hold-left');
+    expect(hold.textContent).toContain('12 min');
+    expect(hold.textContent).not.toMatch(/\bh\b/);
+  });
+  it('a cash order past its hold says the stock is no longer held and confirming re-checks it', async () => {
+    renderDetail(
+      makeOrder({ status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD', holdExpiresAt: inMinutes(-3), proofsSent: 0, saleOrderId: null }),
+    );
+    const hold = await screen.findByTestId('hold-left');
+    expect(hold.getAttribute('data-hold')).toBe('released');
+    expect(hold.textContent).toContain(en.onlineOrders.holdReleased);
+    press('confirm');
+    expect(dialog().textContent).toContain('Its hold ran out, so the stock is taken now');
+  });
+  it('an InstaPay order past its deadline reads as run out', async () => {
+    renderDetail(makeOrder({ status: 'AWAITING_PAYMENT', holdExpiresAt: inMinutes(-3), proofsSent: 0 }));
+    const hold = await screen.findByTestId('hold-left');
+    expect(hold.getAttribute('data-hold')).toBe('expired');
+    expect(hold.textContent).toContain(en.onlineOrders.holdExpired);
+  });
+});

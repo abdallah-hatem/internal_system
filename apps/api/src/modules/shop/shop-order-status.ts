@@ -10,7 +10,10 @@ import type {
  *   InstaPay: AWAITING_PAYMENT → PAYMENT_SUBMITTED → PAID → SHIPPED → DELIVERED
  *             PAYMENT_SUBMITTED → AWAITING_PAYMENT (the office did not find the money)
  *   COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED | RETURNED
- *   Either:   CANCELLED by the office before it ships · EXPIRED when the hold runs out
+ *   Either:   CANCELLED by the office before it ships
+ *   InstaPay: EXPIRED when the hold runs out with no proof sent. A cash order
+ *             is not expired by the clock (GUESS 2026-12-17): its hold lapses,
+ *             its units go back, and it waits for the call.
  *
  * One table, read by every office action and by the tests, so a status the
  * table does not allow cannot be reached by choosing another button.
@@ -64,10 +67,21 @@ export const SHOP_MOVES: Record<ShopAction, Move> = {
   },
 };
 
-/** The statuses whose units are held on a clock. Past `holdExpiresAt` they are EXPIRED. */
+/** The statuses whose units are held on a clock (SHOP_HOLD_MINUTES from placing). */
 export const HOLD_ON_A_CLOCK: readonly ShopOrderStatus[] = [
   'AWAITING_PAYMENT',
   'AWAITING_CONFIRMATION',
+];
+
+/**
+ * The statuses the clock ends. Owner 2026-12-17: an InstaPay order with no
+ * proof in 20 minutes expires. A cash order does not (GUESS 2026-12-17): a
+ * 20-minute expiry would cancel every order placed while nobody can call — at
+ * night, say — so its hold lapses and the units go back, but the order waits
+ * for the office, and confirming takes the stock again (`holdLapsed`).
+ */
+export const EXPIRES_ON_A_CLOCK: readonly ShopOrderStatus[] = [
+  'AWAITING_PAYMENT',
 ];
 
 /** The statuses the office has to act on — the list shows them first. */
@@ -76,8 +90,20 @@ export const NEEDS_ACTION: readonly ShopOrderStatus[] = [
   'AWAITING_CONFIRMATION',
 ];
 
-/** True when the order's hold has run out but nothing has marked it yet. */
+/** True when the order's deadline has passed and it is EXPIRED, whether or not anything has marked it yet. */
 export function isLapsed(
+  order: { status: ShopOrderStatus; holdExpiresAt: Date | null },
+  now = new Date(),
+): boolean {
+  return EXPIRES_ON_A_CLOCK.includes(order.status) && holdLapsed(order, now);
+}
+
+/**
+ * True when the order's hold has run out: its units are no longer kept for it.
+ * For InstaPay that is expiry (`isLapsed`); for a cash order awaiting its call
+ * it only means confirming must find the stock again.
+ */
+export function holdLapsed(
   order: { status: ShopOrderStatus; holdExpiresAt: Date | null },
   now = new Date(),
 ): boolean {

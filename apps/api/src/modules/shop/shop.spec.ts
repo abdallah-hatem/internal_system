@@ -9,12 +9,18 @@ import type { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { ShopOrderStatus, ShopPaymentMethod } from '@prisma/client';
 
-import { createShopOrderSchema } from '../../shared-contract/shop';
+import {
+  SHOP_HOLD_MINUTES,
+  createShopOrderSchema,
+} from '../../shared-contract/shop';
 import { RateLimitGuard, clientIp } from '../../common/guards/rate-limit.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { ShopOfficeController } from './shop-office.controller';
 import { ShopEmailService } from './shop-email.service';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
   SHOP_MOVES,
+  holdLapsed,
   isLapsed,
   nextStatus,
   type ShopAction,
@@ -142,17 +148,25 @@ describe('shop order status (§24)', () => {
     ).toBe('STALE_VERSION');
   });
 
-  it('treats a lapsed hold as expired even before the job marks it', () => {
-    const lapsed = order('AWAITING_CONFIRMATION', 'COD', {
+  it('expires an unpaid InstaPay order at its deadline, even before the job marks it', () => {
+    const lapsed = order('AWAITING_PAYMENT', 'INSTAPAY', {
       holdExpiresAt: new Date(Date.now() - 1),
     });
     expect(isLapsed(lapsed)).toBe(true);
-    expect(codeOf(() => nextStatus(lapsed, 'confirm', 3))).toBe(
+    expect(codeOf(() => nextStatus(lapsed, 'cancel', 3))).toBe(
       'SHOP_ORDER_EXPIRED',
     );
     expect(codeOf(() => nextStatus(order('EXPIRED', 'COD'), 'cancel', 3))).toBe(
       'SHOP_ORDER_EXPIRED',
     );
+    // One millisecond before the deadline it is still alive.
+    expect(
+      isLapsed(
+        order('AWAITING_PAYMENT', 'INSTAPAY', {
+          holdExpiresAt: new Date(Date.now() + 1000),
+        }),
+      ),
+    ).toBe(false);
     // A held proof stops the clock: no deadline, never lapsed.
     expect(
       isLapsed(order('PAYMENT_SUBMITTED', 'INSTAPAY', { holdExpiresAt: null })),
@@ -161,6 +175,32 @@ describe('shop order status (§24)', () => {
     expect(
       isLapsed(order('PAID', 'INSTAPAY', { holdExpiresAt: new Date(0) })),
     ).toBe(false);
+  });
+
+  it('never expires a cash order on the clock: its hold lapses and it can still be confirmed or cancelled (GUESS 2026-12-17)', () => {
+    const lapsed = order('AWAITING_CONFIRMATION', 'COD', {
+      holdExpiresAt: new Date(Date.now() - 60_000),
+    });
+    expect(isLapsed(lapsed)).toBe(false);
+    expect(holdLapsed(lapsed)).toBe(true);
+    expect(nextStatus(lapsed, 'confirm', 3)).toBe('CONFIRMED');
+    expect(nextStatus(lapsed, 'cancel', 3)).toBe('CANCELLED');
+    // Within its 20 minutes the hold stands.
+    expect(
+      holdLapsed(
+        order('AWAITING_CONFIRMATION', 'COD', {
+          holdExpiresAt: new Date(Date.now() + 60_000),
+        }),
+      ),
+    ).toBe(false);
+    // A confirmed order has no hold on a clock.
+    expect(
+      holdLapsed(order('CONFIRMED', 'COD', { holdExpiresAt: new Date(0) })),
+    ).toBe(false);
+  });
+
+  it('holds for 20 minutes (owner 2026-12-17)', () => {
+    expect(SHOP_HOLD_MINUTES).toBe(20);
   });
 });
 
@@ -417,5 +457,49 @@ describe('ShopEmailService — an email never fails the order', () => {
       subject: 'Order SF-1',
       text: 'Hello',
     });
+  });
+});
+
+describe("GET /shop/orders/summary — today's online sales, core partners only", () => {
+  const guard = new RolesGuard(new Reflector());
+  const call = (role: string | undefined) => {
+    const ctx = {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- the handler is only a key the reflector reads metadata from
+      getHandler: () => ShopOfficeController.prototype.summary,
+      getClass: () => ShopOfficeController,
+      switchToHttp: () => ({
+        getRequest: () => ({ user: role ? { id: 'u', role } : undefined }),
+      }),
+    } as unknown as ExecutionContext;
+    try {
+      return guard.canActivate(ctx);
+    } catch (e) {
+      const err = e as HttpException;
+      return {
+        status: err.getStatus(),
+        code: (err.getResponse() as { code?: string }).code,
+      };
+    }
+  };
+
+  it('lets a core partner in', () => {
+    expect(call('CORE_PARTNER')).toBe(true);
+  });
+
+  it('refuses every other role, and nobody, with a code', () => {
+    for (const role of [
+      'TEMP_INVESTOR',
+      'ADMIN_SUPPORT',
+      'SHOP_OWNER_PORTAL',
+      undefined,
+    ]) {
+      expect(call(role)).toEqual({ status: 403, code: 'ROLE_NOT_ALLOWED' });
+    }
+  });
+
+  it('is routed before /:id, so "summary" is never read as an order id', () => {
+    const methods = Object.getOwnPropertyNames(ShopOfficeController.prototype);
+    expect(methods.indexOf('summary')).toBeGreaterThan(-1);
+    expect(methods.indexOf('summary')).toBeLessThan(methods.indexOf('detail'));
   });
 });

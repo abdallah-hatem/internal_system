@@ -11,7 +11,7 @@ import { holdUnits, lockBatchesOf } from '../../common/batch-stock';
 import { storageForEnvironment, type StorageAdapter } from '../files/storage';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
-  SHOP_HOLD_HOURS,
+  SHOP_HOLD_MINUTES,
   SHOP_MAX_QTY_PER_LINE,
   SHOP_PROOF_MAX_BYTES,
   createShopOrderSchema,
@@ -24,7 +24,11 @@ import {
 import { CURRENT_B2C_PRICE, LISTABLE } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
 import { buyerMessage, whatsappUrl } from './shop-messages';
-import { HOLD_ON_A_CLOCK, isLapsed } from './shop-order-status';
+import {
+  EXPIRES_ON_A_CLOCK,
+  HOLD_ON_A_CLOCK,
+  isLapsed,
+} from './shop-order-status';
 import {
   ShopSettingsService,
   instapayOf,
@@ -33,7 +37,7 @@ import {
 import { parseOrRefuse } from './zod-refusal';
 
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 
 /** Everything a shop order is read with. */
 export const ORDER_INCLUDE = {
@@ -329,7 +333,7 @@ export class ShopOrdersService {
         input.paymentMethod === 'INSTAPAY'
           ? 'AWAITING_PAYMENT'
           : 'AWAITING_CONFIRMATION';
-      const holdExpiresAt = new Date(Date.now() + SHOP_HOLD_HOURS * HOUR);
+      const holdExpiresAt = new Date(Date.now() + SHOP_HOLD_MINUTES * MINUTE);
       const order = await tx.shopOrder.create({
         data: {
           number: `SF-${crypto.randomInt(1_000_000, 10_000_000)}`,
@@ -521,13 +525,16 @@ export class ShopOrdersService {
   // ── The clock ───────────────────────────────────────────────────────
 
   /**
-   * Expire every order whose hold ran out unpaid or unconfirmed, and put its
-   * units back. Run by the job, and before anything reads stock or an order.
+   * The clock (§24, owner 2026-12-17: holds last 20 minutes). An InstaPay order
+   * with no proof by its deadline is EXPIRED and its units go back. A cash
+   * order past its hold is not expired (GUESS 2026-12-17): its units go back,
+   * it stays awaiting its call, and confirming takes the stock again. Run by
+   * the job, and before anything reads stock or an order.
    */
   async expireLapsed(now = new Date()) {
     const lapsed = await this.prisma.shopOrder.findMany({
       where: {
-        status: { in: [...HOLD_ON_A_CLOCK] },
+        status: { in: [...EXPIRES_ON_A_CLOCK] },
         holdExpiresAt: { lte: now },
       },
       select: { id: true },
@@ -537,7 +544,20 @@ export class ShopOrdersService {
     for (const { id } of lapsed) {
       if (await this.expireOne(id, now)) expired++;
     }
-    return { expired };
+    // A hold past its time already counts for nothing (`liveHeldByBatch`);
+    // this marks it so, for the cash orders the clock does not end.
+    const { count: released } =
+      await this.prisma.inventoryReservation.updateMany({
+        where: {
+          status: 'ACTIVE',
+          shopOrder: {
+            status: 'AWAITING_CONFIRMATION',
+            holdExpiresAt: { lte: now },
+          },
+        },
+        data: { status: 'RELEASED', releasedAt: now },
+      });
+    return { expired, released };
   }
 
   private async expireIfLapsed(order: LoadedOrder): Promise<LoadedOrder> {
@@ -646,8 +666,10 @@ export class ShopOrdersService {
       status: o.status,
       paymentMethod: o.paymentMethod,
       createdAt: o.createdAt.toISOString(),
+      // The buyer sees a deadline only when there is one to meet: paying. A
+      // cash order waits for our call, and is never told anything is held.
       holdExpiresAt:
-        HOLD_ON_A_CLOCK.includes(o.status) && o.holdExpiresAt
+        EXPIRES_ON_A_CLOCK.includes(o.status) && o.holdExpiresAt
           ? o.holdExpiresAt.toISOString()
           : null,
       buyerName: o.buyerName,
@@ -684,6 +706,10 @@ export class ShopOrdersService {
   presentOffice(o: LoadedOrder, imageBase: string): OfficeShopOrder {
     return {
       ...this.presentPublic(o, imageBase),
+      holdExpiresAt:
+        HOLD_ON_A_CLOCK.includes(o.status) && o.holdExpiresAt
+          ? o.holdExpiresAt.toISOString()
+          : null,
       id: o.id,
       version: o.version,
       buyerPhone: o.buyerPhone,

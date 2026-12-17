@@ -26,7 +26,7 @@ import {
   createShopOrderSchema,
   EGYPT_GOVERNORATES,
   normaliseEgMobile,
-  SHOP_HOLD_HOURS,
+  SHOP_HOLD_MINUTES,
   SHOP_MAX_QTY_PER_LINE,
   SHOP_PROOF_MAX_BYTES,
   shopPaymentProofFieldsSchema,
@@ -138,7 +138,8 @@ export function createMockApi() {
       o.status = status;
       o.reason = reason ?? null;
       o.timeline.push({ status, at: new Date().toISOString() });
-      o.holdExpiresAt = status === 'AWAITING_PAYMENT' || status === 'AWAITING_CONFIRMATION' ? new Date(Date.now() + SHOP_HOLD_HOURS * 3600e3).toISOString() : null;
+      // As the API: only an InstaPay order awaiting payment shows a deadline; a cash order waits for its call.
+      o.holdExpiresAt = status === 'AWAITING_PAYMENT' ? new Date(Date.now() + SHOP_HOLD_MINUTES * 60e3).toISOString() : null;
       return { status: 200, body: publicOrder(o) };
     }
 
@@ -231,7 +232,7 @@ export function createMockApi() {
         status,
         paymentMethod: body.paymentMethod,
         createdAt: now.toISOString(),
-        holdExpiresAt: new Date(now.getTime() + SHOP_HOLD_HOURS * 3600e3).toISOString(),
+        holdExpiresAt: status === 'AWAITING_PAYMENT' ? new Date(now.getTime() + SHOP_HOLD_MINUTES * 60e3).toISOString() : null,
         buyerName: body.buyer.name,
         governorate: body.address.governorate,
         city: body.address.city,

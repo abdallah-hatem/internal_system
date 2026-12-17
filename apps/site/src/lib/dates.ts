@@ -12,9 +12,10 @@ export function formatDateTime(iso: string, locale: Locale): string {
   }).format(new Date(iso));
 }
 
-/** "23:41:08" until `iso`, never negative. */
+/** "19:42" (mm:ss) until `iso` under an hour, "1:05:00" (h:mm:ss) from an hour; never negative. */
 export function countdown(iso: string, now: number): string {
   const left = Math.max(0, Math.floor((new Date(iso).getTime() - now) / 1000));
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(Math.floor(left / 3600))}:${pad(Math.floor((left % 3600) / 60))}:${pad(left % 60)}`;
+  const mmss = `${pad(Math.floor((left % 3600) / 60))}:${pad(left % 60)}`;
+  return left < 3600 ? mmss : `${Math.floor(left / 3600)}:${mmss}`;
 }

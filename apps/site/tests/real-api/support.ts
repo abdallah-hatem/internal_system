@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import type { OfficeShopActionResult, OfficeShopOrder, PublicShopOrder, ShopProduct, ShopSettings } from '@sf/shared';
 
@@ -110,3 +111,25 @@ export async function office(request: APIRequestContext) {
 }
 
 export type PlacedOrder = PublicShopOrder;
+
+/**
+ * The test's clock: move an order's deadline — and its holds' — `minutes` into
+ * the past, as if that long had gone by since it ran out. The API is another
+ * process, so its clock cannot be wound; the deadline it reads can. Only on
+ * this run's own database (an agent's `motorcycle_parts_<name>`), never the
+ * developer's or the owner's.
+ */
+export function pastDeadline(number: string, minutes = 1) {
+  const db = new URL(process.env.DATABASE_URL ?? 'postgresql://x/none').pathname.slice(1);
+  if (!/^motorcycle_parts_[a-z0-9_]+$/.test(db) || db === 'motorcycle_parts_v2' || db === 'motorcycle_parts_template') {
+    throw new Error(`DATABASE_URL names ${db || 'nothing'}: winding an order's clock runs on an agent's own database only.`);
+  }
+  if (!/^SF-\d{7}$/.test(number)) throw new Error(`not an order number: ${number}`);
+  const sql = `UPDATE shop_orders SET hold_expires_at = now() - interval '${minutes} minutes' WHERE number = '${number}';
+UPDATE inventory_reservations SET expires_at = now() - interval '${minutes} minutes'
+ WHERE shop_order_id = (SELECT id FROM shop_orders WHERE number = '${number}') AND status = 'ACTIVE';`;
+  execFileSync('docker', ['exec', '-i', process.env.DB_CONTAINER ?? 'motorcycle_parts_db', 'psql', '-U', 'postgres', '-d', db, '-q', '-v', 'ON_ERROR_STOP=1'], {
+    input: sql,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+}

@@ -4,7 +4,7 @@ import { Prisma, RefundMethod } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { badRequest, notFound } from '../../common/api-error';
-import { businessToday } from '../../common/dates';
+import { BUSINESS_TIMEZONE, businessToday } from '../../common/dates';
 import { isUuid } from '../../common/uuid';
 import { lockBatchesOf } from '../../common/batch-stock';
 import { AuditService } from '../audit/audit.service';
@@ -16,7 +16,9 @@ import {
   shopOrderStatusSchema,
   shopReasonSchema,
   shopVersionSchema,
+  SHOP_HOLD_MINUTES,
   type OfficeShopActionResult,
+  type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
 import { NEEDS_ACTION, nextStatus, type ShopAction } from './shop-order-status';
@@ -132,6 +134,34 @@ export class ShopOfficeService {
     };
   }
 
+  /**
+   * Today's online sales (§24): the shop orders that became a sale today — the
+   * money found (PAID) or the cash order confirmed by phone (CONFIRMED), on the
+   * Cairo calendar day — and are still a sale: not cancelled, not refused at
+   * the door, and their sale not cancelled or wholly returned since.
+   *
+   * GUESS 2026-12-17: the figure is the goods (`subtotal`), not the total. The
+   * card says "sales", and the sale is the goods; the delivery fee is other
+   * income booked beside it (§24), so counting it here would call it revenue.
+   */
+  async todaySummary(now = new Date()): Promise<ShopTodaySummary> {
+    const today = businessToday(now);
+    const [row] = await this.prisma.$queryRaw<{ egp: string; n: number }[]>`
+      SELECT COALESCE(SUM(o.subtotal), 0)::numeric(18, 2)::text AS egp,
+             COUNT(*)::int AS n
+        FROM shop_orders o
+        JOIN sale_orders s ON s.id = o.sale_order_id
+       WHERE o.status IN ('PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED')
+         AND s.status NOT IN ('CANCELLED', 'RETURNED')
+         AND EXISTS (
+           SELECT 1 FROM shop_order_events e
+            WHERE e.shop_order_id = o.id
+              AND e.status IN ('PAID', 'CONFIRMED')
+              AND (e.at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${today}::date
+         )`;
+    return { todaySalesEgp: row.egp, todaySalesCount: row.n };
+  }
+
   async detail(id: string, imageBase: string) {
     if (!isUuid(id)) throw notFound('shopOrder');
     await this.orders.expireLapsed();
@@ -175,7 +205,7 @@ export class ShopOfficeService {
     return result;
   }
 
-  /** The money was not there: back to awaiting payment, the hold renewed for another 24 hours. */
+  /** The money was not there: back to awaiting payment, the hold renewed for another SHOP_HOLD_MINUTES. */
   async paymentNotFound(
     id: string,
     body: unknown,
@@ -190,7 +220,9 @@ export class ShopOfficeService {
       actorId,
       imageBase,
       async (tx, o) => {
-        const holdExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        const holdExpiresAt = new Date(
+          Date.now() + SHOP_HOLD_MINUTES * 60 * 1000,
+        );
         await tx.inventoryReservation.updateMany({
           where: { shopOrderId: o.id, status: 'ACTIVE' },
           data: { expiresAt: holdExpiresAt },
@@ -201,7 +233,11 @@ export class ShopOfficeService {
     );
   }
 
-  /** A cash order confirmed by phone: the sale, unpaid, on the held stock. */
+  /**
+   * A cash order confirmed by phone: the sale, unpaid. On the held stock while
+   * the hold lasts; past it (GUESS 2026-12-17) the stock is taken again now,
+   * and NOT_ENOUGH_STOCK if it was sold meanwhile — the office tells the buyer.
+   */
   async confirm(id: string, body: unknown, actorId: string, imageBase: string) {
     const { version } = parseOrRefuse(shopVersionSchema, body);
     const made: { sale?: Sale } = {};
@@ -531,9 +567,17 @@ export class ShopOfficeService {
       tx,
       o.lines.map((l) => l.productId),
     );
+    const now = new Date();
+    // A hold past its time kept nothing (a cash order's lapses and the order
+    // waits for its call): it goes back, and the sale below must find the
+    // stock on the shelf like any sale — NOT_ENOUGH_STOCK if it is gone.
+    await tx.inventoryReservation.updateMany({
+      where: { shopOrderId: o.id, status: 'ACTIVE', expiresAt: { lte: now } },
+      data: { status: 'RELEASED', releasedAt: now },
+    });
     await tx.inventoryReservation.updateMany({
       where: { shopOrderId: o.id, status: 'ACTIVE' },
-      data: { status: 'CONSUMED', releasedAt: new Date() },
+      data: { status: 'CONSUMED', releasedAt: now },
     });
     const customer = await this.customerFor(tx, o);
     return this.sales.createConfirmedWithin(

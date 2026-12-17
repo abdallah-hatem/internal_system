@@ -82,7 +82,7 @@ export const CONFIG: ShopConfig = {
     fee('DAK', 'Dakahlia', 'الدقهلية', '100.00'),
     fee('ASN', 'Aswan', 'أسوان', '140.00'),
   ],
-  holdHours: 24,
+  holdMinutes: 20,
   pages: {
     aboutEn: 'S&F imports motorcycle accessories ourselves: helmet intercoms, bags and tools.\n\nWe started in Cairo and deliver across Egypt.',
     aboutAr: 'S&F بتستورد إكسسوارات الموتوسيكل بنفسها: سماعات إنتركم وشنط وعُدد.\n\nبدأنا من القاهرة وبنوصّل لكل مصر.',

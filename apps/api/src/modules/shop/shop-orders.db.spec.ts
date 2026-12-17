@@ -1,0 +1,547 @@
+import { randomUUID } from 'crypto';
+import type { HttpException } from '@nestjs/common';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this suite talks to a real, throwaway Postgres; that is its point
+import { PrismaClient, RefundMethod } from '@prisma/client';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { AuditService } from '../audit/audit.service';
+import type { NotificationsService } from '../notifications/notifications.service';
+import { PaymentsService } from '../payments/payments.service';
+import { ReturnsService } from '../returns/returns.service';
+import { SalesService } from '../sales/sales.service';
+import type { ShopEmailService } from './shop-email.service';
+import { ShopOfficeService } from './shop-office.service';
+import { ShopOrdersService } from './shop-orders.service';
+import { ShopSettingsService } from './shop-settings.service';
+import { SHOP_HOLD_MINUTES } from '../../shared-contract/shop';
+import { seedShopSettings } from '../../../prisma/seeds/shop-settings';
+
+/**
+ * Shop orders against a real Postgres (BUSINESS_LOGIC §24, 2026-12-17):
+ * "Today's online sales" on the office's Online orders page
+ * (`GET /shop/orders/summary`), and the 20-minute hold (owner 2026-12-17).
+ *
+ * Every order here is taken through the office's own buttons — confirmed,
+ * paid, shipped, refused at the door, cancelled, returned — so the sale, the
+ * money and the history are the ones the business would have. Only one thing
+ * is moved by hand: one order's "became a sale" moment, back to yesterday.
+ *
+ * The figure is the whole database's, so each assertion is a difference
+ * against a reading taken before this suite's orders existed.
+ *
+ *   eval "$(scripts/agent-env.sh <name>)"
+ *   INTEGRATION_DATABASE_URL=$DATABASE_URL npx jest shop-orders.db
+ */
+// eslint-disable-next-line no-restricted-properties -- an opt-in switch for a suite that must never run by default
+const url = process.env.INTEGRATION_DATABASE_URL;
+const suite = url ? describe : describe.skip;
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+
+suite('shop orders (Postgres)', () => {
+  let prisma: PrismaClient;
+  let office: ShopOfficeService;
+  let orders: ShopOrdersService;
+  let cycleId: string;
+  let returns: ReturnsService;
+  let partner: string;
+  let productId: string;
+
+  beforeAll(async () => {
+    prisma = new PrismaClient({ datasources: { db: { url } } });
+    const db = prisma as unknown as PrismaService;
+    const audit = { log: () => Promise.resolve() } as unknown as AuditService;
+    const payments = new PaymentsService(db, audit);
+    const sales = new SalesService(db, audit, payments, {
+      createForMultipleUsers: () => Promise.resolve({ count: 0 }),
+    });
+    returns = new ReturnsService(db, audit);
+    orders = new ShopOrdersService(
+      db,
+      new ShopSettingsService(db, audit),
+      {} as NotificationsService,
+      { send: () => Promise.resolve(false) } as unknown as ShopEmailService,
+    );
+    office = new ShopOfficeService(db, orders, sales, payments, returns, audit);
+
+    const tag = randomUUID().slice(0, 8);
+    partner = (
+      await prisma.user.create({
+        data: {
+          email: `shop-today-${tag}@example.com`,
+          passwordHash: 'x',
+          role: 'CORE_PARTNER',
+        },
+      })
+    ).id;
+    // Stock exists only through a cycle selling its goods. No participant:
+    // capital declared without its ledger row is a state check-data refuses.
+    cycleId = (
+      await prisma.importCycle.create({
+        data: {
+          code: `SHT-${tag}`,
+          originType: 'UAE_DIRECT',
+          currency: 'EGP',
+          status: 'SELLING',
+        },
+      })
+    ).id;
+    productId = await productWithStock(100);
+  });
+  afterAll(async () => {
+    // A selling cycle left behind takes a share of every running cost later
+    // suites record (§8): closed, as quietRunningCosts closes them.
+    await prisma.importCycle.update({
+      where: { id: cycleId },
+      data: { status: 'CLOSED' },
+    });
+    await prisma.$disconnect();
+  });
+
+  /** A product with `qty` verified units on the suite's cycle. */
+  async function productWithStock(qty: number) {
+    const tag = randomUUID().slice(0, 8);
+    const id = (
+      await prisma.product.create({
+        data: { name: `Tank bag ${tag}`, sku: `SHT-${tag}` },
+      })
+    ).id;
+    await prisma.inventoryBatch.create({
+      data: {
+        cycleId,
+        productId: id,
+        receivedQty: qty,
+        remainingQty: qty,
+        saleableQty: qty,
+        landedUnitCostEgp: 40,
+        verificationStatus: 'VERIFIED',
+        createdAt: new Date(Date.now() - 10 * DAY),
+      },
+    });
+    return id;
+  }
+
+  /**
+   * An order as checkout leaves it: priced lines, the fee, the units held on
+   * the batch for SHOP_HOLD_MINUTES, the first history row — placed
+   * `minutesAgo` minutes ago. Unless `proof: false`, a proof sent moves
+   * InstaPay on to PAYMENT_SUBMITTED, as the buyer's upload does.
+   */
+  async function placed(
+    method: 'COD' | 'INSTAPAY',
+    qty: number,
+    unitPrice: number,
+    opts: {
+      fee?: number;
+      product?: string;
+      minutesAgo?: number;
+      proof?: boolean;
+    } = {},
+  ) {
+    const fee = opts.fee ?? 75;
+    const product = opts.product ?? productId;
+    const subtotal = qty * unitPrice;
+    const placedAt = Date.now() - (opts.minutesAgo ?? 0) * MINUTE;
+    const holdExpiresAt = new Date(placedAt + SHOP_HOLD_MINUTES * MINUTE);
+    const status =
+      method === 'COD' ? 'AWAITING_CONFIRMATION' : 'AWAITING_PAYMENT';
+    const order = await prisma.shopOrder.create({
+      data: {
+        number: `SF-${Math.floor(1_000_000 + Math.random() * 8_999_999)}`,
+        idempotencyKey: randomUUID(),
+        locale: 'ar',
+        status,
+        paymentMethod: method,
+        buyerName: 'Rider',
+        buyerPhone: `010${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
+        governorate: 'CAI',
+        city: 'Nasr City',
+        addressLine: '12 Abbas El Akkad',
+        subtotal,
+        deliveryFee: fee,
+        total: subtotal + fee,
+        holdExpiresAt,
+        createdAt: new Date(placedAt),
+        lines: {
+          create: { productId: product, qty, unitPrice, lineTotal: subtotal },
+        },
+        events: { create: { status, at: new Date(placedAt) } },
+      },
+    });
+    const batch = await prisma.inventoryBatch.findFirstOrThrow({
+      where: { productId: product },
+    });
+    await prisma.inventoryReservation.create({
+      data: {
+        batchId: batch.id,
+        shopOrderId: order.id,
+        qty,
+        expiresAt: holdExpiresAt,
+        status: 'ACTIVE',
+      },
+    });
+    if (method === 'INSTAPAY' && opts.proof !== false) {
+      await prisma.inventoryReservation.updateMany({
+        where: { shopOrderId: order.id },
+        data: { expiresAt: null },
+      });
+      await prisma.shopOrder.update({
+        where: { id: order.id },
+        data: {
+          status: 'PAYMENT_SUBMITTED',
+          holdExpiresAt: null,
+          version: { increment: 1 },
+          events: { create: { status: 'PAYMENT_SUBMITTED' } },
+        },
+      });
+    }
+    return order.id;
+  }
+
+  const version = async (id: string) =>
+    (await prisma.shopOrder.findUniqueOrThrow({ where: { id } })).version;
+  const act = async (
+    id: string,
+    action: 'confirm' | 'paymentReceived' | 'ship' | 'deliver',
+  ) => office[action](id, { version: await version(id) }, partner, '');
+  const withReason = async (
+    id: string,
+    action: 'returned' | 'cancel',
+    extra: Record<string, unknown> = {},
+  ) =>
+    office[action](
+      id,
+      { version: await version(id), reason: 'Buyer changed mind', ...extra },
+      partner,
+      '',
+    );
+
+  describe("today's online sales", () => {
+    it('counts the goods of orders that became a sale today, and nothing else', async () => {
+      const now = new Date();
+      const yesterday = new Date(now.getTime() - DAY);
+      const before = await office.todaySummary(now);
+      const beforeYesterday = await office.todaySummary(yesterday);
+
+      // Counted: a cash order confirmed today (300 of goods, 75 fee) …
+      const cod = await placed('COD', 3, 100);
+      await act(cod, 'confirm');
+      // … and an InstaPay order paid today and delivered since (200, 75 fee).
+      const paid = await placed('INSTAPAY', 2, 100);
+      await act(paid, 'paymentReceived');
+      await act(paid, 'ship');
+      await act(paid, 'deliver');
+
+      // Not counted: confirmed yesterday.
+      const old = await placed('COD', 1, 1000);
+      await act(old, 'confirm');
+      await prisma.$executeRaw`
+      UPDATE shop_order_events SET at = at - interval '1 day'
+       WHERE shop_order_id = ${old}::uuid`;
+
+      // Not counted: confirmed today, then cancelled.
+      const cancelled = await placed('COD', 1, 7000);
+      await act(cancelled, 'confirm');
+      await withReason(cancelled, 'cancel');
+
+      // Not counted: paid today, then cancelled and refunded.
+      const refunded = await placed('INSTAPAY', 1, 5000);
+      await act(refunded, 'paymentReceived');
+      await withReason(refunded, 'cancel', { refunded: true });
+
+      // Not counted: confirmed today, refused at the door.
+      const refused = await placed('COD', 1, 3000);
+      await act(refused, 'confirm');
+      await act(refused, 'ship');
+      await withReason(refused, 'returned');
+
+      // Not counted: paid, delivered, and every unit brought back since.
+      const broughtBack = await placed('INSTAPAY', 1, 9000);
+      await act(broughtBack, 'paymentReceived');
+      await act(broughtBack, 'ship');
+      await act(broughtBack, 'deliver');
+      const sale = await prisma.shopOrder.findUniqueOrThrow({
+        where: { id: broughtBack },
+        include: { saleOrder: { include: { items: true } } },
+      });
+      await returns.create(
+        {
+          saleOrderId: sale.saleOrderId!,
+          reason: 'Wrong size',
+          refundMethod: RefundMethod.CASH,
+          items: sale.saleOrder!.items.map((i) => ({
+            saleItemId: i.id,
+            qty: Number(i.quantity),
+          })),
+        },
+        partner,
+      );
+
+      // Not counted: placed today, never a sale.
+      await placed('COD', 1, 4000);
+
+      const after = await office.todaySummary(now);
+      expect(after.todaySalesCount - before.todaySalesCount).toBe(2);
+      // The goods: 300 + 200. The fees (150) are other income, not sales.
+      expect(
+        Number(after.todaySalesEgp) - Number(before.todaySalesEgp),
+      ).toBeCloseTo(500, 2);
+      expect(after.todaySalesEgp).toMatch(/^\d+\.\d{2}$/);
+
+      // Yesterday's sale is yesterday's.
+      const afterYesterday = await office.todaySummary(yesterday);
+      expect(
+        afterYesterday.todaySalesCount - beforeYesterday.todaySalesCount,
+      ).toBe(1);
+      expect(
+        Number(afterYesterday.todaySalesEgp) -
+          Number(beforeYesterday.todaySalesEgp),
+      ).toBeCloseTo(1000, 2);
+    });
+
+    it('reads the day in Cairo: 23:30 UTC on the 16th is the 17th', async () => {
+      const the17th = new Date('2026-03-17T10:00:00Z');
+      const the16th = new Date('2026-03-16T10:00:00Z');
+      const [b17, b16] = [
+        await office.todaySummary(the17th),
+        await office.todaySummary(the16th),
+      ];
+      const id = await placed('COD', 1, 250);
+      await act(id, 'confirm');
+      // 2026-03-16 23:30 UTC is 01:30 on the 17th in Cairo (UTC+2).
+      await prisma.$executeRaw`
+      UPDATE shop_order_events SET at = '2026-03-16T23:30:00Z'
+       WHERE shop_order_id = ${id}::uuid AND status = 'CONFIRMED'`;
+      const [a17, a16] = [
+        await office.todaySummary(the17th),
+        await office.todaySummary(the16th),
+      ];
+      expect(a17.todaySalesCount - b17.todaySalesCount).toBe(1);
+      expect(Number(a17.todaySalesEgp) - Number(b17.todaySalesEgp)).toBeCloseTo(
+        250,
+        2,
+      );
+      expect(a16).toEqual(b16);
+    });
+
+    it('a day with no shop sale reads zero, written as money', async () => {
+      const empty = await office.todaySummary(new Date('2001-01-01T12:00:00Z'));
+      expect(empty).toEqual({ todaySalesEgp: '0.00', todaySalesCount: 0 });
+    });
+  });
+
+  describe('the 20-minute hold (owner 2026-12-17)', () => {
+    const order = (id: string) =>
+      prisma.shopOrder.findUniqueOrThrow({
+        where: { id },
+        include: { reservations: true },
+      });
+    const codeOf = async (p: Promise<unknown>) => {
+      try {
+        await p;
+      } catch (e) {
+        return (
+          (e as HttpException).getResponse() as { code?: string } | undefined
+        )?.code;
+      }
+      return undefined;
+    };
+    /** The batch's units: what is on it, and what the shelf can still sell. */
+    const shelf = async (product: string) => {
+      const b = await prisma.inventoryBatch.findFirstOrThrow({
+        where: { productId: product },
+      });
+      return Number(b.saleableQty);
+    };
+
+    it('checkout holds the units for 20 minutes, on the order and on the hold', async () => {
+      // The shop's settings as every seed level leaves them (InstaPay set up,
+      // the governorates delivered to); idempotent, never overwrites.
+      await seedShopSettings(prisma);
+      // A product the shop lists: published, with a B2C price and stock.
+      const product = await productWithStock(3);
+      await prisma.product.update({
+        where: { id: product },
+        data: {
+          publishedOnWebsite: true,
+          prices: {
+            create: {
+              channel: 'B2C',
+              currency: 'EGP',
+              amount: 500,
+              effectiveFrom: new Date(Date.now() - DAY),
+            },
+          },
+        },
+      });
+      for (const paymentMethod of ['INSTAPAY', 'COD'] as const) {
+        const before = Date.now();
+        const { order: o } = await orders.place(
+          {
+            idempotencyKey: randomUUID(),
+            locale: 'ar',
+            buyer: { name: 'Rider', phone: '01012345678' },
+            address: {
+              governorate: 'CAI',
+              city: 'Nasr City',
+              line: '12 Abbas El Akkad',
+            },
+            paymentMethod,
+            lines: [{ productId: product, qty: 1 }],
+          },
+          '',
+        );
+        const row = await prisma.shopOrder.findUniqueOrThrow({
+          where: { number: o.number },
+          include: { reservations: true },
+        });
+        const ms = row.holdExpiresAt!.getTime() - before;
+        expect(ms).toBeGreaterThan(19 * MINUTE);
+        expect(ms).toBeLessThanOrEqual(20 * MINUTE + 1000);
+        expect(row.reservations.map((r) => r.expiresAt)).toEqual([
+          row.holdExpiresAt,
+        ]);
+        // The buyer is shown a deadline to pay, and none for a cash order.
+        expect(o.holdExpiresAt !== null).toBe(paymentMethod === 'INSTAPAY');
+      }
+      // Off the shop again: the site's e2e counts the seeded catalogue.
+      await prisma.product.update({
+        where: { id: product },
+        data: { publishedOnWebsite: false },
+      });
+    });
+
+    it('an InstaPay order with no proof after 20 minutes expires and lets its units go — by the job', async () => {
+      const alive = await placed('INSTAPAY', 1, 100, {
+        proof: false,
+        minutesAgo: 19,
+      });
+      const late = await placed('INSTAPAY', 1, 100, {
+        proof: false,
+        minutesAgo: 21,
+      });
+      await orders.expireLapsed();
+      const expired = await order(late);
+      expect(expired.status).toBe('EXPIRED');
+      expect(expired.reservations.map((r) => r.status)).toEqual(['RELEASED']);
+      const still = await order(alive);
+      expect(still.status).toBe('AWAITING_PAYMENT');
+      expect(still.reservations.map((r) => r.status)).toEqual(['ACTIVE']);
+    });
+
+    it('… and lazily, when the buyer sends a proof late or the office opens it', async () => {
+      const late = await placed('INSTAPAY', 1, 100, {
+        proof: false,
+        minutesAgo: 21,
+      });
+      const { number, buyerPhone } = await order(late);
+      const png = Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        Buffer.alloc(16),
+      ]);
+      expect(
+        await codeOf(
+          orders.addProof(
+            number,
+            { phone: buyerPhone },
+            { buffer: png, size: png.length },
+            '',
+          ),
+        ),
+      ).toBe('SHOP_ORDER_EXPIRED');
+      expect((await order(late)).status).toBe('EXPIRED');
+
+      const other = await placed('INSTAPAY', 1, 100, {
+        proof: false,
+        minutesAgo: 25,
+      });
+      const seen = await office.detail(other, '');
+      expect(seen.status).toBe('EXPIRED');
+    });
+
+    it('payment not found gives another 20 minutes, not a day', async () => {
+      const id = await placed('INSTAPAY', 1, 100);
+      const before = Date.now();
+      await office.paymentNotFound(
+        id,
+        { version: await version(id), reason: 'Nothing arrived' },
+        partner,
+        '',
+      );
+      const o = await order(id);
+      expect(o.status).toBe('AWAITING_PAYMENT');
+      const ms = o.holdExpiresAt!.getTime() - before;
+      expect(ms).toBeGreaterThan(19 * MINUTE);
+      expect(ms).toBeLessThanOrEqual(20 * MINUTE + 1000);
+    });
+
+    it('a cash order past its 20 minutes is not expired: its units go back and it waits for the call', async () => {
+      const product = await productWithStock(5);
+      const id = await placed('COD', 2, 100, { product, minutesAgo: 21 });
+      await orders.expireLapsed();
+      const o = await order(id);
+      expect(o.status).toBe('AWAITING_CONFIRMATION');
+      expect(o.reservations.map((r) => r.status)).toEqual(['RELEASED']);
+      // The buyer is shown no deadline for a cash order.
+      expect(
+        orders.presentPublic(await orders.load(id), '').holdExpiresAt,
+      ).toBe(null);
+      // The office still sees when the hold ended.
+      expect(
+        orders.presentOffice(await orders.load(id), '').holdExpiresAt,
+      ).not.toBeNull();
+    });
+
+    it('confirming a cash order after its hold lapsed takes the stock again when it is still there', async () => {
+      const product = await productWithStock(5);
+      const id = await placed('COD', 2, 100, { product, minutesAgo: 30 });
+      // Before the job ran, and after: both confirm.
+      const done = await act(id, 'confirm');
+      expect(done.order.status).toBe('CONFIRMED');
+      expect(await shelf(product)).toBe(3);
+
+      const second = await placed('COD', 1, 100, { product, minutesAgo: 30 });
+      await orders.expireLapsed();
+      await act(second, 'confirm');
+      expect((await order(second)).status).toBe('CONFIRMED');
+      expect(await shelf(product)).toBe(2);
+    });
+
+    it('confirming a cash order after its hold lapsed is refused NOT_ENOUGH_STOCK when the stock was sold meanwhile', async () => {
+      const product = await productWithStock(2);
+      const late = await placed('COD', 2, 100, { product, minutesAgo: 25 });
+      await orders.expireLapsed();
+      // Someone else ordered the two units after the hold lapsed, and was confirmed.
+      const other = await placed('COD', 2, 100, { product });
+      await act(other, 'confirm');
+      expect(await shelf(product)).toBe(0);
+
+      const v = await version(late);
+      expect(await codeOf(act(late, 'confirm'))).toBe('NOT_ENOUGH_STOCK');
+      const o = await order(late);
+      expect(o.status).toBe('AWAITING_CONFIRMATION');
+      expect(o.saleOrderId).toBeNull();
+      expect(o.version).toBe(v);
+      // It can still be cancelled, and holds nothing either way.
+      await withReason(late, 'cancel');
+      expect((await order(late)).status).toBe('CANCELLED');
+    });
+
+    it('a lapsed cash order whose units another rider now holds is refused too — the live hold is theirs', async () => {
+      const product = await productWithStock(1);
+      const late = await placed('COD', 1, 100, { product, minutesAgo: 25 });
+      // Not swept: the lapsed hold is still ACTIVE on the row, and counts for nothing.
+      await placed('COD', 1, 100, { product });
+      expect(await codeOf(act(late, 'confirm'))).toBe('NOT_ENOUGH_STOCK');
+      expect(await shelf(product)).toBe(1);
+    });
+
+    it('a cash order inside its 20 minutes confirms on its own hold, even with nothing else free', async () => {
+      const product = await productWithStock(1);
+      const id = await placed('COD', 1, 100, { product, minutesAgo: 5 });
+      await act(id, 'confirm');
+      expect((await order(id)).status).toBe('CONFIRMED');
+      expect(await shelf(product)).toBe(0);
+    });
+  });
+});

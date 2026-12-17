@@ -9,13 +9,9 @@ import { SummaryStrip, type SummaryCard } from '@/components/ui/summary-strip';
 import { api } from '@/lib/api';
 import { useNumberFormat } from '@/lib/numbers';
 import { countShopOrders, shopCountsKey } from '@/lib/shop-orders';
+import type { ShopTodaySummary } from '@/shared-contract/shop';
 import { STATUS_FILTERS, type StatusFilter } from './status-filters';
 
-/** GET /shop/orders/summary — ASSUMED (not on the API yet, 2026-12-17): today's online sales. */
-interface ShopTodaySummary {
-  todaySalesEgp: string;
-  todaySalesCount: number;
-}
 
 /**
  * The four cards on top of Online orders: what waits on the office (a proof to
@@ -37,8 +33,6 @@ export function OnlineOrdersSummary({ onFilter }: { onFilter: (filter: StatusFil
     queryKey: [...shopCountsKey, 'today'],
     queryFn: () => api.get('/shop/orders/summary').then((r) => r.data.data as ShopTodaySummary),
     retry: false,
-    // ASSUMED endpoint, not on the API yet: ask once a session, not on every visit.
-    staleTime: Infinity,
   });
 
   const isLoading = toCheck.isLoading || toConfirm.isLoading || toShip.isLoading;

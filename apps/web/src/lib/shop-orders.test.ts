@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import ar from '@/i18n/locales/ar.json';
 import { notificationHref } from './notification-href';
 import { resolveApiError } from './api-error';
-import { holdMinutesLeft, moneyEffect } from './shop-orders';
+import { holdMinutesLeft, holdState, moneyEffect } from './shop-orders';
 import { setAllFees, toDraft, toPayload, validateDraft } from './shop-settings-form';
 import type { ShopSettings } from '@/shared-contract/shop';
 
@@ -22,12 +22,36 @@ describe('the hold left on an order', () => {
     const at = '2026-12-17T15:20:00Z';
     expect(holdMinutesLeft({ status: 'AWAITING_PAYMENT', holdExpiresAt: at }, now)).toBe(320);
     expect(holdMinutesLeft({ status: 'AWAITING_CONFIRMATION', holdExpiresAt: at }, now)).toBe(320);
-    // Proof sent: the 24 hours no longer run (plan §3 step 3).
+    // Proof sent: the clock no longer runs (plan §3 step 3).
     expect(holdMinutesLeft({ status: 'PAYMENT_SUBMITTED', holdExpiresAt: at }, now)).toBeNull();
     expect(holdMinutesLeft({ status: 'PAID', holdExpiresAt: null }, now)).toBeNull();
   });
   it('is zero once past, never negative', () => {
     expect(holdMinutesLeft({ status: 'AWAITING_PAYMENT', holdExpiresAt: '2026-12-17T09:00:00Z' }, now)).toBe(0);
+  });
+});
+
+describe('the 20-minute hold, as the office reads it (owner 2026-12-17)', () => {
+  const now = Date.parse('2026-12-17T10:00:00Z');
+  const at = (min: number) => new Date(now + min * 60_000).toISOString();
+  it('counts minutes while it runs, for either method', () => {
+    expect(holdState({ status: 'AWAITING_PAYMENT', paymentMethod: 'INSTAPAY', holdExpiresAt: at(12.5) }, now)).toEqual({ kind: 'left', minutes: 12 });
+    expect(holdState({ status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD', holdExpiresAt: at(20) }, now)).toEqual({ kind: 'left', minutes: 20 });
+  });
+  it('an InstaPay order past it has run out; a cash order past it is released, not expired', () => {
+    expect(holdState({ status: 'AWAITING_PAYMENT', paymentMethod: 'INSTAPAY', holdExpiresAt: at(-1) }, now)).toEqual({ kind: 'expired' });
+    expect(holdState({ status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD', holdExpiresAt: at(-1) }, now)).toEqual({ kind: 'released' });
+    // Under a minute left is still held, not released.
+    expect(holdState({ status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD', holdExpiresAt: at(0.5) }, now)).toEqual({ kind: 'left', minutes: 0 });
+  });
+  it('nothing on a clock reads none', () => {
+    expect(holdState({ status: 'CONFIRMED', paymentMethod: 'COD', holdExpiresAt: null }, now)).toEqual({ kind: 'none' });
+    expect(holdState({ status: 'PAYMENT_SUBMITTED', paymentMethod: 'INSTAPAY', holdExpiresAt: null }, now)).toEqual({ kind: 'none' });
+  });
+  it('confirming a cash order past its hold says the stock is taken again and may be gone', () => {
+    const order = { status: 'AWAITING_CONFIRMATION' as const, paymentMethod: 'COD' as const, saleOrderId: null };
+    expect(moneyEffect('confirm', { ...order, holdExpiresAt: at(5) }, now)).toBe('confirm');
+    expect(moneyEffect('confirm', { ...order, holdExpiresAt: at(-5) }, now)).toBe('confirmLapsed');
   });
 });
 

@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { badRequest } from '../../common/api-error';
 import {
   EGYPT_GOVERNORATES,
-  SHOP_HOLD_HOURS,
+  SHOP_HOLD_MINUTES,
   deliveryFeeSchema,
   shopPagesSchema,
   shopSettingsSchema,
@@ -150,7 +150,7 @@ export class ShopSettingsService {
           nameAr: names.get(f.governorate)!.ar,
           feeEgp: f.feeEgp,
         })),
-      holdHours: SHOP_HOLD_HOURS,
+      holdMinutes: SHOP_HOLD_MINUTES,
       pages: s.pages,
     };
   }
