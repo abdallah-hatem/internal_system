@@ -1,0 +1,330 @@
+import { z } from 'zod';
+
+/**
+ * The B2C shop contract — apps/api serves it, apps/site (the public shop) and
+ * apps/web (the office's Online orders and shop settings) read it.
+ *
+ * Rules behind it: docs/specs/2026-12-17-b2c-shop-plan.md and BUSINESS_LOGIC §12
+ * ("The public shop"). Money travels as decimal strings ("1500.00"), never as
+ * floats; every total is worked out by the API, never by a client.
+ */
+
+// ─── Places ────────────────────────────────────────────────────────────────
+
+/** Egypt's 27 governorates. The code is what is stored; the names are shown. */
+export const EGYPT_GOVERNORATES = [
+  { code: 'CAI', en: 'Cairo', ar: 'القاهرة' },
+  { code: 'GIZ', en: 'Giza', ar: 'الجيزة' },
+  { code: 'ALX', en: 'Alexandria', ar: 'الإسكندرية' },
+  { code: 'QAL', en: 'Qalyubia', ar: 'القليوبية' },
+  { code: 'SHR', en: 'Sharqia', ar: 'الشرقية' },
+  { code: 'DAK', en: 'Dakahlia', ar: 'الدقهلية' },
+  { code: 'GHR', en: 'Gharbia', ar: 'الغربية' },
+  { code: 'MNF', en: 'Monufia', ar: 'المنوفية' },
+  { code: 'BEH', en: 'Beheira', ar: 'البحيرة' },
+  { code: 'KFS', en: 'Kafr El Sheikh', ar: 'كفر الشيخ' },
+  { code: 'DAM', en: 'Damietta', ar: 'دمياط' },
+  { code: 'PTS', en: 'Port Said', ar: 'بورسعيد' },
+  { code: 'ISM', en: 'Ismailia', ar: 'الإسماعيلية' },
+  { code: 'SUZ', en: 'Suez', ar: 'السويس' },
+  { code: 'FYM', en: 'Faiyum', ar: 'الفيوم' },
+  { code: 'BNS', en: 'Beni Suef', ar: 'بني سويف' },
+  { code: 'MNA', en: 'Minya', ar: 'المنيا' },
+  { code: 'AST', en: 'Asyut', ar: 'أسيوط' },
+  { code: 'SHG', en: 'Sohag', ar: 'سوهاج' },
+  { code: 'QNA', en: 'Qena', ar: 'قنا' },
+  { code: 'LXR', en: 'Luxor', ar: 'الأقصر' },
+  { code: 'ASN', en: 'Aswan', ar: 'أسوان' },
+  { code: 'RSE', en: 'Red Sea', ar: 'البحر الأحمر' },
+  { code: 'WAD', en: 'New Valley', ar: 'الوادي الجديد' },
+  { code: 'MTR', en: 'Matrouh', ar: 'مطروح' },
+  { code: 'NSI', en: 'North Sinai', ar: 'شمال سيناء' },
+  { code: 'SSI', en: 'South Sinai', ar: 'جنوب سيناء' },
+] as const;
+
+export type GovernorateCode = (typeof EGYPT_GOVERNORATES)[number]['code'];
+const governorateCodes = EGYPT_GOVERNORATES.map((g) => g.code) as [GovernorateCode, ...GovernorateCode[]];
+export const governorateCodeSchema = z.enum(governorateCodes);
+
+/** An Egyptian mobile: 010 / 011 / 012 / 015 and eight digits. Spaces and a +20 / 0020 prefix are accepted and removed. */
+export const EG_MOBILE_RE = /^01[0125]\d{8}$/;
+export function normaliseEgMobile(raw: string): string {
+  const digits = raw.replace(/[\s\-()]/g, '').replace(/^(\+20|0020)/, '0');
+  return digits.startsWith('1') && digits.length === 10 ? `0${digits}` : digits;
+}
+export const egMobileSchema = z
+  .string()
+  .trim()
+  .transform(normaliseEgMobile)
+  .refine((v) => EG_MOBILE_RE.test(v), { message: 'PHONE_INVALID' });
+
+// ─── Money ─────────────────────────────────────────────────────────────────
+
+/** A non-negative amount in EGP as a decimal string with two places, e.g. "1500.00". */
+export const moneyStringSchema = z.string().regex(/^\d+(\.\d{1,2})?$/);
+
+/** How many of one product a single order may hold. The public API never reveals a stock count. */
+export const SHOP_MAX_QTY_PER_LINE = 10;
+export const SHOP_MAX_LINES = 20;
+/** Hours a placed order holds its units before it expires unpaid / unconfirmed. */
+export const SHOP_HOLD_HOURS = 24;
+
+// ─── Catalogue ─────────────────────────────────────────────────────────────
+
+export const shopStockBandSchema = z.enum(['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK']);
+export type ShopStockBand = z.infer<typeof shopStockBandSchema>;
+
+export const shopCategorySchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  productCount: z.number().int(),
+  imageUrl: z.string().url().nullable(),
+});
+export type ShopCategory = z.infer<typeof shopCategorySchema>;
+
+export const shopProductSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  sku: z.string(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  description: z.string().nullable(),
+  descriptionAr: z.string().nullable(),
+  category: z
+    .object({ id: z.string().uuid(), slug: z.string(), name: z.string(), nameAr: z.string().nullable() })
+    .nullable(),
+  featured: z.boolean(),
+  badgeEn: z.string().nullable(),
+  badgeAr: z.string().nullable(),
+  stockBand: shopStockBandSchema,
+  /** The current B2C (retail) price. A product without one is never listed. */
+  priceEgp: moneyStringSchema,
+  /** Main photo first. May be empty: the site draws a placeholder. */
+  images: z.array(z.string().url()),
+  createdAt: z.string(),
+});
+export type ShopProduct = z.infer<typeof shopProductSchema>;
+
+export const shopProductSortSchema = z.enum(['featured', 'newest', 'price_asc', 'price_desc']);
+export type ShopProductSort = z.infer<typeof shopProductSortSchema>;
+
+export const shopProductQuerySchema = z.object({
+  category: z.string().optional(),
+  search: z.string().trim().max(80).optional(),
+  featured: z.coerce.boolean().optional(),
+  sort: shopProductSortSchema.default('featured'),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(48).default(24),
+});
+export type ShopProductQuery = z.infer<typeof shopProductQuerySchema>;
+
+// ─── Shop settings (office CMS → public config) ────────────────────────────
+
+export const deliveryFeeSchema = z.object({
+  governorate: governorateCodeSchema,
+  feeEgp: moneyStringSchema,
+  /** Off: the governorate is not delivered to and cannot be chosen at checkout. */
+  enabled: z.boolean(),
+});
+export type DeliveryFee = z.infer<typeof deliveryFeeSchema>;
+
+export const shopPagesSchema = z.object({
+  aboutEn: z.string().max(8000),
+  aboutAr: z.string().max(8000),
+  deliveryReturnsEn: z.string().max(8000),
+  deliveryReturnsAr: z.string().max(8000),
+  privacyEn: z.string().max(8000),
+  privacyAr: z.string().max(8000),
+  termsEn: z.string().max(8000),
+  termsAr: z.string().max(8000),
+});
+export type ShopPages = z.infer<typeof shopPagesSchema>;
+
+export const shopSettingsSchema = z.object({
+  /** Off: the site shows products but refuses new orders (SHOP_CLOSED). */
+  ordersOpen: z.boolean(),
+  instapayAddress: z.string().trim().max(80),
+  instapayAccountName: z.string().trim().max(80),
+  instapayPhone: z.string().trim().max(24),
+  instapayLink: z.string().url().nullable(),
+  instapayQrUrl: z.string().url().nullable(),
+  codEnabled: z.boolean(),
+  /** A cash-on-delivery order above this total is refused (COD_LIMIT). Null: no cap. */
+  codMaxTotalEgp: moneyStringSchema.nullable(),
+  /** Delivery is free when the goods' subtotal reaches this. Null: never free. */
+  freeDeliveryFromEgp: moneyStringSchema.nullable(),
+  deliveryFees: z.array(deliveryFeeSchema),
+  pages: shopPagesSchema,
+});
+export type ShopSettings = z.infer<typeof shopSettingsSchema>;
+
+/** GET /public/shop/config — brand and hero come from the existing website settings. */
+export const shopConfigSchema = z.object({
+  brandNameEn: z.string(),
+  brandNameAr: z.string(),
+  taglineEn: z.string(),
+  taglineAr: z.string(),
+  heroTitleEn: z.string(),
+  heroTitleAr: z.string(),
+  heroSubtitleEn: z.string(),
+  heroSubtitleAr: z.string(),
+  whatsappNumber: z.string(),
+  phoneNumber: z.string(),
+  addressEn: z.string(),
+  addressAr: z.string(),
+  maintenanceMode: z.boolean(),
+  ordersOpen: z.boolean(),
+  /** Null when no InstaPay address is set: the site then offers cash on delivery only. */
+  instapay: z
+    .object({
+      address: z.string(),
+      accountName: z.string(),
+      phone: z.string(),
+      link: z.string().url().nullable(),
+      qrUrl: z.string().url().nullable(),
+    })
+    .nullable(),
+  codEnabled: z.boolean(),
+  codMaxTotalEgp: moneyStringSchema.nullable(),
+  freeDeliveryFromEgp: moneyStringSchema.nullable(),
+  /** Enabled governorates only, with names. */
+  deliveryFees: z.array(
+    z.object({ governorate: governorateCodeSchema, nameEn: z.string(), nameAr: z.string(), feeEgp: moneyStringSchema }),
+  ),
+  holdHours: z.number().int(),
+  pages: shopPagesSchema,
+});
+export type ShopConfig = z.infer<typeof shopConfigSchema>;
+
+// ─── Orders ────────────────────────────────────────────────────────────────
+
+export const shopPaymentMethodSchema = z.enum(['INSTAPAY', 'COD']);
+export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
+
+/**
+ * INSTAPAY: AWAITING_PAYMENT → PAYMENT_SUBMITTED → PAID → SHIPPED → DELIVERED
+ *           (PAYMENT_SUBMITTED → AWAITING_PAYMENT when the office does not find the money)
+ * COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED, or SHIPPED → RETURNED (refused at the door)
+ * Either:   CANCELLED (by the office, with a reason) · EXPIRED (hold ran out before payment / confirmation)
+ */
+export const shopOrderStatusSchema = z.enum([
+  'AWAITING_PAYMENT',
+  'PAYMENT_SUBMITTED',
+  'AWAITING_CONFIRMATION',
+  'PAID',
+  'CONFIRMED',
+  'SHIPPED',
+  'DELIVERED',
+  'RETURNED',
+  'CANCELLED',
+  'EXPIRED',
+]);
+export type ShopOrderStatus = z.infer<typeof shopOrderStatusSchema>;
+
+export const createShopOrderSchema = z.object({
+  /** Made once by the checkout page. Placing again with the same key returns the same order. */
+  idempotencyKey: z.string().uuid(),
+  locale: z.enum(['ar', 'en']),
+  buyer: z.object({
+    name: z.string().trim().min(2).max(80),
+    phone: egMobileSchema,
+    email: z.string().trim().email().max(120).optional().or(z.literal('').transform(() => undefined)),
+  }),
+  address: z.object({
+    governorate: governorateCodeSchema,
+    city: z.string().trim().min(2).max(80),
+    line: z.string().trim().min(5).max(240),
+    notes: z.string().trim().max(300).optional(),
+  }),
+  paymentMethod: shopPaymentMethodSchema,
+  lines: z
+    .array(z.object({ productId: z.string().uuid(), qty: z.number().int().min(1).max(SHOP_MAX_QTY_PER_LINE) }))
+    .min(1)
+    .max(SHOP_MAX_LINES),
+  /** Honeypot: a real buyer never fills it. Anything here is refused as spam. */
+  website: z.string().max(0).optional(),
+});
+export type CreateShopOrder = z.infer<typeof createShopOrderSchema>;
+
+export const shopOrderLineSchema = z.object({
+  productId: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  image: z.string().url().nullable(),
+  qty: z.number().int(),
+  unitPriceEgp: moneyStringSchema,
+  lineTotalEgp: moneyStringSchema,
+});
+
+/** What the buyer sees: GET /public/shop/orders/:number?phone= — never cost, stock or office notes. */
+export const publicShopOrderSchema = z.object({
+  number: z.string(),
+  status: shopOrderStatusSchema,
+  paymentMethod: shopPaymentMethodSchema,
+  createdAt: z.string(),
+  /** While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends. Null otherwise. */
+  holdExpiresAt: z.string().nullable(),
+  buyerName: z.string(),
+  governorate: governorateCodeSchema,
+  city: z.string(),
+  lines: z.array(shopOrderLineSchema),
+  subtotalEgp: moneyStringSchema,
+  deliveryFeeEgp: moneyStringSchema,
+  totalEgp: moneyStringSchema,
+  /** The office's reason the last time it did not find the payment, or cancelled. */
+  reason: z.string().nullable(),
+  proofsSent: z.number().int(),
+  timeline: z.array(z.object({ status: shopOrderStatusSchema, at: z.string() })),
+});
+export type PublicShopOrder = z.infer<typeof publicShopOrderSchema>;
+
+/** POST /public/shop/orders/:number/payment-proof is multipart: file (image or PDF, ≤ 5 MB), phone, reference? */
+export const SHOP_PROOF_MAX_BYTES = 5 * 1024 * 1024;
+export const SHOP_PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'] as const;
+export const shopPaymentProofFieldsSchema = z.object({
+  phone: egMobileSchema,
+  reference: z.string().trim().max(40).optional(),
+});
+
+// ─── Office ────────────────────────────────────────────────────────────────
+
+export const officeShopOrderSchema = publicShopOrderSchema.extend({
+  id: z.string().uuid(),
+  version: z.number().int(),
+  buyerPhone: z.string(),
+  buyerEmail: z.string().nullable(),
+  addressLine: z.string(),
+  addressNotes: z.string().nullable(),
+  customerId: z.string().uuid().nullable(),
+  /** Set once the order became a sale (payment received, or COD confirmed). */
+  saleOrderId: z.string().uuid().nullable(),
+  saleOrderNo: z.string().nullable(),
+  proofs: z.array(
+    z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
+  ),
+  history: z.array(
+    z.object({ status: shopOrderStatusSchema, at: z.string(), by: z.string().nullable(), note: z.string().nullable() }),
+  ),
+});
+export type OfficeShopOrder = z.infer<typeof officeShopOrderSchema>;
+
+/** Every office action returns the order and the message to send the buyer — wa.me link prefilled in their language. */
+export const officeShopActionResultSchema = z.object({
+  order: officeShopOrderSchema,
+  whatsappText: z.string(),
+  whatsappUrl: z.string().url(),
+  emailSent: z.boolean(),
+});
+export type OfficeShopActionResult = z.infer<typeof officeShopActionResultSchema>;
+
+export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
+export const shopVersionSchema = z.object({ version: z.number().int() });
+/**
+ * POST /shop/orders/:id/cancel. Once money was received (PAID), cancelling is a refund: the partner sends it back by
+ * InstaPay and says so with `refunded: true`, and the API records it (the existing return, refunded in cash). Without
+ * it the cancel is refused (REFUND_REQUIRED), so the sale never shows paid money that was sent back.
+ */
+export const shopCancelSchema = shopReasonSchema.extend({ refunded: z.boolean().optional() });
