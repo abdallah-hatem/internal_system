@@ -5,14 +5,16 @@ import type { IconComponent } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { LatinText } from '@/components/ui/latin-text';
-import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { StatBand, StatBandSkeleton, type StatTone } from '@/components/ui/stat-band';
 
 /**
  * One card of a tab's summary: what it is ("No. 1 by profit"), whom it is
  * about (a cycle code, a product, an order number), the figure, and a line
- * under it, with the dashboard tiles' icon badge (owner 2026-10-22: "all
- * cards need icons like in dashboard"). `href` makes the whole card a link;
- * `onClick` a button.
+ * under it. Drawn as the dashboard's tiles are (owner 2026-10-22: "all cards
+ * need icons like in dashboard"): the pit-board band with the icon on a chip
+ * in the card's `tone` (owner 2026-12-17, stat-band.tsx). `href` makes the
+ * whole card a link; `onClick` a button.
  */
 export interface SummaryCard {
   key: string;
@@ -20,8 +22,8 @@ export interface SummaryCard {
   /** The record the card is about — a name or code, isolated for RTL. A count has none. */
   subject?: string;
   icon: IconComponent;
-  /** Background class of the icon badge, as on the dashboard. */
-  color: string;
+  /** What the figure means, which colours the icon's chip (stat-band.tsx). */
+  tone: StatTone;
   value: ReactNode;
   sub?: ReactNode;
   href?: string;
@@ -86,63 +88,58 @@ export function SummaryStrip({
 const STRIP =
   'scrollbar-clean scrollbar-x -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3';
 const FRAME =
-  'block w-[78%] min-w-0 shrink-0 snap-start rounded-[10px] border border-border bg-card p-4 text-start sm:w-auto sm:p-5';
+  'block w-[78%] min-w-0 shrink-0 snap-start rounded-[10px] border border-border bg-card text-start sm:w-auto';
+/** The card under the band; the skeleton reads it too. */
+const BODY = 'flex flex-col gap-1 p-3.5 sm:p-4';
 const ACTIVE =
   'cursor-pointer touch-manipulation transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
 function SummaryCardView({ card }: { card: SummaryCard }) {
-  const Icon = card.icon;
   const body = (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <span data-testid="summary-card-icon" className="inline-flex shrink-0 items-center justify-center text-primary" aria-hidden="true">
-          <Icon className="size-4 sm:size-5" />
-        </span>
-        <p className="truncate text-xs font-semibold text-muted-foreground sm:text-sm">{card.label}</p>
+    <>
+      <StatBand icon={card.icon} tone={card.tone} label={card.label} iconTestId="summary-card-icon" />
+      <div className={BODY}>
+        {card.subject && (
+          <LatinText truncate className="text-sm font-bold text-card-foreground">
+            {card.subject}
+          </LatinText>
+        )}
+        <div className="truncate text-2xl font-extrabold tracking-tight tabular-nums text-card-foreground">{card.value}</div>
+        {card.sub && <div className="truncate text-xs font-medium text-muted-foreground">{card.sub}</div>}
       </div>
-      {card.subject && (
-        <LatinText truncate className="text-sm font-bold text-card-foreground">
-          {card.subject}
-        </LatinText>
-      )}
-      <div className="truncate text-2xl font-extrabold tracking-tight tabular-nums text-card-foreground">{card.value}</div>
-      {card.sub && <div className="truncate text-xs font-medium text-muted-foreground">{card.sub}</div>}
-    </div>
+    </>
   );
   if (card.href) {
     return (
-      <Link href={card.href} data-testid="summary-card" className={cn(FRAME, ACTIVE)}>
+      <Link href={card.href} data-testid="summary-card" data-tone={card.tone} className={cn(FRAME, ACTIVE)}>
         {body}
       </Link>
     );
   }
   if (card.onClick) {
     return (
-      <button type="button" data-testid="summary-card" onClick={card.onClick} className={cn(FRAME, ACTIVE)}>
+      <button type="button" data-testid="summary-card" data-tone={card.tone} onClick={card.onClick} className={cn(FRAME, ACTIVE)}>
         {body}
       </button>
     );
   }
   return (
-    <div data-testid="summary-card" className={FRAME}>
+    <div data-testid="summary-card" data-tone={card.tone} className={FRAME}>
       {body}
     </div>
   );
 }
 
 /**
- * A card that has not arrived, traced from the real one: the badge, and the
- * label, subject, figure and sub lines at their sizes (`subject: false` for a
- * count card, which has none).
+ * A card that has not arrived, traced from the real one: the band, and the
+ * subject, figure and sub lines at their sizes (`subject: false` for a count
+ * card, which has none).
  */
 function SummaryCardSkeleton({ subject = true }: { subject?: boolean }) {
   return (
     <div data-testid="summary-card-skeleton" className={FRAME}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
-          <Skeleton className="size-4 shrink-0 rounded-md sm:size-5" />
-          <SkeletonText size="xs" lineClassName="sm:h-5" className="w-24" />
-        </div>
+      <StatBandSkeleton label="w-24" />
+      <div className={BODY}>
         {subject && <SkeletonText size="sm" className="w-32" />}
         <SkeletonText size="lg" lineClassName="h-8" className="w-28" />
         <SkeletonText size="xs" className="w-36" />

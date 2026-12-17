@@ -7,6 +7,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import { Banknote, Clock } from '@/components/ui/icons';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { StatTile, StatTileSkeleton } from '@/components/dashboard/stat-tile';
+import { signTone } from '@/components/ui/stat-band';
 import { useProfitPill } from '@/components/dashboard/profit-pill';
 import { TILE_TARGETS } from '@/components/dashboard/dashboard-model';
 
@@ -63,7 +64,7 @@ export function SalesCashSection() {
             label={t('collected')}
             value={egp(data?.cashFromSalesEgp ?? 0)}
             icon={Banknote}
-            color={(data?.cashFromSalesEgp ?? 0) < 0 ? 'bg-red-600' : 'bg-cyan-600'}
+            tone={signTone(data?.cashFromSalesEgp ?? 0, 'money', 'loss')}
             href={TILE_TARGETS.cashFromSales.href}
             badge={profitPill(data?.profitOnCollectedEgp, 'collected')}
             className="!bg-background"
@@ -73,7 +74,7 @@ export function SalesCashSection() {
             label={t('toCollect')}
             value={egp(data?.receivables ?? 0)}
             icon={Clock}
-            color="bg-yellow-500"
+            tone="owed"
             href={TILE_TARGETS.receivables.href}
             badge={profitPill(data?.profitToCollectEgp, 'toCome')}
             className="!bg-background"

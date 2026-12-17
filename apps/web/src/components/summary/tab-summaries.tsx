@@ -17,9 +17,10 @@ import { profitRowHref, profitRowLabel, useRemainderLabel } from '@/lib/cycle-op
  * Payments (owner 2026-10-18, reshaped 2026-10-22). Each reads an analytics
  * endpoint and shows its figures as given — cycle profitability, the
  * dashboard's product and stock counts, top orders, the customer and payment
- * summaries — so a figure here is the figure there (rule 11). Every card wears
- * the dashboard tiles' icon badge, in the dashboard's colours where it has the
- * same figure.
+ * summaries — so a figure here is the figure there (rule 11). Every card is
+ * drawn as the dashboard's tiles are, its chip in the tone of what it counts
+ * (stat-band.tsx): money in emerald, stock violet, customers cobalt as the
+ * dashboard's To collect.
  */
 
 /** One line of GET /analytics/cycle-profitability. */
@@ -81,7 +82,7 @@ export function CyclesSummary() {
     sub: c.roiPct == null ? undefined : t('roi', { pct: formatNumber(c.roiPct, { maximumFractionDigits: 1 }) }),
     href: profitRowHref(c),
     icon: TrendingUp,
-    color: 'bg-blue-500',
+    tone: 'profit',
   }));
   return <SummaryStrip cards={cards} isLoading={isLoading} label={t('cyclesLabel')} testId="cycles-summary" />;
 }
@@ -92,7 +93,7 @@ export interface StockSummaryData {
   unitsInStock: number;
 }
 
-/** The two stock cards: a count of products and the units they hold, in the dashboard's icons and colours. */
+/** The two stock cards: a count of products and the units they hold, in the dashboard's Stock tone. */
 function stockCards(
   t: (key: 'products' | 'unitsInStock') => string,
   formatNumber: ReturnType<typeof useNumberFormat>['formatNumber'],
@@ -106,7 +107,7 @@ function stockCards(
       sub: figures.productsSub,
       href: '/products',
       icon: Package,
-      color: 'bg-indigo-500',
+      tone: 'stock',
     },
     {
       key: 'units-in-stock',
@@ -115,7 +116,7 @@ function stockCards(
       sub: figures.unitsSub,
       href: '/inventory',
       icon: Boxes,
-      color: 'bg-orange-400',
+      tone: 'stock',
     },
   ];
 }
@@ -234,7 +235,7 @@ export function SalesSummary({ onOpen }: { onOpen: (orderId: string) => void }) 
       sub: <bdi>{buyer(o)}</bdi>,
       onClick: () => onOpen(o.orderId),
       icon: DollarSign,
-      color: 'bg-green-500',
+      tone: 'money',
     });
   }
   if (data?.mostUnits) {
@@ -248,7 +249,7 @@ export function SalesSummary({ onOpen }: { onOpen: (orderId: string) => void }) 
       sub: t('productKinds', { count: o.products ?? o.lines, products: formatNumber(o.products ?? o.lines) }),
       onClick: () => onOpen(o.orderId),
       icon: ShoppingCart,
-      color: 'bg-orange-500',
+      tone: 'stock',
     });
   }
   return (
@@ -281,7 +282,7 @@ export function CustomersSummary() {
       value: formatNumber(data.totalCustomers),
       sub: t('customersSub'),
       icon: Users,
-      color: 'bg-blue-500',
+      tone: 'owed',
     });
     if (data.topPayer) {
       cards.push({
@@ -292,7 +293,7 @@ export function CustomersSummary() {
         sub: t('allTime'),
         href: `/customers/${data.topPayer.customerId}`,
         icon: HandCoins,
-        color: 'bg-emerald-600',
+        tone: 'money',
       });
     }
   }
@@ -347,7 +348,7 @@ export function PaymentsSummary() {
             .join(' · '),
           href: p.customer && !p.customer.isWalkIn ? `/customers/${p.customer.id}` : undefined,
           icon: Wallet,
-          color: 'bg-emerald-600',
+          tone: 'money',
         },
       ]
     : [];

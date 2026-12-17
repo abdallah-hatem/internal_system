@@ -37,3 +37,9 @@
 
 ## Icon Weight Rule (Owner Preference)
 - Use Phosphor `weight="duotone"` for rich entity/navigation icons, **never** on `Plus` (`+`), `X` (`×`), `Check` (`✓`), or `Power`/`PowerOff` — Phosphor Duotone adds a faint shaded box behind `+` and `×`. Always render those geometric utility icons with crisp `weight="bold"`.
+
+## Stat Cards — "Pit Board" (owner 2026-12-17, option C)
+- Every stat card (dashboard tiles, Analytics' Sales cash, the tab summary strips, the product page's stats) opens with an **obsidian header band** — the sidebar's `#14161B` in light, a deeper `#0A0B0E` in dark so it still reads on the graphite card. One definition: `apps/web/src/components/ui/stat-band.tsx` (`StatBand`, `StatBandSkeleton`).
+- On the band: the Phosphor Duotone icon, white on a 28px solid **chip** in the card's tone; the label in Barlow Condensed uppercase (EN) or Cairo in normal case (AR, never uppercased or tracked); a count badge, subtle white on the obsidian, where there is one.
+- Under the band, on the card: the figure (tabular, fitted to one line), the worded profit pill with its (i) on its own line, then the last line.
+- The chip's colour is the card's `tone` — what the figure means, never a raw colour: money in / profit **emerald**, owed to us **cobalt**, we owe / expenses / loss **rose**, stock **violet**, warnings **amber**, cycles **racing red**. Net profit is emerald at zero or above, rose below. Tokens: `--apex-band*`, `--apex-chip-*`, `--apex-violet`, `--apex-amber` in `globals.css`.

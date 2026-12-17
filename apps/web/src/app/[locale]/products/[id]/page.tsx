@@ -11,7 +11,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Package, DollarSign, TrendingUp, Boxes, ShoppingCart, Truck, Store, Loader2,
-  History, Check, PackageOpen, ShoppingBag,
+  History, Check, PackageOpen, ShoppingBag, type IconComponent,
 } from '@/components/ui/icons';
 import { ProductSamplesCard, useProductSamples } from '@/components/products/product-samples';
 
@@ -27,6 +27,7 @@ import { BelowCostPrice } from '@/components/sales/below-cost';
 import { ProductStatusAction } from '@/components/products/product-status-action';
 import { localName } from '@/lib/localized-name';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { StatBand, StatBandSkeleton, type StatTone } from '@/components/ui/stat-band';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { ProductBatches, ProductBatchesSkeleton, type ProductBatch } from '@/components/products/product-batches';
@@ -150,15 +151,12 @@ function SectionCardSkeleton({ children, heading = 'w-32' }: { children: React.R
   );
 }
 
-/** `StatCard`: Apex inline icon + label over bold figure. */
+/** `StatCard`: the pit-board band (stat-band.tsx), then the bold figure. */
 function StatCardSkeleton({ className = '' }: { className?: string; wide?: boolean }) {
   return (
-    <div data-testid="skeleton-row" className={`rounded-[10px] border border-border bg-card p-4 ${className}`}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
-          <Skeleton className="size-4 shrink-0 rounded" />
-          <SkeletonText size="xs" className="w-16" />
-        </div>
+    <div data-testid="skeleton-row" className={`rounded-[10px] border border-border bg-card ${className}`}>
+      <StatBandSkeleton label="w-16" />
+      <div className="flex flex-col gap-1 p-3.5">
         <SkeletonText size="lg" className="w-20" />
       </div>
     </div>
@@ -399,17 +397,17 @@ export default function ProductDetailPage() {
       <div data-testid="product-stats" className={STAT_GRID}>
         <StatCard
           className={STAT_SPANS[0]}
-          icon={<Boxes className="h-5 w-5" />}
+          icon={Boxes}
+          tone="stock"
           label={t('totalStock')}
           value={formatNumber(stock?.totalStock ?? 0)}
-          iconBg="bg-gray-100 text-gray-600"
         />
         <StatCard
           className={STAT_SPANS[1]}
-          icon={<TrendingUp className="h-5 w-5" />}
+          icon={TrendingUp}
+          tone="stock"
           label={t('available')}
           value={formatNumber(stock?.availableStock ?? 0)}
-          iconBg="bg-green-100 text-green-600"
           valueColor="text-green-600"
         />
         {/* What the shelf cost us (owner 2026-10-19), in Reserved's place —
@@ -417,24 +415,24 @@ export default function ProductDetailPage() {
             Inventory Value (common/stock-value.ts). */}
         <StatCard
           className={STAT_SPANS[2]}
-          icon={<DollarSign className="h-5 w-5" />}
+          icon={DollarSign}
+          tone="stock"
           label={t('stockValue')}
           value={
             <bdi dir="ltr" data-testid="product-stock-value">
               {formatMoney(stock?.stockValueEgp ?? 0)}
             </bdi>
           }
-          iconBg="bg-orange-100 text-orange-600"
         />
         {/* Units out as samples at shops (§4, owner 2026-10-18 round 2), in
             the place the B2C price card had — the prices are in their own
             card below. */}
         <StatCard
           className={STAT_SPANS[3]}
-          icon={<PackageOpen className="h-5 w-5" />}
+          icon={PackageOpen}
+          tone="owed"
           label={t('samples.title')}
           value={<span data-testid="product-samples-stat">{formatNumber(samplesOut.units)}</span>}
-          iconBg="bg-accent-100 text-accent-800"
           valueColor={samplesOut.units > 0 ? 'text-accent-800' : 'text-gray-900'}
         />
         {/* Units sold, net of returns (§3, owner 2026-10-26): the server's
@@ -443,7 +441,8 @@ export default function ProductDetailPage() {
             one when the shop buys them. */}
         <StatCard
           className={STAT_SPANS[4]}
-          icon={<ShoppingBag className="h-5 w-5" />}
+          icon={ShoppingBag}
+          tone="money"
           label={t('unitsSold')}
           value={
             <bdi dir="ltr" data-testid="product-units-sold">
@@ -460,7 +459,6 @@ export default function ProductDetailPage() {
           }
           noteTestId="product-units-sold-orders"
           wide
-          iconBg="bg-blue-100 text-blue-600"
         />
       </div>
 
@@ -614,6 +612,7 @@ export default function ProductDetailPage() {
 
 function StatCard({
   icon,
+  tone,
   label,
   value,
   valueColor = 'text-card-foreground',
@@ -621,10 +620,11 @@ function StatCard({
   noteTestId,
   className = '',
 }: {
-  icon: React.ReactNode;
+  icon: IconComponent;
+  /** What the figure means, which colours the icon's chip (stat-band.tsx). */
+  tone: StatTone;
   label: string;
   value: React.ReactNode;
-  iconBg: string;
   valueColor?: string;
   /** A muted line under the figure. */
   note?: string;
@@ -635,14 +635,9 @@ function StatCard({
   wide?: boolean;
 }) {
   return (
-    <div className={`rounded-[10px] border border-border bg-card p-4 ${className}`}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex shrink-0 items-center justify-center text-primary" aria-hidden="true">
-            {icon}
-          </span>
-          <p className="truncate text-xs font-semibold text-muted-foreground">{label}</p>
-        </div>
+    <div data-testid="product-stat" data-tone={tone} className={`rounded-[10px] border border-border bg-card ${className}`}>
+      <StatBand icon={icon} tone={tone} label={label} iconTestId="product-stat-icon" />
+      <div className="flex flex-col gap-1 p-3.5">
         <p className={`whitespace-nowrap text-lg font-extrabold tracking-tight tabular-nums xl:text-xl ${valueColor}`}>
           {value}
         </p>

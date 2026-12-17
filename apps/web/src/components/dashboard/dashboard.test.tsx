@@ -326,22 +326,90 @@ describe('the dashboard has no Fuel quick action', () => {
 });
 
 // Owner 2026-10-18: on a phone the tiles dropped their icons and the dashboard
-// read as grey numbers. Option A: every tile keeps its icon at every width —
-// small above the label on a phone, beside the figure from sm up.
+// read as grey numbers. Every tile keeps its icon at every width — since the
+// pit board (owner 2026-12-17, option C) on the band, beside the label.
 describe('every tile shows its icon on a phone too', () => {
-  it('no tile hides its icon below sm, and the icon sits above the label there', async () => {
+  it('no tile hides its icon below sm; it sits on the band with the label, hidden from a screen reader', async () => {
     renderPage();
-    const el = await tile('revenue');
+    await tile('revenue');
     const icons = screen.getAllByTestId('tile-icon');
     expect(icons).toHaveLength(10);
     for (const icon of icons) {
       expect(icon.className.split(/\s+/)).not.toContain('hidden');
       expect(icon.querySelector('svg')).toBeTruthy();
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      const band = icon.closest('[data-testid="stat-band"]')!;
+      expect(band).toBeTruthy();
+      expect(within(band as HTMLElement).getByTestId('stat-label')).toBeTruthy();
     }
-    // Apex card: Phosphor Duotone icon sits inline beside the label, visible on every width.
-    const body = el.firstElementChild as HTMLElement;
-    expect(body.querySelector('[data-testid="tile-icon"]')).toBeTruthy();
-    expect(body.querySelector('[data-testid="stat-label"]')).toBeTruthy();
+  });
+});
+
+// Owner 2026-12-17, option C "Pit board": every tile's chip is coloured by
+// what its figure means — money in, owed to us, we owe, stock, a warning, a
+// cycle — and net profit by its sign. Before, the dashboard handed each tile a
+// raw colour class that the icon never wore.
+describe('every tile wears the tone of what it means', () => {
+  const withKpis = (extra: Record<string, unknown>) =>
+    get.mockImplementation((url: string) => {
+      if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, ...extra } } });
+      return Promise.resolve({ data: { data: [] } });
+    });
+  const toneOf = async (key: string) => (await tile(key)).getAttribute('data-tone');
+
+  it.each([
+    ['cashFromSales', 'money'],
+    ['receivables', 'owed'],
+    ['owedToLenders', 'debt'],
+    ['stock', 'stock'],
+    ['lowStockAlerts', 'warning'],
+    ['activeCycles', 'cycle'],
+    ['revenue', 'money'],
+    ['collected', 'money'],
+    ['expenses', 'debt'],
+  ])('%s → %s', async (key, tone) => {
+    renderPage();
+    expect(await toneOf(key)).toBe(tone);
+    // The chip wears the same tone as its tile.
+    expect(within(await tile(key)).getByTestId('tile-icon').getAttribute('data-tone')).toBe(tone);
+  });
+
+  it('net profit is a loss when the month lost money, a profit when it made some — and at exactly zero', async () => {
+    // KPIS' month lost 9.50.
+    renderPage();
+    expect(await toneOf('netProfit')).toBe('loss');
+    cleanup();
+    withKpis({ month: { ...KPIS.month, netProfit: 9.5 } });
+    renderPage();
+    expect(await toneOf('netProfit')).toBe('profit');
+    cleanup();
+    withKpis({ month: { ...KPIS.month, netProfit: 0 } });
+    renderPage();
+    expect(await toneOf('netProfit')).toBe('profit');
+  });
+
+  it('cash from sales below zero (more refunded than paid) reads as a loss, not money in', async () => {
+    withKpis({ cashFromSalesEgp: -300 });
+    renderPage();
+    expect(await toneOf('cashFromSales')).toBe('loss');
+    cleanup();
+    withKpis({ cashFromSalesEgp: 0 });
+    renderPage();
+    expect(await toneOf('cashFromSales')).toBe('money');
+  });
+
+  it('the label sits on the band in the display face, uppercase in English and never in Arabic', async () => {
+    renderPage();
+    const label = (el: HTMLElement) => el.querySelector('[data-slot="stat-band-label"]')!;
+    const en_ = label(await tile('cashFromSales'));
+    expect(en_.textContent).toBe('Cash from sales');
+    expect(en_.className.split(/\s+/)).toContain('uppercase');
+    cleanup();
+    renderPage('ar');
+    const ar_ = label(await tile('cashFromSales'));
+    expect(ar_.textContent).toBe(ar.dashboard.cashFromSales);
+    expect(ar_.className.split(/\s+/)).not.toContain('uppercase');
+    expect(ar_.className).not.toMatch(/tracking-|skew/);
   });
 });
 
@@ -510,23 +578,24 @@ describe('two groups: Right now, then This month', () => {
     expect(rn.every((el) => !el.className.includes('col-span'))).toBe(true);
     // Hidden on a phone exactly where the tiles are: the last two.
     expect(rn.map((el) => el.className.split(/\s+/).includes('max-sm:hidden'))).toEqual([false, false, false, false, true, true]);
-    // Label, figure, plus phone pill row (tile 0) and sub line where carried (tiles 0 and 2).
-    const lines = rn.map((el) => el.querySelector('.flex-1')!.children.length);
-    expect(lines).toEqual([4, 2, 3, 2, 2, 2]);
-    // The count pill beside Stock's label, and nowhere else.
+    // Every tile's band, then under it the figure, plus the worded pill's line
+    // (tile 0) and the last line where carried (tiles 0 and 2).
+    expect(rn.every((el) => el.firstElementChild!.getAttribute('data-testid') === 'skeleton-band')).toBe(true);
+    const lines = rn.map((el) => el.querySelector('[data-testid="skeleton-body"]')!.children.length);
+    expect(lines).toEqual([3, 1, 2, 1, 1, 1]);
+    // A pill on Cash from sales and Stock, and nowhere else.
     expect(rn.map((el) => !!el.querySelector('[data-testid="skeleton-badge"]'))).toEqual([true, false, false, true, false, false]);
-    // Cash from sales' is a worded pill ("+25,502 profit"), wider than Stock's count.
-    expect(rn[0].querySelector('[data-testid="skeleton-badge"]')!.className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['w-20', 'max-sm:hidden']),
-    );
-    // …and on a phone on its own line under the icon, as the tile puts it
-    // (the same column, so the two are one height whatever the figure, CI 2026-11-07).
-    expect(rn[0].querySelector('[data-testid="skeleton-badge-phone"]')!.className.split(/\s+/)).toContain('sm:hidden');
-    expect(rn[0].querySelector('[data-testid="skeleton-icon-row"]')!.className.split(/\s+/)).toEqual(
-      expect.arrayContaining(['flex-col', 'items-start', 'gap-2']),
-    );
-    expect(rn[3].querySelector('[data-testid="skeleton-badge-phone"]')).toBeNull();
-    expect(rn[3].querySelector('[data-testid="skeleton-badge"]')!.className.split(/\s+/)).toContain('w-7');
+    // Cash from sales' is a worded pill ("+25,502 profit") on its own line
+    // under the figure, as the tile puts it, with its (i)…
+    const wide = rn[0].querySelector('[data-testid="skeleton-badge"]')!;
+    expect(wide.className.split(/\s+/)).toContain('w-20');
+    expect(rn[0].querySelector('[data-testid="skeleton-pill-line"]')!.contains(wide)).toBe(true);
+    expect(rn[0].querySelector('[data-testid="skeleton-badge-info"]')).toBeTruthy();
+    // …Stock's a count on the band, beside the label.
+    const count = rn[3].querySelector('[data-testid="skeleton-badge"]')!;
+    expect(count.className.split(/\s+/)).toContain('w-7');
+    expect(rn[3].querySelector('[data-testid="skeleton-band"]')!.contains(count)).toBe(true);
+    expect(rn[3].querySelector('[data-testid="skeleton-pill-line"]')).toBeNull();
   });
 
   it('…and the tiles carry that second line and badge exactly where the skeleton does', async () => {
@@ -608,8 +677,9 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
     expect(badge.textContent).toBe('42');
     // Beside the title, after it, in the same line.
     expect(label.textContent).toMatch(/^Stock42/);
-    // Muted, small, a pill — the screen reader hears the words instead.
-    expect(badge.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-full', 'bg-muted', 'text-muted-foreground']));
+    // A muted count on the band — the screen reader hears the words instead.
+    expect(badge.getAttribute('data-tone')).toBe('muted');
+    expect(badge.closest('[data-testid="stat-band"]')).toBeTruthy();
     expect(badge.getAttribute('aria-hidden')).toBe('true');
     expect(within(label).getByText('42 units in stock').className).toContain('sr-only');
     // No second line under the figure.
@@ -669,17 +739,23 @@ describe('Cash from sales carries its profit', () => {
     });
   const pill = async () => within(await tile('cashFromSales')).queryByTestId('stat-badge');
 
-  it('a green pill beside the title: the server’s profit to the whole pound, grouped', async () => {
+  it('a green pill on its own line under the figure: the server’s profit to the whole pound, grouped', async () => {
     renderPage();
-    const label = within(await tile('cashFromSales')).getByTestId('stat-label');
-    const badge = within(label).getByTestId('stat-badge');
+    const el = await tile('cashFromSales');
+    const label = within(el).getByTestId('stat-label');
+    const badge = within(el).getByTestId('stat-badge');
     expect(badge.textContent).toBe('+25,502 profit');
-    expect(label.textContent).toMatch(/^Cash from sales\+25,502 profit/);
     expect(badge.getAttribute('data-tone')).toBe('success');
-    expect(badge.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-full', 'bg-success/10', 'text-success']));
-    expect(badge.className).not.toContain('bg-muted');
+    // Not on the band beside the title (pit board, owner 2026-12-17): the line under the figure.
+    expect(label.contains(badge)).toBe(false);
+    expect(within(el).getByTestId('stat-pill-line').contains(badge)).toBe(true);
+    // Figure, then the pill, then what the cash is.
+    const order = [...el.querySelectorAll('[data-testid="stat-figure"], [data-testid="stat-pill-line"], [data-testid="cash-from-sales-sub"]')]
+      .map((n) => n.getAttribute('data-testid'));
+    expect(order).toEqual(['stat-figure', 'stat-pill-line', 'cash-from-sales-sub']);
     // The figure itself is still the cash, not the profit.
-    expect(within(await tile('cashFromSales')).getByTestId('stat-figure').textContent).toContain('126,400.00');
+    expect(within(el).getByTestId('stat-figure').textContent).toContain('126,400.00');
+    // The screen reader hears the words with the title.
     expect(within(label).getByText('25,502 EGP of profit in this cash').className).toContain('sr-only');
   });
 
@@ -718,46 +794,42 @@ describe('Cash from sales carries its profit', () => {
     const badge = (await pill())!;
     expect(badge.textContent).toBe('-1,235 loss');
     expect(badge.getAttribute('data-tone')).toBe('danger');
-    expect(badge.className.split(/\s+/)).toEqual(expect.arrayContaining(['bg-destructive/10', 'text-destructive']));
-    expect(badge.className).not.toContain('text-success');
     cleanup();
     withKpis({ profitOnCollectedEgp: -1234.5 });
     renderPage('ar');
     expect((await pill())!.textContent).toBe('-1,235 خسارة');
   });
 
-  it('on a phone the pill moves to the icon’s row, so the title is not cut (“Cash f…” at 390)', async () => {
+  it('one pill at every width — never a second copy hidden at a breakpoint, so the title is not cut (“Cash f…” at 390)', async () => {
     renderPage();
     const el = await tile('cashFromSales');
-    const beside = within(within(el).getByTestId('stat-label')).getByTestId('stat-badge');
-    expect(beside.className.split(/\s+/)).toContain('max-sm:hidden');
-    const row = within(el).getByTestId('stat-icon-row');
-    const phone = within(row).getByTestId('stat-badge-phone');
-    expect(phone.className.split(/\s+/)).toContain('sm:hidden');
-    expect(phone.textContent).toBe('+25,502 profit');
-    expect(phone.getAttribute('aria-hidden')).toBe('true');
-    expect(within(el).getByTestId('tile-icon')).toBeTruthy();
-    // Stock's count stays beside its title everywhere.
+    const pills = within(el).getAllByTestId('stat-badge');
+    expect(pills).toHaveLength(1);
+    expect(pills[0].getAttribute('aria-hidden')).toBe('true');
+    for (let n: HTMLElement | null = pills[0]; n && n !== el; n = n.parentElement) {
+      expect(n.className.split(/\s+/)).not.toEqual(expect.arrayContaining(['sm:hidden']));
+      expect(n.className.split(/\s+/)).not.toEqual(expect.arrayContaining(['max-sm:hidden']));
+    }
+    // Stock's count stays on the band beside its title, and only there.
     const stock = await tile('stock');
-    expect(within(stock).getByTestId('stat-badge').className).not.toContain('max-sm:hidden');
-    expect(within(stock).queryByTestId('stat-badge-phone')).toBeNull();
+    expect(within(stock).getAllByTestId('stat-badge')).toHaveLength(1);
+    expect(within(stock).queryByTestId('stat-pill-line')).toBeNull();
   });
 
-  it('an (i) after the pill, in both places, says what the profit is — and is no part of the tile’s link (2026-11-06)', async () => {
+  it('an (i) after the pill says what the profit is — and is no part of the tile’s link (2026-11-06)', async () => {
     renderPage();
     const el = await tile('cashFromSales');
-    const beside = within(within(el).getByTestId('stat-label')).getByTestId('stat-badge-info');
-    const phone = within(within(el).getByTestId('stat-icon-row')).getByTestId('stat-badge-info-phone');
-    for (const button of [beside, phone]) {
-      expect(button.closest('a')).toBeNull();
-      expect(button.getAttribute('aria-label')).toBe('What does this mean?');
-    }
+    const button = within(el).getByTestId('stat-badge-info');
+    expect(within(el).getAllByRole('button')).toEqual([button]);
+    expect(button.previousElementSibling!.getAttribute('data-testid')).toBe('stat-badge');
+    expect(button.closest('a')).toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('What does this mean?');
     const link = linkOf(el);
     expect(link.getAttribute('href')).toBe('/payments');
     const followed = vi.fn();
     link.addEventListener('click', followed);
-    fireEvent.click(phone);
-    const panel = await screen.findByTestId('stat-badge-info-phone-panel');
+    fireEvent.click(button);
+    const panel = await screen.findByTestId('stat-badge-info-panel');
     expect(panel.textContent).toContain('Profit collected');
     expect(panel.textContent).toContain('Expenses are not taken off here.');
     expect(followed).not.toHaveBeenCalled();
@@ -769,7 +841,7 @@ describe('Cash from sales carries its profit', () => {
   it('…and in Arabic', async () => {
     renderPage('ar');
     const el = await tile('cashFromSales');
-    const beside = within(within(el).getByTestId('stat-label')).getByTestId('stat-badge-info');
+    const beside = within(el).getByTestId('stat-badge-info');
     expect(beside.getAttribute('aria-label')).toBe('يعني إيه ده؟');
     fireEvent.click(beside);
     expect((await screen.findByTestId('stat-badge-info-panel')).textContent).toContain('الربح اللي اتحصّل');
@@ -780,23 +852,18 @@ describe('Cash from sales carries its profit', () => {
   // wrapped under it at 390 and the tile came out 22px taller than its
   // skeleton. The pill is always on its own line under the icon on a phone, so
   // the tile is one height whatever the figure, and it wraps its words there.
-  it('on a phone the pill is always on its own line under the icon and wraps its words, so it never reaches past the tile', async () => {
+  it('the pill is always on its own line under the figure and wraps its words, so it never reaches past the tile', async () => {
     withKpis({ profitOnCollectedEgp: 319280 });
     renderPage();
     const el = await tile('cashFromSales');
-    const row = within(el).getByTestId('stat-icon-row');
-    const rowClasses = row.className.split(/\s+/);
-    expect(rowClasses).toEqual(expect.arrayContaining(['flex-col', 'items-start']));
-    expect(rowClasses).not.toContain('flex-wrap');
-    expect(within(row).getByTestId('stat-pill-line-phone')).toBeTruthy();
-    expect(within(row).getByTestId('stat-badge-group-phone')).toBeTruthy();
-    const phone = within(row).getByTestId('stat-badge-phone');
-    expect(phone.textContent).toBe('+319,280 profit');
-    expect(phone.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']));
-    expect(phone.className).not.toMatch(/whitespace-nowrap|shrink-0|overflow-hidden/);
-    // Beside the label (from sm up) it stays one line, as before.
-    const beside = within(within(el).getByTestId('stat-label')).getByTestId('stat-badge');
-    expect(beside.className.split(/\s+/)).toEqual(expect.arrayContaining(['whitespace-nowrap', 'rounded-full']));
+    const line = within(el).getByTestId('stat-pill-line');
+    expect(within(line).getByTestId('stat-badge-group')).toBeTruthy();
+    const pill = within(line).getByTestId('stat-badge');
+    expect(pill.textContent).toBe('+319,280 profit');
+    expect(pill.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']));
+    expect(pill.className).not.toMatch(/whitespace-nowrap|shrink-0|overflow-hidden/);
+    // Its type is fitted to its words' length at every width.
+    expect(pill.getAttribute('data-fit-chars')).toBe(String('+319,280 profit'.length));
   });
 
   it('a large profit keeps its grouping and drops the piastres', async () => {

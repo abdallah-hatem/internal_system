@@ -72,7 +72,7 @@ describe('Money (finding #14)', () => {
 
 describe('StatTile (finding #38)', () => {
   const tile = (value: string | number) =>
-    show('ar', <StatTile label="x" value={value} icon={Wallet} color="bg-primary" href={null} testId="t" />);
+    show('ar', <StatTile label="x" value={value} icon={Wallet} tone="money" href={null} testId="t" />);
 
   it('a money string from the caller renders through Money: number first, Latin digits', () => {
     // The dashboard formats with the browser's locale; an Arabic browser gives this.

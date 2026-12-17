@@ -111,6 +111,8 @@ describe('Analytics — Sales cash, all time', () => {
     const pill = within(tile).getByTestId('stat-badge');
     expect(pill.textContent).toBe('+25,502 profit');
     expect(pill.getAttribute('data-tone')).toBe('success');
+    // Money in, as the dashboard's Cash from sales (pit board, owner 2026-12-17).
+    expect(tile.getAttribute('data-tone')).toBe('money');
   });
 
   it('Still to collect: what customers owe, with the profit to come, leading to customers by balance', async () => {
@@ -122,6 +124,16 @@ describe('Analytics — Sales cash, all time', () => {
     const pill = within(tile).getByTestId('stat-badge');
     expect(pill.textContent).toBe('+20,370 profit to come');
     expect(pill.getAttribute('data-tone')).toBe('success');
+    // Owed to us, as the dashboard's To collect.
+    expect(tile.getAttribute('data-tone')).toBe('owed');
+  });
+
+  it('more refunded than paid in: Collected reads as a loss, not money in', async () => {
+    state.kpis = { ...KPIS, cashFromSalesEgp: -300 };
+    renderPage();
+    const tile = await screen.findByTestId('sales-cash-collected');
+    expect(tile.getAttribute('data-tone')).toBe('loss');
+    expect(within(tile).getByTestId('stat-figure').textContent).toContain('-300.00');
   });
 
   it('not tied to the period: one request for the all-time figures, no period in it', async () => {
@@ -133,16 +145,14 @@ describe('Analytics — Sales cash, all time', () => {
   // UI re-check S1 (2026-11-06): "+5,011,430 profit to come" held on one line
   // ran past a 320/375 half-width tile and was clipped ("…profit to com"), in
   // Arabic out of the tile's left edge. jsdom has no layout, so this pins what
-  // lets it fit: the pill has its own line under the icon, may shrink to the tile and wrap
-  // its words, its figure stays whole, and nothing round it clips.
-  it.each(['en', 'ar'] as const)('a 7-digit pill to come wraps inside its tile on a phone, never clipped (%s)', async (locale) => {
+  // lets it fit: the pill has its own line under the figure, may shrink to the
+  // tile and wrap its words, its figure stays whole, and nothing round it clips.
+  it.each(['en', 'ar'] as const)('a 7-digit pill to come wraps inside its tile, never clipped (%s)', async (locale) => {
     state.kpis = { ...KPIS, profitToCollectEgp: 5011430.2 };
     renderPage(locale);
     const tile = await screen.findByTestId('sales-cash-to-collect');
-    const row = within(tile).getByTestId('stat-icon-row');
-    // Its own line under the icon (CI 2026-11-07), not beside it and wrapping.
-    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex-col', 'items-start']));
-    const pill = within(row).getByTestId('stat-badge-phone');
+    const row = within(tile).getByTestId('stat-pill-line');
+    const pill = within(row).getByTestId('stat-badge');
     expect(pill.textContent).toBe(locale === 'en' ? '+5,011,430 profit to come' : '+5,011,430 ربح قادم');
     const classes = pill.className.split(/\s+/);
     expect(classes).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']));
@@ -189,8 +199,9 @@ describe('Analytics — Sales cash, all time', () => {
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row.querySelector('[data-testid="skeleton-badge"]')!.className.split(/\s+/)).toContain('w-20');
-      // Label row, figure, and phone pill line (no sub line).
-      expect(row.querySelector('.flex-1')!.children).toHaveLength(3);
+      // The band, then the figure and the pill's line (no last line).
+      expect(row.firstElementChild!.getAttribute('data-testid')).toBe('skeleton-band');
+      expect(row.querySelector('[data-testid="skeleton-body"]')!.children).toHaveLength(2);
     }
     // The same grid the tiles land in.
     expect(rows[0].parentElement!.className.split(/\s+/)).toEqual(
@@ -201,7 +212,10 @@ describe('Analytics — Sales cash, all time', () => {
   it('…and the tiles have the shape the skeleton traced', async () => {
     renderPage();
     const tiles = [await screen.findByTestId('sales-cash-collected'), screen.getByTestId('sales-cash-to-collect')];
-    for (const tile of tiles) expect(tile.querySelector('[class*="@container"]')!.children).toHaveLength(3);
+    for (const tile of tiles) {
+      expect(within(tile).getByTestId('stat-band')).toBeTruthy();
+      expect(within(tile).getByTestId('stat-body').children).toHaveLength(2);
+    }
     expect(screen.getByTestId('analytics-sales-cash-grid').className).toBe('grid grid-cols-2 gap-3 sm:gap-4');
   });
 });
@@ -210,12 +224,12 @@ describe('a worded pill on any tile, and its skeleton', () => {
   it('a muted count keeps reading left to right; a worded pill follows the page', () => {
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
-        <StatTile label="A" value={1} icon={Banknote} color="" href={null} badge={{ label: '42', srLabel: '42 units' }} />
+        <StatTile label="A" value={1} icon={Banknote} tone="stock" href={null} badge={{ label: '42', srLabel: '42 units' }} />
         <StatTile
           label="B"
           value={1}
           icon={Banknote}
-          color=""
+          tone="money"
           href={null}
           badge={{ label: <span>+1 profit</span>, srLabel: 'p', tone: 'success' }}
         />
@@ -245,27 +259,19 @@ describe('a worded pill on any tile, and its skeleton', () => {
 // tapping it must not open the tile's list: the tile is a link, so the (i)
 // cannot sit inside the <a> (a button in a link is invalid and navigates).
 describe('the (i) beside a profit pill', () => {
-  const infos = (tile: HTMLElement) => ({
-    beside: within(within(tile).getByTestId('stat-label')).queryByTestId('stat-badge-info'),
-    phone: within(tile).queryByTestId('stat-badge-info-phone'),
-  });
+  const info = (tile: HTMLElement) => within(tile).queryByTestId('stat-badge-info');
 
-  it('sits right after the pill in both places it shows — beside the title from sm, under the icon on a phone', async () => {
+  it('sits right after the pill, on the pill’s own line under the figure', async () => {
     renderPage();
     for (const id of ['sales-cash-collected', 'sales-cash-to-collect']) {
       const tile = await screen.findByTestId(id);
-      const { beside, phone } = infos(tile);
-      expect(beside).not.toBeNull();
-      expect(phone).not.toBeNull();
-      // Right after its pill, and hidden where that pill is hidden.
-      expect(beside!.previousElementSibling!.getAttribute('data-testid')).toBe('stat-badge');
-      expect(phone!.previousElementSibling!.getAttribute('data-testid')).toBe('stat-badge-phone');
-      expect(within(tile).getByTestId('stat-icon-row').contains(phone)).toBe(true);
-      expect(beside!.parentElement!.className.split(/\s+/)).toContain('max-sm:hidden');
-      expect(phone!.parentElement!.className.split(/\s+/)).toContain('sm:hidden');
-      expect(beside!.tagName).toBe('BUTTON');
-      expect(beside!.getAttribute('type')).toBe('button');
-      expect(beside!.getAttribute('aria-label')).toBe('What does this mean?');
+      const button = info(tile)!;
+      expect(button).not.toBeNull();
+      expect(button.previousElementSibling!.getAttribute('data-testid')).toBe('stat-badge');
+      expect(within(tile).getByTestId('stat-pill-line').contains(button)).toBe(true);
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.getAttribute('type')).toBe('button');
+      expect(button.getAttribute('aria-label')).toBe('What does this mean?');
     }
   });
 
@@ -274,7 +280,8 @@ describe('the (i) beside a profit pill', () => {
     renderPage();
     const tile = await screen.findByTestId('sales-cash-collected');
     expect(within(tile).queryByTestId('stat-badge')).toBeNull();
-    expect(infos(tile)).toEqual({ beside: null, phone: null });
+    expect(info(tile)).toBeNull();
+    expect(within(tile).queryByTestId('stat-pill-line')).toBeNull();
     expect(within(tile).queryByRole('button')).toBeNull();
   });
 
@@ -286,7 +293,7 @@ describe('the (i) beside a profit pill', () => {
     ] as const) {
       const tile = await screen.findByTestId(id);
       const buttons = within(tile).getAllByRole('button');
-      expect(buttons).toHaveLength(2);
+      expect(buttons).toHaveLength(1);
       for (const button of buttons) expect(button.closest('a')).toBeNull();
       // One link, laid over the whole tile, named as the tile was.
       const link = within(tile).getByRole('link', { name });
@@ -306,7 +313,7 @@ describe('the (i) beside a profit pill', () => {
     const followed = vi.fn();
     tile.querySelectorAll('a').forEach((a) => a.addEventListener('click', followed));
     const before = window.location.href;
-    fireEvent.click(infos(tile).beside!);
+    fireEvent.click(info(tile)!);
     const panel = await screen.findByTestId('stat-badge-info-panel');
     expect(panel.textContent).toContain('Profit collected');
     expect(panel.textContent).toContain(
@@ -316,11 +323,11 @@ describe('the (i) beside a profit pill', () => {
     expect(window.location.href).toBe(before);
   });
 
-  it('Still to collect’s says what is still to come — on the phone’s (i) too', async () => {
+  it('Still to collect’s says what is still to come', async () => {
     renderPage();
     const tile = await screen.findByTestId('sales-cash-to-collect');
-    fireEvent.click(infos(tile).phone!);
-    const panel = await screen.findByTestId('stat-badge-info-phone-panel');
+    fireEvent.click(info(tile)!);
+    const panel = await screen.findByTestId('stat-badge-info-panel');
     expect(panel.textContent).toContain('Profit still to come');
     expect(panel.textContent).toContain(
       'The profit in what customers still owe. You get it when they pay.',
@@ -331,82 +338,77 @@ describe('the (i) beside a profit pill', () => {
   it('a loss keeps the explanation and says loss', async () => {
     state.kpis = { ...KPIS, profitOnCollectedEgp: -900, profitToCollectEgp: -480.2 };
     renderPage();
-    fireEvent.click(infos(await screen.findByTestId('sales-cash-collected')).beside!);
+    fireEvent.click(info(await screen.findByTestId('sales-cash-collected'))!);
     const collected = await screen.findByTestId('stat-badge-info-panel');
     expect(collected.textContent).toMatch(/^Loss collected/);
     expect(collected.textContent).toContain('Expenses are not taken off here.');
     cleanup();
     renderPage();
-    fireEvent.click(infos(await screen.findByTestId('sales-cash-to-collect')).beside!);
+    fireEvent.click(info(await screen.findByTestId('sales-cash-to-collect'))!);
     expect((await screen.findByTestId('stat-badge-info-panel')).textContent).toMatch(/^Loss still to come/);
   });
 
   it('Escape closes it, and it opens again the second time', async () => {
     renderPage();
     const tile = await screen.findByTestId('sales-cash-collected');
-    fireEvent.click(infos(tile).beside!);
+    fireEvent.click(info(tile)!);
     const panel = await screen.findByTestId('stat-badge-info-panel');
     fireEvent.keyDown(panel, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('stat-badge-info-panel')).toBeNull());
-    fireEvent.click(infos(tile).beside!);
+    fireEvent.click(info(tile)!);
     expect((await screen.findByTestId('stat-badge-info-panel')).textContent).toContain('Profit collected');
   });
 
   it('reads in Arabic', async () => {
     renderPage('ar');
     const collected = await screen.findByTestId('sales-cash-collected');
-    expect(infos(collected).beside!.getAttribute('aria-label')).toBe('يعني إيه ده؟');
-    fireEvent.click(infos(collected).beside!);
+    expect(info(collected)!.getAttribute('aria-label')).toBe('يعني إيه ده؟');
+    fireEvent.click(info(collected)!);
     const panel = await screen.findByTestId('stat-badge-info-panel');
     expect(panel.textContent).toContain('الربح اللي اتحصّل');
     expect(panel.textContent).toContain('المصاريف مش مخصومة هنا');
     cleanup();
     renderPage('ar');
-    fireEvent.click(infos(await screen.findByTestId('sales-cash-to-collect')).beside!);
+    fireEvent.click(info(await screen.findByTestId('sales-cash-to-collect'))!);
     const toCome = await screen.findByTestId('stat-badge-info-panel');
     expect(toCome.textContent).toContain('ربح لسه جاي');
     expect(toCome.textContent).toContain('هيوصلك لما يدفعوا');
   });
 
-  it('the skeleton traces the (i) beside each wide pill, in both places', async () => {
+  it('the skeleton traces the (i) after each wide pill, on the pill’s line', async () => {
     state.kpis = null;
     renderPage();
     const rows = within(await section()).getAllByTestId('skeleton-row');
     for (const row of rows) {
-      const beside = row.querySelector('[data-testid="skeleton-badge-info"]')!;
-      expect(beside.previousElementSibling!.getAttribute('data-testid')).toBe('skeleton-badge');
-      expect(beside.className.split(/\s+/)).toEqual(expect.arrayContaining(['size-4', 'max-sm:hidden']));
-      const phone = row.querySelector('[data-testid="skeleton-badge-info-phone"]')!;
-      expect(phone.previousElementSibling!.getAttribute('data-testid')).toBe('skeleton-badge-phone');
-      expect(phone.parentElement!.className.split(/\s+/)).toContain('sm:hidden');
+      const button = row.querySelector('[data-testid="skeleton-badge-info"]')!;
+      expect(button.previousElementSibling!.getAttribute('data-testid')).toBe('skeleton-badge');
+      expect(row.querySelector('[data-testid="skeleton-pill-line"]')!.contains(button)).toBe(true);
     }
   });
 
   // CI 2026-11-07, TC-SKEL-01 at 390: the pill sat beside the icon and wrapped
   // under it only when it did not fit, so the tile was 22px taller than its
   // skeleton for some figures. jsdom has no layout; what it can pin is that the
-  // tile and the skeleton lay the phone's icon line out the same way, a column
-  // of the icon then the pill and its (i), whatever the figure's length.
-  it.each([25, 319280, 5011430])('on a phone, tile and skeleton both put the pill on its own line under the icon (+%s)', async (profit) => {
+  // tile and the skeleton lay the pill's line out the same way — under the
+  // figure, the pill then its (i) — whatever the figure's length.
+  it.each([25, 319280, 5011430])('tile and skeleton both put the pill on its own line under the figure (+%s)', async (profit) => {
     state.kpis = { ...KPIS, profitOnCollectedEgp: profit, profitToCollectEgp: profit };
     renderPage();
-    const tileRow = within(await screen.findByTestId('sales-cash-collected')).getByTestId('stat-icon-row');
+    const tile = await screen.findByTestId('sales-cash-collected');
+    const tileLine = within(tile).getByTestId('stat-pill-line');
+    const tileBody = [...within(tile).getByTestId('stat-body').children].map((c) => c.getAttribute('data-testid'));
+    expect(tileBody).toEqual(['stat-figure', 'stat-pill-line']);
+    const tileLineClass = tileLine.className;
+    const pill = within(tileLine).getByTestId('stat-badge');
+    const words = pill.textContent!;
+    const fit = pill.getAttribute('data-fit-chars');
     cleanup();
     render(<StatTileSkeleton badge="wide" />);
-    const skelRow = screen.getByTestId('skeleton-icon-row');
-    const layout = (el: Element) => el.className.split(/\s+/).filter((c) => /^(sm:)?(flex|flex-col|flex-wrap|items-|justify-|gap-|w-)/.test(c)).sort();
-    expect(layout(tileRow)).toEqual(layout(skelRow));
-    expect(layout(tileRow)).toEqual(expect.arrayContaining(['flex-col', 'items-start', 'gap-2']));
-    expect(layout(tileRow)).not.toContain('flex-wrap');
-    // The phone pill line sits under the figure on both tile and skeleton, hidden from sm.
-    expect([...tileRow.children].map((c) => c.getAttribute('data-testid'))).toEqual(['stat-pill-line-phone']);
-    expect(skelRow.children).toHaveLength(1);
-    expect(skelRow.children[0].className).toBe(tileRow.children[0].className);
-    expect(tileRow.children[0].className.split(/\s+/)).toEqual(expect.arrayContaining(['@container', 'flex', 'w-full', 'sm:hidden']));
+    const skelLine = screen.getByTestId('skeleton-pill-line');
+    expect(skelLine.className).toBe(tileLineClass);
+    expect(skelLine.parentElement!.lastElementChild).toBe(skelLine);
     // The pill keeps to its line by stepping its type down as far as its words need (never under 9px).
-    const pill = within(tileRow).getByTestId('stat-badge-phone');
-    const words = pill.textContent!;
-    expect(pill.getAttribute('data-fit-chars')).toBe(String(words.length));
+    expect(fit).toBe(String(words.length));
     expect(PHONE_PILL_FONT(words)).toBe(`max(9px, min(11px, calc((100cqi - 32px) / ${(words.length * 0.55).toFixed(2)})))`);
     expect(PHONE_PILL_FONT(undefined)).toBeUndefined();
   });
@@ -414,7 +416,7 @@ describe('the (i) beside a profit pill', () => {
   it('a count pill (Stock’s units) gets no (i), and its tile stays one link', () => {
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
-        <StatTile label="Stock" value={1} icon={Banknote} color="" href="/inventory" testId="t" badge={{ label: '42', srLabel: '42 units' }} />
+        <StatTile label="Stock" value={1} icon={Banknote} tone="stock" href="/inventory" testId="t" badge={{ label: '42', srLabel: '42 units' }} />
       </NextIntlClientProvider>,
     );
     const tile = screen.getByTestId('t');

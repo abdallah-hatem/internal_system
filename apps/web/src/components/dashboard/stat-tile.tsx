@@ -5,13 +5,17 @@ import { formatMoney, parseDisplayedMoney, useNumberFormat } from '@/lib/numbers
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { Info } from '@/components/ui/icons';
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+import { BAND_BADGE, StatBand, StatBandSkeleton, type StatTone } from '@/components/ui/stat-band';
 import { useId } from 'react';
 
+export type { StatTone } from '@/components/ui/stat-band';
+
 /**
- * A small pill beside a tile's label. `label` is what is shown; `srLabel` what
- * a screen reader hears instead ("22 units in stock"). `tone` colours it:
- * muted for a count (Stock's units), success for a profit and danger for a
- * loss (the cash tiles' profit pill, owner 2026-11-06).
+ * A small pill on a tile. `label` is what is shown; `srLabel` what a screen
+ * reader hears instead ("22 units in stock"). A count (a string label, Stock's
+ * units) sits on the band beside the title; a worded pill (the cash tiles'
+ * "+25,502 profit", owner 2026-11-06) on its own line under the figure.
+ * `tone` colours the worded pill: success for a profit, danger for a loss.
  */
 export interface StatTileBadge {
   label: React.ReactNode;
@@ -19,7 +23,7 @@ export interface StatTileBadge {
   tone?: 'muted' | 'success' | 'danger';
   /**
    * The words `label` shows, as plain text ("+25,502 profit"), for their
-   * length: on a phone a worded pill steps its type down to fit its line
+   * length: a worded pill steps its type down to fit its line
    * (PHONE_PILL_FONT). Without it the pill keeps its size and wraps instead.
    */
   text?: string;
@@ -41,16 +45,16 @@ export interface StatTileProps {
    */
   value: string | number;
   icon: IconComponent;
-  /** Background class of the icon badge. */
-  color: string;
+  /** What the figure means, which colours the icon's chip (stat-band.tsx). */
+  tone: StatTone;
   /** The list behind the figure. Null renders a plain tile (the role cannot open it). */
   href: string | null;
   testId?: string;
-  /** A second line under the figure — what it is made of. */
+  /** A last line under the figure — what it is made of. */
   sub?: React.ReactNode;
   /**
-   * A small pill beside the label — the Stock tile's units, the cash tiles'
-   * profit (owner 2026-11-06).
+   * A small pill — the Stock tile's units on the band, the cash tiles' profit
+   * under the figure (owner 2026-11-06).
    */
   badge?: StatTileBadge;
   /** Extra classes for the frame — a grid span, say. */
@@ -58,30 +62,24 @@ export interface StatTileProps {
 }
 
 /**
- * Four tiles across a row leave a figure about 170px beside its badge, and
- * "669,584.64 EGP" in the 2xl face is 200px — so it broke onto two lines at
- * 1440 (2026-10-23). Read off the width of the group the tile sits in (an
- * `@container`, the dashboard's TileGroup), not the screen: from 68rem, where
- * the group goes four across, the figure and badge step down a size, and back
- * up from 76rem, where four 2xl figures fit. Outside a container nothing changes.
+ * Four tiles across a row leave a figure about 170px, and "669,584.64 EGP" in
+ * the 2xl face is 200px — so it broke onto two lines at 1440 (2026-10-23).
+ * Read off the width of the group the tile sits in (an `@container`, the
+ * dashboard's TileGroup), not the screen: from 68rem, where the group goes four
+ * across, the figure steps down a size, and back up from 76rem, where four 2xl
+ * figures fit. Outside a container nothing changes.
  */
-const FOUR_ACROSS_FIGURE_LINE = '@[68rem]:h-7 @[76rem]:h-8';
-const FOUR_ACROSS_BADGE = '@[68rem]:p-2 @[76rem]:p-3';
-const FOUR_ACROSS_ICON = '@[68rem]:size-5 @[76rem]:size-6';
-const FOUR_ACROSS_BADGE_SKELETON = '@[68rem]:size-9 @[76rem]:size-12';
+const FIGURE_LINE = 'h-7 sm:h-8 @[68rem]:h-7 @[76rem]:h-8';
 
 /**
- * One dashboard figure. With an `href` the whole tile is the link, so the
- * target is the full card on a phone rather than a small "view" word.
- */
-/**
- * The figure's size and line, as variables set on the tile's text column, which
- * is also the container the figure measures itself against (below). Set there,
+ * The figure's size and line, as variables set on the tile's body, which is
+ * also the container the figure measures itself against (below). Set there,
  * the `@[68rem]` steps still read the TileGroup's width: an element's own
- * container queries look at its ancestors, never at itself.
+ * container queries look at its ancestors, never at itself. The line heights
+ * are FIGURE_LINE's, which the skeleton draws.
  */
 const FIGURE_SIZE =
-  '[--figure:1rem] [--figure-line:1.5rem] sm:[--figure:1.5rem] sm:[--figure-line:2rem] ' +
+  '[--figure:1.25rem] [--figure-line:1.75rem] sm:[--figure:1.5rem] sm:[--figure-line:2rem] ' +
   '@[68rem]:[--figure:1.25rem] @[68rem]:[--figure-line:1.75rem] @[76rem]:[--figure:1.5rem] @[76rem]:[--figure-line:2rem]';
 
 /**
@@ -91,129 +89,98 @@ const FIGURE_SIZE =
  */
 const EM_PER_CHAR = 0.6;
 
+/** The card under the band: the figure, the worded pill's line, the last line. */
+const BODY = 'p-3.5 sm:p-4';
+const FRAME = 'block min-h-11 rounded-[10px] border border-border bg-card';
+
 /**
- * The muted pill beside a tile's label. One line of text-xs (16px) tall, so the
- * label line keeps the height its skeleton traces, on a phone (text-xs) and
- * from sm (text-sm, 20px) alike.
+ * The worded pill, on its own line under the figure at every width (pit board,
+ * owner 2026-12-17). It used to sit beside the label from sm up and on a line
+ * of its own on a phone only; with the label on the band there is no room
+ * beside it at any width, so it has the one place. It may shrink to the tile
+ * and wrap its words; only the figure inside it stays whole (useProfitPill).
+ * rounded-lg is a full round on one line and still a pill on two.
  */
-const PILL = 'inline-flex items-center px-1.5 text-[11px] font-medium leading-4 tabular-nums';
-const LABEL_BADGE = `${PILL} shrink-0 whitespace-nowrap rounded-full`;
+const WORDED_PILL =
+  'inline-flex min-w-0 max-w-full items-center rounded-lg px-1.5 text-[11px] font-medium leading-4 tabular-nums';
 /**
- * The worded pill on a phone, on its own line under the icon. "+5,011,430
- * profit to come" is wider than a 320 or 375 half-width tile beside its icon,
- * and held on one line it ran out of the tile and was clipped ("…profit to
- * com", UI re-check S1/S2, 2026-11-06). It then sat beside the icon and wrapped
- * under it only when it did not fit, so the tile's height hung on the figure's
- * length and the screen's width, and no skeleton could trace it: at 390,
- * "+135,775 profit" and its (i) wrapped and the first tile came out 22px taller
- * than its skeleton (CI, 2026-11-07). Always under the icon, the tile is one
- * height whatever the figure. The pill's own words still wrap within the
- * tile's width if a figure is ever too long for its line; only the figure
- * stays whole (useProfitPill). rounded-lg is a full round on one line and
- * still a pill on two.
- */
-const PHONE_BADGE = `${PILL} min-w-0 max-w-full rounded-lg`;
-/**
- * A worded pill on its phone line keeps to one line by stepping its type down
- * from 11px as far as its length needs, as the figure does (EM_PER_CHAR): at
- * 320, "+1,234,568 profit" in 11px wrapped to two lines and the tile came out
- * 14px taller than its skeleton. Measured 0.47–0.49 of an em a character in
- * the pill's face, en and ar (2026-11-07); 0.55 leaves room. The line is the
- * pill line's width (`cqi`, PHONE_PILL_LINE) less the (i) and its gap (20px)
- * and the pill's own padding (12px). It stops at 9px: a figure too long even
- * then wraps its words inside the tile, never past it (PHONE_BADGE) — at 320
- * that is past "+12,345,678 profit", or "+N profit to come" from 6 digits.
+ * A worded pill keeps to one line by stepping its type down from 11px as far
+ * as its length needs, as the figure does (EM_PER_CHAR): at 320, "+1,234,568
+ * profit" in 11px wrapped to two lines and the tile came out 14px taller than
+ * its skeleton. Measured 0.47–0.49 of an em a character in the pill's face, en
+ * and ar (2026-11-07); 0.55 leaves room. The line is the pill line's width
+ * (`cqi`, PILL_LINE) less the (i) and its gap (20px) and the pill's own padding
+ * (12px). It stops at 9px: a figure too long even then wraps its words inside
+ * the tile, never past it (WORDED_PILL).
  */
 const PILL_EM_PER_CHAR = 0.55;
 export const PHONE_PILL_FONT = (text: string | undefined) =>
   text
     ? `max(9px, min(11px, calc((100cqi - 32px) / ${(Math.max(text.length, 1) * PILL_EM_PER_CHAR).toFixed(2)})))`
     : undefined;
-/** The phone's line for the worded pill, under the icon; the container the pill's type measures against. */
-const PHONE_PILL_LINE = '@container flex w-full sm:hidden';
-const BADGE_TONE: Record<NonNullable<StatTileBadge['tone']>, string> = {
+/** The worded pill's line under the figure; the container its type measures against. */
+const PILL_LINE = '@container mt-2 flex w-full';
+const PILL_TONE: Record<NonNullable<StatTileBadge['tone']>, string> = {
   muted: 'bg-muted text-muted-foreground',
   success: 'bg-success/10 text-success',
   danger: 'bg-destructive/10 text-destructive',
 };
 
-export function StatTile({ label, value, icon: Icon, color, href, testId, sub, badge, className = '' }: StatTileProps) {
+/**
+ * One dashboard figure, as a pit board (owner 2026-12-17, option C): an
+ * obsidian band with the icon on a chip in the tile's `tone` and the label,
+ * then on the card the figure, the worded pill and the last line. With an
+ * `href` the whole tile is the link, so the target is the full card on a phone
+ * rather than a small "view" word.
+ */
+export function StatTile({ label, value, icon, tone, href, testId, sub, badge, className = '' }: StatTileProps) {
   const figure = <TileFigure value={value} />;
   const chars = useFigureText(value).length;
-  // A worded pill ("+25,502 profit") does not fit beside a label in a phone's
-  // half-width tile: "Cash from sales" was cut to "Cash f…" at 390
-  // (2026-11-06). There it sits on its own line under the icon instead
-  // (PHONE_BADGE); from sm up, beside the label as a count does.
+  // A count ("42") sits on the band beside the title; words ("+25,502
+  // profit") do not fit there at any width and take their own line.
   const worded = badge !== undefined && typeof badge.label !== 'string';
   const ids = useId();
   const labelId = `${ids}-label`;
   const srId = `${ids}-sr`;
   const figureId = `${ids}-figure`;
   const subId = `${ids}-sub`;
-  // The pill and its (i), as one unit: the (i) only ever appears with a pill,
-  // and hides with it at the breakpoint where the pill sits elsewhere. On the
-  // phone's line under the icon the unit may shrink and wrap with the pill
-  // (PHONE_BADGE).
-  const pill = (testIdSuffix: string, base: string, extra: string) =>
-    badge &&
-    (badge.info ? (
-      <span
-        data-testid={`stat-badge-group${testIdSuffix}`}
-        className={`inline-flex items-center gap-1 ${base === PHONE_BADGE ? 'min-w-0 max-w-full' : 'shrink-0'} ${extra}`}
-      >
-        {pillOnly(testIdSuffix, base, extra)}
-        <BadgeInfo info={badge.info} testId={`stat-badge-info${testIdSuffix}`} />
-      </span>
-    ) : (
-      pillOnly(testIdSuffix, base, extra)
-    ));
-  const pillOnly = (testIdSuffix: string, base: string, extra: string) =>
-    badge && (
-      <span
-        data-testid={`stat-badge${testIdSuffix}`}
-        data-tone={badge.tone ?? 'muted'}
-        aria-hidden="true"
-        // A bare count reads left to right; a worded pill ("+25,502
-        // profit", "+25,502 ربح") follows the page and isolates its own figure.
-        dir={worded ? undefined : 'ltr'}
-        className={`${base} ${BADGE_TONE[badge.tone ?? 'muted']} ${extra}`}
-        style={base === PHONE_BADGE ? { fontSize: PHONE_PILL_FONT(badge.text) } : undefined}
-        // The length the phone pill's type is fitted to (jsdom drops `cqi` from style).
-        data-fit-chars={base === PHONE_BADGE ? badge.text?.length : undefined}
-      >
-        {/* One inline run: as flex items the figure and the word lost the
-            space between them ("+308,513profit"). */}
-        <span>{badge.label}</span>
-      </span>
-    );
-  const icon = (
-    <span
-      data-testid="tile-icon"
-      className="inline-flex shrink-0 items-center justify-center text-primary"
-      aria-hidden="true"
-    >
-      <Icon className="size-5" />
+
+  const count = badge && !worded && (
+    <span data-testid="stat-badge" data-tone={badge.tone ?? 'muted'} aria-hidden="true" dir="ltr" className={BAND_BADGE}>
+      {badge.label}
     </span>
   );
+  const pill = badge && worded && (
+    <span
+      data-testid="stat-badge"
+      data-tone={badge.tone ?? 'muted'}
+      aria-hidden="true"
+      className={`${WORDED_PILL} ${PILL_TONE[badge.tone ?? 'muted']}`}
+      style={{ fontSize: PHONE_PILL_FONT(badge.text) }}
+      // The length the pill's type is fitted to (jsdom drops `cqi` from style).
+      data-fit-chars={badge.text?.length}
+    >
+      {/* One inline run: as flex items the figure and the word lost the
+          space between them ("+308,513profit"). */}
+      <span>{badge.label}</span>
+    </span>
+  );
+
   const body = (
-    <div className="flex flex-col items-start gap-2.5">
-      <div className={`@container w-full min-w-0 ${FIGURE_SIZE}`}>
-        <div className="flex min-w-0 items-center gap-2">
-          {icon}
-          {badge ? (
-            <p data-testid="stat-label" className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
-              <span id={labelId} className="min-w-0 truncate">{label}</span>
-              {pill('', LABEL_BADGE, worded ? 'max-sm:hidden' : '')}
-              <span id={srId} className="sr-only">{badge.srLabel}</span>
-            </p>
-          ) : (
-            <p data-testid="stat-label" id={labelId} className="min-w-0 truncate text-xs font-semibold text-muted-foreground sm:text-sm">{label}</p>
-          )}
-        </div>
+    <>
+      <StatBand icon={icon} tone={tone} label={label} labelId={labelId} labelTestId="stat-label">
+        {count}
+        {badge && (
+          <span id={srId} className="sr-only">
+            {badge.srLabel}
+          </span>
+        )}
+      </StatBand>
+      <div data-testid="stat-body" className={`@container min-w-0 ${BODY} ${FIGURE_SIZE}`}>
         <p
           data-testid="stat-figure"
           id={figureId}
-          className="mt-2 whitespace-nowrap font-extrabold tracking-tight tabular-nums text-card-foreground"
+          className="whitespace-nowrap font-extrabold tracking-tight tabular-nums text-card-foreground"
           style={{
             fontSize: `min(var(--figure), calc(100cqi / ${(Math.max(chars, 1) * EM_PER_CHAR).toFixed(2)}))`,
             lineHeight: 'var(--figure-line)',
@@ -221,23 +188,32 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
         >
           {figure}
         </p>
-        {worded && (
-          <div data-testid="stat-icon-row" className="mt-1.5 flex w-full flex-col items-start gap-2 sm:hidden">
-            <div data-testid="stat-pill-line-phone" className={PHONE_PILL_LINE}>
-              {pill('-phone', PHONE_BADGE, 'sm:hidden')}
-            </div>
+        {pill && (
+          <div data-testid="stat-pill-line" className={PILL_LINE}>
+            {badge.info ? (
+              <span data-testid="stat-badge-group" className="inline-flex min-w-0 max-w-full items-center gap-1">
+                {pill}
+                <BadgeInfo info={badge.info} testId="stat-badge-info" />
+              </span>
+            ) : (
+              pill
+            )}
           </div>
         )}
-        {sub && <div id={subId} className="mt-1.5 text-xs font-medium text-muted-foreground">{sub}</div>}
+        {sub && (
+          <div id={subId} data-testid="stat-sub" className="mt-1.5 text-xs font-medium leading-4 text-muted-foreground">
+            {sub}
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 
-  const frame = `block min-h-11 rounded-[10px] border border-border bg-card p-4 sm:p-5 ${className}`;
+  const frame = `${FRAME} ${className}`;
 
   if (!href) {
     return (
-      <div className={frame} data-testid={testId}>
+      <div className={frame} data-testid={testId} data-tone={tone}>
         {body}
       </div>
     );
@@ -247,7 +223,7 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
 
   if (!badge?.info) {
     return (
-      <Link href={href} data-testid={testId} className={`${frame} ${linkClass}`}>
+      <Link href={href} data-testid={testId} data-tone={tone} className={`${frame} ${linkClass}`}>
         {body}
       </Link>
     );
@@ -258,20 +234,21 @@ export function StatTile({ label, value, icon: Icon, color, href, testId, sub, b
   // when tapped (2026-11-06). The link is laid over the tile instead (a
   // stretched link): first in the DOM, so Tab reaches the tile before its (i);
   // positioned, so it paints above the text and takes every click; named by
-  // the label, figure and second line, as the whole tile was. The (i) sits
-  // above it again (`BadgeInfo`, z-10). The frame carries the link's hover,
-  // press and focus ring, as the link did when it was the frame.
-  const labelledBy = [labelId, badge ? srId : null, figureId, sub ? subId : null].filter(Boolean).join(' ');
+  // the label, figure and last line, as the whole tile was. The (i) sits above
+  // it again (`BadgeInfo`, z-10). The frame carries the link's hover, press and
+  // focus ring, as the link did when it was the frame.
+  const labelledBy = [labelId, srId, figureId, sub ? subId : null].filter(Boolean).join(' ');
   return (
     <div
       data-testid={testId}
+      data-tone={tone}
       className={`${frame} relative transition-colors hover:border-primary/40 has-[>a:active]:scale-[0.99] has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-primary`}
     >
       <Link
         href={href}
         data-testid="stat-tile-link"
         aria-labelledby={labelledBy}
-        className="absolute inset-0 cursor-pointer touch-manipulation rounded-xl focus-visible:outline-none"
+        className="absolute inset-0 cursor-pointer touch-manipulation rounded-[10px] focus-visible:outline-none"
       />
       {body}
     </div>
@@ -306,12 +283,13 @@ function BadgeInfo({ info, testId }: { info: NonNullable<StatTileBadge['info']>;
   );
 }
 
+
 /**
  * A tile that has not arrived, traced from `StatTile`: the same frame, the
- * label and figure lines at their responsive sizes, and the icon badge
- * (`p-3` round a `size-6` icon, 48px) that sets the height from `sm` up.
- * `sub` adds the second line a tile carries under its figure; `badge` the
- * small count pill beside the label (the Stock tile's units).
+ * band at its height (StatBandSkeleton), the figure's line at its responsive
+ * heights (FIGURE_LINE), and the lines a tile carries under it — `badge:
+ * 'wide'` the worded pill's line with its (i), `sub` the last line. `badge:
+ * true` is a count on the band (the Stock tile's units).
  */
 export function StatTileSkeleton({
   sub = false,
@@ -324,38 +302,19 @@ export function StatTileSkeleton({
   className?: string;
 }) {
   return (
-    <div data-testid="skeleton-row" className={`block min-h-11 rounded-[10px] border border-border bg-card p-4 sm:p-5 ${className}`}>
-      <div className="flex flex-col items-start gap-2.5">
-        <div className="min-w-0 w-full flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <Skeleton className="size-5 flex-shrink-0 rounded-md" />
-            {badge ? (
-              <div className="flex items-center gap-1.5">
-                <SkeletonText size="xs" lineClassName="sm:h-5" className="w-14 sm:h-3 sm:w-16" />
-                <Skeleton
-                  data-testid="skeleton-badge"
-                  className={`h-4 shrink-0 rounded-full ${badge === 'wide' ? 'w-20 max-sm:hidden' : 'w-7'}`}
-                />
-                {/* A worded pill is a profit pill, which carries its (i). */}
-                {badge === 'wide' && <Skeleton data-testid="skeleton-badge-info" className="size-4 shrink-0 rounded-full max-sm:hidden" />}
-              </div>
-            ) : (
-              <SkeletonText size="xs" lineClassName="sm:h-5" className="w-20 sm:h-3 sm:w-24" />
-            )}
+    <div data-testid="skeleton-row" className={`${FRAME} ${className}`}>
+      <StatBandSkeleton badge={badge === true} />
+      <div data-testid="skeleton-body" className={BODY}>
+        <SkeletonText size="base" lineClassName={FIGURE_LINE} className="w-24 sm:h-5 sm:w-36" />
+        {badge === 'wide' && (
+          <div data-testid="skeleton-pill-line" className={PILL_LINE}>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <Skeleton data-testid="skeleton-badge" className="h-4 w-20 shrink-0 rounded-full" />
+              <Skeleton data-testid="skeleton-badge-info" className="size-4 shrink-0 rounded-full" />
+            </span>
           </div>
-          <SkeletonText size="base" lineClassName={`mt-2 sm:h-8 ${FOUR_ACROSS_FIGURE_LINE}`} className="w-24 sm:h-5 sm:w-36" />
-          {badge === 'wide' && (
-            <div data-testid="skeleton-icon-row" className="mt-1.5 flex w-full flex-col items-start gap-2 sm:hidden">
-              <div data-testid="skeleton-pill-line-phone" className={PHONE_PILL_LINE}>
-                <span className="inline-flex shrink-0 items-center gap-1 sm:hidden">
-                  <Skeleton data-testid="skeleton-badge-phone" className="h-4 w-20 shrink-0 rounded-full sm:hidden" />
-                  <Skeleton data-testid="skeleton-badge-info-phone" className="size-4 shrink-0 rounded-full" />
-                </span>
-              </div>
-            </div>
-          )}
-          {sub && <SkeletonText size="xs" lineClassName="mt-1.5" className="w-28" />}
-        </div>
+        )}
+        {sub && <SkeletonText size="xs" lineClassName="mt-1.5" className="w-28" />}
       </div>
     </div>
   );

@@ -10,7 +10,8 @@ import { useNumberFormat } from '@/lib/numbers';
 import { useAuth } from '../../../lib/auth-context';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { QuickActions } from '../../../components/dashboard/quick-actions';
-import { StatTile, StatTileSkeleton, type StatTileBadge } from '../../../components/dashboard/stat-tile';
+import { StatTile, StatTileSkeleton, type StatTileBadge, type StatTone } from '../../../components/dashboard/stat-tile';
+import { signTone } from '../../../components/ui/stat-band';
 import { useProfitPill } from '../../../components/dashboard/profit-pill';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '../../../components/ui/skeleton';
 import {
@@ -279,7 +280,7 @@ export default function DashboardPage() {
 
   const tiles: Record<
     TileKey,
-    { label: string; value: string; icon: IconComponent; color: string; sub?: React.ReactNode; badge?: StatTileBadge }
+    { label: string; value: string; icon: IconComponent; tone: StatTone; sub?: React.ReactNode; badge?: StatTileBadge }
   > = {
     // ── Right now ──
     // What customers paid, less the cash handed back for returns, all time —
@@ -291,7 +292,8 @@ export default function DashboardPage() {
       label: t('cashFromSales'),
       value: egp(data.cashFromSalesEgp ?? 0),
       icon: Banknote,
-      color: (data.cashFromSalesEgp ?? 0) < 0 ? 'bg-red-600' : 'bg-cyan-600',
+      // Money in; more refunded than paid in reads as a loss.
+      tone: signTone(data.cashFromSalesEgp ?? 0, 'money', 'loss'),
       // One line, as its skeleton: on a phone the words wrapped to two and the
       // first row came out taller than the skeleton traced. Cut at the edge,
       // the whole of it a hover away.
@@ -303,14 +305,14 @@ export default function DashboardPage() {
       badge: profitPill(data.profitOnCollectedEgp, 'collected'),
     },
     // What customers owe today: confirmed sales not fully paid.
-    receivables: { label: t('toCollect'), value: egp(data.receivables), icon: Clock, color: 'bg-yellow-500' },
+    receivables: { label: t('toCollect'), value: egp(data.receivables), icon: Clock, tone: 'owed' },
     // In each friend's currency — the debt itself — and in pounds at today's
     // rate, which is what paying it all today would cost (§18).
     owedToLenders: {
       label: t('owedToLenders'),
       value: egp(Number(data.owedToLenders?.totalEgp ?? 0)),
       icon: HandCoins,
-      color: 'bg-accent-600',
+      tone: 'debt',
       // One line, as its skeleton (2026-11-02). It wrapped — a line per two
       // currencies, two more for the no-rate note — and a full run's friends
       // (111,482.31 AED, 1,000.00 HKD with no rate) made the whole first row
@@ -357,7 +359,7 @@ export default function DashboardPage() {
       label: t('stock'),
       value: egp(data.inventoryValue),
       icon: Package,
-      color: 'bg-orange-500',
+      tone: 'stock',
       sub: atShopsLine ? (
         <span data-testid="stock-at-shops" className="block truncate" title={atShopsLine}>
           {atShopsLine}
@@ -368,17 +370,17 @@ export default function DashboardPage() {
         srLabel: t('stockUnits', { units }),
       },
     },
-    lowStockAlerts: { label: t('lowStockAlerts'), value: data.lowStockAlerts?.toString() ?? '0', icon: AlertTriangle, color: 'bg-red-500' },
-    activeCycles: { label: t('activeCycles'), value: data.activeCycles?.toString() ?? '0', icon: Activity, color: 'bg-purple-500' },
+    lowStockAlerts: { label: t('lowStockAlerts'), value: data.lowStockAlerts?.toString() ?? '0', icon: AlertTriangle, tone: 'warning' },
+    activeCycles: { label: t('activeCycles'), value: data.activeCycles?.toString() ?? '0', icon: Activity, tone: 'cycle' },
     // ── This month ──
     // Sold, its profit, then collected (owner 2026-11-15): net profit is worked
     // out from revenue, so it follows it; collected stays in the same row so a
     // strong month of selling with an empty till still shows. Order:
     // THIS_MONTH_TILES.
-    revenue: { label: t('revenue'), value: egp(month.revenue), icon: DollarSign, color: 'bg-green-500' },
-    collected: { label: t('collected'), value: egp(month.collected), icon: Wallet, color: 'bg-emerald-600' },
-    netProfit: { label: t('netProfit'), value: egp(month.netProfit), icon: TrendingUp, color: 'bg-blue-500' },
-    expenses: { label: t('expenses'), value: egp(month.expenses), icon: Receipt, color: 'bg-rose-500' },
+    revenue: { label: t('revenue'), value: egp(month.revenue), icon: DollarSign, tone: 'money' },
+    collected: { label: t('collected'), value: egp(month.collected), icon: Wallet, tone: 'money' },
+    netProfit: { label: t('netProfit'), value: egp(month.netProfit), icon: TrendingUp, tone: signTone(month.netProfit) },
+    expenses: { label: t('expenses'), value: egp(month.expenses), icon: Receipt, tone: 'debt' },
   };
 
   const renderTile = (key: TileKey, className: string) => {
@@ -390,7 +392,7 @@ export default function DashboardPage() {
         label={tile.label}
         value={tile.value}
         icon={tile.icon}
-        color={tile.color}
+        tone={tile.tone}
         href={tileHref(key, role)}
         sub={tile.sub}
         badge={tile.badge}
