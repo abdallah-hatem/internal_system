@@ -11,6 +11,8 @@ import type { ShopOrderStatus, ShopPaymentMethod } from '@prisma/client';
 
 import { createShopOrderSchema } from '../../shared-contract/shop';
 import { RateLimitGuard, clientIp } from '../../common/guards/rate-limit.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { ShopOfficeController } from './shop-office.controller';
 import { ShopEmailService } from './shop-email.service';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
@@ -417,5 +419,49 @@ describe('ShopEmailService — an email never fails the order', () => {
       subject: 'Order SF-1',
       text: 'Hello',
     });
+  });
+});
+
+describe("GET /shop/orders/summary — today's online sales, core partners only", () => {
+  const guard = new RolesGuard(new Reflector());
+  const call = (role: string | undefined) => {
+    const ctx = {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- the handler is only a key the reflector reads metadata from
+      getHandler: () => ShopOfficeController.prototype.summary,
+      getClass: () => ShopOfficeController,
+      switchToHttp: () => ({
+        getRequest: () => ({ user: role ? { id: 'u', role } : undefined }),
+      }),
+    } as unknown as ExecutionContext;
+    try {
+      return guard.canActivate(ctx);
+    } catch (e) {
+      const err = e as HttpException;
+      return {
+        status: err.getStatus(),
+        code: (err.getResponse() as { code?: string }).code,
+      };
+    }
+  };
+
+  it('lets a core partner in', () => {
+    expect(call('CORE_PARTNER')).toBe(true);
+  });
+
+  it('refuses every other role, and nobody, with a code', () => {
+    for (const role of [
+      'TEMP_INVESTOR',
+      'ADMIN_SUPPORT',
+      'SHOP_OWNER_PORTAL',
+      undefined,
+    ]) {
+      expect(call(role)).toEqual({ status: 403, code: 'ROLE_NOT_ALLOWED' });
+    }
+  });
+
+  it('is routed before /:id, so "summary" is never read as an order id', () => {
+    const methods = Object.getOwnPropertyNames(ShopOfficeController.prototype);
+    expect(methods.indexOf('summary')).toBeGreaterThan(-1);
+    expect(methods.indexOf('summary')).toBeLessThan(methods.indexOf('detail'));
   });
 });

@@ -30,6 +30,8 @@ vi.mock('@/i18n/navigation', () => ({
 /** What the API answers to GET /shop/orders, per call: the rows in the order it chose, and its meta. */
 let rows: OfficeShopOrder[] = [];
 let needsAction = 0;
+/** GET /shop/orders/summary: today's online sales, or null for a server that refuses. */
+let today: { todaySalesEgp: string; todaySalesCount: number } | null = null;
 const get = vi.fn();
 vi.mock('@/lib/api', () => ({
   api: {
@@ -39,6 +41,9 @@ vi.mock('@/lib/api', () => ({
         return Promise.resolve({
           data: { data: opts?.params?.pageSize === 1 ? rows.slice(0, 1) : rows, meta: { total: rows.length, totalPages: 1, page: 1, pageSize: 10, needsAction } },
         });
+      }
+      if (url === '/shop/orders/summary') {
+        return today ? Promise.resolve({ data: { data: today } }) : Promise.reject({ response: { status: 500, data: {} } });
       }
       if (url.startsWith('/shop/orders/')) return Promise.resolve({ data: { data: rows.find((r) => url.endsWith(r.id)) } });
       return Promise.reject({ response: { status: 404, data: { error: { code: 'NOT_FOUND', params: { entity: 'route' } } } } });
@@ -109,6 +114,20 @@ describe('the Online orders list', () => {
     await screen.findByTestId('online-orders-summary');
     const counted = get.mock.calls.filter(([u, p]) => u === '/shop/orders' && p.pageSize === 1).map(([, p]) => p.status);
     expect(counted).toEqual(expect.arrayContaining(['PAYMENT_SUBMITTED', 'AWAITING_CONFIRMATION', 'PAID,CONFIRMED']));
+  });
+
+  it("today's online sales are the API's figure and count, and a dash when it cannot be read", async () => {
+    rows = [];
+    today = { todaySalesEgp: '1250.00', todaySalesCount: 3 };
+    render(wrap(<OnlineOrdersList />));
+    const strip = await screen.findByTestId('online-orders-summary');
+    await waitFor(() => expect(strip.textContent).toContain('1,250'));
+    expect(strip.textContent).toContain('3 orders became sales today');
+    cleanup();
+    today = null;
+    render(wrap(<OnlineOrdersList />));
+    const again = await screen.findByTestId('online-orders-summary');
+    await waitFor(() => expect(again.textContent).toContain(en.onlineOrders.summary.todayUnavailable));
   });
 
   it("a notification's ?order= opens that order", async () => {

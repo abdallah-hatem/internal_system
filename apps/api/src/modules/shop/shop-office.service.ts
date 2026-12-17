@@ -4,7 +4,7 @@ import { Prisma, RefundMethod } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { badRequest, notFound } from '../../common/api-error';
-import { businessToday } from '../../common/dates';
+import { BUSINESS_TIMEZONE, businessToday } from '../../common/dates';
 import { isUuid } from '../../common/uuid';
 import { lockBatchesOf } from '../../common/batch-stock';
 import { AuditService } from '../audit/audit.service';
@@ -17,6 +17,7 @@ import {
   shopReasonSchema,
   shopVersionSchema,
   type OfficeShopActionResult,
+  type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
 import { NEEDS_ACTION, nextStatus, type ShopAction } from './shop-order-status';
@@ -130,6 +131,34 @@ export class ShopOfficeService {
         needsAction: urgentCount,
       },
     };
+  }
+
+  /**
+   * Today's online sales (§24): the shop orders that became a sale today — the
+   * money found (PAID) or the cash order confirmed by phone (CONFIRMED), on the
+   * Cairo calendar day — and are still a sale: not cancelled, not refused at
+   * the door, and their sale not cancelled or wholly returned since.
+   *
+   * GUESS 2026-12-17: the figure is the goods (`subtotal`), not the total. The
+   * card says "sales", and the sale is the goods; the delivery fee is other
+   * income booked beside it (§24), so counting it here would call it revenue.
+   */
+  async todaySummary(now = new Date()): Promise<ShopTodaySummary> {
+    const today = businessToday(now);
+    const [row] = await this.prisma.$queryRaw<{ egp: string; n: number }[]>`
+      SELECT COALESCE(SUM(o.subtotal), 0)::numeric(18, 2)::text AS egp,
+             COUNT(*)::int AS n
+        FROM shop_orders o
+        JOIN sale_orders s ON s.id = o.sale_order_id
+       WHERE o.status IN ('PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED')
+         AND s.status NOT IN ('CANCELLED', 'RETURNED')
+         AND EXISTS (
+           SELECT 1 FROM shop_order_events e
+            WHERE e.shop_order_id = o.id
+              AND e.status IN ('PAID', 'CONFIRMED')
+              AND (e.at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${today}::date
+         )`;
+    return { todaySalesEgp: row.egp, todaySalesCount: row.n };
   }
 
   async detail(id: string, imageBase: string) {

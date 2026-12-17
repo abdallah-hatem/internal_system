@@ -46,6 +46,16 @@ export class ShopOfficeController {
     return this.office.list(query, apiBase(this.config, req));
   }
 
+  /** Declared before `:id`, or "summary" would be read as an order id. */
+  @Get('summary')
+  @ApiOperation({
+    summary:
+      "Today's online sales: the goods of orders that became a sale today (Cairo)",
+  })
+  async summary() {
+    return { data: await this.office.todaySummary() };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'One online order with its proofs and history' })
   async detail(@Param('id') id: string, @Req() req: Request) {

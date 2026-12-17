@@ -132,6 +132,15 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     the partner presses send. OPEN: the automatic WhatsApp Business API.
   - The order page always shows the live status (number + phone).
 
+### Today's online sales (the office card)
+
+- **GUESS 2026-12-17:** `GET /shop/orders/summary` (core partners) answers `todaySalesEgp` and `todaySalesCount`: the
+  shop orders that **became a sale today** — payment received (`PAID`) or cash confirmed (`CONFIRMED`), the day read
+  in Cairo — and are still a sale: not cancelled, not refused at the door (`RETURNED`), and their sale not cancelled or
+  wholly returned since. The figure is the **goods only** (the order's subtotal): the card says "sales", the sale is the
+  goods, and the delivery fee is other income booked beside it, not revenue. A partial return after delivery does not
+  lower it.
+
 ### What the public API never says
 
 Cost, landed cost, batches, cycles, suppliers, a stock count, office notes beyond the reason given to the buyer, a

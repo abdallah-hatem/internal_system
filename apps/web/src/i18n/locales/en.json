@@ -3787,7 +3787,7 @@
       "toShipSub": "Paid or confirmed, not shipped yet",
       "today": "Today's online sales",
       "todayOrders": "{count, plural, =0 {No orders became sales today} one {# order became a sale today} other {# orders became sales today}}",
-      "todayUnavailable": "Not available from the server yet"
+      "todayUnavailable": "Could not be loaded"
     },
     "detail": {
       "buyer": "Buyer",

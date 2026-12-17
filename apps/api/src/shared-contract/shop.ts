@@ -320,6 +320,14 @@ export const officeShopActionResultSchema = z.object({
 });
 export type OfficeShopActionResult = z.infer<typeof officeShopActionResultSchema>;
 
+/**
+ * GET /shop/orders/summary — today's online sales, for the Online orders card. Today is the Cairo calendar day; an
+ * order counts once it became a sale today (payment received, or COD confirmed) and has not been cancelled or returned
+ * since. GUESS 2026-12-17: the goods only — the delivery fee is other income beside the sale, not a sale (§24).
+ */
+export const shopTodaySummarySchema = z.object({ todaySalesEgp: z.string(), todaySalesCount: z.number().int() });
+export type ShopTodaySummary = z.infer<typeof shopTodaySummarySchema>;
+
 export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
 export const shopVersionSchema = z.object({ version: z.number().int() });
 /**
