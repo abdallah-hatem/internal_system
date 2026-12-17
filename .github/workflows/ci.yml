@@ -290,5 +290,5 @@ jobs:
 
       - name: Build
         working-directory: apps/site
-        # next/font downloads Google fonts at build time; one retry, as for web.
-        run: npm run build || { echo "::warning::build failed, retrying once in 60s (Google Fonts download)"; sleep 60; npm run build; }
+        # Fonts are self-hosted (src/fonts, next/font/local): the build fetches nothing.
+        run: npm run build
