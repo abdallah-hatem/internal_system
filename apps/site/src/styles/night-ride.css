@@ -496,7 +496,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 @media (min-width: 900px) { .tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
 
 .prose { color: var(--fg2); line-height: 1.9; font-size: 16px; max-width: 72ch; white-space: pre-line; overflow-wrap: anywhere; }
-.center-page { display: grid; place-items: center; text-align: center; padding-block: 60px 80px; gap: 14px; }
+.center-page { display: grid; place-items: center; align-content: center; text-align: center; padding-block: 60px 80px; gap: 14px; }
+/* Fills the screen under the sticky header (62px + the 3px red line; 76px on a desktop). */
+.center-page.under-hd { min-height: calc(100dvh - 65px); padding-block: 40px; }
+@media (min-width: 900px) { .center-page.under-hd { min-height: calc(100dvh - 79px); } }
+.maint-ic { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; font-size: 40px; color: var(--red-hi); background: rgba(246, 46, 57, 0.1); box-shadow: inset 0 0 0 1px rgba(246, 46, 57, 0.35), 0 0 28px -6px var(--glow); }
 .center-page .big { font: italic 900 120px/1 var(--fig); color: transparent; -webkit-text-stroke: 2px var(--red); direction: ltr; }
 
 /* ───────────── motion (only when allowed; .anim is set on <html> by script) ───────────── */

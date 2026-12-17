@@ -318,7 +318,8 @@
   "closed": {
     "banner": "We are not taking new orders right now. Browsing is open.",
     "maintenanceTitle": "We'll be right back",
-    "maintenanceBody": "The shop is closed for a short while. Message us on WhatsApp if you need anything."
+    "maintenanceBody": "The shop is closed for a short while. Message us on WhatsApp if you need anything.",
+    "maintenanceBand": "The shop is closed to new orders for a short while. Orders already placed carry on as usual."
   },
   "notFound": {
     "title": "Wrong turn",

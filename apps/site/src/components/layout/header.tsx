@@ -11,7 +11,8 @@ import { LangSwitch } from './lang-switch';
 import { MobileMenu, type NavItem } from './mobile-menu';
 import { ThemeSwitch } from './theme-switch';
 
-export async function Header({ categories, brand }: { categories: ShopCategory[]; brand: string }) {
+/** The shop's header. `minimal` (maintenance): the brand, language and theme only — nothing that leads to a closed page. */
+export async function Header({ categories, brand, minimal = false }: { categories: ShopCategory[]; brand: string; minimal?: boolean }) {
   const t = await getTranslations('nav');
   const locale = (await getLocale()) as Locale;
   const cats: NavItem[] = categories
@@ -33,17 +34,19 @@ export async function Header({ categories, brand }: { categories: ShopCategory[]
               {'S&F'}
             </span>
           </Link>
-          <HeaderNav items={nav} />
+          {!minimal && <HeaderNav items={nav} />}
           <div className="hd-tools">
-            <Suspense fallback={null}>
-              <SearchBox variant="header" />
-            </Suspense>
+            {!minimal && (
+              <Suspense fallback={null}>
+                <SearchBox variant="header" />
+              </Suspense>
+            )}
             <Suspense fallback={<span className="lang">{t('otherLanguage')}</span>}>
               <LangSwitch />
             </Suspense>
             <ThemeSwitch />
-            <CartButton />
-            <MobileMenu items={menu} />
+            {!minimal && <CartButton />}
+            {!minimal && <MobileMenu items={menu} />}
           </div>
         </div>
       </header>

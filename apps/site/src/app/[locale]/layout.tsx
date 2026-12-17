@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
+import { MaintenanceGate } from '@/components/layout/maintenance-gate';
 import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
@@ -73,7 +74,14 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           {!shell ? (
             <ShopDown />
           ) : shell.config.maintenanceMode ? (
-            <MaintenancePage whatsapp={shell.config.whatsappNumber} />
+            <>
+              <Header categories={[]} brand={brand} minimal />
+              <MaintenanceGate closed={<MaintenancePage whatsapp={shell.config.whatsappNumber} />}>
+                <ClosedBand maintenance />
+                <main id="main">{children}</main>
+                <NoticeToast />
+              </MaintenanceGate>
+            </>
           ) : (
             <>
               <Header categories={shell.categories} brand={brand} />
