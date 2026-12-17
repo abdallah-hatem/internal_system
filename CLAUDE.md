@@ -147,6 +147,7 @@ had left behind, which no test would ever have noticed.
 | `db:reset` (default) | the above plus two each of category, supplier, shipping provider, product and customer |
 | `db:reset:demo` | the full worked example with cycles, sales and settlements |
 | `cd apps/api && npm run db:seed:history` | optional, on top of any level or a database in use: May–October 2026 of trading (4 cycles `CYC-H26-01…04`, ~80 sales, payments, contracts, returns, samples, expenses, one settled cycle) so Analytics has months to show. Written through the services; idempotent; `-- --plan` prints it without writing |
+| `cd apps/api && npm run db:seed:shop` | optional, on top of any level: six products on the public shop (§24) with Arabic names, B2C prices and slugs matching `apps/site`'s mock, stocked through cycle `CYC-SHOP-01` (PO → leg → verified receipt); one published but never stocked (sold out). What `apps/site`'s real-API e2e needs. Written through the services; idempotent |
 
 The reference level is the one for manual testing: everything needed before a
 cycle can be started, and nothing that a test would be about. No cycles,
