@@ -22,7 +22,7 @@ export const AUDIT_ENTITY_TYPES = [
   // Catalogue and contacts
   'Product', 'Category', 'Supplier', 'Provider',
   // The public website (v2)
-  'SiteSettings', 'WebsiteInquiry',
+  'SiteSettings', 'WebsiteInquiry', 'ShopOrder', 'ShopSettings',
   // The office chat
   'AssistantChat',
 ] as const;
