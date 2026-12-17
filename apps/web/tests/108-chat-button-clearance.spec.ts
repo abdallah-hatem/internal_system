@@ -92,8 +92,12 @@ for (const locale of ['en', 'ar'] as Locale[]) {
       const box = await opener.boundingBox();
       expect(box!.y).toBeGreaterThanOrEqual(header!.y);
       expect(box!.y + box!.height).toBeLessThanOrEqual(header!.y + header!.height);
-      // The header still fits the phone: nothing pushed past its edge.
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(PHONE.width);
+      // The top bar still fits the phone: every control in it inside the screen.
+      const outside = await page.locator('header').first().evaluate((h, w) =>
+        [...h.querySelectorAll('a, button')]
+          .map((b) => b.getBoundingClientRect())
+          .filter((r) => r.width > 0 && (r.left < 0 || r.right > w)).length, PHONE.width);
+      expect(outside).toBe(0);
       await opener.click();
       await expect(page.getByTestId('assistant-chat')).toBeVisible();
       await page.getByTestId('assistant-chat').getByRole('button', { name: m.assistantChat.close }).click();

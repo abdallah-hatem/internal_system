@@ -308,17 +308,19 @@ export function AppShell({
             {locale === 'ar' ? 'مكتب الشركاء' : 'Partner office'}
           </span>
 
-          <div className="ms-auto flex items-center gap-2.5">
+          {/* On a phone the bar also holds the chat's button: tighter gaps and
+              no chevron on the language switch keep the row inside 390px. */}
+          <div className="ms-auto flex items-center gap-1.5 sm:gap-2.5">
             {/* Language Switcher */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setLangOpen(!langOpen)}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-bold text-foreground hover:bg-muted rounded-[6px]"
+                className="flex items-center gap-1.5 px-2 py-2 text-sm font-bold text-foreground hover:bg-muted rounded-[6px] sm:px-3"
               >
                 <Globe className="h-4 w-4 text-muted-foreground" />
                 <span>{locale === 'ar' ? 'English' : 'العربية'}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronDown className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" />
               </button>
               {langOpen && (
                 <div className="absolute end-0 mt-1 w-36 bg-popover border border-border rounded-[6px] shadow-lg z-50">
