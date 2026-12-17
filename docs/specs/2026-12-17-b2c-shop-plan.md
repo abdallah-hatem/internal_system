@@ -19,7 +19,7 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 
 | Page | URL (ar) | Holds |
 |---|---|---|
-| Home | `/ar` | Hero, featured products, categories, and "why buy from us" (original imports, delivery across Egypt, cash on delivery) |
+| Home | `/ar` | Hero, featured products, categories, and "why buy from us" (original imports, delivery across Egypt, pay by InstaPay or cash on delivery) |
 | Catalogue / category | `/ar/products`, `/ar/c/<slug>` | Grid with price and stock band; filter, search, and sort (newest, price) |
 | Product | `/ar/p/<slug>` | Gallery, name, retail price, stock band (In stock / Only a few left / Out, never the count), description, quantity, **Add to cart**, **Buy now**, and a WhatsApp link for questions |
 | Cart | `/ar/cart` | Lines, quantities (capped at what can be sold), subtotal, delivery estimate. Kept in the browser |
@@ -29,23 +29,38 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 | About, delivery & returns, contact, privacy, terms | static, from the CMS | Needed for a shop people trust |
 | 404 / maintenance | — | `maintenanceMode` closes ordering while browsing stays open |
 
-## 3. The order, end to end
+## 3. The order, end to end — InstaPay (below) or cash on delivery (§5) (DECIDED 2026-12-17, owner)
+
+Owner, 2026-12-17: "we will have checkout and cart and pay through instapay where you send us money and we get a
+notification in dashboard then we can approve that money is received and changed status so the client gets whatsapp
+message or email".
 
 1. **Place.**
    - The API, never the browser, prices every line at the current B2C price, adds the delivery fee, and checks stock.
    - The checkout form only helps the buyer; every rule is enforced on the server (CLAUDE.md §3).
+   - Status: **Awaiting payment**.
 2. **Hold stock.**
-   - Placing an online order reserves its units, using the existing `InventoryReservation` as the old portal's requests did. That way two buyers cannot both buy the last unit.
-   - **GUESS:** the hold lasts 48 hours. An order not confirmed by then releases its units and is marked expired.
-3. **Office confirms.**
-   - Core partners get a notification, and the order appears in a new **Online orders** list in the office.
-   - A partner calls the buyer before confirming. Cash-on-delivery orders are confirmed by phone, because otherwise fake orders are common.
-   - **Confirm:** the order becomes a sale order for a B2C customer (found by phone number, or created), on the branch/cycle stock the reservation holds.
-   - **Cancel:** with a reason; the units are released.
-4. **Ship and deliver.**
-   - The buyer sees: Placed → Confirmed → Shipped → Delivered, or Cancelled.
-   - When a cash-on-delivery order is marked Delivered, the payment is recorded against the sale, the same way any payment is recorded today.
-5. **Returns.**
+   - Placing the order reserves its units (the existing `InventoryReservation`), so two buyers cannot both buy the last unit.
+   - **GUESS:** the hold lasts 24 hours. An order with no payment sent by then releases its units and is marked Expired; the buyer is told.
+3. **Pay by InstaPay.**
+   - The order page shows the exact amount, S&F's InstaPay address (and QR / payment link, from the CMS), and the order
+     number to write in the transfer's note.
+   - The buyer pays in their own bank or InstaPay app, then on the order page presses **I've paid** and uploads the
+     transfer screenshot, with the InstaPay reference number if they have it (**GUESS:** screenshot required, reference optional).
+   - Status: **Payment sent — checking**. The units stay held while the office checks (**GUESS:** the 24-hour expiry no longer applies once proof is sent).
+4. **Office approves the money.**
+   - Core partners get a notification; the order shows in a new **Online orders** list with the screenshot beside the amount due.
+   - A partner checks the money really arrived in the bank / InstaPay account — the screenshot alone is never proof.
+   - **Payment received:** the order becomes a sale for a B2C customer (found by phone number, or created), on the stock
+     the reservation holds, with the payment recorded against it — it reads Paid, exactly as an office sale paid in full.
+     Status: **Paid — preparing**.
+   - **Payment not found:** with a reason (amount wrong, nothing arrived). The buyer is told and can send proof again
+     while the hold lasts (**GUESS:** a further 24 hours from the rejection).
+   - **Cancel:** with a reason; the units are released. Cancelling after the money was received is a refund — the
+     partner sends it back by InstaPay and records it as the existing refund.
+5. **Ship and deliver.** Paid — preparing → **Shipped** → **Delivered**. Each change is one button in the office.
+6. **The buyer is told at every change of status** (see §5a).
+7. **Returns.**
    - A return after delivery is the existing sale return.
    - **GUESS:** 14 days, unused, in original packaging (Egypt's consumer protection law gives 14 days).
 
@@ -60,17 +75,55 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 - The buyer's phone must be a valid Egyptian mobile.
 - Opening an order needs both its number **and** the phone, so nobody can guess order numbers to read someone's address.
 - Cost, landed cost, batches, cycles and the exact stock count never reach the public API.
-- An expired or cancelled order holds no stock. A confirmed one is a sale and counts in the dashboard like any other.
+- An expired or cancelled order holds no stock. A paid one is a sale and counts in the dashboard like any other.
+- **Money:** "Payment received" records exactly the order total — never more, never less — and only once; a second
+  approval (double click, two partners at once) is refused. An expired or cancelled order cannot be approved.
+- Nothing ships before it is ready: an InstaPay order cannot be Shipped before its payment is received, and a cash
+  order cannot be Shipped before it is confirmed.
+- A cash order's "Delivered — cash received" records exactly the order total, once; a refused delivery records no
+  money and puts the units back.
+- The payment method cannot be switched after the order is placed by the buyer (GUESS: the office can switch it, logged).
+- The proof upload accepts only an image (or PDF) under a size limit, belongs to that order only, and is never
+  public — only core partners see it. Sending proof again replaces nothing silently: earlier proofs stay on the order.
+- A cancellation after payment requires recording the refund; the sale never shows paid money that was sent back.
 
 ## 5. Payment and delivery
 
-- **Payment in the first version: cash on delivery only (GUESS).** It needs no payment-gateway contract, and it is how most Egyptian
-  buyers pay.
-  - **OPEN:** card or wallet payment (Paymob, Fawry or similar). It needs an account in the business's name, has fees, and is its own build step.
+- **Payment: InstaPay or cash on delivery — the buyer picks at checkout (DECIDED 2026-12-17, owner: "and a cash on
+  delivery of course").** No payment gateway and no fees.
+  - **InstaPay:** steps 3–4 of §3 — paid before it ships, approved by hand in the office.
+  - **Cash on delivery:** steps 3–4 become **Confirm by phone (GUESS)**. The order arrives as *Awaiting confirmation*;
+    a partner calls the buyer and presses **Confirm** (it becomes a sale for a B2C customer, unpaid, on the held stock)
+    or **Cancel** (units released). Fake COD orders are common, so nothing is prepared before that call.
+    The 24-hour hold applies until it is confirmed (GUESS).
+  - Then Shipped → **Delivered — cash received**: marking it delivered records the cash payment against the sale, so it
+    reads Paid. **GUESS:** if a courier company collects the cash, "received" means the courier has the cash; when the
+    courier pays S&F is not tracked in the first version.
+  - **Refused at the door:** the order is marked *Returned*, the units go back on the shelf (the existing sale return),
+    and nothing is paid. **OPEN:** does the buyer still owe the delivery fee? (GUESS: no — it is a loss on delivery.)
+  - **GUESS:** COD can be capped (a maximum order total, set in the CMS, off until set), since a large COD refusal costs
+    the most.
+- **InstaPay details live in the CMS:** InstaPay address (e.g. `name@instapay`), the account holder's name as the
+  buyer's app will show it, the phone number linked to it, and optionally a QR image / payment link.
 - **Delivery fee by governorate, set in the CMS (GUESS).** **OPEN:** the fee for each governorate, or one flat fee to start with.
 - **OPEN:** who delivers: your own courier, or a company like Bosta or Mylerz. A later step could use their API to create the shipment
   and update the status.
 - **GUESS:** free delivery above an amount set in the CMS (off until an amount is set).
+
+## 5a. Telling the buyer (WhatsApp or email)
+
+Sent when the status changes: order placed (with the InstaPay details), payment received, payment not found, shipped,
+delivered, cancelled/expired.
+
+- **Email: automatic (GUESS).** Checkout asks for an email as optional; if given, every status change sends one
+  (a transactional email service such as Resend — free at this volume; needs a sending domain, so it comes with the domain).
+- **WhatsApp, first version: one tap from the office (GUESS).** Each status change in the office offers **Send on
+  WhatsApp**, which opens WhatsApp with the buyer's number and the message already written in Arabic (a `wa.me` link).
+  Free, no account, works today — the partner presses send.
+- **OPEN: fully automatic WhatsApp** — the WhatsApp Business API (through Meta directly or a provider). It sends with
+  no tap, but needs a verified business account, approved message templates, and costs per message (roughly a few
+  US cents each in Egypt). A later step, if the one-tap version is too slow.
+- The order page always shows the live status too, so a buyer who misses a message can check with number + phone.
 
 ## 6. What the backend needs (v2 today has only the showcase API)
 
@@ -81,15 +134,18 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 - **Slugs** for products and categories, for readable URLs (an additive migration).
 - **Online orders:**
   - Needs a new model, or an extension of `OrderRequest`, which already holds stock and has pending/approved/declined statuses.
-  - It stores: buyer details, delivery address, governorate, fee, payment method, idempotency key, and status history.
+  - It stores: buyer details (name, phone, optional email), delivery address, governorate, fee, idempotency key,
+    payment proofs (file + reference + when sent), who approved or rejected the payment and why, and status history.
   - **GUESS:** extend `OrderRequest` with a `WEBSITE` channel, since its hold-and-approve flow is exactly steps 2–3 above.
 - **Endpoints:**
-  - Public: `POST /public/shop/orders`, `GET /public/shop/orders/:number?phone=`, and the list of delivery fees.
-  - Office: list, confirm, cancel, mark shipped, mark delivered.
-- **CMS:** delivery fees per governorate, the free-delivery threshold, and the static pages (about, delivery & returns, privacy, terms).
-- **Notifications:**
-  - A new code for a placed online order.
-  - **OPEN:** an SMS or WhatsApp message to the buyer when the order is confirmed and when it ships (each message costs money).
+  - Public: `POST /public/shop/orders`, `GET /public/shop/orders/:number?phone=`, `POST /public/shop/orders/:number/payment-proof`
+    (number + phone, rate-limited), and the list of delivery fees.
+  - Office: list (filter "payment to check" first), payment received, payment not found, cancel (+ refund), mark
+    shipped, mark delivered — each returning the prepared WhatsApp message text.
+  - Every office action is `CORE_PARTNER` only (CLAUDE.md §12) and audited.
+- **CMS:** InstaPay details, delivery fees per governorate, the free-delivery threshold, and the static pages (about, delivery & returns, privacy, terms).
+- **Notifications:** new office codes for an order placed and for payment proof sent (the second is the one that needs
+  action); buyer messages as in §5a.
 - **Remove:** the B2B inquiry form and its table, once nothing uses them (**GUESS**).
 
 ## 7. Technical shape
@@ -119,9 +175,10 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 
 ## 9. Questions for the owner (OPEN)
 
-1. **Payment:** cash on delivery only to start, agree? Card or wallet later?
+1. ~~Payment~~ — **answered 2026-12-17: InstaPay (approved by hand in the office) and cash on delivery.** Still
+   open: the InstaPay address to show, and whether a refused COD buyer owes the delivery fee (GUESS: no).
 2. **Delivery:** who delivers, and what's the fee: per governorate or one flat fee? Free above some amount?
 3. **Returns:** 14 days, unused, in original packaging, agree?
-4. **Confirming by phone** before shipping, agree?
+4. **WhatsApp:** one tap from the office to start (free), or the automatic WhatsApp Business API now (paid per message)?
 5. **Domain:** which one, and is it bought?
 6. **Shops (B2B):** nothing on the site for them, agree?
