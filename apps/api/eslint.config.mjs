@@ -76,7 +76,14 @@ const ENV_ZONES = [
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'generated/**'],
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'node_modules/**',
+      'generated/**',
+      // A byte-for-byte copy of packages/shared/src/shop.ts, formatted there.
+      'src/shared-contract/shop.ts',
+    ],
   },
 
   js.configs.recommended,
