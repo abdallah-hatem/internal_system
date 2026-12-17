@@ -140,7 +140,9 @@ suite('saving the website settings (Postgres, HTTP)', () => {
     await prisma.auditLog.deleteMany({
       where: { actorUserId: { in: [partner, investor] } },
     });
-    await prisma.user.deleteMany({ where: { id: { in: [partner, investor] } } });
+    await prisma.user.deleteMany({
+      where: { id: { in: [partner, investor] } },
+    });
     await prisma.$disconnect();
   });
 
@@ -179,11 +181,14 @@ suite('saving the website settings (Postgres, HTTP)', () => {
   });
 
   it('a refused save writes nothing: no row change, no audit row', async () => {
-    const res = await put('settings', { ...site('Never'), whatsappNumber: '12' });
+    const res = await put('settings', {
+      ...site('Never'),
+      whatsappNumber: '12',
+    });
     expect(res.status).toBe(400);
-    expect(
-      ((await res.json()) as { error: { code: string } }).error.code,
-    ).toBe('VALIDATION_FAILED');
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'VALIDATION_FAILED',
+    );
     const row = await prisma.siteSettings.findUniqueOrThrow({
       where: { id: 'default' },
     });
@@ -195,9 +200,9 @@ suite('saving the website settings (Postgres, HTTP)', () => {
     caller = { id: investor, role: 'TEMP_INVESTOR' };
     const res = await put('settings', site('Investor'));
     expect(res.status).toBe(403);
-    expect(
-      ((await res.json()) as { error: { code: string } }).error.code,
-    ).toBe('ROLE_NOT_ALLOWED');
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'ROLE_NOT_ALLOWED',
+    );
     expect(await auditRows('SiteSettings', investor)).toHaveLength(0);
   });
 
