@@ -254,8 +254,11 @@ describe('every new word for running costs shared to cycles (2026-11-08), in bot
     expect(en.errors.RUNNING_COST_SETTLED).toBe(
       "This running cost is part of {cycles}'s settlement. Reverse that settlement first, then this entry.",
     );
+    // Widened when moving leftovers began carrying costs (ab7d17f7): the API
+    // throws this code for shared running costs and for carried costs alike,
+    // and the client wording covers both.
     expect(en.errors.SETTLEMENT_STALE_COSTS).toBe(
-      'Running costs shared to this cycle changed after this settlement was calculated. Calculate it again.',
+      'Costs shared or carried to this cycle changed after this settlement was calculated. Calculate it again.',
     );
   });
 
