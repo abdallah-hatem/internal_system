@@ -98,6 +98,10 @@
     "phoneBar": "Main navigation",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
+    "switchToLight": "Switch to light mode",
+    "switchToDark": "Switch to dark mode",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
     "short": {
       "dashboard": "Home",
       "sales": "Sales",
