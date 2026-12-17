@@ -16,6 +16,7 @@
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type; money must not become a float
 import { Prisma } from '@prisma/client';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -26,8 +27,7 @@ const CYCLE_CODE = 'CYC-2026-0002';
 const DAY = '2026-10-24';
 const EXPECTED_BEFORE = '72100';
 const EXPECTED_AFTER = '63100';
-const REASON_TYPO =
-  'Entered as 44,600; Shady paid 45,600 (owner, 2026-10-29)';
+const REASON_TYPO = 'Entered as 44,600; Shady paid 45,600 (owner, 2026-10-29)';
 const REASON_MISTAKE =
   'Entered by mistake — Shady paid 63,100 for CYC-2026-0002, not 72,100 (owner, 2026-10-29)';
 

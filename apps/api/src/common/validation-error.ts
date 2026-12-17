@@ -29,9 +29,7 @@ import { badRequest } from './api-error';
  */
 export function validationRefusal(errors: ValidationError[]) {
   const fields = flatten(errors);
-  const english = errors
-    .flatMap((e) => sentences(e))
-    .join('; ');
+  const english = errors.flatMap((e) => sentences(e)).join('; ');
 
   return badRequest(
     'VALIDATION_FAILED',
@@ -51,6 +49,8 @@ function flatten(errors: ValidationError[], prefix = ''): string[] {
 
 function sentences(error: ValidationError): string[] {
   const own = error.constraints ? Object.values(error.constraints) : [];
-  const nested = error.children?.length ? error.children.flatMap(sentences) : [];
+  const nested = error.children?.length
+    ? error.children.flatMap(sentences)
+    : [];
   return [...own, ...nested];
 }

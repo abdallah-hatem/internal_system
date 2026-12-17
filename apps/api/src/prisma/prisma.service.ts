@@ -76,12 +76,17 @@ const NETWORKED_TRANSACTION = { timeout: 15_000, maxWait: 10_000 } as const;
 export const HIDDEN_COLUMNS = { product: { nameArSearch: true } } as const;
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   constructor() {
     super({
       datasources: { db: { url: tunedDatabaseUrl(process.env.DATABASE_URL) } },
       omit: HIDDEN_COLUMNS,
-      ...(process.env.VERCEL ? { transactionOptions: NETWORKED_TRANSACTION } : {}),
+      ...(process.env.VERCEL
+        ? { transactionOptions: NETWORKED_TRANSACTION }
+        : {}),
     });
   }
 

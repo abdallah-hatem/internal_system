@@ -43,13 +43,24 @@ async function main() {
       select: { id: true },
     });
     if (!owner) throw new Error('No core partner abdallah@….');
-    const cycle = await prisma.importCycle.findFirst({ where: { code: CYCLE }, select: { id: true } });
+    const cycle = await prisma.importCycle.findFirst({
+      where: { code: CYCLE },
+      select: { id: true },
+    });
     if (!cycle) throw new Error(`${CYCLE} not found.`);
     const exits = await prisma.cycleParticipant.findMany({
       where: { cycleId: cycle.id, exitedOn: { not: null } },
-      select: { exitPaidEgp: true, investor: { select: { partner: { select: { displayName: true } } } } },
+      select: {
+        exitPaidEgp: true,
+        investor: { select: { partner: { select: { displayName: true } } } },
+      },
     });
-    const paid = new Map(exits.map((e) => [e.investor?.partner?.displayName, e.exitPaidEgp?.toFixed(2)]));
+    const paid = new Map(
+      exits.map((e) => [
+        e.investor?.partner?.displayName,
+        e.exitPaidEgp?.toFixed(2),
+      ]),
+    );
     if (WHO.some((n) => paid.get(n) !== '32207.15'))
       throw new Error(`Exits do not match: ${JSON.stringify([...paid])}`);
 
@@ -59,7 +70,9 @@ async function main() {
     );
     for (const name of WHO) {
       const note = noteFor(name);
-      const exists = await prisma.financialTransaction.count({ where: { cycleId: cycle.id, reason: note } });
+      const exists = await prisma.financialTransaction.count({
+        where: { cycleId: cycle.id, reason: note },
+      });
       if (exists) {
         console.log(`${name}: already recorded.`);
         continue;

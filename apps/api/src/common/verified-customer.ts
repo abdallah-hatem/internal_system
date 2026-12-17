@@ -13,7 +13,10 @@ import { badRequest } from './api-error';
  * signup acquires a balance. An unverified shop may browse and may ask for
  * something imported. It may not be sold to, paid by, or given a payment plan.
  */
-export function assertVerified(customer: { verificationStatus: string; displayName: string }) {
+export function assertVerified(customer: {
+  verificationStatus: string;
+  displayName: string;
+}) {
   if (customer.verificationStatus === 'VERIFIED') return;
 
   throw badRequest(

@@ -383,8 +383,13 @@ suite('lowering a price after the order is confirmed (Postgres)', () => {
     ]);
     expect(statement.profit).toBe('1900.00');
     // The cycles count the same sale the same way (rule 11).
-    const cycles = await Promise.all([k.older.id, k.newer.id].map((id) => settlements.project(id)));
-    const fromCycles = cycles.reduce((sum, c) => sum + Number(c!.pnl.revenue.sub(c!.pnl.cogs)), 0);
+    const cycles = await Promise.all(
+      [k.older.id, k.newer.id].map((id) => settlements.project(id)),
+    );
+    const fromCycles = cycles.reduce(
+      (sum, c) => sum + Number(c!.pnl.revenue.sub(c!.pnl.cogs)),
+      0,
+    );
     expect(fromCycles.toFixed(2)).toBe('1900.00');
   });
 

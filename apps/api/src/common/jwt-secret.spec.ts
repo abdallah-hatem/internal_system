@@ -17,9 +17,15 @@ describe('readJwtSecret', () => {
 
   it('refuses the placeholder that .env.example ships', () => {
     // The likeliest route to a public secret: copy the example, never edit it.
-    expect(() => readJwtSecret('CHANGE_ME_IN_PRODUCTION')).toThrow(/placeholder/i);
-    expect(() => readJwtSecret('change-me-in-production')).toThrow(/placeholder/i);
-    expect(() => readJwtSecret('"CHANGE_ME_IN_PRODUCTION"')).toThrow(/placeholder/i);
+    expect(() => readJwtSecret('CHANGE_ME_IN_PRODUCTION')).toThrow(
+      /placeholder/i,
+    );
+    expect(() => readJwtSecret('change-me-in-production')).toThrow(
+      /placeholder/i,
+    );
+    expect(() => readJwtSecret('"CHANGE_ME_IN_PRODUCTION"')).toThrow(
+      /placeholder/i,
+    );
     expect(() => readJwtSecret('changeMeInProduction')).toThrow(/placeholder/i);
   });
 
@@ -39,7 +45,13 @@ describe('readJwtSecret', () => {
   });
 
   it('refuses other published values', () => {
-    for (const weak of ['secret', 'changeme', 'dev', 'test', 'your-secret-key']) {
+    for (const weak of [
+      'secret',
+      'changeme',
+      'dev',
+      'test',
+      'your-secret-key',
+    ]) {
       expect(() => readJwtSecret(weak)).toThrow();
     }
   });

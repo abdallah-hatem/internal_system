@@ -65,7 +65,10 @@ export class OrderRequestsService {
     data: { items: { productId: string; quantity: number }[]; note?: string },
   ) {
     if (!data.items?.length) {
-      throw badRequest('REQUEST_NEEDS_ITEM', 'A request must ask for at least one product.');
+      throw badRequest(
+        'REQUEST_NEEDS_ITEM',
+        'A request must ask for at least one product.',
+      );
     }
 
     // Summed per product before anything is checked: two lines of 40 against 60
@@ -75,9 +78,15 @@ export class OrderRequestsService {
     for (const item of data.items) {
       const qty = new Prisma.Decimal(item.quantity ?? 0);
       if (qty.lte(0)) {
-        throw badRequest('REQUEST_QTY_INVALID', 'Every line must ask for more than zero.');
+        throw badRequest(
+          'REQUEST_QTY_INVALID',
+          'Every line must ask for more than zero.',
+        );
       }
-      wanted.set(item.productId, (wanted.get(item.productId) ?? new Prisma.Decimal(0)).add(qty));
+      wanted.set(
+        item.productId,
+        (wanted.get(item.productId) ?? new Prisma.Decimal(0)).add(qty),
+      );
     }
 
     const customer = await this.prisma.customer.findUnique({
@@ -102,7 +111,11 @@ export class OrderRequestsService {
     const created = await this.prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { id: { in: productIds } },
-        include: { prices: { select: { channel: true, amount: true, effectiveTo: true } } },
+        include: {
+          prices: {
+            select: { channel: true, amount: true, effectiveTo: true },
+          },
+        },
       });
       if (products.length !== productIds.length) {
         // A product id that is not a product. A clear refusal, not a foreign
@@ -133,13 +146,21 @@ export class OrderRequestsService {
           throw badRequest(
             'NOT_ENOUGH_STOCK',
             `Only ${have.toString()} of ${product.name} is in stock, so ${asked.toString()} cannot be sold.`,
-            { available: have.toString(), product: product.name, wanted: asked.toString() },
+            {
+              available: have.toString(),
+              product: product.name,
+              wanted: asked.toString(),
+            },
           );
         }
         if (!priceOf(product.id)) {
-          throw badRequest('PRODUCT_NOT_PRICED', `${product.name} has no price yet.`, {
-            product: product.name,
-          });
+          throw badRequest(
+            'PRODUCT_NOT_PRICED',
+            `${product.name} has no price yet.`,
+            {
+              product: product.name,
+            },
+          );
         }
       }
 
@@ -213,7 +234,11 @@ export class OrderRequestsService {
       let remaining = qty;
 
       const batches = await tx.inventoryBatch.findMany({
-        where: { productId, verificationStatus: 'VERIFIED', saleableQty: { gt: 0 } },
+        where: {
+          productId,
+          verificationStatus: 'VERIFIED',
+          saleableQty: { gt: 0 },
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       // What is free on each batch, not what the batch holds: an earlier
@@ -236,7 +261,13 @@ export class OrderRequestsService {
 
         const take = Prisma.Decimal.min(free, remaining);
         await tx.inventoryReservation.create({
-          data: { batchId: batch.id, orderRequestId, qty: take, expiresAt, status: 'ACTIVE' },
+          data: {
+            batchId: batch.id,
+            orderRequestId,
+            qty: take,
+            expiresAt,
+            status: 'ACTIVE',
+          },
         });
         remaining = remaining.sub(take);
       }
@@ -267,7 +298,9 @@ export class OrderRequestsService {
             product: { select: { name: true, nameAr: true, sku: true } },
           },
         },
-        saleOrder: { select: { id: true, orderNo: true, total: true, status: true } },
+        saleOrder: {
+          select: { id: true, orderNo: true, total: true, status: true },
+        },
       },
     });
 
@@ -285,7 +318,11 @@ export class OrderRequestsService {
    * followed by an `if` is the shape that gets forgotten, and forgetting it
    * here means one shop reading another's prices and quantities.
    */
-  private async detail(db: Prisma.TransactionClient | PrismaService, id: string, customerId: string) {
+  private async detail(
+    db: Prisma.TransactionClient | PrismaService,
+    id: string,
+    customerId: string,
+  ) {
     const row = await db.orderRequest.findFirst({
       where: { id, customerId },
       include: {
@@ -294,7 +331,9 @@ export class OrderRequestsService {
             product: { select: { name: true, nameAr: true, sku: true } },
           },
         },
-        saleOrder: { select: { id: true, orderNo: true, total: true, status: true } },
+        saleOrder: {
+          select: { id: true, orderNo: true, total: true, status: true },
+        },
       },
     });
     if (!row) throw notFound('orderRequest');
@@ -303,7 +342,9 @@ export class OrderRequestsService {
 
   private present(r: any) {
     const holdLive =
-      r.status === 'PENDING' && r.holdExpiresAt && new Date(r.holdExpiresAt) > new Date();
+      r.status === 'PENDING' &&
+      r.holdExpiresAt &&
+      new Date(r.holdExpiresAt) > new Date();
 
     return {
       id: r.id,
@@ -346,7 +387,9 @@ export class OrderRequestsService {
   /** A shop changing its mind, which must give the stock back. */
   async cancel(customerId: string, id: string) {
     return this.prisma.$transaction(async (tx) => {
-      const request = await tx.orderRequest.findFirst({ where: { id, customerId } });
+      const request = await tx.orderRequest.findFirst({
+        where: { id, customerId },
+      });
       if (!request) throw notFound('orderRequest');
       if (request.status !== 'PENDING') {
         throw conflict(

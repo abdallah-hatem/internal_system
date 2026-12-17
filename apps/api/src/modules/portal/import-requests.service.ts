@@ -45,7 +45,9 @@ export class ImportRequestsService {
       notes?: string;
     },
   ) {
-    const customer = await this.prisma.customer.findUnique({ where: { id: customerId } });
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+    });
     if (!customer) throw notFound('customer');
 
     const request = await this.prisma.productRequest.create({
@@ -76,7 +78,12 @@ export class ImportRequestsService {
    * they typed because the second one timed out. The request exists first, and
    * each photo is its own attempt.
    */
-  async addPhoto(customerId: string, id: string, file: Buffer, uploadedBy: string) {
+  async addPhoto(
+    customerId: string,
+    id: string,
+    file: Buffer,
+    uploadedBy: string,
+  ) {
     const request = await this.load(id, customerId);
 
     if (request.status !== 'PENDING' && request.status !== 'SOURCING') {
@@ -90,9 +97,13 @@ export class ImportRequestsService {
       where: { productRequestId: id, variant: 'ORIGINAL' },
     });
     if (existing >= MAX_PHOTOS) {
-      throw badRequest('TOO_MANY_PHOTOS', `A request can carry at most ${MAX_PHOTOS} photos.`, {
-        max: MAX_PHOTOS,
-      });
+      throw badRequest(
+        'TOO_MANY_PHOTOS',
+        `A request can carry at most ${MAX_PHOTOS} photos.`,
+        {
+          max: MAX_PHOTOS,
+        },
+      );
     }
 
     await this.files.upload({ productRequestId: id }, file, uploadedBy);
@@ -104,7 +115,10 @@ export class ImportRequestsService {
       where: { customerId },
       orderBy: { createdAt: 'desc' },
       include: {
-        photos: { where: { variant: 'CARD' }, select: { id: true, objectKey: true } },
+        photos: {
+          where: { variant: 'CARD' },
+          select: { id: true, objectKey: true },
+        },
         product: { select: { id: true, sku: true, name: true, nameAr: true } },
       },
     });
@@ -165,11 +179,18 @@ export class ImportRequestsService {
   /** Everything a shop has asked us to bring in, newest first. */
   async listForOffice(status?: string) {
     const rows = await this.prisma.productRequest.findMany({
-      where: status ? { status: status as any } : { status: { in: ['PENDING', 'SOURCING'] } },
+      where: status
+        ? { status: status as any }
+        : { status: { in: ['PENDING', 'SOURCING'] } },
       orderBy: { createdAt: 'asc' },
       include: {
-        customer: { select: { id: true, displayName: true, verificationStatus: true } },
-        photos: { where: { variant: 'CARD' }, select: { id: true, objectKey: true } },
+        customer: {
+          select: { id: true, displayName: true, verificationStatus: true },
+        },
+        photos: {
+          where: { variant: 'CARD' },
+          select: { id: true, objectKey: true },
+        },
         product: { select: { id: true, sku: true, name: true, nameAr: true } },
       },
     });
@@ -204,9 +225,15 @@ export class ImportRequestsService {
   async answer(
     id: string,
     actorId: string,
-    decision: { status: 'SOURCING' | 'ANSWERED' | 'DECLINED'; decisionNote: string; productId?: string },
+    decision: {
+      status: 'SOURCING' | 'ANSWERED' | 'DECLINED';
+      decisionNote: string;
+      productId?: string;
+    },
   ) {
-    const request = await this.prisma.productRequest.findUnique({ where: { id } });
+    const request = await this.prisma.productRequest.findUnique({
+      where: { id },
+    });
     if (!request) throw notFound('productRequest');
 
     if (request.status === 'CANCELLED') {
@@ -217,7 +244,9 @@ export class ImportRequestsService {
     }
 
     if (decision.productId) {
-      const product = await this.prisma.product.findUnique({ where: { id: decision.productId } });
+      const product = await this.prisma.product.findUnique({
+        where: { id: decision.productId },
+      });
       if (!product) throw notFound('product');
       // Pointing a shop at a part it cannot order is no answer (§3, 2026-10-14).
       assertOffered(product);
@@ -256,7 +285,10 @@ export class ImportRequestsService {
     const row = await this.prisma.productRequest.findFirst({
       where: { id, customerId },
       include: {
-        photos: { where: { variant: 'CARD' }, select: { id: true, objectKey: true } },
+        photos: {
+          where: { variant: 'CARD' },
+          select: { id: true, objectKey: true },
+        },
         product: { select: { id: true, sku: true, name: true, nameAr: true } },
       },
     });

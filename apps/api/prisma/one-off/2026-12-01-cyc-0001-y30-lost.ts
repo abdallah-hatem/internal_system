@@ -29,9 +29,13 @@ async function main() {
   const argv = process.argv.slice(2);
   const target = assertTarget(process.env.DATABASE_URL, argv);
   const plan = argv.includes('--plan');
-  console.log(`Y30 lost → ${target.db} at ${target.host}${target.production ? ' (PRODUCTION)' : ''}${plan ? ', plan only' : ''}`);
+  console.log(
+    `Y30 lost → ${target.db} at ${target.host}${target.production ? ' (PRODUCTION)' : ''}${plan ? ', plan only' : ''}`,
+  );
   // Production is across the network: the API's own transaction limits there (prisma.service NETWORKED_TRANSACTION).
-  const prisma = new PrismaClient({ transactionOptions: { timeout: 15_000, maxWait: 10_000 } });
+  const prisma = new PrismaClient({
+    transactionOptions: { timeout: 15_000, maxWait: 10_000 },
+  });
   try {
     const owner = await prisma.user.findFirst({
       where: { role: 'CORE_PARTNER', email: { startsWith: 'abdallah@' } },
@@ -40,20 +44,40 @@ async function main() {
     if (!owner) throw new Error('No core partner abdallah@….');
     const batch = await prisma.inventoryBatch.findUnique({
       where: { id: BATCH },
-      select: { remainingQty: true, saleableQty: true, landedUnitCostEgp: true, product: { select: { name: true } }, cycle: { select: { code: true } } },
+      select: {
+        remainingQty: true,
+        saleableQty: true,
+        landedUnitCostEgp: true,
+        product: { select: { name: true } },
+        cycle: { select: { code: true } },
+      },
     });
     if (!batch) throw new Error('Batch not found.');
-    const done = await prisma.stockDamage.count({ where: { batchId: BATCH, undoneAt: null } });
+    const done = await prisma.stockDamage.count({
+      where: { batchId: BATCH, undoneAt: null },
+    });
     if (done) return console.log('Already marked. Nothing to do.');
-    const facts = [batch.product.name === 'Y30 Headset', batch.cycle.code === 'CYC-2026-0001', batch.remainingQty.toFixed(0) === '1', batch.saleableQty.toFixed(0) === '1'];
+    const facts = [
+      batch.product.name === 'Y30 Headset',
+      batch.cycle.code === 'CYC-2026-0001',
+      batch.remainingQty.toFixed(0) === '1',
+      batch.saleableQty.toFixed(0) === '1',
+    ];
     if (facts.some((ok) => !ok))
-      throw new Error(`Starting facts do not match: ${batch.product.name} ${batch.cycle.code} remaining ${batch.remainingQty} saleable ${batch.saleableQty}`);
-    console.log(`Plan: mark 1 × ${batch.product.name} (${batch.cycle.code}) damaged on ${DAY}, cost ${batch.landedUnitCostEgp.toFixed(2)} EGP.`);
+      throw new Error(
+        `Starting facts do not match: ${batch.product.name} ${batch.cycle.code} remaining ${batch.remainingQty.toString()} saleable ${batch.saleableQty.toString()}`,
+      );
+    console.log(
+      `Plan: mark 1 × ${batch.product.name} (${batch.cycle.code}) damaged on ${DAY}, cost ${batch.landedUnitCostEgp.toFixed(2)} EGP.`,
+    );
     if (plan) return console.log('--plan: nothing written.');
     const db = prisma as unknown as PrismaService;
-    const quiet = new Proxy({}, { get: () => async () => undefined }) as unknown as NotificationsService;
+    const quiet = new Proxy(
+      {},
+      { get: () => () => Promise.resolve(undefined) },
+    ) as unknown as NotificationsService;
     const svc = new StockDamagesService(db, new AuditService(db), quiet);
-    await svc.mark(BATCH, { qty: 1, damagedOn: DAY, note: NOTE } as never, owner.id);
+    await svc.mark(BATCH, { qty: 1, damagedOn: DAY, note: NOTE }, owner.id);
     console.log('Done.');
   } finally {
     await prisma.$disconnect();

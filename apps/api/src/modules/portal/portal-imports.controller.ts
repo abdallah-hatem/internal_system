@@ -13,7 +13,12 @@ import {
 import type { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+} from '@nestjs/swagger';
 
 import { ImportRequestsService } from './import-requests.service';
 import { CreateImportRequestDto } from './dto/import-request.dto';
@@ -46,7 +51,10 @@ export class PortalImportsController {
 
   @Post()
   @ApiOperation({ summary: 'Ask for something we do not stock' })
-  create(@CurrentShop() customerId: string, @Body() dto: CreateImportRequestDto) {
+  create(
+    @CurrentShop() customerId: string,
+    @Body() dto: CreateImportRequestDto,
+  ) {
     return this.imports.create(customerId, dto);
   }
 
@@ -64,7 +72,9 @@ export class PortalImportsController {
    * by multer, before the bytes are in memory.
    */
   @Post(':id/photos')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Attach a photo of the part' })
   addPhoto(
@@ -85,10 +95,17 @@ export class PortalImportsController {
     @Param('assetId') assetId: string,
     @Res() res: Response,
   ) {
-    const { buffer, mimeType } = await this.imports.photo(customerId, id, assetId);
+    const { buffer, mimeType } = await this.imports.photo(
+      customerId,
+      id,
+      assetId,
+    );
     // Private: this is one customer's photograph and must never be held by a
     // shared cache between here and them.
-    res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private, max-age=3600' });
+    res.set({
+      'Content-Type': mimeType,
+      'Cache-Control': 'private, max-age=3600',
+    });
     res.send(buffer);
   }
 

@@ -41,10 +41,10 @@ const build =
   (code: string, message: string, params?: Record<string, string | number>) =>
     new Exception({ code, message, ...(params ? { params } : {}) });
 
-export const badRequest = build(BadRequestException as unknown as Ctor);
-export const conflict = build(ConflictException as unknown as Ctor);
-export const forbidden = build(ForbiddenException as unknown as Ctor);
-export const unauthorized = build(UnauthorizedException as unknown as Ctor);
+export const badRequest = build(BadRequestException);
+export const conflict = build(ConflictException);
+export const forbidden = build(ForbiddenException);
+export const unauthorized = build(UnauthorizedException);
 
 /**
  * The one that covers a third of them.
@@ -64,6 +64,9 @@ export function notFound(entity: string, english?: string) {
 
 /** `purchaseOrderItem` -> `Purchase order item`, for the English fallback. */
 function englishNoun(key: string): string {
-  const words = key.replace(/([A-Z])/g, ' $1').toLowerCase().trim();
+  const words = key
+    .replace(/([A-Z])/g, ' $1')
+    .toLowerCase()
+    .trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

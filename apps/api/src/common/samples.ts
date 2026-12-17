@@ -418,9 +418,7 @@ export function planSampleLines(
   const taken: SampleLinesPlan['taken'] = new Map();
   const orderIds = [
     ...new Set(
-      lines
-        .map((l) => l.fromSamplesOrderId)
-        .filter((id): id is string => !!id),
+      lines.map((l) => l.fromSamplesOrderId).filter((id): id is string => !!id),
     ),
   ];
   for (const orderId of orderIds) {

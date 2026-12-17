@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -71,7 +79,10 @@ export class PortalAccountController {
 
   @Delete('push-subscriptions')
   @ApiOperation({ summary: 'Stop alerts on this browser' })
-  unsubscribe(@CurrentUser() user: { id: string }, @Body() body: { endpoint: string }) {
+  unsubscribe(
+    @CurrentUser() user: { id: string },
+    @Body() body: { endpoint: string },
+  ) {
     return this.push.unsubscribe(user.id, body.endpoint);
   }
 }

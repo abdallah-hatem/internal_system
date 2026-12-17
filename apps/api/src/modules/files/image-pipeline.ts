@@ -32,7 +32,15 @@ export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
  * SVG is absent deliberately: it is a document that can carry script, not a
  * photograph, and sharp will happily rasterise one.
  */
-const ACCEPTED = new Set(['jpeg', 'jpg', 'png', 'webp', 'heif', 'heic', 'avif']);
+const ACCEPTED = new Set([
+  'jpeg',
+  'jpg',
+  'png',
+  'webp',
+  'heif',
+  'heic',
+  'avif',
+]);
 
 export interface Derivative {
   variant: 'ORIGINAL' | 'CARD' | 'THUMB';
@@ -69,20 +77,30 @@ export async function processImage(input: Buffer): Promise<Derivative[]> {
     // pointing at the file rather than at the code. A catch that can only
     // report one cause must only catch that cause.
     if (err instanceof TypeError || err instanceof ReferenceError) throw err;
-    throw badRequest('FILE_NOT_AN_IMAGE', 'That file is not an image we can read.');
+    throw badRequest(
+      'FILE_NOT_AN_IMAGE',
+      'That file is not an image we can read.',
+    );
   }
 
   // The format sharp actually found, not the extension or the declared type.
   if (!meta.format || !ACCEPTED.has(meta.format)) {
-    throw badRequest('FILE_NOT_AN_IMAGE', 'That file is not an image we can read.', {
-      format: meta.format ?? 'unknown',
-    });
+    throw badRequest(
+      'FILE_NOT_AN_IMAGE',
+      'That file is not an image we can read.',
+      {
+        format: meta.format ?? 'unknown',
+      },
+    );
   }
 
   // A decompression bomb: small on disk, enormous once decoded.
   const pixels = (meta.width ?? 0) * (meta.height ?? 0);
   if (pixels > 50_000_000) {
-    throw badRequest('FILE_TOO_LARGE', 'That image has too many pixels to process.');
+    throw badRequest(
+      'FILE_TOO_LARGE',
+      'That image has too many pixels to process.',
+    );
   }
 
   const out: Derivative[] = [];

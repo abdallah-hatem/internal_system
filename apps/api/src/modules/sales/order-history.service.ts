@@ -201,7 +201,11 @@ export class OrderHistoryService {
     // A samples order's lines are what is still at the shop: units bought
     // into other sales or sent back leave them (§4, owner 2026-10-27). What
     // went out, and where it went, is read from the audit rows that say so.
-    type AuditLine = { productId?: string; quantity?: number; returned?: number };
+    type AuditLine = {
+      productId?: string;
+      quantity?: number;
+      returned?: number;
+    };
     const auditLines = (row: (typeof audit)[number] | undefined) => {
       const lines = (row?.afterJson as { lines?: unknown } | null)?.lines;
       return Array.isArray(lines) ? (lines as AuditLine[]) : null;

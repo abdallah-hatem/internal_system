@@ -37,9 +37,13 @@ async function main() {
   const argv = process.argv.slice(2);
   const target = assertTarget(process.env.DATABASE_URL, argv);
   const plan = argv.includes('--plan');
-  console.log(`CYC-2026-0002 freight payment fix → ${target.db} at ${target.host}${target.production ? ' (PRODUCTION)' : ''}${plan ? ', plan only' : ''}`);
+  console.log(
+    `CYC-2026-0002 freight payment fix → ${target.db} at ${target.host}${target.production ? ' (PRODUCTION)' : ''}${plan ? ', plan only' : ''}`,
+  );
   // Across the network: the API's own transaction limits there.
-  const prisma = new PrismaClient({ transactionOptions: { timeout: 15_000, maxWait: 10_000 } });
+  const prisma = new PrismaClient({
+    transactionOptions: { timeout: 15_000, maxWait: 10_000 },
+  });
   try {
     const owner = await prisma.user.findFirst({
       where: { role: 'CORE_PARTNER', email: { startsWith: 'abdallah@' } },
@@ -48,15 +52,24 @@ async function main() {
     if (!owner) throw new Error('No core partner abdallah@….');
     const payment = await prisma.handoverFreightPayment.findUnique({
       where: { id: PAYMENT },
-      select: { amount: true, rateToEgp: true, paidOn: true, paidBy: { select: { partner: { select: { displayName: true } } } } },
+      select: {
+        amount: true,
+        rateToEgp: true,
+        paidOn: true,
+        paidBy: { select: { partner: { select: { displayName: true } } } },
+      },
     });
     const line = await prisma.cycleParticipant.findFirst({
-      where: { cycle: { code: 'CYC-2026-0002' }, partner: { partner: { displayName: NAME } } },
+      where: {
+        cycle: { code: 'CYC-2026-0002' },
+        partner: { partner: { displayName: NAME } },
+      },
       select: { id: true, contributionAmount: true },
     });
     if (!line) throw new Error(`${NAME} is not on CYC-2026-0002.`);
     const contribution = line.contributionAmount.toFixed(2);
-    if (!payment && contribution === '74300.00') return console.log('Already done. Nothing to do.');
+    if (!payment && contribution === '74300.00')
+      return console.log('Already done. Nothing to do.');
     const facts = [
       payment?.amount.toFixed(2) === '1000.00',
       payment?.rateToEgp.toFixed(4) === '15.1000',
@@ -65,19 +78,36 @@ async function main() {
       contribution === '89400.00',
     ];
     if (facts.some((ok) => !ok))
-      throw new Error(`Starting facts do not match: payment ${JSON.stringify(payment)}, contribution ${contribution}.`);
-    console.log(`Plan: remove the 2026-12-01 payment (1,000 AED at 15.1 by ${NAME}); contribution ${contribution} → 74,300.00.`);
+      throw new Error(
+        `Starting facts do not match: payment ${JSON.stringify(payment)}, contribution ${contribution}.`,
+      );
+    console.log(
+      `Plan: remove the 2026-12-01 payment (1,000 AED at 15.1 by ${NAME}); contribution ${contribution} → 74,300.00.`,
+    );
     if (plan) return console.log('--plan: nothing written.');
 
     const db = prisma as unknown as PrismaService;
     const audit = new AuditService(db);
-    const quiet = new Proxy({}, { get: () => async () => undefined }) as unknown as NotificationsService;
+    const quiet = new Proxy(
+      {},
+      { get: () => () => Promise.resolve(undefined) },
+    ) as unknown as NotificationsService;
     const costing = new CostingService(db);
     const cycles = new CyclesService(db, audit, quiet, costing);
     const deliveries = new DeliveriesService(db, audit, quiet, costing, cycles);
-    const handovers = new HandoversService(db, audit, costing, cycles, deliveries);
+    const handovers = new HandoversService(
+      db,
+      audit,
+      costing,
+      cycles,
+      deliveries,
+    );
     await handovers.removePayment(PAYMENT, owner.id);
-    await cycles.updateParticipant(line.id, { contributionAmount: 74300 }, owner.id);
+    await cycles.updateParticipant(
+      line.id,
+      { contributionAmount: 74300 },
+      owner.id,
+    );
     console.log('Done.');
   } finally {
     await prisma.$disconnect();

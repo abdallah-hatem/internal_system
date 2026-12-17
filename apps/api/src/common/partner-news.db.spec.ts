@@ -58,9 +58,18 @@ suite('partner news against Postgres', () => {
     sales = new SalesService(db, audit, payments, notifier);
     returns = new ReturnsService(db, audit, notifier);
     const tag = randomUUID().slice(0, 8);
-    const user = (name: string, role: 'CORE_PARTNER' | 'TEMP_INVESTOR', status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') =>
+    const user = (
+      name: string,
+      role: 'CORE_PARTNER' | 'TEMP_INVESTOR',
+      status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE',
+    ) =>
       prisma.user.create({
-        data: { email: `${name}-${tag}@example.com`, passwordHash: 'x', role, status },
+        data: {
+          email: `${name}-${tag}@example.com`,
+          passwordHash: 'x',
+          role,
+          status,
+        },
       });
     actor = (await user('actor', 'CORE_PARTNER')).id;
     other = (await user('other', 'CORE_PARTNER')).id;
@@ -76,7 +85,12 @@ suite('partner news against Postgres', () => {
   async function setUp() {
     const tag = randomUUID().slice(0, 8);
     const cycle = await prisma.importCycle.create({
-      data: { code: `PNW-${tag}`, originType: 'UAE_DIRECT', currency: 'EGP', status: 'SELLING' },
+      data: {
+        code: `PNW-${tag}`,
+        originType: 'UAE_DIRECT',
+        currency: 'EGP',
+        status: 'SELLING',
+      },
     });
     const product = await prisma.product.create({
       data: { sku: `PNW-${tag}`, name: `Helmet ${tag}`, status: 'ACTIVE' },
@@ -94,7 +108,11 @@ suite('partner news against Postgres', () => {
       },
     });
     const shop = await prisma.customer.create({
-      data: { type: 'B2B', displayName: `Shop ${tag}`, verificationStatus: 'VERIFIED' },
+      data: {
+        type: 'B2B',
+        displayName: `Shop ${tag}`,
+        verificationStatus: 'VERIFIED',
+      },
     });
     return { product, shop };
   }
@@ -128,18 +146,29 @@ suite('partner news against Postgres', () => {
     const made = await sell(shop.id, product.id, true);
     const event = only('SALE_CONFIRMED');
     expect(event.code).toBe('SALE_RECORDED');
-    expect(event.params).toMatchObject({ shop: shop.displayName, orderNo: made.data.orderNo, total: '1,000.00' });
+    expect(event.params).toMatchObject({
+      shop: shop.displayName,
+      orderNo: made.data.orderNo,
+      total: '1,000.00',
+    });
     expect(event.params?.by).toBeTruthy();
-    expect(event.payload).toMatchObject({ orderId: made.data.id, customerId: shop.id });
+    expect(event.payload).toMatchObject({
+      orderId: made.data.id,
+      customerId: shop.id,
+    });
   });
 
   it('a draft is not news; confirming it is, once', async () => {
     const { product, shop } = await setUp();
     const draft = await sell(shop.id, product.id, false);
     expect(sent).toHaveLength(0);
-    const { version } = await prisma.saleOrder.findUniqueOrThrow({ where: { id: draft.data.id } });
+    const { version } = await prisma.saleOrder.findUniqueOrThrow({
+      where: { id: draft.data.id },
+    });
     await sales.confirmOrder(draft.data.id, actor, version);
-    expect(only('SALE_CONFIRMED').payload).toMatchObject({ orderId: draft.data.id });
+    expect(only('SALE_CONFIRMED').payload).toMatchObject({
+      orderId: draft.data.id,
+    });
   });
 
   it('a payment tells the other partners the amount, method and orders', async () => {
@@ -147,39 +176,68 @@ suite('partner news against Postgres', () => {
     const made = await sell(shop.id, product.id, true);
     sent = [];
     await payments.create(
-      { customerId: shop.id, amount: 400, currency: 'EGP', method: 'BANK_TRANSFER', orderId: made.data.id },
+      {
+        customerId: shop.id,
+        amount: 400,
+        currency: 'EGP',
+        method: 'BANK_TRANSFER',
+        orderId: made.data.id,
+      },
       actor,
     );
     const event = only('PAYMENT_RECEIVED');
     expect(event.code).toBe('PAYMENT_RECORDED');
-    expect(event.params).toMatchObject({ amount: '400.00', method: 'BANK_TRANSFER', orders: made.data.orderNo });
+    expect(event.params).toMatchObject({
+      amount: '400.00',
+      method: 'BANK_TRANSFER',
+      orders: made.data.orderNo,
+    });
   });
 
   it('a payment reversed tells them, with the reason', async () => {
     const { product, shop } = await setUp();
     const made = await sell(shop.id, product.id, true);
     const paid = (await payments.create(
-      { customerId: shop.id, amount: 400, currency: 'EGP', orderId: made.data.id },
+      {
+        customerId: shop.id,
+        amount: 400,
+        currency: 'EGP',
+        orderId: made.data.id,
+      },
       actor,
     )) as { data: { id: string } };
     sent = [];
     await payments.reverse(paid.data.id, 'Cheque bounced', actor);
     const event = only('PAYMENT_REVERSED');
-    expect(event.params).toMatchObject({ amount: '400.00', reason: 'Cheque bounced', shop: shop.displayName });
+    expect(event.params).toMatchObject({
+      amount: '400.00',
+      reason: 'Cheque bounced',
+      shop: shop.displayName,
+    });
   });
 
   it('a return tells them what came back and how it was refunded', async () => {
     const { product, shop } = await setUp();
     const made = await sell(shop.id, product.id, true);
-    const item = await prisma.saleItem.findFirstOrThrow({ where: { saleOrderId: made.data.id } });
+    const item = await prisma.saleItem.findFirstOrThrow({
+      where: { saleOrderId: made.data.id },
+    });
     sent = [];
     await returns.create(
-      { saleOrderId: made.data.id, reason: 'Wrong size', items: [{ saleItemId: item.id, qty: 1 }] },
+      {
+        saleOrderId: made.data.id,
+        reason: 'Wrong size',
+        items: [{ saleItemId: item.id, qty: 1 }],
+      },
       actor,
     );
     const event = only('SALE_RETURNED');
     expect(event.code).toBe('SALE_RETURNED_CREDIT');
-    expect(event.params).toMatchObject({ orderNo: made.data.orderNo, refund: '250.00', reason: 'Wrong size' });
+    expect(event.params).toMatchObject({
+      orderNo: made.data.orderNo,
+      refund: '250.00',
+      reason: 'Wrong size',
+    });
     expect(String(event.params?.items)).toBe(`1 × ${product.name}`);
   });
 
@@ -193,14 +251,19 @@ suite('partner news against Postgres', () => {
     sent = [];
     await sales.cancelOrder(made.data.id, actor);
     const event = only('ORDER_CANCELLED');
-    expect(event.params).toMatchObject({ orderNo: made.data.orderNo, total: '1,000.00' });
+    expect(event.params).toMatchObject({
+      orderNo: made.data.orderNo,
+      total: '1,000.00',
+    });
   });
 
   it('the news failing never fails the sale', async () => {
     const { product, shop } = await setUp();
     failNext = true;
     const made = await sell(shop.id, product.id, true);
-    const stored = await prisma.saleOrder.findUniqueOrThrow({ where: { id: made.data.id } });
+    const stored = await prisma.saleOrder.findUniqueOrThrow({
+      where: { id: made.data.id },
+    });
     expect(stored.status).toBe('CONFIRMED');
   });
 });

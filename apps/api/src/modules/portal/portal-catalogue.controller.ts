@@ -50,7 +50,10 @@ export class PortalCatalogueController {
 
   @Get('catalogue/:sku')
   @ApiOperation({ summary: 'One product' })
-  bySku(@Param('sku') sku: string, @CurrentUser() user?: { customerId?: string }) {
+  bySku(
+    @Param('sku') sku: string,
+    @CurrentUser() user?: { customerId?: string },
+  ) {
     return this.catalogue.bySku(sku, user?.customerId);
   }
 }

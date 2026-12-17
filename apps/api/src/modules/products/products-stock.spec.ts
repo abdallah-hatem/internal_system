@@ -77,7 +77,7 @@ describe('stock on the products list', () => {
 describe('the order of the products list (owner 2026-11-06)', () => {
   it('sort=oldest puts the first product added on top', async () => {
     const { svc, findMany } = service();
-    await svc.findAll({ sort: 'oldest' } as any);
+    await svc.findAll({ sort: 'oldest' });
     expect(findMany.mock.calls[0][0].orderBy).toEqual([
       { createdAt: 'asc' },
       { id: 'asc' },

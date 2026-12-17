@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 
@@ -31,7 +39,10 @@ export class PortalRequestsController {
 
   @Post()
   @ApiOperation({ summary: 'Ask to buy, holding the stock for 48 hours' })
-  submit(@CurrentShop() customerId: string, @Body() dto: SubmitOrderRequestDto) {
+  submit(
+    @CurrentShop() customerId: string,
+    @Body() dto: SubmitOrderRequestDto,
+  ) {
     return this.requests.submit(customerId, dto);
   }
 

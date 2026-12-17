@@ -48,13 +48,17 @@ export class AnswerImportRequestDto {
   @IsString()
   status!: 'SOURCING' | 'ANSWERED' | 'DECLINED';
 
-  @ApiProperty({ example: 'Found it. Landing with the next cycle, about 900 EGP.' })
+  @ApiProperty({
+    example: 'Found it. Landing with the next cycle, about 900 EGP.',
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(1000)
   decisionNote!: string;
 
-  @ApiPropertyOptional({ description: 'The product this became, once it is stocked.' })
+  @ApiPropertyOptional({
+    description: 'The product this became, once it is stocked.',
+  })
   @IsOptional()
   @IsString()
   productId?: string;

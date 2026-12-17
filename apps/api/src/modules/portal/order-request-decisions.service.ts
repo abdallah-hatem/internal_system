@@ -39,7 +39,9 @@ export class OrderRequestDecisionsService {
       },
     });
 
-    const productIds = [...new Set(rows.flatMap((r) => r.items.map((i) => i.productId)))];
+    const productIds = [
+      ...new Set(rows.flatMap((r) => r.items.map((i) => i.productId))),
+    ];
     const available = await availableByProduct(this.prisma, productIds);
 
     return {
@@ -87,11 +89,17 @@ export class OrderRequestDecisionsService {
   ) {
     const request = await this.prisma.orderRequest.findUnique({
       where: { id },
-      include: { items: true, customer: { select: { type: true, verificationStatus: true } } },
+      include: {
+        items: true,
+        customer: { select: { type: true, verificationStatus: true } },
+      },
     });
     if (!request) throw notFound('orderRequest');
     if (request.status !== 'PENDING') {
-      throw conflict('REQUEST_ALREADY_DECIDED', 'This request has already been answered.');
+      throw conflict(
+        'REQUEST_ALREADY_DECIDED',
+        'This request has already been answered.',
+      );
     }
     if (request.customer.verificationStatus !== 'VERIFIED') {
       throw badRequest(
@@ -135,7 +143,10 @@ export class OrderRequestDecisionsService {
         );
       }
       if (line.unitPrice.lte(0)) {
-        throw badRequest('PRICE_INVALID', 'An approved line must carry a price above zero.');
+        throw badRequest(
+          'PRICE_INVALID',
+          'An approved line must carry a price above zero.',
+        );
       }
     }
 
@@ -175,7 +186,11 @@ export class OrderRequestDecisionsService {
         throw badRequest(
           'NOT_ENOUGH_STOCK',
           `Only ${have.toString()} of ${name} is in stock, so ${line.qty.toString()} cannot be sold.`,
-          { available: have.toString(), product: name, wanted: line.qty.toString() },
+          {
+            available: have.toString(),
+            product: name,
+            wanted: line.qty.toString(),
+          },
         );
       }
     }
@@ -251,7 +266,9 @@ export class OrderRequestDecisionsService {
       partial,
     });
 
-    return { data: { requestId: id, orderId: created.id, orderNo: created.orderNo } };
+    return {
+      data: { requestId: id, orderId: created.id, orderNo: created.orderNo },
+    };
   }
 
   /** Turn it down, and give the stock back. */
@@ -259,14 +276,20 @@ export class OrderRequestDecisionsService {
     if (!decisionNote?.trim()) {
       // A refusal with no reason leaves the shop guessing whether to ask again,
       // and the owner with no record of why they said no.
-      throw badRequest('REASON_REQUIRED', 'Tell the shop why, so they know what to do next.');
+      throw badRequest(
+        'REASON_REQUIRED',
+        'Tell the shop why, so they know what to do next.',
+      );
     }
 
     const declined = await this.prisma.$transaction(async (tx) => {
       const request = await tx.orderRequest.findUnique({ where: { id } });
       if (!request) throw notFound('orderRequest');
       if (request.status !== 'PENDING') {
-        throw conflict('REQUEST_ALREADY_DECIDED', 'This request has already been answered.');
+        throw conflict(
+          'REQUEST_ALREADY_DECIDED',
+          'This request has already been answered.',
+        );
       }
 
       await tx.inventoryReservation.updateMany({
@@ -313,7 +336,11 @@ export class OrderRequestDecisionsService {
     });
 
     await this.prisma.orderRequest.updateMany({
-      where: { status: 'PENDING', holdExpiresAt: { lte: now }, holdReleasedAt: null },
+      where: {
+        status: 'PENDING',
+        holdExpiresAt: { lte: now },
+        holdReleasedAt: null,
+      },
       data: { holdReleasedAt: now },
     });
 

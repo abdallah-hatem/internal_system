@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
@@ -53,7 +63,15 @@ export class UsersController {
   @Post()
   @Roles('CORE_PARTNER')
   @ApiOperation({ summary: 'Create a new user' })
-  create(@Body() body: { email: string; password: string; role: string; displayName?: string }) {
+  create(
+    @Body()
+    body: {
+      email: string;
+      password: string;
+      role: string;
+      displayName?: string;
+    },
+  ) {
     return this.usersService.create(body);
   }
 

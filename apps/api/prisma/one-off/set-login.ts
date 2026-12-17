@@ -19,33 +19,52 @@ import { assertTarget } from './2026-10-23-cyc-0001-extras.guards';
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const c of process.stdin) chunks.push(c as Buffer);
-  return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
+  return Buffer.concat(chunks)
+    .toString('utf8')
+    .replace(/\r?\n$/, '');
 }
 
 async function main() {
   const argv = process.argv.slice(2);
   const [name, rawEmail] = argv.filter((a) => !a.startsWith('--'));
-  if (!name || !rawEmail) throw new Error('Usage: set-login.ts "<name>" "<email>" [--production]');
+  if (!name || !rawEmail)
+    throw new Error('Usage: set-login.ts "<name>" "<email>" [--production]');
   const email = rawEmail.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(`Not an email: ${email}`);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw new Error(`Not an email: ${email}`);
   const target = assertTarget(process.env.DATABASE_URL, argv);
   const password = await readStdin();
   if (!isStrongPassword(password))
-    throw new Error('Password too weak: at least 8 characters, with at least one letter and one digit.');
+    throw new Error(
+      'Password too weak: at least 8 characters, with at least one letter and one digit.',
+    );
 
   const prisma = new PrismaClient();
   try {
     const partners = await prisma.partner.findMany({
-      where: { displayName: name, active: true, user: { role: 'CORE_PARTNER', status: 'ACTIVE' } },
+      where: {
+        displayName: name,
+        active: true,
+        user: { role: 'CORE_PARTNER', status: 'ACTIVE' },
+      },
       select: { userId: true },
     });
-    if (partners.length !== 1) throw new Error(`Expected one active core partner called ${name}, found ${partners.length}.`);
+    if (partners.length !== 1)
+      throw new Error(
+        `Expected one active core partner called ${name}, found ${partners.length}.`,
+      );
     const userId = partners[0].userId;
-    const taken = await prisma.user.findFirst({ where: { email, id: { not: userId } }, select: { id: true } });
+    const taken = await prisma.user.findFirst({
+      where: { email, id: { not: userId } },
+      select: { id: true },
+    });
     if (taken) throw new Error(`${email} is already someone else's login.`);
     const passwordHash = await bcrypt.hash(password, 12);
     await prisma.$transaction([
-      prisma.user.update({ where: { id: userId }, data: { email, passwordHash } }),
+      prisma.user.update({
+        where: { id: userId },
+        data: { email, passwordHash },
+      }),
       prisma.sessionRefreshToken.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -56,11 +75,17 @@ async function main() {
           action: 'UPDATE',
           entityType: 'User',
           entityId: userId,
-          afterJson: { email, passwordSet: true, by: 'scripts/prod-set-login.sh' },
+          afterJson: {
+            email,
+            passwordSet: true,
+            by: 'scripts/prod-set-login.sh',
+          },
         },
       }),
     ]);
-    console.log(`Done: ${name} signs in as ${email} on ${target.db}${target.production ? ' (PRODUCTION)' : ''}.`);
+    console.log(
+      `Done: ${name} signs in as ${email} on ${target.db}${target.production ? ' (PRODUCTION)' : ''}.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

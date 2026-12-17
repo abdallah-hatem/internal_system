@@ -19,7 +19,10 @@ import type { Prisma } from '@prisma/client';
  * (`SalesService.create`), and a purchase order, whose reference has no unique
  * index, takes `lockReferenceSeries` first.
  */
-export function nextReferenceNumber(lastReference: string | null | undefined, width: number): number {
+export function nextReferenceNumber(
+  lastReference: string | null | undefined,
+  width: number,
+): number {
   if (!lastReference) return 1;
   const tail = lastReference.slice(-width);
   const parsed = Number.parseInt(tail, 10);

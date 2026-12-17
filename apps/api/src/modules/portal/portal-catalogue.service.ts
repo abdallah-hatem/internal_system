@@ -43,12 +43,22 @@ export class PortalCatalogueService {
     if (!customerId) return null;
     return this.prisma.customer.findUnique({
       where: { id: customerId },
-      select: { id: true, type: true, verificationStatus: true, displayName: true },
+      select: {
+        id: true,
+        type: true,
+        verificationStatus: true,
+        displayName: true,
+      },
     });
   }
 
   async list(
-    params: { search?: string; categoryId?: string; page?: number; limit?: number },
+    params: {
+      search?: string;
+      categoryId?: string;
+      page?: number;
+      limit?: number;
+    },
     customerId?: string,
   ) {
     const limit = Math.min(params.limit ?? 24, 60);
@@ -83,7 +93,9 @@ export class PortalCatalogueService {
         take: limit,
         include: {
           category: { select: { id: true, name: true, nameAr: true } },
-          prices: { select: { channel: true, amount: true, effectiveTo: true } },
+          prices: {
+            select: { channel: true, amount: true, effectiveTo: true },
+          },
           fileAssets: {
             where: { variant: 'CARD' },
             orderBy: { createdAt: 'asc' },
@@ -130,7 +142,9 @@ export class PortalCatalogueService {
         // Echoed so the storefront can say "trade prices" without deciding for
         // itself which tier it is looking at.
         channel,
-        viewer: customer ? { verified: customer.verificationStatus === 'VERIFIED' } : null,
+        viewer: customer
+          ? { verified: customer.verificationStatus === 'VERIFIED' }
+          : null,
       },
     };
   }
@@ -185,8 +199,8 @@ export class PortalCatalogueService {
         currency: 'EGP',
         channel,
         stock: stockBand(stock.get(product.id) ?? new Prisma.Decimal(0)),
-        fitsModels: product.compatibilities.map(
-          (c) => `${c.motorcycleModel.make} ${c.motorcycleModel.model}`.trim(),
+        fitsModels: product.compatibilities.map((c) =>
+          `${c.motorcycleModel.make} ${c.motorcycleModel.model}`.trim(),
         ),
         images: product.fileAssets
           .filter((a) => a.variant === 'CARD')

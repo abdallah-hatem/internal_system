@@ -28,9 +28,13 @@ async function main() {
   const argv = process.argv.slice(2);
   const target = assertTarget(process.env.DATABASE_URL, argv);
   const plan = argv.includes('--plan');
-  console.log(`Reverse CYC-2026-0001 payout → ${target.db} at ${target.host}${target.production ? ' (PRODUCTION)' : ''}${plan ? ', plan only' : ''}`);
+  console.log(
+    `Reverse CYC-2026-0001 payout → ${target.db} at ${target.host}${target.production ? ' (PRODUCTION)' : ''}${plan ? ', plan only' : ''}`,
+  );
   // Across the network: the API's own transaction limits there.
-  const prisma = new PrismaClient({ transactionOptions: { timeout: 15_000, maxWait: 10_000 } });
+  const prisma = new PrismaClient({
+    transactionOptions: { timeout: 15_000, maxWait: 10_000 },
+  });
   try {
     const owner = await prisma.user.findFirst({
       where: { role: 'CORE_PARTNER', email: { startsWith: 'abdallah@' } },
@@ -41,12 +45,24 @@ async function main() {
       where: { cycle: { code: 'CYC-2026-0001' }, status: 'PAID' },
       select: { id: true, paidAt: true },
     });
-    if (paid.length !== 1) throw new Error(`Expected one PAID settlement on CYC-2026-0001, found ${paid.length}.`);
-    console.log(`Plan: reverse settlement ${paid[0].id} (paid ${paid[0].paidAt?.toISOString()}).`);
+    if (paid.length !== 1)
+      throw new Error(
+        `Expected one PAID settlement on CYC-2026-0001, found ${paid.length}.`,
+      );
+    console.log(
+      `Plan: reverse settlement ${paid[0].id} (paid ${paid[0].paidAt?.toISOString()}).`,
+    );
     if (plan) return console.log('--plan: nothing written.');
     const db = prisma as unknown as PrismaService;
-    await new SettlementsService(db, new AuditService(db)).reverse(paid[0].id, REASON, owner.id);
-    const after = await prisma.settlement.findUnique({ where: { id: paid[0].id }, select: { status: true } });
+    await new SettlementsService(db, new AuditService(db)).reverse(
+      paid[0].id,
+      REASON,
+      owner.id,
+    );
+    const after = await prisma.settlement.findUnique({
+      where: { id: paid[0].id },
+      select: { status: true },
+    });
     console.log(`Done: settlement is ${after?.status}.`);
   } finally {
     await prisma.$disconnect();

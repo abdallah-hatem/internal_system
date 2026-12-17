@@ -14,6 +14,7 @@
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type; money must not become a float
 import { Prisma } from '@prisma/client';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -78,7 +79,7 @@ async function main() {
   });
   try {
     const db = app.get(PrismaService);
-    const sales = app.get(SalesService) as unknown as SamplesInternals;
+    const sales = app.get<SalesService, SamplesInternals>(SalesService);
     const order = await db.saleOrder.findFirst({
       where: { orderNo: ORDER_NO },
       select: { id: true, status: true, customerId: true },

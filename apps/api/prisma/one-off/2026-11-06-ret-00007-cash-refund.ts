@@ -51,15 +51,28 @@ async function main() {
         refundEgp: true,
         returnedOn: true,
         createdBy: true,
-        saleOrder: { select: { orderNo: true, currency: true, outstanding: true, status: true } },
+        saleOrder: {
+          select: {
+            orderNo: true,
+            currency: true,
+            outstanding: true,
+            status: true,
+          },
+        },
       },
     });
     if (!ret) throw new Error(`${RETURN_REF} not found.`);
     const cashRows = await prisma.financialTransaction.count({
-      where: { relatedType: 'SALE_RETURN', relatedId: ret.id, type: 'REFUND_PAID' },
+      where: {
+        relatedType: 'SALE_RETURN',
+        relatedId: ret.id,
+        type: 'REFUND_PAID',
+      },
     });
     if (ret.refundMethod === 'CASH' && cashRows === 1) {
-      console.log('Already a cash refund with its cash-out row. Nothing to do.');
+      console.log(
+        'Already a cash refund with its cash-out row. Nothing to do.',
+      );
       return;
     }
     const facts = [
@@ -82,7 +95,10 @@ async function main() {
     if (plan) return console.log('--plan: nothing written.');
 
     const row = await prisma.$transaction(async (tx) => {
-      await tx.saleReturn.update({ where: { id: ret.id }, data: { refundMethod: 'CASH' } });
+      await tx.saleReturn.update({
+        where: { id: ret.id },
+        data: { refundMethod: 'CASH' },
+      });
       return tx.financialTransaction.create({
         data: {
           type: 'REFUND_PAID',
@@ -105,7 +121,12 @@ async function main() {
       entityType: 'SaleReturn',
       entityId: ret.id,
       beforeJson: { refundMethod: 'CREDIT_NOTE', refundPaidRow: null },
-      afterJson: { refundMethod: 'CASH', refundPaidRow: row.id, amount: AMOUNT, reason: NOTE },
+      afterJson: {
+        refundMethod: 'CASH',
+        refundPaidRow: row.id,
+        amount: AMOUNT,
+        reason: NOTE,
+      },
     });
     console.log(`Done: ${RETURN_REF} is a cash refund; ledger row ${row.id}.`);
   } finally {

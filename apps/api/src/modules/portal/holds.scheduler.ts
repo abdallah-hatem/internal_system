@@ -79,6 +79,7 @@ export class HoldsScheduler {
       });
     }
 
-    if (expiring.length > 0) this.log.log(`warned about ${expiring.length} expiring hold(s)`);
+    if (expiring.length > 0)
+      this.log.log(`warned about ${expiring.length} expiring hold(s)`);
   }
 }

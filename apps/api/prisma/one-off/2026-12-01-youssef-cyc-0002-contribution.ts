@@ -45,9 +45,11 @@ async function main() {
       where: { cycle: { code: CYCLE }, participantType: 'TEMP_INVESTOR' },
       select: { id: true, investorUserId: true, contributionAmount: true },
     });
-    if (!participant?.investorUserId) throw new Error(`No investor on ${CYCLE}.`);
+    if (!participant?.investorUserId)
+      throw new Error(`No investor on ${CYCLE}.`);
     const now = participant.contributionAmount.toFixed(2);
-    if (now === AFTER.toFixed(2)) return console.log(`Already ${now}. Nothing to do.`);
+    if (now === AFTER.toFixed(2))
+      return console.log(`Already ${now}. Nothing to do.`);
     const paid = await prisma.handoverFreightPayment.aggregate({
       where: {
         paidByUserId: participant.investorUserId,
@@ -57,13 +59,25 @@ async function main() {
     });
     const paidEgp = paid._sum.amountEgp?.toFixed(2);
     if (now !== BEFORE || paidEgp !== AFTER.toFixed(2))
-      throw new Error(`Starting facts do not match: contribution ${now}, freight he paid ${paidEgp}.`);
-    console.log(`Plan: contribution ${now} → ${AFTER.toFixed(2)} (his freight payments: ${paidEgp}).`);
+      throw new Error(
+        `Starting facts do not match: contribution ${now}, freight he paid ${paidEgp}.`,
+      );
+    console.log(
+      `Plan: contribution ${now} → ${AFTER.toFixed(2)} (his freight payments: ${paidEgp}).`,
+    );
     if (plan) return console.log('--plan: nothing written.');
 
     const db = prisma as unknown as PrismaService;
-    const cycles = new CyclesService(db, new AuditService(db), null as unknown as NotificationsService);
-    await cycles.updateParticipant(participant.id, { contributionAmount: AFTER }, owner.id);
+    const cycles = new CyclesService(
+      db,
+      new AuditService(db),
+      null as unknown as NotificationsService,
+    );
+    await cycles.updateParticipant(
+      participant.id,
+      { contributionAmount: AFTER },
+      owner.id,
+    );
     console.log(`Done: contribution is ${AFTER.toFixed(2)}.`);
   } finally {
     await prisma.$disconnect();

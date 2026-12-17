@@ -1,4 +1,13 @@
-import { IsDateString, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min, IsPositive } from 'class-validator';
+import {
+  IsDateString,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  IsPositive,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class RecordSupplierRefundDto {
@@ -16,10 +25,12 @@ export class RecordSupplierRefundDto {
   @Type(() => Number)
   fxRateToEgp: number;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   reason?: string;
 
-  @IsOptional() @IsDateString()
+  @IsOptional()
+  @IsDateString()
   recordedOn?: string;
 }
 

@@ -15,10 +15,15 @@ import { unauthorized } from '../api-error';
  * that should not be here, and the loud version of that is the one that gets
  * noticed.
  */
-export const CurrentShop = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
-  const user = ctx.switchToHttp().getRequest().user;
-  if (!user?.customerId) {
-    throw unauthorized('PORTAL_ACCOUNT_INCOMPLETE', 'This account is not linked to a shop yet.');
-  }
-  return user.customerId as string;
-});
+export const CurrentShop = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext) => {
+    const user = ctx.switchToHttp().getRequest().user;
+    if (!user?.customerId) {
+      throw unauthorized(
+        'PORTAL_ACCOUNT_INCOMPLETE',
+        'This account is not linked to a shop yet.',
+      );
+    }
+    return user.customerId as string;
+  },
+);

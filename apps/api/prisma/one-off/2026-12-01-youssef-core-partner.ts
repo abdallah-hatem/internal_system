@@ -65,7 +65,9 @@ async function main() {
       partner.user.role === 'CORE_PARTNER' &&
       lines.every((l) => l.participantType === 'CORE_PARTNER')
     )
-      return console.log('Already a core partner on every cycle he is on. Nothing to do.');
+      return console.log(
+        'Already a core partner on every cycle he is on. Nothing to do.',
+      );
 
     const line = lines[0];
     const facts = [
@@ -78,17 +80,26 @@ async function main() {
       line?.exitedOn === null,
       line?.contributionAmount.toFixed(2) === '89400.00',
       line?.customProfitPct?.toFixed(2) === '25.00',
-      ['PREPARING', 'IN_TRANSIT', 'ARRIVED_UAE', 'IN_TRANSIT_TO_EGYPT', 'ARRIVED_EGYPT', 'VERIFICATION', 'SELLING'].includes(
-        line?.cycle.status ?? '',
-      ),
+      [
+        'PREPARING',
+        'IN_TRANSIT',
+        'ARRIVED_UAE',
+        'IN_TRANSIT_TO_EGYPT',
+        'ARRIVED_EGYPT',
+        'VERIFICATION',
+        'SELLING',
+      ].includes(line?.cycle.status ?? ''),
     ];
     if (facts.some((ok) => !ok))
       throw new Error(
         `Starting facts do not match: role ${partner.user.role}, status ${partner.user.status}, active ${partner.active}, ` +
           `lines ${lines.map((l) => `${l.cycle.code}/${l.participantType}/${l.contributionAmount.toFixed(2)}/${l.customProfitPct?.toFixed(2)}/${l.cycle.status}`).join(', ')}`,
       );
-    const settlements = await prisma.settlement.count({ where: { cycleId: line.cycle.id } });
-    if (settlements) throw new Error(`${CYCLE} has ${settlements} settlement(s); refusing.`);
+    const settlements = await prisma.settlement.count({
+      where: { cycleId: line.cycle.id },
+    });
+    if (settlements)
+      throw new Error(`${CYCLE} has ${settlements} settlement(s); refusing.`);
 
     console.log(
       `Plan: role TEMP_INVESTOR → CORE_PARTNER; joined ${partner.createdAt.toISOString()} → now; ` +
@@ -99,8 +110,14 @@ async function main() {
     const now = new Date();
     const after = await prisma.$transaction(async (tx) => {
       await lockCycle(tx, line.cycle.id);
-      await tx.user.update({ where: { id: userId }, data: { role: 'CORE_PARTNER' } });
-      await tx.partner.update({ where: { id: partner.id }, data: { createdAt: now } });
+      await tx.user.update({
+        where: { id: userId },
+        data: { role: 'CORE_PARTNER' },
+      });
+      await tx.partner.update({
+        where: { id: partner.id },
+        data: { createdAt: now },
+      });
       return tx.cycleParticipant.update({
         where: { id: line.id },
         data: {
@@ -118,7 +135,11 @@ async function main() {
       entityType: 'User',
       entityId: userId,
       beforeJson: { role: 'TEMP_INVESTOR', joined: partner.createdAt },
-      afterJson: { role: 'CORE_PARTNER', joined: now, reason: 'Joined as the fourth core partner (owner, 2026-12-01)' },
+      afterJson: {
+        role: 'CORE_PARTNER',
+        joined: now,
+        reason: 'Joined as the fourth core partner (owner, 2026-12-01)',
+      },
     });
     await audit.log({
       actorUserId: owner.id,
@@ -128,7 +149,9 @@ async function main() {
       beforeJson: line,
       afterJson: after,
     });
-    console.log(`Done: ${NAME} is a core partner; ${CYCLE} line ${line.id} is a core-partner line.`);
+    console.log(
+      `Done: ${NAME} is a core partner; ${CYCLE} line ${line.id} is a core-partner line.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

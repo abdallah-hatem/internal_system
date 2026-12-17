@@ -14,7 +14,10 @@ describe('api-error', () => {
 
   describe('the response body', () => {
     it('carries the code, the message and the status', () => {
-      const e = badRequest('QTY_NOT_POSITIVE', 'A quantity must be greater than zero.');
+      const e = badRequest(
+        'QTY_NOT_POSITIVE',
+        'A quantity must be greater than zero.',
+      );
       expect(e.getStatus()).toBe(400);
       expect(body(e)).toEqual({
         code: 'QTY_NOT_POSITIVE',
@@ -33,7 +36,10 @@ describe('api-error', () => {
         available: '3.000',
         product: 'Brake Pad Set',
       });
-      expect(body(e).params).toEqual({ available: '3.000', product: 'Brake Pad Set' });
+      expect(body(e).params).toEqual({
+        available: '3.000',
+        product: 'Brake Pad Set',
+      });
     });
 
     it('never drops the English message, whatever the code', () => {

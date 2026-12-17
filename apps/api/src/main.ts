@@ -41,10 +41,14 @@ async function bootstrap() {
     // A function rather than the array, so a Vercel preview deployment — whose
     // hostname carries a different hash every time — is not locked out of its
     // own API. Previews are matched by suffix; anything else must be named.
-    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
       if (!origin) return callback(null, true); // curl, server-side, same-origin
       if (origins.includes(origin)) return callback(null, true);
-      if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin)) return callback(null, true);
+      if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
+        return callback(null, true);
       callback(null, false);
     },
     credentials: true,

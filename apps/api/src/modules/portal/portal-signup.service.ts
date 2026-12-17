@@ -28,7 +28,12 @@ export class PortalSignupService {
     private notifier: PortalNotifier,
   ) {}
 
-  async signUp(data: { email: string; password: string; shopName: string; phone?: string }) {
+  async signUp(data: {
+    email: string;
+    password: string;
+    shopName: string;
+    phone?: string;
+  }) {
     const email = data.email.trim().toLowerCase();
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
@@ -48,7 +53,12 @@ export class PortalSignupService {
     // none of it.
     const customer = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { email, passwordHash, role: 'SHOP_OWNER_PORTAL', status: 'ACTIVE' },
+        data: {
+          email,
+          passwordHash,
+          role: 'SHOP_OWNER_PORTAL',
+          status: 'ACTIVE',
+        },
       });
 
       return tx.customer.create({

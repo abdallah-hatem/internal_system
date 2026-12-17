@@ -14,7 +14,7 @@ import tseslint from 'typescript-eslint';
  */
 
 const MSG_PRISMA_VALUE =
-  'Value imports from @prisma/client belong only in repositories (src/domains/*/repositories, src/common/repositories) or src/database. Use `import type { ... } from \'@prisma/client\'` elsewhere and go through a repository for data access.';
+  "Value imports from @prisma/client belong only in repositories (src/domains/*/repositories, src/common/repositories) or src/database. Use `import type { ... } from '@prisma/client'` elsewhere and go through a repository for data access.";
 
 const MSG_CONTROLLER_PRISMA =
   'Controllers must not import @prisma/client (not even types). Controllers delegate to services; return what the service returns and let it own persistence types.';
@@ -192,7 +192,7 @@ export default tseslint.config(
         'error',
         {
           selector:
-            "Decorator > CallExpression[callee.name=/^(Res|Response)$/]",
+            'Decorator > CallExpression[callee.name=/^(Res|Response)$/]',
           message:
             'Do not inject the raw response with @Res()/@Response() in controllers. Controllers delegate to services and return values; throw HttpExceptions (NotFoundException, BadRequestException, ...) for error statuses and use @HttpCode() for success codes.',
         },
