@@ -274,12 +274,18 @@ suite('running costs shared to the running cycles (Postgres)', () => {
       actor,
     );
 
+  /**
+   * A cost's parts, oldest cycle first. Not by the part's own `createdAt`: the
+   * parts of one cost are written in one go and often share the millisecond,
+   * so that order was Postgres's choice and this suite failed about one run in
+   * four. Which cycle took the odd piastre is in the amounts, not the order.
+   */
   const partsOf = async (costEntryId: string) =>
     (
       await prisma.runningCostAllocation.findMany({
         where: { costEntryId },
         include: { cycle: { select: { id: true } } },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ cycle: { createdAt: 'asc' } }, { cycleId: 'asc' }],
       })
     ).map((p) => [p.cycle.id, Number(p.amountEgp).toFixed(2)]);
 

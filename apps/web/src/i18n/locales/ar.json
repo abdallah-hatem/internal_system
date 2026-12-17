@@ -98,6 +98,10 @@
     "phoneBar": "التنقل الرئيسي",
     "openMenu": "فتح القائمة",
     "closeMenu": "إغلاق القائمة",
+    "switchToLight": "التبديل إلى الوضع الفاتح",
+    "switchToDark": "التبديل إلى الوضع الداكن",
+    "lightMode": "الوضع الفاتح",
+    "darkMode": "الوضع الداكن",
     "short": {
       "dashboard": "الرئيسية",
       "sales": "المبيعات",

@@ -5,7 +5,6 @@ import { Link, usePathname } from '../../i18n/navigation';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../lib/auth-context';
-import { useTheme } from '../../lib/theme-context';
 import { useDrawnRole } from '../../lib/can';
 import { ToastProvider, ToastBridge } from '../ui/toast';
 import { NotificationBell } from './notification-bell';
@@ -27,7 +26,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Package,
   Route,
   Scale,
@@ -37,7 +35,6 @@ import {
   ShoppingBag,
   ShoppingCart,
   Store,
-  Sun,
   Tag,
   Truck,
   Users,
@@ -45,6 +42,7 @@ import {
 } from '@/components/ui/icons';
 
 import { PhoneBar } from './phone-bar';
+import { ThemeToggle } from './theme-toggle';
 import { AssistantChat } from '@/components/assistant/assistant-chat';
 import { ENABLED_FEATURES } from '../../lib/features';
 import {
@@ -155,7 +153,6 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [signingOut, setSigningOut] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -344,15 +341,7 @@ export function AppShell({
             </div>
 
             {/* Apex Light/Dark Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              className="flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-foreground hover:bg-muted transition-colors"
-            >
-              {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-            </button>
+            <ThemeToggle />
 
             <NotificationBell />
 
