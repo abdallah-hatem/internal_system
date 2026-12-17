@@ -69,19 +69,11 @@ test.describe('Cross-Cutting Concerns', () => {
 
   test('TC-XCUT-04: Language can be switched to Arabic', async ({ page }) => {
     await login(page);
-    const langBtn = page.getByRole('button', { name: /EN/i }).first();
-    if (await langBtn.isVisible()) {
-      await langBtn.click();
-      await page.waitForTimeout(500);
-      // Click AR option
-      const arOption = page.getByRole('button', { name: /AR|عربي/i }).first();
-      if (await arOption.isVisible()) {
-        await arOption.click();
-        await page.waitForTimeout(1000);
-        // URL should now have /ar/
-        expect(page.url()).toMatch(/\/ar\//);
-      }
-    }
+    // v2's switcher: a button naming the other language opens a two-item menu.
+    const header = page.getByRole('banner');
+    await header.getByRole('button', { name: 'العربية' }).click();
+    await header.getByRole('button', { name: 'العربية' }).last().click();
+    await expect(page).toHaveURL(/\/ar\//);
   });
 
   // ── Notifications ───────────────────────────────────────────────────

@@ -25,11 +25,10 @@ test.describe('Products Management Flow', () => {
     await login(page);
     await page.goto(`${BASE}/en/products`);
     await expect(page.getByRole('heading', { name: /Products/i })).toBeVisible({ timeout: 10000 });
-    // Should have table headers
-    // Column headers by role: a page.goto streams the list behind <Suspense>, and
-    // for a moment its hidden copy (<div hidden id="S:0">) holds a second 'SKU'.
-    await expect(page.getByRole('columnheader', { name: 'SKU' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible();
+    // v2 lists products as cards, not a table (Tab 3, option C, 2026-12-17).
+    const grid = page.getByTestId('products-card-grid');
+    await expect(grid).toBeVisible();
+    await expect(grid.getByTestId('product-card').first()).toBeVisible();
   });
 
   test('TC-PROD-02: Products table shows existing products', async ({ page }) => {
