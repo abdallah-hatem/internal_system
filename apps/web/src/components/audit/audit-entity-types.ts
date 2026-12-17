@@ -15,12 +15,14 @@ export const AUDIT_ENTITY_TYPES = [
   'ImportCycle', 'CycleParticipant', 'PurchaseOrder', 'PurchaseOrderItem', 'SupplierRefund',
   'ShippingLeg', 'ShipmentDeparture', 'ShipmentHandover', 'HandoverFreightPayment', 'ShipmentDelivery', 'ShipmentLoss',
   // Stock
-  'InventoryBatch', 'StockTransfer', 'StockDamage',
+  'InventoryBatch', 'StockTransfer', 'StockDamage', 'CycleRemainder',
   // Money
   'FinancialTransaction', 'Settlement', 'Lender', 'LenderFinancing', 'LenderRepayment', 'LenderPlan',
   'CurrencyRate', 'PartnerAccountMovement', 'ProfitDraw',
   // Catalogue and contacts
   'Product', 'Category', 'Supplier', 'Provider',
+  // The public website (v2)
+  'SiteSettings', 'WebsiteInquiry',
   // The office chat
   'AssistantChat',
 ] as const;

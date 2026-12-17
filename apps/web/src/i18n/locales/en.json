@@ -2390,7 +2390,9 @@
       "PartnerAccountMovement": "Partner account entry",
       "HandoverFreightPayment": "Freight payment",
       "StockDamage": "Damaged in storage",
-      "CycleRemainder": "Cycle remainder"
+      "CycleRemainder": "Cycle remainder",
+      "SiteSettings": "Website settings",
+      "WebsiteInquiry": "Website inquiry"
     },
     "dateField": {
       "PROFIT_DRAWN": "The date profit was taken",

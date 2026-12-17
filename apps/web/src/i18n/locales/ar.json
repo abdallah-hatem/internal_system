@@ -2390,7 +2390,9 @@
       "PartnerAccountMovement": "حركة في حساب شريك",
       "HandoverFreightPayment": "سداد شحن",
       "StockDamage": "تلف في المخزن",
-      "CycleRemainder": "بقية دورة"
+      "CycleRemainder": "بقية دورة",
+      "SiteSettings": "إعدادات الموقع",
+      "WebsiteInquiry": "استفسار من الموقع"
     },
     "dateField": {
       "PROFIT_DRAWN": "تاريخ سحب الأرباح",
