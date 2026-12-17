@@ -56,6 +56,10 @@ Stops only for: money, missing access, irreversible data loss.
   - Owner 2026-12-17: **"hold should be 20 mins only"** — added to wave 3a. InstaPay: no proof in 20 min → expires;
     proof stops the clock; payment-not-found renews 20 min. COD (GUESS): the lapsed hold releases the units but the
     order stays awaiting confirmation; confirming re-takes stock or refuses NOT_ENOUGH_STOCK.
+  - ✅ **Wave 3b merged locally** (merge 04bcb7a5): office fonts self-hosted (`next/font/local`, build passes with the
+    network blocked; CI retry hack removed); the 9 failing Node guards green (134/134); Categories search was present —
+    pinned by 5 tests; theme toggle hydration mismatch in dark fixed (`useSyncExternalStore`, 6 errors → 0).
+    web vitest 2215/2215. Queued: the theme toggle's aria-label is hard-coded English.
   - Polish queued: the site's hero still shows the B2B default copy ("…Off Your Shelves") — the SiteSettings defaults
     and seed get B2C copy.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
