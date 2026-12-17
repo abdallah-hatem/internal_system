@@ -87,6 +87,11 @@ Stops only for: money, missing access, irreversible data loss.
     from the top bar (e2e 108 checks nothing is covered on 7 pages); order drawer items stack, 2×2 summary cards,
     in-drawer status instead of a toast, Website Products as cards, filter pills, LTR counters, format-hint placeholders.
     web vitest 2247, guards 134. Queued nits: categories-view `text-white` on destructive; WhatsApp button 4.4:1.
+  - ✅ **Shop audit fixes merged** (5ddaed1b): HOLD badge gone + a guard test scanning buyer copy for
+    hold/reserve/book/محجوز/حجز; cash orders never mention a transfer, per-status messages; maintenance keeps `/order/*`
+    and `/track` open with a "closed to new orders" band; InstaPay trip ends at Delivered; sold out shows only "Sold
+    out"; − n + stepper; pager fixed; `dir` follows typing; hero callouts clear the ring; real 404s; agent-servers.sh
+    builds packages/shared. site vitest 119, real-API e2e 19/19.
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
