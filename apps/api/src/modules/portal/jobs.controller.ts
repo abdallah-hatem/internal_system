@@ -5,6 +5,7 @@ import { HoldsScheduler } from './holds.scheduler';
 import { PaymentPlansService } from '../payment-plans/payment-plans.service';
 import { LendersService } from '../lenders/lenders.service';
 import { SalesService } from '../sales/sales.service';
+import { ShopScheduler } from '../shop/shop.scheduler';
 import { Surface } from '../../common/surface';
 import { unauthorized } from '../../common/api-error';
 
@@ -36,6 +37,7 @@ export class JobsController {
     private plans: PaymentPlansService,
     private lenders: LendersService,
     private sales: SalesService,
+    private shop: ShopScheduler,
   ) {}
 
   /**
@@ -51,7 +53,10 @@ export class JobsController {
   async sweepHolds(@Headers('authorization') authorization?: string) {
     this.assertScheduled(authorization, 'the sweep');
     await this.holds.sweep();
-    return { ok: true, ranAt: new Date().toISOString() };
+    // The public shop's unpaid or unconfirmed orders past their 24 hours
+    // (§24) ride the same call: Vercel's plan allows two crons, both used.
+    const shop = await this.shop.sweep();
+    return { ok: true, ranAt: new Date().toISOString(), shop };
   }
 
   /**

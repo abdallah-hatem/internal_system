@@ -1240,7 +1240,9 @@
     "SALE_RETURNED_CREDIT": "{by} سجّل مرتجعًا من {shop} على {orderNo} — خُصم {refund} جنيه من المستحق",
     "SALE_RETURNED_CASH": "{by} سجّل مرتجعًا من {shop} على {orderNo} — رُدّ {refund} جنيه نقدًا",
     "PAYMENT_REVERSED": "{by} عكس دفعة {amount} جنيه من {shop}: {reason}",
-    "ORDER_CANCELLED": "{by} ألغى {orderNo} لـ {shop} ({total} جنيه)"
+    "ORDER_CANCELLED": "{by} ألغى {orderNo} لـ {shop} ({total} جنيه)",
+    "SHOP_ORDER_PLACED": "طلب جديد من المتجر {number} من {buyer}",
+    "SHOP_PAYMENT_PROOF_SENT": "{buyer} أرسل إثبات تحويل InstaPay للطلب {number} — راجع وصول المبلغ"
   },
   "auditLogs": {
     "title": "سجلات التدقيق",
@@ -1716,7 +1718,8 @@
       "handover": "الإرسالية",
       "freightPayment": "سداد الشحن",
       "stockDamage": "التلف",
-      "remainder": "البقية"
+      "remainder": "البقية",
+      "shopOrder": "طلب المتجر"
     },
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
     "ACCOUNT_INACTIVE": "هذا الحساب غير مُفعّل.",
@@ -1832,7 +1835,7 @@
     "NOTHING_APPROVED": "لم تتم الموافقة على أي صنف. ارفض الطلب بدلًا من ذلك حتى يعرف المحل السبب.",
     "REASON_REQUIRED": "اذكر السبب حتى يعرف المحل ما يفعله بعد ذلك.",
     "FILE_EMPTY": "هذا الملف فارغ.",
-    "FILE_TOO_LARGE": "حجم الصورة أكبر من {maxMb} ميجابايت.",
+    "FILE_TOO_LARGE": "حجم الصورة أكبر من {mb} ميجابايت.",
     "FILE_NOT_AN_IMAGE": "هذا الملف ليس صورة يمكن قراءتها.",
     "FILE_REQUIRED": "لم يتم إرسال أي ملف.",
     "PRIMARY_ORIGINAL_ONLY": "يمكن اختيار صورة المنتج الأصلية فقط كصورة رئيسية.",
@@ -2110,7 +2113,32 @@
     "REMAINDER_DATE_BEFORE": "أُبقيت {cycle} مفتوحة يوم {opened}؛ لا يمكن تأريخ شيء عليها بيوم {day}، قبل وجودها.",
     "REMAINDER_PAID_IN_MORE_THAN_OWED": "على {partner} ‏{owed} جنيه لـ {cycle}؛ و{amount} جنيه أكثر من ذلك.",
     "TRANSFER_UNDO_REMAINDER": "هذا النقل أبقى {cycle} مفتوحة؛ ألغِه بزر «إلغاء إبقاء الباقي مفتوحًا» في تبويب البقية.",
-    "EXIT_REMAINDER_OPEN": "{cycle} مفتوحة كبقية؛ لا يمكن صرف مستحقات مستثمر وإخراجه ما دامت مفتوحة. سوِّها أو تراجع عن إبقائها مفتوحة أولًا."
+    "EXIT_REMAINDER_OPEN": "{cycle} مفتوحة كبقية؛ لا يمكن صرف مستحقات مستثمر وإخراجه ما دامت مفتوحة. سوِّها أو تراجع عن إبقائها مفتوحة أولًا.",
+    "SHOP_ORDER_EXPIRED": "انتهت مهلة الطلب {order}: انتهى الحجز قبل الدفع أو التأكيد.",
+    "SHOP_ORDER_WRONG_STATUS": "الطلب {order} حالته {status}، فلا يمكن تنفيذ هذا عليه الآن.",
+    "STALE_VERSION": "تم تعديل الطلب {order} من شخص آخر في نفس الوقت. افتحه من جديد.",
+    "SPAM": "يبدو أن هذا الطلب آلي فتم رفضه.",
+    "SHOP_CLOSED": "المتجر لا يستقبل طلبات الآن.",
+    "COD_DISABLED": "الدفع عند الاستلام غير متاح الآن.",
+    "INSTAPAY_UNAVAILABLE": "InstaPay غير متاح بعد؛ اختر الدفع عند الاستلام.",
+    "GOVERNORATE_NOT_DELIVERED": "لا نوصل إلى {governorate} حالياً.",
+    "SHOP_QTY_LIMIT": "الحد الأقصى {max} من المنتج الواحد في الطلب.",
+    "PRODUCT_UNAVAILABLE": "{product} غير متاح للبيع في المتجر.",
+    "COD_LIMIT": "الدفع عند الاستلام للطلبات حتى {max} جنيه؛ ادفع عن طريق InstaPay.",
+    "IDEMPOTENCY_KEY_REUSED": "تم استخدام صفحة الدفع هذه لطلب آخر. أعد تحميل الصفحة وحاول مرة أخرى.",
+    "PROOF_TOO_LARGE": "حجم الملف أكبر من {mb} ميجابايت.",
+    "PROOF_TYPE": "أرسل صورة (JPEG أو PNG أو WebP أو HEIC) أو ملف PDF للتحويل.",
+    "DELIVERY_FEE_TWICE": "للمحافظة {governorate} رسوم توصيل مكررة؛ اترك واحدة.",
+    "COD_LIMIT_INVALID": "حد الدفع عند الاستلام يجب أن يكون أكبر من صفر. أوقف الدفع عند الاستلام بدلاً من ذلك.",
+    "PHONE_INVALID": "هذا ليس رقم موبايل مصري (010 أو 011 أو 012 أو 015 وثمانية أرقام).",
+    "SHOP_SALE_ALREADY_PAID": "يوجد مبلغ مسجل بالفعل على بيع الطلب {order}، فلا يمكن تسجيل النقدية مرة أخرى.",
+    "REFUND_REQUIRED": "تم دفع الطلب {order} ({total} جنيه). أعد المبلغ عن طريق InstaPay أولاً، ثم ألغِ الطلب مع تسجيل الاسترداد.",
+    "SLUG_TAKEN": "يوجد منتج آخر يستخدم العنوان \"{slug}\".",
+    "SLUG_INVALID": "العنوان حروف إنجليزية صغيرة وأرقام بينها شرطة واحدة، بحد أقصى 80 حرفاً.",
+    "TOO_MANY_REQUESTS": "محاولات كثيرة من هذا الاتصال. انتظر بضع دقائق وحاول مرة أخرى.",
+    "MAINTENANCE": "المتجر في صيانة الآن. حاول مرة أخرى بعد قليل.",
+    "ORDER_NOT_AWAITING_PAYMENT": "الطلب {order} لا ينتظر دفعة، فلا يمكن إرسال إثبات له.",
+    "PROOF_EMPTY": "لم يتم إرسال أي ملف."
   },
   "requests": {
     "tabs": {
@@ -2266,7 +2294,8 @@
       "BANK_TRANSFER": "تحويل بنكي",
       "CHEQUE": "شيك",
       "BANK": "تحويل بنكي",
-      "MOBILE_WALLET": "محفظة إلكترونية"
+      "MOBILE_WALLET": "محفظة إلكترونية",
+      "INSTAPAY": "إنستاباي"
     },
     "costBasis": {
       "PER_PIECE": "بالقطعة",
@@ -2415,7 +2444,9 @@
       "StockDamage": "تلف في المخزن",
       "CycleRemainder": "بقية دورة",
       "SiteSettings": "إعدادات الموقع",
-      "WebsiteInquiry": "استفسار من الموقع"
+      "WebsiteInquiry": "استفسار من الموقع",
+      "ShopOrder": "طلب المتجر",
+      "ShopSettings": "إعدادات المتجر"
     },
     "dateField": {
       "PROFIT_DRAWN": "تاريخ سحب الأرباح",

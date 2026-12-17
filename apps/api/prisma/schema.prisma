@@ -47,6 +47,7 @@ model User {
   /// Profit he took before his cycles were settled (§8, 2026-11-08).
   profitDraws           ProfitDraw[]             @relation("ProfitDrawPartner")
   saleOrders            SaleOrder[]              @relation("CreatedSaleOrderUser")
+  shopOrderEvents       ShopOrderEvent[]         @relation("ShopOrderEventUser")
   payments              Payment[]                @relation("CreatedPaymentUser")
   productRequests       ProductRequest[]         @relation("CreatedProductRequestUser")
   financialTransactions FinancialTransaction[]   @relation("LedgerActor")
@@ -120,6 +121,9 @@ model Category {
   // present, ignoring case, through the partial index `categories_name_ar_key`
   // on lower(name_ar), which Prisma cannot express.
   nameAr    String?  @map("name_ar")
+  /// The shop's URL for it (`/c/<slug>`, BUSINESS_LOGIC §24, 2026-12-17). Made from the English name when a category
+  /// is created (the `categories_fill_slug` trigger, which Prisma cannot express), editable, unique.
+  slug      String?  @unique
   parentId  String?  @map("parent_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
@@ -133,23 +137,26 @@ model Category {
 }
 
 model Product {
-  id            String   @id @default(uuid()) @db.Uuid
-  sku           String   @unique
-  name          String
+  id                     String   @id @default(uuid()) @db.Uuid
+  sku                    String   @unique
+  name                   String
+  /// The shop's URL for it (`/p/<slug>`, BUSINESS_LOGIC §24, 2026-12-17). Made from the English name when a product
+  /// is created (the `products_fill_slug` trigger), editable from the Website CMS, unique. A renamed product keeps it.
+  slug                   String?  @unique
   // Optional Arabic name and description (BUSINESS_LOGIC §3, owner
   // 2026-10-14). Shown to an Arabic reader when present, the English otherwise.
-  nameAr        String?  @map("name_ar")
+  nameAr                 String?  @map("name_ar")
   // `arabicSearchKey(nameAr)` (common/arabic-names.ts, §3 2026-10-15): what a
   // search compares, because `contains` cannot fold أ/ا, ة/ه, ى/ي or marks.
   // Written beside nameAr on every write, never shown, omitted from every
   // query result by PrismaService. Postgres's `arabic_search_key()` is the
   // same rule for the backfill and check-data.
-  nameArSearch  String?  @map("name_ar_search")
-  categoryId    String?  @map("category_id") @db.Uuid
-  description   String?
-  descriptionAr String?  @map("description_ar")
-  barcode       String?
-  status        String   @default("ACTIVE")
+  nameArSearch           String?  @map("name_ar_search")
+  categoryId             String?  @map("category_id") @db.Uuid
+  description            String?
+  descriptionAr          String?  @map("description_ar")
+  barcode                String?
+  status                 String   @default("ACTIVE")
   minStock               Decimal? @map("min_stock") @db.Decimal(18, 3)
   unitWeightKg           Decimal? @map("unit_weight_kg") @db.Decimal(18, 3)
   publishedOnWebsite     Boolean  @default(false) @map("published_on_website")
@@ -175,6 +182,7 @@ model Product {
   orderRequestItems  OrderRequestItem[]
   stockTransferLines StockTransferLine[]
   websiteInquiries   WebsiteInquiry[]
+  shopOrderLines     ShopOrderLine[]
 
   // The website lists published products in their sort order (20261217100000_website_cms).
   @@index([publishedOnWebsite, websiteSortOrder], map: "products_published_on_website_idx")
@@ -1256,6 +1264,9 @@ model InventoryReservation {
   batchId        String            @map("batch_id") @db.Uuid
   saleOrderId    String?           @map("sale_order_id") @db.Uuid
   orderRequestId String?           @map("order_request_id") @db.Uuid
+  /// A rider's order from the public shop (BUSINESS_LOGIC §24). Exactly one of the three owners is set
+  /// (`inventory_reservations_one_owner`).
+  shopOrderId    String?           @map("shop_order_id") @db.Uuid
   qty            Decimal           @db.Decimal(18, 3)
   status         ReservationStatus @default(ACTIVE)
   expiresAt      DateTime?         @map("expires_at") @db.Timestamptz()
@@ -1266,8 +1277,10 @@ model InventoryReservation {
   batch        InventoryBatch @relation(fields: [batchId], references: [id])
   saleOrder    SaleOrder?     @relation(fields: [saleOrderId], references: [id])
   orderRequest OrderRequest?  @relation(fields: [orderRequestId], references: [id], onDelete: Cascade)
+  shopOrder    ShopOrder?     @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
 
   @@index([status, expiresAt])
+  @@index([shopOrderId])
   @@map("inventory_reservations")
 }
 
@@ -1336,6 +1349,9 @@ model Customer {
   /// The shop's branches (BUSINESS_LOGIC §7, "A customer with branches",
   /// 2026-10-25). One owner pays for all of them; a branch is never a customer.
   branches CustomerBranch[]
+
+  /// Orders this rider placed on the public shop (BUSINESS_LOGIC §24).
+  shopOrders ShopOrder[]
 
   @@map("customers")
 }
@@ -1412,6 +1428,8 @@ model SaleOrder {
   priceAdjustments SalePriceAdjustment[]
 
   orderRequest OrderRequest?
+  /// The public shop's order this sale was made from (BUSINESS_LOGIC §24).
+  shopOrder    ShopOrder?
   /// The instalment plan agreed from this sale's Contract button (§7, 2026-10-16).
   paymentPlan  PaymentPlan?
 
@@ -2203,24 +2221,42 @@ model UsedNonce {
  * from the Office Dashboard (apps/web). Row id is always 'default'.
  */
 model SiteSettings {
-  id                 String   @id @default("default")
-  brandNameEn        String   @default("S&F Moto Wholesale") @map("brand_name_en")
-  brandNameAr        String   @default("S&F لتجارة قطع الغيار بالجملة") @map("brand_name_ar")
-  taglineEn          String   @default("Direct China & UAE Import · B2B Wholesale") @map("tagline_en")
-  taglineAr          String   @default("استيراد مباشر من الصين والإمارات · جملة فقط") @map("tagline_ar")
-  heroTitleEn        String   @default("Motorcycle Gear Built to Move Off Your Shelves.") @map("hero_title_en")
-  heroTitleAr        String   @default("إكسسوارات وسماعات موتوسيكلات بجودة استيراد مباشر لمحلك.") @map("hero_title_ar")
-  heroSubtitleEn     String   @default("") @map("hero_subtitle_en")
-  heroSubtitleAr     String   @default("") @map("hero_subtitle_ar")
-  heroImageUrl       String?  @map("hero_image_url")
-  whatsappNumber     String   @default("201000000000") @map("whatsapp_number")
-  phoneNumber        String   @default("") @map("phone_number")
-  addressEn          String   @default("Cairo, Egypt") @map("address_en")
-  addressAr          String   @default("القاهرة، مصر") @map("address_ar")
-  showPricesGlobally Boolean  @default(true) @map("show_prices_globally")
-  maintenanceMode    Boolean  @default(false) @map("maintenance_mode")
-  updatedByUserId    String?  @map("updated_by_user_id") @db.Uuid
-  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  id                 String  @id @default("default")
+  brandNameEn        String  @default("S&F Moto Wholesale") @map("brand_name_en")
+  brandNameAr        String  @default("S&F لتجارة قطع الغيار بالجملة") @map("brand_name_ar")
+  taglineEn          String  @default("Direct China & UAE Import · B2B Wholesale") @map("tagline_en")
+  taglineAr          String  @default("استيراد مباشر من الصين والإمارات · جملة فقط") @map("tagline_ar")
+  heroTitleEn        String  @default("Motorcycle Gear Built to Move Off Your Shelves.") @map("hero_title_en")
+  heroTitleAr        String  @default("إكسسوارات وسماعات موتوسيكلات بجودة استيراد مباشر لمحلك.") @map("hero_title_ar")
+  heroSubtitleEn     String  @default("") @map("hero_subtitle_en")
+  heroSubtitleAr     String  @default("") @map("hero_subtitle_ar")
+  heroImageUrl       String? @map("hero_image_url")
+  whatsappNumber     String  @default("201000000000") @map("whatsapp_number")
+  phoneNumber        String  @default("") @map("phone_number")
+  addressEn          String  @default("Cairo, Egypt") @map("address_en")
+  addressAr          String  @default("القاهرة، مصر") @map("address_ar")
+  showPricesGlobally Boolean @default(true) @map("show_prices_globally")
+  maintenanceMode    Boolean @default(false) @map("maintenance_mode")
+
+  // ── The public shop (BUSINESS_LOGIC §24, `ShopSettings` in packages/shared/src/shop.ts) ──
+  /// Off: the site shows products and refuses new orders (SHOP_CLOSED).
+  shopOrdersOpen          Boolean  @default(true) @map("shop_orders_open")
+  shopInstapayAddress     String   @default("") @map("shop_instapay_address")
+  shopInstapayAccountName String   @default("") @map("shop_instapay_account_name")
+  shopInstapayPhone       String   @default("") @map("shop_instapay_phone")
+  shopInstapayLink        String?  @map("shop_instapay_link")
+  shopInstapayQrUrl       String?  @map("shop_instapay_qr_url")
+  shopCodEnabled          Boolean  @default(true) @map("shop_cod_enabled")
+  /// A cash-on-delivery order above this total is refused (COD_LIMIT). Null: no cap.
+  shopCodMaxTotalEgp      Decimal? @map("shop_cod_max_total_egp") @db.Decimal(18, 2)
+  /// Delivery is free once the goods reach this. Null: never free.
+  shopFreeDeliveryFromEgp Decimal? @map("shop_free_delivery_from_egp") @db.Decimal(18, 2)
+  /// `DeliveryFee[]`: a fee per governorate, and whether it is delivered to at all.
+  shopDeliveryFees        Json     @default("[]") @map("shop_delivery_fees")
+  /// `ShopPages`: about, delivery & returns, privacy and terms, in both languages.
+  shopPages               Json     @default("{}") @map("shop_pages")
+  updatedByUserId         String?  @map("updated_by_user_id") @db.Uuid
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
   @@map("site_settings")
 }
@@ -2248,4 +2284,128 @@ model WebsiteInquiry {
   @@index([status, createdAt])
   @@index([productId])
   @@map("website_inquiries")
+}
+
+// ─── The public shop (BUSINESS_LOGIC §24, docs/business/24-public-shop.md) ─
+
+/// Where a rider's order is. The transitions live in `modules/shop/shop-order-status.ts`.
+enum ShopOrderStatus {
+  AWAITING_PAYMENT
+  PAYMENT_SUBMITTED
+  AWAITING_CONFIRMATION
+  PAID
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  RETURNED
+  CANCELLED
+  EXPIRED
+}
+
+enum ShopPaymentMethod {
+  INSTAPAY
+  COD
+}
+
+/// A rider's order from the public shop, before and after it is a sale.
+/// Deliberately not an `OrderRequest`: that is a portal shop owner's request, tied to a
+/// verified B2B customer and a login. A rider has neither until the office takes the money
+/// (InstaPay) or confirms by phone (COD) — only then is a B2C customer found or made and the
+/// sale created, through `SalesService`, so the sale is like any other.
+model ShopOrder {
+  id             String            @id @default(uuid()) @db.Uuid
+  /// `SF-` and seven random digits. Never enough on its own: reading needs the phone too.
+  number         String            @unique
+  /// The checkout page's key. The unique index is what makes a double tap one order.
+  idempotencyKey String            @unique @map("idempotency_key") @db.Uuid
+  /// 'ar' | 'en': the language every message to the buyer is written in.
+  locale         String
+  status         ShopOrderStatus
+  paymentMethod  ShopPaymentMethod @map("payment_method")
+  buyerName      String            @map("buyer_name")
+  /// Normalised: 01XXXXXXXXX.
+  buyerPhone     String            @map("buyer_phone")
+  buyerEmail     String?           @map("buyer_email")
+  /// An EGYPT_GOVERNORATES code.
+  governorate    String
+  city           String
+  addressLine    String            @map("address_line")
+  addressNotes   String?           @map("address_notes")
+  /// The goods, at the server's B2C prices when it was placed.
+  subtotal       Decimal           @db.Decimal(18, 2)
+  deliveryFee    Decimal           @map("delivery_fee") @db.Decimal(18, 2)
+  total          Decimal           @db.Decimal(18, 2)
+  /// While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends. Null while the
+  /// office checks a proof, and once it is a sale.
+  holdExpiresAt  DateTime?         @map("hold_expires_at") @db.Timestamptz()
+  /// The office's last reason: payment not found, cancelled, returned.
+  reason         String?
+  customerId     String?           @map("customer_id") @db.Uuid
+  saleOrderId    String?           @unique @map("sale_order_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
+  version        Int               @default(1)
+
+  customer     Customer?              @relation(fields: [customerId], references: [id])
+  saleOrder    SaleOrder?             @relation(fields: [saleOrderId], references: [id])
+  lines        ShopOrderLine[]
+  events       ShopOrderEvent[]
+  proofs       ShopPaymentProof[]
+  reservations InventoryReservation[]
+
+  @@index([status, holdExpiresAt])
+  @@index([buyerPhone])
+  @@index([createdAt])
+  @@map("shop_orders")
+}
+
+/// One product on a shop order, priced when it was placed.
+model ShopOrderLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  shopOrderId String  @map("shop_order_id") @db.Uuid
+  productId   String  @map("product_id") @db.Uuid
+  qty         Int
+  unitPrice   Decimal @map("unit_price") @db.Decimal(18, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(18, 2)
+
+  shopOrder ShopOrder @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id])
+
+  @@index([shopOrderId])
+  @@map("shop_order_lines")
+}
+
+/// Every status a shop order passed through, who moved it and why. Written with each change.
+model ShopOrderEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  shopOrderId String          @map("shop_order_id") @db.Uuid
+  status      ShopOrderStatus
+  note        String?
+  /// The partner who moved it; null for the buyer and for the clock.
+  byUserId    String?         @map("by_user_id") @db.Uuid
+  at          DateTime        @default(now()) @db.Timestamptz()
+
+  shopOrder ShopOrder @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  by        User?     @relation("ShopOrderEventUser", fields: [byUserId], references: [id])
+
+  @@index([shopOrderId, at])
+  @@map("shop_order_events")
+}
+
+/// A transfer screenshot (or PDF) the buyer sent. Private: only core partners read it, through
+/// `GET /shop/orders/:id/proofs/:proofId`. Never replaced: a second proof is a second row.
+model ShopPaymentProof {
+  id          String   @id @default(uuid()) @db.Uuid
+  shopOrderId String   @map("shop_order_id") @db.Uuid
+  objectKey   String   @unique @map("object_key")
+  /// Sniffed from the leading bytes, not taken from the upload.
+  mimeType    String   @map("mime_type")
+  sizeBytes   Int      @map("size_bytes")
+  reference   String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  shopOrder ShopOrder @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+
+  @@index([shopOrderId])
+  @@map("shop_payment_proofs")
 }

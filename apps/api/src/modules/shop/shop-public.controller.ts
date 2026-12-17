@@ -1,0 +1,158 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+
+import { Surface } from '../../common/surface';
+import {
+  RateLimit,
+  RateLimitGuard,
+} from '../../common/guards/rate-limit.guard';
+import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
+import { apiBase } from './api-base';
+import { ProofSizeInterceptor } from './proof-size.interceptor';
+import { ShopCatalogueService } from './shop-catalogue.service';
+import { ShopOrdersService } from './shop-orders.service';
+import { ShopSettingsService } from './shop-settings.service';
+
+const TEN_MINUTES = 10 * 60 * 1000;
+
+/**
+ * The public shop (BUSINESS_LOGIC §24; contract: plan §10 and
+ * packages/shared/src/shop.ts). No login. Writes are rate-limited per address.
+ */
+@ApiTags('Public Shop')
+@Surface('public')
+@UseGuards(RateLimitGuard)
+@Controller('public/shop')
+export class ShopPublicController {
+  constructor(
+    private config: ConfigService,
+    private settings: ShopSettingsService,
+    private catalogue: ShopCatalogueService,
+    private orders: ShopOrdersService,
+  ) {}
+
+  @Get('config')
+  @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120')
+  @ApiOperation({
+    summary: 'Brand, InstaPay, delivery fees and pages for the shop',
+  })
+  async getConfig() {
+    return { data: await this.settings.publicConfig() };
+  }
+
+  @Get('categories')
+  @Header('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300')
+  @ApiOperation({ summary: 'Categories with at least one product for sale' })
+  async categories() {
+    return { data: await this.catalogue.categories() };
+  }
+
+  @Get('products')
+  @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120')
+  @ApiOperation({
+    summary: 'Products for sale: B2C price and a stock band, never a count',
+  })
+  products(@Query() query: Record<string, unknown>, @Req() req: Request) {
+    // `z.coerce.boolean` reads the string "false" as true.
+    const q = { ...query };
+    if (q.featured === 'false' || q.featured === '') delete q.featured;
+    return this.catalogue.list(q, apiBase(this.config, req));
+  }
+
+  @Get('products/:slug')
+  @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120')
+  @ApiOperation({ summary: 'One product for sale, by its slug' })
+  async product(@Param('slug') slug: string, @Req() req: Request) {
+    return {
+      data: await this.catalogue.bySlug(slug, apiBase(this.config, req)),
+    };
+  }
+
+  /** 201 for a new order; 200 with the same order when the idempotency key already placed one. */
+  @Post('orders')
+  @RateLimit(10, TEN_MINUTES)
+  @ApiOperation({ summary: 'Place an order (InstaPay or cash on delivery)' })
+  async place(
+    @Body() body: unknown,
+    @Req() req: Request,
+    // The one status @HttpCode cannot say: 200 for a key that already placed
+    // the order, 201 for a new one (plan §10).
+    // eslint-disable-next-line no-restricted-syntax
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { order, created } = await this.orders.place(
+      body,
+      apiBase(this.config, req),
+    );
+    // eslint-disable-next-line no-restricted-syntax -- see the parameter above
+    res.status(created ? 201 : 200);
+    return { data: order };
+  }
+
+  @Get('orders/:number')
+  @RateLimit(60, TEN_MINUTES)
+  @ApiOperation({
+    summary: 'An order, by its number and the phone it was placed with',
+  })
+  async read(
+    @Param('number') number: string,
+    @Query('phone') phone: string,
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.orders.readPublic(
+        number,
+        phone,
+        apiBase(this.config, req),
+      ),
+    };
+  }
+
+  @Post('orders/:number/payment-proof')
+  @HttpCode(200)
+  @RateLimit(10, TEN_MINUTES)
+  @UseInterceptors(
+    // Outermost, so multer's own refusal of a file over the limit comes back
+    // as the coded PROOF_TOO_LARGE rather than a bare 413.
+    ProofSizeInterceptor,
+    FileInterceptor('file', {
+      limits: { fileSize: SHOP_PROOF_MAX_BYTES, files: 1 },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Send the InstaPay transfer screenshot (image or PDF, 5 MB)',
+  })
+  async proof(
+    @Param('number') number: string,
+    @Body() fields: Record<string, unknown>,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.orders.addProof(
+        number,
+        fields,
+        file,
+        apiBase(this.config, req),
+      ),
+    };
+  }
+}

@@ -163,3 +163,60 @@ export async function takeFromBatch(
   });
   if (taken.count !== 1) throw refusal();
 }
+
+/**
+ * Set `wanted` units of each product aside, oldest batch first — a shop's
+ * request (portal) or a rider's shop order (§24). The one definition of taking
+ * a hold: FIFO, as a sale allocates, so a hold sits on the units the order
+ * would have taken; and only what is free on each batch, since an earlier hold
+ * may already be on part of it.
+ *
+ * The caller has locked the products' batches (`lockBatchesOf`) and checked
+ * availability in the same transaction. If the batches still cannot cover it,
+ * something changed under us and `refusal()` is thrown rather than holding
+ * less than was asked for.
+ */
+export async function holdUnits(
+  db: Pick<Db, 'inventoryBatch' | 'inventoryReservation'>,
+  owner: { orderRequestId: string } | { shopOrderId: string },
+  wanted: Map<string, Prisma.Decimal>,
+  expiresAt: Date | null,
+  refusal: () => HttpException,
+): Promise<void> {
+  for (const [productId, qty] of wanted) {
+    let remaining = new Prisma.Decimal(qty);
+    const batches = await db.inventoryBatch.findMany({
+      where: {
+        productId,
+        verificationStatus: 'VERIFIED',
+        saleableQty: { gt: 0 },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const held = await liveHeldByBatch(
+      db,
+      batches.map((b) => b.id),
+    );
+    for (const batch of batches) {
+      if (remaining.lte(0)) break;
+      const free = freeOnBatch({
+        verificationStatus: batch.verificationStatus,
+        saleableQty: batch.saleableQty,
+        heldQty: held.get(batch.id) ?? 0,
+      });
+      if (free.lte(0)) continue;
+      const take = Prisma.Decimal.min(free, remaining);
+      await db.inventoryReservation.create({
+        data: {
+          batchId: batch.id,
+          ...owner,
+          qty: take,
+          expiresAt,
+          status: 'ACTIVE',
+        },
+      });
+      remaining = remaining.sub(take);
+    }
+    if (remaining.gt(0)) throw refusal();
+  }
+}

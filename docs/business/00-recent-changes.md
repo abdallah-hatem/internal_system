@@ -9,6 +9,10 @@ Last updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the main 
 
 ---
 
+**The public shop's backend (§24)** — 2026-12-17, owner ("this website is a b2c shop", InstaPay approved by hand, "and a cash on delivery of course", then "go"). On `shop/backend`, not merged. A new `ShopOrder` (not an extended `OrderRequest`): placed at the server's B2C price with the units held 24 hours, an InstaPay proof checked by a partner (payment received makes the sale, paid in full by InstaPay) or a cash order confirmed by phone (the sale, unpaid; delivered records the cash), refused at the door returned through the sale return, cancel after payment a recorded refund. The delivery fee is other income beside the sale (GUESS). Slugs on products and categories; shop settings on `site_settings`; buyer email through Resend when configured, a WhatsApp text with every office action. Guesses marked in §24.
+
+---
+
 **S&F v2: Website CMS, Primary product photo, & Storefront/Requests removal** — 2026-12-17, owner (on branch `v2`). Old `apps/storefront` and the office `Requests` sidebar tab are removed, replaced by Website CMS (`site_settings`, `website_inquiries`, product website publishing fields, public `/api/v1/public/website/*` endpoints with toggleable wholesale pricing and `WEBSITE_INQUIRY_RECEIVED` partner notifications; §12). Products support a chosen **Main** photo (`file_assets.is_primary`, `PUT /api/v1/files/:id/primary`, auto-primary on first upload, auto-fallback on delete), and Products/Categories render as 9/page card grids with top-level root pagination for Categories (§3).
 
 ---

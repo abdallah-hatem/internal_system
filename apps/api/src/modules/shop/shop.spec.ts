@@ -1,0 +1,421 @@
+/**
+ * The public shop's pure rules (BUSINESS_LOGIC §24): the status table, the
+ * proof sniffing, the buyer's messages, the refusals a body can earn, the rate
+ * limit and the email that must never fail an order. The money and the stock
+ * are tested end to end in 34-business-invariants (TC-INV-97…115).
+ */
+import { ExecutionContext, HttpException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import type { ShopOrderStatus, ShopPaymentMethod } from '@prisma/client';
+
+import { createShopOrderSchema } from '../../shared-contract/shop';
+import { RateLimitGuard, clientIp } from '../../common/guards/rate-limit.guard';
+import { ShopEmailService } from './shop-email.service';
+import { buyerMessage, whatsappUrl } from './shop-messages';
+import {
+  SHOP_MOVES,
+  isLapsed,
+  nextStatus,
+  type ShopAction,
+} from './shop-order-status';
+import { sniffProof } from './shop-orders.service';
+import { parseOrRefuse } from './zod-refusal';
+
+const codeOf = (fn: () => unknown): string | undefined => {
+  try {
+    fn();
+  } catch (e) {
+    const body = (e as HttpException).getResponse() as { code?: string };
+    return body.code;
+  }
+  return undefined;
+};
+
+const order = (
+  status: ShopOrderStatus,
+  paymentMethod: ShopPaymentMethod = 'INSTAPAY',
+  over: Partial<{ holdExpiresAt: Date | null; version: number }> = {},
+) => ({
+  number: 'SF-1234567',
+  status,
+  paymentMethod,
+  holdExpiresAt: new Date(Date.now() + 60_000),
+  version: 3,
+  ...over,
+});
+
+describe('shop order status (§24)', () => {
+  it('takes an InstaPay order through proof, payment, shipping and delivery', () => {
+    expect(nextStatus(order('PAYMENT_SUBMITTED'), 'payment-received', 3)).toBe(
+      'PAID',
+    );
+    expect(
+      nextStatus(order('PAID', 'INSTAPAY', { holdExpiresAt: null }), 'ship', 3),
+    ).toBe('SHIPPED');
+    expect(
+      nextStatus(
+        order('SHIPPED', 'INSTAPAY', { holdExpiresAt: null }),
+        'deliver',
+        3,
+      ),
+    ).toBe('DELIVERED');
+  });
+
+  it('never ships what is unpaid (InstaPay) or unconfirmed (COD)', () => {
+    for (const s of ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED'] as const) {
+      expect(codeOf(() => nextStatus(order(s), 'ship', 3))).toBe(
+        'SHOP_ORDER_WRONG_STATUS',
+      );
+    }
+    expect(
+      codeOf(() =>
+        nextStatus(order('AWAITING_CONFIRMATION', 'COD'), 'ship', 3),
+      ),
+    ).toBe('SHOP_ORDER_WRONG_STATUS');
+  });
+
+  it('keeps each method to its own road', () => {
+    // COD has no InstaPay approval; InstaPay is never "refused at the door".
+    expect(
+      codeOf(() =>
+        nextStatus(
+          order('AWAITING_CONFIRMATION', 'COD'),
+          'payment-received',
+          3,
+        ),
+      ),
+    ).toBe('SHOP_ORDER_WRONG_STATUS');
+    expect(
+      codeOf(() =>
+        nextStatus(
+          order('SHIPPED', 'INSTAPAY', { holdExpiresAt: null }),
+          'returned',
+          3,
+        ),
+      ),
+    ).toBe('SHOP_ORDER_WRONG_STATUS');
+    expect(
+      codeOf(() => nextStatus(order('PAID', 'INSTAPAY'), 'confirm', 3)),
+    ).toBe('SHOP_ORDER_WRONG_STATUS');
+  });
+
+  it('nothing moves out of a final status, and nothing is cancelled once shipped', () => {
+    const actions = Object.keys(SHOP_MOVES) as ShopAction[];
+    for (const s of [
+      'DELIVERED',
+      'RETURNED',
+      'CANCELLED',
+      'SHIPPED',
+    ] as const) {
+      for (const a of actions.filter(
+        (x) => x !== 'deliver' && x !== 'returned',
+      )) {
+        expect(
+          codeOf(() =>
+            nextStatus(order(s, 'COD', { holdExpiresAt: null }), a, 3),
+          ),
+        ).toBeDefined();
+      }
+    }
+    for (const s of [
+      'DELIVERED',
+      'RETURNED',
+      'CANCELLED',
+      'EXPIRED',
+    ] as const) {
+      for (const a of actions) {
+        expect(
+          codeOf(() =>
+            nextStatus(order(s, 'COD', { holdExpiresAt: null }), a, 3),
+          ),
+        ).toBeDefined();
+      }
+    }
+  });
+
+  it('refuses a stale version before anything else', () => {
+    expect(
+      codeOf(() =>
+        nextStatus(order('PAYMENT_SUBMITTED'), 'payment-received', 2),
+      ),
+    ).toBe('STALE_VERSION');
+  });
+
+  it('treats a lapsed hold as expired even before the job marks it', () => {
+    const lapsed = order('AWAITING_CONFIRMATION', 'COD', {
+      holdExpiresAt: new Date(Date.now() - 1),
+    });
+    expect(isLapsed(lapsed)).toBe(true);
+    expect(codeOf(() => nextStatus(lapsed, 'confirm', 3))).toBe(
+      'SHOP_ORDER_EXPIRED',
+    );
+    expect(codeOf(() => nextStatus(order('EXPIRED', 'COD'), 'cancel', 3))).toBe(
+      'SHOP_ORDER_EXPIRED',
+    );
+    // A held proof stops the clock: no deadline, never lapsed.
+    expect(
+      isLapsed(order('PAYMENT_SUBMITTED', 'INSTAPAY', { holdExpiresAt: null })),
+    ).toBe(false);
+    // A paid order is not on a clock at all, whatever the column still says.
+    expect(
+      isLapsed(order('PAID', 'INSTAPAY', { holdExpiresAt: new Date(0) })),
+    ).toBe(false);
+  });
+});
+
+describe('sniffProof — the file is what its bytes say, not its name', () => {
+  it('knows the formats a phone produces', () => {
+    expect(
+      sniffProof(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])),
+    ).toBe('image/jpeg');
+    expect(
+      sniffProof(
+        Buffer.from([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+        ]),
+      ),
+    ).toBe('image/png');
+    expect(sniffProof(Buffer.from('RIFF\0\0\0\0WEBP'))).toBe('image/webp');
+    expect(sniffProof(Buffer.from('\0\0\0\x18ftypheic'))).toBe('image/heic');
+    expect(sniffProof(Buffer.from('%PDF-1.7\n'))).toBe('application/pdf');
+  });
+  it('refuses everything else — an executable named .png, text, nothing', () => {
+    expect(sniffProof(Buffer.from('MZ\x90\0\x03\0\0\0'))).toBeNull();
+    expect(
+      sniffProof(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">')),
+    ).toBeNull();
+    expect(sniffProof(Buffer.from('RIFF\0\0\0\0WAVE'))).toBeNull();
+    expect(sniffProof(Buffer.alloc(0))).toBeNull();
+  });
+});
+
+describe('buyer messages', () => {
+  const ctx = {
+    instapay: { address: 'sf@instapay', accountName: 'S and F' },
+    brandEn: 'S&F',
+    brandAr: 'S&F',
+  };
+  const base = {
+    number: 'SF-1234567',
+    paymentMethod: 'INSTAPAY' as const,
+    buyerName: 'Ali',
+    buyerPhone: '01012345678',
+    total: '1575',
+    reason: null,
+  };
+
+  it("writes in the order's language and names the order and the total", () => {
+    const en = buyerMessage(
+      { ...base, locale: 'en', status: 'AWAITING_PAYMENT' },
+      ctx,
+    )!;
+    expect(en.text).toContain('SF-1234567');
+    expect(en.text).toContain('1,575.00 EGP');
+    expect(en.text).toContain('sf@instapay');
+    const ar = buyerMessage(
+      { ...base, locale: 'ar', status: 'AWAITING_PAYMENT' },
+      ctx,
+    )!;
+    expect(ar.text).toContain('جنيه');
+    expect(ar.text).not.toContain('EGP');
+  });
+
+  it('gives the reason when the payment was not found or the order cancelled', () => {
+    for (const status of ['AWAITING_PAYMENT', 'CANCELLED'] as const) {
+      const m = buyerMessage(
+        { ...base, locale: 'en', status, reason: 'Nothing arrived' },
+        ctx,
+      )!;
+      expect(m.text).toContain('Nothing arrived');
+    }
+  });
+
+  it('has a message for every status the buyer can reach, in both languages', () => {
+    const all: ShopOrderStatus[] = [
+      'AWAITING_PAYMENT',
+      'PAYMENT_SUBMITTED',
+      'PAID',
+      'AWAITING_CONFIRMATION',
+      'CONFIRMED',
+      'SHIPPED',
+      'DELIVERED',
+      'RETURNED',
+      'CANCELLED',
+      'EXPIRED',
+    ];
+    for (const status of all) {
+      for (const locale of ['ar', 'en']) {
+        const m = buyerMessage({ ...base, locale, status }, ctx);
+        expect(m?.text.length).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it('links WhatsApp to the Egyptian number with the text already written', () => {
+    const url = whatsappUrl('01012345678', 'Hi & bye');
+    expect(url).toBe('https://wa.me/201012345678?text=Hi%20%26%20bye');
+  });
+});
+
+describe('parseOrRefuse', () => {
+  const good = {
+    idempotencyKey: '9b2f1c1e-1111-4111-8111-111111111111',
+    locale: 'ar',
+    buyer: { name: 'Ali Hassan', phone: '+20 101 234 5678' },
+    address: {
+      governorate: 'CAI',
+      city: 'Nasr City',
+      line: '12 Abbas El Akkad',
+    },
+    paymentMethod: 'COD',
+    lines: [{ productId: '9b2f1c1e-1111-4111-8111-111111111111', qty: 1 }],
+  };
+  it('normalises an Egyptian mobile however it was typed', () => {
+    expect(parseOrRefuse(createShopOrderSchema, good).buyer.phone).toBe(
+      '01012345678',
+    );
+  });
+  it('says PHONE_INVALID for a phone that is not one, not a generic failure', () => {
+    for (const phone of ['0201234567', '01312345678', '1234', '']) {
+      expect(
+        codeOf(() =>
+          parseOrRefuse(createShopOrderSchema, {
+            ...good,
+            buyer: { ...good.buyer, phone },
+          }),
+        ),
+      ).toBe('PHONE_INVALID');
+    }
+  });
+  it('refuses zero, negative and fractional quantities, and an empty cart', () => {
+    for (const lines of [
+      [],
+      [{ ...good.lines[0], qty: 0 }],
+      [{ ...good.lines[0], qty: -1 }],
+      [{ ...good.lines[0], qty: 1.5 }],
+    ]) {
+      expect(
+        codeOf(() => parseOrRefuse(createShopOrderSchema, { ...good, lines })),
+      ).toBe('VALIDATION_FAILED');
+    }
+  });
+  it('drops a price the cart sent: it is never read', () => {
+    const parsed = parseOrRefuse(createShopOrderSchema, {
+      ...good,
+      totalEgp: '1.00',
+      lines: [{ ...good.lines[0], unitPrice: 1 }],
+    }) as Record<string, unknown>;
+    expect(parsed.totalEgp).toBeUndefined();
+    expect(
+      (parsed.lines as Record<string, unknown>[])[0].unitPrice,
+    ).toBeUndefined();
+  });
+});
+
+describe('RateLimitGuard', () => {
+  const ctxFor = (ip: string, handler = () => undefined) =>
+    ({
+      getHandler: () => handler,
+      getClass: () => class {},
+      switchToHttp: () => ({
+        getRequest: () => ({
+          headers: { 'x-forwarded-for': ip },
+          method: 'POST',
+          route: { path: '/x' },
+        }),
+      }),
+    }) as unknown as ExecutionContext;
+  const guard = (env: Record<string, string> = {}) => {
+    const reflector = new Reflector();
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockReturnValue({ limit: 3, windowMs: 60_000 });
+    return new RateLimitGuard(reflector, {
+      get: (k: string) => env[k],
+    } as unknown as ConfigService);
+  };
+
+  it('lets the limit through and refuses the next, with a code', () => {
+    const g = guard();
+    for (let i = 0; i < 3; i++)
+      expect(g.canActivate(ctxFor('41.1.1.1'))).toBe(true);
+    let thrown: HttpException | undefined;
+    try {
+      g.canActivate(ctxFor('41.1.1.1'));
+    } catch (e) {
+      thrown = e as HttpException;
+    }
+    expect(thrown?.getStatus()).toBe(429);
+    expect((thrown?.getResponse() as { code: string }).code).toBe(
+      'TOO_MANY_REQUESTS',
+    );
+    // Another address has its own count.
+    expect(g.canActivate(ctxFor('41.2.2.2'))).toBe(true);
+  });
+
+  it('does not count this machine outside production, and does in production', () => {
+    const dev = guard();
+    for (let i = 0; i < 10; i++)
+      expect(dev.canActivate(ctxFor('127.0.0.1'))).toBe(true);
+    const prod = guard({ NODE_ENV: 'production' });
+    for (let i = 0; i < 3; i++) prod.canActivate(ctxFor('127.0.0.1'));
+    expect(() => prod.canActivate(ctxFor('127.0.0.1'))).toThrow(HttpException);
+  });
+
+  it('reads the first forwarded hop', () => {
+    expect(
+      clientIp({
+        headers: { 'x-forwarded-for': '41.1.1.1, 10.0.0.1' },
+        ip: '10.0.0.2',
+      }),
+    ).toBe('41.1.1.1');
+    expect(clientIp({ headers: {}, ip: '10.0.0.2' })).toBe('10.0.0.2');
+  });
+});
+
+describe('ShopEmailService — an email never fails the order', () => {
+  const service = (env: Record<string, string>) =>
+    new ShopEmailService({
+      get: (k: string) => env[k],
+    } as unknown as ConfigService);
+  const on = {
+    SHOP_EMAIL_API_KEY: 're_test',
+    SHOP_EMAIL_FROM: 'S&F <orders@example.com>',
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('is off without both settings, and sends nothing', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    expect(await service({}).send('a@b.co', 's', 't')).toBe(false);
+    expect(
+      await service({ SHOP_EMAIL_API_KEY: 'k' }).send('a@b.co', 's', 't'),
+    ).toBe(false);
+    expect(await service(on).send(null, 's', 't')).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('reports a refusal or a network failure as false, never a throw', async () => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response('no', { status: 422 }));
+    expect(await service(on).send('a@b.co', 's', 't')).toBe(false);
+    jest.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('ECONNRESET'));
+    expect(await service(on).send('a@b.co', 's', 't')).toBe(false);
+  });
+
+  it('sends through Resend when configured', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    expect(await service(on).send('a@b.co', 'Order SF-1', 'Hello')).toBe(true);
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(JSON.parse(init?.body as string)).toEqual({
+      from: 'S&F <orders@example.com>',
+      to: ['a@b.co'],
+      subject: 'Order SF-1',
+      text: 'Hello',
+    });
+  });
+});

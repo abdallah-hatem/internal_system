@@ -322,3 +322,9 @@ export type OfficeShopActionResult = z.infer<typeof officeShopActionResultSchema
 
 export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
 export const shopVersionSchema = z.object({ version: z.number().int() });
+/**
+ * POST /shop/orders/:id/cancel. Once money was received (PAID), cancelling is a refund: the partner sends it back by
+ * InstaPay and says so with `refunded: true`, and the API records it (the existing return, refunded in cash). Without
+ * it the cancel is refused (REFUND_REQUIRED), so the sale never shows paid money that was sent back.
+ */
+export const shopCancelSchema = shopReasonSchema.extend({ refunded: z.boolean().optional() });

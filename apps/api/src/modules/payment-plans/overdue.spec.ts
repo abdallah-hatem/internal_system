@@ -10,6 +10,7 @@ import type { HoldsScheduler } from '../portal/holds.scheduler';
 import { PaymentPlansService } from './payment-plans.service';
 import type { LendersService } from '../lenders/lenders.service';
 import type { SalesService } from '../sales/sales.service';
+import type { ShopScheduler } from '../shop/shop.scheduler';
 import type { PushService } from '../notifications/push.service';
 
 /** No phones in this suite: what is written is what is checked. */
@@ -347,6 +348,7 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
       plans as unknown as PaymentPlansService,
       lenders as unknown as LendersService,
       sales as unknown as SalesService,
+      {} as ShopScheduler,
     );
     return { jobs, plans, lenders, sales };
   }

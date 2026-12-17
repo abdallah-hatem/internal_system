@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
+import { isUniqueViolation } from '../../prisma/unique-violation';
 
 const PRICE_VISIBILITIES = new Set(['INHERIT', 'SHOW', 'HIDE']);
 const INQUIRY_STATUSES = new Set(['NEW', 'CONTACTED', 'CONVERTED', 'ARCHIVED']);
@@ -41,6 +42,20 @@ export function resolveStockBand(
 function cleanString(v: unknown, max: number): string {
   if (typeof v !== 'string') return '';
   return v.trim().slice(0, max);
+}
+
+/** A shop address: lowercase words joined by single hyphens, at most 80 characters. */
+export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+function cleanSlug(v: unknown): string {
+  const slug = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  if (!SLUG_RE.test(slug) || slug.length > 80) {
+    throw badRequest(
+      'SLUG_INVALID',
+      'An address is lowercase letters and digits joined by single hyphens, at most 80 characters.',
+    );
+  }
+  return slug;
 }
 
 function cleanOptionalUrl(v: unknown): string | null {
@@ -194,6 +209,7 @@ export class WebsiteService {
       return {
         id: p.id,
         sku: p.sku,
+        slug: p.slug,
         name: p.name,
         nameAr: p.nameAr,
         categoryId: p.categoryId,
@@ -269,30 +285,60 @@ export class WebsiteService {
       .map((u) => cleanOptionalUrl(u))
       .filter((u): u is string => Boolean(u));
 
-    const updated = await this.prisma.product.update({
-      where: { id: productId },
-      data: {
-        publishedOnWebsite: Boolean(body.publishedOnWebsite),
-        websiteFeatured: Boolean(body.websiteFeatured),
-        websiteSortOrder: sortOrder,
-        websiteBadgeEn: cleanString(body.websiteBadgeEn, 40) || null,
-        websiteBadgeAr: cleanString(body.websiteBadgeAr, 40) || null,
-        websitePriceVisibility: visibility,
-        websiteGalleryUrls: galleryUrls,
-      },
-      select: {
-        id: true,
-        sku: true,
-        name: true,
-        publishedOnWebsite: true,
-        websiteFeatured: true,
-        websiteSortOrder: true,
-        websiteBadgeEn: true,
-        websiteBadgeAr: true,
-        websitePriceVisibility: true,
-        websiteGalleryUrls: true,
-      },
-    });
+    // The shop's address for it (§24). Only when sent: left out, it stays.
+    const slug = body.slug === undefined ? undefined : cleanSlug(body.slug);
+    if (slug) {
+      const taken = await this.prisma.product.findFirst({
+        where: { slug, id: { not: productId } },
+        select: { id: true },
+      });
+      if (taken) {
+        throw badRequest(
+          'SLUG_TAKEN',
+          `Another product already uses the address "${slug}".`,
+          { slug },
+        );
+      }
+    }
+
+    const updated = await this.prisma.product
+      .update({
+        where: { id: productId },
+        data: {
+          publishedOnWebsite: Boolean(body.publishedOnWebsite),
+          websiteFeatured: Boolean(body.websiteFeatured),
+          websiteSortOrder: sortOrder,
+          websiteBadgeEn: cleanString(body.websiteBadgeEn, 40) || null,
+          websiteBadgeAr: cleanString(body.websiteBadgeAr, 40) || null,
+          websitePriceVisibility: visibility,
+          websiteGalleryUrls: galleryUrls,
+          ...(slug ? { slug } : {}),
+        },
+        select: {
+          id: true,
+          sku: true,
+          slug: true,
+          name: true,
+          publishedOnWebsite: true,
+          websiteFeatured: true,
+          websiteSortOrder: true,
+          websiteBadgeEn: true,
+          websiteBadgeAr: true,
+          websitePriceVisibility: true,
+          websiteGalleryUrls: true,
+        },
+      })
+      .catch((e: unknown) => {
+        // Two partners giving two products the same address at once.
+        if (slug && isUniqueViolation(e)) {
+          throw badRequest(
+            'SLUG_TAKEN',
+            `Another product already uses the address "${slug}".`,
+            { slug },
+          );
+        }
+        throw e;
+      });
 
     await this.audit.log({
       actorUserId: actorId,

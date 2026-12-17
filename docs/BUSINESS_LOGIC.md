@@ -61,6 +61,7 @@ file and a line here.
 | 21 | A supplier's country | [21-supplier-country.md](business/21-supplier-country.md) | ISO country codes chosen from a list, display, API, assistant, existing suppliers, search. |
 | 22 | Exchange rates | [22-exchange-rates.md](business/22-exchange-rates.md) | The exchange rates page and its one definition. |
 | 23 | Staying signed in to the office | [23-staying-signed-in.md](business/23-staying-signed-in.md) | 30-day sign-in with one-use refresh tokens, reuse, signing out, password change, deactivation, role changes. |
+| 24 | The public shop (B2C) | [24-public-shop.md](business/24-public-shop.md) | Riders buy at the B2C price (2026-12-17): what is listable, placing an order (server prices, idempotency, the 24-hour hold), InstaPay proof and approval, cash on delivery (confirm, deliver, refused), cancelling and refunds, the delivery fee as other income, buyer messages (email, WhatsApp), what the public API never says, spam. |
 
 Sections appear above in the order they had in the single file (7b before 7a,
 "Still open" and "Not yet safe" between §12 and §13).

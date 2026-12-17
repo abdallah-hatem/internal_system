@@ -1,0 +1,727 @@
+import { Injectable, Logger } from '@nestjs/common';
+import * as crypto from 'crypto';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; money must not become a float
+import { Prisma } from '@prisma/client';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { isUniqueViolation } from '../../prisma/unique-violation';
+import { badRequest, conflict, notFound } from '../../common/api-error';
+import { availableByProduct } from '../../common/available-stock';
+import { holdUnits, lockBatchesOf } from '../../common/batch-stock';
+import { storageForEnvironment, type StorageAdapter } from '../files/storage';
+import { NotificationsService } from '../notifications/notifications.service';
+import {
+  SHOP_HOLD_HOURS,
+  SHOP_MAX_QTY_PER_LINE,
+  SHOP_PROOF_MAX_BYTES,
+  createShopOrderSchema,
+  normaliseEgMobile,
+  shopPaymentProofFieldsSchema,
+  type OfficeShopOrder,
+  type PublicShopOrder,
+  type ShopOrderStatus,
+} from '../../shared-contract/shop';
+import { CURRENT_B2C_PRICE, LISTABLE } from './shop-catalogue.service';
+import { ShopEmailService } from './shop-email.service';
+import { buyerMessage, whatsappUrl } from './shop-messages';
+import { HOLD_ON_A_CLOCK, isLapsed } from './shop-order-status';
+import {
+  ShopSettingsService,
+  instapayOf,
+  toSettings,
+} from './shop-settings.service';
+import { parseOrRefuse } from './zod-refusal';
+
+const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
+const HOUR = 60 * 60 * 1000;
+
+/** Everything a shop order is read with. */
+export const ORDER_INCLUDE = {
+  lines: {
+    orderBy: { id: 'asc' as const },
+    include: {
+      product: {
+        select: {
+          slug: true,
+          name: true,
+          nameAr: true,
+          fileAssets: {
+            where: { variant: 'ORIGINAL' as const },
+            orderBy: [
+              { isPrimary: 'desc' as const },
+              { createdAt: 'asc' as const },
+            ],
+            take: 1,
+            select: {
+              objectKey: true,
+              derivatives: {
+                where: { variant: 'THUMB' as const },
+                select: { objectKey: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  events: {
+    orderBy: { at: 'asc' as const },
+    include: {
+      by: {
+        select: { email: true, partner: { select: { displayName: true } } },
+      },
+    },
+  },
+  proofs: { orderBy: { createdAt: 'asc' as const } },
+  saleOrder: { select: { orderNo: true } },
+} satisfies Prisma.ShopOrderInclude;
+
+export type LoadedOrder = Prisma.ShopOrderGetPayload<{
+  include: typeof ORDER_INCLUDE;
+}>;
+
+/**
+ * What a proof may be, by its first bytes — never by the name or the type the
+ * browser claims. HEIC is what an iPhone screenshot often is.
+ */
+export function sniffProof(bytes: Buffer): string | null {
+  const head = bytes.subarray(0, 12);
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)
+    return 'image/jpeg';
+  if (
+    head
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  )
+    return 'image/png';
+  if (
+    head.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    head.subarray(8, 12).toString('latin1') === 'WEBP'
+  )
+    return 'image/webp';
+  if (head.subarray(4, 8).toString('latin1') === 'ftyp') {
+    const brand = head.subarray(8, 12).toString('latin1');
+    if (['heic', 'heix', 'mif1', 'msf1', 'heim', 'heis'].includes(brand))
+      return 'image/heic';
+  }
+  if (bytes.subarray(0, 5).toString('latin1') === '%PDF-')
+    return 'application/pdf';
+  return null;
+}
+
+const EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'application/pdf': 'pdf',
+};
+
+/**
+ * A rider's order, from checkout to the office (BUSINESS_LOGIC §24,
+ * 2026-12-17). The public half: placing it, reading it with number and phone,
+ * sending the InstaPay proof, and the clock that expires an unpaid or
+ * unconfirmed one. The office's actions are `ShopOfficeService`.
+ */
+@Injectable()
+export class ShopOrdersService {
+  private readonly log = new Logger(ShopOrdersService.name);
+  private storage: StorageAdapter = storageForEnvironment();
+
+  constructor(
+    private prisma: PrismaService,
+    private settings: ShopSettingsService,
+    private notifications: NotificationsService,
+    private email: ShopEmailService,
+  ) {}
+
+  // ── Placing ─────────────────────────────────────────────────────────
+
+  /**
+   * Place an order: priced by the server, stock held, one transaction.
+   *
+   * `created` is false when the idempotency key already made an order — a
+   * double tap or a retry gets that order back, never a second one, and the
+   * unique index on the key settles two requests that arrive together.
+   */
+  async place(body: unknown, imageBase: string) {
+    // The honeypot: a field no person sees. Anything in it is a bot.
+    if (
+      body &&
+      typeof body === 'object' &&
+      'website' in body &&
+      (body as { website?: unknown }).website !== undefined &&
+      (body as { website?: unknown }).website !== ''
+    ) {
+      throw badRequest('SPAM', 'This order looks automated and was refused.');
+    }
+    const input = parseOrRefuse(createShopOrderSchema, body);
+
+    const again = await this.byKey(input.idempotencyKey, input.buyer.phone);
+    if (again)
+      return { order: this.presentPublic(again, imageBase), created: false };
+
+    // The clock, read when stock is about to be checked: an order whose hold
+    // ran out is marked expired here as well as by the job.
+    await this.expireLapsed();
+
+    const row = await this.settings.row();
+    const s = toSettings(row);
+    if (row.maintenanceMode) {
+      throw badRequest(
+        'MAINTENANCE',
+        'The shop is down for maintenance. Try again a little later.',
+      );
+    }
+    if (!s.ordersOpen) {
+      throw badRequest(
+        'SHOP_CLOSED',
+        'The shop is not taking orders right now.',
+      );
+    }
+    if (input.paymentMethod === 'COD' && !s.codEnabled) {
+      throw badRequest(
+        'COD_DISABLED',
+        'Cash on delivery is not offered right now.',
+      );
+    }
+    if (input.paymentMethod === 'INSTAPAY' && !instapayOf(s)) {
+      throw badRequest(
+        'INSTAPAY_UNAVAILABLE',
+        'InstaPay is not set up yet; choose cash on delivery.',
+      );
+    }
+    const fee = s.deliveryFees.find(
+      (f) => f.governorate === input.address.governorate && f.enabled,
+    );
+    if (!fee) {
+      throw badRequest(
+        'GOVERNORATE_NOT_DELIVERED',
+        `We do not deliver to ${input.address.governorate} yet.`,
+        { governorate: input.address.governorate },
+      );
+    }
+
+    // Summed per product: two lines of 6 are 12 of one product.
+    const wanted = new Map<string, Prisma.Decimal>();
+    for (const line of input.lines) {
+      wanted.set(
+        line.productId,
+        (wanted.get(line.productId) ?? D(0)).add(line.qty),
+      );
+    }
+    for (const qty of wanted.values()) {
+      if (qty.gt(SHOP_MAX_QTY_PER_LINE)) {
+        throw badRequest(
+          'SHOP_QTY_LIMIT',
+          `At most ${SHOP_MAX_QTY_PER_LINE} of one product per order.`,
+          { max: SHOP_MAX_QTY_PER_LINE },
+        );
+      }
+    }
+
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const placed = await this.placeOnce(input, s, D(fee.feeEgp), wanted);
+        await this.afterPlaced(placed.id);
+        const order = await this.load(placed.id);
+        return { order: this.presentPublic(order, imageBase), created: true };
+      } catch (e) {
+        if (!isUniqueViolation(e)) throw e;
+        // The same key placed by a request that arrived alongside this one.
+        const winner = await this.byKey(
+          input.idempotencyKey,
+          input.buyer.phone,
+        );
+        if (winner)
+          return {
+            order: this.presentPublic(winner, imageBase),
+            created: false,
+          };
+        // Otherwise the random number was taken: try another.
+        if (attempt >= 3) throw e;
+      }
+    }
+  }
+
+  private async placeOnce(
+    input: ReturnType<typeof createShopOrderSchema.parse>,
+    s: ReturnType<typeof toSettings>,
+    feeEgp: Prisma.Decimal,
+    wanted: Map<string, Prisma.Decimal>,
+  ) {
+    const ids = [...wanted.keys()];
+    return this.prisma.$transaction(async (tx) => {
+      const products = await tx.product.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          name: true,
+          prices: CURRENT_B2C_PRICE,
+        },
+      });
+      const listable = new Set(
+        (
+          await tx.product.findMany({
+            where: { AND: [LISTABLE, { id: { in: ids } }] },
+            select: { id: true },
+          })
+        ).map((p) => p.id),
+      );
+      for (const id of ids) {
+        const p = products.find((x) => x.id === id);
+        if (!p || !listable.has(id)) {
+          // A product that does not exist reads the same as one not for sale:
+          // the buyer can do nothing different about either.
+          throw badRequest(
+            'PRODUCT_UNAVAILABLE',
+            `${p?.name ?? 'A product in the cart'} is not for sale on the shop.`,
+            { product: p?.name ?? id },
+          );
+        }
+      }
+
+      // Locked before the shelf and its holds are read (§3, 2026-11-29): two
+      // checkouts racing for the last unit queue here, and the second reads
+      // the first one's hold.
+      await lockBatchesOf(tx, ids);
+      const available = await availableByProduct(tx, ids);
+      for (const p of products) {
+        if (wanted.get(p.id)!.gt(available.get(p.id) ?? D(0))) {
+          // Never the count: the public API says only that there is not enough.
+          throw badRequest(
+            'NOT_ENOUGH_STOCK',
+            `There is not enough of ${p.name} for this order.`,
+            { product: p.name },
+          );
+        }
+      }
+
+      // The server's B2C price now. Whatever the cart said is not read.
+      const lines = products.map((p) => {
+        const unit = D(p.prices[0].amount);
+        const qty = wanted.get(p.id)!;
+        return {
+          productId: p.id,
+          qty: qty.toNumber(),
+          unitPrice: unit,
+          lineTotal: unit.mul(qty),
+        };
+      });
+      const subtotal = lines.reduce((sum, l) => sum.add(l.lineTotal), D(0));
+      const free =
+        s.freeDeliveryFromEgp !== null && subtotal.gte(s.freeDeliveryFromEgp);
+      const deliveryFee = free ? D(0) : feeEgp;
+      const total = subtotal.add(deliveryFee);
+      if (
+        input.paymentMethod === 'COD' &&
+        s.codMaxTotalEgp !== null &&
+        total.gt(s.codMaxTotalEgp)
+      ) {
+        throw badRequest(
+          'COD_LIMIT',
+          `Cash on delivery is for orders up to ${s.codMaxTotalEgp} EGP; pay by InstaPay instead.`,
+          { max: s.codMaxTotalEgp },
+        );
+      }
+
+      const status: ShopOrderStatus =
+        input.paymentMethod === 'INSTAPAY'
+          ? 'AWAITING_PAYMENT'
+          : 'AWAITING_CONFIRMATION';
+      const holdExpiresAt = new Date(Date.now() + SHOP_HOLD_HOURS * HOUR);
+      const order = await tx.shopOrder.create({
+        data: {
+          number: `SF-${crypto.randomInt(1_000_000, 10_000_000)}`,
+          idempotencyKey: input.idempotencyKey,
+          locale: input.locale,
+          status,
+          paymentMethod: input.paymentMethod,
+          buyerName: input.buyer.name,
+          buyerPhone: input.buyer.phone,
+          buyerEmail: input.buyer.email ?? null,
+          governorate: input.address.governorate,
+          city: input.address.city,
+          addressLine: input.address.line,
+          addressNotes: input.address.notes || null,
+          subtotal,
+          deliveryFee,
+          total,
+          holdExpiresAt,
+          lines: { create: lines },
+          events: { create: { status } },
+        },
+      });
+      await holdUnits(
+        tx,
+        { shopOrderId: order.id },
+        wanted,
+        holdExpiresAt,
+        () =>
+          conflict(
+            'STOCK_TAKEN_MEANWHILE',
+            'Some of that stock was taken while your order was being placed. Please try again.',
+          ),
+      );
+      return order;
+    });
+  }
+
+  /** After the commit: the partners are told, and the buyer gets the first message. */
+  private async afterPlaced(id: string) {
+    const order = await this.load(id);
+    await this.tellPartners('SHOP_ORDER_PLACED', order);
+    await this.tellBuyer(order);
+  }
+
+  private async byKey(key: string, phone: string) {
+    const found = await this.prisma.shopOrder.findUnique({
+      where: { idempotencyKey: key },
+      include: ORDER_INCLUDE,
+    });
+    if (!found) return null;
+    // A key is the checkout page's own secret; it answers only to the phone
+    // that placed it, never with someone else's address.
+    if (found.buyerPhone !== phone) {
+      throw conflict(
+        'IDEMPOTENCY_KEY_REUSED',
+        'This checkout was already used for another order. Reload the page and try again.',
+      );
+    }
+    return found;
+  }
+
+  // ── Reading ─────────────────────────────────────────────────────────
+
+  /** Number AND phone, or not found — the same answer for either one wrong. */
+  async readPublic(number: string, phone: unknown, imageBase: string) {
+    const order = await this.byNumberAndPhone(number, phone);
+    return this.presentPublic(await this.expireIfLapsed(order), imageBase);
+  }
+
+  private async byNumberAndPhone(number: string, phone: unknown) {
+    const normalised =
+      typeof phone === 'string' ? normaliseEgMobile(phone.trim()) : '';
+    const order = await this.prisma.shopOrder.findUnique({
+      where: { number: String(number ?? '').toUpperCase() },
+      include: ORDER_INCLUDE,
+    });
+    if (!order || !normalised || order.buyerPhone !== normalised) {
+      throw notFound('shopOrder');
+    }
+    return order;
+  }
+
+  async load(id: string): Promise<LoadedOrder> {
+    const order = await this.prisma.shopOrder.findUnique({
+      where: { id },
+      include: ORDER_INCLUDE,
+    });
+    if (!order) throw notFound('shopOrder');
+    return order;
+  }
+
+  // ── The InstaPay proof ──────────────────────────────────────────────
+
+  /**
+   * The buyer's transfer screenshot. Kept privately; never replaces an
+   * earlier one. The order moves to PAYMENT_SUBMITTED and its hold stops
+   * running out while the office checks the money arrived.
+   */
+  async addProof(
+    number: string,
+    fields: unknown,
+    file: { buffer: Buffer; size: number } | undefined,
+    imageBase: string,
+  ) {
+    const f = parseOrRefuse(shopPaymentProofFieldsSchema, fields);
+    const order = await this.expireIfLapsed(
+      await this.byNumberAndPhone(number, f.phone),
+    );
+    if (!file?.buffer?.length)
+      throw badRequest('PROOF_EMPTY', 'No file was sent.');
+    if (file.buffer.length > SHOP_PROOF_MAX_BYTES) {
+      throw badRequest('PROOF_TOO_LARGE', 'The file is larger than 5 MB.', {
+        mb: SHOP_PROOF_MAX_BYTES / 1024 / 1024,
+      });
+    }
+    const mime = sniffProof(file.buffer);
+    if (!mime) {
+      throw badRequest(
+        'PROOF_TYPE',
+        'Send a photo (JPEG, PNG, WebP, HEIC) or a PDF of the transfer.',
+      );
+    }
+    this.assertAwaitingPayment(order);
+
+    const objectKey = `shop-proofs/${order.id}/${crypto.randomUUID()}.${EXT[mime]}`;
+    await this.storage.put(objectKey, file.buffer);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${order.id}::uuid FOR UPDATE`;
+      const now = await tx.shopOrder.findUniqueOrThrow({
+        where: { id: order.id },
+      });
+      // Read again under the lock: the office or the clock may have moved it.
+      this.assertAwaitingPayment(now);
+      await tx.shopPaymentProof.create({
+        data: {
+          shopOrderId: order.id,
+          objectKey,
+          mimeType: mime,
+          sizeBytes: file.buffer.length,
+          reference: f.reference || null,
+        },
+      });
+      // No clock while the office checks (GUESS 2026-12-17, plan §3).
+      await tx.inventoryReservation.updateMany({
+        where: { shopOrderId: order.id, status: 'ACTIVE' },
+        data: { expiresAt: null },
+      });
+      await tx.shopOrder.update({
+        where: { id: order.id },
+        data: {
+          status: 'PAYMENT_SUBMITTED',
+          holdExpiresAt: null,
+          version: { increment: 1 },
+          events: {
+            create: { status: 'PAYMENT_SUBMITTED', note: f.reference || null },
+          },
+        },
+      });
+    });
+
+    const updated = await this.load(order.id);
+    await this.tellPartners('SHOP_PAYMENT_PROOF_SENT', updated);
+    await this.tellBuyer(updated);
+    return this.presentPublic(updated, imageBase);
+  }
+
+  private assertAwaitingPayment(order: {
+    number: string;
+    status: ShopOrderStatus;
+    holdExpiresAt: Date | null;
+  }) {
+    if (isLapsed(order) || order.status === 'EXPIRED') {
+      throw badRequest(
+        'SHOP_ORDER_EXPIRED',
+        `Order ${order.number} expired: its hold ran out before it was paid or confirmed.`,
+        { order: order.number },
+      );
+    }
+    if (order.status !== 'AWAITING_PAYMENT') {
+      throw badRequest(
+        'ORDER_NOT_AWAITING_PAYMENT',
+        `Order ${order.number} is ${order.status}, so a payment proof cannot be sent for it.`,
+        { order: order.number, status: order.status },
+      );
+    }
+  }
+
+  // ── The clock ───────────────────────────────────────────────────────
+
+  /**
+   * Expire every order whose hold ran out unpaid or unconfirmed, and put its
+   * units back. Run by the job, and before anything reads stock or an order.
+   */
+  async expireLapsed(now = new Date()) {
+    const lapsed = await this.prisma.shopOrder.findMany({
+      where: {
+        status: { in: [...HOLD_ON_A_CLOCK] },
+        holdExpiresAt: { lte: now },
+      },
+      select: { id: true },
+      take: 200,
+    });
+    let expired = 0;
+    for (const { id } of lapsed) {
+      if (await this.expireOne(id, now)) expired++;
+    }
+    return { expired };
+  }
+
+  private async expireIfLapsed(order: LoadedOrder): Promise<LoadedOrder> {
+    if (!isLapsed(order)) return order;
+    await this.expireOne(order.id);
+    return this.load(order.id);
+  }
+
+  private async expireOne(id: string, now = new Date()): Promise<boolean> {
+    const done = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${id}::uuid FOR UPDATE`;
+      const order = await tx.shopOrder.findUniqueOrThrow({ where: { id } });
+      if (!isLapsed(order, now)) return false;
+      await tx.inventoryReservation.updateMany({
+        where: { shopOrderId: id, status: 'ACTIVE' },
+        data: { status: 'RELEASED', releasedAt: now },
+      });
+      await tx.shopOrder.update({
+        where: { id },
+        data: {
+          status: 'EXPIRED',
+          version: { increment: 1 },
+          events: { create: { status: 'EXPIRED' } },
+        },
+      });
+      return true;
+    });
+    if (done) await this.tellBuyer(await this.load(id));
+    return done;
+  }
+
+  // ── Telling people ──────────────────────────────────────────────────
+
+  /** The partners' bell (and phones). After the commit; a failure is logged, never thrown. */
+  private async tellPartners(
+    code: 'SHOP_ORDER_PLACED' | 'SHOP_PAYMENT_PROOF_SENT',
+    order: LoadedOrder,
+  ) {
+    try {
+      const partners = await this.prisma.user.findMany({
+        where: { role: 'CORE_PARTNER', status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (partners.length === 0) return;
+      await this.notifications.createForMultipleUsers(
+        partners.map((p) => p.id),
+        {
+          eventType: code,
+          code,
+          params: {
+            number: order.number,
+            buyer: order.buyerName,
+            total: order.total.toFixed(2),
+          },
+          payload: { shopOrderId: order.id },
+          push: { tag: `shop-order-${order.id}` },
+        },
+      );
+    } catch (err) {
+      this.log.warn(
+        `${code} for ${order.number} not sent: ${(err as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * The buyer's message for the order's current status: the email, when they
+   * gave one and email is set up, and the WhatsApp text the office sends.
+   * Never throws.
+   */
+  async tellBuyer(order: LoadedOrder) {
+    const row = await this.settings.row();
+    const message = buyerMessage(
+      {
+        number: order.number,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        locale: order.locale,
+        buyerName: order.buyerName,
+        buyerPhone: order.buyerPhone,
+        total: order.total.toFixed(2),
+        reason: order.reason,
+      },
+      {
+        instapay: instapayOf(toSettings(row)),
+        brandEn: row.brandNameEn,
+        brandAr: row.brandNameAr,
+      },
+    );
+    const text = message?.text ?? order.number;
+    const emailSent = message
+      ? await this.email.send(order.buyerEmail, message.subject, message.text)
+      : false;
+    return {
+      whatsappText: text,
+      whatsappUrl: whatsappUrl(order.buyerPhone, text),
+      emailSent,
+    };
+  }
+
+  // ── What each side sees ─────────────────────────────────────────────
+
+  presentPublic(o: LoadedOrder, imageBase: string): PublicShopOrder {
+    return {
+      number: o.number,
+      status: o.status,
+      paymentMethod: o.paymentMethod,
+      createdAt: o.createdAt.toISOString(),
+      holdExpiresAt:
+        HOLD_ON_A_CLOCK.includes(o.status) && o.holdExpiresAt
+          ? o.holdExpiresAt.toISOString()
+          : null,
+      buyerName: o.buyerName,
+      governorate: o.governorate as PublicShopOrder['governorate'],
+      city: o.city,
+      lines: o.lines.map((l) => {
+        const asset = l.product.fileAssets[0];
+        const key = asset
+          ? (asset.derivatives[0]?.objectKey ?? asset.objectKey)
+          : null;
+        return {
+          productId: l.productId,
+          slug: l.product.slug ?? '',
+          name: l.product.name,
+          nameAr: l.product.nameAr,
+          image: key ? `${imageBase}/portal/images/${key}` : null,
+          qty: l.qty,
+          unitPriceEgp: l.unitPrice.toFixed(2),
+          lineTotalEgp: l.lineTotal.toFixed(2),
+        };
+      }),
+      subtotalEgp: o.subtotal.toFixed(2),
+      deliveryFeeEgp: o.deliveryFee.toFixed(2),
+      totalEgp: o.total.toFixed(2),
+      reason: o.reason,
+      proofsSent: o.proofs.length,
+      timeline: o.events.map((e) => ({
+        status: e.status,
+        at: e.at.toISOString(),
+      })),
+    };
+  }
+
+  presentOffice(o: LoadedOrder, imageBase: string): OfficeShopOrder {
+    return {
+      ...this.presentPublic(o, imageBase),
+      id: o.id,
+      version: o.version,
+      buyerPhone: o.buyerPhone,
+      buyerEmail: o.buyerEmail,
+      addressLine: o.addressLine,
+      addressNotes: o.addressNotes,
+      customerId: o.customerId,
+      saleOrderId: o.saleOrderId,
+      saleOrderNo: o.saleOrder?.orderNo ?? null,
+      // Behind the office's login, never a public link (§24).
+      proofs: o.proofs.map((p) => ({
+        id: p.id,
+        url: `${imageBase}/shop/orders/${o.id}/proofs/${p.id}`,
+        reference: p.reference,
+        sentAt: p.createdAt.toISOString(),
+      })),
+      history: o.events.map((e) => ({
+        status: e.status,
+        at: e.at.toISOString(),
+        by: e.by ? (e.by.partner?.displayName ?? e.by.email) : null,
+        note: e.note,
+      })),
+    };
+  }
+
+  /** A proof's bytes, for the office. */
+  async proofFile(orderId: string, proofId: string) {
+    const proof = await this.prisma.shopPaymentProof.findFirst({
+      where: { id: proofId, shopOrderId: orderId },
+    });
+    if (!proof) throw notFound('file');
+    try {
+      return {
+        buffer: await this.storage.get(proof.objectKey),
+        mimeType: proof.mimeType,
+      };
+    } catch {
+      throw notFound('file');
+    }
+  }
+}

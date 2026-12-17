@@ -13,6 +13,11 @@ instalment falling behind (checked daily since 2026-10-11 — §7), and samples
 still at a shop 14 days after they were left (daily, once per order, since
 2026-10-18 — §4 "Samples at shops").
 
+**The public shop (§24, 2026-12-17):** every active core partner is told when a rider places an order
+(`SHOP_ORDER_PLACED`) and when one sends InstaPay proof (`SHOP_PAYMENT_PROOF_SENT` — the one that needs action: check
+the money arrived). In the bell and pushed, after the commit; a failure never fails the order. The buyer's own messages
+(email, WhatsApp) are §24's.
+
 **What one partner did reaches the others — DECIDED 2026-10-25 (owner), built 2026-10-25, live 2026-10-26.** "a sale and payment
 should trigger notifications as well", then "yes i want them add" for returns, reversals and cancellations. Found when
 Fares recorded a sale and the owner was not told.

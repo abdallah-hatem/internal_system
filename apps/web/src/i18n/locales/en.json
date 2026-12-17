@@ -1240,7 +1240,9 @@
     "SALE_RETURNED_CREDIT": "{by} recorded a return from {shop} on {orderNo} — {refund} EGP off what they owe",
     "SALE_RETURNED_CASH": "{by} recorded a return from {shop} on {orderNo} — {refund} EGP refunded in cash",
     "PAYMENT_REVERSED": "{by} reversed {amount} EGP from {shop}: {reason}",
-    "ORDER_CANCELLED": "{by} cancelled {orderNo} for {shop} ({total} EGP)"
+    "ORDER_CANCELLED": "{by} cancelled {orderNo} for {shop} ({total} EGP)",
+    "SHOP_ORDER_PLACED": "New shop order {number} from {buyer}",
+    "SHOP_PAYMENT_PROOF_SENT": "{buyer} sent InstaPay proof for {number} — check the money arrived"
   },
   "auditLogs": {
     "title": "Audit Logs",
@@ -1716,7 +1718,8 @@
       "handover": "Handover",
       "freightPayment": "Freight payment",
       "stockDamage": "Damage",
-      "remainder": "Remainder"
+      "remainder": "Remainder",
+      "shopOrder": "Shop order"
     },
     "generic": "Something went wrong. Please try again.",
     "ACCOUNT_INACTIVE": "This account is not active.",
@@ -1832,7 +1835,7 @@
     "NOTHING_APPROVED": "Nothing was approved. Decline the request instead, so the shop is told why.",
     "REASON_REQUIRED": "Tell the shop why, so they know what to do next.",
     "FILE_EMPTY": "That file is empty.",
-    "FILE_TOO_LARGE": "That image is larger than {maxMb} MB.",
+    "FILE_TOO_LARGE": "That image is larger than {mb} MB.",
     "FILE_NOT_AN_IMAGE": "That file is not an image we can read.",
     "FILE_REQUIRED": "No file was sent.",
     "PRIMARY_ORIGINAL_ONLY": "Select an original product image as the main photo.",
@@ -2110,7 +2113,32 @@
     "REMAINDER_DATE_BEFORE": "{cycle} was kept open on {opened}; nothing on it can be dated {day}, before it existed.",
     "REMAINDER_PAID_IN_MORE_THAN_OWED": "{partner} owes {owed} EGP into {cycle}; {amount} EGP is more than that.",
     "TRANSFER_UNDO_REMAINDER": "This move kept {cycle} open; undo it with “Undo keep open” on the Remainder tab.",
-    "EXIT_REMAINDER_OPEN": "{cycle} is open as a remainder; an investor cannot be paid out and removed while it is. Settle it, or undo keep open, first."
+    "EXIT_REMAINDER_OPEN": "{cycle} is open as a remainder; an investor cannot be paid out and removed while it is. Settle it, or undo keep open, first.",
+    "SHOP_ORDER_EXPIRED": "Order {order} expired: its hold ran out before it was paid or confirmed.",
+    "SHOP_ORDER_WRONG_STATUS": "Order {order} is {status}, so this cannot be done on it now.",
+    "STALE_VERSION": "Order {order} was changed by someone else meanwhile. Open it again.",
+    "SPAM": "This order looks automated and was refused.",
+    "SHOP_CLOSED": "The shop is not taking orders right now.",
+    "COD_DISABLED": "Cash-on-delivery payment is not offered right now.",
+    "INSTAPAY_UNAVAILABLE": "InstaPay payment is not set up yet; choose cash on delivery.",
+    "GOVERNORATE_NOT_DELIVERED": "We do not deliver to {governorate} yet.",
+    "SHOP_QTY_LIMIT": "At most {max} of one product per order.",
+    "PRODUCT_UNAVAILABLE": "{product} is not for sale on the shop.",
+    "COD_LIMIT": "Cash-on-delivery payment is for orders up to {max} EGP; pay by InstaPay instead.",
+    "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for another order. Reload the page and try again.",
+    "PROOF_TOO_LARGE": "The file is larger than {mb} MB.",
+    "PROOF_TYPE": "Send a photo (JPEG, PNG, WebP, HEIC) or a PDF of the transfer.",
+    "DELIVERY_FEE_TWICE": "{governorate} has two delivery fees; keep one.",
+    "COD_LIMIT_INVALID": "The cash-on-delivery payment limit must be above zero. Turn cash on delivery off instead.",
+    "PHONE_INVALID": "That is not an Egyptian mobile number (010, 011, 012 or 015 and eight digits).",
+    "SHOP_SALE_ALREADY_PAID": "The sale for {order} already has money recorded on it, so the cash cannot be taken again.",
+    "REFUND_REQUIRED": "{order} was paid ({total} EGP). Send the money back by InstaPay first, then cancel with the refund recorded.",
+    "SLUG_TAKEN": "Another product already uses the address \"{slug}\".",
+    "SLUG_INVALID": "An address is lowercase letters and digits joined by single hyphens, at most 80 characters.",
+    "TOO_MANY_REQUESTS": "Too many attempts from this connection. Wait a few minutes and try again.",
+    "MAINTENANCE": "The shop is down for maintenance. Try again a little later.",
+    "ORDER_NOT_AWAITING_PAYMENT": "Order {order} is not waiting for a payment, so a proof cannot be sent for it.",
+    "PROOF_EMPTY": "No file was sent."
   },
   "requests": {
     "tabs": {
@@ -2266,7 +2294,8 @@
       "BANK_TRANSFER": "Bank transfer",
       "CHEQUE": "Cheque",
       "BANK": "Bank transfer",
-      "MOBILE_WALLET": "Mobile wallet"
+      "MOBILE_WALLET": "Mobile wallet",
+      "INSTAPAY": "InstaPay"
     },
     "costBasis": {
       "PER_PIECE": "Per piece",
@@ -2415,7 +2444,9 @@
       "StockDamage": "Damaged in storage",
       "CycleRemainder": "Cycle remainder",
       "SiteSettings": "Website settings",
-      "WebsiteInquiry": "Website inquiry"
+      "WebsiteInquiry": "Website inquiry",
+      "ShopOrder": "Shop order",
+      "ShopSettings": "Shop settings"
     },
     "dateField": {
       "PROFIT_DRAWN": "The date profit was taken",
