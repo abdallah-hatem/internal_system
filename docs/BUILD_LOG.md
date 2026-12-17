@@ -53,6 +53,9 @@ Stops only for: money, missing access, irreversible data loss.
     copy in defaults/seed, shop checks in `check-data.sh`. 3b office app — self-hosted fonts, the 9 pre-existing node
     guard failures, Categories search restored (§3), the theme toggle's hydration warning. Then UI audit + break-ui on
     every new screen, one push, a full CI run.
+  - Owner 2026-12-17: **"hold should be 20 mins only"** — added to wave 3a. InstaPay: no proof in 20 min → expires;
+    proof stops the clock; payment-not-found renews 20 min. COD (GUESS): the lapsed hold releases the units but the
+    order stays awaiting confirmation; confirming re-takes stock or refuses NOT_ENOUGH_STOCK.
   - Polish queued: the site's hero still shows the B2B default copy ("…Off Your Shelves") — the SiteSettings defaults
     and seed get B2C copy.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
