@@ -36,7 +36,7 @@
       "count": 2
     },
     "local/no-raw-colors": {
-      "count": 42
+      "count": 36
     }
   },
   "src/app/[locale]/ledger/page.tsx": {

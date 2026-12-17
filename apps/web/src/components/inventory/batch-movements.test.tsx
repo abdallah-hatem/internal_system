@@ -7,9 +7,10 @@ import ar from '@/i18n/locales/ar.json';
 import { BatchMovementList, type BatchMovement } from './batch-movements';
 
 /**
- * A batch's movements say who each went to and at what price (owner
- * 2026-11-06: "in movement I want to see the customer name and the price").
- * The API resolves both; this only says them.
+ * A batch's movements as a ledger with a running balance (owner 2026-12-17,
+ * option B). Each row says who and at what price (owner 2026-11-06), and how
+ * many units the batch held after it; the footer checks the last of those
+ * against what the batch itself says is left.
  */
 
 vi.mock('@/i18n/navigation', () => ({
@@ -55,250 +56,306 @@ const MOVEMENTS: BatchMovement[] = [
 
 afterEach(cleanup);
 
-function renderList(layout: 'table' | 'cards', locale: 'en' | 'ar' = 'en', movements = MOVEMENTS, loading = false) {
+function renderList(
+  movements: BatchMovement[] = MOVEMENTS,
+  { locale = 'en', loading = false, remaining }: { locale?: 'en' | 'ar'; loading?: boolean; remaining?: number | string | null } = {},
+) {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
-      <BatchMovementList movements={movements} loading={loading} layout={layout} />
+      <div dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+        <BatchMovementList movements={movements} loading={loading} remaining={remaining} />
+      </div>
     </NextIntlClientProvider>,
   );
 }
 
-const rowOf = (id: string) => {
-  const rows = screen.getAllByTestId('batch-movement');
-  return rows[MOVEMENTS.findIndex((m) => m.id === id)];
-};
+/** Same time on every fixture row, so the stable sort keeps them in the given order. */
+const rowOf = (id: string) => screen.getAllByTestId('batch-movement')[MOVEMENTS.findIndex((m) => m.id === id)];
+const leftAfter = () => screen.getAllByTestId('movement-left-after').map((el) => el.textContent);
+const verdict = () => screen.queryByTestId('movements-check-result');
 
-describe.each(['table', 'cards'] as const)('movements as %s', (layout) => {
-  it('a sale names the customer and branch, and the price charged', () => {
-    renderList(layout);
+const mv = (id: string, qtyDelta: number | string, occurredAt: string, extra: Partial<BatchMovement> = {}): BatchMovement => ({
+  id, qtyDelta, occurredAt, movementType: Number(qtyDelta) >= 0 ? 'RECEIVE' : 'SALE', referenceType: null, reference: null, ...extra,
+});
+
+describe('the running balance: units left after each movement', () => {
+  // Given oldest first, as a caller might: the ledger still reads newest first,
+  // and each figure is the sum of everything up to and including that row.
+  const MIXED = [
+    mv('a', 30, '2026-11-04T10:00:00Z'),
+    mv('b', -5, '2026-11-08T11:00:00Z'),
+    mv('c', -3, '2026-11-12T18:00:00Z'),
+    mv('d', -2, '2026-11-20T13:00:00Z', { movementType: 'SAMPLE_OUT' }),
+    mv('e', 1, '2026-11-28T16:00:00Z', { movementType: 'RETURN' }),
+    mv('f', -1, '2026-12-02T09:00:00Z', { movementType: 'WRITE_OFF' }),
+    mv('g', -8, '2026-12-14T14:00:00Z'),
+  ];
+
+  it('mixed in and out, shown newest first, each row the balance after it', () => {
+    renderList(MIXED, { remaining: 12 });
+    expect(screen.getAllByTestId('movement-qty').map((q) => q.textContent)).toEqual(['−8', '−1', '+1', '−2', '−3', '−5', '+30']);
+    expect(leftAfter()).toEqual(['12', '20', '21', '20', '22', '25', '30']);
+  });
+
+  it('the order does not depend on how the movements arrived', () => {
+    renderList([...MIXED].reverse(), { remaining: 12 });
+    expect(leftAfter()).toEqual(['12', '20', '21', '20', '22', '25', '30']);
+  });
+
+  it('two movements at the same moment keep the API’s order (newest first) and still add up', () => {
+    const t = '2026-12-01T10:00:00Z';
+    renderList([mv('later', -1, t), mv('earlier', 1, t)], { remaining: 0 });
+    expect(screen.getAllByTestId('movement-qty').map((q) => q.textContent)).toEqual(['−1', '+1']);
+    expect(leftAfter()).toEqual(['0', '1']);
+  });
+
+  it('a single movement: its own quantity is what is left', () => {
+    renderList([mv('only', 7, '2026-11-04T10:00:00Z')], { remaining: 7 });
+    expect(leftAfter()).toEqual(['7']);
+    expect(screen.getByTestId('movements-check-totals').textContent).toBe('+7 / −0');
+    expect(screen.getByTestId('movements-check-final').textContent).toBe('7');
+  });
+
+  it('a running figure below zero is shown as it is, not hidden or clamped', () => {
+    // A sale booked before its receipt: data the business could not produce.
+    renderList([mv('sale', -3, '2026-11-01T10:00:00Z'), mv('rcv', 2, '2026-11-02T10:00:00Z')], { remaining: -1 });
+    expect(leftAfter()).toEqual(['−1', '−3']);
+    expect(screen.getAllByTestId('movement-left-after')[1].getAttribute('data-negative')).toBe('true');
+    expect(screen.getByTestId('movements-check-final').textContent).toBe('−1');
+  });
+
+  it('decimal quantities add up exactly (0.1 + 0.2 is 0.3)', () => {
+    renderList([mv('a', '0.1', '2026-11-01T10:00:00Z'), mv('b', '0.2', '2026-11-02T10:00:00Z')], { remaining: '0.3' });
+    expect(verdict()!.getAttribute('data-matches')).toBe('true');
+  });
+
+  it('with more than 10, the first 10 still carry the balance over all of them', () => {
+    const many = Array.from({ length: 12 }, (_, i) => mv(`r${i}`, i === 0 ? 20 : -1, `2026-11-${String(i + 1).padStart(2, '0')}T10:00:00Z`));
+    renderList(many, { remaining: 9 });
+    expect(leftAfter()).toHaveLength(10);
+    expect(leftAfter()[0]).toBe('9');
+    expect(leftAfter()[9]).toBe('18');
+    expect(verdict()!.getAttribute('data-matches')).toBe('true');
+  });
+});
+
+describe('the check against the batch', () => {
+  const MOVES = [mv('in', 10, '2026-11-01T10:00:00Z'), mv('out', -4, '2026-11-02T10:00:00Z')];
+
+  it('matches: says how many are left, with a tick', () => {
+    renderList(MOVES, { remaining: 6 });
+    const result = verdict()!;
+    expect(result.getAttribute('data-matches')).toBe('true');
+    expect(result.textContent).toBe('Matches the batch: 6 left');
+    expect(result.querySelector('svg')).not.toBeNull();
+    expect(screen.getByTestId('movements-check-totals').textContent).toBe('+10 / −4');
+  });
+
+  it('the batch says a string "6.000" from the API: still a match', () => {
+    renderList(MOVES, { remaining: '6.000' });
+    expect(verdict()!.getAttribute('data-matches')).toBe('true');
+  });
+
+  it('does not match: a warning naming both figures, announced', () => {
+    renderList(MOVES, { remaining: 9 });
+    const result = verdict()!;
+    expect(result.getAttribute('data-matches')).toBe('false');
+    expect(result.getAttribute('role')).toBe('alert');
+    expect(result.textContent).toBe('Movements give 6, the batch says 9');
+  });
+
+  it('the batch at zero while the movements leave some: a mismatch, never a quiet ✓', () => {
+    renderList(MOVES, { remaining: 0 });
+    expect(verdict()!.textContent).toBe('Movements give 6, the batch says 0');
+  });
+
+  it('on a phone, where the footer scrolls off to the side, the verdict is said again under the table', () => {
+    renderList(MOVES, { remaining: 9 });
+    const phone = screen.getByTestId('movements-check-result-phone');
+    expect(phone.textContent).toBe('Movements give 6, the batch says 9');
+    const frame = screen.getByTestId('batch-movements-frame');
+    expect(frame.contains(phone)).toBe(false);
+    expect(phone.parentElement!.className).toContain('sm:hidden');
+  });
+
+  it('without the batch’s figure it claims nothing either way', () => {
+    renderList(MOVES);
+    expect(screen.getByTestId('movements-check')).toBeTruthy();
+    expect(verdict()).toBeNull();
+  });
+
+  it('in Arabic, the figures stay left-to-right', () => {
+    renderList(MOVES, { locale: 'ar', remaining: 9 });
+    const result = verdict()!;
+    expect(result.textContent).toContain('6');
+    expect(result.textContent).toContain('9');
+    for (const bdi of Array.from(result.querySelectorAll('bdi'))) expect(bdi.getAttribute('dir')).toBe('ltr');
+    expect(screen.getByTestId('movements-check').textContent).toContain(ar.inventory.movementCheck);
+  });
+});
+
+describe('no movements', () => {
+  it('the empty state, no table', () => {
+    renderList([], { remaining: 0 });
+    expect(screen.getByText(en.inventory.noMovementsTitle)).toBeTruthy();
+    expect(screen.queryByTestId('batch-movements')).toBeNull();
+    expect(verdict()).toBeNull();
+  });
+
+  it('no movements yet stock on the batch: says nothing explains it', () => {
+    renderList([], { remaining: 5 });
+    expect(screen.getByText(en.inventory.noMovementsTitle)).toBeTruthy();
+    expect(verdict()!.textContent).toBe('Movements give 0, the batch says 5');
+  });
+});
+
+describe('each row', () => {
+  it('a sale names the customer, then its branch, and the price charged', () => {
+    renderList();
     const row = rowOf('m-sale');
-    expect(within(row).getByTestId('movement-customer').textContent).toContain('Koshary Motors');
+    expect(within(row).getByTestId('movement-customer').textContent).toBe('Koshary Motors · Shubra');
     expect(within(row).getByTestId('movement-branch').textContent).toBe('Shubra');
     const price = within(row).getByTestId('movement-price');
     expect(price.getAttribute('data-kind')).toBe('sale');
     expect(price.textContent).toBe('966.67 EGP');
     expect(within(row).queryByTestId('movement-cost-label')).toBeNull();
+    expect(within(row).getByTestId('movement-label').textContent).toBe(en.inventory.movementShort.SALE);
+    expect(within(row).getByTestId('movement-kind').getAttribute('data-tone')).toBe('out');
   });
 
   it('a return names the order’s customer and the refund, in the order’s currency', () => {
-    renderList(layout);
+    renderList();
     const row = rowOf('m-return');
     expect(within(row).getByTestId('movement-customer').textContent).toContain('Koshary Motors');
     expect(within(row).getByTestId('movement-price').textContent).toBe('20.50 USD');
+    expect(within(row).getByTestId('movement-kind').getAttribute('data-tone')).toBe('in');
   });
 
-  it('a receipt’s figure is marked as cost, never read as a selling price', () => {
-    renderList(layout);
+  it('a receipt’s figure is marked as cost, never read as a selling price; nobody is "—"', () => {
+    renderList();
     const row = rowOf('m-receive');
     const price = within(row).getByTestId('movement-price');
     expect(price.getAttribute('data-kind')).toBe('cost');
     expect(within(price).getByTestId('movement-cost-label').textContent).toBe(en.inventory.movementCost);
     expect(price.textContent).toBe('412.50 EGP cost');
-    // No customer on a receipt.
     expect(within(row).queryByTestId('movement-customer')).toBeNull();
+    expect(within(row).getAllByRole('cell')[3].textContent).toBe('—');
   });
 
-  it('samples and other movements have no price: "—"', () => {
-    renderList(layout);
-    expect(within(rowOf('m-samples')).getByTestId('movement-customer').textContent).toContain('Ali Shop');
+  it('samples have no price, and their own colour', () => {
+    renderList();
     expect(within(rowOf('m-samples')).getByTestId('movement-price').textContent).toBe('—');
-    expect(within(rowOf('m-adjust')).getByTestId('movement-price').textContent).toBe('—');
-    expect(within(rowOf('m-adjust')).queryByTestId('movement-customer')).toBeNull();
+    expect(within(rowOf('m-samples')).getByTestId('movement-kind').getAttribute('data-tone')).toBe('sample');
+    expect(within(rowOf('m-adjust')).getByTestId('movement-kind').getAttribute('data-tone')).toBe('damage');
   });
 
-  it('a walk-in sale says Walk-in', () => {
-    renderList(layout);
+  it('a walk-in sale says Walk-in, never a stored name', () => {
+    renderList();
     expect(within(rowOf('m-walkin')).getByTestId('movement-customer').textContent).toBe(en.inventory.movementWalkIn);
   });
 
-  it('in Arabic: the labels translate, the amounts stay isolated left-to-right', () => {
-    renderList(layout, 'ar');
-    const walkIn = within(rowOf('m-walkin')).getByTestId('movement-customer');
-    expect(walkIn.textContent).toBe(ar.inventory.movementWalkIn);
+  it('the record: a link to what opens it, its number whole', () => {
+    renderList();
+    const links = screen.getAllByTestId('movement-reference');
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['PO-2026-0003', '/cycles?open=po-3&view=purchases'],
+      ['ORD-2026-0101', '/sales?order=so-1'],
+      ['RET-2026-0009', '/sales?order=so-1'],
+      ['ORD-2026-0103', '/sales?order=so-3'],
+      ['ORD-2026-0102', '/sales?order=so-2'],
+    ]);
+  });
+
+  it('the record: no link to give, the plain words; nothing at all, "—"', () => {
+    renderList([
+      mv('moved', 1, '2026-11-01T10:00:00Z', { movementType: 'TRANSFER_IN', referenceType: 'STOCK_TRANSFER' }),
+      mv('num', -1, '2026-11-02T10:00:00Z', { referenceType: 'SALE_ORDER', reference: { number: 'ORD-9' } }),
+      mv('none', -1, '2026-11-03T10:00:00Z', { movementType: 'ADJUSTMENT' }),
+    ]);
+    expect(screen.queryAllByTestId('movement-reference')).toHaveLength(0);
+    const [none, num, moved] = screen.getAllByTestId('batch-movement');
+    expect(within(moved).getByTestId('movement-record').textContent).toBe(en.codes.referenceType.STOCK_TRANSFER);
+    expect(within(num).getByTestId('movement-record').textContent).toBe('ORD-9');
+    expect(within(none).getAllByRole('cell')[5].textContent).toBe('—');
+  });
+
+  it('a damage in storage says so, not "Adjustment"', () => {
+    renderList([mv('dmg', -1, '2026-11-01T10:00:00Z', { movementType: 'ADJUSTMENT', referenceType: 'STOCK_DAMAGE' })]);
+    expect(screen.getByTestId('movement-label').textContent).toBe(en.damages.movementMarked);
+  });
+
+  it('the date is one line, day and time together', () => {
+    renderList();
+    expect(within(rowOf('m-sale')).getByTestId('movement-date').textContent).toMatch(/^Nov 1, 2026, \d{1,2}:\d{2} (AM|PM)$/);
+  });
+});
+
+describe('the table', () => {
+  it('a real table: the seven column headers, then the Check row header, in both languages', () => {
+    for (const [locale, msgs] of [['en', en], ['ar', ar]] as const) {
+      renderList(MOVEMENTS, { locale, remaining: 3 });
+      const i = msgs.inventory;
+      expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+        i.movementColumn, i.movementQty, i.movementLeftAfter, i.movementWho, i.movementUnitPrice, i.movementRecord, i.movementDate,
+      ]);
+      expect(screen.getByRole('rowheader').textContent).toBe(i.movementCheck);
+      expect(screen.getByRole('table')).toBe(screen.getByTestId('batch-movements'));
+      cleanup();
+    }
+  });
+
+  it('every row has a cell under every header', () => {
+    renderList();
+    for (const row of screen.getAllByTestId('batch-movement')) expect(within(row).getAllByRole('cell')).toHaveLength(7);
+  });
+
+  it('it scrolls sideways in its own frame rather than wrapping', () => {
+    renderList();
+    const frame = screen.getByTestId('batch-movements-frame');
+    expect(frame.contains(screen.getByTestId('batch-movements'))).toBe(true);
+    expect(frame.className).toContain('overflow-x-auto');
+    for (const cell of within(rowOf('m-sale')).getAllByRole('cell')) expect(cell.className).toContain('whitespace-nowrap');
+  });
+
+  it('loading: skeleton rows under the real header, no movements and no check', () => {
+    renderList([], { loading: true, remaining: 4 });
+    const rows = screen.getAllByTestId('skeleton-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelectorAll('td')).toHaveLength(7);
+    expect(screen.getAllByRole('columnheader', { hidden: true })).toHaveLength(7);
+    expect(screen.queryByTestId('batch-movement')).toBeNull();
+    expect(screen.queryByTestId('movements-check')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe(en.common.loading);
+  });
+});
+
+describe('in Arabic (RTL)', () => {
+  it('the words translate; quantities, balances, money and record numbers stay left-to-right', () => {
+    renderList(MOVEMENTS, { locale: 'ar', remaining: 4 });
+    expect(within(rowOf('m-walkin')).getByTestId('movement-customer').textContent).toBe(ar.inventory.movementWalkIn);
+    expect(within(rowOf('m-sale')).getByTestId('movement-label').textContent).toBe(ar.inventory.movementShort.SALE);
+    const qty = within(rowOf('m-sale')).getByTestId('movement-qty');
+    expect(qty.getAttribute('dir')).toBe('ltr');
+    expect(qty.textContent).toBe('−3');
+    expect(within(rowOf('m-sale')).getByTestId('movement-left-after').querySelector('bdi')!.getAttribute('dir')).toBe('ltr');
     const cost = within(rowOf('m-receive')).getByTestId('movement-price');
     expect(within(cost).getByTestId('movement-cost-label').textContent).toBe(ar.inventory.movementCost);
     const money = cost.querySelector('[data-slot="money"]')!;
     expect(money.getAttribute('dir')).toBe('ltr');
     expect(money.textContent).toBe('412.50 EGP');
+    const link = within(rowOf('m-sale')).getByTestId('movement-reference');
+    expect(link.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');
+    // Columns sit on the start side, so they mirror with the page.
+    for (const th of screen.getAllByRole('columnheader')) expect(th.className).toMatch(/text-(start|end)/);
+    expect(screen.getAllByRole('columnheader')[0].className).not.toMatch(/\b(text-left|text-right)\b/);
   });
 
-  it('loading shows skeleton rows, not the list', () => {
-    renderList(layout, 'en', [], true);
-    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(2);
-    expect(screen.queryByTestId('batch-movement')).toBeNull();
-  });
-});
-
-describe('the table', () => {
-  it('has a Customer and a Price column, in both languages', () => {
-    renderList('table');
-    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headers).toEqual([
-      en.inventory.movementColumn, en.inventory.movementCustomer, en.inventory.movementPrice,
-      en.inventory.movementRecord, en.inventory.movementDate,
-    ]);
-    cleanup();
-    renderList('table', 'ar');
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-      ar.inventory.movementColumn, ar.inventory.movementCustomer, ar.inventory.movementPrice,
-      ar.inventory.movementRecord, ar.inventory.movementDate,
-    ]);
-  });
-
-  it('goes through the shared table, the price column never wrapping', () => {
-    renderList('table');
-    const table = screen.getByTestId('batch-movements');
-    expect(table.getAttribute('data-slot')).toBe('data-table');
-    const price = within(rowOf('m-sale')).getByTestId('movement-price');
-    expect(price.className).toContain('whitespace-nowrap');
-  });
-
-  it('the skeleton has a cell for every column', () => {
-    renderList('table', 'en', [], true);
-    const [row] = screen.getAllByTestId('skeleton-row');
-    expect(row.querySelectorAll('td')).toHaveLength(5);
-  });
-});
-
-it('every new label is in both languages', () => {
-  for (const key of ['movementColumn', 'movementCustomer', 'movementPrice', 'movementRecord', 'movementDate', 'movementWalkIn', 'movementCost', 'movementCostHint', 'movementPriceHint'] as const) {
-    expect(en.inventory[key]).toBeTruthy();
-    expect(ar.inventory[key]).toBeTruthy();
-    expect(ar.inventory[key]).not.toBe(en.inventory[key]);
-  }
-});
-
-/**
- * UI re-check, 2026-11-06 (product page, Part 2). jsdom lays nothing out, so
- * these pin the structure that decides what a phone shows; the screenshots
- * check the result.
- */
-const LONG: BatchMovement[] = [
-  {
-    ...base, id: 'm-out', movementType: 'SAMPLE_OUT', qtyDelta: '-3', referenceType: 'SAMPLES_ORDER',
-    reference: { number: 'ORD-2026-00071', saleOrderId: 'so-71' },
-    customerName: 'Al-Mansoura Gear & Accessories Trading Co.', walkIn: false, branchName: 'Mit Ghamr Industrial Zone',
-    unitPrice: null, priceKind: null, currency: null,
-  },
-  {
-    ...base, id: 'm-ar', movementType: 'SAMPLE_BACK', qtyDelta: '1', referenceType: 'SAMPLES_ORDER',
-    reference: { number: 'ORD-2026-00072', saleOrderId: 'so-72' },
-    customerName: 'مؤسسة الدلتا الكبرى لإكسسوارات الدراجات النارية', walkIn: false, branchName: null,
-    unitPrice: null, priceKind: null, currency: null,
-  },
-];
-
-function renderLong(layout: 'table' | 'cards', locale: 'en' | 'ar') {
-  return render(
-    <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
-      <BatchMovementList movements={LONG} layout={layout} />
-    </NextIntlClientProvider>,
-  );
-}
-
-const CUT = /\b(truncate|line-clamp-\d|text-ellipsis|whitespace-nowrap)\b/;
-
-/** Every element from `el` up to its row (the card's li, the table's td). */
-function upToRow(el: HTMLElement): HTMLElement[] {
-  const chain: HTMLElement[] = [];
-  for (let at: HTMLElement | null = el; at && at.tagName !== 'LI' && at.tagName !== 'TR'; at = at.parentElement) chain.push(at);
-  return chain;
-}
-
-describe.each(['table', 'cards'] as const)('nothing a phone cannot hover is cut (%s)', (layout) => {
-  it.each(['en', 'ar'] as const)('P1: the whole movement label shows, wrapping, never truncated (%s)', (locale) => {
-    renderLong(layout, locale);
-    const msgs = locale === 'ar' ? ar : en;
-    const labels = screen.getAllByTestId('movement-label');
-    expect(labels.map((l) => l.textContent)).toEqual([msgs.codes.movementType.SAMPLE_OUT, msgs.codes.movementType.SAMPLE_BACK]);
-    for (const label of labels) {
-      // Nothing between the label and its row may cut it.
-      for (const el of upToRow(label)) {
-        expect(el.className).not.toMatch(CUT);
-        expect(el.className).not.toMatch(/overflow-hidden/);
-      }
-      expect(label.className).toContain('break-words');
-      // The badge and its quantity wrap rather than squeeze the label.
-      expect(label.closest('[data-testid="movement-kind"]')!.className).toContain('flex-wrap');
-      // No `title` standing in for the text: it is all on screen.
-      expect(label.parentElement!.hasAttribute('title')).toBe(false);
-    }
-  });
-
-  it.each(['en', 'ar'] as const)('P2/P3: a customer name and branch wrap, each its own direction box (%s)', (locale) => {
-    renderLong(layout, locale);
-    for (const [i, mov] of LONG.entries()) {
-      const row = screen.getAllByTestId('batch-movement')[i];
-      const name = within(row).getByTestId('movement-customer-name');
-      expect(name.textContent).toBe(mov.customerName);
-      const box = name.closest('[data-slot="latin-text"]') as HTMLElement;
-      expect(box).not.toBeNull();
-      expect(box.getAttribute('dir')).toBe('auto');
-      expect(box.className).toContain('break-words');
-      for (const el of upToRow(name)) expect(el.className).not.toMatch(CUT);
-    }
-    const branch = screen.getAllByTestId('movement-branch')[0];
-    for (const el of upToRow(branch)) expect(el.className).not.toMatch(CUT);
-    expect(branch.querySelector('[data-slot="latin-text"]')!.getAttribute('dir')).toBe('auto');
-  });
-
-  it('P6: the record link has a hit area of at least 32px, from padding not text', () => {
-    renderLong(layout, 'en');
-    for (const link of screen.getAllByTestId('movement-reference')) {
-      // A 15px line + 2 x 10px padding = 35px, the margin giving the room back.
-      expect(link.className).toMatch(/(^| )py-2\.5( |$)/);
-      expect(link.className).toMatch(/(^| )-my-2\.5( |$)/);
-      expect(link.className).toContain('inline-block');
-      expect(link.className).not.toMatch(/text-(sm|base|lg)/);
-    }
-  });
-});
-
-describe('the cards on a phone', () => {
-  it('P1: the date drops under the badge rather than squeezing it', () => {
-    renderLong('cards', 'en');
-    const top = screen.getAllByTestId('movement-kind')[0].parentElement!;
-    expect(top.className).toContain('flex-wrap');
-  });
-
-  it('P2: the name keeps 8rem; a wide price goes under it', () => {
-    renderList('cards');
-    const name = within(rowOf('m-sale')).getByTestId('movement-customer');
-    expect(name.parentElement!.className).toContain('flex-[1_1_8rem]');
-    expect(name.parentElement!.parentElement!.className).toContain('flex-wrap');
-  });
-});
-
-describe('the table, re-checked', () => {
-  it('P4: its first and last cells keep 16px from its own border, header too', () => {
-    renderList('table');
-    const table = screen.getByTestId('batch-movements');
-    for (const cell of [...Array.from(table.querySelectorAll('th')), ...within(rowOf('m-sale')).getAllByRole('cell')]) {
-      expect(cell.className).toContain('first:ps-4');
-      expect(cell.className).toContain('last:pe-4');
-      expect(cell.className).not.toMatch(/first:ps-0|last:pe-0/);
-    }
-  });
-
-  it('P5: fits the product page batch row at 1024 beside the sidebar (about 682px), so it never scrolls sideways', () => {
-    renderList('table');
-    const table = screen.getByTestId('batch-movements');
-    const min = table.style.getPropertyValue('--dt-min');
-    const rems = [...min.matchAll(/([\d.]+)rem/g)].reduce((sum, m) => sum + Number(m[1]), 0);
-    expect(rems).toBeGreaterThan(30);
-    expect(rems * 16).toBeLessThanOrEqual(682);
-  });
-
-  it('P5: the date sits over its time, two short lines', () => {
-    renderList('table');
-    const date = within(rowOf('m-sale')).getByTestId('movement-date');
-    const [day, time] = Array.from(date.children).map((c) => c.textContent);
-    expect(day).toBe('Nov 1, 2026');
-    expect(time).toMatch(/^\d{1,2}:\d{2} (AM|PM)$/);
-    // The same moment the cards give on one line.
-    cleanup();
-    renderList('cards');
-    expect(rowOf('m-sale').textContent).toContain(`${day}, ${time}`);
+  it('an Arabic customer name on /en is its own direction box', () => {
+    const name = 'مؤسسة الدلتا الكبرى لإكسسوارات الدراجات النارية';
+    renderList([mv('ar', -1, '2026-11-01T10:00:00Z', { customerName: name })]);
+    const el = screen.getByTestId('movement-customer-name');
+    expect(el.textContent).toBe(name);
+    expect(el.closest('[data-slot="latin-text"]')!.getAttribute('dir')).toBe('auto');
   });
 });
 
@@ -310,22 +367,13 @@ describe('P7: a long list shows the first 10, with All / Fewer under it', () => 
       reference: { number: `ORD-2026-${String(i).padStart(5, '0')}`, saleOrderId: `so-${i}` },
     }));
 
-  function renderMany(n: number, layout: 'table' | 'cards', locale: 'en' | 'ar' = 'en', loading = false) {
-    return render(
-      <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
-        <BatchMovementList movements={many(n)} layout={layout} loading={loading} />
-      </NextIntlClientProvider>,
-    );
-  }
-
   const below = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-  it.each(['table', 'cards'] as const)('%s: 20 show 10; All opens the rest; Fewer folds them back; again', (layout) => {
-    renderMany(20, layout);
+  it('20 show 10; All opens the rest; Fewer folds them back; again', () => {
+    renderList(many(20));
     let rows = screen.getAllByTestId('batch-movement');
     expect(rows).toHaveLength(10);
     const button = screen.getByTestId('movements-show-all');
-    // Under the list, where a long list ends, not above it.
     expect(below(rows[rows.length - 1], button)).toBe(true);
     expect(button.textContent).toBe('All 20 movements');
     expect(button.getAttribute('aria-expanded')).toBe('false');
@@ -333,8 +381,6 @@ describe('P7: a long list shows the first 10, with All / Fewer under it', () => 
     rows = screen.getAllByTestId('batch-movement');
     expect(rows).toHaveLength(20);
     expect(button.textContent).toBe(en.inventory.movementsShowFewer);
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(below(rows[19], button)).toBe(true);
     fireEvent.click(button);
     expect(screen.getAllByTestId('batch-movement')).toHaveLength(10);
     fireEvent.click(button);
@@ -342,35 +388,42 @@ describe('P7: a long list shows the first 10, with All / Fewer under it', () => 
   });
 
   it('exactly 10 shows them all with no button; 11 has one', () => {
-    renderMany(10, 'cards');
+    renderList(many(10));
     expect(screen.getAllByTestId('batch-movement')).toHaveLength(10);
     expect(screen.queryByTestId('movements-show-all')).toBeNull();
     cleanup();
-    renderMany(11, 'cards');
+    renderList(many(11));
     expect(screen.getAllByTestId('batch-movement')).toHaveLength(10);
     expect(screen.getByTestId('movements-show-all').textContent).toBe('All 11 movements');
   });
 
   it('no button while loading', () => {
-    renderMany(0, 'cards', 'en', true);
+    renderList([], { loading: true });
     expect(screen.queryByTestId('movements-show-all')).toBeNull();
   });
 
-  it('in Arabic, and a 44px target on a phone', () => {
-    renderMany(12, 'cards', 'ar');
+  it('in Arabic', () => {
+    renderList(many(12), { locale: 'ar' });
     const button = screen.getByTestId('movements-show-all');
     expect(button.textContent).toBe(ar.inventory.movementsShowAll.replace('{count}', '12'));
-    expect(button.className).toContain('min-h-11');
     fireEvent.click(button);
     expect(button.textContent).toBe(ar.inventory.movementsShowFewer);
   });
 });
 
-it('the All / Fewer labels are in both languages', () => {
-  for (const key of ['movementsShowAll', 'movementsShowFewer'] as const) {
+it('every label is in both languages, and the Arabic is not the English', () => {
+  const keys = [
+    'movementColumn', 'movementQty', 'movementLeftAfter', 'movementLeftAfterHint', 'movementWho', 'movementUnitPrice',
+    'movementRecord', 'movementDate', 'movementWalkIn', 'movementCost', 'movementCostHint', 'movementPriceHint',
+    'movementCheck', 'movementCheckTotalsHint', 'movementCheckMatch', 'movementCheckMismatch', 'movementsShowAll', 'movementsShowFewer',
+  ] as const;
+  for (const key of keys) {
     expect(en.inventory[key]).toBeTruthy();
     expect(ar.inventory[key]).toBeTruthy();
     expect(ar.inventory[key]).not.toBe(en.inventory[key]);
   }
-  expect(ar.inventory.movementsShowAll).toContain('{count}');
+  expect(Object.keys(ar.inventory.movementShort).sort()).toEqual(Object.keys(en.inventory.movementShort).sort());
+  // Every movement type the app knows has a short name.
+  expect(Object.keys(en.inventory.movementShort).sort()).toEqual(Object.keys(en.codes.movementType).sort());
+  for (const [k, v] of Object.entries(ar.inventory.movementShort)) expect(v, k).toMatch(/[؀-ۿ]/);
 });

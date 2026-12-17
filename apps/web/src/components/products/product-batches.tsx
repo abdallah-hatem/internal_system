@@ -208,7 +208,7 @@ export function ProductBatches({ batches }: { batches: readonly ProductBatch[] }
                       {tInv('movements')}
                       {!isLoading && movements.length > 0 ? ` (${formatNumber(movements.length)})` : ''}
                     </div>
-                    <BatchMovementList movements={movements} loading={isLoading} layout="responsive" />
+                    <BatchMovementList movements={movements} loading={isLoading} remaining={b.remainingQty} />
                   </div>
                 )}
               </li>

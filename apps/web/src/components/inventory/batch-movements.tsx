@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
@@ -10,27 +10,38 @@ import { viewPath } from '@/lib/page-views';
 import { cn } from '@/lib/utils';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
-import { DataTable, type Column } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight } from '@/components/ui/icons';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Check,
+  Clock,
+  Inbox,
+  ShoppingCart,
+  Store,
+  Undo2,
+  type IconComponent,
+} from '@/components/ui/icons';
 
 /**
- * One batch's stock movements, each naming the record it came from by the
- * number a person knows it by — ORD-…, RET-…, PO-… — as a link that opens it
- * (2026-10-22). The screens used to print the database id: "Sale order
- * (4d2d3158-…)". The API sends the numbers (`reference`), so this asks nothing.
+ * One batch's stock movements as a ledger with a running balance (owner
+ * 2026-12-17, option B). Shared by the product page and the inventory page:
+ * the same table, written once.
  *
- * Since 2026-11-06 (owner: "in movement I want to see the customer name and
- * the price") each row also says who it went to or came back from, and the
- * price per unit: charged on a sale, refunded on a return, and on a receipt
- * the landed cost — marked "cost" so it is never read as a selling price.
- * Samples went at no price, and say "—". The API resolves both.
+ * Each row: what happened (an icon chip in the movement's colour and its short
+ * name), the signed quantity, the units **left after** it, who it went to or
+ * came back from, the price per unit, the record it came from by the number a
+ * person knows it by (ORD-…, RET-…, PO-…) as a link that opens it, and when.
  *
- * Shared by the product page and the inventory page: the same list, written once.
- * `layout`: the shared table, the row cards, or the table from md up and the
- * cards below it. The product page picks one per place it sits (its desktop
- * table row, its phone card), so the list is never in the page twice.
+ * "Left after" is worked out here: the sum of every `qtyDelta` from the oldest
+ * movement up to that one. The footer checks the last figure against what the
+ * batch itself says is left. When they differ, it says so plainly — that is
+ * stored data the business could not have produced (CLAUDE.md §7), and the
+ * owner must see it rather than a ledger that quietly does not add up.
+ *
+ * Nothing wraps: every cell is one line, and the table scrolls sideways inside
+ * its own frame on a narrow screen.
  */
 
 export interface BatchMovement {
@@ -61,101 +72,183 @@ export function referenceHref(ref: BatchMovement['reference']): string | null {
   return null;
 }
 
-const OUT_OF_THE_ORDINARY = new Set(['ADJUSTMENT', 'WRITE_OFF']);
-
-function tone(mov: BatchMovement) {
-  if (OUT_OF_THE_ORDINARY.has(mov.movementType)) return 'bg-accent-100 text-accent-800';
-  return Number(mov.qtyDelta) >= 0 ? 'bg-success/10 text-success' : 'bg-primary-100 text-primary-700';
-}
-
-function MovementIcon({ mov }: { mov: BatchMovement }) {
-  if (OUT_OF_THE_ORDINARY.has(mov.movementType)) return <AlertTriangle className="h-3.5 w-3.5 shrink-0" />;
-  return Number(mov.qtyDelta) >= 0 ? (
-    <ArrowDownRight className="h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" />
-  ) : (
-    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 rtl:-scale-x-100" />
-  );
-}
-
-// Sized at text-sm in both languages, in the `dense` padding (16px in from the
-// table's own border, 24px between columns): "Received" with "+100" beside it
-// (a longer label wraps inside its badge, the quantity under it); "1,234,567.89
-// EGP" with "cost" under it; a record's label over its number; a date over its
-// time. The customer takes the rest, wrapping. 35.5rem + AUTO_MIN fits the
-// product page's batch row at 1024 beside the sidebar (about 682px) and the
-// inventory page's card at 768 (UI re-check P5, 2026-11-06): the one-line
-// date (9.75rem) and the flush cells made both scroll sideways.
-const WIDTHS = {
-  movement: '10rem',
-  customer: 'auto',
-  price: '9.5rem',
-  record: '8.5rem',
-  date: '7.5rem',
-} as const;
-const AUTO_MIN = '6rem';
-
 /**
  * How many movements a batch shows before "All N movements": a batch sold
- * piece by piece has 20, about four phone screens of cards with the only way
- * back up at the top (UI re-check P7). The partner accounts' pattern.
+ * piece by piece has 20 (UI re-check P7). The running balance is worked out
+ * over all of them either way.
  */
 export const FIRST_MOVEMENTS = 10;
+
+/** Quantities are summed as decimals; 0.1 + 0.2 must still equal 0.3. */
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * Newest first, each with the units left after it. A stable sort on the time,
+ * so two movements at the same moment keep the order the API gave them
+ * (newest first), and the sum runs from the far end.
+ */
+export function withRunningBalance(movements: readonly BatchMovement[]) {
+  const ordered = movements
+    .map((m, i) => ({ m, i, at: Date.parse(m.occurredAt) || 0 }))
+    .sort((a, b) => b.at - a.at || a.i - b.i)
+    .map(({ m }) => m);
+  const after = new Array<number>(ordered.length);
+  let run = 0;
+  for (let i = ordered.length - 1; i >= 0; i -= 1) {
+    run = round(run + (Number(ordered[i].qtyDelta) || 0));
+    after[i] = run;
+  }
+  let totalIn = 0;
+  let totalOut = 0;
+  for (const m of ordered) {
+    const q = Number(m.qtyDelta) || 0;
+    if (q > 0) totalIn = round(totalIn + q);
+    else totalOut = round(totalOut - q);
+  }
+  return { rows: ordered.map((m, i) => ({ m, after: after[i] })), totalIn, totalOut, final: run };
+}
+
+type Tone = 'in' | 'out' | 'sample' | 'damage' | 'hold';
+
+const CHIP: Record<Tone, string> = {
+  in: 'bg-chip-success',
+  out: 'bg-chip-destructive',
+  sample: 'bg-chip-stock',
+  damage: 'bg-chip-warning',
+  hold: 'bg-chip-info',
+};
+
+const OUT_OF_THE_ORDINARY = new Set(['ADJUSTMENT', 'WRITE_OFF']);
+
+/** The movement's colour and icon: what it did to the shelf. */
+function kindOf(mov: BatchMovement): { tone: Tone; icon: IconComponent } {
+  const q = Number(mov.qtyDelta) || 0;
+  if (mov.referenceType === 'STOCK_DAMAGE') return q < 0 ? { tone: 'damage', icon: AlertTriangle } : { tone: 'in', icon: Undo2 };
+  if (OUT_OF_THE_ORDINARY.has(mov.movementType)) return { tone: 'damage', icon: AlertTriangle };
+  switch (mov.movementType) {
+    case 'RECEIVE':
+    case 'PURCHASE_RECEIPT':
+      return { tone: 'in', icon: Inbox };
+    case 'RETURN':
+      return { tone: 'in', icon: Undo2 };
+    case 'TRANSFER_IN':
+      return { tone: 'in', icon: ArrowLeftRight };
+    case 'TRANSFER_OUT':
+      return { tone: 'out', icon: ArrowLeftRight };
+    case 'SALE':
+    case 'SALE_ALLOCATION':
+      return { tone: 'out', icon: ShoppingCart };
+    case 'SAMPLE_OUT':
+      return { tone: 'sample', icon: Store };
+    case 'SAMPLE_BACK':
+      return { tone: 'in', icon: Store };
+    case 'RESERVE':
+    case 'RELEASE':
+      return { tone: 'hold', icon: Clock };
+    default:
+      return q < 0 ? { tone: 'out', icon: ShoppingCart } : { tone: 'in', icon: Inbox };
+  }
+}
+
+/** Every cell: one line, never cut. */
+const CELL = 'whitespace-nowrap px-3 py-2.5 first:ps-4 last:pe-4';
+
+/**
+ * White in both themes, for what sits on a solid chip or the obsidian header.
+ * `destructive-foreground` is the one token that is #fff in light and dark.
+ */
+const ON_SOLID = 'text-destructive-foreground';
+
+/**
+ * The header row: the sidebar's obsidian in light; in dark, the canvas, a
+ * shade deeper than the graphite card so the row still reads as a band.
+ */
+const OBSIDIAN = 'bg-[var(--apex-sidebar)] dark:bg-[var(--apex-canvas)]';
 
 function useMovementParts() {
   const t = useTranslations('inventory');
   const td = useTranslations('damages');
   const codeLabel = useCodeLabel();
-  const { formatDate, formatTime } = useDateFormat();
+  const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
 
+  const signed = (q: number) => `${q > 0 ? '+' : q < 0 ? '−' : ''}${formatNumber(Math.abs(q))}`;
+
+  /** The short name: "Sold", "Sample out", "Moved in" — the long one is the chip's title. */
+  const label = (mov: BatchMovement) => {
+    if (mov.referenceType === 'STOCK_DAMAGE') return td(Number(mov.qtyDelta) < 0 ? 'movementMarked' : 'movementUndone');
+    const key = `movementShort.${mov.movementType}`;
+    return t.has(key) ? t(key) : codeLabel('movementType', mov.movementType);
+  };
+
   const movement = (mov: BatchMovement) => {
-    const qty = Number(mov.qtyDelta);
+    const { tone, icon: Icon } = kindOf(mov);
+    const long = mov.referenceType === 'STOCK_DAMAGE' ? undefined : codeLabel('movementType', mov.movementType);
     return (
-      // The whole label, always: a phone has no hover to read a `title` by. A
-      // long one wraps inside its badge and the quantity moves under it, rather
-      // than "Recei…" or, at 320, "Sold" cut to an icon (UI re-check P1).
-      <span data-testid="movement-kind" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span data-testid="movement-kind" data-tone={tone} className="flex items-center gap-2">
         <span
-          className={cn('inline-flex min-w-0 max-w-full items-center gap-1 rounded-xl px-2 py-0.5 text-xs font-medium', tone(mov))}
+          aria-hidden="true"
+          className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-md', ON_SOLID, CHIP[tone])}
         >
-          <MovementIcon mov={mov} />
-          <span data-testid="movement-label" className="min-w-0 break-words">
-            {/* Units damaged in storage and their undo say so (§3, 2026-11-28), not "Written off" / "Adjustment". */}
-            {mov.referenceType === 'STOCK_DAMAGE'
-              ? td(Number(mov.qtyDelta) < 0 ? 'movementMarked' : 'movementUndone')
-              : codeLabel('movementType', mov.movementType)}
-          </span>
+          <Icon className="size-3.5" />
         </span>
-        <bdi dir="ltr" className={cn('font-medium tabular-nums', qty >= 0 ? 'text-success' : 'text-destructive')}>
-          {qty >= 0 ? '+' : '−'}
-          {formatNumber(Math.abs(qty))}
-        </bdi>
+        <span data-testid="movement-label" title={long !== label(mov) ? long : undefined} className="font-bold text-foreground">
+          {label(mov)}
+        </span>
       </span>
     );
   };
 
+  const qty = (mov: BatchMovement) => {
+    const q = Number(mov.qtyDelta) || 0;
+    return (
+      <bdi
+        dir="ltr"
+        data-testid="movement-qty"
+        className={cn('font-extrabold tabular-nums', q > 0 ? 'text-success' : q < 0 ? 'text-destructive' : 'text-muted-foreground')}
+      >
+        {signed(q)}
+      </bdi>
+    );
+  };
+
+  /** The running figure, as a small tinted box; rose when it went below zero. */
+  const leftAfter = (n: number, testId = 'movement-left-after', onTint = false) => (
+    <span
+      data-testid={testId}
+      data-negative={n < 0 ? 'true' : undefined}
+      className={cn(
+        'inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center font-extrabold tabular-nums',
+        n < 0 ? 'bg-destructive/10 text-destructive' : onTint ? 'bg-card text-foreground' : 'bg-muted text-foreground',
+      )}
+    >
+      <bdi dir="ltr">{n < 0 ? signed(n) : formatNumber(n)}</bdi>
+    </span>
+  );
+
   const customerText = (mov: BatchMovement) => (mov.walkIn ? t('movementWalkIn') : (mov.customerName ?? null));
 
-  // A name wraps, never cut (a phone cannot hover for the rest, P2), and is
-  // its own direction box, so a Latin name on /ar keeps its start and its full
-  // stop, and an Arabic one on /en reads right to left (P3).
-  const customer = (mov: BatchMovement) => {
+  /** The name, then "· branch" muted; each a direction box of its own. */
+  const who = (mov: BatchMovement) => {
     const name = customerText(mov);
     if (!name) return <span className="text-muted-foreground">—</span>;
     return (
-      <span data-testid="movement-customer" className="block min-w-0">
+      <span data-testid="movement-customer">
         {mov.walkIn ? (
-          <span data-testid="movement-customer-name" className="block font-medium text-foreground">
+          <span data-testid="movement-customer-name" className="font-semibold text-foreground">
             {name}
           </span>
         ) : (
-          <LatinText wrap className="font-medium text-foreground">
+          <LatinText className="font-semibold text-foreground">
             <span data-testid="movement-customer-name">{name}</span>
           </LatinText>
         )}
         {mov.branchName && (
-          <span data-testid="movement-branch" className="block text-xs text-muted-foreground">
-            <LatinText wrap>{mov.branchName}</LatinText>
+          <span className="text-muted-foreground">
+            {' · '}
+            <span data-testid="movement-branch">
+              <LatinText>{mov.branchName}</LatinText>
+            </span>
           </span>
         )}
       </span>
@@ -171,11 +264,11 @@ function useMovementParts() {
       );
     }
     return (
-      <span data-testid="movement-price" data-kind={mov.priceKind} className="whitespace-nowrap">
+      <span data-testid="movement-price" data-kind={mov.priceKind}>
         <Money
           value={mov.unitPrice}
           currency={mov.currency ?? undefined}
-          className={mov.priceKind === 'cost' ? 'text-muted-foreground' : 'font-medium text-foreground'}
+          className={mov.priceKind === 'cost' ? 'text-muted-foreground' : 'font-semibold text-foreground'}
         />
         {mov.priceKind === 'cost' && (
           <>
@@ -189,173 +282,245 @@ function useMovementParts() {
     );
   };
 
+  /** The record's number as a link that opens it; without one, the record's kind in words. */
   const record = (mov: BatchMovement) => {
-    if (!mov.referenceType) return <span className="text-muted-foreground">—</span>;
     const href = referenceHref(mov.reference);
-    return (
-      <span data-testid="movement-record" className="block min-w-0 text-xs text-muted-foreground">
-        <span className="block truncate">{codeLabel('referenceType', mov.referenceType)}</span>
-        {mov.reference &&
-          (href ? (
-            // A 35px target around a 15px line (P6): the padding is given back
-            // by the negative margin, so the lines around it do not move.
-            <Link
-              href={href}
-              data-testid="movement-reference"
-              className="-my-2.5 inline-block py-2.5 font-mono font-medium text-primary-600 hover:text-primary-700 hover:underline"
-            >
-              <bdi dir="ltr">{mov.reference.number}</bdi>
-            </Link>
-          ) : (
-            <bdi dir="ltr" className="font-mono">
-              {mov.reference.number}
-            </bdi>
-          ))}
-      </span>
-    );
+    const kind = mov.referenceType ? codeLabel('referenceType', mov.referenceType) : null;
+    if (mov.reference && href) {
+      return (
+        // A 35px target around a 15px line (P6): the padding is given back by
+        // the negative margin, so the row does not grow.
+        <Link
+          href={href}
+          title={kind ?? undefined}
+          data-testid="movement-reference"
+          className="-my-2.5 inline-block py-2.5 font-mono text-xs font-semibold text-primary hover:underline"
+        >
+          <bdi dir="ltr">{mov.reference.number}</bdi>
+        </Link>
+      );
+    }
+    if (mov.reference) {
+      return (
+        <span data-testid="movement-record" title={kind ?? undefined} className="font-mono text-xs font-semibold text-muted-foreground">
+          <bdi dir="ltr">{mov.reference.number}</bdi>
+        </span>
+      );
+    }
+    if (kind) {
+      return (
+        <span data-testid="movement-record" className="font-semibold text-muted-foreground">
+          {kind}
+        </span>
+      );
+    }
+    return <span className="text-muted-foreground">—</span>;
   };
 
-  const date = (mov: BatchMovement) => formatDate(mov.occurredAt, { includeTime: true });
-  /** The table's: the day over the time, about half the width of one line. */
-  const dateLines = (mov: BatchMovement) => (
-    <span data-testid="movement-date" className="block">
-      <span className="block">{formatDate(mov.occurredAt)}</span>
-      <span className="block">{formatTime(mov.occurredAt)}</span>
+  const date = (mov: BatchMovement) => (
+    <span data-testid="movement-date" className="text-muted-foreground">
+      {formatDate(mov.occurredAt, { includeTime: true })}
     </span>
   );
 
-  return { t, movement, customer, customerText, price, record, date, dateLines };
+  return { t, formatNumber, signed, movement, qty, leftAfter, who, price, record, date };
 }
 
-/** The shared table: one column per thing a movement says. */
-function MovementTable({ movements, loading }: { movements: readonly BatchMovement[]; loading: boolean }) {
-  const parts = useMovementParts();
-  const { t } = parts;
-  const columns: Column<BatchMovement>[] = [
-    { key: 'movement', header: t('movementColumn'), width: WIDTHS.movement, kind: 'plain', cell: parts.movement, skeleton: { kind: 'pill', share: 'w-3/4' } },
-    {
-      key: 'customer',
-      header: t('movementCustomer'),
-      width: WIDTHS.customer,
-      kind: 'plain',
-      cell: parts.customer,
-      title: (m) => [parts.customerText(m), m.branchName].filter(Boolean).join(' · ') || null,
-      skeleton: { kind: 'text', share: 'w-1/2' },
-    },
-    {
-      key: 'price',
-      header: t('movementPrice'),
-      headerTitle: t('movementPriceHint'),
-      width: WIDTHS.price,
-      kind: 'value',
-      align: 'end',
-      cell: parts.price,
-      skeleton: { kind: 'text', share: 'w-2/3' },
-    },
-    { key: 'record', header: t('movementRecord'), width: WIDTHS.record, kind: 'plain', cell: parts.record, skeleton: { kind: 'text', share: 'w-3/4', size: 'xs' } },
-    { key: 'date', header: t('movementDate'), width: WIDTHS.date, kind: 'value', className: 'text-xs text-muted-foreground', cell: parts.dateLines, skeleton: { kind: 'text', share: 'w-3/4', size: 'xs' } },
-  ];
+/** The obsidian header row, in the display face (Cairo, normal case, in Arabic). */
+function Head() {
+  const t = useTranslations('inventory');
+  const ar = useLocale() === 'ar';
+  const th = cn(
+    'whitespace-nowrap px-3 py-2 text-start font-bold first:ps-4 last:pe-4',
+    OBSIDIAN,
+    ON_SOLID,
+    ar ? 'font-sans text-[13px]' : 'font-display text-[13px] uppercase tracking-[0.06em]',
+  );
+  const end = 'text-end';
   return (
-    // `dense`: the table sits in a card of its own, so its first and last
-    // cells keep 16px from that card's border (compact ran the badges and the
-    // header into it, UI re-check P4).
-    <DataTable
-      tableTestId="batch-movements"
-      density="dense"
-      autoMin={AUTO_MIN}
-      columns={columns}
-      rows={movements}
-      rowKey={(m) => m.id}
-      isLoading={loading}
-      skeletonRows={2}
-      rowProps={() => ({ 'data-testid': 'batch-movement' })}
-    />
+    <thead>
+      <tr>
+        <th scope="col" className={th}>{t('movementColumn')}</th>
+        <th scope="col" className={cn(th, end)}>{t('movementQty')}</th>
+        <th scope="col" className={cn(th, end)} title={t('movementLeftAfterHint')}>{t('movementLeftAfter')}</th>
+        <th scope="col" className={th}>{t('movementWho')}</th>
+        <th scope="col" className={cn(th, end)} title={t('movementPriceHint')}>{t('movementUnitPrice')}</th>
+        <th scope="col" className={th}>{t('movementRecord')}</th>
+        <th scope="col" className={cn(th, end)}>{t('movementDate')}</th>
+      </tr>
+    </thead>
   );
 }
 
-/** One movement while loading: the badge and quantity, the date, the customer and price, the record. */
-function MovementCardSkeleton() {
-  return (
-    <li data-testid="skeleton-row" className="space-y-1.5 rounded-lg border border-muted bg-card px-3 py-2">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-5 w-24 rounded-full" />
-          <SkeletonText className="w-6" />
-        </div>
-        <SkeletonText size="xs" className="w-28" />
-      </div>
-      <div className="flex items-center justify-between gap-4">
-        <SkeletonText className="w-32" />
-        <SkeletonText className="w-20" />
-      </div>
-      <SkeletonText size="xs" className="w-24" />
-    </li>
-  );
+/** Whether the movements add up to what the batch says is left. */
+function useCheck(final: number, remaining: number | string | null | undefined) {
+  const has = remaining !== undefined && remaining !== null && remaining !== '' && Number.isFinite(Number(remaining));
+  const batch = has ? round(Number(remaining)) : null;
+  return { batch, matches: batch === null ? null : batch === final };
 }
 
-/** A card a movement: the badge and date, then the customer and price, then the record. */
-function MovementCards({ movements, loading }: { movements: readonly BatchMovement[]; loading: boolean }) {
-  const parts = useMovementParts();
-  if (loading) {
+/** The footer's verdict: "Matches the batch: N left ✓", or what does not add up. */
+function Verdict({
+  final,
+  batch,
+  matches,
+  testId = 'movements-check-result',
+}: {
+  final: number;
+  batch: number | null;
+  matches: boolean | null;
+  testId?: string;
+}) {
+  const t = useTranslations('inventory');
+  const { formatNumber } = useNumberFormat();
+  if (matches === null || batch === null) return null;
+  const num = (n: number) => <bdi dir="ltr" className="tabular-nums">{formatNumber(n)}</bdi>;
+  if (matches) {
     return (
-      <SkeletonGroup as="ul" className="space-y-2">
-        {repeat(2, (i) => <MovementCardSkeleton key={i} />)}
-      </SkeletonGroup>
+      <span data-testid={testId} data-matches="true" className="inline-flex items-center gap-1.5 text-success">
+        <span>{t.rich('movementCheckMatch', { count: batch, n: () => num(batch) })}</span>
+        <Check className="size-3.5 shrink-0" aria-hidden="true" />
+      </span>
     );
   }
   return (
-    <ul data-testid="batch-movement-cards" className="space-y-2">
-      {movements.map((mov) => (
-        <li key={mov.id} data-testid="batch-movement" className="space-y-1 rounded-lg border border-border bg-card px-3 py-2 text-sm">
-          {/* The date drops under the badge when both do not fit (320, a long
-              label), so the label is never squeezed (P1). */}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            {parts.movement(mov)}
-            <span className="whitespace-nowrap text-xs text-muted-foreground">{parts.date(mov)}</span>
-          </div>
-          {/* The name keeps at least 8rem; a wide price goes under it rather
-              than squeezing it to a word a line (P2). */}
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-            <div className="min-w-0 flex-[1_1_8rem]">{parts.customer(mov)}</div>
-            <div className="ms-auto shrink-0 text-end">{parts.price(mov)}</div>
-          </div>
-          {mov.referenceType && <div>{parts.record(mov)}</div>}
-        </li>
+    <span
+      role="alert"
+      data-testid={testId}
+      data-matches="false"
+      className="inline-flex items-center gap-1.5 font-bold text-destructive"
+    >
+      <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+      <span>
+        {t.rich('movementCheckMismatch', {
+          movements: final,
+          batch,
+          m: () => num(final),
+          b: () => num(batch),
+        })}
+      </span>
+    </span>
+  );
+}
+
+function SkeletonRows() {
+  return (
+    <SkeletonGroup as="tbody">
+      {repeat(2, (i) => (
+        <tr key={i} data-testid="skeleton-row">
+          <td className={CELL}>
+            <span className="flex items-center gap-2">
+              <Skeleton className="size-6 rounded-md" />
+              <SkeletonText className="w-16" />
+            </span>
+          </td>
+          <td className={CELL}><SkeletonText className="w-8" lineClassName="justify-end" /></td>
+          <td className={CELL}><SkeletonText className="w-9" lineClassName="justify-end" /></td>
+          <td className={CELL}><SkeletonText className="w-24" /></td>
+          <td className={CELL}><SkeletonText className="w-20" lineClassName="justify-end" /></td>
+          <td className={CELL}><SkeletonText size="xs" className="w-24" /></td>
+          <td className={CELL}><SkeletonText size="xs" className="w-32" lineClassName="justify-end" /></td>
+        </tr>
       ))}
-    </ul>
+    </SkeletonGroup>
+  );
+}
+
+/** The frame the table scrolls sideways in. */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div data-testid="batch-movements-frame" className="overflow-x-auto rounded-lg border border-border bg-card">
+      {children}
+    </div>
   );
 }
 
 export function BatchMovementList({
   movements,
   loading = false,
-  layout = 'responsive',
+  remaining,
 }: {
   movements: readonly BatchMovement[];
   loading?: boolean;
-  layout?: 'table' | 'cards' | 'responsive';
+  /** What the batch itself says is left; the footer checks the movements against it. */
+  remaining?: number | string | null;
 }) {
-  const t = useTranslations('inventory');
+  const parts = useMovementParts();
+  const { t } = parts;
   const [all, setAll] = useState(false);
+  const ledger = useMemo(() => withRunningBalance(movements), [movements]);
+  const { batch, matches } = useCheck(ledger.final, remaining);
 
   if (!loading && movements.length === 0) {
-    return <EmptyState size="compact" icon={null} title={t('noMovementsTitle')} />;
+    return (
+      <>
+        <EmptyState size="compact" icon={null} title={t('noMovementsTitle')} />
+        {/* No movements and stock on the batch: nothing explains where it came from. */}
+        {matches === false && (
+          <p className="mt-2 text-sm">
+            <Verdict final={0} batch={batch} matches={false} />
+          </p>
+        )}
+      </>
+    );
   }
 
-  const long = !loading && movements.length > FIRST_MOVEMENTS;
-  const shown = long && !all ? movements.slice(0, FIRST_MOVEMENTS) : movements;
-  const table = <MovementTable movements={shown} loading={loading} />;
-  const cards = <MovementCards movements={shown} loading={loading} />;
+  const long = !loading && ledger.rows.length > FIRST_MOVEMENTS;
+  const shown = long && !all ? ledger.rows.slice(0, FIRST_MOVEMENTS) : ledger.rows;
+  const end = 'text-end';
+
   return (
     <>
       {loading && <LoadingStatus />}
-      {layout === 'table' && table}
-      {layout === 'cards' && cards}
-      {layout === 'responsive' && (
-        <>
-          <div className="hidden md:block">{table}</div>
-          <div className="md:hidden">{cards}</div>
-        </>
+      <Frame>
+        <table data-testid="batch-movements" className="w-full border-separate border-spacing-0 text-[13px]">
+          <Head />
+          {loading ? (
+            <SkeletonRows />
+          ) : (
+            <tbody>
+              {shown.map(({ m, after }) => (
+                <tr key={m.id} data-testid="batch-movement" className="[&>td]:border-b [&>td]:border-border">
+                  <td className={CELL}>{parts.movement(m)}</td>
+                  <td className={cn(CELL, end)}>{parts.qty(m)}</td>
+                  <td className={cn(CELL, end)}>{parts.leftAfter(after)}</td>
+                  <td className={CELL}>{parts.who(m)}</td>
+                  <td className={cn(CELL, end, 'tabular-nums')}>{parts.price(m)}</td>
+                  <td className={CELL}>{parts.record(m)}</td>
+                  <td className={cn(CELL, end)}>{parts.date(m)}</td>
+                </tr>
+              ))}
+            </tbody>
+          )}
+          {!loading && (
+            <tfoot data-testid="movements-check">
+              <tr className="[&>*]:bg-muted [&>*]:font-bold">
+                <th scope="row" className={cn(CELL, 'text-start')}>
+                  {t('movementCheck')}
+                </th>
+                <td className={cn(CELL, end)} title={t('movementCheckTotalsHint')}>
+                  <bdi dir="ltr" data-testid="movements-check-totals" className="tabular-nums">
+                    <span className="text-success">+{parts.formatNumber(ledger.totalIn)}</span>
+                    <span className="text-muted-foreground"> / </span>
+                    <span className="text-destructive">−{parts.formatNumber(ledger.totalOut)}</span>
+                  </bdi>
+                </td>
+                <td className={cn(CELL, end)}>{parts.leftAfter(ledger.final, 'movements-check-final', true)}</td>
+                <td className={CELL} colSpan={4}>
+                  <Verdict final={ledger.final} batch={batch} matches={matches} />
+                </td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </Frame>
+      {/* On a phone the table scrolls and the footer's verdict starts off
+          screen to the side; a ledger that does not add up must not hide
+          there, so it is said again under the table. */}
+      {!loading && matches !== null && (
+        <p className="mt-2 text-[13px] sm:hidden">
+          <Verdict final={ledger.final} batch={batch} matches={matches} testId="movements-check-result-phone" />
+        </p>
       )}
       {/* Under the list, where a long one ends: "All N" opens the rest, "Fewer"
           folds it back without scrolling up to the batch's chevron (P7). */}

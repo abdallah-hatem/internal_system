@@ -43,3 +43,12 @@
 - On the band: the Phosphor Duotone icon, white on a 28px solid **chip** in the card's tone; the label in Barlow Condensed uppercase (EN) or Cairo in normal case (AR, never uppercased or tracked); a count badge, subtle white on the obsidian, where there is one.
 - Under the band, on the card: the figure (tabular, fitted to one line), the worded profit pill with its (i) on its own line, then the last line.
 - The chip's colour is the card's `tone` — what the figure means, never a raw colour: money in / profit **emerald**, owed to us **cobalt**, we owe / expenses / loss **rose**, stock **violet**, warnings **amber**, cycles **racing red**. Net profit is emerald at zero or above, rose below. Tokens: `--apex-band*`, `--apex-chip-*`, `--apex-violet`, `--apex-amber` in `globals.css`.
+
+## A Batch's Movements — "Ledger with Running Balance" (owner 2026-12-17, option B)
+- What opens inside a batch (Product Details' batch strips, the Inventory tab's batch row) is one table, defined once: `apps/web/src/components/inventory/batch-movements.tsx` (`BatchMovementList`).
+- An **obsidian header row** in the display face (Cairo, normal case, in Arabic): Movement · Qty · Left after · Who · Unit price · Record · Date. It is the sidebar's `--apex-sidebar` in light and the canvas in dark, a shade below the graphite card.
+- **Movement:** a 24px solid icon chip in the movement's colour, then its short name in bold: out / sold **rose**, in (received, returned, moved in, samples back) **emerald**, samples out **violet**, damaged / written off / adjusted **amber**, reserved / released **cobalt** (`--apex-chip-*`).
+- **Qty** is signed (+ emerald, − rose). **Left after** is the batch's units after that movement, summed client-side from the oldest movement to the newest, in a small tinted box; a figure below zero is shown in rose, never hidden. Newest first.
+- **Who:** the customer or "Walk-in", then "· branch" muted; "—" when nobody. **Record:** the number as a red monospace link when it opens something, else the record's kind in muted words; never cut.
+- Nothing wraps: every cell is one line and the table scrolls sideways inside its own frame on a narrow screen.
+- A **Check** footer row: total in / total out, the final Left after, and "Matches the batch: N left ✓" — or, when the movements and the batch's remaining quantity disagree, a rose warning "Movements give X, the batch says Y" (stored data the business could not have produced; CLAUDE.md §7). On a phone, where the footer scrolls off to the side, the verdict is repeated under the table.

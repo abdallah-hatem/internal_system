@@ -171,14 +171,28 @@ describe('opening a batch shows its movements, by record number', () => {
     const table = within(drawer).getByTestId('batch-movements');
     await within(table).findAllByTestId('batch-movement');
     const links = within(table).getAllByTestId('movement-reference');
+    // Newest first, as a ledger (owner 2026-12-17, option B).
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['PO-2026-0003', '/cycles?open=po-3&view=purchases'],
-      ['ORD-2026-0007', '/sales?order=so-7'],
       // A return opens the order it was made on.
       ['RET-2026-0002', '/sales?order=so-7'],
+      ['ORD-2026-0007', '/sales?order=so-7'],
+      ['PO-2026-0003', '/cycles?open=po-3&view=purchases'],
     ]);
     expect(drawer.textContent).not.toMatch(/4d2d3158|eb47dd78|b8c9999e/);
     expect(state.asked).toContain('/inventory/batches/b-1/movements');
+  });
+
+  it('the ledger is checked against the batch it sits in: +10 −8 +1 gives 3, this batch says 2', async () => {
+    renderPage();
+    const list = await screen.findByTestId('batch-cards');
+    const cards = within(list).getAllByTestId('batch-card');
+    fireEvent.click(within(cards[0]).getByTestId('batch-toggle'));
+    const drawer = await within(cards[0]).findByTestId('batch-card-movements');
+    await within(drawer).findAllByTestId('batch-movement');
+    expect(within(drawer).getAllByTestId('movement-left-after').map((el) => el.textContent)).toEqual(['3', '2', '10']);
+    const result = within(drawer).getByTestId('movements-check-result');
+    expect(result.getAttribute('data-matches')).toBe('false');
+    expect(result.textContent).toBe('Movements give 3, the batch says 2');
   });
 
   it('opening it again closes it; a second batch replaces the first', async () => {
@@ -279,7 +293,7 @@ describe('in Arabic', () => {
     const drawer = await within(cards[0]).findByTestId('batch-card-movements');
     const table = within(drawer).getByTestId('batch-movements');
     await within(table).findAllByTestId('batch-movement');
-    expect(table.textContent).toContain(ar.codes.referenceType.SALE_ORDER);
+    expect(table.textContent).toContain(ar.inventory.movementShort.SALE);
     const link = within(table).getAllByTestId('movement-reference')[1];
     expect(link.textContent).toBe('ORD-2026-0007');
     expect(link.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');

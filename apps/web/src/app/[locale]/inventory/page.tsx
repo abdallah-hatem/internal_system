@@ -17,7 +17,6 @@ import {
   ChevronDown, AlertTriangle,
   ArrowUpDown, CheckCircle2, Clock, PackageCheck,
 } from '@/components/ui/icons';
-import { useCodeLabel } from '@/lib/labels';
 import { useCan } from '@/lib/can';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -81,12 +80,10 @@ export default function InventoryPage() {
 }
 
 function InventoryPageContent() {
-  const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const t = useTranslations('inventory');
   const tc = useTranslations('common');
   const td = useTranslations('dashboard');
-  const tdm = useTranslations('damages');
   const locale = useLocale();
   const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
   // "Receive stock" replaced a dialog that asked for product IDs typed by hand
@@ -264,7 +261,11 @@ function InventoryPageContent() {
               {selectedBatchId && (
                 <div className="bg-white rounded-lg border border-gray-200 p-4">
                   <h4 className="text-sm font-semibold text-gray-900 mb-3">{t('movements')}</h4>
-                  <BatchMovementList movements={movementList} loading={loadingMovements} />
+                  <BatchMovementList
+                    movements={movementList}
+                    loading={loadingMovements}
+                    remaining={(item.batches ?? []).find((batch) => batch.id === selectedBatchId)?.remainingQty}
+                  />
                 </div>
               )}
             </div>
@@ -444,21 +445,13 @@ function InventoryPageContent() {
                             <ArrowUpDown className="h-3.5 w-3.5" /> {t('movements')}
                           </button>
 
-                          {selectedBatchId === batch.id && movementList.length > 0 && (
-                            <div className="mt-2 space-y-1 border-t border-gray-100 pt-2">
-                              {movementList.map((mov) => (
-                                <div key={mov.id} className="flex items-center justify-between text-xs bg-gray-50 rounded px-2 py-1.5">
-                                   <span className={`px-1.5 py-0.5 rounded-full font-medium ${
-                                    mov.movementType === 'RECEIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                                  }`}>
-                                    {mov.referenceType === 'STOCK_DAMAGE'
-                                      ? tdm(Number(mov.qtyDelta) < 0 ? 'movementMarked' : 'movementUndone')
-                                      : codeLabel('movementType', mov.movementType)}
-                                  </span>
-                                  <span>{mov.qtyDelta}</span>
-                                  <span className="text-gray-500">{formatDate(mov.occurredAt)}</span>
-                                </div>
-                              ))}
+                          {selectedBatchId === batch.id && (
+                            <div className="mt-2 border-t border-gray-100 pt-2">
+                              <BatchMovementList
+                                movements={movementList}
+                                loading={loadingMovements}
+                                remaining={batch.remainingQty}
+                              />
                             </div>
                           )}
                         </div>
