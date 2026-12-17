@@ -72,6 +72,9 @@ Stops only for: money, missing access, irreversible data loss.
     six shop checks in `check-data.sh` (each proven to catch a broken row). Real-API e2e 17/17, invariants 20/20 incl.
     TC-INV-116. Local `motorcycle_parts_v2` migrated. Known pre-existing flake: `running-cost-allocation.db` ties on
     created-at (fails ~2 of 4 on fcef5f38).
+  - ✅ Polish 5b merged: running-cost-allocation.db flake was the spec's `partsOf` ordering on tied `created_at`
+    (production never reads part order) — sorted by cycle then id, 10/10 runs; office theme toggle label/title
+    translated (`nav.switchToLight/Dark`), 4 tests. web vitest 2227.
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
