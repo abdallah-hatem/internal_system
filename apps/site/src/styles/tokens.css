@@ -136,7 +136,7 @@
 :root {
   /* Cairo is two self-hosted files (lib/fonts.ts); this is the one family the rest of the CSS names. */
   --ff-cairo: var(--ff-cairo-latin), var(--ff-cairo-arabic);
-  --latin: var(--ff-figtree), var(--ff-cairo-arabic), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --latin: var(--ff-cairo-arabic), var(--ff-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
   --ui: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, system-ui, sans-serif;
   --disp: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;
   --fig: var(--ff-barlow), "Arial Narrow", "Roboto Condensed", sans-serif;
@@ -151,7 +151,9 @@
   --dur-slow: 400ms;
 }
 html[lang="en"] {
-  /* Arabic typed or shown on /en (a name, an address) gets Cairo, not a system font. */
-  --ui: var(--ff-figtree), var(--ff-cairo-arabic), system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Arabic typed or shown on /en (a name, an address) gets Cairo, not a system font. Cairo's Arabic half comes first:
+     its unicode-range is Arabic only, so Latin still falls through to Figtree — after Figtree, Figtree's own
+     metric-adjusted Arial fallback (which has Arabic glyphs) would catch the Arabic first. */
+  --ui: var(--ff-cairo-arabic), var(--ff-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
   --disp: var(--ff-barlow), "Arial Narrow", sans-serif;
 }
