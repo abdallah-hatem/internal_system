@@ -101,6 +101,10 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   test caught that. — 2026-08-30
 
 ## Local environment
+- Agents sharing one checkout share one git index: `git add` only your own paths is not enough, because another
+  agent's staged `git rm`/`git mv` rides along in your commit (2026-12-17: a DB fix deleted the stat card component and
+  v2 stopped building). Commit with a pathspec — `git commit -m … -- <your paths>` — and check `git show --stat HEAD`;
+  better, give each writing agent its own worktree. — 2026-12-17
 
 - The local `motorcycle_parts` database is test data. Don't back it up before seeding or changing it; just do it.
   The owner: "dont backup its just testing database no need" (2026-10-18). Production backups stay his call (memory).
