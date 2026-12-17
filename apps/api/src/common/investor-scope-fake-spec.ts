@@ -74,7 +74,10 @@ const REL: Record<string, Record<string, Rel>> = {
     prices: many('productPrice', 'productId'),
     compatibilities: many('compatibility', 'productId'),
     inventoryBatches: many('inventoryBatch', 'productId'),
+    // A product's photos (v2 cards show the primary one).
+    fileAssets: many('fileAsset', 'productId'),
   },
+  fileAsset: { derivatives: many('fileAsset', 'parentAssetId') },
 };
 
 export type Tables = Record<string, Row[]>;
@@ -142,7 +145,8 @@ export function fakeDb(tables: Tables) {
     const rs = related(model, row, rel).filter((r) =>
       matches(rel.model, r, opts.where),
     );
-    const shaped = rs.map((r) => project(rel.model, r, opts));
+    const taken = opts.take ? rs.slice(0, opts.take) : rs;
+    const shaped = taken.map((r) => project(rel.model, r, opts));
     return rel.kind === 'many' ? shaped : (shaped[0] ?? null);
   }
 
