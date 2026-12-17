@@ -5,6 +5,7 @@ import { PaymentsService } from '../src/modules/payments/payments.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { nextReferenceNumber, pad } from '../src/common/references';
+import { seedShopSettings } from './seeds/shop-settings';
 import { WALK_IN_NAME, walkInCustomer } from '../src/common/walk-in';
 
 const prisma = new PrismaClient();
@@ -402,6 +403,13 @@ async function main() {
 
   console.log(
     '✅ Created currency rates (AED 13.85, USD 50.86, CNY 7.06 — CNY is a seed value, confirm before real use)',
+  );
+
+  // The public shop's settings (§24): placeholder InstaPay, the guessed fee
+  // per governorate and the static pages — every level, never overwriting.
+  await seedShopSettings(prisma);
+  console.log(
+    '✅ Shop settings — PLACEHOLDER InstaPay, fees for 27 governorates (Cairo/Giza 75, others 100), pages',
   );
 
   // ─── Reference data ────────────────────────────────────────────────────
