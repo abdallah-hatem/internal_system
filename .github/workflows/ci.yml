@@ -145,10 +145,8 @@ jobs:
 
       - name: Build web
         working-directory: apps/web
-        # next/font downloads the Google fonts at build time, and that download
-        # fails now and then on the runner ("next/font/google queries have
-        # exactly one entry"; runs 41469815925, 41543823071). One retry.
-        run: npm run build || { echo "::warning::build failed, retrying once in 60s (Google Fonts download)"; sleep 60; npm run build; }
+        # Fonts are self-hosted (src/fonts, next/font/local): the build fetches nothing.
+        run: npm run build
 
       - name: Install Playwright browsers
         working-directory: apps/web
