@@ -42,6 +42,17 @@ Stops only for: money, missing access, irreversible data loss.
     products with B2C prices, stocked through cycle → PO → leg → verified receipt; `agent-servers.sh` starts the site;
     real-API e2e `npm run test:e2e:real` 15/15 (InstaPay and COD end to end + abuse, at 390 and 1440), 15 guards proven
     to fail when broken. Mock matches the API on 26 requests.
+  - ✅ **Office merged locally** (merge 7e8726a1; a3b2d997, 4ad63317, 2f9e5eb3): **Online orders** (`/online-orders`,
+    CORE_PARTNER, sidebar under Sales with a needs-action badge; list, detail, every action with a confirm dialog that
+    states the money effect, version checks, Send on WhatsApp; proofs as authed blobs; notifications open the order) and
+    the Website CMS **Shop tab** (settings, 27 governorate fees with set-all, four bilingual pages, product slugs; B2B
+    inquiries and wholesale-price controls hidden). 48 new tests, 15 breaks proven caught; web vitest 2207/2207.
+  - ✅ Owner 2026-12-17: "dont tell the user that a product is booked for him" — the site never says items are held;
+    it shows a deadline to pay / a call to confirm (18d0db09, §24).
+  - **Wave 3 (parallel):** 3a API + office — `GET /shop/orders/summary` for the Today's online sales card, B2C hero
+    copy in defaults/seed, shop checks in `check-data.sh`. 3b office app — self-hosted fonts, the 9 pre-existing node
+    guard failures, Categories search restored (§3), the theme toggle's hydration warning. Then UI audit + break-ui on
+    every new screen, one push, a full CI run.
   - Polish queued: the site's hero still shows the B2B default copy ("…Off Your Shelves") — the SiteSettings defaults
     and seed get B2C copy.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
