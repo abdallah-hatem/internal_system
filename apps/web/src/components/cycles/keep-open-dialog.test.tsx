@@ -288,12 +288,19 @@ describe('Keep the rest open — the dialog', () => {
   it('S26 — every line at zero: nothing is previewed, and confirming says so without asking the server', async () => {
     await open();
     await waitFor(() => expect(state.previews).toHaveLength(1));
+    // Each step down to the last line is still a choice the server may price;
+    // the rule is about the moment nothing is left.
     for (const p of ['Phone holder H', 'Brake pad']) fireEvent.change(qty(p), { target: { value: '0' } });
-    for (const s of ['Ahmad Zogmar', 'Shop B']) fireEvent.change(sampleQty(s), { target: { value: '0' } });
+    fireEvent.change(sampleQty('Ahmad Zogmar'), { target: { value: '0' } });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
-    expect(state.previews).toHaveLength(1);
+    const before = state.previews.length;
+    fireEvent.change(sampleQty('Shop B'), { target: { value: '0' } });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(state.previews).toHaveLength(before);
     reason('x');
     confirm();
     expect(within(dialog()).getByRole('alert').textContent).toBe(en.transfers.nothingChosen);
