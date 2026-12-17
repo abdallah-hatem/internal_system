@@ -130,6 +130,10 @@
     --apex-chip-warning: #C77A0A;
     --apex-chip-primary: #D8222C;
 
+    /* Cairo is two self-hosted files, Latin and Arabic, each its own family
+       (lib/fonts.ts); together they are the one Arabic face. */
+    --font-ar: var(--font-ar-latin), var(--font-ar-arabic);
+
     --background: 216 20% 96%;
     --foreground: 223 16% 9%;
     --phone-bar-inset: max(0.25rem, calc(env(safe-area-inset-bottom, 0px) - 1rem));

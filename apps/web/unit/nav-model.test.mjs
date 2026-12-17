@@ -103,41 +103,32 @@ test('no menu lists Payment Plans; Payments is still there for the roles that re
   assert.ok(allKeys(navForRole('CORE_PARTNER')).includes('payments'));
 });
 
-// Order requests and import requests are two tabs of one Requests page (owner,
-// 2026-10-17), hidden in production for now (lib/features.ts).
-test('with Requests switched on, the menu has one Requests entry and neither of the two it replaced', () => {
-  const menu = allKeys(navForRole('CORE_PARTNER', NAV_GROUPS, ['requests']));
-  assert.deepEqual(menu.filter((k) => /requests/i.test(k)), ['requests']);
-  const hrefs = NAV_GROUPS.flatMap((g) => g.items).map((i) => i.href);
-  assert.ok(!hrefs.some((h) => h.startsWith('/order-requests') || h.startsWith('/import-requests')), hrefs.join(' '));
-  // First in Sales & Customers, where Order requests stood.
-  const selling = navForRole('CORE_PARTNER', NAV_GROUPS, ['requests']).find((g) => g.key === 'selling');
-  assert.equal(selling.items[0].key, 'requests');
-  assert.equal(selling.items[0].href, '/requests');
-});
+// v2 has no Requests entry in the menu (owner, v2 redesign, 2026-12): the
+// page is still there at /requests behind its switch (lib/features.ts), but
+// nothing in the menu leads to it, whichever way the switch is set.
+const REQUEST_HREFS = ['/requests', '/order-requests', '/import-requests'];
 
-test('with Requests switched off, no role is offered it', () => {
-  for (const role of ['CORE_PARTNER', 'ADMIN_SUPPORT', 'TEMP_INVESTOR', undefined]) {
-    assert.ok(!allKeys(navForRole(role, NAV_GROUPS, [])).includes('requests'), String(role));
+test('v2 offers no Requests entry to any role, with the switch on or off', () => {
+  for (const features of [[], ['requests']]) {
+    for (const role of ['CORE_PARTNER', 'ADMIN_SUPPORT', 'TEMP_INVESTOR', undefined]) {
+      const items = navForRole(role, NAV_GROUPS, features).flatMap((g) => g.items);
+      assert.deepEqual(items.filter((i) => /requests/i.test(i.key)), [], `${role} ${features}`);
+      assert.ok(!items.some((i) => REQUEST_HREFS.some((h) => isActiveHref(i.href, h))), `${role} ${features}`);
+    }
   }
 });
 
-test('a caller that passes no features gets the switched-off menu, not the full one', () => {
-  // Forgetting the features must hide a page production is meant not to have,
-  // never show it.
-  assert.ok(!allKeys(navForRole('CORE_PARTNER')).includes('requests'));
-  assert.ok(!keys(phoneBarItems('CORE_PARTNER')).includes('requests'));
+test('switching Requests on or off leaves the menu and the phone bar alone', () => {
+  for (const role of ['CORE_PARTNER', 'ADMIN_SUPPORT', 'TEMP_INVESTOR']) {
+    assert.deepEqual(navForRole(role, NAV_GROUPS, ['requests']), navForRole(role, NAV_GROUPS, []), role);
+    assert.deepEqual(keys(phoneBarItems(role, NAV_GROUPS, ['requests'])), keys(phoneBarItems(role)), role);
+  }
 });
 
-test('switching Requests on does not lift its role restriction: an investor still does not see it', () => {
-  assert.ok(!allKeys(navForRole('TEMP_INVESTOR', NAV_GROUPS, ['requests'])).includes('requests'));
-});
-
-test('switching Requests on or off leaves the phone bar alone', () => {
-  assert.deepEqual(keys(phoneBarItems('CORE_PARTNER', NAV_GROUPS, ['requests'])), keys(phoneBarItems('CORE_PARTNER')));
-});
-
-test('the Requests entry is lit on its page, whichever tab is open', () => {
-  assert.ok(isActiveHref('/requests', '/requests'));
-  assert.ok(!isActiveHref('/requestsx', '/requests'));
+test('a switchable entry shows only when its feature is passed — a caller that forgets gets it hidden', () => {
+  // The mechanism stays for the next switchable page; no v2 entry uses it.
+  const groups = [{ key: 'g', items: [{ key: 'a', href: '/a' }, { key: 'b', href: '/b', feature: 'requests' }] }];
+  assert.deepEqual(allKeys(navForRole('CORE_PARTNER', groups)), ['a']);
+  assert.deepEqual(allKeys(navForRole('CORE_PARTNER', groups, [])), ['a']);
+  assert.deepEqual(allKeys(navForRole('CORE_PARTNER', groups, ['requests'])), ['a', 'b']);
 });

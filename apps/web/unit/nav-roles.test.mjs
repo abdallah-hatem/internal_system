@@ -103,9 +103,7 @@ const SOURCES = {
   suppliers: ['suppliers/suppliers.controller.ts', 'SuppliersController', ''],
   products: ['products/products.controller.ts', 'ProductsController', ''],
   inventory: ['inventory/inventory.controller.ts', 'InventoryController', 'inventory'],
-  // One page, two tabs (owner, 2026-10-17): the order requests tab lists from
-  // here; the import requests tab's endpoint is checked to agree, below.
-  requests: ['portal/order-requests.controller.ts', 'OrderRequestsController', 'pending'],
+  // No Requests entry in v2 (owner): the page is reached by its URL only.
   sales: ['sales/sales.controller.ts', 'SalesController', ''],
   // The public shop's orders (§24, 2026-12-17).
   onlineOrders: ['shop/shop-office.controller.ts', 'ShopOfficeController', ''],
@@ -135,25 +133,34 @@ for (const item of ALL) {
 
 // ─── What each role is offered ──────────────────────────────────────────
 
-test('both tabs of Requests list from endpoints that let in exactly the roles the entry names', () => {
-  const entry = ALL.find((i) => i.key === 'requests');
-  const imports = endpointRoles('portal/order-requests-imports.controller.ts', 'ImportRequestsAdminController', '');
-  assert.deepEqual([...entry.roles].sort(), imports);
-});
-
 test('a core partner sees all 15 entries', () => {
   // After merging pages into tabs (owner, 2026-10-18), with Website and
   // Online orders (§24, 2026-12-17).
   assert.equal(menuKeys('CORE_PARTNER').length, 15);
 });
 
-test('with Requests switched off (production, for now) a core partner sees 13', () => {
-  assert.equal(menuKeys('CORE_PARTNER', []).length, 13);
-  assert.ok(!menuKeys('CORE_PARTNER', []).includes('requests'));
+test('v2 has no Requests entry: a core partner sees the same 15 with the switch off', () => {
+  assert.deepEqual(menuKeys('CORE_PARTNER', []), menuKeys('CORE_PARTNER'));
+  assert.ok(!menuKeys('CORE_PARTNER').includes('requests'));
 });
 
-test('admin support sees all 14 entries — every restricted endpoint lets them read', () => {
-  assert.deepEqual(menuKeys('ADMIN_SUPPORT'), menuKeys('CORE_PARTNER'));
+// Website and Online orders read from endpoints only a core partner may call
+// (@Roles('CORE_PARTNER') on WebsiteController and ShopOfficeController); every
+// other restricted endpoint lets admin support read.
+const PARTNER_ONLY = ['website', 'onlineOrders'];
+
+test('admin support sees the partner menu but Website and Online orders: 13 entries', () => {
+  assert.deepEqual(menuKeys('ADMIN_SUPPORT'), menuKeys('CORE_PARTNER').filter((k) => !PARTNER_ONLY.includes(k)));
+  assert.equal(menuKeys('ADMIN_SUPPORT').length, 13);
+});
+
+test('the entries admin support misses are exactly the ones whose endpoints name the core partner alone', () => {
+  const partnerOnly = ALL.filter((i) => {
+    const [file, cls, route] = SOURCES[i.key];
+    const api = endpointRoles(file, cls, route);
+    return api !== null && api.length === 1 && api[0] === 'CORE_PARTNER';
+  });
+  assert.deepEqual(keys(partnerOnly).sort(), [...PARTNER_ONLY].sort());
 });
 
 // R1 (owner, 2026-10-10): an investor sees only their own cycles — the

@@ -410,6 +410,7 @@ export default function ProductsPage() {
           className="w-full sm:w-40"
           value={statusFilter}
           onChange={(v) => list.set('status', v)}
+          placeholder={tph('allStatuses')}
           options={STATUS_FILTERS.map((key) => ({
             value: key,
             label: key === 'ACTIVE' ? t('active') : key === 'INACTIVE' ? t('inactive') : t('filterAll'),
@@ -420,6 +421,7 @@ export default function ProductsPage() {
           className="w-full sm:w-40"
           value={stockFilter}
           onChange={(v) => list.set('stock', v)}
+          placeholder={tph('allStockLevels')}
           options={STOCK_FILTERS.map((key) => ({
             value: key,
             label: key === 'in' ? t('stockIn') : key === 'out' ? t('stockOut') : t('stockAll'),
