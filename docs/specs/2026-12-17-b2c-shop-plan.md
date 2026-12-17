@@ -175,6 +175,9 @@ delivered, cancelled/expired.
 
 ## 9. Questions for the owner (OPEN)
 
+**2026-12-17, owner: "go".** Every GUESS in this plan now stands as the decision. Only the facts that only he
+has stay open: the InstaPay address, who delivers and the fees, and the domain. The design gate (step 3) started the same day.
+
 1. ~~Payment~~ — **answered 2026-12-17: InstaPay (approved by hand in the office) and cash on delivery.** Still
    open: the InstaPay address to show, and whether a refused COD buyer owes the delivery fee (GUESS: no).
 2. **Delivery:** who delivers, and what's the fee: per governorate or one flat fee? Free above some amount?
