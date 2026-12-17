@@ -1,0 +1,66 @@
+import { SHOP_MAX_LINES, SHOP_MAX_QTY_PER_LINE } from '@sf/shared';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { CART_STORAGE_KEY, useCart } from './cart';
+
+const p = (n: number) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, slug: `p-${n}` });
+
+beforeEach(() => {
+  useCart.setState({ lines: [] });
+  localStorage.clear();
+});
+
+describe('cart', () => {
+  it('caps a line at SHOP_MAX_QTY_PER_LINE however it is reached', () => {
+    const { add, setQty } = useCart.getState();
+    expect(add(p(1), 7)).toBe('added');
+    expect(add(p(1), 5)).toBe('capped');
+    expect(useCart.getState().lines[0]!.qty).toBe(SHOP_MAX_QTY_PER_LINE);
+    setQty(p(1).id, 50);
+    expect(useCart.getState().lines[0]!.qty).toBe(SHOP_MAX_QTY_PER_LINE);
+    setQty(p(1).id, 0);
+    expect(useCart.getState().lines[0]!.qty).toBe(1);
+    setQty(p(1).id, -3);
+    expect(useCart.getState().lines[0]!.qty).toBe(1);
+  });
+
+  it('refuses a line past SHOP_MAX_LINES', () => {
+    const { add } = useCart.getState();
+    for (let i = 0; i < SHOP_MAX_LINES; i++) add(p(i));
+    expect(add(p(999))).toBe('full');
+    expect(useCart.getState().lines).toHaveLength(SHOP_MAX_LINES);
+  });
+
+  it('survives a reload: the lines come back from what was stored', async () => {
+    useCart.getState().add(p(1), 3);
+    useCart.getState().add(p(2));
+    // A reload: memory is gone, storage is what the cart itself wrote.
+    const stored = localStorage.getItem(CART_STORAGE_KEY)!;
+    useCart.setState({ lines: [] });
+    localStorage.setItem(CART_STORAGE_KEY, stored);
+    await useCart.persist.rehydrate();
+    expect(useCart.getState().lines).toEqual([
+      { productId: p(1).id, slug: 'p-1', qty: 3 },
+      { productId: p(2).id, slug: 'p-2', qty: 1 },
+    ]);
+  });
+
+  it('stores no price, and a tampered quantity or price in storage is not believed', async () => {
+    useCart.getState().add(p(1), 2);
+    const stored = localStorage.getItem(CART_STORAGE_KEY)!;
+    expect(stored).not.toMatch(/price/i);
+    localStorage.setItem(
+      CART_STORAGE_KEY,
+      JSON.stringify({ state: { lines: [{ productId: p(1).id, slug: 'p-1', qty: 99, priceEgp: '1.00' }, { productId: 42, slug: 'x', qty: 1 }, 'junk'] }, version: 1 }),
+    );
+    await useCart.persist.rehydrate();
+    expect(useCart.getState().lines).toEqual([{ productId: p(1).id, slug: 'p-1', qty: SHOP_MAX_QTY_PER_LINE }]);
+  });
+
+  it('drops the lines of products that vanished', () => {
+    const { add, reconcile } = useCart.getState();
+    add(p(1));
+    add(p(2));
+    reconcile([p(1).id]);
+    expect(useCart.getState().lines.map((l) => l.productId)).toEqual([p(2).id]);
+  });
+});

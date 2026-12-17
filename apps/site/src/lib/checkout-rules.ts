@@ -1,0 +1,51 @@
+import type { GovernorateCode, ShopConfig, ShopPaymentMethod } from '@sf/shared';
+import { toPiastres } from './money';
+
+export type MethodState =
+  | { method: ShopPaymentMethod; available: true }
+  | { method: ShopPaymentMethod; available: false; reason: 'COD_LIMIT' };
+
+/**
+ * Which payment methods checkout offers (plan §5).
+ * - InstaPay only when the office has set an InstaPay address (config.instapay).
+ * - Cash on delivery only when it is switched on, and then refused above the
+ *   cap; shown, but disabled, so the buyer knows why.
+ * A method the office has not set up is not shown at all.
+ */
+export function paymentMethods(config: Pick<ShopConfig, 'instapay' | 'codEnabled' | 'codMaxTotalEgp'>, totalPiastres: number): MethodState[] {
+  const out: MethodState[] = [];
+  if (config.instapay) out.push({ method: 'INSTAPAY', available: true });
+  if (config.codEnabled) {
+    const over = config.codMaxTotalEgp !== null && totalPiastres > toPiastres(config.codMaxTotalEgp);
+    out.push(over ? { method: 'COD', available: false, reason: 'COD_LIMIT' } : { method: 'COD', available: true });
+  }
+  return out;
+}
+
+/** The method to show selected: the buyer's pick while it is still allowed, else the first allowed one. */
+export function settleMethod(states: MethodState[], picked: ShopPaymentMethod | null): ShopPaymentMethod | null {
+  if (picked && states.some((s) => s.method === picked && s.available)) return picked;
+  return states.find((s) => s.available)?.method ?? null;
+}
+
+/** Delivery fee for a governorate, or free once the goods reach the threshold. Null: not delivered there / not chosen. */
+export function deliveryFee(
+  config: Pick<ShopConfig, 'deliveryFees' | 'freeDeliveryFromEgp'>,
+  governorate: GovernorateCode | string | null,
+  subtotalPiastres: number,
+): { piastres: number; free: boolean } | null {
+  if (!governorate) return null;
+  const row = config.deliveryFees.find((f) => f.governorate === governorate);
+  if (!row) return null;
+  if (config.freeDeliveryFromEgp !== null && subtotalPiastres >= toPiastres(config.freeDeliveryFromEgp)) {
+    return { piastres: 0, free: true };
+  }
+  return { piastres: toPiastres(row.feeEgp), free: false };
+}
+
+/** How much more to spend for free delivery, or null when there is no threshold or it is reached. */
+export function freeDeliveryGap(config: Pick<ShopConfig, 'freeDeliveryFromEgp'>, subtotalPiastres: number): number | null {
+  if (config.freeDeliveryFromEgp === null) return null;
+  const gap = toPiastres(config.freeDeliveryFromEgp) - subtotalPiastres;
+  return gap > 0 ? gap : null;
+}

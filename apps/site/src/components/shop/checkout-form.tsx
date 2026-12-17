@@ -1,0 +1,240 @@
+'use client';
+
+import { SHOP_HOLD_HOURS, type ShopConfig } from '@sf/shared';
+import { useLocale, useTranslations } from 'next-intl';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { describedBy, Field } from '@/components/ui/field';
+import { Icon } from '@/components/ui/icons';
+import { RadioCard } from '@/components/ui/radio-card';
+import { Select } from '@/components/ui/select';
+import { Link, useRouter } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
+import { api } from '@/lib/api';
+import { useCart } from '@/lib/cart';
+import { buildOrder, EMPTY_CHECKOUT, type CheckoutField, type CheckoutInput } from '@/lib/checkout';
+import { deliveryFee, freeDeliveryGap, paymentMethods, settleMethod } from '@/lib/checkout-rules';
+import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
+import { nextPhoneValue } from '@/lib/phone';
+import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
+import { useCartProducts } from '@/lib/use-cart-products';
+import { useErrorText } from '@/lib/use-error-text';
+import { pick } from '@/lib/localise';
+import { CartLines, LinesSkeleton } from './cart-lines';
+import { Money } from './money';
+
+type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdHours'>;
+
+export function CheckoutForm({ config }: { config: CheckoutConfig }) {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const errorText = useErrorText();
+  const clearCart = useCart((s) => s.clear);
+  const { lines, priced, subtotal, soldOut, loading, failed, refresh } = useCartProducts();
+  const [input, setInput] = useState<CheckoutInput>(EMPTY_CHECKOUT);
+  const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
+  const cur = currencyLabel(locale);
+
+  const fee = deliveryFee(config, input.governorate || null, subtotal);
+  const total = subtotal + (fee?.piastres ?? 0);
+  const methods = useMemo(() => paymentMethods(config, total), [config, total]);
+  const method = settleMethod(methods, input.paymentMethod);
+  const gap = freeDeliveryGap(config, subtotal);
+  const govName = config.deliveryFees.find((f) => f.governorate === input.governorate);
+
+  const set = (k: keyof CheckoutInput) => (e: { target: { value: string } }) => {
+    const value = e.target.value;
+    setInput((s) => ({ ...s, [k]: k === 'phone' ? nextPhoneValue(s.phone, value) : value }));
+    if (errors[k as CheckoutField]) setErrors((er) => ({ ...er, [k]: undefined }));
+  };
+
+  const blocked = !config.ordersOpen || loading || failed || lines.length === 0 || soldOut.length > 0 || methods.every((m) => !m.available);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (inFlight.current || blocked) return;
+    setApiError(null);
+    const key = checkoutKey();
+    const built = buildOrder({ ...input, paymentMethod: method }, lines, key, locale);
+    if (!built.ok) {
+      const shown: Partial<Record<CheckoutField, string>> = {};
+      for (const [f, m] of Object.entries(built.errors)) shown[f as CheckoutField] = t(`field.${m}`);
+      setErrors(shown);
+      const first = Object.keys(built.errors)[0];
+      document.getElementById(`co-${first}`)?.focus();
+      return;
+    }
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      const order = await api.placeOrder(built.order);
+      rememberOrderPhone(order.number, built.order.buyer.phone);
+      clearCheckoutKey();
+      clearCart();
+      router.push(`/order/${encodeURIComponent(order.number)}`);
+    } catch (err) {
+      setApiError(errorText(err));
+      refresh();
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  const err = (f: CheckoutField) => errors[f];
+  const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
+
+  if (!loading && lines.length === 0) {
+    return (
+      <div className="card mt-4 flex flex-col items-start gap-4">
+        <p className="lead">{t('cart.empty')}</p>
+        <Link href="/products" className="btn btn-red">
+          {t('cart.emptyCta')}
+        </Link>
+      </div>
+    );
+  }
+
+  const linesCard = (
+    <>
+      <div className="card-h">
+        <Icon name="cart" />
+        {t('cart.lines', { count: lines.length })}
+      </div>
+      {loading ? <LinesSkeleton count={lines.length} /> : <CartLines items={priced} />}
+    </>
+  );
+
+  return (
+    <form className="co" onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : undefined}>
+      <div className="co-main grid gap-3.5">
+        <div className="card only-ph">{linesCard}</div>
+        <fieldset className="card m-0 min-w-0">
+          <legend className="card-h float-start w-full">
+            <Icon name="pin" />
+            {t('checkout.deliverTo')}
+          </legend>
+          <Field id="co-name" label={t('checkout.name')} required error={err('name')} className="clear-both">
+            <div className={err('name') ? 'in bad' : 'in'}>
+              <input id="co-name" name="name" autoComplete="name" required maxLength={80} placeholder={t('checkout.namePlaceholder')} value={input.name} onChange={set('name')} aria-invalid={!!err('name')} aria-describedby={describedBy('co-name', err('name'))} />
+            </div>
+          </Field>
+          <Field id="co-phone" label={t('checkout.phone')} required error={err('phone')} hint={t('checkout.phoneHint')}>
+            <div className={err('phone') ? 'in ltr bad' : 'in ltr'}>
+              <span className="pre" aria-hidden="true">
+                {'+20'}
+              </span>
+              <input id="co-phone" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={input.phone} onChange={set('phone')} aria-invalid={!!err('phone')} aria-describedby={describedBy('co-phone', err('phone'), t('checkout.phoneHint'))} />
+            </div>
+          </Field>
+          <div className="row2">
+            <Field id="co-governorate" label={t('checkout.governorate')} required error={err('governorate')}>
+              <Select id="co-governorate" name="governorate" required value={input.governorate} onChange={set('governorate')} placeholder={t('checkout.governoratePick')} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'))} />
+            </Field>
+            <Field id="co-city" label={t('checkout.city')} required error={err('city')}>
+              <div className={err('city') ? 'in bad' : 'in'}>
+                <input id="co-city" name="city" autoComplete="address-level2" required maxLength={80} placeholder={t('checkout.cityPlaceholder')} value={input.city} onChange={set('city')} aria-invalid={!!err('city')} aria-describedby={describedBy('co-city', err('city'))} />
+              </div>
+            </Field>
+          </div>
+          <Field id="co-line" label={t('checkout.address')} required error={err('line')}>
+            <div className={err('line') ? 'in bad' : 'in'}>
+              <textarea id="co-line" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
+            </div>
+          </Field>
+          <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')}>
+            <div className="in">
+              <textarea id="co-notes" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />
+            </div>
+          </Field>
+          <Field id="co-email" label={t('checkout.email')} optionalNote={t('checkout.emailHint')} error={err('email')} className="mb-0">
+            <div className={err('email') ? 'in ltr bad' : 'in ltr'}>
+              <input id="co-email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'))} />
+            </div>
+          </Field>
+          <div className="hp" aria-hidden="true">
+            <label htmlFor="co-website">{t('checkout.website')}</label>
+            <input id="co-website" name="website" tabIndex={-1} autoComplete="off" value={input.website} onChange={set('website')} />
+          </div>
+        </fieldset>
+        <fieldset className="card m-0 min-w-0">
+          <legend className="card-h float-start w-full">
+            <Icon name="money" />
+            {t('checkout.howPay')}
+          </legend>
+          {methods.length === 0 ? (
+            <p className="notice warn clear-both">
+              <Icon name="warning" />
+              {t('checkout.noMethods')}
+            </p>
+          ) : (
+            <div className="pays clear-both" role="radiogroup" aria-label={t('checkout.howPay')}>
+              {methods.map((m) => (
+                <RadioCard key={m.method} name="paymentMethod"
+                  value={m.method}
+                  checked={method === m.method}
+                  disabled={!m.available}
+                  onPick={() => setInput((s) => ({ ...s, paymentMethod: m.method }))}
+                  icon={<Icon name={m.method === 'INSTAPAY' ? 'phone' : 'cash'} />}
+                  title={t(`checkout.${m.method}`)}
+                  body={t(`checkout.${m.method}Body`)}
+                  note={m.available ? null : t('checkout.codOver', { max: `${formatAmount(config.codMaxTotalEgp ?? '0')} ${cur}` })}
+                />
+              ))}
+            </div>
+          )}
+          {err('paymentMethod') && <p className="err mt-2">{err('paymentMethod')}</p>}
+        </fieldset>
+      </div>
+      <aside className="co-side">
+        <div className="card">
+          <div className="only-desk">{linesCard}</div>
+          <div className="sum">
+            <div>
+              <span>{t('checkout.subtotal')}</span>
+              <Money amount={fromPiastres(subtotal)} />
+            </div>
+            <div>
+              {fee && govName ? <span>{t('checkout.delivery', { place: pick(locale, govName.nameEn, govName.nameAr) })}</span> : <span>{t('checkout.deliveryPick')}</span>}
+              {fee ? fee.free ? <span className="free">{t('checkout.free')}</span> : <Money amount={fromPiastres(fee.piastres)} /> : <span className="text-sm text-mut">{t('checkout.deliveryPickValue')}</span>}
+            </div>
+            <div className="tot">
+              <span>{t('checkout.total')}</span>
+              <Money amount={fromPiastres(total)} />
+            </div>
+          </div>
+          {gap !== null && !loading && <p className="hint">{t('cart.freeGap', { amount: `${formatAmount(fromPiastres(gap))} ${cur}` })}</p>}
+          {!config.ordersOpen && (
+            <p className="notice warn mt-3">
+              <Icon name="warning" />
+              {t('checkout.closed')}
+            </p>
+          )}
+          {soldOut.length > 0 && (
+            <p className="notice warn mt-3">
+              <Icon name="warning" />
+              {t('cart.outOfStockBlock')}
+            </p>
+          )}
+          {apiError && (
+            <p className="notice bad mt-3" id="co-api-error" role="alert">
+              <Icon name="warning" />
+              {apiError}
+            </p>
+          )}
+          <button type="submit" className="btn btn-red place" disabled={blocked || submitting} aria-busy={submitting}>
+            {submitting ? <span className="spin" aria-hidden="true" /> : <Icon name="check" weight="bold" />}
+            {submitting ? t('checkout.placing') : t('checkout.place')}
+          </button>
+          <p className="hint">
+            <Icon name="info" />
+            {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { hours: config.holdHours || SHOP_HOLD_HOURS })}
+          </p>
+          <p className="hint mt-1">{t('checkout.estimate')}</p>
+        </div>
+      </aside>
+    </form>
+  );
+}

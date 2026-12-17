@@ -1,0 +1,154 @@
+/*
+ * Night ride — the shop's design tokens (docs/DESIGN.md, "Public shop").
+ * Dark is the identity; light is the same dashboard in day mode. Every
+ * colour a component uses is one of these, defined for both themes.
+ */
+:root,
+[data-theme="dark"] {
+  --void: #05060a;
+  --carbon: #0a0c11;
+  --panel: #11141b;
+  --panel2: #171b24;
+  --field: #0a0c11;
+  --stage: #07090d;
+  --line: #262c38;
+  --line2: #363e4d;
+  --fg: #f4f6fa;
+  --fg2: #c5cdd8;
+  --fg3: #d5dbe4;
+  --mut: #a6b0bf;
+  --dim: #6e7889;
+  --red: #f62e39;
+  --red-hi: #ff4d57;
+  --redtx: #ff6b73;
+  --on-red: #ffffff;
+  --glow: rgba(246, 46, 57, 0.55);
+  --glow-soft: rgba(246, 46, 57, 0.22);
+  --ok: #43e3a3;
+  --amb: #ffb547;
+  --off: #343b48;
+  --wa: #2bd46c;
+  --info: #7fb2ff;
+  --ghost-ring: #5a6372;
+  --sold: #232833;
+  --done: #0f7a4c;
+  --hd-bg: rgba(5, 6, 10, 0.92);
+  --shadow-card: none;
+  /* hero layers */
+  --sky:
+    radial-gradient(70% 45% at 50% 62%, rgba(246, 46, 57, 0.3), transparent 70%),
+    radial-gradient(120% 60% at 50% 115%, rgba(246, 46, 57, 0.35), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 6px),
+    linear-gradient(#05060a, #0b0d13 55%, #120709);
+  --road-a: rgba(246, 46, 57, 0.55);
+  --road-b: rgba(246, 46, 57, 0.4);
+  --streak: rgba(255, 255, 255, 0.55);
+  --ghost-stroke: rgba(255, 255, 255, 0.08);
+  /* tachometer */
+  --seg: #2a303c;
+  --seg-lit: #eef2f7;
+  --seg-red: #5a1a20;
+  --sweep: #ffffff;
+  --tick: #69738a;
+  --tn: #8c96a8;
+  --ring: rgba(255, 255, 255, 0.1);
+  --lit-glow: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55));
+  /* product art */
+  --art-w: #eef2f7;
+  --art-t: rgba(238, 242, 247, 0.42);
+  --art-r: #ff3b46;
+  --art-fill: rgba(238, 242, 247, 0.05);
+  --art-lb: rgba(238, 242, 247, 0.55);
+  --art-glow: drop-shadow(0 0 4px rgba(255, 70, 80, 0.5));
+  /* lamps (reasons to buy) */
+  --lamp-1: #43e3a3;
+  --lamp-2: #ffb547;
+  --lamp-3: #7fb2ff;
+  --lamp-4: #2bd46c;
+  --tt-bg: #0d1016;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --void: #e6e9ee;
+  --carbon: #f2f4f7;
+  --panel: #ffffff;
+  --panel2: #fafbfc;
+  --field: #ffffff;
+  --stage: #f5f7fa;
+  --line: #d6dbe3;
+  --line2: #b9c1cd;
+  --fg: #10131a;
+  --fg2: #3a4352;
+  --fg3: #2c3442;
+  --mut: #4a5466;
+  --dim: #6f7989;
+  --red: #f62e39;
+  --red-hi: #e3202c;
+  --redtx: #d01c28;
+  --on-red: #ffffff;
+  --glow: rgba(246, 46, 57, 0.38);
+  --glow-soft: rgba(246, 46, 57, 0.12);
+  --ok: #087a4b;
+  --amb: #a35e00;
+  --off: #d2d8e0;
+  --wa: #11994a;
+  --info: #2563eb;
+  --ghost-ring: #7c8697;
+  --sold: #e6e9ee;
+  --done: #0f7a4c;
+  --hd-bg: rgba(255, 255, 255, 0.94);
+  --shadow-card: 0 1px 2px rgba(16, 19, 26, 0.05), 0 14px 30px -22px rgba(16, 19, 26, 0.35);
+  --sky:
+    radial-gradient(60% 42% at 50% 60%, rgba(246, 46, 57, 0.16), transparent 70%),
+    radial-gradient(120% 55% at 50% 118%, rgba(246, 46, 57, 0.22), transparent 62%),
+    repeating-linear-gradient(45deg, rgba(16, 19, 26, 0.028) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(16, 19, 26, 0.02) 0 2px, transparent 2px 6px),
+    linear-gradient(#ffffff, #eef1f5 58%, #f9e4e6);
+  --road-a: rgba(230, 30, 42, 0.55);
+  --road-b: rgba(230, 30, 42, 0.38);
+  --streak: rgba(230, 30, 42, 0.75);
+  --ghost-stroke: rgba(16, 19, 26, 0.07);
+  --seg: #d9dee6;
+  --seg-lit: #10131a;
+  --seg-red: #f7c6ca;
+  --sweep: #f62e39;
+  --tick: #7c8697;
+  --tn: #3a4352;
+  --ring: rgba(16, 19, 26, 0.12);
+  --lit-glow: none;
+  --art-w: #10131a;
+  --art-t: rgba(16, 19, 26, 0.42);
+  --art-r: #f62e39;
+  --art-fill: rgba(246, 46, 57, 0.05);
+  --art-lb: rgba(16, 19, 26, 0.6);
+  --art-glow: drop-shadow(0 0 5px rgba(246, 46, 57, 0.3));
+  --lamp-1: #0a8a55;
+  --lamp-2: #c26f00;
+  --lamp-3: #2563eb;
+  --lamp-4: #11994a;
+  --tt-bg: #ffffff;
+  color-scheme: light;
+}
+
+/* Type: Cairo for Arabic, Figtree for English UI; Barlow Condensed for figures and English display; Chakra Petch for readouts. */
+:root {
+  --latin: var(--ff-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, system-ui, sans-serif;
+  --disp: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;
+  --fig: var(--ff-barlow), "Arial Narrow", "Roboto Condensed", sans-serif;
+  --hud: var(--ff-chakra), var(--ff-barlow), "Arial Narrow", sans-serif;
+  --brand: var(--ff-archivo), "Arial Black", sans-serif;
+
+  /* Motion: short, transform/opacity only; exits faster than entrances. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --dur-fast: 150ms;
+  --dur: 220ms;
+  --dur-slow: 400ms;
+}
+html[lang="en"] {
+  --ui: var(--ff-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --disp: var(--ff-barlow), "Arial Narrow", sans-serif;
+}
