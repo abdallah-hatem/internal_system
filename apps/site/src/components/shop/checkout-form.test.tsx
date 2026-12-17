@@ -1,0 +1,152 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, api } from '@/lib/api';
+import { useCart } from '@/lib/cart';
+import { config, y30 } from '@/test/fixtures';
+import { messages, push, renderIntl } from '@/test/render';
+import { CheckoutForm } from './checkout-form';
+
+vi.mock('@/i18n/navigation', async () => (await import('@/test/navigation-mock')).navigationMock);
+vi.mock('@/lib/api', async (orig) => {
+  const real = await orig<typeof import('@/lib/api')>();
+  return { ...real, api: { ...real.api, product: vi.fn(), placeOrder: vi.fn() } };
+});
+
+const ar = messages.ar;
+const placed = { number: 'SF-10427', status: 'AWAITING_PAYMENT', paymentMethod: 'INSTAPAY', lines: [] } as never;
+
+async function fillValid(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText(ar.checkout.name, { exact: false }), 'أحمد مصطفى');
+  await user.type(screen.getByLabelText(ar.checkout.phone, { exact: false }), '01012345678');
+  await user.selectOptions(screen.getByLabelText(ar.checkout.governorate, { exact: false }), 'CAI');
+  await user.type(screen.getByLabelText(ar.checkout.city, { exact: false }), 'مدينة نصر');
+  await user.type(screen.getByLabelText(ar.checkout.address, { exact: false }), '12 شارع عباس العقاد');
+}
+
+const placeButton = () => screen.getByRole('button', { name: ar.checkout.place });
+
+beforeEach(() => {
+  vi.mocked(api.product).mockReset().mockResolvedValue(y30);
+  vi.mocked(api.placeOrder).mockReset();
+  push.mockReset();
+  useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 1 }] });
+});
+
+describe('checkout', () => {
+  it('shows each broken rule beside its field and sends nothing', async () => {
+    const user = userEvent.setup();
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await user.type(screen.getByLabelText(ar.checkout.name, { exact: false }), 'أ');
+    await user.click(placeButton());
+    expect(await screen.findByText(ar.field.nameShort)).toBeInTheDocument();
+    expect(screen.getAllByText(ar.field.required).length).toBeGreaterThanOrEqual(3); // phone, city, address
+    expect(screen.getByText(ar.field.governorate)).toBeInTheDocument();
+    expect(api.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it('a pasted +20 number is normalised in the field and sent as 01…', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await fillValid(user);
+    const phone = screen.getByLabelText(ar.checkout.phone, { exact: false });
+    await user.clear(phone);
+    await user.click(phone);
+    await user.paste('+20 111 234 5678');
+    expect(phone).toHaveValue('01112345678');
+    await user.click(placeButton());
+    await waitFor(() => expect(api.placeOrder).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.placeOrder).mock.calls[0]![0].buyer.phone).toBe('01112345678');
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
+    expect(useCart.getState().lines).toEqual([]);
+  });
+
+  it('a double tap places one order, and a retry after a failure reuses the same idempotency key', async () => {
+    const user = userEvent.setup();
+    let release: (v: unknown) => void = () => undefined;
+    vi.mocked(api.placeOrder)
+      .mockRejectedValueOnce(new ApiError('NETWORK', 'offline', 0))
+      .mockImplementationOnce(() => new Promise((r) => (release = r as never)));
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await fillValid(user);
+
+    await user.click(placeButton());
+    expect(await screen.findByText(ar.errors.NETWORK)).toBeInTheDocument();
+
+    // Retry, tapped twice quickly while the request is out.
+    const button = placeButton();
+    await user.dblClick(button);
+    await user.click(button);
+    expect(api.placeOrder).toHaveBeenCalledTimes(2);
+    const [first, second] = vi.mocked(api.placeOrder).mock.calls.map((c) => c[0].idempotencyKey);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    await act(async () => release(placed));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
+  });
+
+  it('two taps landing before the screen updates still send one order', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockImplementation(() => new Promise(() => undefined));
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await fillValid(user);
+    const form = placeButton().closest('form')!;
+    act(() => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    expect(api.placeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['COD_LIMIT', {}, ar.errors.COD_LIMIT],
+    ['SHOP_CLOSED', {}, ar.errors.SHOP_CLOSED],
+    ['NOT_ENOUGH_STOCK', { product: 'سماعة Y30' }, 'الكمية الباقية من سماعة Y30 مش كفاية للطلب ده. قلّل الكمية أو شيله.'],
+    ['SOMETHING_NEW', {}, ar.errors.GENERIC],
+  ])('the refusal %s is told in the buyer’s words', async (code, params, text) => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValue(new ApiError(code, 'English from the API', 409, params));
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await fillValid(user);
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('cash on delivery is offered under the cap and disabled above it', async () => {
+    useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 4 }] }); // 6,000 > 5,000 cap
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    const cod = screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) });
+    expect(cod).toBeDisabled();
+    expect(screen.getByRole('radio', { name: new RegExp(ar.checkout.INSTAPAY) })).toBeChecked();
+    expect(screen.getByText(/الكاش عند الاستلام للطلبات لحد 5,000.00/)).toBeInTheDocument();
+  });
+
+  it('with no InstaPay set up, only cash on delivery is shown', async () => {
+    renderIntl(<CheckoutForm config={{ ...config, instapay: null }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    expect(screen.queryByRole('radio', { name: new RegExp(ar.checkout.INSTAPAY) })).toBeNull();
+    expect(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) })).toBeChecked();
+  });
+
+  it('with orders closed, Place order is disabled and says why', async () => {
+    renderIntl(<CheckoutForm config={{ ...config, ordersOpen: false }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    expect(placeButton()).toBeDisabled();
+    expect(screen.getByText(ar.checkout.closed)).toBeInTheDocument();
+  });
+
+  it('the honeypot is out of reach: not in the tab order and hidden from assistive tech', async () => {
+    renderIntl(<CheckoutForm config={config} />);
+    const hp = document.getElementById('co-website')!;
+    expect(hp).toHaveAttribute('tabindex', '-1');
+    expect(hp.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+});

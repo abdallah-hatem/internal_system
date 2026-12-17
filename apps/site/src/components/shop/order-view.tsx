@@ -1,0 +1,382 @@
+'use client';
+
+import type { PublicShopOrder, ShopConfig, ShopOrderStatus } from '@sf/shared';
+import Image from 'next/image';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useState } from 'react';
+import { Forward, Icon } from '@/components/ui/icons';
+import { Link } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
+import { api, isNotFound } from '@/lib/api';
+import { countdown, formatDateTime } from '@/lib/dates';
+import { pick, productName, whatsappLink } from '@/lib/localise';
+import { rememberOrderPhone, orderPhone } from '@/lib/session';
+import { useErrorText } from '@/lib/use-error-text';
+import { useMounted } from '@/lib/use-mounted';
+import { CopyButton } from './copy-button';
+import { Money } from './money';
+import { OrderLookup } from './order-lookup';
+import { ProofUpload } from './proof-upload';
+import { TripMeter } from './trip-meter';
+
+type OrderConfig = Pick<ShopConfig, 'instapay' | 'whatsappNumber' | 'deliveryFees'>;
+
+const INSTAPAY_STEPS: ShopOrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID', 'SHIPPED'];
+const COD_STEPS: ShopOrderStatus[] = ['AWAITING_CONFIRMATION', 'CONFIRMED', 'SHIPPED', 'DELIVERED'];
+const ENDED: ShopOrderStatus[] = ['CANCELLED', 'EXPIRED', 'RETURNED'];
+
+/** Index on the trip meter: "Placed" is step 0 and always done. */
+export function tripIndex(o: Pick<PublicShopOrder, 'status' | 'paymentMethod'>): number {
+  const steps = o.paymentMethod === 'INSTAPAY' ? INSTAPAY_STEPS : COD_STEPS;
+  const i = steps.indexOf(o.status);
+  if (o.status === 'DELIVERED') return steps.length + 1; // everything done
+  return i < 0 ? 0 : i + 1;
+}
+
+export function OrderView({ number, config }: { number: string; config: OrderConfig }) {
+  const t = useTranslations();
+  const mounted = useMounted();
+  const errorText = useErrorText();
+  const [phone, setPhone] = useState<string | null>(null);
+  const [order, setOrder] = useState<PublicShopOrder | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (p: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const o = await api.order(number, p);
+        rememberOrderPhone(number, p);
+        setPhone(p);
+        setOrder(o);
+      } catch (err) {
+        setOrder(null);
+        setPhone(null);
+        setError(isNotFound(err) ? t('order.notFound') : errorText(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [number, t, errorText],
+  );
+
+  useEffect(() => {
+    if (!mounted) return;
+    const known = orderPhone(number);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching the order the session already knows the phone for, once, when the page opens
+    if (known) void load(known);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, [mounted, number]);
+
+  if (!mounted || (busy && !order)) return <OrderSkeleton />;
+
+  if (!order || !phone) {
+    return (
+      <div className="pb-16">
+        <h1 className="disp page-h pt-4">{t('order.lookupTitle')}</h1>
+        <p className="lead mb-4">{t('order.lookupIntro')}</p>
+        <p className="mb-4 font-bold">
+          {t('order.number')}
+          {': '}
+          <bdi className="latin">{number}</bdi>
+        </p>
+        <OrderLookup number={number} onSubmit={(_n, p) => void load(p)} busy={busy} error={error} submitLabel={t('order.lookupSubmit')} />
+      </div>
+    );
+  }
+
+  if (order.paymentMethod === 'INSTAPAY' && order.status === 'AWAITING_PAYMENT' && config.instapay) {
+    return <PayView order={order} phone={phone} config={config} onChange={setOrder} />;
+  }
+  return <StatusView order={order} config={config} onRefresh={() => void load(phone)} busy={busy} />;
+}
+
+function OrderSkeleton() {
+  return (
+    <div className="pay" aria-hidden="true">
+      <div className="pay-main">
+        <div className="card h-40 animate-pulse" />
+        <div className="card h-72 animate-pulse" />
+      </div>
+      <div className="pay-side">
+        <div className="card h-28 animate-pulse" />
+      </div>
+    </div>
+  );
+}
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+function HoldTimer({ until, cod }: { until: string; cod?: boolean }) {
+  const t = useTranslations('order');
+  const locale = useLocale() as Locale;
+  const now = useNow(true);
+  const total = 24 * 3600e3;
+  const left = Math.max(0, new Date(until).getTime() - now);
+  const dash = Math.round((left / total) * 170);
+  return (
+    <div className="card timer">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle className="bg" cx="32" cy="32" r="27" fill="none" strokeWidth="6" />
+        <circle className="fg" cx="32" cy="32" r="27" fill="none" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${dash} 170`} transform="rotate(-90 32 32)" />
+        <path className="hand" d="M32 18v14l9 6" fill="none" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+      <div>
+        <b className="t num" role="timer">
+          {countdown(until, now)}
+        </b>
+        <span>{left > 0 ? t(cod ? 'heldCod' : 'held', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
+      </div>
+    </div>
+  );
+}
+
+function OrderSummary({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
+  const t = useTranslations('order');
+  const tc = useTranslations('checkout');
+  const locale = useLocale() as Locale;
+  const gov = config.deliveryFees.find((f) => f.governorate === order.governorate);
+  return (
+    <div className="card">
+      <h2 className="card-h">
+        <Icon name="receipt" />
+        {t('summary', { number: order.number })}
+      </h2>
+      <div className="sum m-0">
+        {order.lines.map((l) => (
+          <div key={l.productId}>
+            <span>
+              {productName(locale, l)}
+              <bdi className="qx">{`×${l.qty}`}</bdi>
+            </span>
+            <Money amount={l.lineTotalEgp} />
+          </div>
+        ))}
+        <div>
+          <span>{t('delivery', { place: gov ? pick(locale, gov.nameEn, gov.nameAr) : order.city })}</span>
+          {Number(order.deliveryFeeEgp) === 0 ? <span className="free">{tc('free')}</span> : <Money amount={order.deliveryFeeEgp} />}
+        </div>
+        <div className="tot">
+          <span>{t('total')}</span>
+          <Money amount={order.totalEgp} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HelpLink({ number, config }: { number: string; config: OrderConfig }) {
+  const t = useTranslations('order');
+  const wa = whatsappLink(config.whatsappNumber, t('helpMessage', { number }));
+  if (!wa) return null;
+  return (
+    <a className="wa-q m-0" href={wa} target="_blank" rel="noopener noreferrer">
+      <Icon name="whatsapp" />
+      <div>
+        <b>{t('helpTitle')}</b>
+        <span>{t('helpBody', { number })}</span>
+      </div>
+      <span className="go">
+        <Forward />
+      </span>
+    </a>
+  );
+}
+
+function SafeBox() {
+  const t = useTranslations('order');
+  return (
+    <div className="safe">
+      <Icon name="shield" />
+      <div>
+        <b>{t('safeTitle')}</b>
+        <span>{t('safeBody')}</span>
+      </div>
+    </div>
+  );
+}
+
+function Steps({ cod }: { cod: boolean }) {
+  const t = useTranslations('order');
+  const keys = cod ? ['nextCod1', 'nextCod2', 'nextCod3'] : ['next1', 'next2', 'next3'];
+  return (
+    <div className="card">
+      <h2 className="card-h">
+        <Icon name="path" />
+        {cod ? t('nextCodTitle') : t('nextTitle')}
+      </h2>
+      <ol className="steps">
+        {keys.map((k, i) => (
+          <li key={k}>
+            <i>{i + 1}</i>
+            <div>
+              <b>{t(`${k}Title`)}</b>
+              <span>{t(`${k}Body`)}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Trip({ order }: { order: PublicShopOrder }) {
+  const t = useTranslations();
+  const steps = order.paymentMethod === 'INSTAPAY' ? INSTAPAY_STEPS : COD_STEPS;
+  return <TripMeter label={t('order.trip')} steps={['PLACED', ...steps].map((s) => t(`status.${s}`))} current={tripIndex(order)} />;
+}
+
+function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; phone: string; config: OrderConfig; onChange: (o: PublicShopOrder) => void }) {
+  const t = useTranslations();
+  const ip = config.instapay!;
+  const timer = order.holdExpiresAt ? <HoldTimer until={order.holdExpiresAt} /> : null;
+  return (
+    <div className="pb-4">
+      <Trip order={order} />
+      <h1 className="disp page-h">{t('order.placedTitle')}</h1>
+      <p className="lead">{t.rich('order.placedIntro', { number: order.number, b: (c) => <b className="latin text-fg">{c}</b> })}</p>
+      {order.reason && order.proofsSent > 0 && (
+        <p className="notice warn mt-3" role="status">
+          <Icon name="warning" />
+          <span>
+            <b className="block">{t('order.notFoundPayment')}</b>
+            {t('order.reasonLabel')}
+            {': '}
+            {order.reason}
+          </span>
+        </p>
+      )}
+      <div className="pay">
+        <div className="pay-main">
+          {timer && <div className="only-ph">{timer}</div>}
+          <div className="card grid gap-3">
+            <div className="amt">
+              <span>{t('order.amountLabel')}</span>
+              <Money amount={order.totalEgp} />
+              <span className="exact">{t('order.exact')}</span>
+              <CopyButton value={order.totalEgp} label={t('order.copyAmount')} />
+            </div>
+            <div className="kv">
+              <div>
+                <small>{t('order.address')}</small>
+                <b>{ip.address}</b>
+              </div>
+              <CopyButton value={ip.address} />
+            </div>
+            <p className="kv-foot">{t.rich('order.accountName', { name: ip.accountName, b: (c) => <b>{c}</b> })}</p>
+            <div className="kv note">
+              <div>
+                <small>{t('order.noteLabel')}</small>
+                <b>{order.number}</b>
+              </div>
+              <CopyButton value={order.number} />
+            </div>
+            {(ip.qrUrl || ip.link) && (
+              <div className="app-row">
+                {ip.qrUrl && (
+                  <div className="qr only-desk">
+                    <Image src={ip.qrUrl} alt={t('order.qrAlt')} fill sizes="112px" className="object-contain p-[7px]" />
+                  </div>
+                )}
+                {ip.qrUrl && <p className="only-desk text-sm leading-relaxed text-fg-2">{t('order.qrHint')}</p>}
+                {ip.link && (
+                  <a href={ip.link} className="btn btn-ghost only-ph w-full" target="_blank" rel="noopener noreferrer">
+                    <Icon name="phone" />
+                    {t('order.openApp')}
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+          <ProofUpload number={order.number} phone={phone} onSent={onChange} />
+        </div>
+        <div className="pay-side">
+          {timer && <div className="only-desk">{timer}</div>}
+          <Steps cod={false} />
+          <SafeBox />
+          <HelpLink number={order.number} config={config} />
+          <OrderSummary order={order} config={config} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder; config: OrderConfig; onRefresh: () => void; busy: boolean }) {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const ended = ENDED.includes(order.status);
+  const cod = order.paymentMethod === 'COD';
+  return (
+    <div className="pb-4">
+      {!ended && <Trip order={order} />}
+      <h1 className="disp page-h pt-2">{t('order.statusTitle', { number: order.number })}</h1>
+      <p className="lead">
+        {t('order.statusLead', { date: formatDateTime(order.createdAt, locale) })}{' '}
+        {t('order.paidWith', { method: t(`checkout.${order.paymentMethod}`) })}
+      </p>
+      <div className="pay">
+        <div className="pay-main">
+          <div className="card grid gap-3" data-testid="order-status">
+            <p className="flex items-center gap-2 text-lg font-extrabold">
+              <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
+              {t(`status.${order.status}`)}
+            </p>
+            {order.status === 'PAYMENT_SUBMITTED' && <p className="notice good">{t('order.proofSent')}</p>}
+            {(['CANCELLED', 'EXPIRED', 'RETURNED', 'DELIVERED'] as const).map((s) => (order.status === s ? <p key={s} className={ended ? 'notice warn' : 'notice good'}>{t(`status.${s}Body`)}</p> : null))}
+            {order.reason && (
+              <p className="text-sm text-fg-2">
+                <b>{t('order.reasonLabel')}</b>
+                {': '}
+                {order.reason}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              <button type="button" className="btn btn-ghost" onClick={onRefresh} disabled={busy} aria-busy={busy}>
+                <Icon name="refresh" />
+                {t('order.refresh')}
+              </button>
+              {ended && (
+                <Link href="/products" className="btn btn-red">
+                  {t('status.orderAgain')}
+                </Link>
+              )}
+            </div>
+          </div>
+          {order.status === 'AWAITING_CONFIRMATION' && order.holdExpiresAt && <HoldTimer until={order.holdExpiresAt} cod />}
+          <div className="card">
+            <h2 className="card-h">
+              <Icon name="clock" />
+              {t('order.timeline')}
+            </h2>
+            <ol className="hist">
+              {[...order.timeline].reverse().map((e, i) => (
+                <li key={`${e.status}-${e.at}-${i}`}>
+                  <span>{t(`status.${e.status}`)}</span>
+                  <time dateTime={e.at}>{formatDateTime(e.at, locale)}</time>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+        <div className="pay-side">
+          {!ended && order.status !== 'DELIVERED' && <Steps cod={cod} />}
+          <SafeBox />
+          <HelpLink number={order.number} config={config} />
+          <OrderSummary order={order} config={config} />
+        </div>
+      </div>
+    </div>
+  );
+}
+

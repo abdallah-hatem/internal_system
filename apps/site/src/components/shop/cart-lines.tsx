@@ -1,0 +1,67 @@
+'use client';
+
+import { useLocale, useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
+import { useCart } from '@/lib/cart';
+import { productName } from '@/lib/localise';
+import { fromPiastres } from '@/lib/money';
+import type { PricedLine } from '@/lib/use-cart-products';
+import { Money } from './money';
+import { ProductVisual } from './product-visual';
+import { QtyStepper } from './qty-stepper';
+import { StockBand } from './stock-band';
+
+/** The cart's lines: picture, name, stock in words, line total, quantity and remove. */
+export function CartLines({ items }: { items: PricedLine[] }) {
+  const locale = useLocale() as Locale;
+  const t = useTranslations('cart');
+  const setQty = useCart((s) => s.setQty);
+  const remove = useCart((s) => s.remove);
+  return (
+    <div>
+      {items.map(({ line, product, lineTotal }) => {
+        const name = productName(locale, product);
+        const out = product.stockBand === 'OUT_OF_STOCK';
+        return (
+          <div className="line" key={line.productId} data-testid="cart-line">
+            <div className="pc-art">
+              <ProductVisual product={product} label={name} sizes="60px" />
+            </div>
+            <div className="min-w-0">
+              <h3>
+                <Link href={`/p/${product.slug}`}>{name}</Link>
+              </h3>
+              <StockBand band={product.stockBand} />
+              {out && <p className="warn-s">{t('outOfStockLine')}</p>}
+              <button type="button" className="rm" onClick={() => remove(line.productId)} aria-label={t('remove', { name })}>
+                {t('remove', { name: '' }).trim()}
+              </button>
+            </div>
+            <div className="end">
+              <Money amount={fromPiastres(lineTotal)} />
+              {!out && <QtyStepper size="sm" value={line.qty} onChange={(n) => setQty(line.productId, n)} label={t('qty', { name })} />}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function LinesSkeleton({ count }: { count: number }) {
+  return (
+    <div aria-hidden="true">
+      {Array.from({ length: Math.max(1, count) }, (_, i) => (
+        <div className="line" key={i}>
+          <div className="pc-art animate-pulse" />
+          <div className="grid gap-2">
+            <span className="h-4 w-3/4 animate-pulse rounded bg-line" />
+            <span className="h-3 w-1/3 animate-pulse rounded bg-line" />
+          </div>
+          <span className="h-6 w-20 animate-pulse rounded bg-line" />
+        </div>
+      ))}
+    </div>
+  );
+}

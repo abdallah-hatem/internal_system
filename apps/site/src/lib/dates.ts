@@ -1,0 +1,20 @@
+import type { Locale } from '@/i18n/routing';
+
+/** Dates in Cairo time with Latin digits, in the reader's language. */
+export function formatDateTime(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
+    timeZone: 'Africa/Cairo',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+/** "23:41:08" until `iso`, never negative. */
+export function countdown(iso: string, now: number): string {
+  const left = Math.max(0, Math.floor((new Date(iso).getTime() - now) / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(left / 3600))}:${pad(Math.floor((left % 3600) / 60))}:${pad(left % 60)}`;
+}

@@ -248,3 +248,47 @@ jobs:
           name: visual-diffs
           path: apps/web/visual-results/
           retention-days: 7
+
+  # The public shop (apps/site). Needs no database or API: its tests render
+  # components against the real message files and stub the API client, and
+  # the build renders catalogue pages on demand (ISR), not at build time.
+  site:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/site/package-lock.json
+
+      - name: Install & build shared package
+        run: |
+          npm ci
+          npm --prefix packages/shared run build
+
+      - name: Install site dependencies
+        working-directory: apps/site
+        run: npm ci
+
+      - name: Lint
+        working-directory: apps/site
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: apps/site
+        run: npm run typecheck
+
+      - name: Unit & component tests
+        working-directory: apps/site
+        run: npm test
+
+      - name: Build
+        working-directory: apps/site
+        # next/font downloads Google fonts at build time; one retry, as for web.
+        run: npm run build || { echo "::warning::build failed, retrying once in 60s (Google Fonts download)"; sleep 60; npm run build; }

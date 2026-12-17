@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@import "../styles/night-ride.css" layer(components);
+
+/* Theme is a data attribute on <html>, set before paint by the inline init script. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant light (&:where([data-theme=light], [data-theme=light] *));
+
+/* Semantic tokens → Tailwind names (bg-panel, text-mut, border-line, …). Values live in tokens.css, for both themes. */
+@theme inline {
+  --color-void: var(--void);
+  --color-carbon: var(--carbon);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel2);
+  --color-field: var(--field);
+  --color-stage: var(--stage);
+  --color-line: var(--line);
+  --color-line-2: var(--line2);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg2);
+  --color-fg-3: var(--fg3);
+  --color-mut: var(--mut);
+  --color-dim: var(--dim);
+  --color-red: var(--red);
+  --color-red-hi: var(--red-hi);
+  --color-red-tx: var(--redtx);
+  --color-on-red: var(--on-red);
+  --color-ok: var(--ok);
+  --color-amb: var(--amb);
+  --color-off: var(--off);
+  --color-wa: var(--wa);
+  --color-info: var(--info);
+
+  --font-ui: var(--ui);
+  --font-disp: var(--disp);
+  --font-fig: var(--fig);
+  --font-hud: var(--hud);
+  --font-latin: var(--latin);
+
+  --ease-out-quart: var(--ease-out);
+  --radius-ctl: 12px;
+  --radius-card: 16px;
+}

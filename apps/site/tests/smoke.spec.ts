@@ -1,0 +1,87 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Home → product → add to cart → checkout → order page, in Arabic, the way a
+ * rider does it: by tapping, never by jumping to URLs past the home page.
+ * SHOTS=<dir> saves a screenshot of each step.
+ */
+const MOCK = 'http://localhost:3011/api/v1';
+
+async function shot(page: Page, name: string, project: string) {
+  if (!process.env.SHOTS) return;
+  await page.screenshot({ path: `${process.env.SHOTS}/flow-${project}-${name}.png`, fullPage: true });
+}
+
+async function noOverflow(page: Page) {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over, 'the page scrolls sideways').toBeLessThanOrEqual(0);
+}
+
+test.beforeEach(async ({ request }) => {
+  await request.post(`${MOCK}/__mock/reset`);
+});
+
+test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, info) => {
+  const p = info.project.name;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/ar$/);
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('جهّز موتوسيكلك');
+  await noOverflow(page);
+  await shot(page, '1-home', p);
+
+  // Best sellers → the Y30 card's link.
+  await page.getByRole('link', { name: 'سماعة Y30', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/ar\/p\/y30-headset$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'سماعة Y30' })).toBeVisible();
+  await expect(page.locator('.p-price .money')).toContainText('1,500.00');
+  await noOverflow(page);
+
+  // Two of them; the stepper cannot go past 10.
+  await page.getByRole('button', { name: 'زوّد واحدة' }).click();
+  await expect(page.locator('.p-buy output')).toHaveText('2');
+  await shot(page, '2-product', p);
+  await page.getByRole('button', { name: 'أضف للسلة' }).click();
+  await expect(page.getByTestId('cart-count')).toHaveText('2');
+
+  await page.getByTestId('cart-link').click();
+  await expect(page).toHaveURL(/\/ar\/cart$/);
+  await expect(page.getByTestId('cart-line')).toHaveCount(1);
+  await expect(page.locator('.co-side .sum .money').first()).toContainText('3,000.00');
+  await noOverflow(page);
+  await shot(page, '3-cart', p);
+  await page.getByRole('link', { name: 'كمّل الطلب' }).click();
+
+  await expect(page).toHaveURL(/\/ar\/checkout$/);
+  await page.getByLabel('الاسم بالكامل').fill('أحمد مصطفى');
+  await page.getByLabel('رقم الموبايل').fill('+20 101 234 5678');
+  await expect(page.getByLabel('رقم الموبايل')).toHaveValue('01012345678');
+  await page.getByLabel('المحافظة').selectOption('CAI');
+  await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
+  await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
+  // 3,000 of goods reaches the free-delivery threshold: total is the goods alone.
+  await expect(page.locator('.sum .tot .money')).toContainText('3,000.00');
+  await expect(page.getByRole('radio', { name: /إنستاباي/ })).toBeChecked();
+  await noOverflow(page);
+  await shot(page, '4-checkout', p);
+  await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
+
+  await expect(page).toHaveURL(/\/ar\/order\/SF-\d+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل بإنستاباي');
+  await expect(page.locator('.amt .money')).toContainText('3,000.00');
+  await expect(page.getByText('sf.moto@instapay')).toBeVisible();
+  await expect(page.getByRole('timer').first()).toHaveText(/^2[34]:\d\d:\d\d$/);
+  await noOverflow(page);
+  await shot(page, '5-pay', p);
+
+  // The cart emptied once the order existed.
+  await expect(page.getByTestId('cart-count')).toHaveCount(0);
+
+  // Send proof → the page turns into the status view.
+  await page.locator('#proof-file').setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
+  await page.getByRole('button', { name: 'دفعت، ابعت الإثبات' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('بنراجع التحويل');
+  await noOverflow(page);
+  await shot(page, '6-status', p);
+});
