@@ -41,7 +41,10 @@ export type CodeKind =
   // Why a cycle's profit taken can no longer change (api profit-draws, 2026-11-08).
   | 'profitDrawLock'
   // What has happened on a cycle's remainder (api common/cycle-remainder.ts, 2026-12-01).
-  | 'remainderActivity';
+  | 'remainderActivity'
+  // A rider's order on the public shop (packages/shared/src/shop.ts, 2026-12-17).
+  | 'shopOrderStatus'
+  | 'shopPaymentMethod';
 
 /**
  * Translate an API code for display.

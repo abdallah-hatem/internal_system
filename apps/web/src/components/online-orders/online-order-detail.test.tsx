@@ -1,0 +1,269 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import en from '@/i18n/locales/en.json';
+import ar from '@/i18n/locales/ar.json';
+import { ToastBridge, ToastProvider } from '@/components/ui/toast';
+import type { OfficeShopActionResult, OfficeShopOrder } from '@/shared-contract/shop';
+import { OnlineOrderDetail } from './online-order-detail';
+import { makeOrder, refusal } from './fixtures.test-util';
+
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+// `get` serves the order as the server holds it now; `post` records each action
+// and `answer` decides its reply.
+let current: OfficeShopOrder;
+const get = vi.fn();
+const post = vi.fn();
+let answer: (url: string, body: unknown) => Promise<unknown> = () => new Promise(() => {});
+vi.mock('@/lib/api', () => ({
+  api: {
+    get: (url: string, opts?: unknown) => {
+      get(url, opts);
+      if (url.startsWith('http')) return Promise.resolve({ data: new Blob(['x'], { type: 'image/png' }) });
+      return Promise.resolve({ data: { data: current, meta: { total: 0, needsAction: 0 } } });
+    },
+    post: (url: string, body: unknown) => {
+      post(url, body);
+      return answer(url, body);
+    },
+  },
+}));
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  URL.createObjectURL ??= () => 'blob:proof';
+  URL.revokeObjectURL ??= () => {};
+});
+
+beforeEach(() => {
+  get.mockReset();
+  post.mockReset();
+  answer = () => new Promise(() => {});
+});
+afterEach(cleanup);
+
+function renderDetail(order: OfficeShopOrder, locale: 'en' | 'ar' = 'en') {
+  current = order;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar} timeZone="Africa/Cairo">
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <ToastBridge />
+          <OnlineOrderDetail id={order.id} placeholder={order} onClose={() => {}} />
+        </ToastProvider>
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+const actionButtons = () =>
+  Array.from(screen.getByTestId('online-order-actions').querySelectorAll('button[data-action]')).map((b) =>
+    b.getAttribute('data-action'),
+  );
+const press = (action: string) =>
+  fireEvent.click(screen.getByTestId('online-order-actions').querySelector(`button[data-action="${action}"]`)!);
+const dialog = () => screen.getByTestId('shop-action-dialog');
+const confirm = () => {
+  const buttons = within(dialog()).getAllByRole('button');
+  fireEvent.click(buttons[buttons.length - 1]);
+};
+
+/** Let a mutation that was started reach the API mock: `mutate` calls it a tick later. */
+const flush = () => new Promise((r) => setTimeout(r, 10));
+
+const RESULT = (order: OfficeShopOrder): OfficeShopActionResult => ({
+  order,
+  whatsappText: 'تم استلام المبلغ لطلبك SHOP-2026-00042',
+  whatsappUrl: 'https://wa.me/201012345678?text=%D8%AA%D9%85',
+  emailSent: false,
+});
+
+describe('which buttons an order offers', () => {
+  const cases: [Partial<OfficeShopOrder>, string[]][] = [
+    [{ paymentMethod: 'INSTAPAY', status: 'AWAITING_PAYMENT' }, ['cancel']],
+    [{ paymentMethod: 'INSTAPAY', status: 'PAYMENT_SUBMITTED' }, ['payment-received', 'payment-not-found', 'cancel']],
+    [{ paymentMethod: 'INSTAPAY', status: 'PAID' }, ['ship', 'cancel']],
+    [{ paymentMethod: 'INSTAPAY', status: 'SHIPPED' }, ['deliver']],
+    [{ paymentMethod: 'COD', status: 'AWAITING_CONFIRMATION' }, ['confirm', 'cancel']],
+    [{ paymentMethod: 'COD', status: 'CONFIRMED' }, ['ship', 'cancel']],
+    [{ paymentMethod: 'COD', status: 'SHIPPED' }, ['deliver', 'returned']],
+    [{ paymentMethod: 'COD', status: 'DELIVERED' }, []],
+    [{ paymentMethod: 'INSTAPAY', status: 'CANCELLED' }, []],
+    [{ paymentMethod: 'COD', status: 'EXPIRED' }, []],
+  ];
+  for (const [over, expected] of cases) {
+    it(`${over.paymentMethod} ${over.status}: ${expected.join(', ') || 'nothing'}`, () => {
+      renderDetail(makeOrder(over));
+      expect(actionButtons()).toEqual(expected);
+    });
+  }
+
+  it('an InstaPay order never offers "refused at the door", a cash order never "payment received"', () => {
+    renderDetail(makeOrder({ paymentMethod: 'INSTAPAY', status: 'SHIPPED' }));
+    expect(actionButtons()).not.toContain('returned');
+    cleanup();
+    renderDetail(makeOrder({ paymentMethod: 'COD', status: 'AWAITING_CONFIRMATION' }));
+    expect(actionButtons()).not.toContain('payment-received');
+  });
+});
+
+describe('the confirm dialog says what the money does', () => {
+  it('InstaPay payment received: records the total by InstaPay and creates the sale', () => {
+    renderDetail(makeOrder());
+    press('payment-received');
+    // Figures are isolated runs (U+2066…U+2069) so they read right inside Arabic.
+    const effect = screen.getByTestId('money-effect').textContent!.replace(/[\u2066\u2069]/g, '');
+    expect(effect).toContain('Records');
+    expect(effect).toContain('2,225.00 EGP');
+    expect(effect).toContain('received by InstaPay and creates the sale for Mostafa Adel');
+    // The fee is not the sale's: it is booked beside it.
+    expect(effect).toContain('The sale takes');
+    expect(effect).toContain('2,200.00 EGP');
+    expect(effect).toContain('25.00 EGP delivery fee is booked as other income');
+  });
+
+  it('cash on delivery: delivering records the total in cash; confirming records nothing yet', () => {
+    renderDetail(makeOrder({ paymentMethod: 'COD', status: 'SHIPPED' }));
+    expect(screen.getByRole('button', { name: 'Delivered — cash received' })).toBeTruthy();
+    press('deliver');
+    expect(screen.getByTestId('money-effect').textContent).toMatch(/Records .*2,225\.00 EGP.* received in cash/);
+    cleanup();
+    renderDetail(makeOrder({ paymentMethod: 'COD', status: 'AWAITING_CONFIRMATION' }));
+    press('confirm');
+    const effect = screen.getByTestId('money-effect').textContent!;
+    expect(effect).toMatch(/unpaid/);
+    expect(effect).not.toMatch(/^Records/);
+  });
+
+  it('an InstaPay order delivered moves no money: it was received before', () => {
+    renderDetail(makeOrder({ status: 'SHIPPED' }));
+    press('deliver');
+    expect(screen.getByTestId('money-effect').textContent).toMatch(/^No money moves/);
+  });
+
+  it('cancelling a paid order says it records the refund; an unpaid one only releases the units', () => {
+    renderDetail(makeOrder({ status: 'PAID', saleOrderId: '33333333-3333-4333-8333-333333333333' }));
+    press('cancel');
+    expect(screen.getByTestId('money-effect').textContent).toMatch(/Records a refund of .*2,225\.00 EGP/);
+    cleanup();
+    renderDetail(makeOrder({ status: 'AWAITING_PAYMENT' }));
+    press('cancel');
+    expect(screen.getByTestId('money-effect').textContent).toMatch(/held units are released/);
+  });
+});
+
+describe('sending an action', () => {
+  it('sends the version the screen showed, once, however often it is pressed', async () => {
+    renderDetail(makeOrder({ version: 7 }));
+    press('payment-received');
+    confirm();
+    confirm();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledWith(`/shop/orders/${makeOrder().id}/payment-received`, { version: 7 });
+  });
+
+  it('a reason is required where the buyer is told one, and is sent', async () => {
+    renderDetail(makeOrder());
+    press('payment-not-found');
+    confirm();
+    await flush();
+    expect(screen.getByTestId('shop-action-error').textContent).toBe(en.onlineOrders.reasonTooShort);
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog()).getByRole('textbox'), { target: { value: '  Nothing arrived today  ' } });
+    confirm();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Nothing arrived today' });
+  });
+
+  it('cancelling a paid order needs the refund ticked, and sends refunded: true', async () => {
+    renderDetail(makeOrder({ status: 'PAID', saleOrderId: '33333333-3333-4333-8333-333333333333' }));
+    press('cancel');
+    fireEvent.change(within(dialog()).getByRole('textbox'), { target: { value: 'Buyer asked to cancel' } });
+    confirm();
+    await flush();
+    expect(screen.getByTestId('shop-action-error').textContent).toBe(en.onlineOrders.refundRequired);
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog()).getByRole('checkbox'));
+    confirm();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Buyer asked to cancel', refunded: true });
+  });
+
+  it('STALE_VERSION closes the dialog, says why, and reads the order again', async () => {
+    renderDetail(makeOrder({ version: 7 }));
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    const before = get.mock.calls.filter(([u]) => u === `/shop/orders/${makeOrder().id}`).length;
+    // Meanwhile another partner received it: the server now holds version 8, PAID.
+    answer = () => {
+      current = makeOrder({ version: 8, status: 'PAID' });
+      return refusal('STALE_VERSION', { order: 'SHOP-2026-00042' });
+    };
+    press('payment-received');
+    confirm();
+    await waitFor(() => expect(screen.queryByTestId('shop-action-dialog')).toBeNull());
+    const after = get.mock.calls.filter(([u]) => u === `/shop/orders/${makeOrder().id}`).length;
+    expect(after).toBeGreaterThan(before);
+    expect(
+      await screen.findByText('Order SHOP-2026-00042 was changed by someone else meanwhile. Open it again.'),
+    ).toBeTruthy();
+    // The screen now offers what the order allows now.
+    await waitFor(() => expect(actionButtons()).toEqual(['ship', 'cancel']));
+  });
+
+  it('another coded refusal stays in the dialog, translated, in Arabic too', async () => {
+    renderDetail(makeOrder({ paymentMethod: 'COD', status: 'SHIPPED' }), 'ar');
+    answer = () => refusal('SHOP_SALE_ALREADY_PAID', { order: 'SHOP-2026-00042' });
+    press('deliver');
+    confirm();
+    const alert = await screen.findByTestId('shop-action-error');
+    expect(alert.textContent).toBe(ar.errors.SHOP_SALE_ALREADY_PAID.replace('{order}', 'SHOP-2026-00042'));
+    expect(screen.getByTestId('shop-action-dialog')).toBeTruthy();
+  });
+});
+
+describe('after an action', () => {
+  it('offers Send on WhatsApp with the returned link, and says no email went', async () => {
+    const paid = makeOrder({ status: 'PAID', version: 8, saleOrderId: '33333333-3333-4333-8333-333333333333', saleOrderNo: 'ORD-2026-00099' });
+    answer = () => {
+      current = paid;
+      return Promise.resolve({ data: { data: RESULT(paid) } });
+    };
+    renderDetail(makeOrder());
+    expect(screen.queryByTestId('send-whatsapp')).toBeNull();
+    press('payment-received');
+    confirm();
+    const link = await screen.findByTestId('send-whatsapp');
+    expect(link.getAttribute('href')).toBe('https://wa.me/201012345678?text=%D8%AA%D9%85');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.getByTestId('email-status').textContent).toBe(en.onlineOrders.result.emailNotSent);
+    // The order on screen is the one the action returned: its sale, its next buttons.
+    expect(screen.getByTestId('linked-sale').getAttribute('href')).toBe('/sales?order=33333333-3333-4333-8333-333333333333');
+    expect(actionButtons()).toEqual(['ship', 'cancel']);
+  });
+});
+
+describe('the payment proof', () => {
+  it('is fetched through the API client (it needs the login), never a bare link', async () => {
+    const url = 'http://localhost:3001/api/v1/shop/orders/1/proofs/9';
+    renderDetail(
+      makeOrder({ proofs: [{ id: '99999999-9999-4999-8999-999999999999', url, reference: 'IPN123', sentAt: '2026-12-17T09:30:00.000Z' }] }),
+    );
+    await waitFor(() => expect(get).toHaveBeenCalledWith(url, { responseType: 'blob' }));
+    const img = await screen.findByRole('img');
+    expect(img.getAttribute('src')).not.toBe(url);
+    expect(screen.getByTestId('payment-proof').textContent).toContain('IPN123');
+  });
+});

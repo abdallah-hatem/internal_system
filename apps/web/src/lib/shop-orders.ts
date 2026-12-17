@@ -1,0 +1,140 @@
+import type {
+  OfficeShopActionResult,
+  OfficeShopOrder,
+  ShopOrderStatus,
+  ShopPaymentMethod,
+} from '@/shared-contract/shop';
+import { SHOP_HOLD_HOURS } from '@/shared-contract/shop';
+import { api } from './api';
+
+/**
+ * The office's side of a rider's order (BUSINESS_LOGIC §24, plan §10): what
+ * each button may do, which button a status offers, and what the money does.
+ * The API decides all of it again — `SHOP_MOVES` in
+ * apps/api/src/modules/shop/shop-order-status.ts — this only keeps the screen
+ * from offering a button the API is certain to refuse.
+ */
+
+export type ShopAction =
+  | 'payment-received'
+  | 'payment-not-found'
+  | 'confirm'
+  | 'ship'
+  | 'deliver'
+  | 'returned'
+  | 'cancel';
+
+/** The order of the buttons on the screen: the step forward first, the way out last. */
+export const SHOP_ACTIONS: readonly ShopAction[] = [
+  'payment-received',
+  'payment-not-found',
+  'confirm',
+  'ship',
+  'deliver',
+  'returned',
+  'cancel',
+];
+
+/** The statuses an action starts from, per payment method — the API's table, read here. */
+const FROM: Record<ShopAction, Record<ShopPaymentMethod, readonly ShopOrderStatus[]>> = {
+  'payment-received': { INSTAPAY: ['PAYMENT_SUBMITTED'], COD: [] },
+  'payment-not-found': { INSTAPAY: ['PAYMENT_SUBMITTED'], COD: [] },
+  confirm: { INSTAPAY: [], COD: ['AWAITING_CONFIRMATION'] },
+  ship: { INSTAPAY: ['PAID'], COD: ['CONFIRMED'] },
+  deliver: { INSTAPAY: ['SHIPPED'], COD: ['SHIPPED'] },
+  returned: { INSTAPAY: [], COD: ['SHIPPED'] },
+  cancel: {
+    INSTAPAY: ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID'],
+    COD: ['AWAITING_CONFIRMATION', 'CONFIRMED'],
+  },
+};
+
+/** The actions that need a reason the buyer is told. */
+export const NEEDS_REASON: ReadonlySet<ShopAction> = new Set(['payment-not-found', 'returned', 'cancel']);
+
+/** The statuses the office has to act on: the list shows them first, the sidebar counts them. */
+export const NEEDS_ACTION: readonly ShopOrderStatus[] = ['PAYMENT_SUBMITTED', 'AWAITING_CONFIRMATION'];
+
+/** The statuses whose units are held on a clock. */
+const ON_A_CLOCK: readonly ShopOrderStatus[] = ['AWAITING_PAYMENT', 'AWAITING_CONFIRMATION'];
+
+export function allowedActions(order: Pick<OfficeShopOrder, 'status' | 'paymentMethod'>): ShopAction[] {
+  return SHOP_ACTIONS.filter((a) => FROM[a][order.paymentMethod].includes(order.status));
+}
+
+export const needsAction = (status: ShopOrderStatus) => NEEDS_ACTION.includes(status);
+
+/** Cancelling a paid order is a refund: the partner sent the money back, and says so. */
+export const cancelIsRefund = (order: Pick<OfficeShopOrder, 'status'>) => order.status === 'PAID';
+
+/**
+ * What an action does with money, as a key under `onlineOrders.effect` and its
+ * values. The confirm dialog says it before anything is pressed (owner: "Records
+ * 2,225.00 EGP received by InstaPay and creates the sale").
+ */
+export function moneyEffect(
+  action: ShopAction,
+  order: Pick<OfficeShopOrder, 'status' | 'paymentMethod' | 'saleOrderId'>,
+): string {
+  const cod = order.paymentMethod === 'COD';
+  switch (action) {
+    case 'payment-received':
+      return 'paymentReceived';
+    case 'payment-not-found':
+      return 'paymentNotFound';
+    case 'confirm':
+      return 'confirm';
+    case 'ship':
+      return cod ? 'shipCod' : 'shipPaid';
+    case 'deliver':
+      return cod ? 'deliverCod' : 'deliverPaid';
+    case 'returned':
+      return 'returned';
+    case 'cancel':
+      if (cancelIsRefund(order)) return 'cancelRefund';
+      return order.saleOrderId ? 'cancelSale' : 'cancelHold';
+  }
+}
+
+/** Minutes left on an order's hold, or null when it holds nothing on a clock. 0 once it has run out. */
+export function holdMinutesLeft(
+  order: Pick<OfficeShopOrder, 'status' | 'holdExpiresAt'>,
+  now: number = Date.now(),
+): number | null {
+  if (!ON_A_CLOCK.includes(order.status) || !order.holdExpiresAt) return null;
+  const left = new Date(order.holdExpiresAt).getTime() - now;
+  return Math.max(0, Math.floor(left / 60_000));
+}
+
+export const HOLD_HOURS = SHOP_HOLD_HOURS;
+
+// ─── The API ───────────────────────────────────────────────────────────
+
+export const SHOP_ORDERS_KEY = 'shop-orders';
+export const shopOrderKey = (id: string) => [SHOP_ORDERS_KEY, 'detail', id] as const;
+/** The sidebar badge and the summary's counts. */
+export const shopCountsKey = [SHOP_ORDERS_KEY, 'counts'] as const;
+
+export async function fetchShopOrder(id: string): Promise<OfficeShopOrder> {
+  const res = await api.get(`/shop/orders/${id}`);
+  return res.data.data as OfficeShopOrder;
+}
+
+export interface ShopActionBody {
+  version: number;
+  reason?: string;
+  /** Cancel after payment: the partner sent the money back (`REFUND_REQUIRED` without it). */
+  refunded?: boolean;
+}
+
+export async function runShopAction(id: string, action: ShopAction, body: ShopActionBody): Promise<OfficeShopActionResult> {
+  const res = await api.post(`/shop/orders/${id}/${action}`, body);
+  return res.data.data as OfficeShopActionResult;
+}
+
+/** How many orders a status filter holds: the list's own count, one row fetched. */
+export async function countShopOrders(status?: string): Promise<{ total: number; needsAction: number }> {
+  const res = await api.get('/shop/orders', { params: { pageSize: 1, ...(status ? { status } : {}) } });
+  const meta = (res.data.meta ?? {}) as { total?: number; needsAction?: number };
+  return { total: meta.total ?? 0, needsAction: meta.needsAction ?? 0 };
+}

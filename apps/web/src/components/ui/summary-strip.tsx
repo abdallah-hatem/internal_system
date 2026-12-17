@@ -50,6 +50,7 @@ export function SummaryStrip({
   testId = 'summary-strip',
   skeletonCount = SUMMARY_MAX,
   skeletonSubject = true,
+  max = SUMMARY_MAX,
 }: {
   cards: readonly SummaryCard[];
   isLoading?: boolean;
@@ -59,11 +60,17 @@ export function SummaryStrip({
   skeletonCount?: number;
   /** False (per card, or for all) where a card is a count with no subject line, so the skeleton traces it. */
   skeletonSubject?: boolean | readonly boolean[];
+  /**
+   * Cards it may show: three, or four for a page whose summary is a row of
+   * counts (Online orders: to check, to confirm, to ship, today's sales).
+   */
+  max?: 3 | 4;
 }) {
+  const strip = max === 4 ? STRIP_FOUR : STRIP;
   if (isLoading) {
     return (
-      <SkeletonRegion className={STRIP} testId={`${testId}-skeleton`}>
-        {repeat(Math.min(skeletonCount, SUMMARY_MAX), (i) => (
+      <SkeletonRegion className={strip} testId={`${testId}-skeleton`}>
+        {repeat(Math.min(skeletonCount, max), (i) => (
           <SummaryCardSkeleton
             key={i}
             subject={typeof skeletonSubject === 'boolean' ? skeletonSubject : (skeletonSubject[i] ?? true)}
@@ -75,8 +82,8 @@ export function SummaryStrip({
   if (cards.length === 0) return null;
 
   return (
-    <section aria-label={label} data-testid={testId} className={STRIP}>
-      {cards.slice(0, SUMMARY_MAX).map((card) => (
+    <section aria-label={label} data-testid={testId} className={strip}>
+      {cards.slice(0, max).map((card) => (
         <SummaryCardView key={card.key} card={card} />
       ))}
     </section>
@@ -87,6 +94,7 @@ export function SummaryStrip({
 // a grid from sm up. Logical padding only, so Arabic scrolls from the right.
 const STRIP =
   'scrollbar-clean scrollbar-x -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3';
+const STRIP_FOUR = STRIP.replace('lg:grid-cols-3', 'lg:grid-cols-4');
 const FRAME = 'w-[78%] min-w-0 shrink-0 snap-start text-start sm:w-auto';
 /** Inside the frame: the label's line, the subject, the figure, the sub. The skeleton reads it too. */
 const BODY = 'flex flex-col gap-1 px-4 pb-3.5 pt-4';

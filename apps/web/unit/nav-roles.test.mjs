@@ -107,6 +107,9 @@ const SOURCES = {
   // here; the import requests tab's endpoint is checked to agree, below.
   requests: ['portal/order-requests.controller.ts', 'OrderRequestsController', 'pending'],
   sales: ['sales/sales.controller.ts', 'SalesController', ''],
+  // The public shop's orders (§24, 2026-12-17).
+  onlineOrders: ['shop/shop-office.controller.ts', 'ShopOfficeController', ''],
+  website: ['website/website.controller.ts', 'WebsiteController', 'settings'],
   customers: ['customers/customers.controller.ts', 'CustomersController', ''],
   payments: ['payments/payments.controller.ts', 'PaymentsController', ''],
   lenders: ['lenders/lenders.controller.ts', 'LendersController', ''],
@@ -138,9 +141,10 @@ test('both tabs of Requests list from endpoints that let in exactly the roles th
   assert.deepEqual([...entry.roles].sort(), imports);
 });
 
-test('a core partner sees all 14 entries', () => {
-  // Thirteen plus Requests, after merging pages into tabs (owner, 2026-10-18).
-  assert.equal(menuKeys('CORE_PARTNER').length, 14);
+test('a core partner sees all 15 entries', () => {
+  // After merging pages into tabs (owner, 2026-10-18), with Website and
+  // Online orders (§24, 2026-12-17).
+  assert.equal(menuKeys('CORE_PARTNER').length, 15);
 });
 
 test('with Requests switched off (production, for now) a core partner sees 13', () => {

@@ -34,6 +34,7 @@ import {
   Settings,
   ShieldCheck,
   HandCoins,
+  ShoppingBag,
   ShoppingCart,
   Store,
   Sun,
@@ -55,6 +56,7 @@ import {
   type NavItem,
 } from './nav-model';
 import { BRAND_NAME, BrandMark } from './brand-mark';
+import { useShopNeedsActionCount } from '@/components/online-orders/use-shop-counts';
 
 type Icon = React.ComponentType<{ className?: string }>;
 
@@ -76,6 +78,7 @@ const NAV_ICONS: Record<string, Icon> = {
   website: Globe,
   requests: Store,
   sales: BadgePercent,
+  onlineOrders: ShoppingBag,
   customers: Users,
   payments: CreditCard,
   lenders: HandCoins,
@@ -93,11 +96,16 @@ function NavLink({
   label,
   active,
   onNavigate,
+  badge,
+  badgeLabel,
 }: {
   item: NavItem;
   label: string;
   active: boolean;
   onNavigate: () => void;
+  /** A count waiting on the office (Online orders: proofs to check, calls to make). Nothing at zero. */
+  badge?: number;
+  badgeLabel?: string;
 }) {
   const Icon = NAV_ICONS[item.key] ?? Package;
   return (
@@ -122,6 +130,17 @@ function NavLink({
     >
       <Icon className={`h-[18px] w-[18px] flex-shrink-0 ${active ? 'text-white' : 'text-[#9BA3B4]'}`} />
       <span>{label}</span>
+      {badge ? (
+        <span
+          data-testid={`nav-badge-${item.key}`}
+          aria-label={badgeLabel}
+          className={`ms-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 tabular-nums ${
+            active ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
+          }`}
+        >
+          {badge}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -146,6 +165,7 @@ export function AppShell({
   const groups = navForRole(drawnRole, NAV_GROUPS, ENABLED_FEATURES);
   const systemItems = systemForRole(drawnRole);
   const barItems = phoneBarItems(drawnRole, NAV_GROUPS, ENABLED_FEATURES);
+  const shopNeedsAction = useShopNeedsActionCount(groups.some((g) => g.items.some((i) => i.key === 'onlineOrders')));
 
   const isLoginPage = pathname.includes('/login');
 
@@ -228,6 +248,8 @@ export function AppShell({
                     label={t(item.key as any)}
                     active={isActiveHref(pathname, item.href)}
                     onNavigate={() => setSidebarOpen(false)}
+                    badge={item.key === 'onlineOrders' ? shopNeedsAction : undefined}
+                    badgeLabel={t('needsAction', { count: shopNeedsAction })}
                   />
                 ))}
               </div>

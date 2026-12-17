@@ -72,7 +72,18 @@ export const PARAM_KINDS: Record<string, Record<string, CodeKind>> = {
   // A cycle's remainder (§8, 2026-12-01): its parent's status, and what happened on it.
   REMAINDER_PARENT_NOT_SELLING: { status: 'cycleStatus' },
   REMAINDER_HAS_ACTIVITY: { what: 'remainderActivity' },
+  // The public shop (§24, 2026-12-17): the order's status, e.g. PAID.
+  SHOP_ORDER_WRONG_STATUS: { status: 'shopOrderStatus' },
 };
+
+/**
+ * The code a refusal carries, for a caller that has to branch on it (a stale
+ * version refetches). Branch on this, never on the message: the message is in
+ * whichever language the reader chose (CLAUDE.md §9).
+ */
+export function apiErrorCode(err: unknown): string | undefined {
+  return (err as ApiErrorShape)?.response?.data?.error?.code;
+}
 
 export function resolveApiError(
   err: unknown,
