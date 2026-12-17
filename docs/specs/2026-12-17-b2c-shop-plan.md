@@ -185,3 +185,39 @@ has stay open: the InstaPay address, who delivers and the fees, and the domain. 
 4. **WhatsApp:** one tap from the office to start (free), or the automatic WhatsApp Business API now (paid per message)?
 5. **Domain:** which one, and is it bought?
 6. **Shops (B2B):** nothing on the site for them, agree?
+
+## 10. Contract (fixed 2026-12-17, before the build split)
+
+Types and limits: `packages/shared/src/shop.ts` — the one definition both sides import. Envelope as every other
+endpoint. Refusals carry codes (CLAUDE.md §9), added to `errors` in both `en.json` and `ar.json` of the office app and
+to the site's own messages.
+
+**Public, no auth (`@Surface('public')`), rate-limited writes:**
+
+| Method | Path | Returns | Notes |
+|---|---|---|---|
+| GET | `/public/shop/config` | `ShopConfig` | cacheable 60 s |
+| GET | `/public/shop/categories` | `ShopCategory[]` | only categories with a listable product |
+| GET | `/public/shop/products` | `Paginated<ShopProduct>` | `ShopProductQuery`; listable = ACTIVE + published + a current B2C price |
+| GET | `/public/shop/products/:slug` | `ShopProduct` | 404 `product` when not listable |
+| POST | `/public/shop/orders` | `PublicShopOrder` 201 | `CreateShopOrder`; same idempotency key → same order (200) |
+| GET | `/public/shop/orders/:number?phone=` | `PublicShopOrder` | 404 unless number **and** phone match |
+| POST | `/public/shop/orders/:number/payment-proof` | `PublicShopOrder` | multipart `file`, `phone`, `reference?`; only AWAITING_PAYMENT |
+
+**Office, `CORE_PARTNER`, audited, each action takes `version` (stale → `STALE_VERSION`):**
+
+| Method | Path | Body | Allowed from |
+|---|---|---|---|
+| GET | `/shop/orders` | `?status&search&page` | — (default: needs action first) |
+| GET | `/shop/orders/:id` | — | — |
+| POST | `/shop/orders/:id/payment-received` | `{version}` | PAYMENT_SUBMITTED → PAID (sale created, paid in full) |
+| POST | `/shop/orders/:id/payment-not-found` | `{version, reason}` | PAYMENT_SUBMITTED → AWAITING_PAYMENT (hold renewed 24 h) |
+| POST | `/shop/orders/:id/confirm` | `{version}` | AWAITING_CONFIRMATION → CONFIRMED (sale created, unpaid) |
+| POST | `/shop/orders/:id/ship` | `{version}` | PAID / CONFIRMED → SHIPPED |
+| POST | `/shop/orders/:id/deliver` | `{version}` | SHIPPED → DELIVERED (COD: cash payment recorded = total) |
+| POST | `/shop/orders/:id/returned` | `{version, reason}` | COD SHIPPED → RETURNED (sale returned, units back, no money) |
+| POST | `/shop/orders/:id/cancel` | `{version, reason}` | any open status → CANCELLED (units released; after money: refund recorded) |
+| GET/PUT | `/website/shop-settings` | `ShopSettings` | CMS |
+| PUT | `/website/products/:id` | + `slug` | CMS (existing) |
+
+Each action returns `OfficeShopActionResult` (order + prefilled WhatsApp text/link + whether an email went).
