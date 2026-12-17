@@ -491,7 +491,7 @@
       "RECEIVE": "Received",
       "PURCHASE_RECEIPT": "Received",
       "RESERVE": "Reserved",
-      "RELEASE": "Released",
+      "RELEASE": "Sale cancelled",
       "SALE": "Sold",
       "SALE_ALLOCATION": "Sold",
       "RETURN": "Returned",
@@ -2308,7 +2308,7 @@
     "movementType": {
       "RECEIVE": "Received",
       "RESERVE": "Reserved",
-      "RELEASE": "Released",
+      "RELEASE": "Sale cancelled",
       "SALE": "Sold",
       "RETURN": "Returned",
       "ADJUSTMENT": "Adjustment",

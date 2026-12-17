@@ -491,7 +491,7 @@
       "RECEIVE": "استلام",
       "PURCHASE_RECEIPT": "استلام",
       "RESERVE": "حجز",
-      "RELEASE": "فك حجز",
+      "RELEASE": "إلغاء بيع",
       "SALE": "بيع",
       "SALE_ALLOCATION": "بيع",
       "RETURN": "مرتجع",
@@ -2308,7 +2308,7 @@
     "movementType": {
       "RECEIVE": "استلام",
       "RESERVE": "حجز",
-      "RELEASE": "فك حجز",
+      "RELEASE": "إلغاء بيع",
       "SALE": "بيع",
       "RETURN": "مرتجع",
       "ADJUSTMENT": "تسوية جرد",
