@@ -88,7 +88,15 @@ suite('shop orders (Postgres)', () => {
     ).id;
     productId = await productWithStock(100);
   });
-  afterAll(() => prisma.$disconnect());
+  afterAll(async () => {
+    // A selling cycle left behind takes a share of every running cost later
+    // suites record (§8): closed, as quietRunningCosts closes them.
+    await prisma.importCycle.update({
+      where: { id: cycleId },
+      data: { status: 'CLOSED' },
+    });
+    await prisma.$disconnect();
+  });
 
   /** A product with `qty` verified units on the suite's cycle. */
   async function productWithStock(qty: number) {
