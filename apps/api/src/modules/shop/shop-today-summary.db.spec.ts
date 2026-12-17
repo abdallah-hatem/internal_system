@@ -67,21 +67,14 @@ suite("today's online sales (Postgres)", () => {
         },
       })
     ).id;
-    // Stock exists only through a cycle selling its goods.
+    // Stock exists only through a cycle selling its goods. No participant:
+    // capital declared without its ledger row is a state check-data refuses.
     const cycle = await prisma.importCycle.create({
       data: {
         code: `SHT-${tag}`,
         originType: 'UAE_DIRECT',
         currency: 'EGP',
         status: 'SELLING',
-      },
-    });
-    await prisma.cycleParticipant.create({
-      data: {
-        cycleId: cycle.id,
-        participantType: 'CORE_PARTNER',
-        partnerUserId: partner,
-        contributionAmount: 10_000,
       },
     });
     productId = (
