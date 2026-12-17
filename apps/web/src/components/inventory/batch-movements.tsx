@@ -154,10 +154,12 @@ function kindOf(mov: BatchMovement): { tone: Tone; icon: IconComponent } {
 const CELL = 'whitespace-nowrap px-3 py-2.5 first:ps-4 last:pe-4';
 
 /**
- * White in both themes, for what sits on a solid chip or the obsidian header.
- * `destructive-foreground` is the one token that is #fff in light and dark.
+ * White in both themes, for what sits on a solid chip or the obsidian header:
+ * the chips are `--apex-chip-*`, the same mid-tones in both themes. Not
+ * `destructive-foreground`, which is dark ink in dark mode (it pairs with the
+ * light rose destructive fill there).
  */
-const ON_SOLID = 'text-destructive-foreground';
+const ON_SOLID = 'text-white';
 
 /**
  * The header row: the sidebar's obsidian in light; in dark, the canvas, a

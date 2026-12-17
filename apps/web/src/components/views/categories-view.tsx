@@ -502,7 +502,7 @@ export default function CategoriesPage() {
                     ? deletingCategory._count.products > 0 || deletingCategory._count.children > 0
                     : false)
                 }
-                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-bold text-white hover:bg-destructive/90 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-bold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
               >
                 {deleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('delete')}
