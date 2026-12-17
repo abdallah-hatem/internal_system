@@ -254,6 +254,10 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
+- **v2 CI: fonts break the builds on GitHub runners (2026-12-17).** `next/font/google` cannot download on the runner,
+  so `site` (run 50127613466) and earlier the office `web` build failed even after the 60s retry. Site: being moved to
+  self-hosted fonts in shop/integrate. Office (`apps/web`): same change after shop/office merges (it is editing
+  apps/web now). Then one quiet push so a full e2e run completes.
 In priority order. Everything the earlier lists asked for and the owner shipped is under "Live in production" in build-log/history/2026-10.md.
 - **On `dev` 2026-11-08, not shipped (owner: "fetch and implement next", then "push dev") — capital back early, beside profit draws.** Migration `20261108400000_capital_back_early` (enum value `CAPITAL` on `ProfitDrawKind`, shape CHECK widened; additive). `GET/POST /cycles/:id/capital-back`, undo via `POST /profit-draws/:id/reverse`; ledger `capital_back_early`; settlement `CAPITAL_TAKEN_EARLY` line; investors can owe (CARRIED); contribution may not drop below what was taken back. Rules §8 "Capital taken back before a cycle is settled". Tests: unit 9 + breakdown 2, Postgres 21, web card 9 + settlement table 3. The original TODO, kept for the record: Owner: "why am i allowed to
   take from profit only i have money as well, the money i put to purchase goods … so that money + profit − expenses,
