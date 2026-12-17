@@ -374,7 +374,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .in textarea { padding-block: 14px; white-space: pre-wrap; }
 .in .pre { font: 700 15px/1 var(--latin); color: var(--mut); direction: ltr; border-inline-end: 1px solid var(--line2); padding-inline-end: 8px; }
 .in.ltr { direction: ltr; } .in.ltr input { font-family: var(--latin); letter-spacing: 0.02em; }
-[dir="rtl"] .in.ltr input { text-align: right; }
+/* Numbers, codes and emails read left to right in both languages: the value starts beside its +20 prefix. */
+.in.ltr input { text-align: left; }
 .in .ic { color: var(--mut); font-size: 18px; pointer-events: none; }
 .row2 { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
 @media (min-width: 420px) { .row2 { grid-template-columns: 1fr 1fr; } }
