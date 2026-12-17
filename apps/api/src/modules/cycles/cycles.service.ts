@@ -82,7 +82,12 @@ type Db = Prisma.TransactionClient;
 import { expectedLegs, isCycleRoute } from '../../common/cycle-routes';
 import { assertCanParticipate } from './participant-eligibility';
 import { splitEntries } from './profit-split';
-import { assertCustomSplit } from '../settlements/settlement-math';
+import {
+  assertCustomSplit,
+  equalSplit,
+  exitedShareOf,
+  isDefaultEqualSplit,
+} from '../settlements/settlement-math';
 import { VALID_TRANSITIONS } from '../../common/cycle-transitions';
 import {
   statusProvenByShipment,
@@ -793,6 +798,12 @@ export class CyclesService {
       expectedLegs: expectedLegs(originType),
       /** Null when participants were given; otherwise who joins by default. */
       defaultPartners,
+      /**
+       * Each default partner's profit percentage, in the same order: equal
+       * shares of 100 (§8, owner 2026-12-16). Empty when participants were
+       * given — they bring their own.
+       */
+      defaultSplit: equalSplit(defaultPartners?.length ?? 0),
     };
   }
 
@@ -834,18 +845,22 @@ export class CyclesService {
     // Contributions start at zero because the capital is not known yet: a
     // cycle costs what its goods and shipping come to, which is decided over
     // the next few steps. "Split equally" on the cycle fills them in once it
-    // is. Equal contributions give an equal split by construction, which is
-    // why the profit percentage is left alone — three explicit 33.33s add up
-    // to 99.99 and are rejected, and picking which partner absorbs the extra
-    // 0.01 is not a decision worth encoding.
+    // is.
+    //
+    // The profit is split equally from the start (§8, owner 2026-12-16: "we 4
+    // always take 25% until we say otherwise"), whatever each partner ends up
+    // putting in — capital still comes back by contribution. `equalSplit`
+    // gives the last partner to join the odd ten-thousandth, so the shares
+    // add up to exactly 100. Change split on the cycle is "otherwise".
     if (plan.defaultPartners) {
-      for (const partner of plan.defaultPartners) {
+      for (const [i, partner] of plan.defaultPartners.entries()) {
         await this.prisma.cycleParticipant.create({
           data: {
             cycleId: cycle.id,
             participantType: 'CORE_PARTNER',
             partnerUserId: partner.id,
             contributionAmount: 0,
+            customProfitPct: plan.defaultSplit[i],
           },
         });
       }
@@ -1555,16 +1570,31 @@ export class CyclesService {
         isInvestor: type === 'TEMP_INVESTOR',
         actorId,
       });
-      return created;
+      const resplit = await this.reshareDefaultSplit(tx, cycleId, created, {
+        pctGiven:
+          data.customProfitPct !== undefined && data.customProfitPct !== null,
+      });
+      return { created, resplit };
     });
+    const { resplit } = participant;
 
     await this.audit.log({
       actorUserId: actorId,
       action: 'ADD_PARTICIPANT',
       entityType: 'CycleParticipant',
-      entityId: participant.id,
-      afterJson: participant,
+      entityId: participant.created.id,
+      afterJson: participant.created,
     });
+    if (resplit) {
+      await this.audit.log({
+        actorUserId: actorId,
+        action: 'UPDATE_PROFIT_SPLIT',
+        entityType: 'ImportCycle',
+        entityId: cycleId,
+        beforeJson: resplit.before,
+        afterJson: resplit.after,
+      });
+    }
 
     // Notify the added participant
     const notifyUserId = data.partnerUserId || data.investorUserId;
@@ -1582,7 +1612,65 @@ export class CyclesService {
       });
     }
 
-    return { data: participant };
+    return { data: participant.created };
+  }
+
+  /**
+   * A core partner joining a cycle whose split is still the default equal one
+   * joins the split too (§8, 2026-12-16, GUESS): the shares are worked out
+   * again as `equalSplit` of everyone now on it, so three at 33.3333 become
+   * four at 25. Left alone, the newcomer would have no percentage and the
+   * cycle could not settle (PARTIAL_CUSTOM_SPLIT).
+   *
+   * Nothing changes when:
+   * - the split is not the default any more (someone agreed 50 / 30 / 20):
+   *   theirs to redo in Change split, and settling says so until they do;
+   * - the newcomer came with a percentage of his own;
+   * - he is a temporary investor: an investor's share is a deal, never a
+   *   default, so the split reads partial and Change split asks for it;
+   * - the cycle never had a split (cycles from before 2026-12-16).
+   */
+  private async reshareDefaultSplit(
+    tx: Prisma.TransactionClient,
+    cycleId: string,
+    created: { id: string; participantType: ParticipantType },
+    opts: { pctGiven: boolean },
+  ) {
+    if (created.participantType !== 'CORE_PARTNER' || opts.pctGiven)
+      return null;
+    const rows = await tx.cycleParticipant.findMany({
+      where: { cycleId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const before = rows.filter((r) => r.id !== created.id);
+    const asShares = (list: typeof rows) =>
+      list.map((r) => ({
+        type: r.participantType,
+        customProfitPct: r.customProfitPct,
+        exited: exitedShareOf(r),
+      }));
+    if (!isDefaultEqualSplit(asShares(before))) return null;
+    const next = equalSplit(rows.length);
+    for (const [i, r] of rows.entries()) {
+      const same =
+        r.customProfitPct !== null && r.customProfitPct.equals(next[i]);
+      if (!same) {
+        await tx.cycleParticipant.update({
+          where: { id: r.id },
+          data: { customProfitPct: next[i] },
+        });
+      }
+    }
+    return {
+      before: rows.map((r) => ({
+        participantId: r.id,
+        customProfitPct: r.customProfitPct?.toString() ?? null,
+      })),
+      after: rows.map((r, i) => ({
+        participantId: r.id,
+        customProfitPct: next[i].toString(),
+      })),
+    };
   }
 
   async updateParticipant(

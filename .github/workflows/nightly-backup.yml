@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 20
     services:
       restore:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -57,20 +57,20 @@ jobs:
           mkdir -p out
           STAMP=$(TZ=Africa/Cairo date +%Y-%m-%d_%H%M)
           echo "FILE=prod-$STAMP.dump" >> "$GITHUB_ENV"
-          docker run --rm -v "$PWD/out:/out" -e URL="$PROD_DATABASE_URL" postgres:18-alpine \
+          docker run --rm -v "$PWD/out:/out" -e URL="$PROD_DATABASE_URL" public.ecr.aws/docker/library/postgres:18-alpine \
             sh -c 'pg_dump --format=custom --no-owner --no-privileges --file="/out/prod-'"$STAMP"'.dump" "$URL"'
           ls -l out
 
       - name: Restore it into a throwaway database
         run: |
           set -euo pipefail
-          docker run --rm --network host -v "$PWD/out:/out" -e PGPASSWORD=postgres postgres:18-alpine \
+          docker run --rm --network host -v "$PWD/out:/out" -e PGPASSWORD=postgres public.ecr.aws/docker/library/postgres:18-alpine \
             pg_restore --no-owner --no-privileges --exit-on-error \
               -h localhost -p 5433 -U postgres -d restore_check "/out/$FILE"
-          tables=$(docker run --rm --network host -e PGPASSWORD=postgres postgres:18-alpine \
+          tables=$(docker run --rm --network host -e PGPASSWORD=postgres public.ecr.aws/docker/library/postgres:18-alpine \
             psql -h localhost -p 5433 -U postgres -d restore_check -tAc \
             "select count(*) from information_schema.tables where table_schema='public'")
-          rows=$(docker run --rm --network host -e PGPASSWORD=postgres postgres:18-alpine \
+          rows=$(docker run --rm --network host -e PGPASSWORD=postgres public.ecr.aws/docker/library/postgres:18-alpine \
             psql -h localhost -p 5433 -U postgres -d restore_check -tAc \
             "select (select count(*) from users) + (select count(*) from import_cycles) + (select count(*) from _prisma_migrations)")
           echo "restored: $tables tables, $rows users+cycles+migrations rows"

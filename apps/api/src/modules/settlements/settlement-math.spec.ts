@@ -1,7 +1,11 @@
+import { HttpException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   distributeCycleProfit,
+  equalSplit,
+  isDefaultEqualSplit,
   percentagesOf,
+  profitBasisOf,
   profitSplitView,
   profitTakeOf,
   summarizeCyclePnl,
@@ -635,5 +639,187 @@ describe('profitTakeOf — what each one may take of the profit before settling 
       profitTakeOf([partner('A', 0), investor('M', 0, 20)], D(100)),
     ).toBeNull();
     expect(profitTakeOf([], D(100))).toBeNull();
+  });
+});
+
+/**
+ * A new cycle's profit split is equal among its core partners (§8, owner
+ * 2026-12-16: "we 4 always take 25% until we say otherwise"). Capital still
+ * comes back by contribution; only the profit follows the percentages.
+ */
+describe('the default equal split (§8, 2026-12-16)', () => {
+  const codeOf = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (e) {
+      if (e instanceof HttpException)
+        return (e.getResponse() as { code: string }).code;
+      throw e;
+    }
+    throw new Error('expected a refusal');
+  };
+  const withSplit = (pcts: Prisma.Decimal[], contributions: number[]) =>
+    pcts.map((pct, i) =>
+      partner(String.fromCharCode(65 + i), contributions[i] ?? 0, {
+        customProfitPct: pct,
+      }),
+    );
+
+  it('four partners: 25 each', () => {
+    expect(equalSplit(4).map((p) => p.toFixed(4))).toEqual([
+      '25.0000',
+      '25.0000',
+      '25.0000',
+      '25.0000',
+    ]);
+  });
+
+  it('three partners: the last to join takes the odd ten-thousandth — 33.3333 / 33.3333 / 33.3334', () => {
+    expect(equalSplit(3).map((p) => p.toFixed(4))).toEqual([
+      '33.3333',
+      '33.3333',
+      '33.3334',
+    ]);
+  });
+
+  it('one partner: 100; none, or nonsense: no split at all, never a share of nothing', () => {
+    expect(equalSplit(1).map((p) => p.toFixed(4))).toEqual(['100.0000']);
+    expect(equalSplit(0)).toEqual([]);
+    expect(equalSplit(-2)).toEqual([]);
+    expect(equalSplit(2.5)).toEqual([]);
+  });
+
+  it('every count from 1 to 40 adds up to exactly 100, at no more than four places, none apart by more than a ten-thousandth', () => {
+    for (let n = 1; n <= 40; n++) {
+      const pcts = equalSplit(n);
+      expect(pcts).toHaveLength(n);
+      expect(pcts.reduce((s, p) => s.add(p), D(0)).toFixed(4)).toBe('100.0000');
+      for (const p of pcts) {
+        expect(p.decimalPlaces()).toBeLessThanOrEqual(4);
+        expect(p.sub(pcts[0]).abs().lte('0.0040')).toBe(true);
+      }
+    }
+  });
+
+  it('unequal contributions: capital back by what each put in, profit 25% each — the partner who has not paid yet still takes his quarter', () => {
+    const people = withSplit(equalSplit(4), [40_000, 30_000, 20_000, 0]);
+    const r = distributeCycleProfit(people, D(90_000));
+    expect(r.lines.map((l) => l.capitalReturn.toFixed(2))).toEqual([
+      '40000.00',
+      '30000.00',
+      '20000.00',
+      '0.00',
+    ]);
+    expect(r.lines.map((l) => l.grossProfit.toFixed(2))).toEqual([
+      '22500.00',
+      '22500.00',
+      '22500.00',
+      '22500.00',
+    ]);
+    expect(r.lines.map((l) => l.payout.toFixed(2))).toEqual([
+      '62500.00',
+      '52500.00',
+      '42500.00',
+      '22500.00',
+    ]);
+    expect(r.totals.payout.toFixed(2)).toBe('180000.00');
+  });
+
+  it('a loss is shared the same way: 25% each of it', () => {
+    const people = withSplit(equalSplit(4), [40_000, 30_000, 20_000, 10_000]);
+    const r = distributeCycleProfit(people, D(-8_000));
+    expect(r.lines.map((l) => l.grossProfit.toFixed(2))).toEqual([
+      '-2000.00',
+      '-2000.00',
+      '-2000.00',
+      '-2000.00',
+    ]);
+  });
+
+  it('three partners: 90,000 settles 29,999.97 / 29,999.97 / 30,000.06, and the card reads 33.33 / 33.33 / 33.34', () => {
+    const people = withSplit(equalSplit(3), [30_000, 30_000, 30_000]);
+    const r = distributeCycleProfit(people, D(90_000));
+    expect(r.lines.map((l) => l.grossProfit.toFixed(2))).toEqual([
+      '29999.97',
+      '29999.97',
+      '30000.06',
+    ]);
+    expect(profitSplitView(people).pcts).toEqual(['33.33', '33.33', '33.34']);
+  });
+
+  it('nothing put in yet: the default split is no basis — CYCLE_NOT_FUNDED, never the goods handed out as profit (CLAUDE.md §10)', () => {
+    const people = withSplit(equalSplit(4), [0, 0, 0, 0]);
+    expect(profitBasisOf(people)).toBe('NONE');
+    expect(codeOf(() => distributeCycleProfit(people, D(90_000)))).toBe(
+      'CYCLE_NOT_FUNDED',
+    );
+    expect(profitTakeOf(people, D(90_000))).toBeNull();
+    expect(profitSplitView(people)).toMatchObject({
+      basis: 'NONE',
+      pcts: [null, null, null, null],
+    });
+  });
+
+  it('…while a split the partners agreed still settles with nothing entered, as it always has (TC-INV-47)', () => {
+    const people = withSplit([D(50), D(30), D(20)], [0, 0, 0]);
+    expect(profitBasisOf(people)).toBe('CUSTOM_SPLIT');
+    expect(
+      distributeCycleProfit(people, D(1000)).lines.map((l) =>
+        l.grossProfit.toFixed(2),
+      ),
+    ).toEqual(['500.00', '300.00', '200.00']);
+  });
+
+  it('one partner in, the rest not yet: funded, so the default split stands', () => {
+    const people = withSplit(equalSplit(4), [0, 0, 0, 100_000]);
+    expect(profitBasisOf(people)).toBe('CUSTOM_SPLIT');
+    expect(
+      distributeCycleProfit(people, D(4_000)).lines.map((l) =>
+        l.grossProfit.toFixed(2),
+      ),
+    ).toEqual(['1000.00', '1000.00', '1000.00', '1000.00']);
+  });
+
+  it('Change split still overrides: 40 / 30 / 20 / 10 is what settles', () => {
+    const people = withSplit(
+      [D(40), D(30), D(20), D(10)],
+      [25_000, 25_000, 25_000, 25_000],
+    );
+    expect(isDefaultEqualSplit(people)).toBe(false);
+    expect(
+      distributeCycleProfit(people, D(10_000)).lines.map((l) =>
+        l.grossProfit.toFixed(2),
+      ),
+    ).toEqual(['4000.00', '3000.00', '2000.00', '1000.00']);
+  });
+
+  it('an investor added later with no percentage: refused PARTIAL_CUSTOM_SPLIT by name, never settled around him', () => {
+    const people = [
+      ...withSplit(equalSplit(4), [25_000, 25_000, 25_000, 25_000]),
+      investor('M', 50_000, 20),
+    ];
+    expect(isDefaultEqualSplit(people)).toBe(false);
+    expect(codeOf(() => distributeCycleProfit(people, D(10_000)))).toBe(
+      'PARTIAL_CUSTOM_SPLIT',
+    );
+    expect(profitSplitView(people).problem).toBe('PARTIAL_CUSTOM_SPLIT');
+  });
+
+  it('recognising the default: any order, only core partners, exactly equalSplit', () => {
+    const [a, b, c] = equalSplit(3);
+    expect(isDefaultEqualSplit(withSplit([c, a, b], [0, 0, 0]))).toBe(true);
+    expect(
+      isDefaultEqualSplit(withSplit([D(33.33), D(33.33), D(33.34)], [0, 0, 0])),
+    ).toBe(false);
+    expect(
+      isDefaultEqualSplit(withSplit([D(25), D(25), D(25)], [0, 0, 0])),
+    ).toBe(false);
+    expect(isDefaultEqualSplit([])).toBe(false);
+    expect(
+      isDefaultEqualSplit([
+        partner('A', 0, { customProfitPct: D(50) }),
+        partner('B', 0),
+      ]),
+    ).toBe(false);
   });
 });

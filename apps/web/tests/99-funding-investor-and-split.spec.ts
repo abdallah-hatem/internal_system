@@ -118,6 +118,10 @@ test.describe('Change split saved on the server in one go', () => {
     const parts = async (id: string) => (await (await request.get(`${API}/cycles/${id}/participants`, { headers })).json()).data as any[];
     const pa = (await parts(a.id)).map((p) => p.id);
     const pb = (await parts(b.id)).map((p) => p.id);
+    // A new cycle starts with the equal split (§8, 2026-12-16): what every refusal below must leave as it was.
+    const before = (await parts(a.id)).map((p) => p.customProfitPct);
+    expect(before.every((v) => v !== null)).toBeTruthy();
+    expect(before.reduce((s: number, v: string) => s + Number(v), 0)).toBeCloseTo(100, 4);
     const save = (id: string, ids: string[], pcts: (number | null)[]) =>
       request.put(`${API}/cycles/${id}/split`, {
         headers,
@@ -135,7 +139,7 @@ test.describe('Change split saved on the server in one go', () => {
       expect(r.status(), code).toBe(400);
       expect((await r.json()).error.code).toBe(code);
     }
-    expect((await parts(a.id)).map((p) => p.customProfitPct)).toEqual([null, null, null]);
+    expect((await parts(a.id)).map((p) => p.customProfitPct)).toEqual(before);
     for (const caller of await refusedCallers(request, 'FundSplit')) {
       const refused = await request.put(`${API}/cycles/${a.id}/split`, { headers: caller.headers, data: { split: [] } });
       expect((await refused.json()).error.code, caller.who).toBe(caller.code);

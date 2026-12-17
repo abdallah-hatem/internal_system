@@ -1432,6 +1432,10 @@ test.describe('A cycle a friend paid for: the partners repay him, and profit fol
     await mk(`cycles/${cycle.id}/participants`, {
       participantType: 'TEMP_INVESTOR', investorUserId: investor.id, contributionAmount: 0, investorFeePct: 15,
     });
+    // A new cycle starts with the partners' equal split (§8, 2026-12-16) and an investor joining leaves it partial.
+    // This case is the split by contribution, so the partners say otherwise first: "Split by contribution".
+    const cleared = await request.put(`${API}/cycles/${cycle.id}/split`, { headers, data: { split: [] } });
+    expect(cleared.ok(), await cleared.text()).toBeTruthy();
     const costing = (await (await request.get(`${API}/costing/cycles/${cycle.id}/landed-cost`, { headers })).json());
     // The partners still fund all of it (2026-10-19): the friend lent it to them.
     expect([costing.totals.landedEgp, costing.totals.lenderFinancedEgp, costing.totals.toFundEgp]).toEqual(['390000.00', '390000.00', '390000.00']);

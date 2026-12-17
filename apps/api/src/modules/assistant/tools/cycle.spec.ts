@@ -718,6 +718,15 @@ describe('create_cycle', () => {
       expect(db.participants.map((p) => p.partnerUserId).sort()).toEqual(
         [PARTNER_A, PARTNER_B].sort(),
       );
+      // …and split the profit equally (§8, 2026-12-16): the preview said so
+      // and the service stored it — the tool works none of it out itself.
+      expect(textOf(preview)).toContain('Profit split equally: 50% / 50%');
+      expect(structured(preview).data.profitSplitPct).toEqual([50, 50]);
+      expect(
+        db.participants.map((p) =>
+          new Prisma.Decimal(p.customProfitPct).toFixed(4),
+        ),
+      ).toEqual(['50.0000', '50.0000']);
     },
   );
 

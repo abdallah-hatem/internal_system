@@ -18,14 +18,18 @@ cost once it is, to the piastre, with the last partner absorbing the residual
 so capital returned matches capital put in. A temporary investor's own money is
 excluded from that split; the partners cover the remainder.
 
-Equal contributions produce an equal split by construction, which is why no
+~~Equal contributions produce an equal split by construction, which is why no
 profit percentage is set: three explicit 33.33s total 99.99 and are rejected,
-and choosing which partner absorbs the extra 0.01 is not worth encoding.
+and choosing which partner absorbs the extra 0.01 is not worth encoding.~~
+*Superseded 2026-12-16: a new cycle's profit is split equally whatever each
+puts in — see "A new cycle splits its profit equally" below.*
 
 Naming participants when creating a cycle overrides the default entirely.
 
 **Distribution defaults to actual contribution.** 80k / 100k / 120k gives
-26.67% / 33.33% / 40%. A custom split can be agreed per cycle.
+26.67% / 33.33% / 40%. A custom split can be agreed per cycle. *Since
+2026-12-16 every new cycle carries an equal agreed split, so this applies to
+older cycles and to a split cleared with "Split by contribution".*
 
 **SUPERSEDED 2026-10-19 by the owner — see the next paragraph and §18 "The
 partners repay the friend".** What follows was the rule from 2026-10-11 to
@@ -331,7 +335,7 @@ shops"). Units at shops count as unsold stock in every unsold figure.
 
 | Question | Guess built | Why |
 |---|---|---|
-| When the note shows | Exactly when settling would refuse: `profitBasis` on the landed-cost totals is `NONE`. That is `profitBasisOf` (settlement-math.ts) — the function the settlement's split itself branches on — over the participants (until 2026-10-19 also `fundingFor`'s `fundedByLenders`, removed with the `LENDERS` basis). A custom split on every participant is a basis, so no note. Hidden too while funding is locked. | One definition (CLAUDE.md §11): the note and the refusal can never disagree. |
+| When the note shows | Exactly when settling would refuse: `profitBasis` on the landed-cost totals is `NONE`. That is `profitBasisOf` (settlement-math.ts) — the function the settlement's split itself branches on — over the participants (until 2026-10-19 also `fundingFor`'s `fundedByLenders`, removed with the `LENDERS` basis). A custom split on every participant is a basis, so no note — except the default equal split with nothing put in (2026-12-16), which is not. Hidden too while funding is locked. | One definition (CLAUDE.md §11): the note and the refusal can never disagree. |
 | "Paid by a lender" with one order / several | One order: the form opens on it. Several: the order picker, nothing preselected. | The owner's rule. |
 | Its prefilled amount | What friends may still pay of the cycle, the API's own `availableEgp` (the cap it enforces). In pounds as is; in another currency divided by the rate shown, **rounded down** to the piastre, so it is never above the cap. It follows the currency and rate until he types an amount; a typed amount is never overwritten. | Reuse the server's figure; never a second formula for the cap. In a foreign currency the rounded-down amount can leave a few piastres unfunded, so the note may stay with the partial text — the partners split those, or the amount is typed. |
 | "Enter amounts" | There was no per-participant editing on the cycle page (only the wizard's Funding step had it), so it moved there: an **Edit amounts** button on the Participants card, the note's action opens it and scrolls to it. Save writes only what changed. *Since 2026-10-26: "Enter amounts" in the Funding card's Contributions, opening the same form in a dialog (below, "one Funding card").* | The smallest flow, on the screen where the person is. |
@@ -488,7 +492,7 @@ not locked: the accounts' controls (record, contribute, target) off with the acc
 | Covered or short | What he **still has to give** (share less what he has already contributed, never below zero) against what this cycle can draw for him. Covered with the difference left over, or short by it. | So a partner who has already put in his share reads covered, not short. |
 | "Into capital" | Of what he paid **on this cycle**, how much his contributions **to this cycle** drew from it: min(advances, contributions from the account) — the pots' own split (`potsOf` → `intoCapital`). A contribution entered by hand (Split equally, Enter amounts) draws no advance, so counts nothing here. *Superseded later on 2026-10-26: section 1 is "Put in so far" and into capital is his whole contribution (below, "Put in so far, shares of what was repaid").* | One definition with the pots. |
 | "Contribute equal thirds" default | What the partners still have to give of their shares (`shares.stillEgp`), split equally by the server; a typed total is never overwritten. | The sample's button; the server's split is equal. |
-| The profit-split line | `profitSplitView` (settlement-math.ts, beside `profitBasisOf`): a split by contribution shown to two places, the last line taking the rounding so it reads 100; a custom split as stored, with the refusal settling would give (partial / not 100). Display only — the settlement's own maths is unchanged. | One reading with the settlement. |
+| The profit-split line | `profitSplitView` (settlement-math.ts, beside `profitBasisOf`): a split by contribution shown to two places, the last line taking the rounding so it reads 100; a custom split as stored, with the refusal settling would give (partial / not 100) — *since 2026-12-16 a whole custom split reads to two places by largest remainder, so the default thirds read 33.33 / 33.33 / 33.34*. Display only — the settlement's own maths is unchanged. | One reading with the settlement. |
 | "Change split" | Every participant's agreed %, adding up to 100, or none ("Split by contribution" clears them); Save waits for one of the two, since settling refuses anything else. Written through each participant's PUT. The server still checks only at settlement (unchanged). *Superseded 2026-10-27: saved whole through `PUT /cycles/:id/split`, checked at save time (below, "Change split saved and checked on the server").* | There was no way to edit a custom % after adding a participant. |
 | Who sees the card | Core partners (`partnerAccount.read`), as the panel was; nobody else signs in to the office (LEARNINGS). | — |
 
@@ -698,6 +702,25 @@ money and the settlement preview read the estimate (CYC-2026-0002 with 4,000 at 
 four equal shares of it).
 
 **The "share of the cycle" box beside the friend's repayment — DECIDED 2026-12-01 (owner: "this looks kinda wrong or confusing").** It lists each participant's contribution with his profit percentage. Beside the equal-shares section it is not shown (that section shows the shares, what each put in and the gap; there unequal amounts each read "25%"). Elsewhere each line names the percentage as the profit's: "Abdallah 55,000.00 EGP · 27.34% of the profit". Display only.
+
+### A new cycle splits its profit equally — DECIDED 2026-12-16 (owner), on `feature/default-equal-split`, not merged, details GUESSED where marked
+
+The owner, 2026-12-16: "mohamed youssef is our partner he takes 25% even if he did not pay now he will pay later … we 4
+always take 25% until we say otherwise". CYC-2026-0002 already worked this way by hand (25% each through Change split);
+now every new cycle starts so. Capital is still returned by contribution; only the profit follows the percentages.
+
+| Question | Rule | Status |
+|---|---|---|
+| What a new cycle gets | Every active core partner joins (as before, contributions zero) **with a profit share of 100 ÷ n**, stored as each one's agreed percentage (`customProfitPct`). Four partners: 25 each. | DECIDED (owner) |
+| Rounding | Four decimals (the column's), the partner who joined last taking the residual so they add up to exactly 100: three are 33.3333 / 33.3333 / 33.3334; one is 100. The card reads them to two places by largest remainder (33.33 / 33.33 / 33.34). Three partners on 90,000 of profit: 29,999.97 / 29,999.97 / 30,000.06. | DECIDED (the brief's rule); the card's reading GUESS |
+| Where it lives | One place: `equalSplit` (settlement-math.ts), used by `CyclesService.planCreate`/`create`. The cycle wizard, the assistant's `create_cycle` (its preview names the split) and the history seed all go through `create`. Participants named when creating keep their own percentages. | DECIDED (CLAUDE.md §11) |
+| "Until we say otherwise" | Change split on the cycle (`PUT /cycles/:id/split`), unchanged: any whole split, or none ("Split by contribution"). | DECIDED (owner) |
+| Existing cycles | Untouched: CYC-2026-0001 keeps its split by contribution, CYC-2026-0002 its 25% each. No migration. | DECIDED |
+| Nothing put in yet | The default split alone is **not a basis**: while no contribution is recorded, a cycle whose split is exactly the default reads `NONE`, so the "Funding not entered yet" note shows and settling refuses `CYCLE_NOT_FUNDED` (CLAUDE.md §10). Otherwise every cycle would settle with nobody's capital returned and the goods' cost handed out as profit. A split the partners agreed (50 / 30 / 20) still settles with nothing entered, as before (TC-INV-47). One partner putting money in is enough: the default then stands. "The default" is recognised by its numbers (`isDefaultEqualSplit`: only core partners, none exited, exactly `equalSplit(n)` in any order), so an equal split entered by hand counts the same. | GUESS |
+| A core partner added later | If the split is still exactly the default, it is worked out again for everyone now on the cycle (three at 33.3333 become four at 25), in the same transaction, audited as `UPDATE_PROFIT_SPLIT`. If anyone changed the split, he came with his own %, or the cycle never had a split, nothing moves; a changed split then reads partial (`PARTIAL_CUSTOM_SPLIT`) until Change split includes him. | GUESS (simplest rule that keeps the default true and never overwrites an agreement) |
+| An investor added later | Never given a default share: an investor's share is a deal. The partners keep their percentages, his is empty, so the Funding card shows the split as partial and settling refuses `PARTIAL_CUSTOM_SPLIT` ("set for every participant or none") until Change split names his share — or clears the split to go by contribution. A core partner joining after an investor does not re-split either (the split names an investor, so it is no longer the default). | GUESS |
+| A partner removed before funding | There is no way to remove a participant from a cycle today, so no rule is needed. If one is added, re-splitting the default the same way is the natural rule. | OPEN (no case today) |
+| One core partner | 100. A second joining makes 50 / 50. | follows |
 
 ### Mohammed Youssef joins as the fourth core partner — DECIDED 2026-12-01 (owner), production data, details GUESSED where marked
 

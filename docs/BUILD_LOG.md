@@ -5,6 +5,11 @@ feature by feature at the owner's word, each on its own branch, merged and shipp
 Goal (current, 2026-10-27): the "Next up" list below, top first.
 
 ## Current stage
+- **2026-12-16 — on `feature/default-equal-split`, PR to `dev`, not merged:** a new cycle's core partners start with an
+  equal profit split (25% each with four; `equalSplit` in settlement-math.ts, set in `CyclesService.create`). Unfunded
+  default splits still refuse `CYCLE_NOT_FUNDED`; a core partner added while the split is still the default re-splits
+  it; an investor added gets no default share (split reads partial). Tests: settlement-math.spec (default split block),
+  default-split.db.spec, assistant create_cycle. Existing cycles untouched. §8 "A new cycle splits its profit equally".
 - **2026-12-01 (evening) — shipped (master = dev = 2d7364ab; backup run 46747574576 ok; migrations
   `20261201100000_transfer_carried_costs` and `20261202100000_cycle_remainder` applied, schema up to date; api, web,
   store Ready; smoke ok):** #23 Funding card's "share of the cycle" box; #24 dashboard Stock tile shows samples at shops;
