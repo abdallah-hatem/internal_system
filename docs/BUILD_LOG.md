@@ -60,6 +60,11 @@ Stops only for: money, missing access, irreversible data loss.
     network blocked; CI retry hack removed); the 9 failing Node guards green (134/134); Categories search was present —
     pinned by 5 tests; theme toggle hydration mismatch in dark fixed (`useSyncExternalStore`, 6 errors → 0).
     web vitest 2215/2215. Queued: the theme toggle's aria-label is hard-coded English.
+  - **First complete CI e2e on v2** (run 50127613466, before the shop merges): 1252 passed, 52 failed, 23 skipped; all
+    20 visual screens differ (baselines are v1's look). Failures: 18 table-columns (mostly Arabic tables at 1280/1440),
+    14 skeletons, 7 categories-collapse, 4 arabic-names, 2 deactivate, 2 TC-ROW-01, TC-BC-06, TC-ARS-01, TC-SHP-13,
+    TC-MENU-08, TC-ARR-05. Wave 4 (shop/e2efix): each one reproduced and either fixed in the app (regression) or
+    rewritten to check the same rule on v2's UI (on-purpose change); then v2 visual baselines.
   - Polish queued: the site's hero still shows the B2B default copy ("…Off Your Shelves") — the SiteSettings defaults
     and seed get B2C copy.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
