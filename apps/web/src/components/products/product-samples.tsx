@@ -63,10 +63,10 @@ export function ProductSamplesCard({ productId }: { productId: string }) {
   const { rows, units, isLoading } = useProductSamples(productId);
 
   return (
-    <div className="bg-card rounded-xl border border-border p-5" data-testid="product-samples">
+    <div className="rounded-[10px] border border-border bg-card p-5" data-testid="product-samples">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <PackageOpen className="h-4 w-4 text-muted-foreground" />
+        <h2 className="apex-heading flex items-center gap-2 text-base font-extrabold text-card-foreground">
+          <PackageOpen className="h-4 w-4 text-primary" />
           {t('title')}
         </h2>
         {!isLoading && units > 0 && (
@@ -99,7 +99,7 @@ export function ProductSamplesCard({ productId }: { productId: string }) {
               <Link
                 href={`/sales?order=${r.orderId}`}
                 data-testid="product-samples-row"
-                className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2.5 hover:bg-muted"
+                className="flex items-center justify-between gap-3 rounded-[8px] border border-border/70 bg-background px-3 py-2.5 transition-colors hover:border-primary/45"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-foreground" title={r.shop}>

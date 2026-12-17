@@ -128,50 +128,29 @@ function renderPage(locale: 'en' | 'ar' = 'en') {
 /** `a` comes before `b` in the document. */
 const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-describe('the batches: a table on desktop, cards on a phone', () => {
-  it('desktop is the shared table, headers per column and no "Label:" in a cell', async () => {
+describe('the batches: expandable strip cards', () => {
+  it('renders strip cards with cycle code, stock rail, remaining/received, landed cost, and toggle', async () => {
     renderPage();
-    const table = await screen.findByTestId('batches-table');
-    expect(table.getAttribute('data-slot')).toBe('data-table');
-    // The table from xl: 768 (UI re-check P5) and 1024 beside the sidebar
-    // (re-check 2, N1: 740px needed, 708 there) get the cards.
-    expect(table.closest('.hidden.xl\\:block')).toBeTruthy();
-    expect(table.closest('.md\\:block, .lg\\:block')).toBeNull();
-    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headers).toEqual(
-      expect.arrayContaining([
-        en.products.cycle, en.products.receivedQty, en.products.remainingQty, en.products.landedCost,
-        en.inventory.arrived, en.products.checkedIn,
-      ]),
-    );
-    const rows = within(table).getAllByTestId('batch-row');
-    expect(rows).toHaveLength(3);
-    // Values only — the header names them.
-    expect(rows[0].textContent).not.toContain(':');
-    expect(rows[0].textContent).toContain('CYC-2026-0001');
-    expect(rows[0].textContent).toContain('1,017.20');
-    // No raw batch hash anywhere.
-    expect(table.textContent).not.toMatch(/#b-1|#[0-9a-f]{8}/);
-  });
-
-  it('a phone gets one card per batch, a labelled line per figure, the toggle in view', async () => {
-    renderPage();
-    const cards = await screen.findAllByTestId('batch-card');
+    const list = await screen.findByTestId('batch-cards');
+    const cards = within(list).getAllByTestId('batch-card');
     expect(cards).toHaveLength(3);
-    // Cards up to xl: at 768 and at 1024 beside the sidebar the table scrolled sideways.
-    expect(cards[0].closest('ul')!.className).toContain('xl:hidden');
-    expect(cards[0].closest('ul')!.className).not.toMatch(/(^| )(md|lg):hidden/);
-    const lines = Array.from(cards[0].querySelectorAll('dl > div')) as HTMLElement[];
-    expect(lines.map((l) => l.querySelector('dt')!.textContent)).toEqual([
-      en.products.cycle, en.products.receivedQty, en.products.remainingQty, en.products.landedCost,
-      en.inventory.arrived, en.products.checkedIn,
-    ]);
-    // Each line is one start/end pair that never wraps its value.
-    for (const line of lines) {
-      expect(line.className).toContain('justify-between');
-      expect(line.querySelector('dd')!.className).toContain('whitespace-nowrap');
+    expect(cards[0].className).toContain('border-s-success');
+    expect(cards[0].textContent).toContain('CYC-2026-0001');
+    expect(cards[0].textContent).toContain('2 / 10');
+    expect(cards[0].textContent).toContain('1,017.20');
+    for (const label of [
+      en.products.remainingQty,
+      en.products.landedCost,
+      en.inventory.arrived,
+      en.products.checkedIn,
+    ]) {
+      expect(cards[0].textContent).toContain(label);
     }
-    expect(within(cards[0]).getByRole('button').getAttribute('aria-expanded')).toBe('false');
+    for (const card of cards) {
+      expect(within(card).getByTestId('batch-toggle').getAttribute('aria-expanded')).toBe('false');
+    }
+    // No raw batch hash anywhere.
+    expect(list.textContent).not.toMatch(/#b-1|#[0-9a-f]{8}/);
   });
 
   it('quantity received and the day checked in never share a label', () => {
@@ -183,50 +162,43 @@ describe('the batches: a table on desktop, cards on a phone', () => {
 });
 
 describe('opening a batch shows its movements, by record number', () => {
-  it('in the table: the row opens, its movements link to ORD-, RET- and PO-, no ids', async () => {
+  it('in the card drawer: opening a batch shows its movements linking to ORD-, RET- and PO-, no ids', async () => {
     renderPage();
-    const table = await screen.findByTestId('batches-table');
-    fireEvent.click(within(table).getAllByTestId('batch-toggle')[0]);
-    const row = await within(table).findByTestId('batch-movements-row');
-    await within(row).findAllByTestId('batch-movement');
-    const links = within(row).getAllByTestId('movement-reference');
+    const list = await screen.findByTestId('batch-cards');
+    const cards = within(list).getAllByTestId('batch-card');
+    fireEvent.click(within(cards[0]).getByTestId('batch-toggle'));
+    const drawer = await within(cards[0]).findByTestId('batch-card-movements');
+    const table = within(drawer).getByTestId('batch-movements');
+    await within(table).findAllByTestId('batch-movement');
+    const links = within(table).getAllByTestId('movement-reference');
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['PO-2026-0003', '/cycles?open=po-3&view=purchases'],
       ['ORD-2026-0007', '/sales?order=so-7'],
       // A return opens the order it was made on.
       ['RET-2026-0002', '/sales?order=so-7'],
     ]);
-    expect(row.textContent).not.toMatch(/4d2d3158|eb47dd78|b8c9999e/);
+    expect(drawer.textContent).not.toMatch(/4d2d3158|eb47dd78|b8c9999e/);
     expect(state.asked).toContain('/inventory/batches/b-1/movements');
   });
 
   it('opening it again closes it; a second batch replaces the first', async () => {
     renderPage();
-    const table = await screen.findByTestId('batches-table');
-    const toggles = within(table).getAllByTestId('batch-toggle');
+    const list = await screen.findByTestId('batch-cards');
+    const toggles = within(list).getAllByTestId('batch-toggle');
     fireEvent.click(toggles[0]);
-    await within(table).findByTestId('batch-movements-row');
+    await within(list).findByTestId('batch-card-movements');
     fireEvent.click(toggles[0]);
-    expect(within(table).queryByTestId('batch-movements-row')).toBeNull();
+    expect(within(list).queryByTestId('batch-card-movements')).toBeNull();
     fireEvent.click(toggles[0]);
     fireEvent.click(toggles[1]);
-    expect(within(table).getAllByTestId('batch-movements-row')).toHaveLength(1);
+    expect(within(list).getAllByTestId('batch-card-movements')).toHaveLength(1);
     expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
     expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('on a phone card the movements open under that card', async () => {
-    renderPage();
-    const [card] = await screen.findAllByTestId('batch-card');
-    fireEvent.click(within(card).getByRole('button'));
-    const list = await within(card).findByTestId('batch-card-movements');
-    await within(list).findAllByTestId('batch-movement');
-    expect(within(list).getAllByTestId('movement-reference').map((a) => a.textContent)).toContain('ORD-2026-0007');
-  });
-
   it('there is no separate Movement History card', async () => {
     renderPage();
-    await screen.findByTestId('batches-table');
+    await screen.findByTestId('batch-cards');
     expect(screen.queryByText('Movement History')).toBeNull();
     expect(screen.queryByText('Open a batch to see its movements')).toBeNull();
     expect((en.products as Record<string, unknown>).movementHistory).toBeUndefined();
@@ -298,14 +270,17 @@ describe('the header and the small wraps', () => {
 describe('in Arabic', () => {
   it('the batch labels and the movement records are Arabic, the numbers isolated', async () => {
     renderPage('ar');
-    const table = await screen.findByTestId('batches-table');
-    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headers).toEqual(expect.arrayContaining([ar.products.receivedQty, ar.products.checkedIn, ar.inventory.arrived]));
-    fireEvent.click(within(table).getAllByTestId('batch-toggle')[0]);
-    const row = await within(table).findByTestId('batch-movements-row');
-    await within(row).findAllByTestId('batch-movement');
-    expect(row.textContent).toContain(ar.codes.referenceType.SALE_ORDER);
-    const link = within(row).getAllByTestId('movement-reference')[1];
+    const list = await screen.findByTestId('batch-cards');
+    const cards = within(list).getAllByTestId('batch-card');
+    for (const label of [ar.products.remainingQty, ar.products.checkedIn, ar.inventory.arrived]) {
+      expect(cards[0].textContent).toContain(label);
+    }
+    fireEvent.click(within(cards[0]).getByTestId('batch-toggle'));
+    const drawer = await within(cards[0]).findByTestId('batch-card-movements');
+    const table = within(drawer).getByTestId('batch-movements');
+    await within(table).findAllByTestId('batch-movement');
+    expect(table.textContent).toContain(ar.codes.referenceType.SALE_ORDER);
+    const link = within(table).getAllByTestId('movement-reference')[1];
     expect(link.textContent).toBe('ORD-2026-0007');
     expect(link.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');
   });
@@ -322,21 +297,14 @@ describe('UI re-check 2026-11-06', () => {
     for (const c of ['block', 'w-fit', 'max-w-full', 'text-start']) expect(value.className.split(' ')).toContain(c);
   });
 
-  it('P9: the chevron sits at the start of its column, beside the figures', async () => {
-    renderPage();
-    const table = await screen.findByTestId('batches-table');
-    const cell = within(table).getAllByTestId('batch-toggle')[0].closest('td')!;
-    expect(cell.className).toContain('text-start');
-    expect(cell.className).not.toContain('text-end');
-  });
-
   it('P4: the movement table under an opened batch is padded in from its own border', async () => {
     renderPage();
-    const table = await screen.findByTestId('batches-table');
-    fireEvent.click(within(table).getAllByTestId('batch-toggle')[0]);
-    const row = await within(table).findByTestId('batch-movements-row');
-    await within(row).findAllByTestId('batch-movement');
-    const header = within(row).getAllByRole('columnheader')[0];
+    const list = await screen.findByTestId('batch-cards');
+    fireEvent.click(within(list).getAllByTestId('batch-toggle')[0]);
+    const drawer = await within(list).findByTestId('batch-card-movements');
+    const table = within(drawer).getByTestId('batch-movements');
+    await within(table).findAllByTestId('batch-movement');
+    const header = within(table).getAllByRole('columnheader')[0];
     expect(header.className).toContain('first:ps-4');
     expect(header.className).toContain('last:pe-4');
   });

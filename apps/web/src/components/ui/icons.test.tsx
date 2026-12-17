@@ -28,5 +28,21 @@ describe('Phosphor Duotone icon module', () => {
     const svg = container.querySelector('svg')!;
     expect(svg.querySelector('[opacity="0.2"]')).not.toBeNull();
     expect(svg.getAttribute('class')).toBe('icon icon-layout-dashboard h-5 w-5');
+    cleanup();
+  });
+
+  it('guard: geometric utility icons (Plus, X, Check, Power, PowerOff) never use duotone box fill', () => {
+    for (const [name, Icon] of [
+      ['Plus', Icons.Plus],
+      ['X', Icons.X],
+      ['Check', Icons.Check],
+      ['Power', Icons.Power],
+      ['PowerOff', Icons.PowerOff],
+    ] as const) {
+      const { container } = render(<Icon className="h-4 w-4" />);
+      const svg = container.querySelector('svg')!;
+      expect(svg.querySelector('[opacity="0.2"]'), `${name} must not render duotone layer`).toBeNull();
+      cleanup();
+    }
   });
 });

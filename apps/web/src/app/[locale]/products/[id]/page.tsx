@@ -140,35 +140,35 @@ const DETAIL_SPAN: Record<DetailSpan, string> = {
 // same five stat cards, the same columns of cards. Change one, change the
 // other.
 
-/** A card of the page — `p-5`, a text-sm heading line with `mb-4` under it. */
+/** A card of the page — `p-5`, a heading line with `mb-4` under it. */
 function SectionCardSkeleton({ children, heading = 'w-32' }: { children: React.ReactNode; heading?: string }) {
   return (
-    <div className="bg-card rounded-xl border border-border p-5">
+    <div className="rounded-[10px] border border-border bg-card p-5">
       <SkeletonText lineClassName="mb-4" className={heading} />
       {children}
     </div>
   );
 }
 
-/** `StatCard`: a 40px icon square beside (on a phone, above) a text-xs label over the figure. */
-function StatCardSkeleton({ className = '', wide = false }: { className?: string; wide?: boolean }) {
+/** `StatCard`: Apex inline icon + label over bold figure. */
+function StatCardSkeleton({ className = '' }: { className?: string; wide?: boolean }) {
   return (
-    <div data-testid="skeleton-row" className={`bg-card rounded-xl border border-border p-4 ${className}`}>
-      <div className={wide ? STAT_LAYOUT_WIDE : STAT_LAYOUT}>
-        <Skeleton className="h-10 w-10 rounded-lg" />
-        <div>
+    <div data-testid="skeleton-row" className={`rounded-[10px] border border-border bg-card p-4 ${className}`}>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-4 shrink-0 rounded" />
           <SkeletonText size="xs" className="w-16" />
-          <SkeletonText size="lg" className="w-12" />
         </div>
+        <SkeletonText size="lg" className="w-20" />
       </div>
     </div>
   );
 }
 
-/** `DetailItem`: a text-xs label over a text-sm value. */
+/** `DetailItem`: recessed spec box. */
 function DetailItemSkeleton({ span }: { span?: DetailSpan }) {
   return (
-    <div className={span ? DETAIL_SPAN[span] : ''}>
+    <div className={`rounded-[8px] border border-border/70 bg-background px-3 py-2.5 ${span ? DETAIL_SPAN[span] : ''}`}>
       <SkeletonText size="xs" lineClassName="mb-0.5" className="w-16" />
       <SkeletonText className={span === 'full' ? 'w-2/3' : 'w-24'} />
     </div>
@@ -354,23 +354,35 @@ export default function ProductDetailPage() {
         {/* The SKU sits under the name it belongs to and the status action at
             the end, beside them — on a phone it used to fall between the two. */}
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="min-w-0 break-words text-2xl font-bold text-gray-900" data-testid="product-title">
+              <h1 className="min-w-0 break-words text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl" data-testid="product-title">
                 {localName(productData, locale)}
               </h1>
               <span
                 data-testid="product-status"
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  isActive
+                    ? 'border border-success/30 bg-success/15 text-success'
+                    : 'border border-border bg-muted text-muted-foreground'
                 }`}
               >
                 {isActive ? t('active') : t('inactive')}
               </span>
             </div>
-            <p data-testid="product-sku" className="font-mono text-sm text-gray-500">
-              <bdi dir="ltr">{productData.sku}</bdi>
-            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p
+                data-testid="product-sku"
+                className="rounded-[5px] border border-border bg-card px-2 py-0.5 font-mono text-xs font-semibold text-muted-foreground"
+              >
+                <bdi dir="ltr">{productData.sku}</bdi>
+              </p>
+              {productData.category && (
+                <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
+                  {localName(productData.category, locale)}
+                </span>
+              )}
+            </div>
           </div>
           <div className="shrink-0">
             <ProductStatusAction product={productData} look="button" />
@@ -455,9 +467,9 @@ export default function ProductDetailPage() {
       <div className={GRID}>
         {/* ── Prices: first on a phone, the third column on a wide screen ── */}
         <div className={SIDE}>
-          <div data-testid="current-prices" className="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <DollarSign className="h-4 w-4 text-gray-400" />
+          <div data-testid="current-prices" className="rounded-[10px] border border-border bg-card p-5">
+            <h2 className="apex-heading mb-4 flex items-center gap-2 text-base font-extrabold text-card-foreground">
+              <DollarSign className="h-4 w-4 text-primary" />
               {t('currentPrices')}
             </h2>
             <div className="space-y-3">
@@ -465,7 +477,7 @@ export default function ProductDetailPage() {
                 productId={productId}
                 channel="B2B"
                 label={t('b2bPrice')}
-                icon={<Truck className="h-4 w-4 text-blue-500" />}
+                icon={<Truck className="h-4 w-4 text-accent-500" />}
                 current={activeB2B}
                 resolved={listPriceOf(productData, 'B2B')}
               />
@@ -473,7 +485,7 @@ export default function ProductDetailPage() {
                 productId={productId}
                 channel="B2C"
                 label={t('b2cPrice')}
-                icon={<Store className="h-4 w-4 text-primary-500" />}
+                icon={<Store className="h-4 w-4 text-primary" />}
                 current={activeB2C}
                 resolved={listPriceOf(productData, 'B2C')}
               />
@@ -481,9 +493,9 @@ export default function ProductDetailPage() {
           </div>
 
           {/* ── Price History ──────────────────────────────────────── */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <History className="h-4 w-4 text-gray-400" />
+          <div className="rounded-[10px] border border-border bg-card p-5">
+            <h2 className="apex-heading mb-4 flex items-center gap-2 text-base font-extrabold text-card-foreground">
+              <History className="h-4 w-4 text-primary" />
               {t('priceHistory')}
             </h2>
             {loadingPrices ? (
@@ -497,14 +509,14 @@ export default function ProductDetailPage() {
                 {priceHistory.map((entry: PriceHistoryEntry) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2.5"
+                    className="flex items-center justify-between rounded-[8px] border border-border/70 bg-background px-3 py-2.5"
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           entry.channel === 'B2B'
-                            ? 'bg-blue-100 text-blue-700'
-                            : 'bg-primary-100 text-primary-700'
+                            ? 'bg-accent-500/12 text-accent-500'
+                            : 'bg-primary/12 text-primary'
                         }`}
                       >
                         {entry.channel === 'B2B' ? (
@@ -516,10 +528,10 @@ export default function ProductDetailPage() {
                       </span>
                     </div>
                     <div className="text-end">
-                      <span className="text-sm font-medium text-gray-900">
+                      <span className="text-sm font-extrabold text-foreground">
                         <Money value={entry.amount} currency={entry.currency} />
                       </span>
-                      <p className="whitespace-nowrap text-xs text-gray-500">
+                      <p className="whitespace-nowrap text-xs text-muted-foreground">
                         {formatDate(entry.effectiveFrom)}
                       </p>
                     </div>
@@ -544,12 +556,12 @@ export default function ProductDetailPage() {
           <ProductPhotos productId={productId} />
 
           {/* ── Product Details ──────────────────────────────────── */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <Package className="h-4 w-4 text-gray-400" />
+          <div className="rounded-[10px] border border-border bg-card p-5">
+            <h2 className="apex-heading mb-4 flex items-center gap-2 text-base font-extrabold text-card-foreground">
+              <Package className="h-4 w-4 text-primary" />
               {tc('details')}
             </h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               <DetailItem label={t('sku')} value={productData.sku} mono />
               {/* Both names as stored, whichever the title shows — so a partner
                   on /en can see the Arabic is there, and on /ar the English. */}
@@ -604,12 +616,10 @@ function StatCard({
   icon,
   label,
   value,
-  iconBg,
-  valueColor = 'text-gray-900',
+  valueColor = 'text-card-foreground',
   note,
   noteTestId,
   className = '',
-  wide = false,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -625,21 +635,22 @@ function StatCard({
   wide?: boolean;
 }) {
   return (
-    <div className={`bg-white rounded-xl border border-gray-200 p-4 ${className}`}>
-      <div className={wide ? STAT_LAYOUT_WIDE : STAT_LAYOUT}>
-        <div className={`h-10 w-10 shrink-0 rounded-lg flex items-center justify-center ${iconBg}`}>
-          {icon}
+    <div className={`rounded-[10px] border border-border bg-card p-4 ${className}`}>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex shrink-0 items-center justify-center text-primary" aria-hidden="true">
+            {icon}
+          </span>
+          <p className="truncate text-xs font-semibold text-muted-foreground">{label}</p>
         </div>
-        <div className="min-w-0">
-          <p className="text-xs text-gray-500">{label}</p>
-          {/* One line, always: "2,034.40 EGP" broke in two on a phone. */}
-          <p className={`whitespace-nowrap text-base font-bold tabular-nums xl:text-lg ${valueColor}`}>{value}</p>
-          {note && (
-            <p data-testid={noteTestId} className="text-xs text-gray-500">
-              {note}
-            </p>
-          )}
-        </div>
+        <p className={`whitespace-nowrap text-lg font-extrabold tracking-tight tabular-nums xl:text-xl ${valueColor}`}>
+          {value}
+        </p>
+        {note && (
+          <p data-testid={noteTestId} className="text-xs font-medium text-muted-foreground">
+            {note}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -657,20 +668,12 @@ function DetailItem({
   value: string;
   mono?: boolean;
   span?: DetailSpan;
-  /**
-   * Arabic text: ordered right to left even on /en, so "هوندا CBR 150" does
-   * not come out scrambled, while the cell stays aligned with its neighbours.
-   * Its own block, as wide as its text: one line sits on the cell's start edge
-   * like the others; a wrapped one aligns its lines as Arabic, on the right,
-   * instead of leaving its last word alone on the left (UI re-check P8).
-   */
   rtl?: boolean;
 }) {
   return (
-    <div className={span ? DETAIL_SPAN[span] : ''}>
-      <span className="text-xs text-gray-500 block mb-0.5">{label}</span>
-      <p className={`text-sm font-medium text-gray-900 ${mono ? 'font-mono' : ''}`}>
-        {/* Each value is its own run: an English description on /ar put its full stop first. */}
+    <div className={`rounded-[8px] border border-border/70 bg-background px-3 py-2.5 ${span ? DETAIL_SPAN[span] : ''}`}>
+      <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <p className={`text-sm font-bold text-foreground ${mono ? 'font-mono' : ''}`}>
         {rtl ? (
           <bdi dir="rtl" className="block w-fit max-w-full text-start">
             {value}
@@ -763,14 +766,14 @@ function PriceRow({
   );
 
   return (
-    <div className="rounded-lg bg-gray-50 px-4 py-3">
+    <div className="rounded-[8px] border border-border/70 bg-background px-3.5 py-3">
       <div className="mb-2 flex items-center gap-2">
         {icon}
-        <span className="text-sm font-medium text-gray-700">{label}</span>
-        {!current && <span className="text-xs text-gray-400">{tp('priceNotSet')}</span>}
+        <span className="text-sm font-bold text-foreground">{label}</span>
+        {!current && <span className="text-xs text-muted-foreground">{tp('priceNotSet')}</span>}
       </div>
       {!maySet ? (
-        <p data-testid="price-readonly" className="text-sm font-medium text-foreground">
+        <p data-testid="price-readonly" className="text-sm font-bold text-foreground">
           {current ? (
             <Money value={current.amount} currency={current.currency} />
           ) : fallback ? (
@@ -782,24 +785,20 @@ function PriceRow({
         </p>
       ) : (
       <div className="flex items-center gap-2">
-        <span className="text-xs text-gray-400">{current?.currency ?? 'EGP'}</span>
+        <span className="text-xs font-bold text-muted-foreground">{current?.currency ?? 'EGP'}</span>
         <MoneyInput
           value={value}
           onChange={setValue}
-          // Never the default figure: grey "1221" in the box read as a price
-          // already typed (2026-10-22 audit). The default is the line under
-          // the field, with its figure and what it is.
           placeholder={fallback ? undefined : tph('money')}
           aria-describedby={fallback ? `default-price-${channel}` : undefined}
-          className="h-11 w-full min-w-0 rounded-lg border border-gray-200 px-3 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 sm:h-[34px]"
+          className="h-11 w-full min-w-0 rounded-[7px] border border-border bg-card px-3 text-start text-sm font-bold text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 sm:h-[34px]"
         />
         <button
           type="button"
           data-testid="set-price-action"
           onClick={() => save.mutate()}
           disabled={!changed || !valid || save.isPending}
-          // 44px to a thumb on a phone, the field's own height from sm.
-          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg bg-primary-600 px-4 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-40 sm:h-[34px] sm:px-3 sm:text-xs"
+          className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-[7px] bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40 sm:h-[34px] sm:px-3 sm:text-xs"
         >
           {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
           {tc('save')}

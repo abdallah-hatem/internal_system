@@ -14,7 +14,12 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { Request, Response } from 'express';
 
 import { FilesService } from './files.service';
@@ -43,7 +48,9 @@ export class FilesController {
   @Post('products/:productId')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('CORE_PARTNER')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Add a photo to a product' })
   uploadProductImage(
@@ -102,7 +109,10 @@ export class FilesController {
       wildcardPath(req, '/files/download/'),
       user,
     );
-    res.set({ 'Content-Type': mimeType, 'Cache-Control': 'private, max-age=3600' });
+    res.set({
+      'Content-Type': mimeType,
+      'Cache-Control': 'private, max-age=3600',
+    });
     res.send(buffer);
   }
 }

@@ -5,7 +5,7 @@ on:
     # `dev` is where work lands (CLAUDE.md §14). Running here means the full
     # suite runs on GitHub after every merge, instead of an agent re-running
     # it locally; a red run is what brings an agent in.
-    branches: [master, main, dev]
+    branches: [master, main, dev, v2]
   pull_request:
 
 # A newer push to the same branch makes the older run worthless.
@@ -34,7 +34,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$BASE" "$HEAD")
-          code=$(echo "$changed" | grep -E '^apps/(api/src/modules|api/prisma|web/app|storefront/app)/' | grep -vE '\.spec\.ts$' || true)
+          code=$(echo "$changed" | grep -E '^apps/(api/src/modules|api/prisma|web/src/app|site/src/app)/|^packages/shared/src/' | grep -vE '\.spec\.ts$' || true)
           docs=$(echo "$changed" | grep -E '^docs/(BUSINESS_LOGIC\.md|business/)' || true)
           if [ -n "$code" ] && [ -z "$docs" ]; then
             echo "::warning title=Docs not updated::Code changed but nothing under docs/BUSINESS_LOGIC.md or docs/business/ did. If a rule or behaviour changed, the docs should say so."
@@ -80,9 +80,15 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
+            package-lock.json
             apps/api/package-lock.json
             apps/web/package-lock.json
-            apps/storefront/package-lock.json
+
+      - name: Install & build shared package
+        run: |
+          npm ci
+          npm --prefix packages/shared run build
+          npm --prefix packages/shared run typecheck
 
       - name: Install API dependencies
         working-directory: apps/api
@@ -90,12 +96,6 @@ jobs:
 
       - name: Install web dependencies
         working-directory: apps/web
-        run: npm ci
-
-      # The storefront project in playwright.config.ts opens STORE_URL
-      # (localhost:3002); nothing started it here, so those specs had no app.
-      - name: Install storefront dependencies
-        working-directory: apps/storefront
         run: npm ci
 
       # Proves the migration path works from an empty database — the gap that
@@ -116,10 +116,15 @@ jobs:
         working-directory: apps/api
         run: npx prisma db seed
 
-      - name: Typecheck
+      - name: Typecheck & Lint
         run: |
-          cd apps/api && npx tsc --noEmit
-          cd ../web && npx tsc --noEmit
+          npm --prefix packages/shared run typecheck
+          cd apps/api && npx tsc --noEmit && npm run lint
+          cd ../web && npx tsc --noEmit && npm run lint
+
+      - name: Web unit tests & static guards
+        working-directory: apps/web
+        run: npx vitest run
 
       - name: Unit tests
         working-directory: apps/api
@@ -140,13 +145,6 @@ jobs:
 
       - name: Build web
         working-directory: apps/web
-        # next/font downloads the Google fonts at build time, and that download
-        # fails now and then on the runner ("next/font/google queries have
-        # exactly one entry"; runs 41469815925, 41543823071). One retry.
-        run: npm run build || { echo "::warning::build failed, retrying once in 60s (Google Fonts download)"; sleep 60; npm run build; }
-
-      - name: Build storefront
-        working-directory: apps/storefront
         # next/font downloads the Google fonts at build time, and that download
         # fails now and then on the runner ("next/font/google queries have
         # exactly one entry"; runs 41469815925, 41543823071). One retry.
@@ -175,15 +173,6 @@ jobs:
           npx next start -p 3000 &
           for i in $(seq 1 30); do
             curl -fsS http://localhost:3000 >/dev/null && break
-            sleep 2
-          done
-
-      - name: Start storefront
-        working-directory: apps/storefront
-        run: |
-          npx next start -p 3002 &
-          for i in $(seq 1 30); do
-            curl -fsS http://localhost:3002 >/dev/null && break
             sleep 2
           done
 
@@ -231,7 +220,7 @@ jobs:
         id: visual
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         working-directory: apps/web
-        run: VISUAL=1 npx playwright test tests/visual.spec.ts tests/visual-storefront.spec.ts --update-snapshots=missing --output=visual-results
+        run: VISUAL=1 npx playwright test tests/visual.spec.ts --update-snapshots=missing --output=visual-results
 
       - name: Collect new Linux baselines
         id: baselines

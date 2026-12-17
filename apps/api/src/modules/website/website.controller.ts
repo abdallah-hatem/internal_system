@@ -38,13 +38,18 @@ export class WebsiteController {
   }
 
   @Get('products')
-  @ApiOperation({ summary: 'List active products with website publishing state' })
+  @ApiOperation({
+    summary: 'List active products with website publishing state',
+  })
   listProducts(@Query() query: { search?: string; published?: string }) {
     return this.website.listProductsForCms(query);
   }
 
   @Put('products/:id')
-  @ApiOperation({ summary: 'Update website visibility, badge, order, and gallery for a product' })
+  @ApiOperation({
+    summary:
+      'Update website visibility, badge, order, and gallery for a product',
+  })
   updateProduct(
     @Param('id') id: string,
     @Body() body: Record<string, unknown>,
@@ -60,7 +65,9 @@ export class WebsiteController {
   }
 
   @Patch('inquiries/:id')
-  @ApiOperation({ summary: 'Update B2B website inquiry status or internal note' })
+  @ApiOperation({
+    summary: 'Update B2B website inquiry status or internal note',
+  })
   updateInquiry(
     @Param('id') id: string,
     @Body() body: Record<string, unknown>,

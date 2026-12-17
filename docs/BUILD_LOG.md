@@ -5,6 +5,17 @@ feature by feature at the owner's word, each on its own branch, merged and shipp
 Goal (current, 2026-10-27): the "Next up" list below, top first.
 
 ## Current stage
+- **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
+  - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
+  - **Completed Office Tabs (mockup-approved & visually verified):**
+    - Tab 1 — Dashboard (`/dashboard`, 4 cards/row, no Active Import Cycles, no sparklines)
+    - Tab 2 — Analytics (`/analytics`, Sales cash top, Apex P&L KPI strip + ledger rows + Where the money went + white By-month cards)
+    - Tab 3 — Products & Categories (`/products`, Option C Motorsport Telemetry cards 9/page, full-card click → details, Category cards 9/page by root)
+    - Tab 4 — Product Details (`/products/[id]`, 5-up Apex KPI strip, 16:9 Main photo spotlight + multi-photo gallery w/ Set as main, B2B/B2C price editor, recessed spec tiles, Option 1 expandable batch strip cards)
+  - **CI & Hygiene:** `.github/workflows/ci.yml` updated for `v2` (removed `apps/storefront`, added `packages/shared` build/typecheck, `lint`, and `vitest` static guards).
+  - **Next up on `v2`:**
+    1. **Fix `business-alignment-reviewer` conflicts** (`website.service.ts` `listPricesFor` + `availableByProduct`/`stockBand` + `arabicSearchKey` + `beforeJson` audit logs & `audit-labels.ts`; `files.service.ts` `isUuid` guard + transactional `remove` + additive backfill/partial unique index migration for `is_primary`; `notification-href.ts` `WEBSITE_INQUIRY_RECEIVED` → `/website` + `10-notifications.md`; `12-customer-storefront.md` `showPricesGlobally` + Superseded markers; `requests.test.tsx`, `files.service.spec.ts`, `website.service.spec.ts` edge tests, and `website/page.tsx` draft lint) → re-run `business-alignment-reviewer` until `ALIGNED`.
+    2. Remaining Office Dashboard tabs (Import Cycles, Suppliers, Inventory, Sales, Customers, Payments, Lenders, Ledger, Partners, Website CMS polish, Settings) → B2B Public Website (`apps/site`, 3 design directions) → VPS + Coolify + Cloudflare R2 deployment.
 - **2026-12-16 — on `feature/default-equal-split`, PR to `dev`, not merged:** a new cycle's core partners start with an
   equal profit split (25% each with four; `equalSplit` in settlement-math.ts, set in `CyclesService.create`). Unfunded
   default splits still refuse `CYCLE_NOT_FUNDED`; a core partner added while the split is still the default re-splits

@@ -415,3 +415,13 @@ The Inventory tab's search gains three pickers beside it, in the same toolbar ev
 **Two "out of stock"s, deliberately different.** The Products tab's In stock / Out of stock means units **on the shelf**; this tab's Available to sell / None available to sell means units **a sale can draw** (shelf less live holds). A product with its whole shelf held for a shop's request is In stock on Products and None available to sell here. The labels differ so they are not read as the same thing.
 
 Open: the owner's "etc" may mean more filters (batch verification, cycle, supplier) — none built until named.
+
+---
+
+### Product primary (main) photo & card grid — DECIDED 2026-12-17 (owner, on `v2`)
+
+- **Multiple photos & Main photo:** A product can hold multiple uploaded photos (`file_assets` with `variant = ORIGINAL` + resized WebP derivatives). One photo is marked `isPrimary = true` (the **Main** photo).
+  - Uploading a product's first photo automatically marks it `isPrimary = true`.
+  - A core partner can switch the main photo from the Product Details gallery (`PUT /api/v1/files/:id/primary`), which clears `isPrimary` on the product's other photos and sets it on the chosen original in one transaction.
+  - Deleting the main photo automatically promotes the oldest remaining original photo of that product to `isPrimary = true`.
+- **Product cards & Categories cards:** Both Products and Categories render as 3-column S&F Apex card grids paginated at **9 cards per page** (Categories paginated by top-level root categories via `?roots=true` with subcategories nested inside their parent card). Clicking anywhere on a Product Card navigates to `/products/[id]`; cards with no photo show a read-only default empty-state placeholder (uploading and choosing Main happen on the Product Details page).

@@ -115,7 +115,10 @@ export class ProductsService {
     const listPrices = await listPricesFor(this.prisma, page);
     const data = page.map(({ inventoryBatches, fileAssets, ...product }) => {
       const firstPhoto = fileAssets?.[0];
-      const primaryImageKey = firstPhoto?.derivatives?.[0]?.objectKey ?? firstPhoto?.objectKey ?? null;
+      const primaryImageKey =
+        firstPhoto?.derivatives?.[0]?.objectKey ??
+        firstPhoto?.objectKey ??
+        null;
       return {
         ...product,
         primaryImageKey,
@@ -424,7 +427,9 @@ export class ProductsService {
    * subcategories are hidden, comma-separated — leaves those out unless a
    * search is on. `meta.parentIds` are the rows with subcategories showing.
    */
-  async categoryPage(query: ListQuery & { collapsed?: string; roots?: string }) {
+  async categoryPage(
+    query: ListQuery & { collapsed?: string; roots?: string },
+  ) {
     const { data: categories } = await this.findCategories();
     const search = searchOf(query);
     // One order: the tree's, parent before child, siblings by name.

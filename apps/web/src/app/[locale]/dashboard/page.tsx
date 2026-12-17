@@ -333,7 +333,7 @@ export default function DashboardPage() {
           >
             {data.owedToLenders?.missingRate && (
               <>
-                <AlertTriangle data-testid="owed-to-lenders-no-rate" className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                <AlertTriangle data-testid="owed-to-lenders-no-rate" className="size-3.5 shrink-0 text-short" aria-hidden="true" />
                 <span className="sr-only">{t('owedToLendersNoRate')}</span>
               </>
             )}

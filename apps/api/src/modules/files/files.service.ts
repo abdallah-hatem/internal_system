@@ -62,7 +62,11 @@ export class FilesService {
       const hasPrimary = owner.productId
         ? Boolean(
             await tx.fileAsset.findFirst({
-              where: { productId: owner.productId, variant: 'ORIGINAL', isPrimary: true },
+              where: {
+                productId: owner.productId,
+                variant: 'ORIGINAL',
+                isPrimary: true,
+              },
               select: { id: true },
             }),
           )
@@ -108,7 +112,9 @@ export class FilesService {
    */
   private async assertOwnerExists(owner: FileOwner) {
     if (owner.productId) {
-      const found = await this.prisma.product.findUnique({ where: { id: owner.productId } });
+      const found = await this.prisma.product.findUnique({
+        where: { id: owner.productId },
+      });
       if (!found) throw notFound('product');
       return;
     }
@@ -123,7 +129,9 @@ export class FilesService {
       where: { ...owner, variant: 'ORIGINAL' },
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
       include: {
-        derivatives: { select: { variant: true, objectKey: true, width: true, height: true } },
+        derivatives: {
+          select: { variant: true, objectKey: true, width: true, height: true },
+        },
       },
     });
     return { data: files };
@@ -134,12 +142,19 @@ export class FilesService {
     const asset = await this.prisma.fileAsset.findUnique({ where: { id } });
     if (!asset || !asset.productId) throw notFound('file');
     if (asset.parentAssetId || asset.variant !== 'ORIGINAL') {
-      throw badRequest('PRIMARY_ORIGINAL_ONLY', 'Select an original product image as the main photo.');
+      throw badRequest(
+        'PRIMARY_ORIGINAL_ONLY',
+        'Select an original product image as the main photo.',
+      );
     }
 
     await this.prisma.$transaction([
       this.prisma.fileAsset.updateMany({
-        where: { productId: asset.productId, variant: 'ORIGINAL', isPrimary: true },
+        where: {
+          productId: asset.productId,
+          variant: 'ORIGINAL',
+          isPrimary: true,
+        },
         data: { isPrimary: false },
       }),
       this.prisma.fileAsset.update({
@@ -158,14 +173,19 @@ export class FilesService {
     // Looked up before it is read: the row is what says this key is something
     // we put there, and serving a file the database has never heard of is how a
     // download route becomes a way to read the disk.
-    const asset = await this.prisma.fileAsset.findFirst({ where: { objectKey } });
+    const asset = await this.prisma.fileAsset.findFirst({
+      where: { objectKey },
+    });
     if (!asset) throw notFound('file');
     // Anyone restricted to their own cycles reads catalogue photos only; a
     // shop's request photo reads as missing, not forbidden (R1).
     if (!seesEveryCycle(viewer) && !asset.productId) throw notFound('file');
 
     try {
-      return { buffer: await this.storage.get(objectKey), mimeType: asset.mimeType };
+      return {
+        buffer: await this.storage.get(objectKey),
+        mimeType: asset.mimeType,
+      };
     } catch {
       throw notFound('file');
     }
@@ -197,7 +217,10 @@ export class FilesService {
         select: { id: true },
       });
       if (next) {
-        await this.prisma.fileAsset.update({ where: { id: next.id }, data: { isPrimary: true } });
+        await this.prisma.fileAsset.update({
+          where: { id: next.id },
+          data: { isPrimary: true },
+        });
       }
     }
 

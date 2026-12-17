@@ -3,6 +3,9 @@ import {
   resolvePublicPrice,
   resolveStockBand,
 } from './website.service';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { AuditService } from '../audit/audit.service';
+import type { NotificationsService } from '../notifications/notifications.service';
 
 describe('WebsiteService helpers', () => {
   it('resolves public price respecting global toggle and per-product override', () => {
@@ -27,24 +30,56 @@ describe('WebsiteService helpers', () => {
 
 describe('WebsiteService validation & abuse cases', () => {
   const prisma = {
-    siteSettings: { findUnique: jest.fn(), create: jest.fn(), upsert: jest.fn() },
+    siteSettings: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      upsert: jest.fn(),
+    },
     product: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
-    websiteInquiry: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    websiteInquiry: {
+      create: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
     user: { findMany: jest.fn().mockResolvedValue([{ id: 'partner-1' }]) },
   };
   const audit = { log: jest.fn() };
-  const notifications = { createForMultipleUsers: jest.fn().mockResolvedValue(undefined) };
-  const svc = new WebsiteService(prisma as any, audit as any, notifications as any);
+  const notifications = {
+    createForMultipleUsers: jest.fn().mockResolvedValue(undefined),
+  };
+  const svc = new WebsiteService(
+    prisma as unknown as PrismaService,
+    audit as unknown as AuditService,
+    notifications as unknown as NotificationsService,
+  );
 
   beforeEach(() => jest.clearAllMocks());
 
   it('refuses settings update with missing titles or short WhatsApp number', async () => {
     await expect(
-      svc.updateSettings({ brandNameEn: '', brandNameAr: 'س', heroTitleEn: 'H', heroTitleAr: 'ع', whatsappNumber: '201012345678' }, 'u1'),
+      svc.updateSettings(
+        {
+          brandNameEn: '',
+          brandNameAr: 'س',
+          heroTitleEn: 'H',
+          heroTitleAr: 'ع',
+          whatsappNumber: '201012345678',
+        },
+        'u1',
+      ),
     ).rejects.toThrow();
 
     await expect(
-      svc.updateSettings({ brandNameEn: 'S&F', brandNameAr: 'س', heroTitleEn: 'H', heroTitleAr: 'ع', whatsappNumber: '123' }, 'u1'),
+      svc.updateSettings(
+        {
+          brandNameEn: 'S&F',
+          brandNameAr: 'س',
+          heroTitleEn: 'H',
+          heroTitleAr: 'ع',
+          whatsappNumber: '123',
+        },
+        'u1',
+      ),
     ).rejects.toThrow();
   });
 
@@ -65,7 +100,9 @@ describe('WebsiteService validation & abuse cases', () => {
   });
 
   it('refuses non-UUID productId and invalid price visibility on product update', async () => {
-    await expect(svc.updateProductWebsite('not-a-uuid', {}, 'u1')).rejects.toThrow();
+    await expect(
+      svc.updateProductWebsite('not-a-uuid', {}, 'u1'),
+    ).rejects.toThrow();
 
     const pid = '11111111-1111-4111-8111-111111111111';
     prisma.product.findUnique.mockResolvedValue({ id: pid, status: 'ACTIVE' });
@@ -73,12 +110,23 @@ describe('WebsiteService validation & abuse cases', () => {
       svc.updateProductWebsite(pid, { websitePriceVisibility: 'FREE' }, 'u1'),
     ).rejects.toThrow();
     await expect(
-      svc.updateProductWebsite(pid, { websitePriceVisibility: 'INHERIT', websiteSortOrder: -1 }, 'u1'),
+      svc.updateProductWebsite(
+        pid,
+        { websitePriceVisibility: 'INHERIT', websiteSortOrder: -1 },
+        'u1',
+      ),
     ).rejects.toThrow();
   });
 
   it('refuses inquiry with missing fields or unpublished productId', async () => {
-    await expect(svc.submitInquiry({ shopName: 'A', contactName: 'B', phone: '123', message: 'hi' })).rejects.toThrow();
+    await expect(
+      svc.submitInquiry({
+        shopName: 'A',
+        contactName: 'B',
+        phone: '123',
+        message: 'hi',
+      }),
+    ).rejects.toThrow();
 
     const pid = '11111111-1111-4111-8111-111111111111';
     prisma.product.findFirst.mockResolvedValue(null);
@@ -94,7 +142,10 @@ describe('WebsiteService validation & abuse cases', () => {
   });
 
   it('saves valid inquiry and notifies partners', async () => {
-    prisma.websiteInquiry.create.mockResolvedValue({ id: 'inq-1', createdAt: new Date() });
+    prisma.websiteInquiry.create.mockResolvedValue({
+      id: 'inq-1',
+      createdAt: new Date(),
+    });
     const res = await svc.submitInquiry({
       shopName: 'El Nasr Motors',
       contactName: 'Ahmed',
@@ -107,7 +158,13 @@ describe('WebsiteService validation & abuse cases', () => {
 
   it('refuses invalid inquiry status update', async () => {
     const id = '22222222-2222-4222-8222-222222222222';
-    prisma.websiteInquiry.findUnique.mockResolvedValue({ id, status: 'NEW', note: null });
-    await expect(svc.updateInquiry(id, { status: 'DELETED' }, 'u1')).rejects.toThrow();
+    prisma.websiteInquiry.findUnique.mockResolvedValue({
+      id,
+      status: 'NEW',
+      note: null,
+    });
+    await expect(
+      svc.updateInquiry(id, { status: 'DELETED' }, 'u1'),
+    ).rejects.toThrow();
   });
 });

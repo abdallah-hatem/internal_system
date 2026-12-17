@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -46,7 +46,9 @@ function cleanString(v: unknown, max: number): string {
 function cleanOptionalUrl(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null;
   if (typeof v !== 'string') {
-    throw badRequest('VALIDATION_FAILED', 'URL must be a string', { field: 'url' });
+    throw badRequest('VALIDATION_FAILED', 'URL must be a string', {
+      field: 'url',
+    });
   }
   const trimmed = v.trim();
   try {
@@ -56,7 +58,9 @@ function cleanOptionalUrl(v: unknown): string | null {
     }
     return trimmed;
   } catch {
-    throw badRequest('VALIDATION_FAILED', 'Invalid URL format', { field: 'url' });
+    throw badRequest('VALIDATION_FAILED', 'Invalid URL format', {
+      field: 'url',
+    });
   }
 }
 
@@ -84,7 +88,10 @@ export class WebsiteService {
     const brandNameAr = cleanString(body.brandNameAr, 80);
     const heroTitleEn = cleanString(body.heroTitleEn, 160);
     const heroTitleAr = cleanString(body.heroTitleAr, 160);
-    const whatsappNumber = cleanString(body.whatsappNumber, 20).replace(/[^\d+]/g, '');
+    const whatsappNumber = cleanString(body.whatsappNumber, 20).replace(
+      /[^\d+]/g,
+      '',
+    );
 
     if (!brandNameEn || !brandNameAr || !heroTitleEn || !heroTitleAr) {
       throw badRequest(
@@ -135,7 +142,9 @@ export class WebsiteService {
     return { data: updated };
   }
 
-  async listProductsForCms(query: { search?: string; published?: string } = {}) {
+  async listProductsForCms(
+    query: { search?: string; published?: string } = {},
+  ) {
     const where: Prisma.ProductWhereInput = { status: 'ACTIVE' };
     if (query.published === 'true') where.publishedOnWebsite = true;
     if (query.published === 'false') where.publishedOnWebsite = false;
@@ -177,7 +186,8 @@ export class WebsiteService {
     const showGlobally = settingsRes.data.showPricesGlobally;
     const rows = products.map((p) => {
       const available = p.inventoryBatches.reduce(
-        (sum, b) => sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
+        (sum, b) =>
+          sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
         0,
       );
       const b2b = p.prices[0]?.amount ?? null;
@@ -250,7 +260,10 @@ export class WebsiteService {
       ? body.websiteGalleryUrls
       : [];
     if (rawGallery.length > 10) {
-      throw badRequest('VALIDATION_FAILED', 'At most 10 gallery images are allowed.');
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'At most 10 gallery images are allowed.',
+      );
     }
     const galleryUrls = rawGallery
       .map((u) => cleanOptionalUrl(u))
@@ -381,7 +394,8 @@ export class WebsiteService {
     const showGlobally = settingsRes.data.showPricesGlobally;
     const data = products.map((p) => {
       const available = p.inventoryBatches.reduce(
-        (sum, b) => sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
+        (sum, b) =>
+          sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
         0,
       );
       return {
@@ -447,7 +461,8 @@ export class WebsiteService {
     ]);
     if (!p) throw notFound('product');
     const available = p.inventoryBatches.reduce(
-      (sum, b) => sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
+      (sum, b) =>
+        sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
       0,
     );
     return {
@@ -492,7 +507,12 @@ export class WebsiteService {
         ? body.productId.trim()
         : null;
 
-    if (shopName.length < 2 || contactName.length < 2 || phone.length < 8 || message.length < 2) {
+    if (
+      shopName.length < 2 ||
+      contactName.length < 2 ||
+      phone.length < 8 ||
+      message.length < 2
+    ) {
       throw badRequest(
         'VALIDATION_FAILED',
         'Shop name, contact name, phone (8+ chars), and message are required.',
@@ -565,10 +585,13 @@ export class WebsiteService {
     actorId: string,
   ) {
     if (!isUuid(id)) throw notFound('inquiry');
-    const existing = await this.prisma.websiteInquiry.findUnique({ where: { id } });
+    const existing = await this.prisma.websiteInquiry.findUnique({
+      where: { id },
+    });
     if (!existing) throw notFound('inquiry');
 
-    const status = typeof body.status === 'string' ? body.status : existing.status;
+    const status =
+      typeof body.status === 'string' ? body.status : existing.status;
     if (!INQUIRY_STATUSES.has(status)) {
       throw badRequest(
         'VALIDATION_FAILED',
@@ -577,7 +600,9 @@ export class WebsiteService {
     }
 
     const note =
-      body.note === undefined ? existing.note : cleanString(body.note, 500) || null;
+      body.note === undefined
+        ? existing.note
+        : cleanString(body.note, 500) || null;
 
     const updated = await this.prisma.websiteInquiry.update({
       where: { id },

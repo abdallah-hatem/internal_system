@@ -9,6 +9,10 @@ Last updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the main 
 
 ---
 
+**S&F v2: Website CMS, Primary product photo, & Storefront/Requests removal** — 2026-12-17, owner (on branch `v2`). Old `apps/storefront` and the office `Requests` sidebar tab are removed, replaced by Website CMS (`site_settings`, `website_inquiries`, product website publishing fields, public `/api/v1/public/website/*` endpoints with toggleable wholesale pricing and `WEBSITE_INQUIRY_RECEIVED` partner notifications; §12). Products support a chosen **Main** photo (`file_assets.is_primary`, `PUT /api/v1/files/:id/primary`, auto-primary on first upload, auto-fallback on delete), and Products/Categories render as 9/page card grids with top-level root pagination for Categories (§3).
+
+---
+
 **A new cycle splits its profit equally** — 2026-12-16, owner ("we 4 always take 25% until we say otherwise"). On `feature/default-equal-split`, PR to `dev`. Every new cycle's active core partners start with 100 ÷ n of the profit each (25 with four; four decimals, the last to join taking the residual), set once in `CyclesService.create` for the wizard, the assistant and the seeds; Change split stays the way to say otherwise. Capital still comes back by contribution. Guesses: the default alone is no basis while nothing is put in (the funding note and `CYCLE_NOT_FUNDED` stay); a core partner added while the split is still the default re-splits it equally; an investor added gets no default share, so the split reads partial until it is agreed. Existing cycles untouched. §8.
 
 ---

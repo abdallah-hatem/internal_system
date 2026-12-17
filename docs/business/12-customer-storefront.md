@@ -543,3 +543,11 @@ list when it is off.
 
 ---
 
+
+### v2: Old Storefront & Requests removed, replaced by B2B Public Website & Website CMS — DECIDED 2026-12-17 (owner, on `v2`)
+
+- **Old storefront (`apps/storefront`) removed** and **Requests** removed from the office sidebar (`nav-model.ts`).
+- Replaced by a brand-new **B2B Public Website (`apps/site`, planned)** controlled 100% from the Office Dashboard's **Website CMS (`/website`, `CORE_PARTNER`)**:
+  - `SiteSettings` stores company branding, hero copy (EN/AR), WhatsApp/phone/address, and a global `showWholesalePrices` toggle.
+  - Each `Product` has `publishedOnWebsite`, `websiteFeatured`, `websiteSortOrder`, `websiteBadgeEn`/`Ar`, `websitePriceVisibility` (`INHERIT` / `SHOW` / `HIDE`), and `websiteGalleryUrls`.
+  - Public endpoints under `/api/v1/public/website/*` (`@Surface('public')`, edge-cacheable) serve published catalog items (resolving price visibility per product/global setting) and accept B2B quote inquiries (`WebsiteInquiry`), notifying all active `CORE_PARTNER` users via `WEBSITE_INQUIRY_RECEIVED`.
