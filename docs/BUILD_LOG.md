@@ -28,7 +28,15 @@ Stops only for: money, missing access, irreversible data loss.
     whether v2's Categories tab should keep v1's search box (§3 bilingual search) — logged as a GUESS to restore it.
     Local `motorcycle_parts_v2` migrated to `20261217170000_website_cms_match_schema`. Plan: one quiet push at the end
     of the shop build so a full e2e run completes.
+  - ✅ **Backend merged** (merge 33f50128; fc7827e4…637d4219): `modules/shop`, migration `20261217200000_public_shop`
+    (ShopOrder + lines/events/proofs, slugs, settings, DB checks that an order adds up), business rules in
+    `docs/business/24-public-shop.md`. 19 invariant tests TC-INV-97..115 (18 proven to fail on sabotage), shop.spec 21,
+    shop-schema.db.spec 9. Decisions in §24: delivery fee booked as other income beside the sale; cancel after payment
+    needs `refunded`; COD refused = credit-note return, no money; order numbers `SF-` + 7 digits; per-IP in-memory
+    rate limits. Local v2 DB migrated and shop settings seeded (InstaPay marked PLACEHOLDER). Known e2e clash:
+    TC-PORTAL-03 vs spec 34's "Cost Check" product name.
   - Wave 2 started: **office** (shop/office) — Online orders page + shop settings in the Website CMS, against the contract.
+  - Wave 2: **integrate** (shop/integrate) — site on the real API, codes aligned, e2e purchase flow against the API.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
   - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
   - **Completed Office Tabs (mockup-approved & visually verified):**
