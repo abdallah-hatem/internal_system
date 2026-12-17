@@ -65,8 +65,15 @@ Stops only for: money, missing access, irreversible data loss.
     14 skeletons, 7 categories-collapse, 4 arabic-names, 2 deactivate, 2 TC-ROW-01, TC-BC-06, TC-ARS-01, TC-SHP-13,
     TC-MENU-08, TC-ARR-05. Wave 4 (shop/e2efix): each one reproduced and either fixed in the app (regression) or
     rewritten to check the same rule on v2's UI (on-purpose change); then v2 visual baselines.
-  - Polish queued: the site's hero still shows the B2B default copy ("…Off Your Shelves") — the SiteSettings defaults
-    and seed get B2C copy.
+  - ✅ **Wave 3a merged** (merge 840a32d8; 52e1dae9…75d2557d): **20-minute hold** (InstaPay expires without proof;
+    COD lapsed hold releases units, confirm re-takes stock or NOT_ENOUGH_STOCK — GUESS in §24; site shows minutes/mm:ss,
+    never "held"); `GET /shop/orders/summary` (goods only, Cairo day — GUESS); rider copy ("Gear up for the road." /
+    «جهّز موتوسيكلك للطريق.», brand "S&F Moto") via defaults, seed and a data migration touching only unchanged rows;
+    six shop checks in `check-data.sh` (each proven to catch a broken row). Real-API e2e 17/17, invariants 20/20 incl.
+    TC-INV-116. Local `motorcycle_parts_v2` migrated. Known pre-existing flake: `running-cost-allocation.db` ties on
+    created-at (fails ~2 of 4 on fcef5f38).
+  - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
+    English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
   - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
   - **Completed Office Tabs (mockup-approved & visually verified):**
