@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_IS_LOCAL, STORE, WEB } from './tests/support/env';
+import { API_IS_LOCAL, WEB } from './tests/support/env';
 
 /** True when the suite is aimed at a deployed API rather than localhost. */
 const REMOTE = !API_IS_LOCAL;
@@ -64,14 +64,10 @@ export default defineConfig({
     navigationTimeout: 30_000,
   },
 
-  // Two apps, one harness. The storefront is a separate origin (`STORE_URL`,
-  // 3002 by default), so it needs its own baseURL — but it must NOT get its
-  // own config: `globalSetup` snapshots the run's database, and two Playwright
-  // runs against the same database is the one thing `CLAUDE.md` rule 6 exists
-  // to stop (give each agent its own: `scripts/agent-env.sh`). A second
-  // project shares this file's globalSetup, its single worker and its
-  // sequential ordering, so the store is tested with the office rather than
-  // beside it.
+  // One project per target. v2 removed apps/storefront (2026-12-17), and its
+  // project with it. Extra projects share this file's globalSetup, its single
+  // worker and its sequential ordering, so nothing runs two Playwright runs
+  // against one database (CLAUDE.md rule 6).
   projects: [
     {
       name: 'chromium',
@@ -84,7 +80,7 @@ export default defineConfig({
       // run against the wrong target.
       // A project's testIgnore replaces the top-level one rather than adding
       // to it, so the visual opt-in is repeated here.
-      testIgnore: [/(storefront\.spec\.ts|production.*\.spec\.ts)$/, ...(VISUAL ? [] : [/visual.*\.spec\.ts$/])],
+      testIgnore: [/production.*\.spec\.ts$/, ...(VISUAL ? [] : [/visual.*\.spec\.ts$/])],
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -101,14 +97,6 @@ export default defineConfig({
       // nowhere is worse than one that fails.
       testMatch: /production.*\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'storefront',
-      testMatch: /storefront\.spec\.ts$/,
-      // A phone, because that is what this app is. The bottom bar, the sheets
-      // and the two-column grid are all sized for one, and a 1280px window
-      // tests a layout nobody uses.
-      use: { ...devices['Pixel 7'], baseURL: STORE },
     },
   ],
 });

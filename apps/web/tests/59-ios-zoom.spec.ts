@@ -14,7 +14,7 @@
  *  and the file would look correct either way.
  */
 import { test, expect, devices } from '@playwright/test';
-import { WEB, STORE } from './support/env';
+import { WEB } from './support/env';
 
 /** Every font-size, in px, of the controls a person can focus on this page. */
 function sizes() {
@@ -46,18 +46,7 @@ test.describe('No zoom on focus', () => {
     await ctx.close();
   });
 
-  test('TC-ZOOM-02: storefront fields are at least 16px on a touch device', async ({ browser }) => {
-    const ctx = await browser.newContext({ ...devices['iPhone 13'] });
-    const page = await ctx.newPage();
-    const res = await page.goto(STORE);
-    test.skip(!res || !res.ok(), 'storefront is not running');
-    await page.locator('input').first().waitFor({ timeout: 15000 });
-
-    const found = await page.evaluate(sizes);
-    expect(found.length).toBeGreaterThan(0);
-    for (const f of found) expect(f.px, `${f.tag} is ${f.px}px — Safari will zoom`).toBeGreaterThanOrEqual(16);
-    await ctx.close();
-  });
+  // TC-ZOOM-02 measured the storefront's fields; v2 removed apps/storefront.
 
   test('TC-ZOOM-03: the desktop layout keeps its 14px fields', async ({ browser }) => {
     // The rule is scoped to coarse pointers on purpose. Bumping every field to
