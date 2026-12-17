@@ -21,6 +21,13 @@ Stops only for: money, missing access, irreversible data loss.
     to fail when broken), Playwright purchase flow at 390/1440 green against the mock; CI job `site`. Not yet on the
     real API. Decisions: idempotency key and phone kept per tab (never in a URL); COD above the cap shown disabled with
     the reason; gauges show stock / delivery / payment / hold until products carry spec fields.
+  - **CI on v2 (agent report 2026-12-17):** lint, both typechecks, web vitest (2160), API jest (2756 + DB suites in CI),
+    schema check and builds pass on GitHub; e2e has never finished — every push cancels the ~50-min run. Fixes pushed
+    for ~1,000 e2e tests seen; ~330 e2e and the visual step never ran (baselines will differ after the redesign).
+    Open: TC-ARR-05 (product batches vs inventory arrival dates), TC-ROW-01 (Arabic purchase-form rows at 1440), and
+    whether v2's Categories tab should keep v1's search box (§3 bilingual search) — logged as a GUESS to restore it.
+    Local `motorcycle_parts_v2` migrated to `20261217170000_website_cms_match_schema`. Plan: one quiet push at the end
+    of the shop build so a full e2e run completes.
   - Wave 2 started: **office** (shop/office) — Online orders page + shop settings in the Website CMS, against the contract.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
   - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
