@@ -75,6 +75,13 @@ Stops only for: money, missing access, irreversible data loss.
   - ✅ Polish 5b merged: running-cost-allocation.db flake was the spec's `partsOf` ordering on tied `created_at`
     (production never reads part order) — sorted by cycle then id, 10/10 runs; office theme toggle label/title
     translated (`nav.switchToLight/Dark`), 4 tests. web vitest 2227.
+  - **UI audit (wave 5)** of the shop + Online orders + Website: 79 screens, 746 shots (227 looked at). 11 major,
+    19 minor, 5 nit; plus an API bug: `PUT /website/settings` saves then 500s (audit log gets the non-UUID settings id).
+    Majors: a hard-coded English "HOLD" badge on the product gauge (owner's no-hold rule), stepper order in LTR, broken
+    first/last pager chevrons, office order drawer items cut at 390, CMS products slug column off-screen at 390,
+    destructive buttons 2.3:1 in dark, assistant FAB covering content at 390, InstaPay copy on cash orders, maintenance
+    hiding a running order page, no `dir="auto"` on address/notes, hero callouts over the dial in RTL.
+    Wave 6: shop/fixsite (site findings) and shop/fixoffice (office findings + the settings 500), then re-audit.
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
