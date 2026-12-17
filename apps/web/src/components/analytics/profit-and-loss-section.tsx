@@ -639,6 +639,7 @@ function WhereMoneyWent({
           </div>
           <div className="h-2 overflow-hidden rounded-[4px] bg-muted">
             <div
+              data-testid="pnl-cogs-bar"
               className="h-full rounded-[4px] bg-accent-500"
               style={{ width: `${Math.max(3, cogsShare)}%` }}
             />

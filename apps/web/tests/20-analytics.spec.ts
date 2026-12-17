@@ -173,20 +173,25 @@ test.describe('Analytics page', () => {
     }
   });
 
-  test('TC-ANA-06: the waterfall’s bars have width, not just labels', async ({ page, request }) => {
+  test('TC-ANA-06: the bars in Where the money went have width, not just labels', async ({ page, request }) => {
+    // v2 (2026-12-17) shows sales-to-net as ledger rows; the bars live in
+    // "Where the money went", cost of goods first.
     const h = { Authorization: `Bearer ${await token(request)}` };
     const pnl = (await (await request.get(`${API}/analytics/profit-and-loss`, { headers: h })).json()).data;
-    test.skip(pnl.salesEgp === 0, 'nothing sold yet');
+    test.skip(pnl.cogsEgp === 0, 'nothing sold yet');
     await login(page);
     await page.goto(`${BASE}/en/analytics?period=all`);
-    const sales = page.getByTestId('pnl-waterfall').locator('[data-line="sales"] [data-wf-bar]');
-    await expect(sales).toBeAttached({ timeout: 10000 });
+    const bar = page.getByTestId('pnl-where-money-went').getByTestId('pnl-cogs-bar');
+    await expect(bar).toBeAttached({ timeout: 10000 });
 
     // A percentage width inside a track with no width of its own collapses to
     // nothing, which once drew a chart as a row of labels with no bars at all.
-    // Sales fill the track: the widest bar there is.
-    const width = await sales.evaluate((e) => (e as HTMLElement).getBoundingClientRect().width);
-    expect(width).toBeGreaterThan(100);
+    const [width, track] = await bar.evaluate((e) => [
+      e.getBoundingClientRect().width,
+      (e.parentElement as HTMLElement).getBoundingClientRect().width,
+    ]);
+    expect(track).toBeGreaterThan(100);
+    expect(width).toBeGreaterThanOrEqual(track * 0.03 - 1);
   });
 
   test('TC-ANA-09: Profit and loss opens on This month; an address naming a period still wins', async ({ page }) => {
