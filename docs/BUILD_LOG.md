@@ -1,10 +1,21 @@
 # Build log
 
-Run mode: no build-software run is active. The last autonomous run was chosen 2026-10-10; since then work is done
-feature by feature at the owner's word, each on its own branch, merged and shipped when he says.
-Goal (current, 2026-10-27): the "Next up" list below, top first.
+Run mode: **autonomous, feature mode, on `v2`** — chosen 2026-12-17 by the owner: "start the backend, move autonomously
+dont ask me for anything ok until you have the full functioning website with the admin panel integration thats your goal".
+Goal: the B2C shop (`apps/site`) working end to end with the office (Online orders, shop settings), per
+`docs/specs/2026-12-17-b2c-shop-plan.md` (contract §10, `packages/shared/src/shop.ts`) and the "Night ride" design,
+dark and light with a switch. Push to `origin v2` only; never a PR into dev/master. Branch work lives in worktrees under
+`../sf-shop-wt/<task>` on `shop/<task>` branches cut from `v2`, merged into `v2` by the main thread.
+Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
+- **2026-12-17 — shop build (autonomous):**
+  - Decided: Night ride, **both themes with a switch** (follows the system setting; the buyer can override). Payment
+    InstaPay (proof upload, approved by hand) + cash on delivery. Owner's "go" made every GUESS in the plan the decision.
+  - Contract fixed and pushed (07d48848).
+  - Decision (agent): email is built behind `SHOP_EMAIL_*` env and stays off until the owner gives a provider key —
+    buyers are told by one-tap WhatsApp from the office meanwhile. Logged under Waiting on the owner.
+  - Wave 1 (parallel): **backend** (shop/backend) · **site foundation + catalogue pages** (shop/site).
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
   - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
   - **Completed Office Tabs (mockup-approved & visually verified):**
@@ -200,6 +211,8 @@ branch only (GUESS); one short heading per samples order instead of a sentence r
 State of the product and of production's data: `docs/where-things-stand.md`.
 
 ## Waiting on the owner
+- **Shop, before launch:** the InstaPay address, account name and QR; delivery fees per governorate and who delivers;
+  the domain; an email provider key (Resend or similar) if buyers should get email. — 2026-12-17
 - Every guess the system is built on and every open question (88 items) is on the Rules Review page,
   `https://claude.ai/artifact/Dcr2nHwoT8gygvVhu3bBrG`; his answers are saved in its database (`answers`, one document per
   item) for Claude to read and apply, with BUSINESS_LOGIC updated from them.
