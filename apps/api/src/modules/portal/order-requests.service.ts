@@ -9,11 +9,7 @@ import {
   pad,
 } from '../../common/references';
 import { availableByProduct } from '../../common/available-stock';
-import {
-  freeOnBatch,
-  liveHeldByBatch,
-  lockBatchesOf,
-} from '../../common/batch-stock';
+import { holdUnits, lockBatchesOf } from '../../common/batch-stock';
 import { channelFor } from './portal-pricing';
 import { listPricesFor } from '../../common/default-price';
 import { PortalNotifier } from '../notifications/portal-notifier.service';
@@ -217,72 +213,19 @@ export class OrderRequestsService {
     return { data: created };
   }
 
-  /**
-   * Set the units aside, oldest batch first.
-   *
-   * FIFO matches how a sale allocates, so a request holds the same units the
-   * order would have taken. Holding the newest instead would leave the oldest
-   * stock ageing on the shelf behind a hold that never touches it.
-   */
+  /** Set the units aside: the one definition of a hold (`holdUnits`). */
   private async holdStock(
     tx: Prisma.TransactionClient,
     orderRequestId: string,
     wanted: Map<string, Prisma.Decimal>,
     expiresAt: Date,
   ) {
-    for (const [productId, qty] of wanted) {
-      let remaining = qty;
-
-      const batches = await tx.inventoryBatch.findMany({
-        where: {
-          productId,
-          verificationStatus: 'VERIFIED',
-          saleableQty: { gt: 0 },
-        },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      });
-      // What is free on each batch, not what the batch holds: an earlier
-      // request may already be sitting on part of it. The batches are locked
-      // (`submit`), so this stays true until the holds below are written.
-      const held = await liveHeldByBatch(
-        tx,
-        batches.map((b) => b.id),
-      );
-
-      for (const batch of batches) {
-        if (remaining.lte(0)) break;
-
-        const free = freeOnBatch({
-          verificationStatus: batch.verificationStatus,
-          saleableQty: batch.saleableQty,
-          heldQty: held.get(batch.id) ?? 0,
-        });
-        if (free.lte(0)) continue;
-
-        const take = Prisma.Decimal.min(free, remaining);
-        await tx.inventoryReservation.create({
-          data: {
-            batchId: batch.id,
-            orderRequestId,
-            qty: take,
-            expiresAt,
-            status: 'ACTIVE',
-          },
-        });
-        remaining = remaining.sub(take);
-      }
-
-      if (remaining.gt(0)) {
-        // The availability check above passed and yet the batches cannot cover
-        // it. That means something changed under us inside the transaction, and
-        // the honest response is to fail rather than hold less than was asked
-        // for and let the shop believe otherwise.
-        throw conflict(
-          'STOCK_TAKEN_MEANWHILE',
-          'Some of that stock was taken while your request was being placed. Please try again.',
-        );
-      }
-    }
+    await holdUnits(tx, { orderRequestId }, wanted, expiresAt, () =>
+      conflict(
+        'STOCK_TAKEN_MEANWHILE',
+        'Some of that stock was taken while your request was being placed. Please try again.',
+      ),
+    );
   }
 
   // ── Reading ─────────────────────────────────────────────────────────

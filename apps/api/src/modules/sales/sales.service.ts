@@ -1261,6 +1261,60 @@ export class SalesService {
   }
 
   /**
+   * A sale made from a public shop order (BUSINESS_LOGIC §24, 2026-12-17),
+   * inside the caller's transaction: create, confirm and — for an InstaPay
+   * order whose money the office found — pay in full. The same `prepareDraft`,
+   * `confirmWithin` and `payInFullWithin` every other sale goes through, so the
+   * sale is like any other and counts in the dashboard the same way. The shop
+   * order's own holds must be consumed by the caller first, in the same
+   * transaction, or the units would be counted as held and as sold.
+   *
+   * Nothing is written after the commit here: call `announceCreated` with what
+   * this returns once the caller's transaction has committed.
+   */
+  async createConfirmedWithin(
+    tx: Db,
+    data: CreateSaleOrderInput,
+    actorId: string,
+    paidWith?: PaymentMethod | 'INSTAPAY',
+  ) {
+    const draft = await this.prepareDraft(tx, data, actorId);
+    const order = await tx.saleOrder.create({
+      data: draft,
+      include: { items: true, customer: true },
+    });
+    const confirmed = await this.confirmWithin(
+      tx,
+      order.id,
+      actorId,
+      order.version,
+    );
+    const paid = paidWith
+      ? await this.payInFullWithin(tx, order.id, paidWith, actorId)
+      : null;
+    const settled = await tx.saleOrder.findUniqueOrThrow({
+      where: { id: order.id },
+      include: { items: true, customer: true },
+    });
+    return { order, confirmed, paid, settled };
+  }
+
+  /** After `createConfirmedWithin` committed: the audit rows, the low-stock alert and the news — each once. */
+  async announceCreated(
+    outcome: Awaited<ReturnType<SalesService['createConfirmedWithin']>>,
+    actorId: string,
+  ) {
+    await this.audit.log({
+      actorUserId: actorId,
+      action: 'CREATE',
+      entityType: 'SaleOrder',
+      entityId: outcome.order.id,
+      afterJson: outcome.order,
+    });
+    return this.afterConfirmedAndPaid(outcome, actorId);
+  }
+
+  /**
    * Receive the whole of what a just-confirmed order owes, on that order,
    * inside the caller's transaction — the one definition of "paid in full
    * with the sale", for the walk-in sale and Confirm & paid (§4) alike.
@@ -1277,7 +1331,7 @@ export class SalesService {
   private async payInFullWithin(
     tx: Db,
     orderId: string,
-    method: PaymentMethod,
+    method: PaymentMethod | 'INSTAPAY',
     actorId: string,
   ) {
     const order = await tx.saleOrder.findUniqueOrThrow({

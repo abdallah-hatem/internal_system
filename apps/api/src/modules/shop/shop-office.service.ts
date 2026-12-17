@@ -1,0 +1,659 @@
+import { Injectable, Logger } from '@nestjs/common';
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type and RefundMethod an enum value; neither is data access
+import { Prisma, RefundMethod } from '@prisma/client';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { badRequest, notFound } from '../../common/api-error';
+import { businessToday } from '../../common/dates';
+import { isUuid } from '../../common/uuid';
+import { lockBatchesOf } from '../../common/batch-stock';
+import { AuditService } from '../audit/audit.service';
+import { SalesService } from '../sales/sales.service';
+import { PaymentsService } from '../payments/payments.service';
+import { ReturnsService } from '../returns/returns.service';
+import {
+  shopCancelSchema,
+  shopOrderStatusSchema,
+  shopReasonSchema,
+  shopVersionSchema,
+  type OfficeShopActionResult,
+  type ShopOrderStatus,
+} from '../../shared-contract/shop';
+import { NEEDS_ACTION, nextStatus, type ShopAction } from './shop-order-status';
+import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
+import { parseOrRefuse } from './zod-refusal';
+
+type Tx = Prisma.TransactionClient;
+type Row = Prisma.ShopOrderGetPayload<{ include: { lines: true } }>;
+type Sale = Awaited<ReturnType<SalesService['createConfirmedWithin']>>;
+
+const FEE_TYPE = 'OTHER_INCOME';
+/**
+ * GUESS 2026-12-17: the delivery fee the buyer pays is other income (§9), not a
+ * sale — the courier's bill is an expense (`transport_delivery`) when it is
+ * paid. The goods are the sale and the sale's payment; the fee is one ledger
+ * row beside it, so the money recorded is exactly the order's total.
+ */
+const FEE_CATEGORY = 'other_income';
+
+/**
+ * The office's side of a shop order (BUSINESS_LOGIC §24): the Online orders
+ * list and its buttons. Every action is CORE_PARTNER only (the controller),
+ * takes the version the screen showed, moves along `SHOP_MOVES` only, is
+ * audited, and answers with the message to send the buyer.
+ *
+ * A sale is made through `SalesService` and nowhere else, so it is a sale like
+ * any other — on the dashboard, in the customer's statement, in the cycle's
+ * profit. Money is recorded through `PaymentsService`; a refund or a refused
+ * delivery is the existing sale return.
+ */
+@Injectable()
+export class ShopOfficeService {
+  private readonly log = new Logger(ShopOfficeService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private orders: ShopOrdersService,
+    private sales: SalesService,
+    private payments: PaymentsService,
+    private returns: ReturnsService,
+    private audit: AuditService,
+  ) {}
+
+  // ── The list ────────────────────────────────────────────────────────
+
+  async list(query: Record<string, unknown>, imageBase: string) {
+    await this.orders.expireLapsed();
+    const page = Math.max(1, Math.floor(Number(query.page) || 1));
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Math.floor(Number(query.pageSize) || 20)),
+    );
+    const where: Prisma.ShopOrderWhereInput = {};
+    if (query.status !== undefined && query.status !== '') {
+      const statuses = (
+        typeof query.status === 'string' ? query.status : ''
+      ).split(',');
+      const parsed = statuses.map((s) => shopOrderStatusSchema.safeParse(s));
+      if (parsed.some((p) => !p.success)) {
+        throw badRequest('VALIDATION_FAILED', 'Unknown status.', {
+          fields: 'status',
+        });
+      }
+      where.status = { in: statuses as ShopOrderStatus[] };
+    }
+    const term = typeof query.search === 'string' ? query.search.trim() : '';
+    if (term) {
+      where.OR = [
+        { number: { contains: term, mode: 'insensitive' } },
+        { buyerPhone: { contains: term.replace(/\D/g, '') || term } },
+        { buyerName: { contains: term, mode: 'insensitive' } },
+      ];
+    }
+    const total = await this.prisma.shopOrder.count({ where });
+    // Needing action first (a proof to check, a cash order to call), then
+    // newest. Two queries rather than a CASE the ORM cannot write.
+    const urgentWhere = { AND: [where, { status: { in: [...NEEDS_ACTION] } }] };
+    const urgentCount = await this.prisma.shopOrder.count({
+      where: urgentWhere,
+    });
+    const skip = (page - 1) * pageSize;
+    const ids: string[] = [];
+    if (skip < urgentCount) {
+      const urgent = await this.prisma.shopOrder.findMany({
+        where: urgentWhere,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        skip,
+        take: pageSize,
+        select: { id: true },
+      });
+      ids.push(...urgent.map((o) => o.id));
+    }
+    if (ids.length < pageSize) {
+      const rest = await this.prisma.shopOrder.findMany({
+        where: { AND: [where, { status: { notIn: [...NEEDS_ACTION] } }] },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: Math.max(0, skip - urgentCount),
+        take: pageSize - ids.length,
+        select: { id: true },
+      });
+      ids.push(...rest.map((o) => o.id));
+    }
+    const rows = await Promise.all(ids.map((id) => this.orders.load(id)));
+    return {
+      data: rows.map((o) => this.orders.presentOffice(o, imageBase)),
+      meta: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+        needsAction: urgentCount,
+      },
+    };
+  }
+
+  async detail(id: string, imageBase: string) {
+    if (!isUuid(id)) throw notFound('shopOrder');
+    await this.orders.expireLapsed();
+    return this.orders.presentOffice(await this.orders.load(id), imageBase);
+  }
+
+  // ── The buttons ─────────────────────────────────────────────────────
+
+  /** InstaPay money found: the sale, paid in full by InstaPay, on the held stock. */
+  async paymentReceived(
+    id: string,
+    body: unknown,
+    actorId: string,
+    imageBase: string,
+  ) {
+    const { version } = parseOrRefuse(shopVersionSchema, body);
+    const made: { sale?: Sale } = {};
+    const result = await this.move(
+      id,
+      'payment-received',
+      version,
+      actorId,
+      imageBase,
+      async (tx, o) => {
+        const sale = (made.sale = await this.makeSale(
+          tx,
+          o,
+          actorId,
+          'INSTAPAY',
+        ));
+        await this.recordFee(tx, o, actorId);
+        return {
+          saleOrderId: sale.order.id,
+          customerId: sale.order.customerId,
+          holdExpiresAt: null,
+          reason: null,
+        };
+      },
+    );
+    if (made.sale) await this.sales.announceCreated(made.sale, actorId);
+    return result;
+  }
+
+  /** The money was not there: back to awaiting payment, the hold renewed for another 24 hours. */
+  async paymentNotFound(
+    id: string,
+    body: unknown,
+    actorId: string,
+    imageBase: string,
+  ) {
+    const { version, reason } = parseOrRefuse(shopReasonSchema, body);
+    return this.move(
+      id,
+      'payment-not-found',
+      version,
+      actorId,
+      imageBase,
+      async (tx, o) => {
+        const holdExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        await tx.inventoryReservation.updateMany({
+          where: { shopOrderId: o.id, status: 'ACTIVE' },
+          data: { expiresAt: holdExpiresAt },
+        });
+        return { holdExpiresAt, reason };
+      },
+      reason,
+    );
+  }
+
+  /** A cash order confirmed by phone: the sale, unpaid, on the held stock. */
+  async confirm(id: string, body: unknown, actorId: string, imageBase: string) {
+    const { version } = parseOrRefuse(shopVersionSchema, body);
+    const made: { sale?: Sale } = {};
+    const result = await this.move(
+      id,
+      'confirm',
+      version,
+      actorId,
+      imageBase,
+      async (tx, o) => {
+        const sale = (made.sale = await this.makeSale(tx, o, actorId));
+        return {
+          saleOrderId: sale.order.id,
+          customerId: sale.order.customerId,
+          holdExpiresAt: null,
+          reason: null,
+        };
+      },
+    );
+    if (made.sale) await this.sales.announceCreated(made.sale, actorId);
+    return result;
+  }
+
+  async ship(id: string, body: unknown, actorId: string, imageBase: string) {
+    const { version } = parseOrRefuse(shopVersionSchema, body);
+    return this.move(id, 'ship', version, actorId, imageBase, () =>
+      Promise.resolve({}),
+    );
+  }
+
+  /** Delivered. For cash on delivery the cash is recorded: exactly the total, once. */
+  async deliver(id: string, body: unknown, actorId: string, imageBase: string) {
+    const { version } = parseOrRefuse(shopVersionSchema, body);
+    const done: {
+      paid?: Awaited<ReturnType<PaymentsService['recordWithin']>>;
+    } = {};
+    const result = await this.move(
+      id,
+      'deliver',
+      version,
+      actorId,
+      imageBase,
+      async (tx, o) => {
+        if (o.paymentMethod !== 'COD') return {};
+        const sale = await tx.saleOrder.findUniqueOrThrow({
+          where: { id: o.saleOrderId! },
+          select: {
+            id: true,
+            customerId: true,
+            outstanding: true,
+            total: true,
+          },
+        });
+        // The sale owes its goods and nothing has been paid on it; anything else
+        // means someone recorded money by hand, and taking the total again would
+        // collect it twice.
+        if (!new Prisma.Decimal(sale.outstanding).equals(o.subtotal)) {
+          throw badRequest(
+            'SHOP_SALE_ALREADY_PAID',
+            `The sale for ${o.number} already has money recorded on it, so the cash cannot be taken again.`,
+            { order: o.number },
+          );
+        }
+        done.paid = await this.payments.recordWithin(
+          tx,
+          {
+            customerId: sale.customerId,
+            amount: Number(o.subtotal),
+            currency: 'EGP',
+            receivedOn: new Date(businessToday()),
+            method: 'CASH',
+            reference: o.number,
+            orderId: sale.id,
+          },
+          actorId,
+        );
+        await this.recordFee(tx, o, actorId);
+        return {};
+      },
+    );
+    if (done.paid) {
+      await this.payments.logRecorded(done.paid, actorId);
+      await this.payments.announcePayment(done.paid.payment.id, actorId);
+    }
+    return result;
+  }
+
+  /**
+   * Refused at the door (cash on delivery): the sale is returned through the
+   * existing return — the units go back to the batches they left, the sale
+   * owes nothing — and no money is recorded.
+   */
+  async returned(
+    id: string,
+    body: unknown,
+    actorId: string,
+    imageBase: string,
+  ) {
+    const { version, reason } = parseOrRefuse(shopReasonSchema, body);
+    return this.claimThen(
+      id,
+      'returned',
+      version,
+      actorId,
+      imageBase,
+      reason,
+      async (o) => {
+        await this.returnWholeSale(
+          o,
+          reason,
+          RefundMethod.CREDIT_NOTE,
+          actorId,
+        );
+      },
+    );
+  }
+
+  /**
+   * Cancel, with a reason, before it ships. The units are released. After the
+   * money was received (PAID) it is a refund: the partner says he sent it back
+   * (`refunded: true`) and it is recorded — the goods as the existing return,
+   * refunded in cash, and the delivery fee's income undone.
+   */
+  async cancel(id: string, body: unknown, actorId: string, imageBase: string) {
+    const { version, reason, refunded } = parseOrRefuse(shopCancelSchema, body);
+    const peek = await this.find(id);
+    if (peek.status === 'PAID' && refunded !== true) {
+      throw badRequest(
+        'REFUND_REQUIRED',
+        `${peek.number} was paid. Send the money back by InstaPay first, then cancel with the refund recorded.`,
+        { order: peek.number, total: peek.total.toFixed(2) },
+      );
+    }
+    if (!peek.saleOrderId) {
+      // Nothing was sold yet: only the hold goes.
+      return this.move(
+        id,
+        'cancel',
+        version,
+        actorId,
+        imageBase,
+        async (tx, o) => {
+          await tx.inventoryReservation.updateMany({
+            where: { shopOrderId: o.id, status: 'ACTIVE' },
+            data: { status: 'RELEASED', releasedAt: new Date() },
+          });
+          return { holdExpiresAt: null, reason };
+        },
+        reason,
+      );
+    }
+    return this.claimThen(
+      id,
+      'cancel',
+      version,
+      actorId,
+      imageBase,
+      reason,
+      async (o) => {
+        if (o.status !== 'PAID') {
+          // A confirmed cash order: nothing was paid, so the sale is cancelled
+          // and its units go back.
+          await this.sales.cancelOrder(o.saleOrderId!, actorId);
+          return;
+        }
+        await this.returnWholeSale(o, reason, RefundMethod.CASH, actorId);
+        await this.prisma.$transaction((tx) => this.undoFee(tx, o, actorId));
+      },
+    );
+  }
+
+  // ── How a move is made ──────────────────────────────────────────────
+
+  /**
+   * One transaction: the order row locked, the version and the status table
+   * checked, the work done, the status moved and written into the history.
+   * Then, after the commit, the audit row and the buyer's message.
+   */
+  private async move(
+    id: string,
+    action: ShopAction,
+    version: number,
+    actorId: string,
+    imageBase: string,
+    work: (
+      tx: Tx,
+      o: Row,
+    ) => Promise<{
+      saleOrderId?: string;
+      customerId?: string;
+      holdExpiresAt?: Date | null;
+      reason?: string | null;
+    }>,
+    note?: string,
+  ): Promise<OfficeShopActionResult> {
+    if (!isUuid(id)) throw notFound('shopOrder');
+    const before = await this.prisma.$transaction(async (tx) => {
+      const o = await this.lock(tx, id);
+      const to = nextStatus(o, action, version);
+      const changes = await work(tx, o);
+      await tx.shopOrder.update({
+        where: { id },
+        data: {
+          ...changes,
+          status: to,
+          version: { increment: 1 },
+          events: {
+            create: { status: to, byUserId: actorId, note: note ?? null },
+          },
+        },
+      });
+      return { status: o.status, to };
+    });
+    return this.after(id, action, before, actorId, imageBase);
+  }
+
+  /**
+   * For the moves that go through a service with its own transaction (the
+   * return, cancelling a sale): the move is claimed first — row locked,
+   * version and status checked, status written — so a double click or two
+   * partners at once get STALE_VERSION and the sale is touched once. If the
+   * service then refuses, the claim is undone and the refusal passed on.
+   */
+  private async claimThen(
+    id: string,
+    action: ShopAction,
+    version: number,
+    actorId: string,
+    imageBase: string,
+    reason: string,
+    work: (o: Row) => Promise<void>,
+  ): Promise<OfficeShopActionResult> {
+    if (!isUuid(id)) throw notFound('shopOrder');
+    const claimed = await this.prisma.$transaction(async (tx) => {
+      const o = await this.lock(tx, id);
+      const to = nextStatus(o, action, version);
+      const event = await tx.shopOrderEvent.create({
+        data: { shopOrderId: id, status: to, byUserId: actorId, note: reason },
+      });
+      await tx.shopOrder.update({
+        where: { id },
+        data: { status: to, reason, version: { increment: 1 } },
+      });
+      return { o, to, eventId: event.id };
+    });
+    try {
+      await work(claimed.o);
+    } catch (err) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.shopOrderEvent.delete({ where: { id: claimed.eventId } });
+        await tx.shopOrder.update({
+          where: { id },
+          data: {
+            status: claimed.o.status,
+            reason: claimed.o.reason,
+            version: { increment: 1 },
+          },
+        });
+      });
+      throw err;
+    }
+    return this.after(
+      id,
+      action,
+      { status: claimed.o.status, to: claimed.to },
+      actorId,
+      imageBase,
+    );
+  }
+
+  private async after(
+    id: string,
+    action: ShopAction,
+    move: { status: ShopOrderStatus; to: ShopOrderStatus },
+    actorId: string,
+    imageBase: string,
+  ): Promise<OfficeShopActionResult> {
+    const order = await this.orders.load(id);
+    await this.audit.log({
+      actorUserId: actorId,
+      action: `SHOP_${action.toUpperCase().replace(/-/g, '_')}`,
+      entityType: 'ShopOrder',
+      entityId: id,
+      beforeJson: { status: move.status },
+      afterJson: {
+        status: move.to,
+        number: order.number,
+        saleOrderId: order.saleOrderId,
+      },
+    });
+    const told = await this.orders.tellBuyer(order);
+    return { order: this.orders.presentOffice(order, imageBase), ...told };
+  }
+
+  private async lock(tx: Tx, id: string): Promise<Row> {
+    await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${id}::uuid FOR UPDATE`;
+    const o = await tx.shopOrder.findUnique({
+      where: { id },
+      include: { lines: true },
+    });
+    if (!o) throw notFound('shopOrder');
+    return o;
+  }
+
+  private async find(id: string) {
+    if (!isUuid(id)) throw notFound('shopOrder');
+    const o = await this.prisma.shopOrder.findUnique({ where: { id } });
+    if (!o) throw notFound('shopOrder');
+    return o;
+  }
+
+  // ── The sale, the money and the units ───────────────────────────────
+
+  /**
+   * The order becomes a sale for a B2C customer — the one with this phone, or
+   * a new one — on the units the order holds. The holds are consumed inside
+   * this transaction, with the batches locked, so between the hold and the
+   * sale nobody can take them.
+   */
+  private async makeSale(
+    tx: Tx,
+    o: Row,
+    actorId: string,
+    paidWith?: 'INSTAPAY',
+  ) {
+    await lockBatchesOf(
+      tx,
+      o.lines.map((l) => l.productId),
+    );
+    await tx.inventoryReservation.updateMany({
+      where: { shopOrderId: o.id, status: 'ACTIVE' },
+      data: { status: 'CONSUMED', releasedAt: new Date() },
+    });
+    const customer = await this.customerFor(tx, o);
+    return this.sales.createConfirmedWithin(
+      tx,
+      {
+        customerId: customer.id,
+        channel: 'B2C',
+        currency: 'EGP',
+        items: o.lines.map((l) => ({
+          productId: l.productId,
+          quantity: l.qty,
+          unitPrice: Number(l.unitPrice),
+        })),
+      },
+      actorId,
+      paidWith,
+    );
+  }
+
+  /**
+   * The rider as a customer: found by phone among B2C customers, else made —
+   * verified, since the office has just taken their money or spoken to them.
+   * Serialised per phone, so two of their orders approved at once make one.
+   */
+  private async customerFor(tx: Tx, o: Row) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`shop-customer:${o.buyerPhone}`}))`;
+    const found = await tx.customer.findFirst({
+      where: { type: 'B2C', isWalkIn: false, phone: o.buyerPhone },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (found) {
+      if (found.verificationStatus !== 'VERIFIED') {
+        return tx.customer.update({
+          where: { id: found.id },
+          data: { verificationStatus: 'VERIFIED' },
+        });
+      }
+      return found;
+    }
+    return tx.customer.create({
+      data: {
+        type: 'B2C',
+        displayName: o.buyerName,
+        phone: o.buyerPhone,
+        email: o.buyerEmail,
+        verificationStatus: 'VERIFIED',
+      },
+    });
+  }
+
+  private async recordFee(tx: Tx, o: Row, actorId: string) {
+    if (!new Prisma.Decimal(o.deliveryFee).gt(0)) return;
+    await tx.financialTransaction.create({
+      data: {
+        type: FEE_TYPE,
+        category: FEE_CATEGORY,
+        direction: 'INFLOW',
+        amount: o.deliveryFee,
+        currency: 'EGP',
+        relatedType: 'SHOP_ORDER',
+        relatedId: o.id,
+        occurredOn: new Date(businessToday()),
+        reason: `Delivery fee for shop order ${o.number}`,
+        createdBy: actorId,
+      },
+    });
+  }
+
+  /** The fee handed back with a refund: its income row undone, pointing at it. */
+  private async undoFee(tx: Tx, o: Row, actorId: string) {
+    const fee = await tx.financialTransaction.findFirst({
+      where: {
+        relatedType: 'SHOP_ORDER',
+        relatedId: o.id,
+        category: FEE_CATEGORY,
+        direction: 'INFLOW',
+      },
+    });
+    if (!fee) return;
+    await tx.financialTransaction.create({
+      data: {
+        type: FEE_TYPE,
+        category: FEE_CATEGORY,
+        direction: 'OUTFLOW',
+        amount: fee.amount,
+        currency: 'EGP',
+        relatedType: 'SHOP_ORDER',
+        relatedId: o.id,
+        reversalOfId: fee.id,
+        occurredOn: new Date(businessToday()),
+        reason: `Delivery fee refunded for cancelled shop order ${o.number}`,
+        createdBy: actorId,
+      },
+    });
+  }
+
+  /** Every unit of the sale back, through the existing return. */
+  private async returnWholeSale(
+    o: Row,
+    reason: string,
+    refundMethod: RefundMethod,
+    actorId: string,
+  ) {
+    const items = await this.prisma.saleItem.findMany({
+      where: { saleOrderId: o.saleOrderId! },
+      select: { id: true, quantity: true },
+    });
+    await this.returns.create(
+      {
+        saleOrderId: o.saleOrderId!,
+        reason: `${o.number}: ${reason}`,
+        refundMethod,
+        items: items.map((i) => ({
+          saleItemId: i.id,
+          qty: Number(i.quantity),
+        })),
+      },
+      actorId,
+    );
+  }
+}
+
+export type { LoadedOrder };

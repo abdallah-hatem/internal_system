@@ -34,6 +34,7 @@ import { PartnerAccountsModule } from './modules/partner-accounts/partner-accoun
 import { ProfitDrawsModule } from './modules/profit-draws/profit-draws.module';
 import { StockTransfersModule } from './modules/stock-transfers/stock-transfers.module';
 import { WebsiteModule } from './modules/website/website.module';
+import { ShopModule } from './modules/shop/shop.module';
 
 @Module({
   imports: [
@@ -72,6 +73,7 @@ import { WebsiteModule } from './modules/website/website.module';
     ProfitDrawsModule,
     StockTransfersModule,
     WebsiteModule,
+    ShopModule,
   ],
   providers: [
     /**

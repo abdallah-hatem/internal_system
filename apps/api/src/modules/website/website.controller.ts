@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles, RolesGuard } from '../../common/guards/roles.guard';
 import { WebsiteService } from './website.service';
+import { ShopSettingsService } from '../shop/shop-settings.service';
 
 @ApiTags('Website CMS')
 @ApiBearerAuth()
@@ -20,7 +21,27 @@ import { WebsiteService } from './website.service';
 @Roles('CORE_PARTNER')
 @Controller('website')
 export class WebsiteController {
-  constructor(private website: WebsiteService) {}
+  constructor(
+    private website: WebsiteService,
+    private shopSettings: ShopSettingsService,
+  ) {}
+
+  @Get('shop-settings')
+  @ApiOperation({
+    summary: 'The shop: InstaPay, cash on delivery, fees, pages (CORE_PARTNER)',
+  })
+  async getShopSettings() {
+    return { data: await this.shopSettings.read() };
+  }
+
+  @Put('shop-settings')
+  @ApiOperation({ summary: 'Update the shop settings (CORE_PARTNER)' })
+  async updateShopSettings(
+    @Body() body: unknown,
+    @CurrentUser() user: { id: string },
+  ) {
+    return { data: await this.shopSettings.update(body, user.id) };
+  }
 
   @Get('settings')
   @ApiOperation({ summary: 'Read B2B website CMS settings (CORE_PARTNER)' })

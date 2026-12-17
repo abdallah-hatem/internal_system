@@ -63,6 +63,30 @@ export const NOTIFICATION_MESSAGES = {
       body: '{contactName} ({phone})',
     },
   },
+  // The public shop (BUSINESS_LOGIC §24, 2026-12-17). The proof is the one
+  // that needs action: a partner checks the money really arrived.
+  SHOP_ORDER_PLACED: {
+    en: {
+      title: 'New shop order {number} from {buyer}',
+      body: '{total} EGP',
+    },
+    ar: {
+      title: 'طلب جديد من المتجر {number} من {buyer}',
+      body: '{total} جنيه',
+    },
+  },
+  SHOP_PAYMENT_PROOF_SENT: {
+    en: {
+      title:
+        '{buyer} sent InstaPay proof for {number} — check the money arrived',
+      body: '{total} EGP',
+    },
+    ar: {
+      title:
+        '{buyer} أرسل إثبات تحويل InstaPay للطلب {number} — راجع وصول المبلغ',
+      body: '{total} جنيه',
+    },
+  },
   LOW_STOCK_DETECTED: {
     en: { title: 'Low stock detected: {products}' },
     ar: { title: 'مخزون منخفض: {products}' },
@@ -268,6 +292,7 @@ const PARAM_WORDS: Record<
     BANK: { en: 'Bank transfer', ar: 'تحويل بنكي' },
     CHEQUE: { en: 'Cheque', ar: 'شيك' },
     MOBILE_WALLET: { en: 'Mobile wallet', ar: 'محفظة إلكترونية' },
+    INSTAPAY: { en: 'InstaPay', ar: 'إنستاباي' },
   },
 };
 

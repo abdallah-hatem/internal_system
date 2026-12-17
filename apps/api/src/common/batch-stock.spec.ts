@@ -64,15 +64,23 @@ describe('stock is only taken one way (static)', () => {
   });
 
   it('every file that writes a hold locks the batches first', () => {
+    // Holds are written in one place, `holdUnits` (FIFO over the free units);
+    // a portal request and a public shop order (§24) both call it. Each caller
+    // must lock the batches before it, in the same file.
     const holds = files.filter((f) =>
       /inventoryReservation\.create\(/.test(f.text),
     );
-    expect(holds.map((f) => f.path)).toEqual([
+    expect(holds.map((f) => f.path)).toEqual(['common/batch-stock.ts']);
+    const callers = files.filter(
+      (f) => f.path !== 'common/batch-stock.ts' && /holdUnits\(/.test(f.text),
+    );
+    expect(callers.map((f) => f.path).sort()).toEqual([
       'modules/portal/order-requests.service.ts',
+      'modules/shop/shop-orders.service.ts',
     ]);
-    for (const f of holds) {
+    for (const f of callers) {
       const lock = f.text.indexOf('lockBatchesOf(tx');
-      const write = f.text.indexOf('inventoryReservation.create(');
+      const write = f.text.indexOf('holdUnits(');
       expect(lock).toBeGreaterThan(-1);
       expect(lock).toBeLessThan(write);
     }
