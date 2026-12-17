@@ -26,19 +26,17 @@ function applyThemeClass(mode: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>('light');
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'light';
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    // Light unless the user chose dark (owner 2026-12-17: "default should be light mode").
+    // The system's dark setting is deliberately not followed.
+    return stored === 'dark' ? 'dark' : 'light';
+  });
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    const initial: ThemeMode =
-      stored === 'dark' || stored === 'light'
-        ? stored
-        : window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light';
-    setThemeState(initial);
-    applyThemeClass(initial);
-  }, []);
+    applyThemeClass(theme);
+  }, [theme]);
 
   const setTheme = useCallback((next: ThemeMode) => {
     setThemeState(next);
