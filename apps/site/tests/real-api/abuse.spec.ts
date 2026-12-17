@@ -123,6 +123,10 @@ test('a sold-out product cannot be bought: not from its page, not from an old ca
   expect(bag.stockBand).toBe('OUT_OF_STOCK');
   await page.goto(`/ar/p/${SLUG.soldOut}`);
   await expect(page.getByRole('button', { name: 'نفدت' })).toBeDisabled();
+  // Nothing on the page offers to buy it: no quantity, no Buy now, no per-order limit.
+  await expect(page.getByRole('group', { name: 'الكمية' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'اشترِ الآن' })).toHaveCount(0);
+  await expect(page.getByText('لحد 10 قطع من المنتج الواحد في الطلب.')).toHaveCount(0);
 
   // A cart from before it sold out: checkout will not place it.
   await page.evaluate((id) => localStorage.setItem('sf-cart', JSON.stringify({ state: { lines: [{ productId: id, slug: 'hard-waist-bag', qty: 1 }] }, version: 1 })), bag.id);
@@ -209,4 +213,21 @@ test('an InstaPay order with no proof expires 20 minutes after it is placed, and
   const again = await placeViaApi(request, orderBody({ productId: q58.id, qty: 1, phone: newPhone() }));
   expect(again.status(), await again.text()).toBe(201);
   placed.push((await body<{ data: PublicShopOrder }>(again)).data.number);
+});
+
+test('an address the shop does not have answers 404, not 200, in both languages', async ({ page }) => {
+  const scriptErrors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /script tag/i.test(m.text())) scriptErrors.push(m.text());
+  });
+  for (const path of ['/ar/no-such-page-here', '/en/no-such-page-here', '/ar/a/b/c', `/ar/p/no-such-product-${Date.now()}`, `/en/c/no-such-category-${Date.now()}`]) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+    await expect(page.locator('.center-page .big'), path).toHaveText('404');
+  }
+  // Outside a language: sent to /ar first, then the same 404.
+  const res = await page.goto('/no-such-page-here');
+  expect(page.url()).toMatch(/\/ar\/no-such-page-here$/);
+  expect(res?.status()).toBe(404);
+  expect(scriptErrors).toEqual([]);
 });
