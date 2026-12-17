@@ -16,6 +16,12 @@ Stops only for: money, missing access, irreversible data loss.
   - Decision (agent): email is built behind `SHOP_EMAIL_*` env and stays off until the owner gives a provider key —
     buyers are told by one-tap WhatsApp from the office meanwhile. Logged under Waiting on the owner.
   - Wave 1 (parallel): **backend** (shop/backend) · **site foundation + catalogue pages** (shop/site).
+  - ✅ **Site merged** (7405a433, merge 489c19e6): `apps/site` on Next 16, every page of plan §2, dark + light with a
+    switch, Arabic default; runs on a mock of the shop API (`npm run dev:mock`); 51 component tests (22 guards proven
+    to fail when broken), Playwright purchase flow at 390/1440 green against the mock; CI job `site`. Not yet on the
+    real API. Decisions: idempotency key and phone kept per tab (never in a URL); COD above the cap shown disabled with
+    the reason; gauges show stock / delivery / payment / hold until products carry spec fields.
+  - Wave 2 started: **office** (shop/office) — Online orders page + shop settings in the Website CMS, against the contract.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
   - **Foundation & Backend:** `packages/shared` (`@sf/shared`) scaffolded; `apps/storefront` & sidebar `Requests` removed; Website CMS backend (`20261217100000_website_cms`, `modules/website/`) + Primary product photo (`20261217162000_file_asset_is_primary`, `PUT /files/:id/primary`); S&F Apex design tokens (`docs/DESIGN.md`, `globals.css`, Light/Dark, EN/AR RTL, Phosphor Duotone icons with bold-icon guard in `icons.test.tsx`).
   - **Completed Office Tabs (mockup-approved & visually verified):**
