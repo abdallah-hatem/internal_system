@@ -56,6 +56,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 ### The hold
 
+- **DECIDED 2026-12-17 (owner: "dont tell the user that a product is booked for him"):** the hold is internal. The
+  buyer is never told items are held, reserved or booked for them — the site shows only a deadline to pay (InstaPay) or
+  that we will call to confirm (COD), and an expired order reads as cancelled for not being paid or confirmed in time.
+
 - **DECIDED (plan GUESS, owner "go"):** an order holds its units for **24 hours** (`SHOP_HOLD_HOURS`). Unpaid (InstaPay)
   or unconfirmed (cash) by then, it is **Expired** and the units go back on sale; the buyer is told.
 - The deadline is the rule, not the job: a hold past its time is not counted against stock even before anything marks

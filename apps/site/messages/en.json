@@ -119,7 +119,7 @@
     "gaugeDeliveryFree": "Free delivery from {amount}",
     "gaugePay": "Ways to pay",
     "gaugePayValue": "{count, plural, =0 {—} one {1} other {#}}",
-    "gaugeHold": "Hours we hold it for you",
+    "gaugeHold": "Hours to pay",
     "hoursUnit": "h",
     "details": "Details",
     "category": "Category",
@@ -186,7 +186,7 @@
     "estimate": "We confirm the final price when you place the order.",
     "place": "Place order",
     "placing": "Placing your order…",
-    "holdHint": "Once placed, we hold the items for you for {hours} hours until your transfer reaches us.",
+    "holdHint": "Send the transfer within {hours} hours of placing the order, or the order is cancelled.",
     "holdHintCod": "Once placed, we call you to confirm before preparing it.",
     "closed": "We are not taking orders right now. You can still browse, and your cart is kept.",
     "fixErrors": "Check the highlighted fields.",
@@ -231,9 +231,9 @@
     "send": "I've paid — send proof",
     "sending": "Sending…",
     "needFile": "Choose the transfer screenshot first.",
-    "held": "We hold the items for you until {time}. Once you send the proof, the hold stays until we check it.",
-    "heldCod": "We hold the items for you until {time} while we call to confirm.",
-    "expiredHold": "The hold has ended.",
+    "held": "Pay by {time}. Once you send the proof, we check it and confirm your order.",
+    "heldCod": "We'll call you soon to confirm your order.",
+    "expiredHold": "The time to pay has passed.",
     "nextTitle": "After you send the proof",
     "next1Title": "We check our account",
     "next1Body": "We make sure the money really arrived, not from the screenshot alone.",
@@ -279,7 +279,7 @@
     "CANCELLED": "Cancelled",
     "EXPIRED": "Expired",
     "CANCELLEDBody": "This order was cancelled. Nothing more is needed from you.",
-    "EXPIREDBody": "The hold ran out before payment or confirmation, so the items went back on the shelf. You can order again.",
+    "EXPIREDBody": "This order was cancelled because it wasn't paid or confirmed in time. You can order again.",
     "RETURNEDBody": "The order came back to us and nothing was charged.",
     "DELIVEREDBody": "Delivered. Ride safe!",
     "orderAgain": "Order again"
@@ -337,7 +337,7 @@
     "STOCK_TAKEN_MEANWHILE": "Someone bought some of that stock while your order was being placed. Try again.",
     "SHOP_QTY_LIMIT": "At most {max} of one product per order. Lower the quantity.",
     "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for an order with another phone number. Press Place order again to start a new one.",
-    "SHOP_ORDER_EXPIRED": "This order expired: it was not paid within the time we held it. Place it again.",
+    "SHOP_ORDER_EXPIRED": "This order expired: it wasn't paid in time. Place it again.",
     "thisProduct": "this product"
   }
 }
