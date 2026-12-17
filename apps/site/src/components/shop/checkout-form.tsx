@@ -9,7 +9,7 @@ import { RadioCard } from '@/components/ui/radio-card';
 import { Select } from '@/components/ui/select';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { buildOrder, EMPTY_CHECKOUT, type CheckoutField, type CheckoutInput } from '@/lib/checkout';
 import { deliveryFee, freeDeliveryGap, paymentMethods, settleMethod } from '@/lib/checkout-rules';
@@ -18,7 +18,7 @@ import { nextPhoneValue } from '@/lib/phone';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
 import { useCartProducts } from '@/lib/use-cart-products';
 import { useErrorText } from '@/lib/use-error-text';
-import { pick } from '@/lib/localise';
+import { pick, productName } from '@/lib/localise';
 import { CartLines, LinesSkeleton } from './cart-lines';
 import { Money } from './money';
 
@@ -76,7 +76,16 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
       clearCart();
       router.push(`/order/${encodeURIComponent(order.number)}`);
     } catch (err) {
-      setApiError(errorText(err));
+      // The key answered to another phone (a retry after the number was changed): the next tap starts afresh.
+      if (err instanceof ApiError && err.code === 'IDEMPOTENCY_KEY_REUSED') clearCheckoutKey();
+      setApiError(
+        errorText(err, {
+          productName: (raw) => {
+            const hit = priced.find((p) => p.product.name === raw || p.product.id === raw);
+            return hit ? productName(locale, hit.product) : null;
+          },
+        }),
+      );
       refresh();
       inFlight.current = false;
       setSubmitting(false);

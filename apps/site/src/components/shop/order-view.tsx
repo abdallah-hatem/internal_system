@@ -269,11 +269,12 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
             <div className="kv">
               <div>
                 <small>{t('order.address')}</small>
-                <b>{ip.address}</b>
+                <b>{withBreakAfterAt(ip.address)}</b>
               </div>
               <CopyButton value={ip.address} />
             </div>
-            <p className="kv-foot">{t.rich('order.accountName', { name: ip.accountName, b: (c) => <b>{c}</b> })}</p>
+            {/* dir="auto" isolates a Latin account name inside the Arabic sentence, so the two never reorder each other. */}
+            <p className="kv-foot">{t.rich('order.accountName', { name: ip.accountName, b: (c) => <b dir="auto">{c}</b> })}</p>
             <div className="kv note">
               <div>
                 <small>{t('order.noteLabel')}</small>
@@ -380,3 +381,15 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
   );
 }
 
+/** "name@instapay" with a line-break opportunity after the "@", where a narrow screen should break it. */
+function withBreakAfterAt(address: string) {
+  const at = address.indexOf('@');
+  if (at < 0) return address;
+  return (
+    <>
+      {address.slice(0, at + 1)}
+      <wbr />
+      {address.slice(at + 1)}
+    </>
+  );
+}

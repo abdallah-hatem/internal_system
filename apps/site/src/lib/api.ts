@@ -12,8 +12,13 @@ import type {
  * The one way the shop talks to the API: `/api/v1/public/shop/*` (plan §10).
  * Pointing the site at another API is only NEXT_PUBLIC_API_URL.
  *
- * Bodies: a list is `{ data, meta }`, one record is the record itself, and a
- * refusal is `{ error: { code, message, params } }` (CLAUDE.md §9).
+ * Bodies, as the API sends them: one record is `{ data }`, a list `{ data, meta }`,
+ * and a refusal `{ error: { code, message, params } }` (CLAUDE.md §9).
+ *
+ * A refusal is told apart by its code, never by the HTTP status: the API sends
+ * almost every refusal as 400 (SHOP_CLOSED and NOT_ENOUGH_STOCK included),
+ * IDEMPOTENCY_KEY_REUSED as 409, TOO_MANY_REQUESTS as 429 and NOT_FOUND as
+ * 404, and none of that is a promise. The status stays on ApiError for logs.
  */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/$/, '');
 
@@ -55,16 +60,17 @@ async function request<T>(path: string, init: RequestInit & { next?: { revalidat
   }
   if (!res.ok) {
     const err = (body as { error?: { code?: string; message?: string; params?: ApiError['params'] } } | null)?.error;
-    const code = err?.code && /^[A-Z][A-Z0-9_]*$/.test(err.code) ? err.code : res.status === 429 ? 'TOO_MANY_REQUESTS' : 'ERROR';
+    // No code (a proxy's bare 502, an HTML error page): the generic message.
+    const code = err?.code && /^[A-Z][A-Z0-9_]*$/.test(err.code) ? err.code : 'ERROR';
     throw new ApiError(code, err?.message ?? `Request failed (${res.status})`, res.status, err?.params ?? {});
   }
   return body as T;
 }
 
-/** A single record may arrive bare or as `{ data }`; both read the same. */
-function one<T>(body: T | { data: T }): T {
-  if (body && typeof body === 'object' && 'data' in body && Object.keys(body).length === 1) return (body as { data: T }).data;
-  return body as T;
+/** Every success is `{ data }`. Anything else is not the shop API, and saying so beats rendering `undefined`. */
+function data<T>(body: { data: T }): T {
+  if (body && typeof body === 'object' && 'data' in body) return body.data;
+  throw new ApiError('ERROR', 'The shop API answered with something that is not { data }.', 200);
 }
 
 function readInit(opts: ReadOpts = {}) {
@@ -93,46 +99,44 @@ export function productQueryString(q: ProductListQuery): string {
 }
 
 export const api = {
-  config: (opts?: ReadOpts) => request<ShopConfig | { data: ShopConfig }>('/public/shop/config', readInit(opts)).then(one),
+  config: (opts?: ReadOpts) => request<{ data: ShopConfig }>('/public/shop/config', readInit(opts)).then(data),
 
-  categories: async (opts?: ReadOpts) => {
-    const body = await request<ShopCategory[] | { data: ShopCategory[] }>('/public/shop/categories', readInit(opts));
-    return Array.isArray(body) ? body : body.data;
-  },
+  categories: (opts?: ReadOpts) => request<{ data: ShopCategory[] }>('/public/shop/categories', readInit(opts)).then(data),
 
   products: (q: ProductListQuery, opts?: ReadOpts) =>
     request<PaginatedResponse<ShopProduct>>(`/public/shop/products${productQueryString(q)}`, readInit(opts)),
 
   product: (slug: string, opts?: ReadOpts) =>
-    request<ShopProduct | { data: ShopProduct }>(`/public/shop/products/${encodeURIComponent(slug)}`, readInit(opts)).then(one),
+    request<{ data: ShopProduct }>(`/public/shop/products/${encodeURIComponent(slug)}`, readInit(opts)).then(data),
 
   placeOrder: (order: CreateShopOrder) =>
-    request<PublicShopOrder | { data: PublicShopOrder }>('/public/shop/orders', {
+    // The idempotency key travels in the body (the contract's CreateShopOrder), so the same tap twice is one order.
+    request<{ data: PublicShopOrder }>('/public/shop/orders', {
       method: 'POST',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': order.idempotencyKey },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(order),
-    }).then(one),
+    }).then(data),
 
   order: (number: string, phone: string) =>
-    request<PublicShopOrder | { data: PublicShopOrder }>(
+    request<{ data: PublicShopOrder }>(
       `/public/shop/orders/${encodeURIComponent(number)}?phone=${encodeURIComponent(phone)}`,
       { cache: 'no-store' },
-    ).then(one),
+    ).then(data),
 
   sendProof: (number: string, fields: { file: File; phone: string; reference?: string }) => {
     const form = new FormData();
     form.set('file', fields.file);
     form.set('phone', fields.phone);
     if (fields.reference?.trim()) form.set('reference', fields.reference.trim());
-    return request<PublicShopOrder | { data: PublicShopOrder }>(
+    return request<{ data: PublicShopOrder }>(
       `/public/shop/orders/${encodeURIComponent(number)}/payment-proof`,
       { method: 'POST', cache: 'no-store', body: form },
-    ).then(one);
+    ).then(data);
   },
 };
 
-/** For server pages: a 404 from the API means "not listable", which the page turns into notFound(). */
+/** The API's NOT_FOUND: a product not listable, or an order whose number and phone do not match. By code, not status. */
 export function isNotFound(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 404 || err.code === 'NOT_FOUND');
+  return err instanceof ApiError && err.code === 'NOT_FOUND';
 }

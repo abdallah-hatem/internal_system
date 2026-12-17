@@ -1,9 +1,21 @@
 /**
  * A small stand-in for the shop API (plan §10), for development and tests
- * only. Same paths, bodies and refusal codes as the contract; state in memory.
+ * only. State in memory.
  *
  *   node mock/server.ts            # http://localhost:3011/api/v1
  *   MOCK_PORT=4000 node mock/server.ts
+ *
+ * It answers as apps/api/src/modules/shop does — the same bodies, codes,
+ * statuses and order of checks — so a site test cannot pass here on behaviour
+ * the real API does not have. `tests/real-api/mock-parity.spec.ts` sends the
+ * same requests to both and fails on any difference. In short:
+ *
+ *   - success: one record `{ data }`, a list `{ data, meta }`;
+ *   - refusal: `{ error: { code, message, params } }`, HTTP 400 for every
+ *     code except NOT_FOUND (404), IDEMPOTENCY_KEY_REUSED and
+ *     STOCK_TAKEN_MEANWHILE (409) and TOO_MANY_REQUESTS (429);
+ *   - a product named in a refusal is named in English (`params.product`), or
+ *     by its id when it does not exist.
  *
  * Test hooks (never in the real API): POST /__mock/reset, POST /__mock/config
  * (merge into config), POST /__mock/orders/:number/status { status, reason? },
@@ -13,9 +25,12 @@ import http from 'node:http';
 import {
   createShopOrderSchema,
   EGYPT_GOVERNORATES,
+  normaliseEgMobile,
   SHOP_HOLD_HOURS,
+  SHOP_MAX_QTY_PER_LINE,
   SHOP_PROOF_MAX_BYTES,
-  SHOP_PROOF_TYPES,
+  shopPaymentProofFieldsSchema,
+  shopProductQuerySchema,
   type PublicShopOrder,
   type ShopConfig,
   type ShopOrderStatus,
@@ -29,21 +44,46 @@ export interface MockResponse {
   body: Body;
 }
 
-const refuse = (status: number, code: string, message: string, params: Record<string, string | number> = {}): MockResponse => ({
-  status,
-  body: { error: { code, message, params } },
+/** The status the real API sends each code with. Anything not listed is 400. */
+const STATUS_OF: Record<string, number> = { NOT_FOUND: 404, IDEMPOTENCY_KEY_REUSED: 409, STOCK_TAKEN_MEANWHILE: 409, TOO_MANY_REQUESTS: 429 };
+
+const refuse = (code: string, message: string, params?: Record<string, string | number>): MockResponse => ({
+  status: STATUS_OF[code] ?? 400,
+  body: { error: { code, message, ...(params ? { params } : {}) } },
 });
+const notFound = (entity: string, message: string) => refuse('NOT_FOUND', message, { entity });
+const ok = (data: unknown, status = 200): MockResponse => ({ status, body: { data } });
+
+/** As `parseOrRefuse` in the API: PHONE_INVALID when the phone is what is wrong, else VALIDATION_FAILED with the fields. */
+function zodRefusal(issues: { path: PropertyKey[]; message: string }[]): MockResponse {
+  if (issues.some((i) => i.message === 'PHONE_INVALID')) return refuse('PHONE_INVALID', 'That is not an Egyptian mobile number (010, 011, 012 or 015 and eight digits).');
+  const fields = [...new Set(issues.map((i) => i.path.join('.') || 'body'))];
+  return refuse('VALIDATION_FAILED', issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '), { fields: fields.join(', ') });
+}
+
+/** What the file is, from its first bytes — never its name or its stated type (as the API's `sniffProof`). */
+function sniff(b: Uint8Array): string | null {
+  const at = (i: number, ...xs: number[]) => xs.every((x, k) => b[i + k] === x);
+  if (at(0, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return 'image/webp';
+  if (at(4, 0x66, 0x74, 0x79, 0x70) && /^(heic|heix|mif1|msf1|heim|heis)$/.test(String.fromCharCode(...b.slice(8, 12)))) return 'image/heic';
+  if (at(0, 0x25, 0x50, 0x44, 0x46, 0x2d)) return 'application/pdf';
+  return null;
+}
 
 const piastres = (s: string) => Math.round(Number(s) * 100);
 const money = (p: number) => (p / 100).toFixed(2);
+
+type MockOrder = PublicShopOrder & { phone: string; key: string };
 
 export function createMockApi() {
   let config: ShopConfig = structuredClone(CONFIG);
   let products: ShopProduct[] = structuredClone(PRODUCTS);
   let gone = new Set<string>();
-  let orders = new Map<string, PublicShopOrder & { phone: string; key: string }>();
+  let orders = new Map<string, MockOrder>();
   let byKey = new Map<string, string>();
-  let seq = 10426;
+  let seq = 1010426;
 
   const listable = () => products.filter((p) => !gone.has(p.slug));
 
@@ -53,15 +93,21 @@ export function createMockApi() {
     gone = new Set();
     orders = new Map();
     byKey = new Map();
-    seq = 10426;
+    seq = 1010426;
   }
 
-  function publicOrder(o: PublicShopOrder & { phone: string; key: string }): PublicShopOrder {
-    const rest: Partial<typeof o> = { ...o };
+  function publicOrder(o: MockOrder): PublicShopOrder {
+    const rest: Partial<MockOrder> = { ...o };
     delete rest.phone;
     delete rest.key;
     return rest as PublicShopOrder;
   }
+
+  const findOrder = (number: string, rawPhone: unknown) => {
+    const phone = typeof rawPhone === 'string' ? normaliseEgMobile(rawPhone.trim()) : '';
+    const o = orders.get(decodeURIComponent(number).toUpperCase());
+    return o && phone && o.phone === phone ? o : null;
+  };
 
   async function handle(req: Request): Promise<MockResponse> {
     const url = new URL(req.url);
@@ -87,7 +133,7 @@ export function createMockApi() {
     }
     if (method === 'POST' && (m = path.match(/^\/__mock\/orders\/([^/]+)\/status$/))) {
       const o = orders.get(decodeURIComponent(m[1]!));
-      if (!o) return refuse(404, 'NOT_FOUND', 'Shop order not found', { entity: 'shopOrder' });
+      if (!o) return notFound('shopOrder', 'Shop order not found');
       const { status, reason } = (await req.json()) as { status: ShopOrderStatus; reason?: string };
       o.status = status;
       o.reason = reason ?? null;
@@ -97,74 +143,90 @@ export function createMockApi() {
     }
 
     // ── public shop ──
-    if (method === 'GET' && path === '/public/shop/config') return { status: 200, body: config };
+    if (method === 'GET' && path === '/public/shop/config') return ok(config);
     if (method === 'GET' && path === '/public/shop/categories') {
       const items = CATEGORIES.map((c) => ({ ...c, productCount: listable().filter((p) => p.category?.slug === c.slug).length })).filter((c) => c.productCount > 0);
-      return { status: 200, body: items };
+      return ok(items);
     }
     if (method === 'GET' && path === '/public/shop/products') {
-      const q = url.searchParams;
+      const raw: Record<string, string> = Object.fromEntries(url.searchParams);
+      // The API drops featured=false before the contract's z.coerce.boolean turns it into true.
+      if (raw.featured === 'false' || raw.featured === '') delete raw.featured;
+      const parsed = shopProductQuerySchema.safeParse(raw);
+      if (!parsed.success) return zodRefusal(parsed.error.issues);
+      const q = parsed.data;
       let items = listable();
-      const category = q.get('category');
-      if (category) items = items.filter((p) => p.category?.slug === category || p.category?.id === category);
-      const search = q.get('search')?.trim().toLowerCase();
+      if (q.category) items = items.filter((p) => p.category?.slug === q.category);
+      const search = q.search?.toLowerCase();
       if (search) items = items.filter((p) => `${p.name} ${p.nameAr ?? ''} ${p.sku}`.toLowerCase().includes(search));
-      if (q.get('featured') === 'true') items = items.filter((p) => p.featured);
-      const sort = q.get('sort') ?? 'featured';
+      if (q.featured) items = items.filter((p) => p.featured);
       items = [...items].sort((a, b) => {
-        if (sort === 'price_asc') return piastres(a.priceEgp) - piastres(b.priceEgp);
-        if (sort === 'price_desc') return piastres(b.priceEgp) - piastres(a.priceEgp);
-        if (sort === 'newest') return b.createdAt.localeCompare(a.createdAt);
+        if (q.sort === 'price_asc') return piastres(a.priceEgp) - piastres(b.priceEgp);
+        if (q.sort === 'price_desc') return piastres(b.priceEgp) - piastres(a.priceEgp);
+        if (q.sort === 'newest') return b.createdAt.localeCompare(a.createdAt);
         return Number(b.featured) - Number(a.featured);
       });
-      const pageSize = Math.min(48, Math.max(1, Number(q.get('pageSize') ?? 24) || 24));
-      const page = Math.max(1, Number(q.get('page') ?? 1) || 1);
       const total = items.length;
       return {
         status: 200,
-        body: { data: items.slice((page - 1) * pageSize, page * pageSize), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } },
+        body: { data: items.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), meta: { page: q.page, pageSize: q.pageSize, total, totalPages: Math.ceil(total / q.pageSize) } },
       };
     }
     if (method === 'GET' && (m = path.match(/^\/public\/shop\/products\/([^/]+)$/))) {
       const p = listable().find((x) => x.slug === decodeURIComponent(m![1]!));
-      return p ? { status: 200, body: p } : refuse(404, 'NOT_FOUND', 'Product not found', { entity: 'product' });
+      return p ? ok(p) : notFound('product', 'Product not found');
     }
     if (method === 'POST' && path === '/public/shop/orders') {
-      if (!config.ordersOpen || config.maintenanceMode) return refuse(409, 'SHOP_CLOSED', 'The shop is not taking orders right now.');
       const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-      if (raw && typeof raw.website === 'string' && raw.website.length > 0) return refuse(400, 'SPAM', 'Refused.');
+      // The checks, in the API's order (ShopOrdersService.place).
+      if (raw && raw.website !== undefined && raw.website !== '') return refuse('SPAM', 'This order looks automated and was refused.');
       const parsed = createShopOrderSchema.safeParse(raw);
-      if (!parsed.success) {
-        const phoneBad = parsed.error.issues.some((i) => i.message === 'PHONE_INVALID');
-        return phoneBad
-          ? refuse(400, 'PHONE_INVALID', 'Not an Egyptian mobile.')
-          : refuse(400, 'VALIDATION_FAILED', 'Some of the values sent are not valid.', { fields: parsed.error.issues.map((i) => i.path.join('.')).join(', ') });
-      }
+      if (!parsed.success) return zodRefusal(parsed.error.issues);
       const body = parsed.data;
       const existing = byKey.get(body.idempotencyKey);
-      if (existing) return { status: 200, body: publicOrder(orders.get(existing)!) };
-      const fee = config.deliveryFees.find((f) => f.governorate === body.address.governorate);
-      if (!fee) return refuse(400, 'GOVERNORATE_NOT_DELIVERED', 'We do not deliver there.');
-      const lines = [];
-      for (const l of body.lines) {
-        const p = listable().find((x) => x.id === l.productId);
-        if (!p) return refuse(404, 'NOT_FOUND', 'Product not found', { entity: 'product' });
-        if (p.stockBand === 'OUT_OF_STOCK') return refuse(409, 'NOT_ENOUGH_STOCK', `Not enough ${p.name} in stock.`, { product: body.locale === 'ar' ? (p.nameAr ?? p.name) : p.name });
-        lines.push({ productId: p.id, slug: p.slug, name: p.name, nameAr: p.nameAr, image: p.images[0] ?? null, qty: l.qty, unitPriceEgp: p.priceEgp, lineTotalEgp: money(piastres(p.priceEgp) * l.qty) });
+      if (existing) {
+        const o = orders.get(existing)!;
+        if (o.phone !== body.buyer.phone) return refuse('IDEMPOTENCY_KEY_REUSED', 'This checkout was already used for another order. Reload the page and try again.');
+        return ok(publicOrder(o));
       }
+      if (config.maintenanceMode) return refuse('MAINTENANCE', 'The shop is down for maintenance. Try again a little later.');
+      if (!config.ordersOpen) return refuse('SHOP_CLOSED', 'The shop is not taking orders right now.');
+      if (body.paymentMethod === 'COD' && !config.codEnabled) return refuse('COD_DISABLED', 'Cash on delivery is not offered right now.');
+      if (body.paymentMethod === 'INSTAPAY' && !config.instapay) return refuse('INSTAPAY_UNAVAILABLE', 'InstaPay is not set up yet; choose cash on delivery.');
+      const fee = config.deliveryFees.find((f) => f.governorate === body.address.governorate);
+      if (!fee) return refuse('GOVERNORATE_NOT_DELIVERED', `We do not deliver to ${body.address.governorate} yet.`, { governorate: body.address.governorate });
+      const wanted = new Map<string, number>();
+      for (const l of body.lines) wanted.set(l.productId, (wanted.get(l.productId) ?? 0) + l.qty);
+      for (const qty of wanted.values()) {
+        if (qty > SHOP_MAX_QTY_PER_LINE) return refuse('SHOP_QTY_LIMIT', `At most ${SHOP_MAX_QTY_PER_LINE} of one product per order.`, { max: SHOP_MAX_QTY_PER_LINE });
+      }
+      const picked: ShopProduct[] = [];
+      for (const id of wanted.keys()) {
+        const p = listable().find((x) => x.id === id);
+        if (!p) {
+          const known = products.find((x) => x.id === id);
+          return refuse('PRODUCT_UNAVAILABLE', `${known?.name ?? 'A product in the cart'} is not for sale on the shop.`, { product: known?.name ?? id });
+        }
+        picked.push(p);
+      }
+      for (const p of picked) {
+        if (p.stockBand === 'OUT_OF_STOCK') return refuse('NOT_ENOUGH_STOCK', `There is not enough of ${p.name} for this order.`, { product: p.name });
+      }
+      const lines = picked.map((p) => {
+        const qty = wanted.get(p.id)!;
+        return { productId: p.id, slug: p.slug, name: p.name, nameAr: p.nameAr, image: p.images[0] ?? null, qty, unitPriceEgp: p.priceEgp, lineTotalEgp: money(piastres(p.priceEgp) * qty) };
+      });
       const subtotal = lines.reduce((s, l) => s + piastres(l.lineTotalEgp), 0);
       const free = config.freeDeliveryFromEgp !== null && subtotal >= piastres(config.freeDeliveryFromEgp);
       const deliveryFee = free ? 0 : piastres(fee.feeEgp);
       const total = subtotal + deliveryFee;
-      if (body.paymentMethod === 'INSTAPAY' && !config.instapay) return refuse(400, 'INSTAPAY_UNAVAILABLE', 'InstaPay is not set up.');
-      if (body.paymentMethod === 'COD') {
-        if (!config.codEnabled) return refuse(400, 'COD_DISABLED', 'Cash on delivery is off.');
-        if (config.codMaxTotalEgp !== null && total > piastres(config.codMaxTotalEgp)) return refuse(400, 'COD_LIMIT', 'Over the cash on delivery limit.', { max: config.codMaxTotalEgp });
+      if (body.paymentMethod === 'COD' && config.codMaxTotalEgp !== null && total > piastres(config.codMaxTotalEgp)) {
+        return refuse('COD_LIMIT', `Cash on delivery is for orders up to ${config.codMaxTotalEgp} EGP; pay by InstaPay instead.`, { max: config.codMaxTotalEgp });
       }
       const now = new Date();
       const status: ShopOrderStatus = body.paymentMethod === 'INSTAPAY' ? 'AWAITING_PAYMENT' : 'AWAITING_CONFIRMATION';
       const number = `SF-${++seq}`;
-      const order = {
+      const order: MockOrder = {
         number,
         status,
         paymentMethod: body.paymentMethod,
@@ -185,30 +247,35 @@ export function createMockApi() {
       };
       orders.set(number, order);
       byKey.set(body.idempotencyKey, number);
-      return { status: 201, body: publicOrder(order) };
+      return ok(publicOrder(order), 201);
     }
     if (method === 'GET' && (m = path.match(/^\/public\/shop\/orders\/([^/]+)$/))) {
-      const o = orders.get(decodeURIComponent(m[1]!));
-      const phone = url.searchParams.get('phone') ?? '';
-      if (!o || o.phone !== phone) return refuse(404, 'NOT_FOUND', 'Shop order not found', { entity: 'shopOrder' });
-      return { status: 200, body: publicOrder(o) };
+      const o = findOrder(m[1]!, url.searchParams.get('phone'));
+      return o ? ok(publicOrder(o)) : notFound('shopOrder', 'Shop order not found');
     }
     if (method === 'POST' && (m = path.match(/^\/public\/shop\/orders\/([^/]+)\/payment-proof$/))) {
-      const o = orders.get(decodeURIComponent(m[1]!));
       const form = await req.formData();
-      if (!o || o.phone !== String(form.get('phone') ?? '')) return refuse(404, 'NOT_FOUND', 'Shop order not found', { entity: 'shopOrder' });
-      if (o.status !== 'AWAITING_PAYMENT') return refuse(409, 'ORDER_NOT_AWAITING_PAYMENT', 'This order is not waiting for a payment.');
+      const fields = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string'));
+      const f = shopPaymentProofFieldsSchema.safeParse(fields);
+      if (!f.success) return zodRefusal(f.error.issues);
+      const o = findOrder(m[1]!, f.data.phone);
+      if (!o) return notFound('shopOrder', 'Shop order not found');
       const file = form.get('file');
-      if (!(file instanceof File)) return refuse(400, 'PROOF_EMPTY', 'No file.');
-      if (!(SHOP_PROOF_TYPES as readonly string[]).includes(file.type)) return refuse(400, 'PROOF_TYPE', 'Not an image or PDF.');
-      if (file.size > SHOP_PROOF_MAX_BYTES) return refuse(400, 'PROOF_TOO_LARGE', 'Too large.', { mb: SHOP_PROOF_MAX_BYTES / 1048576 });
+      // Duck-typed: under jsdom the File class is not the one the Request made.
+      const bytes = file && typeof file !== 'string' ? new Uint8Array(await (file as Blob).arrayBuffer()) : new Uint8Array();
+      if (bytes.length === 0) return refuse('PROOF_EMPTY', 'No file was sent.');
+      if (bytes.length > SHOP_PROOF_MAX_BYTES) return refuse('PROOF_TOO_LARGE', 'The file is larger than 5 MB.', { mb: SHOP_PROOF_MAX_BYTES / 1048576 });
+      if (!sniff(bytes)) return refuse('PROOF_TYPE', 'Send a photo (JPEG, PNG, WebP, HEIC) or a PDF of the transfer.');
+      if (o.status === 'EXPIRED') return refuse('SHOP_ORDER_EXPIRED', `Order ${o.number} expired: its hold ran out before it was paid or confirmed.`, { order: o.number });
+      if (o.status !== 'AWAITING_PAYMENT') return refuse('ORDER_NOT_AWAITING_PAYMENT', `Order ${o.number} is ${o.status}, so a payment proof cannot be sent for it.`, { order: o.number, status: o.status });
       o.status = 'PAYMENT_SUBMITTED';
       o.proofsSent += 1;
       o.holdExpiresAt = null;
       o.timeline.push({ status: 'PAYMENT_SUBMITTED', at: new Date().toISOString() });
-      return { status: 200, body: publicOrder(o) };
+      return ok(publicOrder(o));
     }
-    return refuse(404, 'NOT_FOUND', `No route ${method} ${path}`);
+    // Nest's own 404 for a path with no route: no shop code, which the site reads as the generic error.
+    return { status: 404, body: { error: { code: 'Not Found', message: `Cannot ${method} /api/v1${path}` } } };
   }
 
   return { handle, reset, governorates: EGYPT_GOVERNORATES.length };
