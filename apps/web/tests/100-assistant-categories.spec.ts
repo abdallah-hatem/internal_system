@@ -143,9 +143,14 @@ test.describe('the assistant and categories', () => {
     await login(page);
     // Categories are a tab of Products since 2026-10-18.
     await openView(page, 'categories');
-    const row = page.getByTestId('category-row').filter({ has: page.getByText(args.name, { exact: true }) });
-    await expect(row).toBeVisible();
-    await expect(page.getByRole('main').getByText(parent.name, { exact: true })).toBeVisible();
+    // v2 draws each top-level category as a card with its subcategories inside
+    // it, so the new one is looked for within its parent's card.
+    const card = page
+      .getByTestId('categories-card-grid')
+      .locator(':scope > [data-testid="category-row"]')
+      .filter({ has: page.getByText(parent.name, { exact: true }) });
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('category-row').filter({ has: page.getByText(args.name, { exact: true }) })).toBeVisible();
   });
 
   test('TC-MCP-CAT-03: a name taken in either language, an unknown parent and an ambiguous one are coded refusals; nothing is written', async ({
