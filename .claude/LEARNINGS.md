@@ -125,6 +125,9 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   path (`pgrep -f "Docker.app|com.docker"`). — 2026-09-02
 
 ## Deployment
+- v2: push to `origin v2` as work lands so CI runs on the push, but never open a PR from v2 into `dev` or `master`.
+  A PR there drags Vercel checks in (the store project fails on v2, which deletes `apps/storefront`) and puts a merge
+  path to production on unfinished work. PRs, if wanted, go from `v2/<feature>` into `v2`. — 2026-12-17
 
 - Never call another service from inside `$transaction`. `connection_limit: 1` is right for
   a serverless host and it means the transaction holds the only connection there is, so
