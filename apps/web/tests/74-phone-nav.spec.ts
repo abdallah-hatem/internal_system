@@ -129,8 +129,8 @@ test.describe('Phone navigation', () => {
     await bar(page).getByRole('button', { name: 'More' }).click();
     await page.locator('aside').getByRole('link', { name: 'Products' }).click();
     await expect(page).toHaveURL(/\/en\/products$/);
-    // The reference seed has products; on a phone each is a card with a View button.
-    await page.getByRole('button', { name: 'View', exact: true }).first().click();
+    // The reference seed has products; v2 shows each as a card that opens on a tap.
+    await page.getByTestId('product-card').first().locator('a[href^="/en/products/"]').first().click();
     await expect(page).toHaveURL(/\/en\/products\/[^/]+$/);
     // Measured once the page has settled: the skeleton's back link is replaced
     // by the loaded page's, so a box read the moment one appears can be null.
