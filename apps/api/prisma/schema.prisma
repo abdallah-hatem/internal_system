@@ -176,6 +176,8 @@ model Product {
   stockTransferLines StockTransferLine[]
   websiteInquiries   WebsiteInquiry[]
 
+  // The website lists published products in their sort order (20261217100000_website_cms).
+  @@index([publishedOnWebsite, websiteSortOrder], map: "products_published_on_website_idx")
   @@map("products")
 }
 
