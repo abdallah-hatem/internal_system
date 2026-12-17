@@ -1,0 +1,154 @@
+> Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Written 2026-12-17.
+
+## 24. The public shop (B2C)
+
+Riders across Egypt buy S&F's products on the public site (`apps/site`), at the **B2C (retail) price**, and the order
+becomes a real sale in the office. The plan, with every question asked, is `docs/specs/2026-12-17-b2c-shop-plan.md`;
+the contract both sides import is `packages/shared/src/shop.ts`. Built on branch `shop/backend` (2026-12-17), not merged.
+
+**DECIDED** below is the owner's word (2026-12-17: "this website is a b2c shop"; "pay through instapay … we get a
+notification in dashboard then we can approve that money is received and changed status so the client gets whatsapp
+message or email"; "and a cash on delivery of course"; and "go" — every GUESS in the plan stands). Everything else is
+**GUESS**: the agent's pick, standing until the owner says otherwise.
+
+### What can be bought
+
+- **DECIDED:** a product is on the shop when it is **active**, **published** on the website, and has a **current B2C
+  price** (a `product_prices` row, channel `B2C`, still open: `effective_to` empty, above zero). One definition
+  (`LISTABLE` in `modules/shop/shop-catalogue.service.ts`): the catalogue lists by it and checkout refuses by it
+  (`PRODUCT_UNAVAILABLE`, never a 500). The default price (landed + 20%, §3) is **not** a shop price — GUESS: a price
+  the office never set is not shown to the public.
+- **DECIDED:** the price charged is the server's B2C price at the moment the order is placed. The cart's price is never
+  read. Each line keeps the price it was placed at; a price changed afterwards does not change the order.
+- **DECIDED:** the stock shown is a band — In stock / Only a few left / Out of stock — never a count. Worked out from what
+  can be sold now (verified batches less every live hold, a shop order's included), with the website's band rule
+  (low at the product's minimum, else 5).
+- GUESS: at most 10 of one product and 20 lines per order (`SHOP_MAX_QTY_PER_LINE`, `SHOP_MAX_LINES`); two lines of
+  the same product count together (`SHOP_QTY_LIMIT`).
+- **DECIDED:** no discounts and no coupons in the first version. Quantity is a whole number ≥ 1; an order totals more
+  than zero (database checks: line = price × qty, total = goods + fee, goods > 0).
+- **Addresses (slugs).** Products and categories have a unique URL slug made from the English name when they are
+  created (a database trigger, so every way a product is made gets one), backfilled for existing ones, editable on
+  `PUT /website/products/:id` (`SLUG_INVALID`, `SLUG_TAKEN`). GUESS: renaming a product keeps its slug, so a shared link
+  never breaks; a clash takes `-2`, `-3`.
+
+### Placing an order
+
+- **DECIDED:** InstaPay or cash on delivery, chosen at checkout; no payment gateway. The method cannot be changed once
+  placed (GUESS: no office switch in the first version either — cancel and re-order).
+- One transaction: the products' batches are locked (as a sale locks them), availability is read after the lock, every
+  line priced from the server, the delivery fee added, the units **held** (`inventory_reservations` with
+  `shop_order_id`, FIFO like a sale), the order written. Two checkouts racing for the last unit queue on the lock; the
+  second is refused `NOT_ENOUGH_STOCK` (no count in it).
+- **Idempotent (DECIDED):** the checkout page makes one key; placing again with it returns the same order (200), never a
+  second — the unique index settles two that arrive together. GUESS: a key answers only to the phone that placed it;
+  another phone gets `IDEMPOTENCY_KEY_REUSED`, never the first buyer's address.
+- Refused: shop closed (`SHOP_CLOSED`); maintenance on (`MAINTENANCE`); cash on delivery switched off (`COD_DISABLED`); InstaPay
+  with no address set (`INSTAPAY_UNAVAILABLE`); a governorate not delivered to (`GOVERNORATE_NOT_DELIVERED`); cash on
+  delivery above the cap (`COD_LIMIT`, on the total with the fee); a phone that is not an Egyptian mobile
+  (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted).
+- **Delivery fee (GUESS):** per governorate, set in the CMS; seeded at Cairo/Giza 75 and every other governorate 100 —
+  OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp` (off until
+  set).
+- **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
+  number **and** the phone; either wrong is the same 404.
+- **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
+
+### The hold
+
+- **DECIDED (plan GUESS, owner "go"):** an order holds its units for **24 hours** (`SHOP_HOLD_HOURS`). Unpaid (InstaPay)
+  or unconfirmed (cash) by then, it is **Expired** and the units go back on sale; the buyer is told.
+- The deadline is the rule, not the job: a hold past its time is not counted against stock even before anything marks
+  it. The order is marked Expired by a job (every 30 minutes on a long-lived host; on Vercel the daily
+  `GET /jobs/sweep-holds`, which this rides — the plan allows two crons, both used) and lazily whenever an order is
+  read, a proof is sent, the office list is opened, or an order is placed.
+- GUESS: once a proof is sent the hold stops running while the office checks. "Payment not found" restarts it for
+  another 24 hours from the rejection.
+- An expired or cancelled order holds nothing. An expired order cannot be approved, confirmed or paid
+  (`SHOP_ORDER_EXPIRED`).
+
+### InstaPay: proof and approval
+
+- The order page shows the total, S&F's InstaPay address and name, and the order number to write in the transfer.
+- **Proof (GUESS: screenshot required, reference optional):** an image (JPEG, PNG, WebP, HEIC) or a PDF, at most 5 MB,
+  recognised by its first bytes, not its name (`PROOF_TYPE`, `PROOF_TOO_LARGE`, `PROOF_EMPTY`). Only with the
+  right number and phone, and only while *Awaiting payment* (`ORDER_NOT_AWAITING_PAYMENT`; an expired one `SHOP_ORDER_EXPIRED`). Stored privately;
+  only core partners read it, through the office API. A second proof is a second file — nothing is replaced. The order
+  becomes *Payment sent — checking* (`PAYMENT_SUBMITTED`).
+- **DECIDED:** a partner checks the money really arrived — the screenshot alone is never proof.
+  - **Payment received:** the order becomes a **sale** for a B2C customer (the one with that phone, else a new one,
+    verified), on the held units, through `SalesService` like any sale — and a payment of the goods, method
+    `INSTAPAY`, dated today in Cairo, so it reads **Paid** and counts in the dashboard like any other. Only once: a
+    second click or a second partner gets `STALE_VERSION` or `SHOP_ORDER_WRONG_STATUS`.
+  - **Payment not found:** with a reason; back to *Awaiting payment*; the buyer is told and may send proof again.
+- **The delivery fee (GUESS):** the sale is the goods. The fee is recorded beside it as **other income**
+  (`other_income`, §9) — it raises net profit, is not Revenue — and the courier's bill is an expense
+  (`transport_delivery`) when paid. Payment received therefore records exactly the order total: the sale's payment for
+  the goods plus one ledger row for the fee (none when delivery was free).
+
+### Cash on delivery
+
+- GUESS: confirmed by phone. *Awaiting confirmation* → a partner calls → **Confirm** makes the sale (unpaid, on the held
+  units) → *Confirmed*. Nothing is prepared before that call; the 24-hour hold applies until then.
+- **Delivered — cash received:** records a **cash** payment of the sale's goods, plus the fee as other income — exactly
+  the order total, once. GUESS: "received" means the courier has the cash; when the courier pays S&F is not tracked
+  in the first version. Refused (`SHOP_SALE_ALREADY_PAID`) if money was already recorded on the sale by hand.
+- **Refused at the door → Returned:** the sale is returned through the existing sale return (credit note: it owes
+  nothing), the units go back to the batches they left, and **no money** is recorded. OPEN (GUESS no): does the buyer
+  owe the delivery fee? Nothing is charged.
+- GUESS: the CMS can cap cash orders (`codMaxTotalEgp`, off until set).
+
+### Shipping, delivery, cancelling
+
+- **DECIDED:** nothing ships before it is ready: InstaPay only once *Paid*, cash only once *Confirmed*
+  (`SHOP_ORDER_WRONG_STATUS`). Shipped → Delivered.
+- **Cancel** (with a reason) from any status before shipping. GUESS: a shipped order is not cancelled — it ends
+  Delivered or (cash) Returned; a return after delivery is the existing sale return. Before a sale exists the hold is
+  released. A confirmed cash order's sale is cancelled (units back, it owes nothing).
+- **Cancel after payment is a refund (DECIDED):** the partner sends the money back by InstaPay, then cancels with
+  `refunded: true`; without it the cancel is refused (`REFUND_REQUIRED`). The refund is recorded as the existing
+  return, refunded in cash (the goods' revenue and cash go back out), and the fee's income is undone by a reversal row
+  — so the sale never shows paid money that was sent back. GUESS: cancelling while a proof is being checked
+  (`PAYMENT_SUBMITTED`) records no refund — no money was recorded received; if some did arrive the partner sends it back.
+- Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
+  (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
+- **Returns after delivery (GUESS):** 14 days, unused, original packaging (Egypt's consumer protection law gives 14
+  days); recorded as the existing sale return.
+
+### Telling the buyer and the office
+
+- **Office (§10):** every active core partner gets `SHOP_ORDER_PLACED` and `SHOP_PAYMENT_PROOF_SENT` (the one that needs
+  action), in the bell and pushed, after the commit; a failure is logged and never fails the order.
+- **Buyer (GUESS):** one message per status change, in the order's language (Arabic or English, from checkout):
+  placed (with the InstaPay details), proof received, paid, payment not found (with the reason), confirmed, shipped,
+  delivered, returned, cancelled (with the reason), expired.
+  - **Email** when they gave one, through Resend's HTTP API — on only when `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`
+    are set (it needs the shop's domain); otherwise skipped and logged. An email failure never fails the action.
+  - **WhatsApp:** every office action returns the message already written and a `https://wa.me/20…` link to the buyer;
+    the partner presses send. OPEN: the automatic WhatsApp Business API.
+  - The order page always shows the live status (number + phone).
+
+### What the public API never says
+
+Cost, landed cost, batches, cycles, suppliers, a stock count, office notes beyond the reason given to the buyer, a
+proof file, or another buyer's order. A refusal about stock names the product, never how many are left.
+
+### Spam
+
+- GUESS: writes (`POST /public/shop/orders`, the proof upload) are capped per address — 10 every 10 minutes; reads of
+  an order 60 (`TOO_MANY_REQUESTS`). In memory per instance; loopback is not counted outside production (the test
+  suites). Cloudflare Turnstile only if fake orders appear.
+- A honeypot field (`website`) a person never sees: anything in it is refused (`SPAM`).
+
+### Where it lives
+
+- Model: a new `ShopOrder` (+ lines, history events, payment proofs), **not** an extension of `OrderRequest` — GUESS,
+  replacing the plan's guess: a request belongs to a portal shop owner with a login and a verified B2B customer; a
+  rider has neither until the office takes the money or confirms by phone. `inventory_reservations` gains a third
+  owner (`shop_order_id`; exactly one of the three, a check constraint).
+- Settings: on the `site_settings` singleton (InstaPay, cash on delivery and its cap, free delivery, fees per
+  governorate, the static pages). `GET/PUT /website/shop-settings`. Seeded with **placeholder** InstaPay details marked
+  as such — OPEN: the real address.
+- A portal request whose hold lapsed is checked against every live hold, a rider's included, before it is approved
+  (TC-INV-115).
+- The old B2B inquiry form and the price-visibility settings still work; removing them comes with the office wave.

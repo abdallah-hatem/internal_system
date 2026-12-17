@@ -551,6 +551,8 @@ list when it is off.
 > and a quote form. The B2B parts below (wholesale price toggle, inquiries) are superseded; the plan, with its GUESSes
 > and OPEN questions (payment, delivery, returns, domain), is `docs/specs/2026-12-17-b2c-shop-plan.md`. Rules move here
 > once the owner answers it.
+>
+> **The shop's rules now live in §24** ([24-public-shop.md](24-public-shop.md), 2026-12-17).
 
 - **Old storefront (`apps/storefront`) removed** and **Requests** removed from the office sidebar (`nav-model.ts`).
 - Replaced by a brand-new **B2B Public Website (`apps/site`, planned)** controlled 100% from the Office Dashboard's **Website CMS (`/website`, `CORE_PARTNER`)**:
