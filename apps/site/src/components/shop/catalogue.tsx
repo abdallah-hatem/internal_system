@@ -54,7 +54,8 @@ export async function Catalogue({
 
   return (
     <div className="wrap pb-16">
-      <h1 className="disp page-h pt-4">{search ? t('searchTitle', { q: search }) : title}</h1>
+      {/* The buyer's own words keep their case and direction: only the frame around them is display type. */}
+      <h1 className="disp page-h pt-4">{search ? t.rich('searchTitle', { q: search, query: (c) => <bdi className="query">{c}</bdi> }) : title}</h1>
       <div className="tools">
         <nav className="chips scrollbar-clean" aria-label={t('categoryLabel')}>
           <Link href={{ pathname: '/products', query: query({}) }} className="chip" aria-current={!category ? 'page' : undefined}>

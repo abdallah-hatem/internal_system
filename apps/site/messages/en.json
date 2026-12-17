@@ -77,11 +77,12 @@
     "reasonOriginalBody": "We import it ourselves, so what you see is what arrives.",
     "reasonWhatsappTitle": "Questions? WhatsApp us",
     "reasonWhatsappBody": "Fit, sizes, compatibility: ask us.",
-    "empty": "The shelves are being stocked. Come back soon."
+    "empty": "The shelves are being stocked. Come back soon.",
+    "tachUnit": "x1000 r/min"
   },
   "products": {
     "title": "All products",
-    "searchTitle": "Results for “{q}”",
+    "searchTitle": "Results for “<query>{q}</query>”",
     "categoryLabel": "Category",
     "allCategories": "All",
     "sortLabel": "Sort by",
@@ -122,7 +123,8 @@
     "minutesUnit": "min",
     "details": "Details",
     "category": "Category",
-    "sku": "Code"
+    "sku": "Code",
+    "viewTag": "VIEW {n} / {total}"
   },
   "cart": {
     "title": "Cart",
@@ -359,5 +361,11 @@
     "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for an order with another phone number. Press Place order again to start a new one.",
     "SHOP_ORDER_EXPIRED": "This order expired: it wasn't paid in time. Place it again.",
     "thisProduct": "this product"
+  },
+  "art": {
+    "side": "SIDE",
+    "mic": "MIC",
+    "hard": "HARD",
+    "pieces": "{n} PCS"
   }
 }

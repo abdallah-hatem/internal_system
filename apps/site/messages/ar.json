@@ -77,11 +77,12 @@
     "reasonOriginalBody": "بنستورد بنفسنا، فاللي بتشوفه هو اللي بيوصلك.",
     "reasonWhatsappTitle": "سؤال؟ كلّمنا واتساب",
     "reasonWhatsappBody": "بنرد على أسئلة المقاسات والتوافق.",
-    "empty": "بنرصّ الرفوف دلوقتي. ارجع لنا قريب."
+    "empty": "بنرصّ الرفوف دلوقتي. ارجع لنا قريب.",
+    "tachUnit": "×1000 لفة/دقيقة"
   },
   "products": {
     "title": "كل المنتجات",
-    "searchTitle": "نتايج «{q}»",
+    "searchTitle": "نتايج «<query>{q}</query>»",
     "categoryLabel": "القسم",
     "allCategories": "الكل",
     "sortLabel": "رتّب حسب",
@@ -122,7 +123,8 @@
     "minutesUnit": "دقيقة",
     "details": "التفاصيل",
     "category": "القسم",
-    "sku": "الكود"
+    "sku": "الكود",
+    "viewTag": "منظر {n} / {total}"
   },
   "cart": {
     "title": "السلة",
@@ -359,5 +361,11 @@
     "IDEMPOTENCY_KEY_REUSED": "الطلب ده اتسجّل قبل كده برقم موبايل تاني. دوس تأكيد الطلب تاني عشان تبدأ طلب جديد.",
     "SHOP_ORDER_EXPIRED": "الطلب ده انتهى: مدفعش في الوقت. اطلبه تاني.",
     "thisProduct": "المنتج ده"
+  },
+  "art": {
+    "side": "جانب",
+    "mic": "مايك",
+    "hard": "صلبة",
+    "pieces": "{n} قطعة"
   }
 }

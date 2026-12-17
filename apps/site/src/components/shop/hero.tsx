@@ -54,7 +54,7 @@ export async function Hero({ product, title, lead, governorates }: { product: Sh
         </div>
         {product && (
           <div className="h-dash" data-dash>
-            <Tach rest={3.4} />
+            <Tach rest={3.4} unit={t('home.tachUnit')} />
             <div className="h-art">
               <ProductVisual product={product} label={name} sizes="(min-width: 900px) 320px, 180px" priority />
             </div>

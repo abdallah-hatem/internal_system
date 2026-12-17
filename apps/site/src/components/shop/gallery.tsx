@@ -31,7 +31,9 @@ export function Gallery({ name, images, views, tag }: { name: string; images: st
         <span className="brk bl" />
         <span className="brk br" />
         {tag && <span className="tag">{tag}</span>}
-        <span className="view" aria-hidden="true">{`VIEW 0${i + 1} / 0${count}`}</span>
+        <span className="view" aria-hidden="true">
+          {t('viewTag', { n: String(i + 1).padStart(2, '0'), total: String(count).padStart(2, '0') })}
+        </span>
         <span className="disc" aria-hidden="true" />
         <span className="scan" aria-hidden="true" />
         {view(i, true)}
