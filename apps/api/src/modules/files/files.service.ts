@@ -59,12 +59,22 @@ export class FilesService {
     const original = written.find((w) => w.variant === 'ORIGINAL')!;
 
     return this.prisma.$transaction(async (tx) => {
+      const hasPrimary = owner.productId
+        ? Boolean(
+            await tx.fileAsset.findFirst({
+              where: { productId: owner.productId, variant: 'ORIGINAL', isPrimary: true },
+              select: { id: true },
+            }),
+          )
+        : false;
+
       const parent = await tx.fileAsset.create({
         data: {
           objectKey: original.objectKey,
           mimeType: original.mimeType,
           sizeBytes: original.bytes.length,
           variant: 'ORIGINAL',
+          isPrimary: Boolean(owner.productId && !hasPrimary),
           width: original.width,
           height: original.height,
           uploadedBy,
@@ -111,12 +121,34 @@ export class FilesService {
   async listFor(owner: FileOwner) {
     const files = await this.prisma.fileAsset.findMany({
       where: { ...owner, variant: 'ORIGINAL' },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
       include: {
         derivatives: { select: { variant: true, objectKey: true, width: true, height: true } },
       },
     });
     return { data: files };
+  }
+
+  /** Mark one product photo as the main (primary) photo shown on product cards. */
+  async setPrimary(id: string) {
+    const asset = await this.prisma.fileAsset.findUnique({ where: { id } });
+    if (!asset || !asset.productId) throw notFound('file');
+    if (asset.parentAssetId || asset.variant !== 'ORIGINAL') {
+      throw badRequest('PRIMARY_ORIGINAL_ONLY', 'Select an original product image as the main photo.');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.fileAsset.updateMany({
+        where: { productId: asset.productId, variant: 'ORIGINAL', isPrimary: true },
+        data: { isPrimary: false },
+      }),
+      this.prisma.fileAsset.update({
+        where: { id: asset.id },
+        data: { isPrimary: true },
+      }),
+    ]);
+
+    return { data: { id: asset.id, isPrimary: true } };
   }
 
   async serveFile(
@@ -158,6 +190,16 @@ export class FilesService {
     }
     // The rows cascade from the parent.
     await this.prisma.fileAsset.delete({ where: { id } });
+    if (asset.productId && asset.isPrimary) {
+      const next = await this.prisma.fileAsset.findFirst({
+        where: { productId: asset.productId, variant: 'ORIGINAL' },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      if (next) {
+        await this.prisma.fileAsset.update({ where: { id: next.id }, data: { isPrimary: true } });
+      }
+    }
 
     return { data: { id, deleted: true } };
   }

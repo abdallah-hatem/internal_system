@@ -92,55 +92,44 @@ describe('the category row on a phone (M4)', () => {
     const name = screen.getByText('Helmet Intercom Accessories');
     expect(name.className).not.toMatch(/\btruncate\b/);
     expect(name.hasAttribute('title')).toBe(false);
-    // A full line below sm, beside the rest from sm up.
-    expect(name.className).toMatch(/(?:^|\s)basis-full(?:\s|$)/);
-    expect(name.className).toMatch(/(?:^|\s)sm:basis-auto(?:\s|$)/);
     expect(name.className).toMatch(/\bbreak-words\b/);
   });
 
-  it('the other-language name and the badges wrap under it, none cut or pinned', () => {
+  it('the other-language name sits cleanly beneath the primary name in the card header', () => {
     list.rows = [category({ id: 'c1' })];
     show(<CategoriesPage />, 'en');
     const text = screen.getByTestId('category-text');
-    expect(text.className).toMatch(/\bflex-wrap\b/);
-    expect(text.className).toMatch(/\bflex-1\b/);
     expect(text.className).toMatch(/\bmin-w-0\b/);
     const other = within(text).getByTestId('category-other-name');
     expect(other.textContent).toBe('إكسسوارات الإنتركم');
-    expect(other.className).not.toMatch(/\btruncate\b/);
     expect(within(text).getByText('Helmet Intercom Accessories')).toBeTruthy();
-    for (const badge of text.querySelectorAll('span.rounded-full')) {
-      expect(badge.className).not.toMatch(/\bshrink-0\b/);
-    }
   });
 
-  it('a page with no expand arrows has no empty slot for one', () => {
+  it('a page with top-level categories renders one card per category', () => {
     list.rows = [category({ id: 'c1' }), category({ id: 'c2', name: 'Filters', nameAr: null })];
     show(<CategoriesPage />, 'en');
-    expect(screen.queryAllByTestId('toggle-children')).toHaveLength(0);
-    // Nothing before the tag icon: no 20px blank slot (it carried no test id before).
-    for (const row of screen.getAllByTestId('category-row')) {
-      expect(row.querySelector(':scope > span.w-5')).toBeNull();
-    }
+    expect(screen.getAllByTestId('category-row')).toHaveLength(2);
   });
 
-  it('with one arrow on the page, a leaf keeps the slot, so siblings line up', () => {
+  it('subcategories nest inside their parent category card', () => {
     list.rows = [
       category({ id: 'p', name: 'Accessories', children: [{ id: 'c1' }] }),
       category({ id: 'c1', depth: 1, parentId: 'p', parent: { id: 'p', name: 'Accessories' } }),
     ];
     list.meta = { parentIds: ['p'] };
     show(<CategoriesPage />, 'en');
-    expect(screen.getAllByTestId('toggle-children')).toHaveLength(1);
-    expect(screen.getAllByTestId('toggle-slot')).toHaveLength(1);
+    const grid = screen.getByTestId('categories-card-grid');
+    // One top-level article card containing its nested subcategory row.
+    expect(grid.querySelectorAll('article')).toHaveLength(1);
+    expect(screen.getAllByTestId('category-row')).toHaveLength(2);
   });
 
-  it('in Arabic too: the Arabic name leads on its own line, the English follows', () => {
+  it('in Arabic too: the Arabic name leads, the English follows', () => {
     list.rows = [category({ id: 'c1' })];
     show(<CategoriesPage />);
     const name = screen.getByText('إكسسوارات الإنتركم');
-    expect(name.className).toMatch(/(?:^|\s)basis-full(?:\s|$)/);
     expect(name.className).not.toMatch(/\btruncate\b/);
+    expect(name.className).toMatch(/\bbreak-words\b/);
     expect(screen.getByTestId('category-other-name').textContent).toBe('Helmet Intercom Accessories');
   });
 });

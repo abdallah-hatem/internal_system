@@ -3,6 +3,7 @@
 /* Inside the off-screen sheet a PDF is drawn from (components/ui/document-
    actions.tsx). A document gives its printed layout to `print:` and `sheet:`
    alike, so a PDF made on a phone has the desk's columns, not the phone's. */
+@custom-variant dark (&:where(.dark, .dark *));
 @custom-variant sheet (&:where([data-pdf-sheet], [data-pdf-sheet] *));
 
 @theme inline {
@@ -101,6 +102,7 @@
     --apex-loss: #BA233D;
     --apex-tint: color-mix(in srgb, #13151A 6%, #FFFFFF);
     --apex-soft: color-mix(in srgb, #D8222C 9%, #FFFFFF);
+    --apex-skeleton: #DCE1E9;
     --apex-sidebar: #14161B;
 
     --background: 216 20% 96%;
@@ -122,6 +124,7 @@
     --apex-loss: #FF8593;
     --apex-tint: color-mix(in srgb, #F5F7FA 7%, #191C22);
     --apex-soft: color-mix(in srgb, #FF4952 12%, #191C22);
+    --apex-skeleton: #2B313D;
     --apex-sidebar: #14161B;
   }
 
@@ -195,13 +198,11 @@
     color: theme(colors.gray.900);
   }
 
-  /* The app frame is exactly one screen tall and scrolls inside <main>, so
-     the window itself has nothing to scroll. Without this, reaching the end of
-     a page carried the scroll on to the window, which in Safari and the
-     installed app bounced past the frame into blank grey (owner, 2026-10-17). */
+  /* Stop vertical rubber-band/pull-to-refresh bounce, while keeping horizontal
+     overscroll intact so macOS trackpad two-finger swipe-back/forward works. */
   html,
   body {
-    overscroll-behavior: none;
+    overscroll-behavior-y: none;
   }
 
   /* Money and quantities are read in columns and compared down the page, so

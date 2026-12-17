@@ -263,6 +263,7 @@ model FileAsset {
   mimeType  String       @map("mime_type")
   sizeBytes Int          @map("size_bytes")
   variant   AssetVariant @default(ORIGINAL)
+  isPrimary Boolean      @default(false) @map("is_primary")
   width     Int?
   height    Int?
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz()

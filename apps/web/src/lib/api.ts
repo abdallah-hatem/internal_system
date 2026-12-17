@@ -152,13 +152,16 @@ function goToLogin() {
   }
 }
 
-// Request interceptor: attach token
+// Request interceptor: attach token, and let FormData set its own multipart boundary.
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+  }
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    config.headers.delete('Content-Type');
   }
   return config;
 });

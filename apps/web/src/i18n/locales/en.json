@@ -38,6 +38,7 @@
     "pickDate": "Pick a day",
     "today": "Today",
     "clear": "Clear",
+    "clearAll": "Clear all",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "unapplied": "unapplied",
@@ -232,6 +233,10 @@
     "photos": "Photos",
     "addPhoto": "Add photos",
     "noPhotos": "No photos yet. The store shows a placeholder without one.",
+    "noPhotoYet": "No photo yet",
+    "mainPhoto": "Main",
+    "setAsMain": "Set as main",
+    "details": "Details",
     "photosHint": "JPEG, PNG or WebP, up to 8 MB. Resized automatically for the store.",
     "createSuccess": "Product created successfully",
     "updateSuccess": "Product updated successfully",
@@ -1450,7 +1455,8 @@
     "productCount": "{count, plural, one {# product} other {# products}}",
     "deleteHasProducts": "{count, plural, one {This category has # product assigned.} other {This category has # products assigned.}}",
     "deleteHasChildren": "{count, plural, one {This category has # subcategory.} other {This category has # subcategories.}}",
-    "deleteReassignFirst": "You must reassign or remove them first."
+    "deleteReassignFirst": "You must reassign or remove them first.",
+    "noSubcategories": "Top-level category · No subcategories"
   },
   "wizard": {
     "step1Title": "Cycle Info",

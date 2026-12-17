@@ -86,15 +86,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: 'selling',
     items: [
-      // First in this group on purpose: every pending request is holding stock
-      // on a clock, so it is the one thing here that goes stale if it waits.
-      // Order requests and import requests are two tabs of one page (owner,
-      // 2026-10-17): the same conversation from the shop's side — one asks for
-      // what is on the shelf, the other for what is not. Hidden in production
-      // for now (`feature`, lib/features.ts).
-      // GET /order-requests/pending and GET /import-requests — both
-      // @Roles(CORE_PARTNER, ADMIN_SUPPORT)
-      { key: 'requests', href: '/requests', roles: BOOKS_READERS, feature: 'requests' },
       // GET /sales/orders — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller
       { key: 'sales', href: '/sales', roles: BOOKS_READERS },
       // GET /customers — @Roles(CORE_PARTNER, ADMIN_SUPPORT) since R1

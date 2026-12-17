@@ -51,6 +51,8 @@ export interface ServerListOptions {
   defaults?: Record<string, string>;
   /** Parameters every request carries, not in the URL (a fixed scope). */
   fixed?: ApiParams;
+  /** Default page size when the URL does not specify `pageSize` (e.g. 9 for 3-column card grids). */
+  pageSize?: number;
   enabled?: boolean;
 }
 
@@ -87,7 +89,7 @@ interface Answer<T> {
 export function useServerList<T = any>( // eslint-disable-line @typescript-eslint/no-explicit-any -- the pages type their rows loosely today
   opts: ServerListOptions,
 ) {
-  const { queryKey, path, filters = {}, defaults = {}, fixed, enabled = true } = opts;
+  const { queryKey, path, filters = {}, defaults = {}, fixed, pageSize: defaultPageSize = PAGE_SIZE, enabled = true } = opts;
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -95,7 +97,7 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
   const filterNames = Object.keys(filters);
   const read = (name: string) => searchParams.get(name) ?? '';
   const page = Math.max(1, Number.parseInt(read('page'), 10) || 1);
-  const pageSize = Number.parseInt(read('pageSize'), 10) || PAGE_SIZE;
+  const pageSize = Number.parseInt(read('pageSize'), 10) || defaultPageSize;
   const q = read('q');
   const sort = read('sort');
   const filterValues = Object.fromEntries(filterNames.map((n) => [n, read(n) || defaults[n] || '']));

@@ -22,9 +22,8 @@ describe('categoryIndent (UI #10)', () => {
     expect(categoryIndent(-1)).toEqual(categoryIndent(0));
   });
 
-  it('the categories page uses it and no physical padding', () => {
+  it('the categories page uses no physical padding', () => {
     const src = readFileSync(join(process.cwd(), 'src/components/views/categories-view.tsx'), 'utf8');
-    expect(src).toContain('categoryIndent(cat.depth)');
     expect(src).not.toMatch(/paddingLeft|paddingRight/);
   });
 });

@@ -114,7 +114,11 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
 
 export type IconComponent = ForwardRefExoticComponent<IconProps & RefAttributes<SVGSVGElement>>;
 
-function icon(Comp: PhosphorIcon, name: string): IconComponent {
+function icon(
+  Comp: PhosphorIcon,
+  name: string,
+  weight: 'duotone' | 'bold' | 'regular' = 'duotone',
+): IconComponent {
   const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon(
     { className, size, strokeWidth: _sw, absoluteStrokeWidth: _asw, ...rest },
     ref,
@@ -122,7 +126,7 @@ function icon(Comp: PhosphorIcon, name: string): IconComponent {
     return (
       <Comp
         ref={ref}
-        weight="duotone"
+        weight={weight}
         size={size ?? '1em'}
         aria-hidden="true"
         {...rest}
@@ -158,7 +162,7 @@ export const Building2 = icon(Buildings, 'building2');
 export const Calculator = icon(PhCalculator, 'calculator');
 export const CalendarClock = icon(CalendarDot, 'calendar-clock');
 export const CalendarDays = icon(CalendarBlank, 'calendar-days');
-export const Check = icon(PhCheck, 'check');
+export const Check = icon(PhCheck, 'check', 'bold');
 export const CheckCheck = icon(Checks, 'check-check');
 export const CheckCircle = icon(PhCheckCircle, 'check-circle');
 export const CheckCircle2 = icon(SealCheck, 'check-circle2');
@@ -206,9 +210,9 @@ export const PackageSearch = icon(PhPackage, 'package-search');
 export const PackageX = icon(PhPackage, 'package-x');
 export const PencilLine = icon(PencilSimpleLine, 'pencil-line');
 export const Phone = icon(PhPhone, 'phone');
-export const Plus = icon(PhPlus, 'plus');
-export const Power = icon(PhPower, 'power');
-export const PowerOff = icon(Plugs, 'power-off');
+export const Plus = icon(PhPlus, 'plus', 'bold');
+export const Power = icon(PhPower, 'power', 'bold');
+export const PowerOff = icon(PhPower, 'power-off', 'bold');
 export const Printer = icon(PhPrinter, 'printer');
 export const Receipt = icon(PhReceipt, 'receipt');
 export const RotateCcw = icon(ArrowCounterClockwise, 'rotate-ccw');
@@ -237,7 +241,7 @@ export const User = icon(PhUser, 'user');
 export const Users = icon(UsersThree, 'users');
 export const Wallet = icon(PhWallet, 'wallet');
 export const Warehouse = icon(PhWarehouse, 'warehouse');
-export const X = icon(PhX, 'x');
+export const X = icon(PhX, 'x', 'bold');
 export const XCircle = icon(PhXCircle, 'xcircle');
 export const Zap = icon(Lightning, 'zap');
 export const CoinsIcon = icon(Coins, 'coins');

@@ -1,34 +1,31 @@
 'use client';
+
 import { NoMatch } from '@/components/ui/no-match';
 import { Select } from '@/components/ui/select';
-import { ProductLink } from '@/components/ui/entity-link';
 import { Money } from '@/components/ui/money';
+import { AuthedImage } from '@/components/ui/authed-image';
+import { Link } from '@/i18n/navigation';
 
 import { useTranslations } from 'next-intl';
 import { ProductsSummary } from '@/components/summary/tab-summaries';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
-import { useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
-import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
+import { useRef, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
-import {
-  Plus, Edit, Eye, Tag,
-} from '@/components/ui/icons';
+import { Plus, Edit, Package } from '@/components/ui/icons';
 
 import { useApiError } from '@/lib/api-error';
-import { ENTITY_FORMS } from '@/components/entities/entity-forms';
+import { ENTITY_FORMS, namedOption } from '@/components/entities/entity-forms';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { Dialog } from '@/components/ui/dialog';
 import { FormActions } from '@/components/ui/fields';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useCan } from '@/lib/can';
-import { ProductStatusAction } from '@/components/products/product-status-action';
-import { localName } from '@/lib/localized-name';
-import { namedOption } from '@/components/entities/entity-forms';
+import { localName, otherName } from '@/lib/localized-name';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, type Column } from '@/components/ui/data-table';
 import { useNumberFormat } from '@/lib/numbers';
 import { ListToolbar } from '@/components/ui/list-toolbar';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
@@ -39,6 +36,7 @@ const STATUS_FILTERS = ['ACTIVE', 'INACTIVE', 'ALL'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 /** The stock filter: all by default; `in`/`out` are the API's own values (owner 2026-12-01). */
 const STOCK_FILTERS = ['all', 'in', 'out'] as const;
+
 // ─── Types ────────────────────────────────────────────────────────────
 interface ProductRaw {
   id: string;
@@ -51,64 +49,68 @@ interface ProductRaw {
   description?: string;
   barcode?: string;
   minStock?: number | string;
-  /** Units in stock across its batches (office only; absent for an investor). */
   onHand?: number;
   status?: string;
   prices?: any[];
-  /** Each channel's price, set or the default (§3, 2026-10-18). */
   listPrices?: ListPrices | null;
+  primaryImageKey?: string | null;
+  websiteGalleryUrls?: unknown;
 }
 
 interface Product {
   id: string;
   sku: string;
-  /** The English name, as stored — what the edit form must be seeded with. */
   name: string;
   nameAr?: string | null;
-  /** What this reader is shown (§3, 2026-10-14). */
   displayName: string;
+  secondaryName: string | null;
   descriptionAr?: string | null;
   categoryName: string;
-  /** The category's name for this reader. */
   categoryLabel: string;
   categoryId?: string;
   description?: string;
   barcode?: string;
   minStock: number;
-  /** Null when the list was not sent stock (an investor's view). */
   onHand: number | null;
   status?: string;
   isActive: boolean;
-  /** Set, or the default landed + markup; null when there is neither. */
   b2bPrice: ListPrice | null;
   b2cPrice: ListPrice | null;
+  primaryImageKey: string | null;
+  websiteImageUrl: string | null;
 }
 
-// ─── Price cell ───────────────────────────────────────────────────────
-
-/**
- * A channel's price, with a "Default" tag beside one nobody set — on the same
- * line, the full "Default (landed + 20%)" on hover (owner 2026-10-21), so every
- * row is one line tall. A price too wide for both wraps the tag under it.
- */
-function PriceCell({ price }: { price: ListPrice | null }) {
-  if (!price) return <>—</>;
+// ─── Price inline helpers (Option C open single-line pricing) ─────────
+function PrimaryPrice({ price }: { price: ListPrice | null }) {
+  if (!price) return <span className="text-sm font-semibold text-muted-foreground">—</span>;
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-      <Money value={Number(price.amount)} currency={price.currency} />
+    <span className="inline-flex items-baseline gap-1.5">
+      <Money value={Number(price.amount)} currency={price.currency} className="text-base font-extrabold tracking-tight text-foreground" />
+      <DefaultPriceTag price={price} />
+    </span>
+  );
+}
+
+function SecondaryPrice({ label, price }: { label: string; price: ListPrice | null }) {
+  if (!price) return null;
+  return (
+    <span className="inline-flex items-baseline gap-1 text-xs font-semibold text-muted-foreground">
+      <span>{label}:</span>
+      <Money value={Number(price.amount)} currency={price.currency} className="font-bold text-foreground/80" />
       <DefaultPriceTag price={price} />
     </span>
   );
 }
 
 // ─── Status badge ─────────────────────────────────────────────────────
-// Product.status has no `codes` family, so the words come from `products`.
 function StatusBadge({ active }: { active: boolean }) {
   const t = useTranslations('products');
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${
-        active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+      className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-sm ${
+        active
+          ? 'border border-success/30 bg-success/15 text-success'
+          : 'border border-border bg-card/90 text-muted-foreground'
       }`}
     >
       {active ? t('active') : t('inactive')}
@@ -116,31 +118,104 @@ function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand. Change one, change the other.
+// ─── Option C: Compact 2:1 Banner + Default Empty-State Image ─────────
+function ProductEmptyImage({ label }: { label: string }) {
+  return (
+    <div
+      data-testid="product-empty-image"
+      className="flex h-full w-full flex-col items-center justify-center gap-2 bg-background"
+      style={{
+        backgroundImage:
+          'radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px)',
+        backgroundSize: '14px 14px',
+      }}
+    >
+      <div className="relative inline-flex size-11 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground">
+        <span aria-hidden="true" className="absolute inset-x-2 -top-px h-[3px] rounded-b bg-primary/75" />
+        <Package className="size-5" />
+      </div>
+      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
+    </div>
+  );
+}
 
+function ExternalProductImage({
+  src,
+  alt,
+  fallback,
+}: {
+  src: string;
+  alt: string;
+  fallback: React.ReactNode;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <>{fallback}</>;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+    />
+  );
+}
+
+function ProductImageStage({
+  product,
+  emptyLabel,
+}: {
+  product: Product;
+  emptyLabel: string;
+}) {
+  const empty = <ProductEmptyImage label={emptyLabel} />;
+
+  return (
+    <div className="relative aspect-[2/1] w-full overflow-hidden border-b border-border/70 bg-background">
+      {product.primaryImageKey ? (
+        <AuthedImage
+          objectKey={product.primaryImageKey}
+          alt={product.displayName}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          fallback={empty}
+        />
+      ) : product.websiteImageUrl ? (
+        <ExternalProductImage src={product.websiteImageUrl} alt={product.displayName} fallback={empty} />
+      ) : (
+        empty
+      )}
+      {!product.isActive && (
+        <div className="pointer-events-none absolute end-2.5 top-2.5">
+          <StatusBadge active={false} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Skeletons ────────────────────────────────────────────────────────
 function ProductCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4 space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <SkeletonText size="base" className="w-2/3" />
+    <div
+      data-testid="skeleton-row"
+      className="overflow-hidden rounded-[10px] border border-border border-s-4 border-s-muted bg-card"
+    >
+      <Skeleton className="aspect-[2/1] w-full rounded-none" />
+      <div className="space-y-2.5 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-3.5 w-24 rounded" />
+          <Skeleton className="h-3.5 w-16 rounded" />
+        </div>
+        <SkeletonText size="base" className="w-3/4" />
+        <div className="flex items-center gap-3 pt-1">
+          <SkeletonText className="w-24" />
           <SkeletonText size="xs" className="w-20" />
         </div>
-        <Skeleton className="h-5 w-14 rounded-full" />
       </div>
-      <Skeleton className="h-5 w-24 rounded-full" />
-      <div className="grid grid-cols-2 gap-3">
-        {repeat(2, (i) => (
-          <div key={i}>
-            <SkeletonText size="xs" className="w-16" />
-            <SkeletonText className="w-20" />
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center justify-end gap-2 pt-1 border-t border-muted">
-        {repeat(3, (i) => <Skeleton key={i} className="h-6 w-14 rounded" />)}
+      <div className="flex items-center justify-between border-t border-border/70 bg-background px-4 py-2.5">
+        <Skeleton className="h-4 w-20 rounded" />
+        <Skeleton className="size-7 rounded-[6px]" />
       </div>
     </div>
   );
@@ -155,52 +230,41 @@ export default function ProductsPage() {
   const tph = useTranslations('placeholders');
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  // Reading products is everyone's; adding and changing them is a partner's (R1c).
-  const may = { create: useCan('product.create'), edit: useCan('product.edit') };
-  const router = useRouter();
+  const may = {
+    create: useCan('product.create'),
+    edit: useCan('product.edit'),
+  };
   const { locale } = useParams();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
 
-  // The chosen category used to be held here, once per modal, and cleared on
-  // every open and close path so the next product did not inherit the last
-  // one's. The shared form owns it now: each modal mounts a fresh copy seeded
-  // from the record being edited, so there is no state left to leak.
   const openCreate = () => setShowCreateModal(true);
   const closeCreate = () => setShowCreateModal(false);
   const openEditProduct = (product: Product) => setEditingProduct(product);
   const closeEditProduct = () => setEditingProduct(null);
 
-  // ── Queries ───────────────────────────────────────────────────────
-  // One page, searched (either language and the SKU, §3), filtered by
-  // category and status and paged by the API (owner 2026-10-25). The list
-  // opens on the active products; `?status=ALL` sends no status at all.
   const list = useServerList<ProductRaw>({
     queryKey: 'products',
     path: '/products',
     filters: {
       category: 'categoryId',
-      // An address can say anything; the API is only sent what the list offers
-      // (a stray value would be a 400). Unknown status -> the default, unknown stock -> all.
       status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') },
       stock: { param: 'stock', toApi: (v) => (v === 'in' || v === 'out' ? v : '') },
     },
     defaults: { status: 'ACTIVE', stock: 'all' },
-    // Oldest first, so the first product added leads (owner 2026-11-06).
     fixed: { sort: 'oldest' },
+    pageSize: 9,
   });
   const { rows: products, isLoading, reloading } = list;
   const categoryFilter = list.get('category');
-  // What the dropdowns show is what is sent: a value nobody offers reads as the default.
   const rawStatus = list.get('status');
   const statusFilter: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(rawStatus)
     ? (rawStatus as StatusFilter)
     : 'ACTIVE';
   const rawStock = list.get('stock');
   const stockFilter = (STOCK_FILTERS as readonly string[]).includes(rawStock) ? rawStock : 'all';
-  // The cards ask for the table's own search, category and status — the
-  // parameters it sends, less its page and its order.
   const cardFilters = Object.fromEntries(
     Object.entries(list.exportParams).filter(([name]) => name !== 'sort'),
   );
@@ -210,7 +274,6 @@ export default function ProductsPage() {
     queryFn: () => api.get('/categories').then((r) => r.data.data ?? r.data),
   });
 
-  // ── Mutations ─────────────────────────────────────────────────────
   const createMutation = useMutation({
     mutationFn: (data: Partial<Product>) => api.post('/products', data),
     onSuccess: () => {
@@ -236,37 +299,40 @@ export default function ProductsPage() {
     },
   });
 
-  // ── Transform raw API data ─────────────────────────────────────────
-  const mapProduct = (raw: ProductRaw): Product => ({
-    id: raw.id,
-    sku: raw.sku,
-    name: raw.name,
-    nameAr: raw.nameAr ?? null,
-    displayName: localName(raw, String(locale)),
-    descriptionAr: raw.descriptionAr ?? null,
-    categoryName: typeof raw.category === 'object' ? raw.category?.name ?? '' : raw.category ?? '',
-    categoryLabel:
-      typeof raw.category === 'object' ? localName(raw.category, String(locale)) : raw.category ?? '',
-    categoryId: raw.categoryId,
-    description: raw.description,
-    barcode: raw.barcode,
-    minStock: Number(raw.minStock ?? 0),
-    onHand: raw.onHand == null ? null : Number(raw.onHand),
-    status: raw.status,
-    isActive: raw.status === 'ACTIVE',
-    b2bPrice: listPriceOf(raw, 'B2B'),
-    b2cPrice: listPriceOf(raw, 'B2C'),
-  });
+  const mapProduct = (raw: ProductRaw): Product => {
+    const gallery = Array.isArray(raw.websiteGalleryUrls)
+      ? raw.websiteGalleryUrls.filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+      : [];
+    return {
+      id: raw.id,
+      sku: raw.sku,
+      name: raw.name,
+      nameAr: raw.nameAr ?? null,
+      displayName: localName(raw, String(locale)),
+      secondaryName: otherName(raw, String(locale)),
+      descriptionAr: raw.descriptionAr ?? null,
+      categoryName: typeof raw.category === 'object' ? raw.category?.name ?? '' : raw.category ?? '',
+      categoryLabel:
+        typeof raw.category === 'object' ? localName(raw.category, String(locale)) : raw.category ?? '',
+      categoryId: raw.categoryId,
+      description: raw.description,
+      barcode: raw.barcode,
+      minStock: Number(raw.minStock ?? 0),
+      onHand: raw.onHand == null ? null : Number(raw.onHand),
+      status: raw.status,
+      isActive: raw.status === 'ACTIVE',
+      b2bPrice: listPriceOf(raw, 'B2B'),
+      b2cPrice: listPriceOf(raw, 'B2C'),
+      primaryImageKey: raw.primaryImageKey ?? null,
+      websiteImageUrl: gallery[0] ?? null,
+    };
+  };
 
-  // ── Derived data ──────────────────────────────────────────────────
   const productList: Product[] = products.map(mapProduct);
   const categoryList: { id: string; name: string; nameAr?: string | null }[] = Array.isArray(categories)
     ? categories.map((c: any) => ({ id: c.id, name: c.name ?? c.label ?? '', nameAr: c.nameAr ?? null }))
     : [];
 
-
-  // Nothing at all says what goes here and offers the first one; nothing for
-  // this search or filter says only that (UX #12).
   const emptyList =
     list.total === 0 && !list.filtered ? (
       <EmptyState
@@ -281,7 +347,6 @@ export default function ProductsPage() {
       />
     );
 
-  // ── Handlers ──────────────────────────────────────────────────────
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -293,146 +358,53 @@ export default function ProductsPage() {
     if (!editingProduct) return;
     const fd = new FormData(e.currentTarget);
     updateMutation.mutate({
-      // The Arabic fields come from the shared form's own mapping, so the edit
-      // sends exactly what the form shows — an untouched Arabic name goes back
-      // as it was, an emptied one goes back empty and is cleared.
       ...(ENTITY_FORMS.product.toPayload(fd) as Partial<Product>),
       id: editingProduct.id,
       name: fd.get('name') as string,
-      categoryId: fd.get('category') as string || undefined,
+      categoryId: (fd.get('category') as string) || undefined,
       description: fd.get('description') as string,
       barcode: fd.get('barcode') as string,
       minStock: Number(fd.get('minStock') || 0),
     });
   };
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // SKU, name, category, B2B, B2C, in stock, status, actions. Each fixed
-  // column fits its title in English and Arabic; the prices fit
-  // "123,456.00 EGP"; the name takes what is left.
-  const columns: Column<Product>[] = [
-    {
-      key: 'sku', header: t('sku'), width: '7rem', kind: 'label', title: (p) => p.sku,
-      className: 'font-mono text-xs text-gray-500', skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' },
-      cell: (p) => p.sku,
-    },
-    {
-      key: 'name', header: t('name'), width: 'auto', kind: 'name', title: (p) => p.displayName,
-      className: 'font-medium text-gray-900',
-      cell: (p) => <ProductLink id={p.id} name={p.displayName} />,
-    },
-    {
-      key: 'category', header: t('category'), width: '7.5rem', className: 'text-gray-600',
-      skeleton: { kind: 'pill', share: 'w-3/4' },
-      cell: (p) => (
-        <span
-          className="inline-flex max-w-full items-center gap-1 whitespace-nowrap bg-gray-100 rounded-full px-2.5 py-0.5 text-xs"
-          title={p.categoryLabel || undefined}
-        >
-          <Tag className="h-3 w-3 shrink-0" />
-          <span className="truncate">{p.categoryLabel || '—'}</span>
-        </span>
-      ),
-    },
-    {
-      key: 'b2b', header: t('b2bPrice'), width: '10.5rem', kind: 'value', className: 'text-gray-700',
-      skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (p) => <PriceCell price={p.b2bPrice} />,
-    },
-    {
-      key: 'b2c', header: t('b2cPrice'), width: '10.5rem', kind: 'value', className: 'text-gray-700',
-      skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (p) => <PriceCell price={p.b2cPrice} />,
-    },
-    {
-      // In place of Min stock (owner, 2026-10-17): how many are on the shelf,
-      // red at or under the product's minimum — the low-stock rule's own test.
-      key: 'onHand', header: t('inStock'), width: '6rem', kind: 'value', skeleton: { kind: 'text', share: 'w-1/4' },
-      cell: (p) =>
-        p.onHand == null ? (
-          '—'
-        ) : (
-          <span
-            data-testid="product-on-hand"
-            className={p.minStock > 0 && p.onHand <= p.minStock ? 'font-medium text-destructive' : 'text-foreground'}
-          >
-            {formatNumber(p.onHand, { maximumFractionDigits: 3 })}
-          </span>
-        ),
-    },
-    {
-      key: 'status', header: t('status'), width: '6.5rem', skeleton: { kind: 'pill', share: 'w-3/4' },
-      cell: (p) => <StatusBadge active={p.isActive} />,
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '8rem', skeleton: { kind: 'buttons', count: 3 },
-      cell: (product) => (
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => router.push(`/${locale}/products/${product.id}`)}
-            className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-            title={tc('view')}
-          >
-            <Eye className="h-4 w-4" />
-          </button>
-          {may.edit && (
-          <button
-            type="button"
-            data-testid="edit-action"
-            onClick={() => openEditProduct(product)}
-            className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-            title={tc('edit')}
-          >
-            <Edit className="h-4 w-4" />
-          </button>
-          )}
-          <ProductStatusAction product={product} look="icon" />
-        </div>
-      ),
-    },
-  ];
-
-  // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
         {may.create && (
-        <button
-          type="button"
-          data-testid="create-action"
-          onClick={() => openCreate()}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          {t('create')}
-        </button>
+          <button
+            type="button"
+            data-testid="create-action"
+            onClick={() => openCreate()}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            {t('create')}
+          </button>
         )}
       </div>
 
-      {/* How many products match the filters, and the units they hold (owner 2026-10-28). */}
+      {/* Summary KPI cards */}
       <ProductsSummary filters={cardFilters} />
 
-      {/* Search + Filters — the shared toolbar every list uses. */}
-      {/* The search takes what the three dropdowns leave (no fixed 28rem), so all four
-          share one row from ~1024px up, 1280 included (owner-visible CI, 2026-12-01). */}
+      {/* Search + Filters */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        searchClassName="sm:min-w-56 sm:grow sm:basis-56"
+        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
+        onClear={list.filtered ? list.clear : undefined}
       >
         <Select
           id="category-filter"
-          className="w-full sm:w-40"
+          className="w-full sm:w-56"
           value={categoryFilter}
           onChange={(id) => list.set('category', id || null)}
           clearable
           placeholder={tph('allCategories')}
           searchPlaceholder={tph('searchCategories')}
-          // Filtered by the category's id on the server; shown in the reader's language.
           options={categoryList.map((cat) => namedOption(cat, String(locale)))}
         />
-        {/* Status and stock: dropdowns built as the category's is (owner 2026-12-01). */}
         <Select
           id="status-filter"
           className="w-full sm:w-40"
@@ -455,103 +427,141 @@ export default function ProductsPage() {
         />
       </ListToolbar>
 
-
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      <DataTable
-        className="hidden md:block"
-        // The name keeps 13rem at least, so the whole table fits its card at 1440
-        // beside the wider price columns that hold a price and its Default tag.
-        autoMin="13rem"
-        columns={columns}
-        rows={productList}
-        rowKey={(p) => p.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-      />
-
-      {/* Mobile Cards */}
+      {/* Loading */}
       {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <ProductCardSkeleton key={i} />)}
-        </SkeletonGroup>
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(list.pageSize, (i) => (
+              <ProductCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
       )}
-      {!isLoading && (
-        <div className="md:hidden space-y-3">
-          {productList.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
-          ) : (
-            productList.map((product) => (
-              <div
-                key={product.id}
-                className="bg-white rounded-xl border border-gray-200 p-4 space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium text-gray-900">
-                      <ProductLink id={product.id} name={product.displayName} />
-                    </p>
-                    <p className="text-xs text-gray-500 font-mono">{product.sku}</p>
+
+      {/* Product Cards Grid */}
+      <div ref={listTopRef} className="scroll-mt-24">
+      {!isLoading &&
+        (productList.length === 0 ? (
+          <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
+        ) : (
+          <div
+            data-testid="products-card-grid"
+            className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
+              reloading ? 'opacity-60' : ''
+            }`}
+          >
+            {productList.map((product) => {
+              const lowStock =
+                product.onHand != null &&
+                ((product.minStock > 0 && product.onHand <= product.minStock) || product.onHand === 0);
+              const railClass = !product.isActive
+                ? 'border-s-muted-foreground/40'
+                : lowStock
+                  ? 'border-s-primary'
+                  : 'border-s-success';
+
+              return (
+                <article
+                  key={product.id}
+                  data-testid="product-card"
+                  className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-[10px] border border-border border-s-4 bg-card transition-colors hover:border-primary/45 ${railClass}`}
+                >
+                  <Link
+                    href={`/products/${product.id}`}
+                    aria-label={product.displayName}
+                    className="absolute inset-0 z-10 rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  />
+                  <ProductImageStage product={product} emptyLabel={t('noPhotoYet')} />
+
+                  <div className="flex flex-1 flex-col gap-2 px-4 pb-3.5 pt-3.5">
+                    {/* Eyebrow: Category (crimson) + SKU (mono) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="truncate text-[11px] font-extrabold uppercase tracking-wider text-primary"
+                        title={product.categoryLabel || undefined}
+                      >
+                        {product.categoryLabel || '—'}
+                      </span>
+                      <span dir="ltr" className="shrink-0 font-mono text-[11px] font-semibold text-muted-foreground">
+                        {product.sku}
+                      </span>
+                    </div>
+
+                    {/* Title + Secondary language name */}
+                    <div>
+                      <h3 className="text-[15.5px] font-extrabold leading-snug text-card-foreground transition-colors group-hover:text-primary">
+                        {product.displayName}
+                      </h3>
+                      {product.secondaryName && (
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground" title={product.secondaryName}>
+                          <bdi>{product.secondaryName}</bdi>
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Open single-line pricing */}
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-3.5 gap-y-1 tabular-nums">
+                      <PrimaryPrice price={product.b2bPrice} />
+                      <SecondaryPrice label={t('b2cPrice')} price={product.b2cPrice} />
+                    </div>
                   </div>
-                  <StatusBadge active={product.isActive} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 bg-gray-100 rounded-full px-2 py-0.5 text-xs text-gray-600">
-                    <Tag className="h-3 w-3" />
-                    {product.categoryLabel || '—'}
-                  </span>
-                </div>
-                {/* Label above value, one column each, so the two prices never run together (UI #36). */}
-                <dl className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="min-w-0">
-                    <dt className="text-xs text-gray-500">{t('b2bPrice')}</dt>
-                    <dd className="font-medium tabular-nums"><PriceCell price={product.b2bPrice} /></dd>
+
+                  {/* Bottom Telemetry Strip */}
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
+                    <div className="text-xs font-extrabold tabular-nums">
+                      {product.onHand == null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <span
+                          data-testid="product-on-hand"
+                          className={`inline-flex items-center gap-1.5 ${
+                            lowStock ? 'text-destructive' : 'text-success'
+                          }`}
+                        >
+                          <span
+                            className={`size-2 rounded-full ${lowStock ? 'bg-destructive' : 'bg-success'}`}
+                            aria-hidden="true"
+                          />
+                          {formatNumber(product.onHand, { maximumFractionDigits: 3 })} {t('inStock')}
+                        </span>
+                      )}
+                    </div>
+
+                    {may.edit && (
+                      <button
+                        type="button"
+                        data-testid="edit-action"
+                        onClick={() => openEditProduct(product)}
+                        className="relative z-20 inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                        title={tc('edit')}
+                      >
+                        <Edit className="size-3.5" />
+                      </button>
+                    )}
                   </div>
-                  <div className="min-w-0">
-                    <dt className="text-xs text-gray-500">{t('b2cPrice')}</dt>
-                    <dd className="font-medium tabular-nums"><PriceCell price={product.b2cPrice} /></dd>
-                  </div>
-                </dl>
-                <div className="flex items-center justify-end gap-2 pt-1 border-t border-gray-100">
-                  <button
-                    onClick={() => router.push(`/${locale}/products/${product.id}`)}
-                    className="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 px-2 py-1 rounded"
-                  >
-                    <Eye className="h-3.5 w-3.5" /> {tc('view')}
-                  </button>
-                  {may.edit && (
-                  <button
-                    type="button"
-                    data-testid="edit-action"
-                    onClick={() => openEditProduct(product)}
-                    className="flex items-center gap-1 text-xs text-gray-500 hover:text-amber-600 px-2 py-1 rounded cursor-pointer"
-                  >
-                    <Edit className="h-3.5 w-3.5" /> {tc('edit')}
-                  </button>
-                  )}
-                  <ProductStatusAction product={product} look="text" />
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+                </article>
+              );
+            })}
+          </div>
+        ))}
+      </div>
 
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={(nextPage) => {
+            list.setPage(nextPage);
+            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
       )}
 
-      {/* ─── Create Modal ──────────────────────────────────────────── */}
+      {/* Create Modal */}
       {showCreateModal && (
         <Dialog
           title={t('create')}
@@ -573,7 +583,7 @@ export default function ProductsPage() {
         </Dialog>
       )}
 
-      {/* ─── Edit Modal ────────────────────────────────────────────── */}
+      {/* Edit Modal */}
       {editingProduct && (
         <Dialog
           title={t('edit')}
@@ -594,7 +604,6 @@ export default function ProductsPage() {
           </ValidatedForm>
         </Dialog>
       )}
-
     </div>
   );
 }

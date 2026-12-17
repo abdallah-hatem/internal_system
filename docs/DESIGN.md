@@ -34,3 +34,6 @@
 - Transparent form inputs or unstyled native selects/checkboxes.
 - Skewing or uppercasing Arabic headings.
 - Stock thin outline icons (`lucide` / raw `heroicons`).
+
+## Icon Weight Rule (Owner Preference)
+- Use Phosphor `weight="duotone"` for rich entity/navigation icons, **never** on `Plus` (`+`), `X` (`×`), `Check` (`✓`), or `Power`/`PowerOff` — Phosphor Duotone adds a faint shaded box behind `+` and `×`. Always render those geometric utility icons with crisp `weight="bold"`.

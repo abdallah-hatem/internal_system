@@ -173,12 +173,12 @@ export function Select({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'flex w-full items-center gap-2 rounded-lg border border-input bg-background',
-              'px-3 py-2 text-start text-sm transition-colors',
-              'hover:border-gray-300',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-ring',
+              'flex w-full items-center gap-2 rounded-lg border border-border bg-card shadow-xs',
+              'px-3 py-2 text-start text-sm font-medium transition-colors',
+              'hover:border-primary/45',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary',
               'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
-              open && 'border-ring ring-2 ring-ring/20',
+              open && 'border-primary ring-2 ring-primary/15',
               invalid && !open && 'border-destructive ring-2 ring-destructive/20',
             )}
           >

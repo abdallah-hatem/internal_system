@@ -47,10 +47,14 @@ export function TabBar<K extends string>({
   };
 
   return (
-    // Sideways on a narrow phone only. overflow-x alone makes the other axis scroll
-    // too, and the tabs' -mb-px underline is 1px taller than the bar: a vertical
-    // scrollbar beside the tabs (owner, 2026-10-21).
-    <div role="tablist" aria-label={label} className={cn('scrollbar-clean flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border', className)}>
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cn(
+        'scrollbar-clean inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto overflow-y-hidden rounded-[8px] border border-border bg-card p-1',
+        className,
+      )}
+    >
       {tabs.map((tab, i) => {
         const selected = tab.key === value;
         return (
@@ -68,10 +72,10 @@ export function TabBar<K extends string>({
             onClick={() => onChange(tab.key)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              '-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
+              'shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] px-4 py-2 text-sm font-bold transition-colors',
               selected
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground',
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {tab.label}

@@ -84,31 +84,29 @@ export function SummaryStrip({
 // One row that scrolls on a phone (each card most of the width, snapping),
 // a grid from sm up. Logical padding only, so Arabic scrolls from the right.
 const STRIP =
-  'scrollbar-clean scrollbar-x -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3';
+  'scrollbar-clean scrollbar-x -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3';
 const FRAME =
-  'block w-[78%] min-w-0 shrink-0 snap-start rounded-xl border border-border bg-card p-3 text-start sm:w-auto sm:p-4';
+  'block w-[78%] min-w-0 shrink-0 snap-start rounded-[10px] border border-border bg-card p-4 text-start sm:w-auto sm:p-5';
 const ACTIVE =
-  'cursor-pointer touch-manipulation transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+  'cursor-pointer touch-manipulation transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
 
 function SummaryCardView({ card }: { card: SummaryCard }) {
   const Icon = card.icon;
-  // The dashboard tile's layout (stat-tile.tsx): on a phone the badge sits
-  // above the label, from sm up beside the text.
   const body = (
-    <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-muted-foreground">{card.label}</p>
-        {card.subject && (
-          <LatinText truncate className="mt-1 text-sm font-semibold text-card-foreground">
-            {card.subject}
-          </LatinText>
-        )}
-        <div className="mt-1 truncate text-lg font-bold text-card-foreground">{card.value}</div>
-        {card.sub && <div className="truncate text-xs text-muted-foreground">{card.sub}</div>}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <span data-testid="summary-card-icon" className="inline-flex shrink-0 items-center justify-center text-primary" aria-hidden="true">
+          <Icon className="size-4 sm:size-5" />
+        </span>
+        <p className="truncate text-xs font-semibold text-muted-foreground sm:text-sm">{card.label}</p>
       </div>
-      <div data-testid="summary-card-icon" className={`${card.color} shrink-0 rounded-lg p-1.5 sm:p-2.5`} aria-hidden="true">
-        <Icon className="size-4 text-primary-foreground sm:size-5" />
-      </div>
+      {card.subject && (
+        <LatinText truncate className="text-sm font-bold text-card-foreground">
+          {card.subject}
+        </LatinText>
+      )}
+      <div className="truncate text-2xl font-extrabold tracking-tight tabular-nums text-card-foreground">{card.value}</div>
+      {card.sub && <div className="truncate text-xs font-medium text-muted-foreground">{card.sub}</div>}
     </div>
   );
   if (card.href) {
@@ -140,14 +138,14 @@ function SummaryCardView({ card }: { card: SummaryCard }) {
 function SummaryCardSkeleton({ subject = true }: { subject?: boolean }) {
   return (
     <div data-testid="summary-card-skeleton" className={FRAME}>
-      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <SkeletonText size="xs" className="w-24" />
-          {subject && <SkeletonText size="sm" lineClassName="mt-1" className="w-32" />}
-          <SkeletonText size="lg" lineClassName="mt-1" className="w-28" />
-          <SkeletonText size="xs" className="w-20" />
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-4 shrink-0 rounded-md sm:size-5" />
+          <SkeletonText size="xs" lineClassName="sm:h-5" className="w-24" />
         </div>
-        <Skeleton className="size-7 shrink-0 rounded-lg sm:size-10" />
+        {subject && <SkeletonText size="sm" className="w-32" />}
+        <SkeletonText size="lg" lineClassName="h-8" className="w-28" />
+        <SkeletonText size="xs" className="w-36" />
       </div>
     </div>
   );

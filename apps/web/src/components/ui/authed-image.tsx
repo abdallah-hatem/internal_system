@@ -22,16 +22,20 @@ export function AuthedImage({
   objectKey,
   alt = '',
   className,
+  fallback,
 }: {
   objectKey: string;
   alt?: string;
   className?: string;
+  fallback?: React.ReactNode;
 }) {
   const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let url: string | null = null;
     let cancelled = false;
+    setFailed(false);
 
     api
       .get(`/files/download/${objectKey}`, { responseType: 'blob' })
@@ -40,7 +44,9 @@ export function AuthedImage({
         url = URL.createObjectURL(res.data);
         setSrc(url);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
 
     return () => {
       cancelled = true;
@@ -48,7 +54,8 @@ export function AuthedImage({
     };
   }, [objectKey]);
 
+  if (failed && fallback !== undefined) return <>{fallback}</>;
   // The image's own box, so the grid does not move when it lands.
   if (!src) return <Skeleton className={className} />;
-  return <img src={src} alt={alt} className={className} />;
+  return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />;
 }

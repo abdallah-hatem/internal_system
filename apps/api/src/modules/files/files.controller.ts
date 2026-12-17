@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Req,
   Query,
   Res,
@@ -59,6 +60,14 @@ export class FilesController {
   @ApiOperation({ summary: 'The photos on a product' })
   listProductImages(@Param('productId') productId: string) {
     return this.filesService.listFor({ productId });
+  }
+
+  @Put(':id/primary')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Set a product photo as the main photo' })
+  setPrimary(@Param('id') id: string) {
+    return this.filesService.setPrimary(id);
   }
 
   @Delete(':id')

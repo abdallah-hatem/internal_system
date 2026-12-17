@@ -125,7 +125,7 @@ export class CategoriesController {
     summary:
       'List all categories; with page/pageSize, the list as a tree a page at a time',
   })
-  findCategories(@Query() query: ListQuery & { collapsed?: string }) {
+  findCategories(@Query() query: ListQuery & { collapsed?: string; roots?: string }) {
     return pageOf(query)
       ? this.productsService.categoryPage(query)
       : this.productsService.findCategories();

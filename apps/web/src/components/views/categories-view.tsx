@@ -1,29 +1,27 @@
 'use client';
+
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
 
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
-import {
-  Tag, Plus, Edit, Loader2, Trash2, ChevronRight, ChevronDown,
-} from '@/components/ui/icons';
+import { Tag, Plus, Edit, Loader2, Trash2 } from '@/components/ui/icons';
 
 import { useApiError } from '@/lib/api-error';
 import { ENTITY_FORMS } from '@/components/entities/entity-forms';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useCan } from '@/lib/can';
-import { categoryIndent } from './indent';
 import { localName, otherName } from '@/lib/localized-name';
-import { useLocale } from 'next-intl';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { Dialog } from '@/components/ui/dialog';
 import { ListToolbar } from '@/components/ui/list-toolbar';
+
 // ─── Types ────────────────────────────────────────────────────────────
 interface Category {
   id: string;
@@ -35,34 +33,71 @@ interface Category {
   _count?: { products: number; children: number };
 }
 
-/** A row of the list: where the category sits in the tree (the API's `categoryPage`). */
 type CategoryRow = Category & { depth: number };
 
-// ─── Helpers ──────────────────────────────────────────────────────────
+interface CategoryCardGroup {
+  root: CategoryRow;
+  children: CategoryRow[];
+}
+
+/**
+ * Group flattened category rows into top-level category cards with their nested
+ * subcategories. Any child row whose parent isn't on the current page (e.g. from
+ * pagination or search) still renders cleanly as its own card with a parent badge.
+ */
+function groupCategoryCards(rows: CategoryRow[]): CategoryCardGroup[] {
+  const byId = new Map<string, CategoryCardGroup>();
+  const groups: CategoryCardGroup[] = [];
+
+  for (const row of rows) {
+    if (row.parentId && byId.has(row.parentId)) {
+      byId.get(row.parentId)!.children.push(row);
+    } else {
+      const nestedChildren = Array.isArray(row.children)
+        ? row.children.map((ch) => ({ ...ch, depth: row.depth + 1 }))
+        : [];
+      const group: CategoryCardGroup = { root: row, children: nestedChildren };
+      byId.set(row.id, group);
+      groups.push(group);
+    }
+  }
+  // If flat child rows also arrived after their parent, deduplicate by id.
+  for (const g of groups) {
+    const seen = new Set<string>();
+    g.children = g.children.filter((ch) => {
+      if (seen.has(ch.id)) return false;
+      seen.add(ch.id);
+      return true;
+    });
+  }
+  return groups;
+}
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-// The category row below, traced: the same indent for its depth, the 20px
-// toggle slot, the tag icon, the name, a badge, and the 28px icon buttons that
-// set the row's height when the reader may edit. Change one, change the other.
-/** A tree's shape while it loads: top-level rows with a child or two under some. */
-const SKELETON_DEPTHS = [0, 1, 1, 0, 1, 0, 0, 1, 2, 0];
-
-function CategoryRowSkeleton({ depth, actions }: { depth: number; actions: number }) {
+function CategoryCardSkeleton() {
   return (
     <div
       data-testid="skeleton-row"
-      className="flex items-center gap-2 px-4 py-3"
-      style={categoryIndent(depth)}
+      className="flex flex-col gap-3 rounded-[10px] border border-border border-t-[3px] border-t-primary/40 bg-card p-5"
     >
-      <Skeleton className="size-5 shrink-0 rounded" />
-      <Skeleton className="size-4 shrink-0 rounded" />
-      <SkeletonText className={depth === 0 ? 'w-32' : 'w-24'} />
-      {depth > 0 && <Skeleton className="h-5 w-16 shrink-0 rounded-full" />}
-      {actions > 0 && (
-        <div className="ms-auto flex items-center gap-1 shrink-0">
-          {repeat(actions, (i) => <Skeleton key={i} className="size-7 rounded-lg" />)}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-[8px]" />
+          <div className="space-y-1.5">
+            <SkeletonText size="base" className="w-28" />
+            <SkeletonText size="xs" className="w-20" />
+          </div>
         </div>
-      )}
+        <Skeleton className="h-5 w-16 rounded-full" />
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-11 w-full rounded-[7px]" />
+        <Skeleton className="h-11 w-full rounded-[7px]" />
+      </div>
+      <div className="flex items-center justify-between border-t border-border/70 pt-3">
+        <Skeleton className="h-7 w-16 rounded-[6px]" />
+        <Skeleton className="size-7 rounded-[6px]" />
+      </div>
     </div>
   );
 }
@@ -75,7 +110,6 @@ export default function CategoriesPage() {
   const locale = useLocale();
   const queryClient = useQueryClient();
   const { addToast } = useToast();
-  // Reading categories is everyone's; changing them is a partner's (R1c).
   const may = {
     create: useCan('category.create'),
     edit: useCan('category.edit'),
@@ -86,25 +120,16 @@ export default function CategoriesPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
-  // Parents whose subcategories are hidden. Empty means everything shows,
-  // which is how the page opens. The arrows once only turned while every row
-  // stayed on screen (owner, 2026-10-15).
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+  const listTopRef = useRef<HTMLDivElement>(null);
 
-  // ── Queries ───────────────────────────────────────────────────────
-  // The tree a page at a time, flattened, searched (either language, §3) and
-  // folded by the API (owner 2026-10-25): it is sent which parents are
-  // collapsed, and answers each row's depth and the parents showing.
-  const collapsed = [...collapsedIds].sort().join(',');
   const list = useServerList<CategoryRow>({
     queryKey: 'categories',
     path: '/categories',
-    fixed: collapsed ? { collapsed } : undefined,
+    fixed: { roots: 'true' },
+    pageSize: 9,
   });
   const { rows, isLoading, reloading } = list;
-  const search = list.search.trim();
 
-  // ── Mutations ─────────────────────────────────────────────────────
   const createMutation = useMutation({
     mutationFn: (data: any) => api.post('/categories', data),
     onSuccess: () => {
@@ -141,19 +166,8 @@ export default function CategoriesPage() {
     },
   });
 
-  // ── Derived ───────────────────────────────────────────────────────
-  // A row shows when no ancestor is collapsed; a search shows every match and
-  // the path to it, whatever was collapsed before (the API decides both).
-  const parentIds = (list.meta?.parentIds ?? []) as string[];
-  const isOpen = (id: string) => !!search || !collapsedIds.has(id);
-  const allOpen = !!search || parentIds.every((id) => !collapsedIds.has(id));
-  // The empty toggle slot lines a leaf up with a sibling that has an arrow. On
-  // a page with no arrows at all it lines up with nothing, and on a phone it
-  // was 28px of every row the name needed (UI audit 2026-11, M4).
-  const anyToggle = rows.some((cat) => (cat.children?.length ?? 0) > 0);
+  const groups = groupCategoryCards(rows);
 
-  // Nothing at all says what goes here and offers the first one; nothing for
-  // this search or filter says only that (UX #12).
   const emptyList =
     list.total === 0 && !list.filtered ? (
       <EmptyState
@@ -164,16 +178,6 @@ export default function CategoriesPage() {
     ) : (
       <NoMatch onClear={list.clear} />
     );
-
-  // ── Handlers ──────────────────────────────────────────────────────
-  const toggleExpand = (id: string) => {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -188,188 +192,236 @@ export default function CategoriesPage() {
     updateMutation.mutate({
       ...ENTITY_FORMS.category.toPayload(fd),
       id: editingCategory.id,
-      // Cleared means "no parent" on an edit, not "leave it".
       parentId: fd.get('parentId') || null,
     });
   };
 
-  const toggleExpandAll = () => {
-    setCollapsedIds(allOpen ? new Set(parentIds) : new Set());
-  };
-
-  // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
         {may.create && (
-        <button
-          type="button"
-          data-testid="create-action"
-          onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          {t('create')}
-        </button>
+          <button
+            type="button"
+            data-testid="create-action"
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            {t('create')}
+          </button>
         )}
       </div>
 
-      {/* Search + Expand All — one row on a phone too: the button exists only
-          for a tree, which the skeleton cannot know about before the data
-          lands, so stacked under the search it pushed every row down by a line
-          the moment the list arrived (TC-SKEL-03 at 390px, 2026-10-28). */}
+      {/* Search Toolbar */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        onClear={list.filtered ? list.clear : undefined}
         className="flex-row items-center"
-      >
-        {parentIds.length > 0 && !search && (
-          <button
-            type="button"
-            data-testid="toggle-all"
-            onClick={toggleExpandAll}
-            className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
-          >
-            {allOpen ? t('collapseAll') : t('expandAll')}
-          </button>
-        )}
-      </ListToolbar>
+      />
 
-      {/* Loading: the tree's own card over skeleton rows. */}
+      {/* Loading */}
       {isLoading && (
         <>
           <LoadingStatus />
-          <div className="bg-card rounded-xl border border-border overflow-hidden">
-            <SkeletonGroup className="divide-y divide-muted">
-              {SKELETON_DEPTHS.slice(0, PAGE_SIZE).map((depth, i) => (
-                <CategoryRowSkeleton key={i} depth={depth} actions={(may.edit ? 1 : 0) + (may.delete ? 1 : 0)} />
-              ))}
-            </SkeletonGroup>
-          </div>
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(list.pageSize, (i) => (
+              <CategoryCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
         </>
       )}
 
-      {/* Category Tree */}
-      {!isLoading && (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          {rows.length === 0 ? (
-            emptyList
-          ) : (
-            <div className={`divide-y divide-gray-100 transition-opacity ${reloading ? 'opacity-60' : ''}`}>
-              {rows.map((cat) => (
-                <div
-                  key={cat.id}
+      {/* Category Cards Grid */}
+      <div ref={listTopRef} className="scroll-mt-24">
+      {!isLoading &&
+        (groups.length === 0 ? (
+          <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
+        ) : (
+          <div
+            data-testid="categories-card-grid"
+            className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
+              reloading ? 'opacity-60' : ''
+            }`}
+          >
+            {groups.map(({ root, children }) => {
+              const rootOther = otherName(root, locale);
+              return (
+                <article
+                  key={root.id}
                   data-testid="category-row"
-                  className="flex items-center gap-2 px-4 py-3 hover:bg-gray-50 transition-colors"
-                  style={categoryIndent(cat.depth)}
+                  className="flex flex-col gap-4 rounded-[10px] border border-border border-t-[3px] border-t-primary bg-card p-5 transition-colors hover:border-primary/45"
                 >
-                  {/* Expand/collapse toggle, from the tree so it follows the rows shown. */}
-                  {(cat.children?.length ?? 0) > 0 ? (
-                    <button
-                      type="button"
-                      data-testid="toggle-children"
-                      aria-expanded={isOpen(cat.id)}
-                      aria-label={isOpen(cat.id) ? t('collapse') : t('expand')}
-                      onClick={() => toggleExpand(cat.id)}
-                      className="p-0.5 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer shrink-0"
-                    >
-                      {isOpen(cat.id) ? (
-                        <ChevronDown className="h-4 w-4" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-                      )}
-                    </button>
-                  ) : anyToggle ? (
-                    <span data-testid="toggle-slot" className="w-5 shrink-0" />
-                  ) : null}
-
-                  {/* Icon + Name */}
-                  <Tag className="h-4 w-4 text-gray-400 shrink-0" />
-                  {/* The name is never cut: on a phone it has a line of its own
-                      and wraps, and what describes it flows onto the next line.
-                      Truncated beside the other name and the badges it showed
-                      four letters at 375px (UI audit 2026-11, M4). */}
-                  <div data-testid="category-text" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                    <LatinText className="basis-full break-words text-sm font-medium text-gray-900 sm:basis-auto">{localName(cat, locale)}</LatinText>
-                    {/* The name in the other language, so a partner on /en
-                        can see the Arabic was entered, and the reverse. */}
-                    {otherName(cat, locale) && (
-                      <bdi className="min-w-0 break-words text-xs text-gray-400" data-testid="category-other-name">
-                        {otherName(cat, locale)}
-                      </bdi>
-                    )}
-
-                    {/* Parent badge */}
-                    {cat.parent && (
-                      <span className="whitespace-nowrap text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
-                        <bdi>{localName(cat.parent, locale)}</bdi>
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-primary/10 text-primary"
+                      >
+                        <Tag className="size-4" />
                       </span>
-                    )}
-
-                    {/* Product count */}
-                    {cat._count && cat._count.products > 0 && (
-                      <span className="whitespace-nowrap text-xs text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full">
-                        {t('productCount', { count: cat._count.products })}
+                      <div data-testid="category-text" className="min-w-0">
+                        <LatinText className="break-words text-base font-extrabold leading-snug text-card-foreground">
+                          {localName(root, locale)}
+                        </LatinText>
+                        {rootOther && (
+                          <p
+                            className="mt-0.5 truncate text-xs text-muted-foreground"
+                            data-testid="category-other-name"
+                          >
+                            <bdi>{rootOther}</bdi>
+                          </p>
+                        )}
+                        {root.parent && (
+                          <span className="mt-1 inline-block rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                            <bdi>{localName(root.parent, locale)}</bdi>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {root._count && root._count.products > 0 && (
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-muted-foreground">
+                        {t('productCount', { count: root._count.products })}
                       </span>
                     )}
                   </div>
 
-                  {/* Spacer + Actions */}
+                  {/* Nested Subcategories */}
+                  <div className="flex flex-col gap-2">
+                    {children.length > 0 ? (
+                      children.map((ch) => {
+                        const chOther = otherName(ch, locale);
+                        return (
+                          <div
+                            key={ch.id}
+                            data-testid="category-row"
+                            className="flex items-center justify-between gap-2 rounded-[7px] border border-border/70 bg-background px-3 py-2"
+                          >
+                            <div data-testid="category-text" className="min-w-0">
+                              <LatinText className="truncate text-sm font-bold text-foreground">
+                                {localName(ch, locale)}
+                              </LatinText>
+                              {chOther && (
+                                <p
+                                  className="truncate text-[11.5px] text-muted-foreground"
+                                  data-testid="category-other-name"
+                                >
+                                  <bdi>{chOther}</bdi>
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {ch._count && ch._count.products > 0 && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                                  {ch._count.products}
+                                </span>
+                              )}
+                              {may.edit && (
+                                <button
+                                  type="button"
+                                  data-testid="edit-action"
+                                  onClick={() => setEditingCategory(ch)}
+                                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-amber-500/10 hover:text-amber-600"
+                                  title={tc('edit')}
+                                >
+                                  <Edit className="size-3.5" />
+                                </button>
+                              )}
+                              {may.delete && (
+                                <button
+                                  type="button"
+                                  data-testid="delete-action"
+                                  onClick={() => setDeletingCategory(ch)}
+                                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                  title={tc('delete')}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="rounded-[7px] border border-dashed border-border bg-background px-3 py-3 text-center text-xs font-medium text-muted-foreground">
+                        {t('noSubcategories')}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Footer */}
                   {mayRow && (
-                  <div className="ms-auto flex items-center gap-1 shrink-0">
-                    {may.edit && (
-                    <button
-                      type="button"
-                      data-testid="edit-action"
-                      onClick={() => setEditingCategory(cat)}
-                      className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                      title={tc('edit')}
-                    >
-                      <Edit className="h-4 w-4" />
-                    </button>
-                    )}
-                    {may.delete && (
-                    <button
-                      type="button"
-                      data-testid="delete-action"
-                      onClick={() => setDeletingCategory(cat)}
-                      className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                      title={tc('delete')}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                    )}
-                  </div>
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 pt-3">
+                      {may.edit ? (
+                        <button
+                          type="button"
+                          data-testid="edit-action"
+                          onClick={() => setEditingCategory(root)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-border bg-background px-2.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                          title={tc('edit')}
+                        >
+                          <Edit className="size-3.5" />
+                          {tc('edit')}
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      {may.delete && (
+                        <button
+                          type="button"
+                          data-testid="delete-action"
+                          onClick={() => setDeletingCategory(root)}
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          title={tc('delete')}
+                        >
+                          <Trash2 className="size-4" />
+                        </button>
+                      )}
+                    </div>
                   )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                </article>
+              );
+            })}
+          </div>
+        ))}
+      </div>
 
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={(nextPage) => {
+            list.setPage(nextPage);
+            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
       )}
 
-      {/* ─── Create Modal ──────────────────────────────────────────── */}
+      {/* Create Modal */}
       {showCreateModal && (
         <Dialog
           title={t('create')}
           onClose={() => setShowCreateModal(false)}
           footer={
             <>
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
-              <button type="submit"
-                form="categories-1-form" disabled={createMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
+              >
+                {tc('cancel')}
+              </button>
+              <button
+                type="submit"
+                form="categories-1-form"
+                disabled={createMutation.isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
                 {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('create')}
               </button>
@@ -382,16 +434,26 @@ export default function CategoriesPage() {
         </Dialog>
       )}
 
-      {/* ─── Edit Modal ────────────────────────────────────────────── */}
+      {/* Edit Modal */}
       {editingCategory && (
         <Dialog
           title={t('edit')}
           onClose={() => setEditingCategory(null)}
           footer={
             <>
-              <button type="button" onClick={() => setEditingCategory(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
-              <button type="submit"
-                form="categories-2-form" disabled={updateMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingCategory(null)}
+                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
+              >
+                {tc('cancel')}
+              </button>
+              <button
+                type="submit"
+                form="categories-2-form"
+                disabled={updateMutation.isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
                 {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('save')}
               </button>
@@ -399,36 +461,48 @@ export default function CategoriesPage() {
           }
         >
           <ValidatedForm id="categories-2-form" onSubmit={handleUpdate} className="space-y-4">
-            {/* The same form the create modal and the `+` render (CLAUDE.md §13).
-                This modal had its own copy with name and parent only, so the
-                Arabic name would have been dropped on every edit. */}
             <ENTITY_FORMS.category.Fields record={editingCategory} />
-            {editingCategory._count && (editingCategory._count.products > 0 || editingCategory._count.children > 0) && (
-              <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                {editingCategory._count.products > 0 && (
-                  <p>{editingCategory._count.products} product(s) assigned to this category.</p>
-                )}
-                {editingCategory._count.children > 0 && (
-                  <p>{editingCategory._count.children} subcategor{editingCategory._count.children === 1 ? 'y' : 'ies'} under this category.</p>
-                )}
-              </div>
-            )}
+            {editingCategory._count &&
+              (editingCategory._count.products > 0 || editingCategory._count.children > 0) && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+                  {editingCategory._count.products > 0 && (
+                    <p>{editingCategory._count.products} product(s) assigned to this category.</p>
+                  )}
+                  {editingCategory._count.children > 0 && (
+                    <p>
+                      {editingCategory._count.children} subcategor
+                      {editingCategory._count.children === 1 ? 'y' : 'ies'} under this category.
+                    </p>
+                  )}
+                </div>
+              )}
           </ValidatedForm>
         </Dialog>
       )}
 
-      {/* ─── Delete Confirmation Modal ─────────────────────────────── */}
+      {/* Delete Confirmation Modal */}
       {deletingCategory && (
         <Dialog
           title={t('delete')}
           onClose={() => setDeletingCategory(null)}
           footer={
             <>
-              <button type="button" onClick={() => setDeletingCategory(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+              <button
+                type="button"
+                onClick={() => setDeletingCategory(null)}
+                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
+              >
+                {tc('cancel')}
+              </button>
               <button
                 onClick={() => deleteMutation.mutate(deletingCategory.id)}
-                disabled={deleteMutation.isPending || (deletingCategory._count ? (deletingCategory._count.products > 0 || deletingCategory._count.children > 0) : false)}
-                className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 inline-flex items-center gap-2"
+                disabled={
+                  deleteMutation.isPending ||
+                  (deletingCategory._count
+                    ? deletingCategory._count.products > 0 || deletingCategory._count.children > 0
+                    : false)
+                }
+                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-bold text-white hover:bg-destructive/90 disabled:opacity-50"
               >
                 {deleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('delete')}
@@ -437,19 +511,20 @@ export default function CategoriesPage() {
           }
         >
           <div className="space-y-4">
-            <p className="text-sm text-gray-600">{t('confirmDelete')}</p>
-            <p className="text-sm font-medium text-gray-900">{localName(deletingCategory, locale)}</p>
-            {deletingCategory._count && (deletingCategory._count.products > 0 || deletingCategory._count.children > 0) && (
-              <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                {deletingCategory._count.products > 0 && (
-                  <p>{t('deleteHasProducts', { count: deletingCategory._count.products })}</p>
-                )}
-                {deletingCategory._count.children > 0 && (
-                  <p>{t('deleteHasChildren', { count: deletingCategory._count.children })}</p>
-                )}
-                <p className="mt-1 font-medium">{t('deleteReassignFirst')}</p>
-              </div>
-            )}
+            <p className="text-sm text-muted-foreground">{t('confirmDelete')}</p>
+            <p className="text-sm font-bold text-foreground">{localName(deletingCategory, locale)}</p>
+            {deletingCategory._count &&
+              (deletingCategory._count.products > 0 || deletingCategory._count.children > 0) && (
+                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  {deletingCategory._count.products > 0 && (
+                    <p>{t('deleteHasProducts', { count: deletingCategory._count.products })}</p>
+                  )}
+                  {deletingCategory._count.children > 0 && (
+                    <p>{t('deleteHasChildren', { count: deletingCategory._count.children })}</p>
+                  )}
+                  <p className="mt-1 font-medium">{t('deleteReassignFirst')}</p>
+                </div>
+              )}
           </div>
         </Dialog>
       )}

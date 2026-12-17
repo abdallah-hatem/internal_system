@@ -25,7 +25,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
     <div
       aria-hidden="true"
       data-slot="skeleton"
-      className={cn('rounded-md bg-muted motion-safe:animate-pulse', className)}
+      className={cn('rounded-md bg-[var(--apex-skeleton)] motion-safe:animate-pulse', className)}
       {...props}
     />
   );

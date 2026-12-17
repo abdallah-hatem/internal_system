@@ -86,6 +86,18 @@ export class ProductsService {
               ? { include: { supplier: true } }
               : false,
             prices: true,
+            fileAssets: {
+              where: { variant: 'ORIGINAL' },
+              orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+              take: 1,
+              select: {
+                objectKey: true,
+                derivatives: {
+                  where: { variant: 'CARD' },
+                  select: { objectKey: true },
+                },
+              },
+            },
             // How many are in stock (owner, 2026-10-17: "in products table I need
             // to see how many in stock"), by the one stock-on-hand rule the
             // low-stock check uses (common/low-stock.ts). Office only: an
@@ -101,11 +113,16 @@ export class ProductsService {
     // Each channel's price, set or the default landed + markup (§3,
     // owner 2026-10-18) — the one definition, common/default-price.ts.
     const listPrices = await listPricesFor(this.prisma, page);
-    const data = page.map(({ inventoryBatches, ...product }) => ({
-      ...product,
-      listPrices: listPrices.get(product.id)!,
-      ...(inventoryBatches ? { onHand: stockOnHand(inventoryBatches) } : {}),
-    }));
+    const data = page.map(({ inventoryBatches, fileAssets, ...product }) => {
+      const firstPhoto = fileAssets?.[0];
+      const primaryImageKey = firstPhoto?.derivatives?.[0]?.objectKey ?? firstPhoto?.objectKey ?? null;
+      return {
+        ...product,
+        primaryImageKey,
+        listPrices: listPrices.get(product.id)!,
+        ...(inventoryBatches ? { onHand: stockOnHand(inventoryBatches) } : {}),
+      };
+    });
     return { data, meta };
   }
 
@@ -407,7 +424,7 @@ export class ProductsService {
    * subcategories are hidden, comma-separated — leaves those out unless a
    * search is on. `meta.parentIds` are the rows with subcategories showing.
    */
-  async categoryPage(query: ListQuery & { collapsed?: string }) {
+  async categoryPage(query: ListQuery & { collapsed?: string; roots?: string }) {
     const { data: categories } = await this.findCategories();
     const search = searchOf(query);
     // One order: the tree's, parent before child, siblings by name.
@@ -458,9 +475,11 @@ export class ProductsService {
       }
     };
     walk(null, 0, false);
-    const rows = new Map(flat.map((r) => [r.id, r]));
+    const paginateList =
+      query.roots === 'true' ? flat.filter((r) => r.depth === 0) : flat;
+    const rows = new Map(paginateList.map((r) => [r.id, r]));
     const { pageIds, meta } = pageOfIds(
-      flat.map((r) => r.id),
+      paginateList.map((r) => r.id),
       query,
     );
     return {

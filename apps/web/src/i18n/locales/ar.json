@@ -38,6 +38,7 @@
     "pickDate": "اختر يومًا",
     "today": "اليوم",
     "clear": "مسح",
+    "clearAll": "مسح الكل",
     "previousMonth": "الشهر السابق",
     "nextMonth": "الشهر التالي",
     "unapplied": "غير مخصص",
@@ -232,6 +233,10 @@
     "photos": "الصور",
     "addPhoto": "أضف صورًا",
     "noPhotos": "لا توجد صور بعد. يعرض المتجر صورة بديلة بدونها.",
+    "noPhotoYet": "لا توجد صورة بعد",
+    "mainPhoto": "الرئيسية",
+    "setAsMain": "تعيين كرئيسية",
+    "details": "التفاصيل",
     "photosHint": "JPEG أو PNG أو WebP، حتى 8 ميجابايت. يتم تغيير المقاس تلقائيًا للمتجر.",
     "createSuccess": "تمت إضافة المنتج",
     "updateSuccess": "تم تحديث المنتج",
@@ -1534,7 +1539,8 @@
     "productCount": "{count, plural, one {منتج واحد} two {منتجان} few {# منتجات} other {# منتج}}",
     "deleteHasProducts": "{count, plural, one {هذه الفئة مرتبط بها منتج واحد.} two {هذه الفئة مرتبط بها منتجان.} few {هذه الفئة مرتبط بها # منتجات.} other {هذه الفئة مرتبط بها # منتج.}}",
     "deleteHasChildren": "{count, plural, one {هذه الفئة لها فئة فرعية واحدة.} two {هذه الفئة لها فئتان فرعيتان.} few {هذه الفئة لها # فئات فرعية.} other {هذه الفئة لها # فئة فرعية.}}",
-    "deleteReassignFirst": "يجب نقلها أو حذفها أولاً."
+    "deleteReassignFirst": "يجب نقلها أو حذفها أولاً.",
+    "noSubcategories": "تصنيف رئيسي · لا توجد تصنيفات فرعية"
   },
   "wizard": {
     "step1Title": "بيانات الدورة",

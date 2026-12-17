@@ -235,7 +235,7 @@ describe('the Products tab’s cards follow its filters', () => {
     open();
     // 12 + 2 active; units 78 + 11. The first page alone holds 10 rows / 55 units.
     await cardsSay('14', '89');
-    expect(screen.getAllByTestId('product-on-hand')).toHaveLength(10);
+    expect(screen.getAllByTestId('product-on-hand')).toHaveLength(9);
     // The cards asked for exactly what the table asked for, less its page.
     expect(withoutPaging(summaryCalls().at(-1)!.params)).toEqual(withoutPaging(listCalls().at(-1)!.params));
     expect(summaryCalls().at(-1)!.params).toEqual({ status: 'ACTIVE', stock: '' });
@@ -262,7 +262,7 @@ describe('the Products tab’s cards follow its filters', () => {
       expect(trigger.getAttribute('role')).toBe('combobox');
       // The same shared Select: same class of control, same width as the category's.
       expect(trigger.closest('.sm\\:w-40')).not.toBeNull();
-      expect(category.closest('.sm\\:w-40')).not.toBeNull();
+      expect(category.closest('.sm\\:w-56')).not.toBeNull();
     }
     const optionsOf = (id: string) => {
       fireEvent.click(document.getElementById(id)!);
@@ -374,7 +374,7 @@ describe('the Products tab’s cards follow its filters', () => {
     await cardsSay('14', '89');
     const asked = summaryCalls().length;
     fireEvent.click(screen.getByRole('button', { name: en.pagination.next }));
-    await waitFor(() => expect(screen.getAllByTestId('product-on-hand')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByTestId('product-on-hand')).toHaveLength(5));
     await cardsSay('14', '89');
     expect(summaryCalls()).toHaveLength(asked);
   });

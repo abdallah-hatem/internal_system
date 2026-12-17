@@ -1,7 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Search } from '@/components/ui/icons';
+import { Search, X } from '@/components/ui/icons';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { useIsPhone } from '@/lib/use-phone';
 
@@ -81,6 +82,8 @@ export function ListToolbar({
   search,
   children,
   after,
+  onClear,
+  clearLabel,
   className,
   searchClassName,
 }: {
@@ -94,10 +97,14 @@ export function ListToolbar({
   };
   children?: ReactNode;
   after?: ReactNode;
+  /** When provided (i.e. any search or filter is active), renders a Clear all button at the end of the toolbar. */
+  onClear?: () => void;
+  clearLabel?: string;
   className?: string;
   /** Overrides the search's 28rem basis on one page (Products: four controls on one row). */
   searchClassName?: string;
 }) {
+  const tc = useTranslations('common');
   const row = (
     <div
       data-slot="list-toolbar"
@@ -108,6 +115,17 @@ export function ListToolbar({
           on the next. Only a window too narrow for the search alone shrinks it. */}
       <SearchField {...search} className={cn("sm:w-auto sm:min-w-64 sm:shrink sm:grow-0 sm:basis-[28rem]", searchClassName)} />
       {children}
+      {onClear && (
+        <button
+          type="button"
+          data-testid="clear-all-filters"
+          onClick={onClear}
+          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+        >
+          <X className="size-3.5" />
+          {clearLabel ?? tc('clearAll')}
+        </button>
+      )}
     </div>
   );
   if (!after) return row;
