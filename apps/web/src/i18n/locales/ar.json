@@ -3779,6 +3779,7 @@
     },
     "holdLeft": "{minutes} د",
     "holdReleased": "لم تعد الكمية محجوزة — التأكيد يعيد التحقق من المخزون",
+    "holdReleasedShort": "لم تعد محجوزة",
     "holdExpired": "انتهت مهلة الحجز",
     "needsAction": "يحتاج إجراء",
     "openOrder": "فتح الطلب {number}",
@@ -3905,7 +3906,7 @@
       "featureOne": "تمييز {name}",
       "slug": "العنوان في المتجر",
       "slugFor": "عنوان {name} في المتجر",
-      "slugPlaceholder": "ls2-ff353-helmet",
+      "slugPlaceholder": "lowercase-words-with-hyphens",
       "slugSave": "حفظ العنوان",
       "slugInvalid": "حروف إنجليزية صغيرة وأرقام بينها شرطة واحدة.",
       "noProducts": "لا توجد منتجات بعد",
@@ -3938,18 +3939,18 @@
       "saveFailed": "تعذر حفظ التغييرات"
     },
     "ph": {
-      "brandEn": "S&F Moto",
-      "brandAr": "إس آند إف موتو",
-      "taglineEn": "Original gear for every ride",
-      "taglineAr": "معدات أصلية لكل مشوار",
-      "heroTitleEn": "Ride safe. Ride original.",
-      "heroTitleAr": "اركب بأمان. اركب الأصلي.",
-      "heroSubtitleEn": "Helmets, jackets and gloves imported for Egyptian roads.",
-      "heroSubtitleAr": "خوذ وجواكت وجوانتيات مستوردة لطرق مصر.",
-      "addressEn": "12 Gameat El Dewal St, Mohandessin, Giza",
-      "addressAr": "12 شارع جامعة الدول، المهندسين، الجيزة",
-      "whatsapp": "201012345678",
-      "phone": "01012345678"
+      "brandEn": "اسم المتجر بالإنجليزية",
+      "brandAr": "اسم المتجر بالعربية",
+      "taglineEn": "سطر قصير تحت الاسم، بالإنجليزية",
+      "taglineAr": "سطر قصير تحت الاسم",
+      "heroTitleEn": "عنوان الصفحة الرئيسية، بالإنجليزية",
+      "heroTitleAr": "عنوان الصفحة الرئيسية",
+      "heroSubtitleEn": "جملة أو اثنتان تحت العنوان، بالإنجليزية",
+      "heroSubtitleAr": "جملة أو اثنتان تحت العنوان",
+      "addressEn": "الشارع، المنطقة، المدينة — بالإنجليزية",
+      "addressAr": "الشارع، المنطقة، المدينة",
+      "whatsapp": "20 1X XXXX XXXX",
+      "phone": "01X XXXX XXXX"
     }
   },
   "shopSettings": {
@@ -3998,13 +3999,13 @@
     "pagePlaceholderAr": "اكتب ما يحتاج الزبون إلى معرفته…",
     "chars": "{count} / {max}",
     "ph": {
-      "instapayAddress": "sfmoto@instapay",
-      "instapayAccountName": "S&F MOTO TRADING",
-      "instapayPhone": "01012345678",
-      "url": "https://ipn.eg/S/sfmoto/instapay/abc123",
-      "qr": "https://cdn.example.com/instapay-qr.png",
-      "money": "5,000",
-      "fee": "60"
+      "instapayAddress": "name@instapay",
+      "instapayAccountName": "كما يظهر في إنستاباي لمن يحوّل",
+      "instapayPhone": "01X XXXX XXXX",
+      "url": "https://ipn.eg/…",
+      "qr": "https://… (عنوان صورة رمز QR)",
+      "money": "المبلغ بالجنيه",
+      "fee": "جنيه"
     },
     "save": "حفظ إعدادات المتجر",
     "saving": "جارٍ الحفظ…",
