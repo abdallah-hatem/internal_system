@@ -44,6 +44,33 @@ export const SHOP_PAGES = {
     'الأسعار بالجنيه المصري وتشمل ضريبة القيمة المضافة إن وجدت. السعر الذي تدفعه هو المعروض عند تأكيد الطلب. طلب InstaPay محجوز لمدة 24 ساعة في انتظار التحويل، وطلب الدفع عند الاستلام يتم تأكيده بالهاتف قبل الشحن.',
 };
 
+/**
+ * The brand, tagline and hero for riders (§24, 2026-12-17), replacing the B2B
+ * showcase's defaults. The schema's defaults say the same (migration
+ * 20261217220000_shop_b2c_copy); here each field is moved only while it still
+ * holds the exact old default, so text the owner typed is never overwritten.
+ */
+export const SHOP_COPY = {
+  brandNameEn: { was: 'S&F Moto Wholesale', now: 'S&F Moto' },
+  brandNameAr: { was: 'S&F لتجارة قطع الغيار بالجملة', now: 'S&F موتو' },
+  taglineEn: {
+    was: 'Direct China & UAE Import · B2B Wholesale',
+    now: 'Motorcycle accessories · Delivered across Egypt',
+  },
+  taglineAr: {
+    was: 'استيراد مباشر من الصين والإمارات · جملة فقط',
+    now: 'إكسسوارات الموتوسيكل · توصيل لكل محافظات مصر',
+  },
+  heroTitleEn: {
+    was: 'Motorcycle Gear Built to Move Off Your Shelves.',
+    now: 'Gear up for the road.',
+  },
+  heroTitleAr: {
+    was: 'إكسسوارات وسماعات موتوسيكلات بجودة استيراد مباشر لمحلك.',
+    now: 'جهّز موتوسيكلك للطريق.',
+  },
+} as const;
+
 export async function seedShopSettings(prisma: PrismaClient) {
   const row = await prisma.siteSettings.upsert({
     where: { id: 'default' },
@@ -58,9 +85,15 @@ export async function seedShopSettings(prisma: PrismaClient) {
     Object.entries(SHOP_PAGES).map(([k, v]) => [k, pages[k] || v]),
   );
   const fees = Array.isArray(row.shopDeliveryFees) ? row.shopDeliveryFees : [];
+  const copy = Object.fromEntries(
+    Object.entries(SHOP_COPY)
+      .filter(([k, { was }]) => row[k as keyof typeof SHOP_COPY] === was)
+      .map(([k, { now }]) => [k, now]),
+  );
   await prisma.siteSettings.update({
     where: { id: 'default' },
     data: {
+      ...copy,
       ...(row.shopInstapayAddress
         ? {}
         : {

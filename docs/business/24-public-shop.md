@@ -162,6 +162,12 @@ proof file, or another buyer's order. A refusal about stock names the product, n
 - Settings: on the `site_settings` singleton (InstaPay, cash on delivery and its cap, free delivery, fees per
   governorate, the static pages). `GET/PUT /website/shop-settings`. Seeded with **placeholder** InstaPay details marked
   as such — OPEN: the real address.
+- **The shop speaks to riders (2026-12-17):** the brand, tagline and hero defaults were the old B2B showcase's
+  ("S&F Moto Wholesale", "B2B Wholesale", "جملة فقط", "for your shop"). Now: brand **S&F Moto** / **S&F موتو**; tagline
+  **Motorcycle accessories · Delivered across Egypt** / **إكسسوارات الموتوسيكل · توصيل لكل محافظات مصر**; hero
+  **Gear up for the road.** / **جهّز موتوسيكلك للطريق.** (the Night Ride design). A stored field moves only while it
+  still holds the exact old default (migration `20261217220000_shop_b2c_copy`, and the seed): what the owner typed in
+  the CMS is never overwritten. Office B2B prices for shop owners are untouched — that business is real.
 - A portal request whose hold lapsed is checked against every live hold, a rider's included, before it is approved
   (TC-INV-115).
 - The old B2B inquiry form and the price-visibility settings still work; removing them comes with the office wave.

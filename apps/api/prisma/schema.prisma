@@ -2222,12 +2222,12 @@ model UsedNonce {
  */
 model SiteSettings {
   id                 String  @id @default("default")
-  brandNameEn        String  @default("S&F Moto Wholesale") @map("brand_name_en")
-  brandNameAr        String  @default("S&F لتجارة قطع الغيار بالجملة") @map("brand_name_ar")
-  taglineEn          String  @default("Direct China & UAE Import · B2B Wholesale") @map("tagline_en")
-  taglineAr          String  @default("استيراد مباشر من الصين والإمارات · جملة فقط") @map("tagline_ar")
-  heroTitleEn        String  @default("Motorcycle Gear Built to Move Off Your Shelves.") @map("hero_title_en")
-  heroTitleAr        String  @default("إكسسوارات وسماعات موتوسيكلات بجودة استيراد مباشر لمحلك.") @map("hero_title_ar")
+  brandNameEn        String  @default("S&F Moto") @map("brand_name_en")
+  brandNameAr        String  @default("S&F موتو") @map("brand_name_ar")
+  taglineEn          String  @default("Motorcycle accessories · Delivered across Egypt") @map("tagline_en")
+  taglineAr          String  @default("إكسسوارات الموتوسيكل · توصيل لكل محافظات مصر") @map("tagline_ar")
+  heroTitleEn        String  @default("Gear up for the road.") @map("hero_title_en")
+  heroTitleAr        String  @default("جهّز موتوسيكلك للطريق.") @map("hero_title_ar")
   heroSubtitleEn     String  @default("") @map("hero_subtitle_en")
   heroSubtitleAr     String  @default("") @map("hero_subtitle_ar")
   heroImageUrl       String? @map("hero_image_url")
