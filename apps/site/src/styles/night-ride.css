@@ -317,6 +317,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .p-note { color: var(--mut); font-size: 13px; margin-top: 6px; }
 .p-buy { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 18px; }
 .p-buy > .btn-ghost { grid-column: 1 / -1; }
+.p-buy.sold { grid-template-columns: 1fr; }
 .qty { display: inline-flex; align-items: center; height: 54px; border-radius: 12px; border: 1px solid var(--line2); background: var(--field); }
 .qty button { width: 46px; height: 100%; border: 0; background: none; font-size: 20px; color: var(--fg); display: grid; place-items: center; }
 .qty button:disabled { color: var(--dim); }
@@ -338,6 +339,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .gg .bars { display: flex; gap: 3px; margin-bottom: 12px; direction: ltr; }
 .gg .bars i { flex: 1; height: 14px; border-radius: 2px; background: var(--off); }
 .gg .bars.s-in i { background: var(--ok); box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 45%, transparent); }
+.gg .bars.s-out i { background: transparent; box-shadow: inset 0 0 0 1px var(--line2); }
+.gg .bars.s-out i:first-child { background: var(--red); box-shadow: 0 0 8px color-mix(in srgb, var(--red) 45%, transparent); }
 .gg .bars.s-few i:nth-child(-n + 3) { background: var(--amb); box-shadow: 0 0 8px color-mix(in srgb, var(--amb) 45%, transparent); }
 .gg .pips { display: flex; gap: 6px; margin-bottom: 10px; font-size: 22px; color: var(--fg); direction: ltr; }
 [dir="rtl"] .gg .pips { justify-content: flex-end; }

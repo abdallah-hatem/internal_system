@@ -93,7 +93,6 @@
     "emptySearch": "No products match “{q}”. Try another word.",
     "clear": "Clear filters",
     "summary": "Showing {from}–{to} of {total}",
-    "summaryNone": "No products",
     "pagination": "Pages",
     "first": "First page",
     "prev": "Previous page",

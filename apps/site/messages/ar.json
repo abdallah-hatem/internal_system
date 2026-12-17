@@ -93,7 +93,6 @@
     "emptySearch": "مفيش منتجات بـ «{q}». جرّب كلمة تانية.",
     "clear": "امسح الفلاتر",
     "summary": "عرض {from}–{to} من {total}",
-    "summaryNone": "مفيش منتجات",
     "pagination": "الصفحات",
     "first": "أول صفحة",
     "prev": "الصفحة اللي قبل",
