@@ -1,9 +1,10 @@
 import { ApiError } from './api';
 
 /**
- * Refusal codes the shop knows how to say (messages: `errors.<CODE>`). Codes
- * are the API's (plan §10, CLAUDE.md §9) plus NETWORK for "never reached it".
- * Never branch on the English message.
+ * Refusal codes the shop knows how to say (messages: `errors.<CODE>`): every
+ * code the public shop API can send (apps/api/src/modules/shop, plan §10,
+ * CLAUDE.md §9) plus NETWORK for "never reached it". Never branch on the
+ * English message, nor on the HTTP status.
  */
 export const KNOWN_ERROR_CODES = [
   'SHOP_CLOSED',
@@ -12,15 +13,18 @@ export const KNOWN_ERROR_CODES = [
   'COD_DISABLED',
   'INSTAPAY_UNAVAILABLE',
   'NOT_ENOUGH_STOCK',
+  'STOCK_TAKEN_MEANWHILE',
   'PRODUCT_UNAVAILABLE',
-  'NO_PRICE',
+  'SHOP_QTY_LIMIT',
   'NOT_FOUND',
   'VALIDATION_FAILED',
   'PHONE_INVALID',
   'GOVERNORATE_NOT_DELIVERED',
   'SPAM',
+  'IDEMPOTENCY_KEY_REUSED',
   'TOO_MANY_REQUESTS',
   'ORDER_NOT_AWAITING_PAYMENT',
+  'SHOP_ORDER_EXPIRED',
   'PROOF_TYPE',
   'PROOF_TOO_LARGE',
   'PROOF_EMPTY',

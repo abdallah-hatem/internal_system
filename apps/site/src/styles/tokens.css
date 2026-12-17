@@ -134,6 +134,8 @@
 
 /* Type: Cairo for Arabic, Figtree for English UI; Barlow Condensed for figures and English display; Chakra Petch for readouts. */
 :root {
+  /* Cairo is two self-hosted files (lib/fonts.ts); this is the one family the rest of the CSS names. */
+  --ff-cairo: var(--ff-cairo-latin), var(--ff-cairo-arabic);
   --latin: var(--ff-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
   --ui: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, system-ui, sans-serif;
   --disp: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;

@@ -323,7 +323,6 @@
     "INSTAPAY_UNAVAILABLE": "InstaPay is not available right now. Choose cash on delivery.",
     "NOT_ENOUGH_STOCK": "There isn't enough of {product} left for this order. Lower the quantity or remove it.",
     "PRODUCT_UNAVAILABLE": "{product} is no longer sold. Remove it from your cart.",
-    "NO_PRICE": "{product} cannot be ordered right now. Remove it from your cart.",
     "NOT_FOUND": "We could not find that. It may have been removed.",
     "VALIDATION_FAILED": "Some details are not valid. Check the form and try again.",
     "PHONE_INVALID": "Enter an Egyptian mobile: 11 digits starting 010, 011, 012 or 015.",
@@ -335,6 +334,10 @@
     "PROOF_TOO_LARGE": "That file is over {mb} MB. Upload a smaller screenshot.",
     "PROOF_EMPTY": "That file is empty. Choose the screenshot again.",
     "NETWORK": "We could not reach the shop. Check your connection and try again.",
+    "STOCK_TAKEN_MEANWHILE": "Someone bought some of that stock while your order was being placed. Try again.",
+    "SHOP_QTY_LIMIT": "At most {max} of one product per order. Lower the quantity.",
+    "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for an order with another phone number. Press Place order again to start a new one.",
+    "SHOP_ORDER_EXPIRED": "This order expired: it was not paid within the time we held it. Place it again.",
     "thisProduct": "this product"
   }
 }

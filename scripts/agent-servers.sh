@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start or stop one agent's API, office app and storefront on its own ports.
+# Start or stop one agent's API, office app and public shop (apps/site) on its own ports.
 #
 #   scripts/agent-servers.sh alice start     (after scripts/agent-env.sh alice)
 #   scripts/agent-servers.sh alice stop
@@ -12,6 +12,10 @@
 # groups, then anything still holding this agent's own three ports — never a
 # pattern like `pkill -f next-server`, which would take down every other
 # agent's servers with it. Logs: .agent-servers/<name>/{api,web,store}.log.
+#
+# The "store" port is the public shop's, apps/site (BUSINESS_LOGIC §24). It took
+# over the slot of the B2B storefront, which was removed; the API's
+# STORE_ORIGIN still names it, so the shop's browser calls pass CORS.
 #
 # One stack per checkout. `next dev` keeps its build in the app's `.next` and
 # Nest builds into `dist`, both inside the checkout, so two stacks from one
@@ -77,7 +81,7 @@ start() {
   for p in $API_PORT $STORE_PORT $WEB_PORT; do
     port_busy "$p" && die "Port $p is in use (pid $(lsof -ti:"$p" -sTCP:LISTEN | tr '\n' ' ')). Not starting over somebody else's server."
   done
-  for app in api web storefront; do
+  for app in api web site; do
     [ -d "$ROOT/apps/$app/node_modules" ] || die "apps/$app has no node_modules. Run: (cd apps/$app && npm ci)"
   done
   need_docker
@@ -106,12 +110,12 @@ start() {
     WEB_ORIGIN="http://localhost:$WEB_PORT" STORE_ORIGIN="http://localhost:$STORE_PORT" \
     CRON_SECRET=local-cron-secret ${clock[@]+"${clock[@]}"} npm run start:dev
   launch web web env -u PORT NEXT_PUBLIC_API_URL="$API_URL" npx next dev -p "$WEB_PORT"
-  launch store storefront env -u PORT NEXT_PUBLIC_API_URL="$API_URL" npx next dev -p "$STORE_PORT"
+  launch store site env -u PORT NEXT_PUBLIC_API_URL="$API_URL" npx next dev -p "$STORE_PORT"
 
   local ok=0
   wait_for api "http://localhost:$API_PORT/api/docs" || ok=1
   wait_for web "http://localhost:$WEB_PORT/en/login" || ok=1
-  wait_for store "http://localhost:$STORE_PORT/" || ok=1
+  wait_for store "http://localhost:$STORE_PORT/ar" || ok=1
   [ $ok -eq 0 ] || { stop; die "$NAME did not come up; stopped what it started."; }
   say "$NAME up — api $API_PORT, web $WEB_PORT, store $STORE_PORT (pids in ${PIDS#"$ROOT"/})"
 }

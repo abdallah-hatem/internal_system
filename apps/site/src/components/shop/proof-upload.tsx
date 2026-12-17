@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
 import { FileDrop } from '@/components/ui/file-drop';
 import { Icon } from '@/components/ui/icons';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { checkProofFile, PROOF_ACCEPT, PROOF_MAX_MB } from '@/lib/upload';
 import { useErrorText } from '@/lib/use-error-text';
 
@@ -55,6 +55,14 @@ export function ProofUpload({ number, phone, onSent }: { number: string; phone: 
     try {
       onSent(await api.sendProof(number, { file, phone, reference }));
     } catch (err) {
+      // The order moved on (the office acted, or the hold ran out): show it as it is now rather than a form that cannot work.
+      if (err instanceof ApiError && (err.code === 'ORDER_NOT_AWAITING_PAYMENT' || err.code === 'SHOP_ORDER_EXPIRED')) {
+        const now = await api.order(number, phone).catch(() => null);
+        if (now && now.status !== 'AWAITING_PAYMENT') {
+          onSent(now);
+          return;
+        }
+      }
       setApiError(errorText(err));
     } finally {
       inFlight.current = false;

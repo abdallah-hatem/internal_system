@@ -8,7 +8,7 @@ import { ProofUpload } from './proof-upload';
 
 vi.mock('@/lib/api', async (orig) => {
   const real = await orig<typeof import('@/lib/api')>();
-  return { ...real, api: { ...real.api, sendProof: vi.fn() } };
+  return { ...real, api: { ...real.api, sendProof: vi.fn(), order: vi.fn() } };
 });
 
 const ar = messages.ar;
@@ -20,6 +20,7 @@ const file = (name: string, type: string, size: number) => {
 
 beforeEach(() => {
   vi.mocked(api.sendProof).mockReset();
+  vi.mocked(api.order).mockReset();
 });
 
 describe('payment proof upload', () => {
@@ -77,12 +78,27 @@ describe('payment proof upload', () => {
     expect(api.sendProof).toHaveBeenCalledTimes(1);
   });
 
-  it('a refusal from the API is told by its code', async () => {
+  it('a refusal from the API is told by its code, whatever its status', async () => {
     const user = userEvent.setup();
-    vi.mocked(api.sendProof).mockRejectedValue(new ApiError('ORDER_NOT_AWAITING_PAYMENT', 'nope', 409));
+    // The real API sends this as 400 (the old mock said 409); only the code matters.
+    vi.mocked(api.sendProof).mockRejectedValue(new ApiError('ORDER_NOT_AWAITING_PAYMENT', 'nope', 400));
+    vi.mocked(api.order).mockResolvedValue({ status: 'AWAITING_PAYMENT' } as never);
     renderIntl(<ProofUpload number="SF-1" phone="01012345678" onSent={vi.fn()} />);
     await user.upload(document.getElementById('proof-file') as HTMLInputElement, file('shot.pdf', 'application/pdf', 1000));
     await user.click(screen.getByRole('button', { name: ar.order.send }));
     expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.ORDER_NOT_AWAITING_PAYMENT);
+  });
+
+  it('an order the office or the clock already moved on is shown as it is now, not as an error', async () => {
+    const user = userEvent.setup();
+    const onSent = vi.fn();
+    vi.mocked(api.sendProof).mockRejectedValue(new ApiError('SHOP_ORDER_EXPIRED', 'expired', 400));
+    vi.mocked(api.order).mockResolvedValue({ number: 'SF-1', status: 'EXPIRED' } as never);
+    renderIntl(<ProofUpload number="SF-1" phone="01012345678" onSent={onSent} />);
+    await user.upload(document.getElementById('proof-file') as HTMLInputElement, file('shot.png', 'image/png', 1000));
+    await user.click(screen.getByRole('button', { name: ar.order.send }));
+    await waitFor(() => expect(onSent).toHaveBeenCalledWith(expect.objectContaining({ status: 'EXPIRED' })));
+    expect(api.order).toHaveBeenCalledWith('SF-1', '01012345678');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

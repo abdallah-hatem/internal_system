@@ -89,6 +89,20 @@ describe('checkout', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
   });
 
+  it('a key that answered to another phone is dropped, so the next tap is a new checkout', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(new ApiError('IDEMPOTENCY_KEY_REUSED', 'reused', 409)).mockResolvedValueOnce(placed);
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await fillValid(user);
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.IDEMPOTENCY_KEY_REUSED);
+    await user.click(placeButton());
+    await waitFor(() => expect(api.placeOrder).toHaveBeenCalledTimes(2));
+    const [first, second] = vi.mocked(api.placeOrder).mock.calls.map((c) => c[0].idempotencyKey);
+    expect(second).not.toBe(first);
+  });
+
   it('two taps landing before the screen updates still send one order', async () => {
     const user = userEvent.setup();
     vi.mocked(api.placeOrder).mockImplementation(() => new Promise(() => undefined));
@@ -103,14 +117,20 @@ describe('checkout', () => {
     expect(api.placeOrder).toHaveBeenCalledTimes(1);
   });
 
+  // Statuses as the real API sends them: almost everything 400, a reused key 409. The site reads only the code.
   it.each([
-    ['COD_LIMIT', {}, ar.errors.COD_LIMIT],
-    ['SHOP_CLOSED', {}, ar.errors.SHOP_CLOSED],
-    ['NOT_ENOUGH_STOCK', { product: 'سماعة Y30' }, 'الكمية الباقية من سماعة Y30 مش كفاية للطلب ده. قلّل الكمية أو شيله.'],
-    ['SOMETHING_NEW', {}, ar.errors.GENERIC],
-  ])('the refusal %s is told in the buyer’s words', async (code, params, text) => {
+    ['COD_LIMIT', 400, {}, ar.errors.COD_LIMIT],
+    ['SHOP_CLOSED', 400, {}, ar.errors.SHOP_CLOSED],
+    // The API names the product in English; the buyer reads the name in their cart.
+    ['NOT_ENOUGH_STOCK', 400, { product: 'Y30 Headset' }, 'الكمية الباقية من سماعة Y30 مش كفاية للطلب ده. قلّل الكمية أو شيله.'],
+    // A product that does not exist is named by its id, which nobody should read.
+    ['PRODUCT_UNAVAILABLE', 400, { product: '3f6a1e40-0000-4000-8000-000000000000' }, 'المنتج ده مبقاش بيتباع. شيله من السلة.'],
+    ['SHOP_QTY_LIMIT', 400, { max: 10 }, 'أقصى حاجة 10 من المنتج الواحد في الطلب. قلّل الكمية.'],
+    ['TOO_MANY_REQUESTS', 429, {}, ar.errors.TOO_MANY_REQUESTS],
+    ['SOMETHING_NEW', 400, {}, ar.errors.GENERIC],
+  ])('the refusal %s (HTTP %s) is told in the buyer’s words', async (code, status, params, text) => {
     const user = userEvent.setup();
-    vi.mocked(api.placeOrder).mockRejectedValue(new ApiError(code, 'English from the API', 409, params));
+    vi.mocked(api.placeOrder).mockRejectedValue(new ApiError(code, 'English from the API', status, params));
     renderIntl(<CheckoutForm config={config} />);
     await screen.findAllByRole('link', { name: 'سماعة Y30' });
     await fillValid(user);

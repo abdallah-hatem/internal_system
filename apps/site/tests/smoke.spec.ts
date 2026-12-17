@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
  * rider does it: by tapping, never by jumping to URLs past the home page.
  * SHOTS=<dir> saves a screenshot of each step.
  */
-const MOCK = 'http://localhost:3011/api/v1';
+const MOCK = `http://localhost:${process.env.MOCK_PORT ?? '3011'}/api/v1`;
 
 async function shot(page: Page, name: string, project: string) {
   if (!process.env.SHOTS) return;

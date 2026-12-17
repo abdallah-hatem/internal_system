@@ -1,0 +1,112 @@
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import type { OfficeShopActionResult, OfficeShopOrder, PublicShopOrder, ShopProduct, ShopSettings } from '@sf/shared';
+
+/**
+ * Where this run's API and site are, and the office calls a partner makes.
+ *
+ * API_BASE and STORE_URL come from `eval "$(scripts/agent-env.sh <name>)"`, the
+ * same exports apps/web's e2e reads. A run never touches the developer's own
+ * stack: ports 3000–3003 are refused, and so is anything not on this machine
+ * (CLAUDE.md §6). The database needs the shop seed: `cd apps/api && npm run
+ * db:seed:shop`.
+ */
+export const API = (process.env.API_BASE ?? '').replace(/\/$/, '');
+export const STORE = (process.env.STORE_URL ?? '').replace(/\/$/, '');
+
+export function assertOwnStack() {
+  for (const [name, url] of [
+    ['API_BASE', API],
+    ['STORE_URL', STORE],
+  ] as const) {
+    if (!url) throw new Error(`${name} is not set. Run: eval "$(scripts/agent-env.sh <name>)" and scripts/agent-servers.sh <name> start`);
+    const u = new URL(url);
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname)) throw new Error(`${name}=${url} is not this machine. The real-API e2e writes orders; it runs on an agent's own stack only.`);
+    if (['3000', '3001', '3002', '3003'].includes(u.port)) throw new Error(`${name}=${url} is the developer's own stack (CLAUDE.md §6). Use an agent slot.`);
+  }
+}
+
+/** The seeded catalogue (apps/api/prisma/seeds/shop-catalogue.ts). */
+export const SLUG = { y30: 'y30-headset', q58: 'q58-max-headset', soldOut: 'hard-waist-bag', screws: 'universal-screws-177' } as const;
+
+/** A fresh Egyptian mobile for each test, so counting one buyer's orders is never confused by another test's. */
+export function newPhone(): string {
+  return `010${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+}
+
+/** A real 1×1 PNG: the API recognises a proof by its first bytes. */
+export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+export async function body<T = unknown>(res: APIResponse): Promise<T> {
+  return (await res.json()) as T;
+}
+
+export async function product(request: APIRequestContext, slug: string): Promise<ShopProduct> {
+  const res = await request.get(`${API}/public/shop/products/${slug}`);
+  expect(res.status(), `${slug} must be on the shop — run npm run db:seed:shop`).toBe(200);
+  return (await body<{ data: ShopProduct }>(res)).data;
+}
+
+export function orderBody(over: { productId: string; qty?: number; phone: string; key?: string; governorate?: string; method?: 'INSTAPAY' | 'COD'; lines?: { productId: string; qty: number }[] }) {
+  return {
+    idempotencyKey: over.key ?? crypto.randomUUID(),
+    locale: 'ar',
+    buyer: { name: 'كريم سمير', phone: over.phone },
+    address: { governorate: over.governorate ?? 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد، عمارة 4' },
+    paymentMethod: over.method ?? 'INSTAPAY',
+    lines: over.lines ?? [{ productId: over.productId, qty: over.qty ?? 1 }],
+  };
+}
+
+export async function placeViaApi(request: APIRequestContext, data: ReturnType<typeof orderBody>) {
+  return request.post(`${API}/public/shop/orders`, { data });
+}
+
+// ── The office, as a core partner ────────────────────────────────────────
+
+let token: string | null = null;
+export async function office(request: APIRequestContext) {
+  if (!token) {
+    const res = await request.post(`${API}/auth/login`, { data: { email: 'abdallah@motoparts.com', password: process.env.E2E_PARTNER_PASSWORD ?? 'password123' } });
+    expect(res.ok(), 'core partner login (seed: abdallah@motoparts.com)').toBe(true);
+    const b = await body<{ data?: { accessToken: string }; accessToken?: string }>(res);
+    token = (b.data ?? b).accessToken!;
+  }
+  const headers = { Authorization: `Bearer ${token}` };
+  const get = async <T>(path: string) => {
+    const res = await request.get(`${API}${path}`, { headers });
+    expect(res.status(), `GET ${path}: ${await res.text()}`).toBe(200);
+    return (await body<{ data: T }>(res)).data;
+  };
+  const act = async (number: string, action: string, extra: Record<string, unknown> = {}) => {
+    const o = await orderByNumber(number);
+    const res = await request.post(`${API}/shop/orders/${o.id}/${action}`, { headers, data: { version: o.version, ...extra } });
+    expect(res.status(), `${action} on ${number}: ${await res.text()}`).toBeLessThan(300);
+    return (await body<{ data: OfficeShopActionResult }>(res)).data;
+  };
+  const ordersFor = (search: string) => get<OfficeShopOrder[]>(`/shop/orders?search=${encodeURIComponent(search)}&pageSize=50`);
+  const orderByNumber = async (number: string) => {
+    const hit = (await ordersFor(number)).find((o) => o.number === number);
+    expect(hit, `office cannot see ${number}`).toBeTruthy();
+    return get<OfficeShopOrder>(`/shop/orders/${hit!.id}`);
+  };
+  /** Units on the shelf (batches' remaining): a sale takes them, a hold does not. */
+  const stock = async (productId: string) => {
+    const rows = await get<{ productId: string; totalStock: number }[]>(`/inventory?productId=${productId}`);
+    return Number(rows.find((r) => r.productId === productId)?.totalStock ?? 0);
+  };
+  const settings = () => get<ShopSettings>('/website/shop-settings');
+  const putSettings = async (s: ShopSettings) => {
+    const res = await request.put(`${API}/website/shop-settings`, { headers, data: s });
+    expect(res.status(), `PUT shop-settings: ${await res.text()}`).toBe(200);
+  };
+  /** Releases what a test left held, so the next run's stock is not eaten by yesterday's unpaid orders. */
+  const cancelOpen = async (number: string) => {
+    const o = await orderByNumber(number);
+    if (['AWAITING_PAYMENT', 'AWAITING_CONFIRMATION', 'PAYMENT_SUBMITTED'].includes(o.status)) {
+      await act(number, 'cancel', { reason: 'e2e clean-up' });
+    }
+  };
+  return { get, act, ordersFor, orderByNumber, stock, settings, putSettings, cancelOpen, headers };
+}
+
+export type PlacedOrder = PublicShopOrder;
