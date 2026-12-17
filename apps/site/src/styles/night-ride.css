@@ -257,7 +257,7 @@ html[lang="en"] .sec-h h2 { font-size: 40px; }
 .crumbs a { min-height: 32px; display: inline-flex; align-items: center; }
 .crumbs [aria-current] { color: var(--fg); font-weight: 700; }
 .trip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 18px 0; padding: 0; position: relative; }
-.trip li { list-style: none; position: relative; padding-top: 22px; font-size: 12px; font-weight: 700; color: var(--dim); text-align: center; line-height: 1.3; }
+.trip li { list-style: none; position: relative; padding: 22px 3px 0; font-size: 12px; font-weight: 700; color: var(--dim); text-align: center; line-height: 1.3; }
 .trip li::before { content: ""; position: absolute; top: 7px; inset-inline: 0; height: 3px; background: var(--off); }
 .trip li::after { content: ""; position: absolute; top: 2px; left: 50%; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: var(--carbon); box-shadow: inset 0 0 0 2px var(--ghost-ring); }
 .trip li.done { color: var(--fg3); } .trip li.done::before { background: var(--fg3); } .trip li.done::after { background: var(--fg); box-shadow: none; }
@@ -435,9 +435,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 .kv { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: var(--field); border: 1px solid var(--line2); }
 .kv > div { min-width: 0; flex: 1; }
 .kv small { display: block; font-size: 13px; color: var(--mut); font-weight: 700; }
-/* Long values (an InstaPay address) break at the <wbr> after "@" first, mid-word only when nothing else fits. */
+/* A long value (an InstaPay address) breaks mid-word only when it cannot fit its line. */
 .kv b { display: block; font: 700 20px/1.3 var(--latin); color: var(--fg); direction: ltr; text-align: end; overflow-wrap: anywhere; }
 [dir="ltr"] .kv b { text-align: start; }
+/* On a phone the copy button sits under the value, as the amount's does: an address never breaks to make room for it. */
+@media (max-width: 899.98px) { .kv { flex-wrap: wrap; } .kv > div { flex-basis: 100%; } }
 .kv.note { border-color: color-mix(in srgb, var(--amb) 55%, transparent); background: color-mix(in srgb, var(--amb) 6%, var(--field)); }
 .kv.note small { color: var(--amb); }
 .kv-foot { font-size: 13px; color: var(--fg2); line-height: 1.6; margin: -4px 4px 0; }
