@@ -219,7 +219,7 @@ describe('each row', () => {
     expect(price.getAttribute('data-kind')).toBe('sale');
     expect(price.textContent).toBe('966.67 EGP');
     expect(within(row).queryByTestId('movement-cost-label')).toBeNull();
-    expect(within(row).getByTestId('movement-label').textContent).toBe(en.inventory.movementShort.SALE);
+    expect(within(row).getByTestId('movement-label').textContent).toBe(en.codes.movementShort.SALE);
     expect(within(row).getByTestId('movement-kind').getAttribute('data-tone')).toBe('out');
   });
 
@@ -333,7 +333,7 @@ describe('in Arabic (RTL)', () => {
   it('the words translate; quantities, balances, money and record numbers stay left-to-right', () => {
     renderList(MOVEMENTS, { locale: 'ar', remaining: 4 });
     expect(within(rowOf('m-walkin')).getByTestId('movement-customer').textContent).toBe(ar.inventory.movementWalkIn);
-    expect(within(rowOf('m-sale')).getByTestId('movement-label').textContent).toBe(ar.inventory.movementShort.SALE);
+    expect(within(rowOf('m-sale')).getByTestId('movement-label').textContent).toBe(ar.codes.movementShort.SALE);
     const qty = within(rowOf('m-sale')).getByTestId('movement-qty');
     expect(qty.getAttribute('dir')).toBe('ltr');
     expect(qty.textContent).toBe('−3');
@@ -422,8 +422,8 @@ it('every label is in both languages, and the Arabic is not the English', () => 
     expect(ar.inventory[key]).toBeTruthy();
     expect(ar.inventory[key]).not.toBe(en.inventory[key]);
   }
-  expect(Object.keys(ar.inventory.movementShort).sort()).toEqual(Object.keys(en.inventory.movementShort).sort());
+  expect(Object.keys(ar.codes.movementShort).sort()).toEqual(Object.keys(en.codes.movementShort).sort());
   // Every movement type the app knows has a short name.
-  expect(Object.keys(en.inventory.movementShort).sort()).toEqual(Object.keys(en.codes.movementType).sort());
-  for (const [k, v] of Object.entries(ar.inventory.movementShort)) expect(v, k).toMatch(/[؀-ۿ]/);
+  expect(Object.keys(en.codes.movementShort).sort()).toEqual(Object.keys(en.codes.movementType).sort());
+  for (const [k, v] of Object.entries(ar.codes.movementShort)) expect(v, k).toMatch(/[؀-ۿ]/);
 });

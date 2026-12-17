@@ -293,7 +293,7 @@ describe('in Arabic', () => {
     const drawer = await within(cards[0]).findByTestId('batch-card-movements');
     const table = within(drawer).getByTestId('batch-movements');
     await within(table).findAllByTestId('batch-movement');
-    expect(table.textContent).toContain(ar.inventory.movementShort.SALE);
+    expect(table.textContent).toContain(ar.codes.movementShort.SALE);
     const link = within(table).getAllByTestId('movement-reference')[1];
     expect(link.textContent).toBe('ORD-2026-0007');
     expect(link.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');

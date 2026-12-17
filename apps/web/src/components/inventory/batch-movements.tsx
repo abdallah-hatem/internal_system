@@ -177,8 +177,7 @@ function useMovementParts() {
   /** The short name: "Sold", "Sample out", "Moved in" — the long one is the chip's title. */
   const label = (mov: BatchMovement) => {
     if (mov.referenceType === 'STOCK_DAMAGE') return td(Number(mov.qtyDelta) < 0 ? 'movementMarked' : 'movementUndone');
-    const key = `movementShort.${mov.movementType}`;
-    return t.has(key) ? t(key) : codeLabel('movementType', mov.movementType);
+    return codeLabel('movementShort', mov.movementType);
   };
 
   const movement = (mov: BatchMovement) => {
@@ -429,7 +428,7 @@ function SkeletonRows() {
 /** The frame the table scrolls sideways in. */
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div data-testid="batch-movements-frame" className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div data-testid="batch-movements-frame" className="scrollbar-clean overflow-x-auto rounded-lg border border-border bg-card">
       {children}
     </div>
   );

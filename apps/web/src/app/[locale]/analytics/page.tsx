@@ -218,7 +218,7 @@ export default function AnalyticsPage() {
           <EmptyState size="compact" icon={Route} title={t('noData')} description={t('noCycleProfitHint')} />
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="scrollbar-clean hidden overflow-x-auto md:block">
               <table data-testid="cycle-profitability-table" className="w-full text-start text-sm">
                 <thead className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
                   <tr>

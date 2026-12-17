@@ -124,8 +124,10 @@ test('no placeholder is a literal in the markup — they come from the locale fi
       if (!attr) continue;
       // `placeholder="…"`, or a quoted string inside the expression that is not
       // the key handed to a t() call: '0', '0.00', '••••••••'.
+      // A template key — t(`reasonPh.${action as 'cancel'}`) — is a key too: the
+      // quotes of a cast inside it are not a literal placeholder.
       const expr = attr[3] ?? '';
-      const bareString = attr[2] !== undefined || /(^|[^(\w])(['"`])(?:(?!\2).)*\2/.test(expr.replace(/\w+\(\s*(['"`])[^'"`]*\1/g, ''));
+      const bareString = attr[2] !== undefined || /(^|[^(\w])(['"`])(?:(?!\2).)*\2/.test(expr.replace(/\w+\(\s*(?:'[^']*'|"[^"]*"|`[^`]*`)/g, ''));
       if (bareString) literal.push(`${rel}:${f.line} placeholder=${attr[1]}`);
     }
   }

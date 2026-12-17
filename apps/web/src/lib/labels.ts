@@ -27,6 +27,7 @@ export type CodeKind =
   | 'originType' // CycleOriginType
   | 'verificationStatus' // VerificationStatus, and a customer's UNVERIFIED
   | 'movementType' // InventoryMovementType
+  | 'movementShort' // the same codes, as the one word a movement ledger's row shows
   | 'referenceType' // InventoryMovement.referenceType
   | 'auditAction' // AuditLog.action
   | 'entityType' // AuditLog.entityType
