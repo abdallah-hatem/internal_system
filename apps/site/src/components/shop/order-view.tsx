@@ -1,6 +1,6 @@
 'use client';
 
-import type { PublicShopOrder, ShopConfig, ShopOrderStatus } from '@sf/shared';
+import { SHOP_HOLD_MINUTES, type PublicShopOrder, type ShopConfig, type ShopOrderStatus } from '@sf/shared';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -117,11 +117,12 @@ function useNow(active: boolean) {
   return now;
 }
 
-function HoldTimer({ until, cod }: { until: string; cod?: boolean }) {
+/** The time left to pay (SHOP_HOLD_MINUTES from placing). Never says anything is held for the buyer (owner 2026-12-17). */
+function HoldTimer({ until }: { until: string }) {
   const t = useTranslations('order');
   const locale = useLocale() as Locale;
   const now = useNow(true);
-  const total = 24 * 3600e3;
+  const total = SHOP_HOLD_MINUTES * 60e3;
   const left = Math.max(0, new Date(until).getTime() - now);
   const dash = Math.round((left / total) * 170);
   return (
@@ -135,7 +136,7 @@ function HoldTimer({ until, cod }: { until: string; cod?: boolean }) {
         <b className="t num" role="timer">
           {countdown(until, now)}
         </b>
-        <span>{left > 0 ? t(cod ? 'heldCod' : 'held', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
+        <span>{left > 0 ? t('held', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
       </div>
     </div>
   );
@@ -354,7 +355,6 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
               )}
             </div>
           </div>
-          {order.status === 'AWAITING_CONFIRMATION' && order.holdExpiresAt && <HoldTimer until={order.holdExpiresAt} cod />}
           <div className="card">
             <h2 className="card-h">
               <Icon name="clock" />

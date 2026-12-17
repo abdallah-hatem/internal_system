@@ -9,7 +9,7 @@ import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/u
 import { apiErrorCode, useApiError } from '@/lib/api-error';
 import { useNumberFormat } from '@/lib/numbers';
 import {
-  HOLD_HOURS,
+  HOLD_MINUTES,
   NEEDS_REASON,
   cancelIsRefund,
   moneyEffect,
@@ -96,7 +96,7 @@ export function ShopActionDialog({
   const effect = t(`effect.${moneyEffect(action, order)}`, {
     total: isolate(formatMoney(order.totalEgp)),
     buyer: order.buyerName,
-    hours: HOLD_HOURS,
+    minutes: HOLD_MINUTES,
   });
   const takesMoney = action === 'payment-received' || (action === 'deliver' && order.paymentMethod === 'COD');
 

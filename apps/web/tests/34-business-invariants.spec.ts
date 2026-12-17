@@ -3168,17 +3168,22 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect((await act(request, headers, o.id, 'payment-received', { version: o.version })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
   });
 
-  test('TC-INV-105: an expired order holds nothing and cannot be approved, confirmed or paid', async ({ request }) => {
+  test('TC-INV-105: an InstaPay order with no proof in 20 minutes expires, holds nothing, and cannot be paid', async ({ request }) => {
     const { headers, product } = await shopProduct(request, `ShopExpire ${Date.now()}`, 2);
-    const cod = checkout(product.id, { paymentMethod: 'COD', lines: [{ productId: product.id, qty: 2 }] });
-    const placed = await placeOrder(request, cod);
+    const unpaid = checkout(product.id, { lines: [{ productId: product.id, qty: 2 }] });
+    const placed = await placeOrder(request, unpaid);
+    expect(placed.status, JSON.stringify(placed.error)).toBe(201);
+    // Placed with a deadline 20 minutes out (owner 2026-12-17), not a day.
+    const minutes = (new Date(placed.order.holdExpiresAt).getTime() - Date.now()) / 6e4;
+    expect(minutes).toBeGreaterThan(19);
+    expect(minutes).toBeLessThanOrEqual(20.05);
     expect(await canStillOrder(request, product.id, 1)).toBeNull();
-    // The 24 hours pass.
+    // The 20 minutes pass.
     psqlStdin(`UPDATE shop_orders SET hold_expires_at = now() - interval '1 minute' WHERE number = '${placed.order.number}';
                UPDATE inventory_reservations SET expires_at = now() - interval '1 minute' WHERE shop_order_id = (SELECT id FROM shop_orders WHERE number = '${placed.order.number}');`);
     const o = await officeOrder(request, headers, placed.order.number);
     expect(o.status).toBe('EXPIRED');
-    expect((await act(request, headers, o.id, 'confirm', { version: o.version })).error.code).toBe('SHOP_ORDER_EXPIRED');
+    expect((await act(request, headers, o.id, 'cancel', { version: o.version, reason: 'Too late' })).error.code).toBe('SHOP_ORDER_EXPIRED');
     expect(psqlQuery(`SELECT count(*) FROM inventory_reservations WHERE shop_order_id = '${o.id}' AND status = 'ACTIVE'`)).toBe('0');
     expect(await canStillOrder(request, product.id, 2)).not.toBeNull();
 
@@ -3330,8 +3335,10 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect(no.status, JSON.stringify(no.error)).toBe(200);
     expect(no.data.order.status).toBe('AWAITING_PAYMENT');
     expect(no.data.order.reason).toBe('Nothing arrived');
-    const hours = (new Date(no.data.order.holdExpiresAt).getTime() - Date.now()) / 3.6e6;
-    expect(hours).toBeGreaterThan(23.9);
+    // Another 20 minutes from the rejection (owner 2026-12-17), not a day.
+    const minutes = (new Date(no.data.order.holdExpiresAt).getTime() - Date.now()) / 6e4;
+    expect(minutes).toBeGreaterThan(19);
+    expect(minutes).toBeLessThanOrEqual(20.05);
     expect(no.data.whatsappText).toContain('Nothing arrived');
     const again = await sendProof(request, order.number, body.buyer.phone);
     expect(again.order.proofsSent).toBe(2);
@@ -3363,6 +3370,53 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect(refusal.code).toBe('NOT_ENOUGH_STOCK');
     // Refused at the check, which names what is free — not later by the sale.
     expect(Number(refusal.params.available)).toBe(0);
+  });
+
+  test('TC-INV-116: a cash order past its 20 minutes is not expired — confirming takes the stock again, and is refused NOT_ENOUGH_STOCK when it was sold meanwhile', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopCodLapse ${Date.now()}`, 2);
+    const lapse = (number: string) =>
+      psqlStdin(`UPDATE shop_orders SET hold_expires_at = now() - interval '1 minute' WHERE number = '${number}';
+                 UPDATE inventory_reservations SET expires_at = now() - interval '1 minute' WHERE shop_order_id = (SELECT id FROM shop_orders WHERE number = '${number}');`);
+
+    // Stock still there: the call comes after the 20 minutes, and it is confirmed.
+    const a = checkout(product.id, { paymentMethod: 'COD' });
+    const placedA = await placeOrder(request, a);
+    expect(placedA.status, JSON.stringify(placedA.error)).toBe(201);
+    // The buyer is shown no deadline for a cash order, and never that anything is held.
+    expect(placedA.order.holdExpiresAt).toBeNull();
+    lapse(placedA.order.number);
+    const sweep = await request.get(`${API}/jobs/sweep-holds`, { headers: { Authorization: 'Bearer local-cron-secret' } });
+    expect(sweep.ok()).toBeTruthy();
+    const oA = await officeOrder(request, headers, placedA.order.number);
+    expect(oA.status).toBe('AWAITING_CONFIRMATION');
+    expect(new Date(oA.holdExpiresAt).getTime()).toBeLessThan(Date.now());
+    expect(psqlQuery(`SELECT count(*) FROM inventory_reservations WHERE shop_order_id = '${oA.id}' AND status = 'ACTIVE'`)).toBe('0');
+    const okA = await act(request, headers, oA.id, 'confirm', { version: oA.version });
+    expect(okA.status, JSON.stringify(okA.error)).toBe(200);
+    expect(okA.data.order.status).toBe('CONFIRMED');
+
+    // Stock gone: B lapses, C takes the last unit, B's call comes too late.
+    const b = checkout(product.id, { paymentMethod: 'COD' });
+    const placedB = await placeOrder(request, b);
+    expect(placedB.status, JSON.stringify(placedB.error)).toBe(201);
+    lapse(placedB.order.number);
+    const c = await canStillOrder(request, product.id, 1);
+    expect(c, 'the lapsed hold no longer keeps the last unit').not.toBeNull();
+    const oB = await officeOrder(request, headers, placedB.order.number);
+    const refused = await act(request, headers, oB.id, 'confirm', { version: oB.version });
+    expect(refused.status).toBe(400);
+    expect(refused.error.code).toBe('NOT_ENOUGH_STOCK');
+    const stillB = await officeOrder(request, headers, placedB.order.number);
+    expect(stillB.status).toBe('AWAITING_CONFIRMATION');
+    expect(stillB.saleOrderId).toBeNull();
+    expect(stillB.version).toBe(oB.version);
+    // C, whose hold is live, confirms; B is cancelled with the reason given to the buyer.
+    const oC = await officeOrder(request, headers, c!.number);
+    expect((await act(request, headers, oC.id, 'confirm', { version: oC.version })).status).toBe(200);
+    const cancelled = await act(request, headers, oB.id, 'cancel', { version: stillB.version, reason: 'Sold out before we could call' });
+    expect(cancelled.status, JSON.stringify(cancelled.error)).toBe(200);
+    // Nothing was sold twice.
+    expect(psqlQuery(`SELECT coalesce(sum(saleable_qty), 0)::int FROM inventory_batches WHERE product_id = '${product.id}'`)).toBe('0');
   });
 
   test('TC-INV-114: a cancelled order holds no stock, and a cancel needs a reason', async ({ request }) => {

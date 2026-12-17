@@ -1,6 +1,6 @@
 'use client';
 
-import { SHOP_HOLD_HOURS, type ShopConfig } from '@sf/shared';
+import { SHOP_HOLD_MINUTES, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
@@ -22,7 +22,7 @@ import { pick, productName } from '@/lib/localise';
 import { CartLines, LinesSkeleton } from './cart-lines';
 import { Money } from './money';
 
-type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdHours'>;
+type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
 export function CheckoutForm({ config }: { config: CheckoutConfig }) {
   const t = useTranslations();
@@ -239,7 +239,7 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
           </button>
           <p className="hint">
             <Icon name="info" />
-            {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { hours: config.holdHours || SHOP_HOLD_HOURS })}
+            {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { minutes: config.holdMinutes || SHOP_HOLD_MINUTES })}
           </p>
           <p className="hint mt-1">{t('checkout.estimate')}</p>
         </div>

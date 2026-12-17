@@ -39,9 +39,9 @@ export const SHOP_PAGES = {
   privacyAr:
     'نستخدم اسمك ورقم هاتفك وبريدك الإلكتروني وعنوانك فقط لتوصيل طلبك وإبلاغك بحالته. لا نبيع بياناتك ولا نشاركها، والموقع لا يستخدم ملفات تتبع.',
   termsEn:
-    'Prices are in Egyptian pounds and include VAT where it applies. The price you pay is the one shown when you place the order. An InstaPay order is held for 24 hours while we wait for the transfer; a cash order is confirmed by phone before it ships.',
+    'Prices are in Egyptian pounds and include VAT where it applies. The price you pay is the one shown when you place the order. Send the InstaPay transfer within 20 minutes of placing the order, or it is cancelled; a cash order is confirmed by phone before it ships.',
   termsAr:
-    'الأسعار بالجنيه المصري وتشمل ضريبة القيمة المضافة إن وجدت. السعر الذي تدفعه هو المعروض عند تأكيد الطلب. طلب InstaPay محجوز لمدة 24 ساعة في انتظار التحويل، وطلب الدفع عند الاستلام يتم تأكيده بالهاتف قبل الشحن.',
+    'الأسعار بالجنيه المصري وتشمل ضريبة القيمة المضافة إن وجدت. السعر الذي تدفعه هو المعروض عند تأكيد الطلب. حوّل قيمة طلب InstaPay خلال 20 دقيقة من تأكيده وإلا يُلغى، وطلب الدفع عند الاستلام يتم تأكيده بالهاتف قبل الشحن.',
 };
 
 /**
@@ -71,6 +71,19 @@ export const SHOP_COPY = {
   },
 } as const;
 
+/**
+ * The terms as first seeded: "held for 24 hours". The hold is 20 minutes now
+ * (owner 2026-12-17), and the buyer is never told anything is held for them —
+ * so a page still holding exactly this text is moved to SHOP_PAGES' wording
+ * (and by migration 20261217230000_shop_hold_20_minutes). Edited text stays.
+ */
+const TERMS_AS_FIRST_SEEDED: Record<string, string> = {
+  termsEn:
+    'Prices are in Egyptian pounds and include VAT where it applies. The price you pay is the one shown when you place the order. An InstaPay order is held for 24 hours while we wait for the transfer; a cash order is confirmed by phone before it ships.',
+  termsAr:
+    'الأسعار بالجنيه المصري وتشمل ضريبة القيمة المضافة إن وجدت. السعر الذي تدفعه هو المعروض عند تأكيد الطلب. طلب InstaPay محجوز لمدة 24 ساعة في انتظار التحويل، وطلب الدفع عند الاستلام يتم تأكيده بالهاتف قبل الشحن.',
+};
+
 export async function seedShopSettings(prisma: PrismaClient) {
   const row = await prisma.siteSettings.upsert({
     where: { id: 'default' },
@@ -82,7 +95,10 @@ export async function seedShopSettings(prisma: PrismaClient) {
       ? (row.shopPages as Record<string, string>)
       : {};
   const filledPages = Object.fromEntries(
-    Object.entries(SHOP_PAGES).map(([k, v]) => [k, pages[k] || v]),
+    Object.entries(SHOP_PAGES).map(([k, v]) => [
+      k,
+      !pages[k] || pages[k] === TERMS_AS_FIRST_SEEDED[k] ? v : pages[k],
+    ]),
   );
   const fees = Array.isArray(row.shopDeliveryFees) ? row.shopDeliveryFees : [];
   const copy = Object.fromEntries(

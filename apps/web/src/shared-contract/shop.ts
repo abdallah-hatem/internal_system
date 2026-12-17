@@ -66,8 +66,12 @@ export const moneyStringSchema = z.string().regex(/^\d+(\.\d{1,2})?$/);
 /** How many of one product a single order may hold. The public API never reveals a stock count. */
 export const SHOP_MAX_QTY_PER_LINE = 10;
 export const SHOP_MAX_LINES = 20;
-/** Hours a placed order holds its units before it expires unpaid / unconfirmed. */
-export const SHOP_HOLD_HOURS = 24;
+/**
+ * Minutes a placed order holds its units (owner 2026-12-17: "hold should be 20 mins only"). InstaPay with no proof by
+ * then expires; a cash order's units go back but the order waits for its call, and confirming takes the stock again.
+ * The buyer is never told items are held for them — only the deadline to pay.
+ */
+export const SHOP_HOLD_MINUTES = 20;
 
 // ─── Catalogue ─────────────────────────────────────────────────────────────
 
@@ -193,7 +197,8 @@ export const shopConfigSchema = z.object({
   deliveryFees: z.array(
     z.object({ governorate: governorateCodeSchema, nameEn: z.string(), nameAr: z.string(), feeEgp: moneyStringSchema }),
   ),
-  holdHours: z.number().int(),
+  /** SHOP_HOLD_MINUTES: how long an InstaPay order has to send its proof. */
+  holdMinutes: z.number().int(),
   pages: shopPagesSchema,
 });
 export type ShopConfig = z.infer<typeof shopConfigSchema>;
@@ -207,7 +212,9 @@ export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
  * INSTAPAY: AWAITING_PAYMENT → PAYMENT_SUBMITTED → PAID → SHIPPED → DELIVERED
  *           (PAYMENT_SUBMITTED → AWAITING_PAYMENT when the office does not find the money)
  * COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED, or SHIPPED → RETURNED (refused at the door)
- * Either:   CANCELLED (by the office, with a reason) · EXPIRED (hold ran out before payment / confirmation)
+ * Either:   CANCELLED (by the office, with a reason)
+ * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never expires on the clock: its hold lapses and it
+ *           waits for the call.
  */
 export const shopOrderStatusSchema = z.enum([
   'AWAITING_PAYMENT',
@@ -265,7 +272,7 @@ export const publicShopOrderSchema = z.object({
   status: shopOrderStatusSchema,
   paymentMethod: shopPaymentMethodSchema,
   createdAt: z.string(),
-  /** While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends. Null otherwise. */
+  /** While AWAITING_PAYMENT: the deadline to send the proof. Null otherwise (a cash order has no deadline to show). */
   holdExpiresAt: z.string().nullable(),
   buyerName: z.string(),
   governorate: governorateCodeSchema,
@@ -292,6 +299,11 @@ export const shopPaymentProofFieldsSchema = z.object({
 // ─── Office ────────────────────────────────────────────────────────────────
 
 export const officeShopOrderSchema = publicShopOrderSchema.extend({
+  /**
+   * While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends (or ended). A cash order past it is still
+   * awaiting its call, but nothing is held for it any more — confirming takes the stock again (§24, GUESS 2026-12-17).
+   */
+  holdExpiresAt: z.string().nullable(),
   id: z.string().uuid(),
   version: z.number().int(),
   buyerPhone: z.string(),

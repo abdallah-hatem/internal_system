@@ -4,7 +4,7 @@ import type {
   ShopOrderStatus,
   ShopPaymentMethod,
 } from '@/shared-contract/shop';
-import { SHOP_HOLD_HOURS } from '@/shared-contract/shop';
+import { SHOP_HOLD_MINUTES } from '@/shared-contract/shop';
 import { api } from './api';
 
 /**
@@ -74,7 +74,9 @@ export const cancelIsRefund = (order: Pick<OfficeShopOrder, 'status'>) => order.
  */
 export function moneyEffect(
   action: ShopAction,
-  order: Pick<OfficeShopOrder, 'status' | 'paymentMethod' | 'saleOrderId'>,
+  order: Pick<OfficeShopOrder, 'status' | 'paymentMethod' | 'saleOrderId'> &
+    Partial<Pick<OfficeShopOrder, 'holdExpiresAt'>>,
+  now: number = Date.now(),
 ): string {
   const cod = order.paymentMethod === 'COD';
   switch (action) {
@@ -83,7 +85,8 @@ export function moneyEffect(
     case 'payment-not-found':
       return 'paymentNotFound';
     case 'confirm':
-      return 'confirm';
+      // Past its hold a cash order's stock is taken again, and may be gone (§24, GUESS 2026-12-17).
+      return holdState({ holdExpiresAt: null, ...order }, now).kind === 'released' ? 'confirmLapsed' : 'confirm';
     case 'ship':
       return cod ? 'shipCod' : 'shipPaid';
     case 'deliver':
@@ -106,7 +109,31 @@ export function holdMinutesLeft(
   return Math.max(0, Math.floor(left / 60_000));
 }
 
-export const HOLD_HOURS = SHOP_HOLD_HOURS;
+/**
+ * What the office is told about an order's hold (§24, owner 2026-12-17: 20 minutes):
+ * - `none`: nothing on a clock (a proof is being checked, or it is a sale);
+ * - `left`: minutes still held;
+ * - `expired`: an InstaPay order past its deadline — it expires;
+ * - `released`: a cash order past its hold — still awaiting its call, but nothing is held
+ *   for it any more, so confirming re-checks the stock (GUESS 2026-12-17).
+ */
+export type HoldState =
+  | { kind: 'none' }
+  | { kind: 'left'; minutes: number }
+  | { kind: 'expired' }
+  | { kind: 'released' };
+
+export function holdState(
+  order: Pick<OfficeShopOrder, 'status' | 'holdExpiresAt' | 'paymentMethod'>,
+  now: number = Date.now(),
+): HoldState {
+  const left = holdMinutesLeft(order, now);
+  if (left === null) return { kind: 'none' };
+  if (new Date(order.holdExpiresAt!).getTime() > now) return { kind: 'left', minutes: left };
+  return order.paymentMethod === 'COD' ? { kind: 'released' } : { kind: 'expired' };
+}
+
+export const HOLD_MINUTES = SHOP_HOLD_MINUTES;
 
 // ─── The API ───────────────────────────────────────────────────────────
 

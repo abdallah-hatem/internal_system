@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { PublicShopOrder } from '@sf/shared';
-import { API, body, newPhone, office, orderBody, placeViaApi, product, SLUG } from './support';
+import { API, body, newPhone, office, orderBody, pastDeadline, placeViaApi, PNG, product, SLUG } from './support';
 
 /**
  * Trying to break the shop from the outside (CLAUDE.md §0–§1): each rule tried
@@ -166,4 +166,47 @@ test('a governorate switched off in the CMS cannot be chosen at checkout, and th
   } finally {
     await o.putSettings(before);
   }
+});
+
+test('an InstaPay order with no proof expires 20 minutes after it is placed, and its units go back', async ({ page, request }) => {
+  // The Q58 has only a few: the order takes every one left, so nobody else can order it while it holds them.
+  const q58 = await product(request, SLUG.q58);
+  const o = await office(request);
+  const left = await o.stock(q58.id);
+  expect(left, 'the Q58 needs stock: npm run db:seed:shop').toBeGreaterThan(0);
+  const phone = newPhone();
+  const res = await placeViaApi(request, orderBody({ productId: q58.id, qty: Math.min(left, 10), phone }));
+  expect(res.status(), await res.text()).toBe(201);
+  const order = (await body<{ data: PublicShopOrder }>(res)).data;
+  placed.push(order.number);
+  // Twenty minutes to pay (owner 2026-12-17), not a day.
+  const minutes = (Date.parse(order.holdExpiresAt!) - Date.now()) / 60_000;
+  expect(minutes).toBeGreaterThan(19);
+  expect(minutes).toBeLessThanOrEqual(20.05);
+  const blocked = await placeViaApi(request, orderBody({ productId: q58.id, qty: 1, phone: newPhone() }));
+  expect((await body<Refusal>(blocked)).error.code).toBe('NOT_ENOUGH_STOCK');
+
+  // The rider's page counts it down in minutes and seconds, and never says anything is held.
+  await page.goto('/ar/track');
+  await page.getByLabel('رقم الطلب').fill(order.number);
+  await page.getByLabel('رقم الموبايل').pressSequentially(phone);
+  await page.getByRole('button', { name: 'وريني طلبي' }).click();
+  await expect(page.getByRole('timer').first()).toHaveText(/^(19|20):\d\d$/);
+  await expect(page.locator('main')).not.toContainText(/محجوز|حجز/);
+
+  // Twenty minutes pass with no proof (the deadline wound back; the API reads it).
+  pastDeadline(order.number);
+  await page.reload();
+  await expect(page.getByTestId('order-status')).toContainText('انتهى');
+  await expect(page.getByText('الطلب ده اتلغى لأنه مدفعش أو متأكدش في الوقت. تقدر تطلب تاني.')).toBeVisible();
+  expect((await o.orderByNumber(order.number)).status).toBe('EXPIRED');
+  // A proof sent now is refused with the code, and the units are free again.
+  const late = await request.post(`${API}/public/shop/orders/${order.number}/payment-proof`, {
+    multipart: { phone, file: { name: 'transfer.png', mimeType: 'image/png', buffer: PNG } },
+  });
+  expect(late.status()).toBe(400);
+  expect((await body<Refusal>(late)).error.code).toBe('SHOP_ORDER_EXPIRED');
+  const again = await placeViaApi(request, orderBody({ productId: q58.id, qty: 1, phone: newPhone() }));
+  expect(again.status(), await again.text()).toBe(201);
+  placed.push((await body<{ data: PublicShopOrder }>(again)).data.number);
 });

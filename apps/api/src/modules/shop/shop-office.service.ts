@@ -16,6 +16,7 @@ import {
   shopOrderStatusSchema,
   shopReasonSchema,
   shopVersionSchema,
+  SHOP_HOLD_MINUTES,
   type OfficeShopActionResult,
   type ShopTodaySummary,
   type ShopOrderStatus,
@@ -204,7 +205,7 @@ export class ShopOfficeService {
     return result;
   }
 
-  /** The money was not there: back to awaiting payment, the hold renewed for another 24 hours. */
+  /** The money was not there: back to awaiting payment, the hold renewed for another SHOP_HOLD_MINUTES. */
   async paymentNotFound(
     id: string,
     body: unknown,
@@ -219,7 +220,9 @@ export class ShopOfficeService {
       actorId,
       imageBase,
       async (tx, o) => {
-        const holdExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        const holdExpiresAt = new Date(
+          Date.now() + SHOP_HOLD_MINUTES * 60 * 1000,
+        );
         await tx.inventoryReservation.updateMany({
           where: { shopOrderId: o.id, status: 'ACTIVE' },
           data: { expiresAt: holdExpiresAt },
@@ -230,7 +233,11 @@ export class ShopOfficeService {
     );
   }
 
-  /** A cash order confirmed by phone: the sale, unpaid, on the held stock. */
+  /**
+   * A cash order confirmed by phone: the sale, unpaid. On the held stock while
+   * the hold lasts; past it (GUESS 2026-12-17) the stock is taken again now,
+   * and NOT_ENOUGH_STOCK if it was sold meanwhile — the office tells the buyer.
+   */
   async confirm(id: string, body: unknown, actorId: string, imageBase: string) {
     const { version } = parseOrRefuse(shopVersionSchema, body);
     const made: { sale?: Sale } = {};
@@ -560,9 +567,17 @@ export class ShopOfficeService {
       tx,
       o.lines.map((l) => l.productId),
     );
+    const now = new Date();
+    // A hold past its time kept nothing (a cash order's lapses and the order
+    // waits for its call): it goes back, and the sale below must find the
+    // stock on the shelf like any sale — NOT_ENOUGH_STOCK if it is gone.
+    await tx.inventoryReservation.updateMany({
+      where: { shopOrderId: o.id, status: 'ACTIVE', expiresAt: { lte: now } },
+      data: { status: 'RELEASED', releasedAt: now },
+    });
     await tx.inventoryReservation.updateMany({
       where: { shopOrderId: o.id, status: 'ACTIVE' },
-      data: { status: 'CONSUMED', releasedAt: new Date() },
+      data: { status: 'CONSUMED', releasedAt: now },
     });
     const customer = await this.customerFor(tx, o);
     return this.sales.createConfirmedWithin(

@@ -166,8 +166,8 @@ export default async function ProductPage({ params }: Props) {
                 {'HOLD'}
               </span>
               <div className="val">
-                <bdi className="num">{config.holdHours}</bdi>
-                <small>{t('product.hoursUnit')}</small>
+                <bdi className="num">{config.holdMinutes}</bdi>
+                <small>{t('product.minutesUnit')}</small>
               </div>
               <div className="lbl">{t('product.gaugeHold')}</div>
             </div>

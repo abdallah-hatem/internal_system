@@ -169,4 +169,11 @@ describe('checkout', () => {
     expect(hp).toHaveAttribute('tabindex', '-1');
     expect(hp.closest('[aria-hidden="true"]')).not.toBeNull();
   });
+  it('gives InstaPay 20 minutes to send the transfer, and says nothing is held (owner 2026-12-17)', async () => {
+    renderIntl(<CheckoutForm config={config} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    const hint = screen.getByText(/حوّل خلال/);
+    expect(hint.textContent).toContain('20 دقيقة');
+    expect(hint.textContent).not.toMatch(/ساعة|محجوز|حجز/);
+  });
 });

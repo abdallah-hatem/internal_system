@@ -60,15 +60,23 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   buyer is never told items are held, reserved or booked for them — the site shows only a deadline to pay (InstaPay) or
   that we will call to confirm (COD), and an expired order reads as cancelled for not being paid or confirmed in time.
 
-- **DECIDED (plan GUESS, owner "go"):** an order holds its units for **24 hours** (`SHOP_HOLD_HOURS`). Unpaid (InstaPay)
-  or unconfirmed (cash) by then, it is **Expired** and the units go back on sale; the buyer is told.
+- **DECIDED (owner 2026-12-17: "hold should be 20 mins only"):** an order holds its units for **20 minutes** from
+  placing (`SHOP_HOLD_MINUTES`; it replaces the plan's 24 hours).
+- **InstaPay:** no proof within the 20 minutes → the order is **Expired** and the units go back on sale; the buyer is
+  told. The site shows the time to pay as a countdown (mm:ss), the checkout note and the product page say minutes.
+- **Cash on delivery (GUESS 2026-12-17):** a 20-minute expiry would cancel every cash order the office does not call
+  within 20 minutes — every one placed at night. So a cash order is **not** expired by the clock: when its hold
+  lapses the units go back on sale, but the order stays *Awaiting confirmation*. **Confirm** then takes the stock again
+  at that moment, like any sale, and is refused `NOT_ENOUGH_STOCK` if it sold meanwhile — the office tells the buyer
+  and cancels. The office list and detail say "stock no longer held — confirming re-checks it"; the buyer is shown no
+  deadline for a cash order (only that we will call).
 - The deadline is the rule, not the job: a hold past its time is not counted against stock even before anything marks
-  it. The order is marked Expired by a job (every 30 minutes on a long-lived host; on Vercel the daily
-  `GET /jobs/sweep-holds`, which this rides — the plan allows two crons, both used) and lazily whenever an order is
-  read, a proof is sent, the office list is opened, or an order is placed.
+  it. The job marks it — an InstaPay order Expired, a cash order's units released — every 5 minutes on a long-lived
+  host; on Vercel the daily `GET /jobs/sweep-holds`, which this rides (the plan allows two crons, both used); and lazily
+  whenever an order is read, a proof is sent, the office list is opened, or an order is placed.
 - GUESS: once a proof is sent the hold stops running while the office checks. "Payment not found" restarts it for
-  another 24 hours from the rejection.
-- An expired or cancelled order holds nothing. An expired order cannot be approved, confirmed or paid
+  another 20 minutes from the rejection.
+- An expired or cancelled order holds nothing. An expired order cannot be approved, confirmed, cancelled or paid
   (`SHOP_ORDER_EXPIRED`).
 
 ### InstaPay: proof and approval
@@ -93,7 +101,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 ### Cash on delivery
 
 - GUESS: confirmed by phone. *Awaiting confirmation* → a partner calls → **Confirm** makes the sale (unpaid, on the held
-  units) → *Confirmed*. Nothing is prepared before that call; the 24-hour hold applies until then.
+  units, or on the shelf again if its 20-minute hold lapsed — see the hold) → *Confirmed*. Nothing is prepared before
+  that call.
 - **Delivered — cash received:** records a **cash** payment of the sale's goods, plus the fee as other income — exactly
   the order total, once. GUESS: "received" means the courier has the cash; when the courier pays S&F is not tracked
   in the first version. Refused (`SHOP_SALE_ALREADY_PAID`) if money was already recorded on the sale by hand.

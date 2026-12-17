@@ -3771,7 +3771,8 @@
       "placedAt": "Placed",
       "holdLeft": "Hold left"
     },
-    "holdLeft": "{hours} h {minutes} min",
+    "holdLeft": "{minutes} min",
+    "holdReleased": "Stock no longer held — confirming re-checks it",
     "holdExpired": "Hold ran out",
     "needsAction": "Needs action",
     "openOrder": "Open order {number}",
@@ -3843,8 +3844,9 @@
     "back": "Back",
     "effect": {
       "paymentReceived": "Records {total} received by InstaPay and creates the sale for {buyer}.",
-      "paymentNotFound": "No money is recorded. The order goes back to awaiting payment, its units stay held for another {hours} hours, and {buyer} is told why.",
+      "paymentNotFound": "No money is recorded. The order goes back to awaiting payment, its units stay held for another {minutes} minutes, and {buyer} is told why.",
       "confirm": "Creates the sale for {buyer}, unpaid, on the held units. {total} is collected in cash on delivery.",
+      "confirmLapsed": "Creates the sale for {buyer}, unpaid. Its hold ran out, so the stock is taken now — refused if it sold meanwhile. {total} is collected in cash on delivery.",
       "shipCod": "No money moves now. The courier collects {total} in cash on delivery.",
       "shipPaid": "No money moves. {total} was already received by InstaPay.",
       "deliverCod": "Records {total} received in cash and marks the sale paid.",
