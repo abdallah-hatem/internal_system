@@ -9,13 +9,12 @@ import { useLocale, useTranslations } from 'next-intl';
 import { localName, otherName } from '@/lib/localized-name';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { viewPath } from '@/lib/page-views';
-import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
+import { Pagination } from '@/components/ui/pagination';
 import {
-  ShoppingCart, Plus, Eye, MinusCircle, ChevronRight,
-  Package, DollarSign,
+  Plus, MinusCircle, ChevronRight, DollarSign,
 } from '@/components/ui/icons';
 import { useDateFormat } from '@/lib/dates';
 import { useToast } from '@/components/ui/toast';
@@ -31,7 +30,7 @@ import { useCodeLabel } from '@/lib/labels';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
+import { CellBadge, DataTable, type Column } from '@/components/ui/data-table';
 import { useCan } from '@/lib/can';
 import { useAllRecords } from '@/lib/list-all';
 import { offeredOnly } from '@/lib/product-status';
@@ -64,32 +63,63 @@ interface POItem {
   discount: number;
 }
 
+const PO_STATUS_ORDER = [
+  'DRAFT',
+  'SUBMITTED',
+  'CONFIRMED',
+  'SHIPPED',
+  'PARTIAL',
+  'RECEIVED',
+  'CANCELLED',
+] as const;
+
 const STATUS_COLORS: Record<string, string> = {
-  DRAFT: 'bg-gray-100 text-gray-600',
-  SUBMITTED: 'bg-blue-100 text-blue-700',
-  CONFIRMED: 'bg-indigo-100 text-indigo-700',
-  SHIPPED: 'bg-yellow-100 text-yellow-700',
-  PARTIAL: 'bg-orange-100 text-orange-700',
-  RECEIVED: 'bg-green-100 text-green-700',
-  CANCELLED: 'bg-red-100 text-red-700',
+  DRAFT: 'bg-short-soft text-short',
+  SUBMITTED: 'bg-info/15 text-info',
+  CONFIRMED: 'bg-info/15 text-info',
+  SHIPPED: 'bg-info/15 text-info',
+  PARTIAL: 'bg-short-soft text-short',
+  RECEIVED: 'bg-success/15 text-success',
+  CANCELLED: 'bg-destructive/15 text-destructive',
 };
 
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand. Change one, change the other.
+function railClassFor(status: string): string {
+  if (status === 'DRAFT' || status === 'PARTIAL') return 'border-s-short';
+  if (status === 'RECEIVED') return 'border-s-success';
+  if (status === 'CANCELLED') return 'border-s-destructive';
+  return 'border-s-info';
+}
 
+function poTotal(po: PurchaseOrder): number | null {
+  if (!Array.isArray(po.items) || po.items.length === 0) return null;
+  return po.items.reduce(
+    (sum, item) => sum + Number(item.orderedQty) * Number(item.unitPrice) - Number(item.discount ?? 0),
+    0,
+  );
+}
+
+// ─── Skeletons ────────────────────────────────────────────────────────
 function PurchaseCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <SkeletonText className="w-28" />
-        <Skeleton className="h-5 w-20 rounded-full" />
+    <div
+      data-testid="skeleton-row"
+      className="flex flex-col overflow-hidden rounded-[10px] border border-border border-s-4 border-s-muted bg-card"
+    >
+      <div className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-6 w-28 rounded-md" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+        <SkeletonText className="w-2/3" />
+        <SkeletonText size="xs" className="w-40" />
+        <div className="space-y-1.5 pt-1">
+          <SkeletonText size="xs" className="w-16" />
+          <SkeletonText size="lg" className="w-28" />
+        </div>
       </div>
-      <SkeletonText className="w-36" />
-      <div className="flex items-center gap-3 mt-1">
-        <SkeletonText size="xs" className="w-20" />
-        <SkeletonText size="xs" className="w-8" />
-        <SkeletonText size="xs" className="w-20" />
+      <div className="mt-auto flex items-center justify-between border-t border-border/70 bg-background px-4 py-2.5">
+        <SkeletonText size="xs" className="w-24" />
+        <Skeleton className="size-4 rounded" />
       </div>
     </div>
   );
@@ -115,12 +145,19 @@ export default function PurchasesPage() {
   const [openedPO, setOpenedPO] = useState<PurchaseOrder | null>(null);
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [lineItems, setLineItems] = useState<Array<{ productId: string; orderedQty: number; unitPrice: number; discount: number }>>([]);
+  const listTopRef = useRef<HTMLDivElement>(null);
 
   // ── Queries ───────────────────────────────────────────────────────
-  // One page, searched (reference, supplier, cycle code) and paged by the
-  // API (owner 2026-10-25).
-  const list = useServerList<PurchaseOrder>({ queryKey: 'purchases', path: '/purchases' });
+  // One page, searched (reference, supplier, cycle code), filtered, and paged by the API.
+  const list = useServerList<PurchaseOrder>({
+    queryKey: 'purchases',
+    path: '/purchases',
+    filters: { cycle: 'cycleId', status: 'status' },
+    pageSize: 9,
+  });
   const { rows: purchases, isLoading, reloading } = list;
+  const cycleFilter = list.get('cycle');
+  const statusFilter = list.get('status');
 
   // `?open=<id>` — a link from elsewhere (a product's stock movement names the
   // order it was received on, 2026-10-22) — opens that order once its row is on
@@ -186,9 +223,10 @@ export default function PurchasesPage() {
   });
 
   // ── Derived ───────────────────────────────────────────────────────
-  const cycleList: any[] = Array.isArray(cycles)
-    ? cycles.filter((c: any) => ['PLANNING', 'FUNDING', 'PURCHASING'].includes(c.status))
-    : [];
+  const allCyclesList: Array<{ id: string; code: string }> = Array.isArray(cycles) ? cycles : [];
+  const cycleList: any[] = allCyclesList.filter((c: any) =>
+    ['PLANNING', 'FUNDING', 'PURCHASING'].includes(c.status),
+  );
   const supplierList: any[] = Array.isArray(suppliers) ? suppliers : [];
   // A switched-off product takes no new purchase-order line (§3, 2026-10-14).
   const productList: any[] = Array.isArray(products) ? offeredOnly(products) : [];
@@ -235,59 +273,6 @@ export default function PurchasesPage() {
     setLineItems((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Reference, supplier, cycle, currency, rate, date, status, actions
-  // (components/ui/data-table.tsx). Each fixed column fits its title in
-  // English and Arabic ("سعر الصرف إلى الجنيه" sets the rate's); the
-  // supplier takes what is left.
-  const columns: Column<PurchaseOrder>[] = [
-    {
-      key: 'reference', header: t('reference'), width: '8.5rem', kind: 'label',
-      className: 'font-mono text-xs font-medium text-primary-600', title: (po) => po.reference,
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (po) => po.reference,
-    },
-    {
-      key: 'supplier', header: t('supplier'), width: 'auto', kind: 'name', className: 'text-gray-900',
-      title: (po) => po.supplier?.name, cell: (po) => <LatinText>{po.supplier?.name ?? '—'}</LatinText>,
-    },
-    {
-      key: 'cycle', header: t('cycle'), width: '8.5rem', kind: 'label', className: 'text-gray-600 font-mono text-xs',
-      title: (po) => po.cycle?.code, skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (po) => po.cycle?.code ?? '—',
-    },
-    {
-      key: 'currency', header: t('currency'), width: '6rem', kind: 'value', className: 'text-gray-600',
-      skeleton: { kind: 'text', share: 'w-1/3' }, cell: (po) => po.currency,
-    },
-    {
-      // "سعر الصرف إلى الجنيه" is 114px in IBM Plex Sans Arabic, which the
-      // Arabic pages are drawn in on every OS since 2026-11-02 (Arial drew it
-      // at 9rem's 112px before); 9.5rem leaves 120.
-      key: 'fxRate', header: t('fxRate'), width: '9.5rem', kind: 'value', className: 'text-gray-600',
-      skeleton: { kind: 'text', share: 'w-1/4' }, cell: (po) => po.fxRateToEgp,
-    },
-    {
-      key: 'orderedOn', header: t('orderedDate'), width: '8rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (po) => formatDate(po.orderedOn),
-    },
-    {
-      key: 'status', header: tc('status'), width: '8.5rem', skeleton: { kind: 'pill', share: 'w-2/3' },
-      cell: (po) => (
-        <CellBadge className={STATUS_COLORS[po.status] ?? 'bg-gray-100 text-gray-600'}>{codeLabel('poStatus', po.status)}</CellBadge>
-      ),
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '6rem', skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (po) => (
-        <button
-          onClick={() => setViewingPO(po)}
-          className="inline-flex items-center gap-1 whitespace-nowrap text-primary-600 hover:text-primary-700 text-sm font-medium"
-        >
-          {tc('view')} <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-        </button>
-      ),
-    },
-  ];
-
   // An order's lines, in its window: product, ordered, received, unit price,
   // discount, line total. The amounts fit "123,456.00 EGP" and never cut; the
   // product takes what is left.
@@ -323,80 +308,154 @@ export default function PurchasesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          {t('title')}
+        </h1>
         {may.create && (
-        <button
-          type="button"
-          data-testid="create-action"
-          onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          {t('create')}
-        </button>
+          <button
+            type="button"
+            data-testid="create-action"
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            {t('create')}
+          </button>
         )}
       </div>
 
-      {/* Search */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }} />
+      {/* Search + Cycle & Status filters */}
+      <ListToolbar
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
+        onClear={list.filtered ? list.clear : undefined}
+      >
+        <Select
+          id="po-cycle-filter"
+          className="w-full sm:w-48"
+          value={cycleFilter}
+          onChange={(id) => list.set('cycle', id || null)}
+          clearable
+          placeholder={tph('allCycles')}
+          searchPlaceholder={tph('searchCycles')}
+          options={allCyclesList.map((c) => ({ value: c.id, label: c.code }))}
+        />
+        <Select
+          id="po-status-filter"
+          className="w-full sm:w-44"
+          value={statusFilter}
+          onChange={(s) => list.set('status', s || null)}
+          clearable
+          placeholder={tph('allStatuses')}
+          options={PO_STATUS_ORDER.map((s) => ({ value: s, label: codeLabel('poStatus', s) }))}
+        />
+      </ListToolbar>
 
-
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      <DataTable
-        className="hidden md:block"
-        columns={columns}
-        rows={purchases}
-        rowKey={(po) => po.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-      />
-
-      {/* Mobile Cards */}
+      {/* Loading */}
       {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <PurchaseCardSkeleton key={i} />)}
-        </SkeletonGroup>
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(list.pageSize, (i) => (
+              <PurchaseCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
       )}
-      {!isLoading && (
-        <div className="md:hidden space-y-3">
-          {purchases.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
+
+      {/* 3-Column Motorsport Telemetry Purchase Order Cards */}
+      <div ref={listTopRef} className="scroll-mt-24">
+        {!isLoading &&
+          (purchases.length === 0 ? (
+            <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
           ) : (
-            purchases.map((po) => (
-              <div
-                key={po.id}
-                onClick={() => setViewingPO(po)}
-                className="bg-white rounded-xl border border-gray-200 p-4 cursor-pointer hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono text-sm font-bold text-primary-600">{po.reference}</span>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[po.status] ?? 'bg-gray-100 text-gray-600'}`}>
-                    {codeLabel('poStatus', po.status)}
-                  </span>
-                </div>
-                <p className="text-sm text-gray-700"><LatinText>{po.supplier?.name ?? '—'}</LatinText></p>
-                <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
-                  <span>{po.cycle?.code ?? '—'}</span>
-                  <span>{po.currency}</span>
-                   <span>{formatDate(po.orderedOn)}</span>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+            <div
+              data-testid="purchases-card-grid"
+              className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
+                reloading ? 'opacity-60' : ''
+              }`}
+            >
+              {purchases.map((po) => {
+                const total = poTotal(po);
+                return (
+                  <article
+                    key={po.id}
+                    data-testid="purchase-card"
+                    onClick={() => setViewingPO(po)}
+                    className={`group flex cursor-pointer flex-col overflow-hidden rounded-[10px] border border-border border-s-4 bg-card transition-colors hover:border-y-primary/45 hover:border-e-primary/45 ${railClassFor(
+                      po.status,
+                    )}`}
+                  >
+                    <div className="flex flex-1 flex-col gap-3 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-block rounded-md border border-border bg-background px-2 py-1 font-mono text-xs font-semibold text-foreground">
+                          <bdi dir="ltr">{po.reference}</bdi>
+                        </span>
+                        <CellBadge className={STATUS_COLORS[po.status] ?? 'bg-muted text-muted-foreground'}>
+                          {codeLabel('poStatus', po.status)}
+                        </CellBadge>
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-extrabold text-card-foreground transition-colors group-hover:text-primary">
+                          <LatinText>{po.supplier?.name ?? '—'}</LatinText>
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <bdi dir="ltr" className="font-mono font-semibold">
+                            {po.cycle?.code ?? '—'}
+                          </bdi>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatDate(po.orderedOn)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-end justify-between gap-3 pt-1">
+                        <div>
+                          <span className="block text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground rtl:normal-case rtl:tracking-normal">
+                            {t('lineTotal')}
+                          </span>
+                          <span className="mt-0.5 block text-lg font-extrabold tabular-nums text-foreground">
+                            {total != null ? (
+                              <Money value={total} currency={po.currency} />
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </span>
+                        </div>
+                        <span dir="ltr" className="font-mono text-xs font-semibold text-muted-foreground">
+                          {po.currency} @ {po.fxRateToEgp}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
+                      <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                        {po.items?.length ?? 0} {t('items')}
+                      </span>
+                      <span title={tc('view')} className="inline-flex">
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary rtl:rotate-180"
+                        />
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
+      </div>
 
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={(nextPage) => {
+            list.setPage(nextPage);
+            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

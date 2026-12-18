@@ -127,7 +127,7 @@ describe('the create form', () => {
     fireEvent.click((await screen.findAllByTestId('create-action'))[0]);
     // No cycle yet: it says to choose one, and offers no quantities.
     expect(within(fields()).getByText(en.shipments.departurePickCycle)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(within(screen.getByTestId('leg-create-form')).getAllByRole('combobox')[0]);
     fireEvent.click(await screen.findByRole('option', { name: /CYC-1/ }));
     pickToday();
     await waitFor(() => expect(qty('poi-1')).toBeTruthy());
@@ -138,7 +138,7 @@ describe('the create form', () => {
   it('closing the form and opening it again starts clean — nothing typed survives', async () => {
     wrap();
     fireEvent.click((await screen.findAllByTestId('create-action'))[0]);
-    fireEvent.click(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(within(screen.getByTestId('leg-create-form')).getAllByRole('combobox')[0]);
     fireEvent.click(await screen.findByRole('option', { name: /CYC-1/ }));
     pickToday();
     await waitFor(() => expect(qty('poi-1')).toBeTruthy());

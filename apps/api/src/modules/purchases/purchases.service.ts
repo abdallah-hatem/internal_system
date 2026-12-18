@@ -16,6 +16,7 @@ import { COUNTING_REFUND, refundEgp } from '../../common/loss-refunds';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
+  filterOf,
   listRows,
   type ListQuery,
   searchOf,
@@ -141,14 +142,24 @@ export class PurchasesService {
   ) {}
 
   async findAll(
-    query: ListQuery & { cycleId?: string },
+    query: ListQuery & { cycleId?: string; status?: string },
     viewer: ScopeViewer = 'internal',
   ) {
     const { cycleId } = query;
     if (cycleId) assertUuid(cycleId, 'cycleId');
+    const status = filterOf(query.status, 'status', [
+      'DRAFT',
+      'SUBMITTED',
+      'CONFIRMED',
+      'SHIPPED',
+      'PARTIAL',
+      'RECEIVED',
+      'CANCELLED',
+    ]);
     const search = searchOf(query);
     const { orderBy } = sortOf(query, PURCHASE_SORTS);
     const where: Prisma.PurchaseOrderWhereInput = {};
+    if (status) where.status = status;
     const scope = await cyclesVisibleTo(viewer, this.prisma);
     const cycleFilter = cycleIdWhere(scope, cycleId);
     if (cycleFilter) where.cycleId = cycleFilter;

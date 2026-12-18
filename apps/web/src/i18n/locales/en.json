@@ -386,7 +386,15 @@
     "repaySharesPartial": "Each partner's share of the cycle, repaying {lenders} included:",
     "carriedInCosts": "+ their costs carried in",
     "profitCarriedIn": "incl. {amount} carried in",
-    "profitCarriedOut": "incl. {amount} carried out"
+    "profitCarriedOut": "incl. {amount} carried out",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "stepChina": "China",
+    "stepToUae": "To UAE",
+    "stepUae": "UAE",
+    "stepToEgypt": "To Egypt",
+    "stepEgypt": "Egypt",
+    "stepSelling": "Selling"
   },
   "purchases": {
     "title": "Purchases",
@@ -3133,6 +3141,8 @@
     "searchCustomers": "Search by customer name",
     "searchCategories": "Search by category name",
     "allStatuses": "All statuses",
+    "allRoutes": "All routes",
+    "allCycles": "All cycles",
     "allStockLevels": "All stock",
     "searchPeople": "Search by name or email",
     "searchOrders": "Search by order number",

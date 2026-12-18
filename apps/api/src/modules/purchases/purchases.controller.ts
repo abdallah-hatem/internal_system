@@ -34,7 +34,7 @@ export class PurchasesController {
     summary: 'List purchase orders (an investor: their cycles only)',
   })
   findAll(
-    @Query() query: ListQuery & { cycleId?: string },
+    @Query() query: ListQuery & { cycleId?: string; status?: string },
     @CurrentUser() user: Viewer,
   ) {
     return this.purchasesService.findAll(query, user);

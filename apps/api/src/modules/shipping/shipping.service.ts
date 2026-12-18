@@ -22,6 +22,7 @@ import {
 } from './deliveries.service';
 import { AuditService } from '../audit/audit.service';
 import {
+  filterOf,
   listRows,
   type ListQuery,
   searchOf,
@@ -131,14 +132,22 @@ export class ShippingService {
   ) {}
 
   async findAll(
-    query: ListQuery & { cycleId?: string },
+    query: ListQuery & { cycleId?: string; status?: string },
     viewer: ScopeViewer = 'internal',
   ) {
     const { cycleId } = query;
     if (cycleId) assertUuid(cycleId, 'cycleId');
+    const status = filterOf(query.status, 'status', [
+      'PENDING',
+      'PARTLY_DEPARTED',
+      'IN_TRANSIT',
+      'PARTLY_ARRIVED',
+      'ARRIVED',
+    ]);
     const search = searchOf(query);
     const { orderBy } = sortOf(query, LEG_SORTS);
     const where: Prisma.ShippingLegWhereInput = {};
+    if (status) where.status = status;
     // An investor: only their cycles' legs (R1).
     const cycleFilter = cycleIdWhere(
       await cyclesVisibleTo(viewer, this.prisma),

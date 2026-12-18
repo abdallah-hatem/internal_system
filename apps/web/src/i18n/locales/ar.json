@@ -386,7 +386,15 @@
     "repaySharesPartial": "حصة كل شريك من الدورة، بما فيها سداد {lenders}:",
     "carriedInCosts": "+ تكاليفها المنقولة معها",
     "profitCarriedIn": "منها {amount} منقولة إليها",
-    "profitCarriedOut": "منها {amount} منقولة منها"
+    "profitCarriedOut": "منها {amount} منقولة منها",
+    "sortNewest": "الأحدث أولًا",
+    "sortOldest": "الأقدم أولًا",
+    "stepChina": "الصين",
+    "stepToUae": "إلى الإمارات",
+    "stepUae": "الإمارات",
+    "stepToEgypt": "إلى مصر",
+    "stepEgypt": "مصر",
+    "stepSelling": "البيع"
   },
   "purchases": {
     "title": "المشتريات",
@@ -3133,6 +3141,8 @@
     "searchCustomers": "ابحث باسم العميل",
     "searchCategories": "ابحث باسم الفئة",
     "allStatuses": "كل الحالات",
+    "allRoutes": "كل المسارات",
+    "allCycles": "كل الدورات",
     "allStockLevels": "كل المخزون",
     "searchPeople": "ابحث بالاسم أو البريد",
     "searchOrders": "ابحث برقم الطلب",

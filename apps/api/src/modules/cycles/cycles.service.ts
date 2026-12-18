@@ -15,7 +15,12 @@ import {
   sortOf,
 } from '../../common/list-query';
 import { searchIds } from '../../common/repositories/list-search';
-import { CycleStatus, Prisma, ParticipantType } from '@prisma/client';
+import {
+  CycleOriginType,
+  CycleStatus,
+  Prisma,
+  ParticipantType,
+} from '@prisma/client';
 
 import { badRequest, notFound } from '../../common/api-error';
 import { isUUID } from 'class-validator';
@@ -97,6 +102,7 @@ import {
 /** The Cycles list's orders; the first is the default. Each ends on `id`. */
 const CYCLE_SORTS = {
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
 } satisfies Record<string, Prisma.ImportCycleOrderByWithRelationInput[]>;
 
 /** Accept only the two participant kinds the business recognises. */
@@ -133,10 +139,15 @@ export class CyclesService {
   ) {}
 
   async findAll(
-    query: ListQuery & { status?: string },
+    query: ListQuery & { status?: string; originType?: string },
     viewer: ScopeViewer = 'internal',
   ) {
     const status = filterOf(query.status, 'status', Object.values(CycleStatus));
+    const originType = filterOf(
+      query.originType,
+      'originType',
+      Object.values(CycleOriginType),
+    );
     const search = searchOf(query);
     const { orderBy } = sortOf(query, CYCLE_SORTS);
     const scope = await cyclesVisibleTo(viewer, this.prisma);
@@ -154,6 +165,9 @@ export class CyclesService {
       where.OR = [{ status: 'SELLING' }, PARENT_OF_SELLING_REMAINDER];
     } else if (status) {
       where.status = status;
+    }
+    if (originType) {
+      where.originType = originType;
     }
     // The cycle's code, as the list's search box always searched it — a
     // remainder's code finds its parent.

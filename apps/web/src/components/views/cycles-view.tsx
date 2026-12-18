@@ -1,30 +1,31 @@
 'use client';
-import { NoMatch } from '@/components/ui/no-match';
-import { Money } from '@/components/ui/money';
-import { useNumberFormat } from '@/lib/numbers';
 
-import { useTranslations, useLocale } from 'next-intl';
+import { useMemo, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { useLocale, useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { useCan } from '@/lib/can';
+import { CYCLE_STATUSES } from '@/lib/cycle-statuses';
+import type { RemainderTag } from '@/lib/cycle-remainder';
 import { useDateFormat } from '@/lib/dates';
 import { useCodeLabel } from '@/lib/labels';
-import { CYCLE_STATUSES } from '@/lib/cycle-statuses';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ContinueSetupLink } from '@/components/cycles/continue-setup';
-import { useRouter } from 'next/navigation';
-import { useMemo } from 'react';
-import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
+import { useNumberFormat } from '@/lib/numbers';
 import { useServerList } from '@/lib/server-list';
-import Link from 'next/link';
-import { Route, Plus } from '@/components/ui/icons';
-
-import { useCan } from '@/lib/can';
-import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
-import { ListToolbar } from '@/components/ui/list-toolbar';
-import { CyclesSummary } from '@/components/summary/tab-summaries';
+import { ContinueSetupLink } from '@/components/cycles/continue-setup';
 import { RemainderPill } from '@/components/cycles/cycle-parts';
-import type { RemainderTag } from '@/lib/cycle-remainder';
+import { CyclesSummary } from '@/components/summary/tab-summaries';
+import { CellBadge } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ChevronRight, Plus, Route } from '@/components/ui/icons';
+import { ListToolbar } from '@/components/ui/list-toolbar';
+import { Money } from '@/components/ui/money';
+import { NoMatch } from '@/components/ui/no-match';
+import { Pagination } from '@/components/ui/pagination';
+import { Select } from '@/components/ui/select';
+import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
+
 // ─── Types ────────────────────────────────────────────────────────────
 interface Cycle {
   id: string;
@@ -33,66 +34,137 @@ interface Cycle {
   status: string;
   currency: string;
   startedOn: string;
-  participants?: any[];
-  purchaseOrders?: any[];
-  shippingLegs?: any[];
-  inventoryBatches?: any[];
+  participants?: unknown[];
+  purchaseOrders?: unknown[];
+  shippingLegs?: unknown[];
+  inventoryBatches?: unknown[];
   /** Its remainder (§8, 2026-12-01), for the "Remainder open" tag; null when none. */
   remainder?: RemainderTag | null;
 }
 
-/** The filter chips, in the order a cycle passes through them (cancelled last). */
+/** The status options in lifecycle order (cancelled last). */
 export const STATUS_ORDER: readonly string[] = CYCLE_STATUSES;
 
-/**
- * One cycle's line from the Analytics page's profitability figure.
- *
- * The list reads the same endpoint the Analytics page does rather than adding
- * up sales itself: profit is defined once, and a second sum here would drift
- * from it on the first change (rule 11). A cycle with nothing received yet is
- * absent from that figure, and shows a dash.
- */
 interface CycleProfit {
   cycleCode: string;
   profit: number;
   roiPct: number | null;
 }
 
+const SETUP_SET = new Set(['PLANNING', 'FUNDING', 'PURCHASING', 'PREPARING']);
+const TRANSIT_SET = new Set([
+  'IN_TRANSIT',
+  'ARRIVED_UAE',
+  'IN_TRANSIT_TO_EGYPT',
+  'ARRIVED_EGYPT',
+  'VERIFICATION',
+]);
+
 export const STATUS_COLORS: Record<string, string> = {
-  PLANNING: 'bg-gray-100 text-gray-600',
-  FUNDING: 'bg-blue-100 text-blue-700',
-  PURCHASING: 'bg-indigo-100 text-indigo-700',
-  PREPARING: 'bg-violet-100 text-violet-700',
-  IN_TRANSIT: 'bg-yellow-100 text-yellow-700',
-  ARRIVED_UAE: 'bg-amber-100 text-amber-700',
-  IN_TRANSIT_TO_EGYPT: 'bg-orange-100 text-orange-700',
-  ARRIVED_EGYPT: 'bg-teal-100 text-teal-700',
-  VERIFICATION: 'bg-cyan-100 text-cyan-700',
-  SELLING: 'bg-green-100 text-green-700',
-  SETTLEMENT: 'bg-emerald-100 text-emerald-700',
-  CLOSED: 'bg-gray-200 text-gray-700',
-  CANCELLED: 'bg-red-100 text-red-700',
+  PLANNING: 'bg-short-soft text-short',
+  FUNDING: 'bg-short-soft text-short',
+  PURCHASING: 'bg-short-soft text-short',
+  PREPARING: 'bg-short-soft text-short',
+  IN_TRANSIT: 'bg-info/15 text-info',
+  ARRIVED_UAE: 'bg-info/15 text-info',
+  IN_TRANSIT_TO_EGYPT: 'bg-info/15 text-info',
+  ARRIVED_EGYPT: 'bg-info/15 text-info',
+  VERIFICATION: 'bg-info/15 text-info',
+  SELLING: 'bg-success/15 text-success',
+  SETTLEMENT: 'bg-muted text-muted-foreground',
+  CLOSED: 'bg-muted text-muted-foreground',
+  CANCELLED: 'bg-destructive/15 text-destructive',
 };
 
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand. Change one, change the other.
+function railClassFor(status: string): string {
+  if (SETUP_SET.has(status)) return 'border-s-short';
+  if (TRANSIT_SET.has(status)) return 'border-s-info';
+  if (status === 'SELLING') return 'border-s-success';
+  if (status === 'CANCELLED') return 'border-s-destructive';
+  return 'border-s-muted-foreground/45';
+}
+
+function activeRouteStep(originType: string, status: string): number {
+  if (status === 'CANCELLED') return -1;
+  if (originType === 'UAE_DIRECT') {
+    if (SETUP_SET.has(status)) return 0;
+    if (TRANSIT_SET.has(status)) return 1;
+    if (status === 'SELLING') return 2;
+    return 3;
+  }
+  if (SETUP_SET.has(status)) return 0;
+  if (status === 'IN_TRANSIT' || status === 'ARRIVED_UAE') return 1;
+  if (TRANSIT_SET.has(status)) return 2;
+  if (status === 'SELLING') return 3;
+  return 4;
+}
+
+// ─── Subcomponents & Skeletons ────────────────────────────────────────
+function RouteProgressTrack({ originType, status }: { originType: string; status: string }) {
+  const t = useTranslations('cycles');
+  const steps =
+    originType === 'UAE_DIRECT'
+      ? [t('stepUae'), t('stepToEgypt'), t('stepSelling')]
+      : [t('stepChina'), t('stepToUae'), t('stepEgypt'), t('stepSelling')];
+  const current = activeRouteStep(originType, status);
+
+  return (
+    <div
+      className={`grid gap-1.5 rounded-lg border border-border/70 bg-background px-3 py-2.5 ${
+        steps.length === 3 ? 'grid-cols-3' : 'grid-cols-4'
+      }`}
+    >
+      {steps.map((label, idx) => {
+        const state = current < 0 ? 'off' : current > idx ? 'done' : current === idx ? 'now' : 'off';
+        return (
+          <div key={label} className="flex min-w-0 flex-col gap-1">
+            <span
+              className={`h-1 rounded-full ${
+                state === 'done' ? 'bg-success' : state === 'now' ? 'bg-primary' : 'bg-border'
+              }`}
+            />
+            <span
+              className={`truncate text-[11px] font-bold ${
+                state === 'now'
+                  ? 'text-primary'
+                  : state === 'done'
+                    ? 'text-foreground'
+                    : 'text-muted-foreground'
+              }`}
+            >
+              {label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function CycleCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center justify-between mb-2">
-        <SkeletonText className="w-28" />
-        <Skeleton className="h-5 w-20 rounded-full" />
+    <div
+      data-testid="skeleton-row"
+      className="flex flex-col overflow-hidden rounded-[10px] border border-border border-s-4 border-s-muted bg-card"
+    >
+      <div className="space-y-3.5 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-6 w-28 rounded-md" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+        <SkeletonText size="xs" className="w-36" />
+        <Skeleton className="h-12 w-full rounded-lg" />
+        <div className="flex items-end justify-between pt-1">
+          <div className="space-y-1.5">
+            <SkeletonText size="xs" className="w-12" />
+            <SkeletonText size="lg" className="w-28" />
+          </div>
+          <SkeletonText size="xs" className="w-12" />
+        </div>
       </div>
-      <div className="flex items-center gap-4">
-        <SkeletonText size="xs" className="w-12" />
-        <SkeletonText size="xs" className="w-20" />
-        <SkeletonText size="xs" className="w-20" />
-      </div>
-      <div className="mt-2 flex items-center gap-4">
-        <SkeletonText size="xs" className="w-24" />
-        <SkeletonText size="xs" className="w-14" />
+      <div className="mt-auto flex items-center justify-between border-t border-border/70 bg-background px-4 py-2.5">
+        <SkeletonText size="xs" className="w-40" />
+        <Skeleton className="size-4 rounded" />
       </div>
     </div>
   );
@@ -102,29 +174,32 @@ function CycleCardSkeleton() {
 export default function CyclesPage() {
   const t = useTranslations('cycles');
   const tc = useTranslations('common');
+  const tph = useTranslations('placeholders');
   const locale = useLocale();
   const router = useRouter();
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
+  const listTopRef = useRef<HTMLDivElement>(null);
 
-  // The wizard writes the cycle (POST /cycles and the steps after it) — a
-  // partner's. An investor is not offered a new cycle (R1b). Changing a
-  // cycle's status is on its details page (CycleStatusButton), not here.
   const canCreate = useCan('cycle.create');
 
-  // ── Queries ───────────────────────────────────────────────────────
-  // One page, searched by code, filtered by status and paged by the API
-  // (owner 2026-10-25); the pills' counts come with it.
   const list = useServerList<Cycle>({
     queryKey: 'cycles',
     path: '/cycles',
-    filters: { status: 'status' },
+    filters: {
+      status: 'status',
+      origin: 'originType',
+      sort: { param: 'sort', toApi: (v) => (v === 'oldest' ? 'oldest' : '') },
+    },
+    defaults: { sort: 'newest' },
+    pageSize: 9,
   });
   const { rows: cycles, isLoading, reloading } = list;
   const statusFilter = list.get('status');
-  const setStatusFilter = (s: string) => list.set('status', s || null);
+  const originFilter = list.get('origin');
+  const sortFilter = list.get('sort') === 'oldest' ? 'oldest' : 'newest';
   const statusCounts = (list.meta?.statusCounts ?? {}) as Record<string, number>;
-  const allCount = Object.values(statusCounts).reduce((a, b) => a + b, 0);
 
   const { data: profitability = [] } = useQuery({
     queryKey: ['analytics', 'cycle-profitability'],
@@ -141,10 +216,6 @@ export default function CyclesPage() {
     [profitability],
   );
 
-  // ── Derived ───────────────────────────────────────────────────────
-
-  // Nothing at all says what a cycle is and offers the first one; nothing for
-  // this filter or search says only that.
   const emptyList =
     list.total === 0 && !list.filtered ? (
       <EmptyState
@@ -154,265 +225,211 @@ export default function CyclesPage() {
         action={canCreate ? { label: t('create'), href: '/cycles/new' } : undefined}
       />
     ) : (
-      <NoMatch filtered={!!statusFilter} onClear={list.clear} />
+      <NoMatch filtered={list.filtered} onClear={list.clear} />
     );
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Code (with its origin under it), status, participants, purchases, profit
-  // (with its ROI under it), date, actions (components/ui/data-table.tsx).
-  // Short values — a status chip, money, a date — never wrap. Each fixed
-  // column fits its title in English and Arabic, and the actions fit Continue
-  // setup beside Details. Nine columns that wide did not fit a 1440 screen, so
-  // the origin, a two-word fact, moved under the code — the way the phone card
-  // shows it. Eight did not fit 1280 (1060px in a 974px card, 2026-11-02), so
-  // the ROI moved under the profit it is the return of: 952px.
-  const columns: Column<Cycle>[] = [
-    {
-      key: 'code', header: t('code'), width: 'auto',
-      skeleton: {
-        kind: 'custom',
-        render: () => (
-          <>
-            <SkeletonText size="xs" className="w-1/2" />
-            <SkeletonText size="xs" className="w-1/3" />
-          </>
-        ),
-      },
-      cell: (cycle) => {
-        const origin = cycle.originType === 'CHINA' ? t('china') : t('uaeDirect');
-        return (
-          <div className="min-w-0">
-            <bdi className="block w-fit max-w-full truncate font-mono text-xs font-medium text-gray-900" title={cycle.code}>{cycle.code}</bdi>
-            <p data-testid="cycle-origin" className="truncate text-xs text-gray-500" title={origin}>{origin}</p>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'status', header: t('status'), width: '8.5rem',
-      skeleton: {
-        kind: 'custom',
-        // Inline, around an empty line of text-xs, as the real chip is.
-        render: () => <Skeleton className="inline-flex w-2/3 rounded-full py-0.5 text-xs before:content-['\200b']" />,
-      },
-      cell: (cycle) => (
-        <>
-          <StatusBadge status={cycle.status} label={codeLabel('cycleStatus', cycle.status)} />
-          {/* Its slow tail, kept open (§8, 2026-12-01): never a row of its own. */}
-          {cycle.remainder && (
-            <div className="mt-1">
-              <RemainderPill tag={cycle.remainder} />
-            </div>
-          )}
-        </>
-      ),
-    },
-    {
-      key: 'participants', header: t('participants'), width: '6.5rem', kind: 'value', className: 'text-gray-600',
-      skeleton: { kind: 'text', share: 'w-1/4' }, cell: (cycle) => cycle.participants?.length ?? 0,
-    },
-    {
-      key: 'purchases', header: t('purchases'), width: '6rem', kind: 'value', className: 'text-gray-600',
-      skeleton: { kind: 'text', share: 'w-1/4' }, cell: (cycle) => cycle.purchaseOrders?.length ?? 0,
-    },
-    {
-      // Sized as the Sales list's Total is, for "-99,999,999.99 EGP" (132px):
-      // an 8-digit profit spilled 8px out of 8.5rem (2026-11-02).
-      key: 'profit', header: t('profitRoi'), width: '9.75rem', kind: 'value', align: 'end',
-      skeleton: {
-        kind: 'custom',
-        render: () => (
-          <>
-            <SkeletonText className="ms-auto w-2/3" />
-            <SkeletonText size="xs" className="ms-auto w-1/3" />
-          </>
-        ),
-      },
-      cell: (cycle) => {
-        const figure = profitByCode.get(cycle.code);
-        return (
-          <div className="flex flex-col items-end">
-            <span data-testid="cycle-profit"><ProfitFigure figure={figure} /></span>
-            {/* Nothing sold, nothing to return: one dash for the pair, not two. */}
-            {figure?.roiPct != null && (
-              <span data-testid="cycle-roi" className="text-xs" title={t('roi')}><RoiFigure figure={figure} /></span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      // "10 أغسطس 2026" is 89px in Plex Arabic (2026-11-02; 6.75rem left 88).
-      key: 'date', header: tc('date'), width: '7rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (cycle) => <bdi>{formatDate(cycle.startedOn)}</bdi>,
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '13.75rem', align: 'end', className: 'whitespace-nowrap',
-      skeleton: { kind: 'text', share: 'w-1/4' },
-      cell: (cycle) => (
-        <div className="flex items-center justify-end gap-3">
-          {/* Continue setup comes first and Details last, so Details sits at
-              the column's end in every row whether or not the cycle still has
-              setup to do. */}
-          {/* Tighter than its own default (px-3, gap-1) so it sits beside
-              Details inside the column: 200px of actions spilled 5px out of
-              194 (2026-11-02). */}
-          <ContinueSetupLink
-            cycleId={cycle.id}
-            status={cycle.status}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-0.5 rounded-lg border border-primary-200 bg-primary-50 px-2 text-sm font-medium whitespace-nowrap text-primary-700 transition-colors hover:bg-primary-100 touch-manipulation"
-          />
-          {/* Details is offered for every cycle, in every status. A closed
-              one is the one you most want to look back at. */}
-          <button
-            type="button"
-            data-testid="cycle-details"
-            onClick={(e) => {
-              e.stopPropagation();
-              router.push(`/${locale}/cycles/${cycle.id}/details`);
-            }}
-            className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-900"
-          >
-            {tc('details')}
-          </button>
-        </div>
-      ),
-    },
-  ];
-
-  // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          {t('title')}
+        </h1>
         {canCreate && (
-        <Link
-          href={`/${locale}/cycles/new`}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          {t('create')}
-        </Link>
+          <Link
+            href={`/${locale}/cycles/new`}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            {t('create')}
+          </Link>
         )}
       </div>
 
-      {/* The most profitable cycles, from Analytics' figure (owner 2026-10-18). */}
+      {/* Top profitable cycles summary */}
       <CyclesSummary />
 
-      {/* Status filter tabs */}
-      <div className="scrollbar-clean scrollbar-x flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-        <button
-          onClick={() => setStatusFilter('')}
-          className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-            statusFilter === '' ? 'bg-primary-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-          }`}
-        >
-          {t('all')} ({allCount})
-        </button>
-        {STATUS_ORDER.map((s) => {
-          const count = statusCounts[s] ?? 0;
-          if (count === 0) return null;
-          return (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                statusFilter === s ? 'bg-primary-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+      {/* Search + Solid Dropdown Filters (no status pill strip) */}
+      <ListToolbar
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
+        onClear={list.filtered ? list.clear : undefined}
+      >
+        <Select
+          id="cycle-status-filter"
+          className="w-full sm:w-48"
+          value={statusFilter}
+          onChange={(v) => list.set('status', v || null)}
+          clearable
+          placeholder={tph('allStatuses')}
+          options={STATUS_ORDER.map((s) => {
+            const count = statusCounts[s] ?? 0;
+            const label = codeLabel('cycleStatus', s);
+            return {
+              value: s,
+              label: count > 0 ? `${label} (${formatNumber(count)})` : label,
+            };
+          })}
+        />
+        <Select
+          id="cycle-origin-filter"
+          className="w-full sm:w-44"
+          value={originFilter}
+          onChange={(v) => list.set('origin', v || null)}
+          clearable
+          placeholder={tph('allRoutes')}
+          options={[
+            { value: 'CHINA', label: t('china') },
+            { value: 'UAE_DIRECT', label: t('uaeDirect') },
+          ]}
+        />
+        <Select
+          id="cycle-sort-filter"
+          className="w-full sm:w-40"
+          value={sortFilter}
+          onChange={(v) => list.set('sort', v === 'oldest' ? 'oldest' : 'newest')}
+          options={[
+            { value: 'newest', label: t('sortNewest') },
+            { value: 'oldest', label: t('sortOldest') },
+          ]}
+        />
+      </ListToolbar>
+
+      {/* Loading */}
+      {isLoading && (
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(list.pageSize, (i) => (
+              <CycleCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
+      )}
+
+      {/* 3-Column Motorsport Telemetry Cards */}
+      <div ref={listTopRef} className="scroll-mt-24">
+        {!isLoading &&
+          (cycles.length === 0 ? (
+            <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
+          ) : (
+            <div
+              data-testid="cycles-card-grid"
+              className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
+                reloading ? 'opacity-60' : ''
               }`}
             >
-              {codeLabel('cycleStatus', s)} ({count})
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }} />
-
-
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). At
-          tablet width, if the row does not fit, it scrolls inside its own box.
-          The row always opens the cycle's page; resuming setup is the separate
-          "Continue setup" in the last column. */}
-      <DataTable
-        className="hidden md:block"
-        density="tight"
-        autoMin="8rem"
-        columns={columns}
-        rows={cycles}
-        rowKey={(c) => c.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-        onRowClick={(cycle) => router.push(`/${locale}/cycles/${cycle.id}/details`)}
-        rowClassName={() => 'hover:bg-primary-50'}
-        rowProps={() => ({ 'data-testid': 'cycle-row' })}
-      />
-
-      {/* Mobile Cards */}
-      {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <CycleCardSkeleton key={i} />)}
-        </SkeletonGroup>
-      )}
-      {!isLoading && (
-        <div className="md:hidden space-y-3">
-          {cycles.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card">{emptyList}</div>
-          ) : (
-            cycles.map((cycle) => {
+              {cycles.map((cycle) => {
                 const figure = profitByCode.get(cycle.code);
+                const origin = cycle.originType === 'CHINA' ? t('china') : t('uaeDirect');
+
                 return (
-              <div
-                key={cycle.id}
-                data-testid="cycle-card"
-                // Always the cycle's page, as the table row does; setup is
-                // resumed from the card's own "Continue setup".
-                onClick={() => router.push(`/${locale}/cycles/${cycle.id}/details`)}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono text-sm font-bold text-gray-900">{cycle.code}</span>
-                  <span className="flex flex-wrap items-center justify-end gap-1.5">
-                    {cycle.remainder && <RemainderPill tag={cycle.remainder} />}
-                    <StatusBadge status={cycle.status} label={codeLabel('cycleStatus', cycle.status)} />
-                  </span>
-                </div>
-                <div className="flex items-center gap-4 text-xs text-gray-500">
-                  <span>{cycle.originType === 'CHINA' ? t('china') : t('uaeDirect')}</span>
-                   <span>{t('participants')}: {cycle.participants?.length ?? 0}</span>
-                  <span>{t('purchases')}: {cycle.purchaseOrders?.length ?? 0}</span>
-                </div>
-                <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
-                  <span>
-                    {t('profit')}: <ProfitFigure figure={figure} />
-                  </span>
-                  <span>
-                    {t('roi')}: <RoiFigure figure={figure} />
-                  </span>
-                </div>
-                <ContinueSetupLink
-                  cycleId={cycle.id}
-                  status={cycle.status}
-                  className="mt-3 flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border border-primary-200 bg-primary-50 px-3 text-sm font-medium text-primary-700 touch-manipulation active:bg-primary-100"
-                />
-              </div>
-              );
-            })
-          )}
-        </div>
-      )}
+                  <article
+                    key={cycle.id}
+                    data-testid="cycle-card"
+                    onClick={() => router.push(`/${locale}/cycles/${cycle.id}/details`)}
+                    className={`group flex cursor-pointer flex-col overflow-hidden rounded-[10px] border border-border border-s-4 bg-card transition-colors hover:border-y-primary/45 hover:border-e-primary/45 ${railClassFor(
+                      cycle.status,
+                    )}`}
+                  >
+                    <div className="flex flex-1 flex-col gap-3.5 p-4">
+                      {/* Code + Status pills */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-block rounded-md border border-border bg-background px-2 py-1 font-mono text-xs font-semibold text-foreground">
+                          <bdi dir="ltr">{cycle.code}</bdi>
+                        </span>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {cycle.remainder && <RemainderPill tag={cycle.remainder} />}
+                          <StatusBadge
+                            status={cycle.status}
+                            label={codeLabel('cycleStatus', cycle.status)}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Origin + Currency */}
+                      <div
+                        data-testid="cycle-origin"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+                      >
+                        <Route className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                        <span>{origin}</span>
+                        <span aria-hidden="true">·</span>
+                        <bdi dir="ltr" className="font-mono">
+                          {cycle.currency}
+                        </bdi>
+                      </div>
+
+                      {/* Route progress */}
+                      <RouteProgressTrack originType={cycle.originType} status={cycle.status} />
+
+                      {/* Profit + ROI */}
+                      <div className="flex items-end justify-between gap-3 pt-0.5">
+                        <div>
+                          <span className="block text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground rtl:normal-case rtl:tracking-normal">
+                            {t('profit')}
+                          </span>
+                          <span
+                            data-testid="cycle-profit"
+                            className="mt-0.5 block text-xl font-extrabold tabular-nums"
+                          >
+                            <ProfitFigure figure={figure} />
+                          </span>
+                        </div>
+                        {figure?.roiPct != null && (
+                          <div className="text-end">
+                            <span className="block text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground rtl:normal-case rtl:tracking-normal">
+                              {t('roi')}
+                            </span>
+                            <span
+                              data-testid="cycle-roi"
+                              className="mt-0.5 block text-sm font-extrabold tabular-nums"
+                              title={t('roi')}
+                            >
+                              <RoiFigure figure={figure} />
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Bottom telemetry strip */}
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
+                      <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                        {formatNumber(cycle.participants?.length ?? 0)} {t('participants')} ·{' '}
+                        {formatNumber(cycle.purchaseOrders?.length ?? 0)} {t('purchases')} ·{' '}
+                        <bdi>{formatDate(cycle.startedOn)}</bdi>
+                      </span>
+                      <div className="ms-auto flex items-center gap-2">
+                        <ContinueSetupLink
+                          cycleId={cycle.id}
+                          status={cycle.status}
+                          className="inline-flex min-h-8 cursor-pointer items-center gap-0.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-bold whitespace-nowrap text-primary transition-colors hover:bg-primary/15 touch-manipulation"
+                        />
+                        <span title={tc('details')} className="inline-flex">
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary rtl:rotate-180"
+                          />
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
+      </div>
 
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={(nextPage) => {
+            list.setPage(nextPage);
+            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
@@ -422,31 +439,19 @@ export default function CyclesPage() {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────
-/** A status pill. The words come from `useCodeLabel`, so they are translated. */
 function StatusBadge({ status, label }: { status: string; label: string }) {
-  const color = STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-600';
-
-  return (
-    <CellBadge className={color} title={label}>{label}</CellBadge>
-  );
+  const color = STATUS_COLORS[status] ?? 'bg-muted text-muted-foreground';
+  return <CellBadge className={color} title={label}>{label}</CellBadge>;
 }
 
-/** Profit from the analytics figure; a dash for a cycle it does not cover yet. */
 function ProfitFigure({ figure }: { figure?: CycleProfit }) {
   if (!figure) return <span className="text-muted-foreground">—</span>;
-  return (
-    <Money
-      value={figure.profit}
-      className={signTone(figure.profit)}
-    />
-  );
+  return <Money value={figure.profit} className={signTone(figure.profit)} />;
 }
 
-/** A gain reads green, a loss red, nothing earned yet stays plain. */
 const signTone = (n: number) =>
   n > 0 ? 'text-success' : n < 0 ? 'text-destructive' : 'text-foreground';
 
-/** ROI is only meaningful once something has sold; otherwise a dash. */
 function RoiFigure({ figure }: { figure?: CycleProfit }) {
   const { formatNumber } = useNumberFormat();
   if (!figure || figure.roiPct == null) return <span className="text-muted-foreground">—</span>;

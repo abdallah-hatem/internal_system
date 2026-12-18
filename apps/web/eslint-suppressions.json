@@ -240,14 +240,6 @@
       "count": 7
     }
   },
-  "src/components/views/cycles-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "local/no-raw-colors": {
-      "count": 20
-    }
-  },
   "src/components/views/partners-view.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -286,7 +278,7 @@
       "count": 2
     },
     "local/no-raw-colors": {
-      "count": 49
+      "count": 37
     }
   },
   "src/components/views/settings-view.tsx": {
@@ -303,14 +295,6 @@
     },
     "local/no-raw-colors": {
       "count": 29
-    }
-  },
-  "src/components/views/shipments-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "local/no-raw-colors": {
-      "count": 21
     }
   },
   "src/components/views/suppliers-view.tsx": {

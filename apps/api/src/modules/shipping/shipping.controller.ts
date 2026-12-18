@@ -181,7 +181,7 @@ export class ShippingController {
     summary: 'List shipping legs (an investor: their cycles only)',
   })
   findAll(
-    @Query() query: ListQuery & { cycleId?: string },
+    @Query() query: ListQuery & { cycleId?: string; status?: string },
     @CurrentUser() user: Viewer,
   ) {
     return this.shippingService.findAll(query, user);

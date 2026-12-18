@@ -203,20 +203,20 @@ describe('Cycles list', () => {
   it('clicking a cycle still in the wizard opens its details page, not the wizard', async () => {
     state.status = 'PLANNING';
     wrap(<CyclesPage />);
-    const row = (await screen.findAllByTestId('cycle-row'))[0];
-    fireEvent.click(within(row).getByText('CYC-1'));
+    const card = (await screen.findAllByTestId('cycle-card'))[0];
+    fireEvent.click(within(card).getByText('CYC-1'));
     expect(state.pushes).toEqual(['/en/cycles/c-1/details']);
   });
 
   it('clicking it twice goes to the same place both times (no state left over from the first)', async () => {
     wrap(<CyclesPage />);
-    const row = (await screen.findAllByTestId('cycle-row'))[0];
-    fireEvent.click(row);
-    fireEvent.click(row);
+    const card = (await screen.findAllByTestId('cycle-card'))[0];
+    fireEvent.click(card);
+    fireEvent.click(card);
     expect(state.pushes).toEqual(['/en/cycles/c-1/details', '/en/cycles/c-1/details']);
   });
 
-  it('the phone card opens the details page too, and its Continue setup does not', async () => {
+  it('the card opens the details page too, and its Continue setup does not', async () => {
     wrap(<CyclesPage />);
     const card = (await screen.findAllByTestId('cycle-card'))[0];
     fireEvent.click(within(card).getByTestId('continue-setup'));
@@ -225,22 +225,17 @@ describe('Cycles list', () => {
     expect(state.pushes).toEqual(['/en/cycles/c-1/details']);
   });
 
-  it('Details is the last action in every row, with or without Continue setup, and it opens the details', async () => {
-    // Details used to sit left of Continue setup, so rows with and without
-    // setup left it at two different x positions — a ragged column.
+  it('shows Continue setup only in wizard statuses and filters status via the dropdown (no pill buttons)', async () => {
     for (const status of ['PLANNING', 'SELLING']) {
       state.status = status;
       state.pushes = [];
       wrap(<CyclesPage />);
-      const row = (await screen.findAllByTestId('cycle-row'))[0];
-      const details = within(row).getByTestId('cycle-details');
-      const actions = details.parentElement!;
-      expect(actions.lastElementChild, status).toBe(details);
-      expect(within(row).queryAllByTestId('continue-setup').length, status).toBe(status === 'PLANNING' ? 1 : 0);
-      // A button inside the row says what it is; it is not a submit.
-      expect(details.getAttribute('type')).toBe('button');
-      fireEvent.click(details);
-      expect(state.pushes, status).toEqual(['/en/cycles/c-1/details']);
+      const card = (await screen.findAllByTestId('cycle-card'))[0];
+      expect(within(card).queryAllByTestId('continue-setup').length, status).toBe(status === 'PLANNING' ? 1 : 0);
+      expect(document.getElementById('cycle-status-filter')).toBeTruthy();
+      expect(document.getElementById('cycle-origin-filter')).toBeTruthy();
+      expect(document.getElementById('cycle-sort-filter')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /All \(/ })).toBeNull();
       cleanup();
     }
   });
@@ -248,8 +243,8 @@ describe('Cycles list', () => {
   it('offers no status change on the list — that lives on the details page', async () => {
     state.status = 'SELLING';
     wrap(<CyclesPage />);
-    const row = (await screen.findAllByTestId('cycle-row'))[0];
-    fireEvent.click(row);
+    const card = (await screen.findAllByTestId('cycle-card'))[0];
+    fireEvent.click(card);
     expect(screen.queryByTestId('change-status')).toBeNull();
     expect(screen.queryByRole('button', { name: en.cycles.transition })).toBeNull();
   });

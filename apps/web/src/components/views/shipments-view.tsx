@@ -1,74 +1,91 @@
 'use client';
-import { NoMatch } from '@/components/ui/no-match';
-import { LatinText } from '@/components/ui/latin-text';
+
+import { useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useAllRecords } from '@/lib/list-all';
 import { useServerList } from '@/lib/server-list';
-
-import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
-import {
-  Plus, Edit, MapPin,
-} from '@/components/ui/icons';
-import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
-import { LegRoute } from '@/components/shipment/LegRoute';
-import { Money } from '@/components/ui/money';
-import { useNumberFormat } from '@/lib/numbers';
-
+import { useCan } from '@/lib/can';
 import { useDateFormat } from '@/lib/dates';
 import { useCodeLabel } from '@/lib/labels';
+import { useNumberFormat } from '@/lib/numbers';
 import { LegCreateForm, LegEditForm, type LegRow } from '@/components/shipment/LegForm';
+import { LegRoute } from '@/components/shipment/LegRoute';
+import { CellBadge } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useCan } from '@/lib/can';
+import { Edit, MapPin, Plus } from '@/components/ui/icons';
+import { LatinText } from '@/components/ui/latin-text';
 import { ListToolbar } from '@/components/ui/list-toolbar';
-// ─── Types ────────────────────────────────────────────────────────────
+import { Money } from '@/components/ui/money';
+import { NoMatch } from '@/components/ui/no-match';
+import { Pagination } from '@/components/ui/pagination';
+import { Select } from '@/components/ui/select';
+import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
+
+interface CycleOption {
+  id: string;
+  code: string;
+  originType?: string;
+}
 /** A leg as the list returns it — the shared leg forms' own type. */
 type Shipment = LegRow;
 
+const LEG_STATUS_ORDER = [
+  'PENDING',
+  'PARTLY_DEPARTED',
+  'IN_TRANSIT',
+  'PARTLY_ARRIVED',
+  'ARRIVED',
+] as const;
+
 const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-gray-100 text-gray-600',
-  PARTLY_DEPARTED: 'bg-sky-100 text-sky-700',
-  IN_TRANSIT: 'bg-yellow-100 text-yellow-700',
-  PARTLY_ARRIVED: 'bg-amber-100 text-amber-700',
-  ARRIVED: 'bg-green-100 text-green-700',
+  PENDING: 'bg-muted text-muted-foreground',
+  PARTLY_DEPARTED: 'bg-info/15 text-info',
+  IN_TRANSIT: 'bg-info/15 text-info',
+  PARTLY_ARRIVED: 'bg-short-soft text-short',
+  ARRIVED: 'bg-success/15 text-success',
 };
 
+function railClassFor(status: string): string {
+  if (status === 'ARRIVED') return 'border-s-success';
+  if (status === 'PARTLY_ARRIVED') return 'border-s-short';
+  if (status === 'PARTLY_DEPARTED' || status === 'IN_TRANSIT') return 'border-s-info';
+  return 'border-s-muted-foreground/45';
+}
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand: cycle and leg number,
-// route, the status badge, two dates and the two-line cost. Change one,
-// change the other.
-
-/**
- * LegCost: the amount over its 11px basis line, both `leading-tight`.
- * Measured, not derived: in the table cell the inline-flex sits on a text-sm
- * baseline and takes 34.25px; in the card's text-xs footer it is a flex item
- * of 15 + 13.75px. In the table the bars are a share of the column.
- */
-function LegCostSkeleton({ inCard = false }: { inCard?: boolean }) {
+function LegCostSkeleton() {
   return (
-    <div className="flex flex-col">
-      <SkeletonText size={inCard ? 'xs' : 'sm'} className={inCard ? 'w-20' : 'w-3/4'} lineClassName={inCard ? 'h-[15px]' : 'h-5'} />
-      <SkeletonText size="xs" className={inCard ? 'w-16 h-2' : 'w-1/2 h-2'} lineClassName={inCard ? 'h-[13.75px]' : 'h-[14.25px]'} />
+    <div className="flex flex-col gap-1">
+      <SkeletonText size="sm" className="w-24" lineClassName="h-[18px]" />
+      <SkeletonText size="xs" className="w-16" lineClassName="h-[13px]" />
     </div>
   );
 }
 
 function ShipmentCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <SkeletonText size="xs" className="w-24" />
-        <Skeleton className="h-5 w-20 rounded-full" />
+    <div
+      data-testid="skeleton-row"
+      className="flex flex-col overflow-hidden rounded-[10px] border border-border border-s-4 border-s-muted bg-card"
+    >
+      <div className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <Skeleton className="h-6 w-32 rounded-md" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <div className="flex items-center justify-between gap-2">
+          <SkeletonText className="w-32" />
+          <SkeletonText size="xs" className="w-20" />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <SkeletonText size="xs" className="w-24" />
+          <SkeletonText size="xs" className="w-24" />
+        </div>
       </div>
-      <SkeletonText className="w-48" lineClassName="mb-1" />
-      <SkeletonText size="xs" className="w-28" />
-      <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
-        <SkeletonText size="xs" className="w-16" />
-        <SkeletonText size="xs" className="w-16" />
-        <LegCostSkeleton inCard />
+      <div className="mt-auto flex items-center justify-between border-t border-border/70 bg-background px-4 py-2.5">
+        <LegCostSkeleton />
+        <Skeleton className="size-7 rounded-md" />
       </div>
     </div>
   );
@@ -77,35 +94,34 @@ function ShipmentCardSkeleton() {
 // ─── Main Page ────────────────────────────────────────────────────────
 export default function ShipmentsPage() {
   const { formatDate } = useDateFormat();
+  const codeLabel = useCodeLabel();
   const t = useTranslations('shipments');
   const tc = useTranslations('common');
+  const tph = useTranslations('placeholders');
   // An investor reads their cycles' legs; adding and editing one are a partner's (R1c).
   const may = { create: useCan('shippingLeg.create'), edit: useCan('shippingLeg.edit') };
-
+  const listTopRef = useRef<HTMLDivElement>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingShipment, setEditingShipment] = useState<Shipment | null>(null);
 
-  // Each form is mounted fresh on open and dropped on close, so nothing typed
-  // into one — a provider, a departure — survives into the next (§13).
   const openEdit = (ship: Shipment) => setEditingShipment(ship);
   const closeEdit = () => setEditingShipment(null);
   const openCreate = () => setShowCreateModal(true);
   const closeCreate = () => setShowCreateModal(false);
 
-  // ── Queries ───────────────────────────────────────────────────────
-  // One page of legs, searched (cycle code, provider, tracking, places) and
-  // paged by the API (owner 2026-10-25).
-  const list = useServerList<Shipment>({ queryKey: 'shipments', path: '/shipping/legs' });
+  const list = useServerList<Shipment>({
+    queryKey: 'shipments',
+    path: '/shipping/legs',
+    filters: { cycle: 'cycleId', status: 'status' },
+    pageSize: 9,
+  });
   const { rows: shipments, isLoading, reloading } = list;
+  const cycleFilter = list.get('cycle');
+  const statusFilter = list.get('status');
   const { items: cycles } = useAllRecords(['cycles'], '/cycles');
+  const cycleList: CycleOption[] = Array.isArray(cycles) ? (cycles as CycleOption[]) : [];
 
-  // ── Derived ───────────────────────────────────────────────────────
-  const cycleList: any[] = Array.isArray(cycles) ? cycles : [];
-
-
-  // Nothing at all says what goes here and offers the first one; nothing for
-  // this search or filter says only that (UX #12).
   const emptyList =
     list.total === 0 && !list.filtered ? (
       <EmptyState
@@ -117,176 +133,178 @@ export default function ShipmentsPage() {
       <NoMatch onClear={list.clear} />
     );
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Cycle and leg, route, provider, tracking, status, departed, arrived,
-  // cost, and the edit button when the reader may edit
-  // (components/ui/data-table.tsx). Each fixed column fits its title in
-  // English and Arabic ("Shipping Provider" sets the provider's); the cost
-  // fits "123,456.00 EGP"; the route takes what is left and breaks between
-  // its two places when it must. Short values never wrap (UI audit #29).
-  const columns: Column<Shipment>[] = [
-    {
-      // The leg number shares the cycle's cell, as on the phone card.
-      key: 'cycle', header: t('cycle'), width: '9rem', kind: 'label', className: 'text-gray-600',
-      title: (ship) => `${ship.cycle?.code ?? '—'} #${ship.sequence}`, skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (ship) => (
-        <>
-          <bdi className="font-mono text-xs">{ship.cycle?.code ?? '—'}</bdi>{' '}
-          <bdi data-testid="leg-sequence" className="text-xs text-gray-500">#{ship.sequence}</bdi>
-        </>
-      ),
-    },
-    {
-      key: 'route', header: t('route'), width: 'auto',
-      cell: (ship) => (
-        <div className="flex items-center gap-1.5 overflow-hidden text-gray-700" title={`${ship.origin ?? '—'} → ${ship.destination ?? '—'}`}>
-          <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-          <LegRoute origin={ship.origin} destination={ship.destination} />
-        </div>
-      ),
-    },
-    {
-      key: 'provider', header: t('provider'), width: '8.75rem', kind: 'label', className: 'text-gray-600',
-      title: (ship) => ship.provider, skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (ship) => <LatinText>{ship.provider}</LatinText>,
-    },
-    {
-      key: 'trackingRef', header: t('trackingRef'), width: '6.5rem', kind: 'label', className: 'font-mono text-xs text-gray-500',
-      title: (ship) => ship.trackingRef, skeleton: { kind: 'text', size: 'xs', share: 'w-2/3' },
-      cell: (ship) => <bdi>{ship.trackingRef ?? '—'}</bdi>,
-    },
-    {
-      key: 'status', header: t('status'), width: '8.25rem', skeleton: { kind: 'pill', share: 'w-2/3' },
-      cell: (ship) => <StatusBadge status={ship.status} />,
-    },
-    {
-      // "14 أغسطس 2026" is 89px in Plex Arabic (2026-11-02; 6.75rem left 88).
-      key: 'departedOn', header: t('departedOn'), width: '7rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (ship) => formatDate(ship.departedOn),
-    },
-    {
-      key: 'arrivedOn', header: t('arrivedOn'), width: '7rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (ship) => formatDate(ship.arrivedOn),
-    },
-    {
-      key: 'amount', header: t('amount'), width: '8.5rem', kind: 'value', className: 'text-gray-700',
-      skeleton: { kind: 'custom', render: () => <LegCostSkeleton /> }, cell: (ship) => <LegCost ship={ship} />,
-    },
-    ...(may.edit
-      ? [{
-          key: 'actions', header: tc('actions'), width: '4.75rem', skeleton: { kind: 'buttons', count: 1 },
-          cell: (ship: Shipment) => (
-            <button
-              type="button"
-              data-testid="edit-action"
-              onClick={() => openEdit(ship)}
-              className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-              title={tc('edit')}
-            >
-              <Edit className="h-4 w-4" />
-            </button>
-          ),
-        } satisfies Column<Shipment>]
-      : []),
-  ];
-
-  // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          {t('title')}
+        </h1>
         {may.create && (
-        <button
-          type="button"
-          data-testid="create-action"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          {t('create')}
-        </button>
+          <button
+            type="button"
+            data-testid="create-action"
+            onClick={openCreate}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            {t('create')}
+          </button>
         )}
       </div>
 
-      {/* Search */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }} />
+      {/* Search + Cycle & Status filters */}
+      <ListToolbar
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
+        onClear={list.filtered ? list.clear : undefined}
+      >
+        <Select
+          id="leg-cycle-filter"
+          className="w-full sm:w-48"
+          value={cycleFilter}
+          onChange={(id) => list.set('cycle', id || null)}
+          clearable
+          placeholder={tph('allCycles')}
+          searchPlaceholder={tph('searchCycles')}
+          options={cycleList.map((c) => ({ value: c.id, label: c.code }))}
+        />
+        <Select
+          id="leg-status-filter"
+          className="w-full sm:w-44"
+          value={statusFilter}
+          onChange={(s) => list.set('status', s || null)}
+          clearable
+          placeholder={tph('allStatuses')}
+          options={LEG_STATUS_ORDER.map((s) => ({ value: s, label: codeLabel('legStatus', s) }))}
+        />
+      </ListToolbar>
 
-
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      <DataTable
-        className="hidden md:block"
-        density="tight"
-        autoMin="10rem"
-        columns={columns}
-        rows={shipments}
-        rowKey={(ship) => ship.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-      />
-
-      {/* Mobile Cards */}
+      {/* Loading */}
       {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <ShipmentCardSkeleton key={i} />)}
-        </SkeletonGroup>
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(list.pageSize, (i) => (
+              <ShipmentCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
       )}
-      {!isLoading && (
-        <div className="md:hidden space-y-3">
-          {shipments.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
-            ) : (
-            shipments.map((ship) => (
-              <div
-                key={ship.id}
-                data-testid={may.edit ? 'edit-action' : undefined}
-                onClick={may.edit ? () => openEdit(ship) : undefined}
-                className={`bg-white rounded-xl border border-gray-200 p-4 ${may.edit ? 'cursor-pointer hover:shadow-md transition-shadow' : ''}`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <bdi className="font-mono text-xs text-gray-500">{ship.cycle?.code ?? '—'} #{ship.sequence}</bdi>
-                  <StatusBadge status={ship.status} />
-                </div>
-                <div className="flex items-center gap-1.5 text-sm text-gray-700 mb-1">
-                  <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                  <LegRoute origin={ship.origin} destination={ship.destination} />
-                </div>
-                <div className="flex items-center gap-3 text-xs text-gray-500">
-                  <LatinText>{ship.provider}</LatinText>
-                  {ship.trackingRef && <bdi className="font-mono">{ship.trackingRef}</bdi>}
-                </div>
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 text-xs text-gray-500">
-                  {/* Through formatDate, not raw. These printed
-                      "2026-08-13T00:00:00.000Z" straight onto the card. */}
-                  <span>{formatDate(ship.departedOn)}</span>
-                  <span>{formatDate(ship.arrivedOn)}</span>
-                  <span className="font-medium text-gray-700">
+
+      {/* 3-Column Motorsport Telemetry Shipment Cards */}
+      <div ref={listTopRef} className="scroll-mt-24">
+        {!isLoading &&
+          (shipments.length === 0 ? (
+            <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
+          ) : (
+            <div
+              data-testid="shipments-card-grid"
+              className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
+                reloading ? 'opacity-60' : ''
+              }`}
+            >
+              {shipments.map((ship) => (
+                <article
+                  key={ship.id}
+                  data-testid="shipment-card"
+                  onClick={may.edit ? () => openEdit(ship) : undefined}
+                  className={`group flex flex-col overflow-hidden rounded-[10px] border border-border border-s-4 bg-card transition-colors ${
+                    may.edit
+                      ? 'cursor-pointer hover:border-y-primary/45 hover:border-e-primary/45'
+                      : ''
+                  } ${railClassFor(ship.status)}`}
+                >
+                  <div className="flex flex-1 flex-col gap-3 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block rounded-md border border-border bg-background px-2 py-1 font-mono text-xs font-semibold text-foreground">
+                          <bdi dir="ltr">{ship.cycle?.code ?? '—'}</bdi>
+                        </span>
+                        <bdi
+                          data-testid="leg-sequence"
+                          className="text-xs font-semibold text-muted-foreground"
+                        >
+                          #{ship.sequence}
+                        </bdi>
+                      </div>
+                      <StatusBadge status={ship.status} />
+                    </div>
+
+                    {/* Recessed visual route */}
+                    <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-background px-3 py-2.5 text-sm font-semibold text-foreground">
+                      <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+                      <LegRoute origin={ship.origin} destination={ship.destination} />
+                    </div>
+
+                    {/* Carrier + Tracking */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-foreground">
+                        <LatinText>{ship.provider}</LatinText>
+                      </span>
+                      {ship.trackingRef && (
+                        <bdi dir="ltr" className="font-mono text-muted-foreground">
+                          {ship.trackingRef}
+                        </bdi>
+                      )}
+                    </div>
+
+                    {/* Dates */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>
+                        {t('departedOn')}:{' '}
+                        <strong className="font-semibold text-foreground">
+                          {formatDate(ship.departedOn)}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('arrivedOn')}:{' '}
+                        <strong className="font-semibold text-foreground">
+                          {formatDate(ship.arrivedOn)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom telemetry strip */}
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
                     <LegCost ship={ship} />
-                  </span>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+                    {may.edit && (
+                      <button
+                        type="button"
+                        data-testid="edit-action"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEdit(ship);
+                        }}
+                        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                        title={tc('edit')}
+                      >
+                        <Edit className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ))}
+      </div>
 
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={(nextPage) => {
+            list.setPage(nextPage);
+            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
       )}
 
       {/* ─── Create Modal ──────────────────────────────────────────── */}
-      {/* The leg forms are defined once and shared with the cycle page (§13). */}
       {showCreateModal && (
         <LegCreateForm title={t('create')} testId="create" cycles={cycleList} onDone={closeCreate} />
       )}
@@ -304,37 +322,42 @@ export default function ShipmentsPage() {
   );
 }
 
-
 /**
  * Leg cost in EGP, with the rate that produced it.
- *
- * The amount goes through `Money`, and the basis line ("22 × 180 kg") is a
- * translated string with its unit in the reader's language — it was English,
- * and its Latin run scrambled inside Arabic (UI audit #23).
  */
 function LegCost({ ship }: { ship: Shipment }) {
   const t = useTranslations('shipments');
   const { formatNumber } = useNumberFormat();
   const egp = ship.amountEgp ?? ship.amount;
-  if (egp === null || egp === undefined || egp === '') return <span>—</span>;
+  if (egp === null || egp === undefined || egp === '') {
+    return <span className="text-sm font-bold text-muted-foreground">—</span>;
+  }
 
   const value = Number(egp);
-  if (!Number.isFinite(value)) return <span>—</span>;
+  if (!Number.isFinite(value)) {
+    return <span className="text-sm font-bold text-muted-foreground">—</span>;
+  }
 
-  // Latin digits in both languages (the app's rule for Arabic).
   const fmt = (n: number, max = 0) => formatNumber(n, { maximumFractionDigits: max });
   const rate = ship.ratePerUnit != null ? Number(ship.ratePerUnit) : null;
   const basisHint =
     ship.costBasis === 'PER_PIECE' && rate != null
       ? t('basisPerPiece', { rate: fmt(rate, 4), qty: fmt(Number(ship.chargeablePieces ?? 0)) })
       : ship.costBasis === 'PER_WEIGHT' && rate != null
-        ? t('basisPerWeight', { rate: fmt(rate, 4), qty: fmt(Number(ship.chargeableWeightKg ?? 0), 3) })
+        ? t('basisPerWeight', {
+            rate: fmt(rate, 4),
+            qty: fmt(Number(ship.chargeableWeightKg ?? 0), 3),
+          })
         : null;
 
   return (
     <span className="inline-flex flex-col leading-tight">
-      <Money value={value} className="font-medium text-gray-800 whitespace-nowrap" />
-      {basisHint && <span data-testid="leg-cost-basis" className="text-[11px] text-gray-400 whitespace-nowrap">{basisHint}</span>}
+      <Money value={value} className="whitespace-nowrap text-sm font-extrabold text-foreground" />
+      {basisHint && (
+        <span data-testid="leg-cost-basis" className="whitespace-nowrap text-[11px] text-muted-foreground">
+          {basisHint}
+        </span>
+      )}
     </span>
   );
 }
@@ -343,10 +366,7 @@ function LegCost({ ship }: { ship: Shipment }) {
 function StatusBadge({ status }: { status: string }) {
   const codeLabel = useCodeLabel();
   const labelKey = codeLabel('legStatus', status);
-  const color = STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-600';
+  const color = STATUS_COLORS[status] ?? 'bg-muted text-muted-foreground';
 
-  return (
-    <CellBadge className={color}>{labelKey}</CellBadge>
-  );
+  return <CellBadge className={color}>{labelKey}</CellBadge>;
 }
-
