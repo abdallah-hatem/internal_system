@@ -29,10 +29,10 @@ async function toCheckout(page: Page, phone: string, project: string, prefix: st
   await expect(page).toHaveURL(/\/ar\/cart$/);
   await expect(page.getByTestId('cart-line')).toHaveCount(1);
   await shot(page, `${prefix}-3-cart`, project);
-  await page.getByRole('link', { name: 'كمّل الطلب' }).click();
+  await page.getByRole('link', { name: 'متابعة الطلب' }).click();
   await expect(page).toHaveURL(/\/ar\/checkout$/);
   await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
-  await page.getByLabel('رقم الموبايل').pressSequentially(phone);
+  await page.getByLabel('رقم الهاتف المحمول').pressSequentially(phone);
   await page.getByLabel('المحافظة').selectOption('CAI');
   await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
@@ -61,15 +61,15 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
   const number = decodeURIComponent(page.url().split('/').pop()!);
   placed.push(number);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل بإنستاباي');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل عبر إنستاباي');
   await expect(page.locator('.amt .money')).toContainText('1,575.00');
   await expect(page.getByText(number).first()).toBeVisible();
   expect((await o.orderByNumber(number)).status).toBe('AWAITING_PAYMENT');
   await shot(page, 'instapay-5-pay', p);
 
   await page.locator('#proof-file').setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: PNG });
-  await page.getByRole('button', { name: 'دفعت، ابعت الإثبات' }).click();
-  await expect(page.getByTestId('order-status')).toContainText('بنراجع التحويل');
+  await page.getByRole('button', { name: 'أرسل إثبات الدفع' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('قيد مراجعة التحويل');
   await shot(page, 'instapay-6-proof-sent', p);
 
   const submitted = await o.orderByNumber(number);
@@ -94,7 +94,7 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
 
   // The rider's page, opened again, says so.
   await page.reload();
-  await expect(page.getByTestId('order-status')).toContainText('اتدفع، بنجهّز');
+  await expect(page.getByTestId('order-status')).toContainText('تم الدفع، قيد التجهيز');
   await shot(page, 'instapay-7-paid', p);
 });
 
@@ -106,13 +106,13 @@ test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash 
   const shelfBefore = await o.stock(y30.id);
 
   await toCheckout(page, phone, p, 'cod');
-  await page.getByRole('radio', { name: /كاش عند الاستلام/ }).check();
+  await page.getByRole('radio', { name: /الدفع عند الاستلام/ }).check();
   await shot(page, 'cod-4-checkout', p);
   await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
   const number = decodeURIComponent(page.url().split('/').pop()!);
   placed.push(number);
-  await expect(page.getByTestId('order-status')).toContainText('مستني مكالمتنا');
+  await expect(page.getByTestId('order-status')).toContainText('في انتظار اتصالنا');
   await shot(page, 'cod-5-placed', p);
 
   const { order: confirmed } = await o.act(number, 'confirm');
@@ -138,6 +138,6 @@ test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash 
   expect((await body<{ error: { code: string } }>(again)).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
 
   await page.reload();
-  await expect(page.getByTestId('order-status')).toContainText('وصل');
+  await expect(page.getByTestId('order-status')).toContainText('تم التوصيل');
   await shot(page, 'cod-6-delivered', p);
 });

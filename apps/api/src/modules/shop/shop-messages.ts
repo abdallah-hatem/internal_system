@@ -53,7 +53,7 @@ export function buyerMessage(
   const n = order.number;
   const brand = l === 'ar' ? ctx.brandAr : ctx.brandEn;
   const hi =
-    l === 'ar' ? `أهلاً ${order.buyerName}،` : `Hi ${order.buyerName},`;
+    l === 'ar' ? `مرحبًا ${order.buyerName}،` : `Hi ${order.buyerName},`;
   const reason = order.reason ?? '';
 
   const lines = ((): [string, string] | null => {
@@ -61,18 +61,18 @@ export function buyerMessage(
       case 'AWAITING_PAYMENT': {
         const pay = ctx.instapay
           ? l === 'ar'
-            ? `ادفع ${total} عن طريق InstaPay إلى ${ctx.instapay.address} (${ctx.instapay.accountName}) واكتب رقم الطلب ${n} في ملاحظة التحويل، ثم ارفع صورة التحويل من صفحة الطلب.`
+            ? `ادفع ${total} عبر إنستاباي إلى ${ctx.instapay.address} (${ctx.instapay.accountName})، واكتب رقم الطلب ${n} في ملاحظة التحويل، ثم ارفع صورة التحويل من صفحة الطلب.`
             : `Pay ${total} by InstaPay to ${ctx.instapay.address} (${ctx.instapay.accountName}), write ${n} in the transfer's note, then upload the screenshot on the order page.`
           : '';
         // Sent again after "payment not found", with the office's reason.
         const again = reason
           ? l === 'ar'
-            ? `لم نجد التحويل: ${reason}. `
+            ? `لم نجد تحويلك: ${reason}. `
             : `We could not find your transfer: ${reason}. `
           : '';
         return l === 'ar'
           ? [
-              `طلبك ${n} — في انتظار الدفع`,
+              `طلبك ${n} في انتظار الدفع`,
               `${again}${pay}`.trim() || `طلبك ${n} في انتظار الدفع.`,
             ]
           : [
@@ -84,7 +84,7 @@ export function buyerMessage(
         return l === 'ar'
           ? [
               `استلمنا طلبك ${n}`,
-              `استلمنا طلبك ${n} بإجمالي ${total} (الدفع عند الاستلام). سنتصل بك قريباً لتأكيده.`,
+              `استلمنا طلبك ${n} بإجمالي ${total} (الدفع عند الاستلام). سنتصل بك قريبًا لتأكيده.`,
             ]
           : [
               `We received your order ${n}`,
@@ -94,7 +94,7 @@ export function buyerMessage(
         return l === 'ar'
           ? [
               `استلمنا صورة التحويل للطلب ${n}`,
-              `استلمنا صورة التحويل للطلب ${n}. سنراجع وصول المبلغ ونبلغك.`,
+              `استلمنا صورة التحويل للطلب ${n}. سنتأكد من وصول المبلغ ونبلغك.`,
             ]
           : [
               `We got your payment proof for ${n}`,
@@ -103,8 +103,8 @@ export function buyerMessage(
       case 'PAID':
         return l === 'ar'
           ? [
-              `تم استلام الدفع للطلب ${n}`,
-              `وصلنا مبلغ ${total} للطلب ${n}. نجهز طلبك الآن.`,
+              `وصلنا المبلغ للطلب ${n}`,
+              `وصلنا مبلغ ${total} للطلب ${n}، ونجهّز طلبك الآن.`,
             ]
           : [
               `Payment received for ${n}`,
@@ -114,7 +114,7 @@ export function buyerMessage(
         return l === 'ar'
           ? [
               `تم تأكيد طلبك ${n}`,
-              `تم تأكيد طلبك ${n}. نجهزه الآن، والدفع ${total} عند الاستلام.`,
+              `تم تأكيد طلبك ${n}، ونجهّزه الآن. تدفع ${total} عند الاستلام.`,
             ]
           : [
               `Your order ${n} is confirmed`,
@@ -128,7 +128,7 @@ export function buyerMessage(
         return l === 'ar'
           ? [
               `تم توصيل طلبك ${n}`,
-              `تم توصيل طلبك ${n}. شكراً لشرائك من ${brand}.`,
+              `تم توصيل طلبك ${n}. شكرًا لشرائك من ${brand}.`,
             ]
           : [
               `Your order ${n} was delivered`,
@@ -136,7 +136,7 @@ export function buyerMessage(
             ];
       case 'RETURNED':
         return l === 'ar'
-          ? [`تم إرجاع طلبك ${n}`, `لم يتم استلام طلبك ${n} وعاد إلينا.`]
+          ? [`عاد إلينا طلبك ${n}`, `لم يُستلَم طلبك ${n} وعاد إلينا.`]
           : [
               `Your order ${n} came back`,
               `Your order ${n} was not accepted on delivery and has come back to us.`,
@@ -155,11 +155,11 @@ export function buyerMessage(
         return l === 'ar'
           ? [
               `انتهت مهلة طلبك ${n}`,
-              `انتهت مهلة طلبك ${n} قبل الدفع أو التأكيد، فأعدنا المنتجات للمخزون. يمكنك الطلب من جديد في أي وقت.`,
+              `انتهت مهلة طلبك ${n} قبل الدفع أو التأكيد، فأُلغي الطلب. يمكنك الطلب من جديد في أي وقت.`,
             ]
           : [
               `Your order ${n} expired`,
-              `Your order ${n} expired before it was paid or confirmed, so its items went back on sale. You can order again any time.`,
+              `Your order ${n} expired before it was paid or confirmed, so it was cancelled. You can order again any time.`,
             ];
       default:
         return null;

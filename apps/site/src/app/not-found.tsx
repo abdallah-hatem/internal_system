@@ -11,7 +11,7 @@ export default function RootNotFound() {
             {'404'}
           </span>
           <Link className="btn btn-red" href="/ar">
-            {'ارجع للمتجر'}
+            {'العودة إلى المتجر'}
           </Link>
           <Link className="btn btn-ghost" href="/en" lang="en" dir="ltr">
             {'Back to the shop'}

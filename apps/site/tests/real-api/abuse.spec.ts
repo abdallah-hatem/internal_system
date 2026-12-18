@@ -47,9 +47,9 @@ test('a double tap on Place order makes exactly one order, and so do two request
   await page.goto(`/ar/p/${SLUG.y30}`);
   await page.getByRole('button', { name: 'أضف للسلة' }).click();
   await page.getByTestId('cart-link').click();
-  await page.getByRole('link', { name: 'كمّل الطلب' }).click();
+  await page.getByRole('link', { name: 'متابعة الطلب' }).click();
   await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
-  await page.getByLabel('رقم الموبايل').pressSequentially(uiPhone);
+  await page.getByLabel('رقم الهاتف المحمول').pressSequentially(uiPhone);
   await page.getByLabel('المحافظة').selectOption('GIZ');
   await page.getByLabel('المدينة / المنطقة').fill('الدقي');
   await page.getByLabel('العنوان بالتفصيل').fill('5 شارع التحرير، الدور 2');
@@ -86,16 +86,16 @@ test('an order cannot be read with the wrong phone: the site and the API both sa
 
   await page.goto('/ar/track');
   await page.getByLabel('رقم الطلب').fill(number);
-  await page.getByLabel('رقم الموبايل').pressSequentially(wrong);
-  await page.getByRole('button', { name: 'وريني طلبي' }).click();
-  await expect(page.getByText('مفيش طلب بالرقم ده والموبايل ده. راجع الاتنين وجرّب تاني.')).toBeVisible();
+  await page.getByLabel('رقم الهاتف المحمول').pressSequentially(wrong);
+  await page.getByRole('button', { name: 'اعرض طلبي' }).click();
+  await expect(page.getByText('لا يوجد طلب بهذا الرقم ورقم الهاتف هذا. راجعهما وحاول مرة أخرى.')).toBeVisible();
   await expect(page.getByText('مدينة نصر')).toHaveCount(0);
 });
 
 test('more than 10 of one product: the page stops at 10, and the API refuses it however it is sent', async ({ page, request }) => {
   const y30 = await product(request, SLUG.y30);
   await page.goto(`/ar/p/${SLUG.y30}`);
-  const more = page.getByRole('button', { name: 'زوّد واحدة' });
+  const more = page.getByRole('button', { name: 'زيادة الكمية' });
   for (let i = 0; i < 12 && (await more.isEnabled()); i++) await more.click();
   await expect(page.locator('.p-buy output')).toHaveText('10');
   await expect(more).toBeDisabled();
@@ -126,12 +126,12 @@ test('a sold-out product cannot be bought: not from its page, not from an old ca
   // Nothing on the page offers to buy it: no quantity, no Buy now, no per-order limit.
   await expect(page.getByRole('group', { name: 'الكمية' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'اشترِ الآن' })).toHaveCount(0);
-  await expect(page.getByText('لحد 10 قطع من المنتج الواحد في الطلب.')).toHaveCount(0);
+  await expect(page.getByText('حتى 10 قطع من المنتج الواحد في الطلب.')).toHaveCount(0);
 
   // A cart from before it sold out: checkout will not place it.
   await page.evaluate((id) => localStorage.setItem('sf-cart', JSON.stringify({ state: { lines: [{ productId: id, slug: 'hard-waist-bag', qty: 1 }] }, version: 1 })), bag.id);
   await page.goto('/ar/checkout');
-  await expect(page.getByRole('link', { name: 'شنطة وسط صلبة' }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'حقيبة خصر صلبة' }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'تأكيد الطلب' })).toBeDisabled();
 
   const phone = newPhone();
@@ -157,7 +157,7 @@ test('a governorate switched off in the CMS cannot be chosen at checkout, and th
     await page.goto(`/ar/p/${SLUG.y30}`);
     await page.getByRole('button', { name: 'أضف للسلة' }).click();
     await page.getByTestId('cart-link').click();
-    await page.getByRole('link', { name: 'كمّل الطلب' }).click();
+    await page.getByRole('link', { name: 'متابعة الطلب' }).click();
     const select = page.getByLabel('المحافظة');
     await expect(select.locator('option[value="CAI"]')).toHaveCount(1);
     await expect(select.locator('option[value="ALX"]')).toHaveCount(0);
@@ -193,16 +193,16 @@ test('an InstaPay order with no proof expires 20 minutes after it is placed, and
   // The rider's page counts it down in minutes and seconds, and never says anything is held.
   await page.goto('/ar/track');
   await page.getByLabel('رقم الطلب').fill(order.number);
-  await page.getByLabel('رقم الموبايل').pressSequentially(phone);
-  await page.getByRole('button', { name: 'وريني طلبي' }).click();
+  await page.getByLabel('رقم الهاتف المحمول').pressSequentially(phone);
+  await page.getByRole('button', { name: 'اعرض طلبي' }).click();
   await expect(page.getByRole('timer').first()).toHaveText(/^(19|20):\d\d$/);
   await expect(page.locator('main')).not.toContainText(/محجوز|حجز/);
 
   // Twenty minutes pass with no proof (the deadline wound back; the API reads it).
   pastDeadline(order.number);
   await page.reload();
-  await expect(page.getByTestId('order-status')).toContainText('انتهى');
-  await expect(page.getByText('الطلب ده اتلغى لأنه مدفعش أو متأكدش في الوقت. تقدر تطلب تاني.')).toBeVisible();
+  await expect(page.getByTestId('order-status')).toContainText('انتهت المهلة');
+  await expect(page.getByText('أُلغي هذا الطلب لأنه لم يُدفع أو يُؤكَّد في الوقت المحدد. يمكنك الطلب من جديد.')).toBeVisible();
   expect((await o.orderByNumber(order.number)).status).toBe('EXPIRED');
   // A proof sent now is refused with the code, and the units are free again.
   const late = await request.post(`${API}/public/shop/orders/${order.number}/payment-proof`, {

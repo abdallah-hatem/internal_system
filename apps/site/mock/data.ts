@@ -9,8 +9,8 @@ import type { ShopCategory, ShopConfig, ShopProduct } from '@sf/shared';
 
 export const CATEGORIES: ShopCategory[] = [
   { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d01', slug: 'headsets', name: 'Headsets', nameAr: 'السماعات', productCount: 3, imageUrl: null },
-  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d02', slug: 'bags', name: 'Bags', nameAr: 'الشنط', productCount: 2, imageUrl: null },
-  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d03', slug: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والعُدد', productCount: 1, imageUrl: null },
+  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d02', slug: 'bags', name: 'Bags', nameAr: 'الحقائب', productCount: 2, imageUrl: null },
+  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d03', slug: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والأدوات', productCount: 1, imageUrl: null },
 ];
 
 const cat = (slug: string) => {
@@ -22,33 +22,33 @@ export const PRODUCTS: ShopProduct[] = [
   {
     id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e01', slug: 'q58-max-headset', sku: 'HS-Q58', name: 'Q58 Max Headset', nameAr: 'سماعة Q58 Max',
     description: 'Helmet intercom for up to 6 riders, waterproof, with music and calls from your phone.',
-    descriptionAr: 'إنتركم للخوذة لحد 6 راكبين، ضد المية، وبيشغّل الموسيقى والمكالمات من موبايلك.',
+    descriptionAr: 'إنتركم للخوذة يربط حتى 6 راكبين، مقاوم للماء، ويشغّل الموسيقى والمكالمات من هاتفك.',
     category: cat('headsets'), featured: true, badgeEn: 'Most popular', badgeAr: 'الأكثر طلبًا', stockBand: 'LOW_STOCK', priceEgp: '3400.00', images: [], createdAt: '2026-11-02T10:00:00.000Z',
   },
   {
     id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e02', slug: 'y30-headset', sku: 'HS-Y30', name: 'Y30 Headset', nameAr: 'سماعة Y30',
     description: 'Helmet intercom, Bluetooth 5.3, 1,000 m range.\nFits any helmet with the clip or the adhesive mount; big buttons you can press with gloves on.',
-    descriptionAr: 'إنتركم للخوذة، بلوتوث 5.3، مدى 1,000 متر.\nبتتركب على أي خوذة بالمشبك أو اللاصق، والزراير كبيرة تتداس بالجوانتي.',
+    descriptionAr: 'إنتركم للخوذة، بلوتوث 5.3، ومدى يصل إلى 1,000 متر.\nيُركَّب على أي خوذة بالمشبك أو اللاصق، وأزراره كبيرة يسهل ضغطها بالقفاز.',
     category: cat('headsets'), featured: true, badgeEn: null, badgeAr: null, stockBand: 'IN_STOCK', priceEgp: '1500.00', images: [], createdAt: '2026-10-20T10:00:00.000Z',
   },
   {
-    id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e03', slug: 'tactical-knight-leg-bag', sku: 'BG-TK-LEG', name: 'Tactical Knight motorcycle bag (leg bag)', nameAr: 'شنطة رجل Tactical Knight',
-    description: 'Thigh bag in waterproof Oxford fabric.', descriptionAr: 'شنطة فخذ، قماش أكسفورد ضد المية.',
+    id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e03', slug: 'tactical-knight-leg-bag', sku: 'BG-TK-LEG', name: 'Tactical Knight motorcycle bag (leg bag)', nameAr: 'حقيبة فخذ Tactical Knight',
+    description: 'Thigh bag in waterproof Oxford fabric.', descriptionAr: 'حقيبة فخذ من قماش أكسفورد المقاوم للماء.',
     category: cat('bags'), featured: true, badgeEn: null, badgeAr: null, stockBand: 'IN_STOCK', priceEgp: '1250.00', images: [], createdAt: '2026-10-12T10:00:00.000Z',
   },
   {
     id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e04', slug: 'su8-headset', sku: 'HS-SU8', name: 'SU8 headset', nameAr: 'سماعة SU8',
-    description: 'Stereo sound, noise-cancelling mic.', descriptionAr: 'صوت ستيريو، ميكروفون بعزل ضوضاء.',
+    description: 'Stereo sound, noise-cancelling mic.', descriptionAr: 'صوت ستيريو، وميكروفون بعزل الضوضاء.',
     category: cat('headsets'), featured: false, badgeEn: null, badgeAr: null, stockBand: 'IN_STOCK', priceEgp: '2350.00', images: [], createdAt: '2026-11-10T10:00:00.000Z',
   },
   {
-    id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e05', slug: 'universal-screws-177', sku: 'TL-SCR-177', name: 'Universal motorcycle screws 177 pcs', nameAr: 'طقم مسامير موتوسيكل 177 قطعة',
+    id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e05', slug: 'universal-screws-177', sku: 'TL-SCR-177', name: 'Universal motorcycle screws 177 pcs', nameAr: 'طقم مسامير للدراجات النارية 177 قطعة',
     description: 'Every common size in one organiser box.', descriptionAr: 'مقاسات شاملة في علبة منظمة.',
     category: cat('screws-tools'), featured: false, badgeEn: null, badgeAr: null, stockBand: 'LOW_STOCK', priceEgp: '650.00', images: [], createdAt: '2026-09-30T10:00:00.000Z',
   },
   {
-    id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e06', slug: 'hard-waist-bag', sku: 'BG-HARD-WST', name: 'Hard motorcycle bag (waist bag)', nameAr: 'شنطة وسط صلبة',
-    description: 'Hard shell for phone and wallet.', descriptionAr: 'غطاء صلب بيحمي الموبايل والمحفظة.',
+    id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e06', slug: 'hard-waist-bag', sku: 'BG-HARD-WST', name: 'Hard motorcycle bag (waist bag)', nameAr: 'حقيبة خصر صلبة',
+    description: 'Hard shell for phone and wallet.', descriptionAr: 'غطاء صلب يحمي الهاتف والمحفظة.',
     category: cat('bags'), featured: false, badgeEn: null, badgeAr: null, stockBand: 'OUT_OF_STOCK', priceEgp: '950.00', images: [], createdAt: '2026-09-15T10:00:00.000Z',
   },
 ];
@@ -59,7 +59,7 @@ export const CONFIG: ShopConfig = {
   brandNameEn: 'S&F',
   brandNameAr: 'S&F',
   taglineEn: 'Motorcycle accessories',
-  taglineAr: 'إكسسوارات الموتوسيكل',
+  taglineAr: 'إكسسوارات الدراجات النارية',
   heroTitleEn: '',
   heroTitleAr: '',
   heroSubtitleEn: '',
@@ -85,11 +85,11 @@ export const CONFIG: ShopConfig = {
   holdMinutes: 20,
   pages: {
     aboutEn: 'S&F imports motorcycle accessories ourselves: helmet intercoms, bags and tools.\n\nWe started in Cairo and deliver across Egypt.',
-    aboutAr: 'S&F بتستورد إكسسوارات الموتوسيكل بنفسها: سماعات إنتركم وشنط وعُدد.\n\nبدأنا من القاهرة وبنوصّل لكل مصر.',
+    aboutAr: 'تستورد S&F إكسسوارات الدراجات النارية بنفسها: سماعات إنتركم وحقائب وأدوات.\n\nبدأنا من القاهرة، ونوصّل إلى جميع أنحاء مصر.',
     deliveryReturnsEn: 'Delivery takes 2–5 working days depending on the governorate.\n\nYou can return an unused item in its original packaging within 14 days of delivery.',
-    deliveryReturnsAr: 'التوصيل بياخد من 2 لـ 5 أيام شغل حسب المحافظة.\n\nتقدر ترجّع أي منتج مش مستعمل في علبته الأصلية خلال 14 يوم من الاستلام.',
+    deliveryReturnsAr: 'يستغرق التوصيل من 2 إلى 5 أيام عمل حسب المحافظة.\n\nيمكنك إرجاع أي منتج غير مستخدم في عبوته الأصلية خلال 14 يومًا من الاستلام.',
     privacyEn: 'We use your name, mobile and address only to deliver your order and tell you about it.',
-    privacyAr: 'بنستخدم اسمك وموبايلك وعنوانك عشان نوصّلك الطلب ونبلّغك بحالته بس.',
+    privacyAr: 'نستخدم اسمك ورقم هاتفك وعنوانك فقط لتوصيل طلبك وإبلاغك بحالته.',
     termsEn: '',
     termsAr: '',
   },

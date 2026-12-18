@@ -47,7 +47,7 @@ describe('cart page', () => {
       </>,
     );
     await waitFor(() => expect(useCart.getState().lines.map((l) => l.productId)).toEqual([screws.id]));
-    expect(await screen.findByText(/منتج مبقاش بيتباع واتشال من سلتك/)).toBeInTheDocument();
+    expect(await screen.findByText(/أزلنا من سلتك منتجًا لم يعد متاحًا للبيع/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'سماعة Q58 Max' })).toBeNull();
   });
 
@@ -63,7 +63,7 @@ describe('cart page', () => {
     renderIntl(<CartView config={config} />);
     await screen.findByText(ar.cart.outOfStockLine);
     expect(screen.getByRole('button', { name: ar.cart.continue })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'شيل سماعة Y30' }));
+    await user.click(screen.getByRole('button', { name: 'إزالة سماعة Y30' }));
     expect(await screen.findByRole('link', { name: ar.cart.continue })).toBeInTheDocument();
   });
 

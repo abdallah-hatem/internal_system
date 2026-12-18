@@ -27,7 +27,7 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await page.goto('/');
   await expect(page).toHaveURL(/\/ar$/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('جهّز موتوسيكلك');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('جهّز دراجتك النارية');
   await noOverflow(page);
   await shot(page, '1-home', p);
 
@@ -39,7 +39,7 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await noOverflow(page);
 
   // Two of them; the stepper cannot go past 10.
-  await page.getByRole('button', { name: 'زوّد واحدة' }).click();
+  await page.getByRole('button', { name: 'زيادة الكمية' }).click();
   await expect(page.locator('.p-buy output')).toHaveText('2');
   await shot(page, '2-product', p);
   await page.getByRole('button', { name: 'أضف للسلة' }).click();
@@ -51,12 +51,12 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await expect(page.locator('.co-side .sum .money').first()).toContainText('3,000.00');
   await noOverflow(page);
   await shot(page, '3-cart', p);
-  await page.getByRole('link', { name: 'كمّل الطلب' }).click();
+  await page.getByRole('link', { name: 'متابعة الطلب' }).click();
 
   await expect(page).toHaveURL(/\/ar\/checkout$/);
   await page.getByLabel('الاسم بالكامل').fill('أحمد مصطفى');
-  await page.getByLabel('رقم الموبايل').fill('+20 101 234 5678');
-  await expect(page.getByLabel('رقم الموبايل')).toHaveValue('01012345678');
+  await page.getByLabel('رقم الهاتف المحمول').fill('+20 101 234 5678');
+  await expect(page.getByLabel('رقم الهاتف المحمول')).toHaveValue('01012345678');
   await page.getByLabel('المحافظة').selectOption('CAI');
   await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
@@ -68,7 +68,7 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
 
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d+$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل بإنستاباي');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل عبر إنستاباي');
   await expect(page.locator('.amt .money')).toContainText('3,000.00');
   await expect(page.getByText('sf.moto@instapay')).toBeVisible();
   // Twenty minutes to pay, counted down in mm:ss (owner 2026-12-17).
@@ -81,8 +81,8 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
 
   // Send proof → the page turns into the status view.
   await page.locator('#proof-file').setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
-  await page.getByRole('button', { name: 'دفعت، ابعت الإثبات' }).click();
-  await expect(page.getByTestId('order-status')).toContainText('بنراجع التحويل');
+  await page.getByRole('button', { name: 'أرسل إثبات الدفع' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('قيد مراجعة التحويل');
   await noOverflow(page);
   await shot(page, '6-status', p);
 });

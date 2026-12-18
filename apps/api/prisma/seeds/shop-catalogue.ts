@@ -52,8 +52,8 @@ const RECEIVED_ON = '2026-12-11';
 
 const CATEGORIES = [
   { key: 'headsets', name: 'Headsets', nameAr: 'السماعات' },
-  { key: 'bags', name: 'Bags', nameAr: 'الشنط' },
-  { key: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والعُدد' },
+  { key: 'bags', name: 'Bags', nameAr: 'الحقائب' },
+  { key: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والأدوات' },
 ] as const;
 
 interface ShopProductSpec {
@@ -82,7 +82,7 @@ const PRODUCTS: ShopProductSpec[] = [
     description:
       'Helmet intercom for up to 6 riders, waterproof, with music and calls from your phone.',
     descriptionAr:
-      'إنتركم للخوذة لحد 6 راكبين، ضد المية، وبيشغّل الموسيقى والمكالمات من موبايلك.',
+      'إنتركم للخوذة يربط حتى 6 راكبين، مقاوم للماء، ويشغّل الموسيقى والمكالمات من هاتفك.',
     category: 'headsets',
     b2b: 2600,
     b2c: 3400,
@@ -100,7 +100,7 @@ const PRODUCTS: ShopProductSpec[] = [
     description:
       'Helmet intercom, Bluetooth 5.3, 1,000 m range.\nFits any helmet with the clip or the adhesive mount; big buttons you can press with gloves on.',
     descriptionAr:
-      'إنتركم للخوذة، بلوتوث 5.3، مدى 1,000 متر.\nبتتركب على أي خوذة بالمشبك أو اللاصق، والزراير كبيرة تتداس بالجوانتي.',
+      'إنتركم للخوذة، بلوتوث 5.3، ومدى يصل إلى 1,000 متر.\nيُركَّب على أي خوذة بالمشبك أو اللاصق، وأزراره كبيرة يسهل ضغطها بالقفاز.',
     category: 'headsets',
     b2b: 1150,
     b2c: 1500,
@@ -112,9 +112,9 @@ const PRODUCTS: ShopProductSpec[] = [
   {
     slug: 'tactical-knight-leg-bag',
     name: 'Tactical Knight motorcycle bag (leg bag)',
-    nameAr: 'شنطة رجل Tactical Knight',
+    nameAr: 'حقيبة فخذ Tactical Knight',
     description: 'Thigh bag in waterproof Oxford fabric.',
-    descriptionAr: 'شنطة فخذ، قماش أكسفورد ضد المية.',
+    descriptionAr: 'حقيبة فخذ من قماش أكسفورد المقاوم للماء.',
     category: 'bags',
     b2b: 950,
     b2c: 1250,
@@ -128,7 +128,7 @@ const PRODUCTS: ShopProductSpec[] = [
     name: 'SU8 headset',
     nameAr: 'سماعة SU8',
     description: 'Stereo sound, noise-cancelling mic.',
-    descriptionAr: 'صوت ستيريو، ميكروفون بعزل ضوضاء.',
+    descriptionAr: 'صوت ستيريو، وميكروفون بعزل الضوضاء.',
     category: 'headsets',
     b2b: 1800,
     b2c: 2350,
@@ -139,7 +139,7 @@ const PRODUCTS: ShopProductSpec[] = [
   {
     slug: 'universal-screws-177',
     name: 'Universal motorcycle screws 177 pcs',
-    nameAr: 'طقم مسامير موتوسيكل 177 قطعة',
+    nameAr: 'طقم مسامير للدراجات النارية 177 قطعة',
     description: 'Every common size in one organiser box.',
     descriptionAr: 'مقاسات شاملة في علبة منظمة.',
     category: 'screws-tools',
@@ -152,9 +152,9 @@ const PRODUCTS: ShopProductSpec[] = [
   {
     slug: 'hard-waist-bag',
     name: 'Hard motorcycle bag (waist bag)',
-    nameAr: 'شنطة وسط صلبة',
+    nameAr: 'حقيبة خصر صلبة',
     description: 'Hard shell for phone and wallet.',
-    descriptionAr: 'غطاء صلب بيحمي الموبايل والمحفظة.',
+    descriptionAr: 'غطاء صلب يحمي الهاتف والمحفظة.',
     category: 'bags',
     b2b: 700,
     b2c: 950,

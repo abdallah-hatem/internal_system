@@ -75,5 +75,8 @@ editable source is `night-ride.src.html`).
   buyer picks one; the choice is remembered. Dark is the identity; light is the same dashboard in day mode — white dial,
   ink segments, red redline and glow, red road grid on white (`docs/design/shop/night-ride-light-home.html`). Stock and
   lamp colours are darkened in light mode for contrast (green `#087A4B`, amber `#A35E00`).
+- **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية
+  not موتوسيكل, نتصل بك not هنكلّمك. A label that grows in MSA is shortened rather than left to wrap a button
+  («أضف للسلة»). Guarded by `apps/site/src/lib/msa-words.test.ts`.
 - **To replace before launch:** drawn wireframe product art (real photos get a dark stage with a red glow), the
   "6 riders / waterproof" callouts, the account name, the "Most popular" tag, the placeholder QR.
