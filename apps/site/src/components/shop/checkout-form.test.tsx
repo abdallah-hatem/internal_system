@@ -122,10 +122,10 @@ describe('checkout', () => {
     ['COD_LIMIT', 400, {}, ar.errors.COD_LIMIT],
     ['SHOP_CLOSED', 400, {}, ar.errors.SHOP_CLOSED],
     // The API names the product in English; the buyer reads the name in their cart.
-    ['NOT_ENOUGH_STOCK', 400, { product: 'Y30 Headset' }, 'الكمية الباقية من سماعة Y30 مش كفاية للطلب ده. قلّل الكمية أو شيله.'],
+    ['NOT_ENOUGH_STOCK', 400, { product: 'Y30 Headset' }, 'الكمية المتبقية من سماعة Y30 لا تكفي لهذا الطلب. قلّل الكمية أو أزل المنتج.'],
     // A product that does not exist is named by its id, which nobody should read.
-    ['PRODUCT_UNAVAILABLE', 400, { product: '3f6a1e40-0000-4000-8000-000000000000' }, 'المنتج ده مبقاش بيتباع. شيله من السلة.'],
-    ['SHOP_QTY_LIMIT', 400, { max: 10 }, 'أقصى حاجة 10 من المنتج الواحد في الطلب. قلّل الكمية.'],
+    ['PRODUCT_UNAVAILABLE', 400, { product: '3f6a1e40-0000-4000-8000-000000000000' }, 'توقّف بيع هذا المنتج. أزله من السلة.'],
+    ['SHOP_QTY_LIMIT', 400, { max: 10 }, 'الحد الأقصى 10 من المنتج الواحد في الطلب. قلّل الكمية.'],
     ['TOO_MANY_REQUESTS', 429, {}, ar.errors.TOO_MANY_REQUESTS],
     ['SOMETHING_NEW', 400, {}, ar.errors.GENERIC],
   ])('the refusal %s (HTTP %s) is told in the buyer’s words', async (code, status, params, text) => {
@@ -146,7 +146,7 @@ describe('checkout', () => {
     const cod = screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) });
     expect(cod).toBeDisabled();
     expect(screen.getByRole('radio', { name: new RegExp(ar.checkout.INSTAPAY) })).toBeChecked();
-    expect(screen.getByText(/الكاش عند الاستلام للطلبات لحد 5,000.00/)).toBeInTheDocument();
+    expect(screen.getByText(/الدفع عند الاستلام متاح للطلبات حتى 5,000.00/)).toBeInTheDocument();
   });
 
   it('with no InstaPay set up, only cash on delivery is shown', async () => {
@@ -189,7 +189,7 @@ describe('checkout', () => {
   it('gives InstaPay 20 minutes to send the transfer, and says nothing is held (owner 2026-12-17)', async () => {
     renderIntl(<CheckoutForm config={config} />);
     await screen.findAllByRole('link', { name: 'سماعة Y30' });
-    const hint = screen.getByText(/حوّل خلال/);
+    const hint = screen.getByText(/حوّل المبلغ خلال/);
     expect(hint.textContent).toContain('20 دقيقة');
     expect(hint.textContent).not.toMatch(/ساعة|محجوز|حجز/);
   });

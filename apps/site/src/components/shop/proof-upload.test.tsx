@@ -38,7 +38,7 @@ describe('payment proof upload', () => {
     const user = userEvent.setup();
     renderIntl(<ProofUpload number="SF-1" phone="01012345678" onSent={vi.fn()} />);
     await user.upload(document.getElementById('proof-file') as HTMLInputElement, file('big.png', 'image/png', SHOP_PROOF_MAX_BYTES + 1));
-    expect(await screen.findByRole('alert')).toHaveTextContent('الملف ده أكبر من 5 ميجا');
+    expect(await screen.findByRole('alert')).toHaveTextContent('حجم الملف أكبر من 5 ميجابايت');
     expect(api.sendProof).not.toHaveBeenCalled();
   });
 
