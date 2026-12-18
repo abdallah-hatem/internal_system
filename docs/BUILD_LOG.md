@@ -97,6 +97,10 @@ Stops only for: money, missing access, irreversible data loss.
     server paint vs hydrated). Both handed to wave 4. Re-audit of the fixed screens running (shop/reaudit).
   - Owner 2026-12-18: **"I want normal arabic not egyptian arabic in the store"** — shop/msa rewriting all buyer
     Arabic (site, WhatsApp/email, CMS defaults via a data migration touching only unedited rows) in MSA, with a guard.
+  - ✅ **MSA merged** (bc852361): ar.json, site literals, mock, WhatsApp/email texts, defaults + migration
+    `20261218100000_shop_msa_copy` (only unedited rows), seeds; guard `msa-words.test.ts` (failed on 145 + 9 strings).
+    Expired-order copy no longer says items "went back on sale". site vitest 125, real-API e2e 19/19, shop jest 55.
+    Local `motorcycle_parts_v2` migrated.
   - Owner 2026-12-18: **"make mockups for all tabs and page in the admin panel so i can later choose"** — 5 agents,
     one per menu group, write `docs/design/office/<group>/<page>.html` per `docs/design/office/BRIEF.md`: A as built,
     B and C different layouts, all in S&F Apex so any per-page mix stays consistent; light/dark, EN/AR (MSA), 1440/390.
