@@ -261,6 +261,27 @@ describe('buyer messages', () => {
     expect(ar.text).not.toContain('EGP');
   });
 
+  it('writes Arabic in Modern Standard Arabic, with InstaPay as إنستاباي (owner 2026-12-18)', () => {
+    const ar = buyerMessage(
+      { ...base, locale: 'ar', status: 'AWAITING_PAYMENT' },
+      ctx,
+    )!;
+    expect(ar.text).toContain('عبر إنستاباي');
+    expect(ar.text).not.toContain('InstaPay');
+    expect(ar.text.startsWith('مرحبًا Ali،')).toBe(true);
+    // The full colloquial scan is apps/site/src/lib/msa-words.test.ts, which reads this file.
+  });
+
+  it('an expired order is cancelled — the buyer is never told its items were held and went back', () => {
+    for (const locale of ['ar', 'en']) {
+      const m = buyerMessage({ ...base, locale, status: 'EXPIRED' }, ctx)!;
+      expect(m.text).not.toMatch(
+        /back on sale|held|reserved|stock|المخزون|محجوز|حجز/i,
+      );
+      expect(m.text).toMatch(/cancelled|أُلغي/);
+    }
+  });
+
   it('gives the reason when the payment was not found or the order cancelled', () => {
     for (const status of ['AWAITING_PAYMENT', 'CANCELLED'] as const) {
       const m = buyerMessage(
