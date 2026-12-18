@@ -92,6 +92,9 @@ Stops only for: money, missing access, irreversible data loss.
     and `/track` open with a "closed to new orders" band; InstaPay trip ends at Delivered; sold out shows only "Sold
     out"; − n + stepper; pager fixed; `dir` follows typing; hero callouts clear the ring; real 404s; agent-servers.sh
     builds packages/shared. site vitest 119, real-API e2e 19/19.
+  - CI run 50146181465 (v2 at ec129373, office + 3a + 3b in): lint, types, unit, builds and the site job green; e2e
+    1251 passed / 54 failed — the known 52 plus TC-MENU-07 (Online orders is a new entry) and TC-FLASH-03 (sidebar
+    server paint vs hydrated). Both handed to wave 4. Re-audit of the fixed screens running (shop/reaudit).
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
