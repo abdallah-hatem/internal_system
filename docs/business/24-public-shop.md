@@ -177,6 +177,14 @@ proof file, or another buyer's order. A refusal about stock names the product, n
   **Gear up for the road.** / **جهّز موتوسيكلك للطريق.** (the Night Ride design). A stored field moves only while it
   still holds the exact old default (migration `20261217220000_shop_b2c_copy`, and the seed): what the owner typed in
   the CMS is never overwritten. Office B2B prices for shop owners are untouched — that business is real.
+- **DECIDED 2026-12-18:** The store's Arabic is Modern Standard Arabic, not Egyptian colloquial (owner 2026-12-18: "I
+  want normal arabic not egyptian arabic in the store"). Plain, short and warm فصحى مبسّطة: الدراجات النارية, never
+  موتوسيكل; إنستاباي and «الدفع عند الاستلام» kept; brand and model names as they are. It covers everything a buyer
+  reads: the site's messages, the dev mock, the WhatsApp texts and emails (`shop-messages.ts`), and the seeded tagline,
+  hero and static pages — tagline now **إكسسوارات الدراجات النارية · توصيل لجميع محافظات مصر**, hero **جهّز دراجتك
+  النارية للطريق.** Stored text moves only where it still equals the exact old default (migration
+  `20261218100000_shop_msa_copy`, and the seed). `apps/site/src/lib/msa-words.test.ts` fails if a colloquial form comes
+  back. The office (`apps/web`) is not covered by this rule.
 - A portal request whose hold lapsed is checked against every live hold, a rider's included, before it is approved
   (TC-INV-115).
 - The old B2B inquiry form and the price-visibility settings still work; removing them comes with the office wave.
