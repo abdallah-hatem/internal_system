@@ -104,7 +104,9 @@ Stops only for: money, missing access, irreversible data loss.
   - Owner 2026-12-18: **"make mockups for all tabs and page in the admin panel so i can later choose"** — 5 agents,
     one per menu group, write `docs/design/office/<group>/<page>.html` per `docs/design/office/BRIEF.md`: A as built,
     B and C different layouts, all in S&F Apex so any per-page mix stays consistent; light/dark, EN/AR (MSA), 1440/390.
-    The owner chooses later; nothing is built from them until he does.
+    The owner chooses later; nothing is built from them until he does. ✅ All 24 done (index with a Pick column:
+    `docs/design/office/README.md`). They caught a real bug: the login page kept a pink wash in dark mode — fixed
+    (8d81579b).
   - Owner 2026-12-18: not using Docker or servers locally — stop agent stacks as they finish, stop Docker at the end,
     no local servers at hand-over.
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
