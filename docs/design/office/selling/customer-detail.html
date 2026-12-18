@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer — S&amp;F office mockup</title>
+<!-- Generated mockup: three options (A as built, B, C) of one office page. Self-contained; fonts from Google Fonts with system fallbacks. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800&family=Barlow+Condensed:wght@600;700;800&family=Cairo:wght@500;600;700;800;900&family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ── Control bar (outside the mock) ───────────────────────────── */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#2a2d34;font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;color:#e8eaee}
+#cb{position:fixed;top:0;left:0;right:0;height:40px;z-index:1000;display:flex;align-items:center;gap:14px;padding:0 12px;background:#0b0c0f;border-bottom:1px solid #2c3038;font-size:12px;direction:ltr}
+#cb .nm{font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+#cb .nm small{color:#8f97a6;font-weight:500;margin-left:6px}
+#cb .grp{display:inline-flex;border:1px solid #343944;border-radius:6px;overflow:hidden;flex-shrink:0}
+#cb .grp button{all:unset;cursor:pointer;padding:4px 10px;color:#b9c0cc;font-weight:600;font-size:12px}
+#cb .grp button+button{border-left:1px solid #343944}
+#cb .grp button.on{background:#D8222C;color:#fff}
+#cb .sp{flex:1}
+#ol{position:fixed;top:40px;left:0;right:0;height:30px;z-index:999;display:flex;align-items:center;gap:10px;padding:0 12px;background:#15171c;border-bottom:1px solid #2c3038;font-size:12px;color:#c6ccd6;direction:ltr;white-space:nowrap;overflow:hidden}
+#ol b{color:#fff}
+#ol span{overflow:hidden;text-overflow:ellipsis}
+#stage{padding:78px 0 8px;display:flex;justify-content:center}
+#frame{position:relative;height:calc(100vh - 86px);min-height:640px;overflow:hidden;border-radius:4px;box-shadow:0 0 0 1px #3a3f49,0 10px 40px rgba(0,0,0,.5)}
+#frame.desktop{width:1440px}
+#frame.phone{width:390px;height:844px;border-radius:28px;box-shadow:0 0 0 10px #111,0 0 0 11px #444,0 20px 50px rgba(0,0,0,.6)}
+
+/* ── Apex tokens ─────────────────────────────────────────────── */
+.frame{--canvas:#F2F4F7;--surface:#FFFFFF;--border:#D9DEE5;--text:#13151A;--muted:#525C6B;--primary:#D8222C;--on-primary:#FFFFFF;--stripe:#F62E39;--accent:#335ED1;--profit:#087348;--loss:#BA233D;--on-loss:#fff;--tint:color-mix(in srgb,#13151A 6%,#FFFFFF);--soft:color-mix(in srgb,#D8222C 9%,#FFFFFF);--skeleton:#DCE1E9;--sidebar:#14161B;--violet:#6B4FD8;--amber:#A8610A;
+ --chip-success:#0E8A5F;--chip-info:#335ED1;--chip-destructive:#C2304A;--chip-stock:#6B4FD8;--chip-warning:#C77A0A;--chip-primary:#D8222C;
+ --f-ui:Figtree,"Segoe UI",system-ui,sans-serif;--f-disp:"Barlow Condensed","Arial Narrow",sans-serif;--f-ar:Cairo,"Geeza Pro","Segoe UI",sans-serif;--f-brand:Archivo,"Arial Black",sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+ background:var(--canvas);color:var(--text);font-family:var(--f-ui);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums lining-nums}
+.frame.dark{--canvas:#0E1014;--surface:#191C22;--border:#323842;--text:#F5F7FA;--muted:#B4BDCA;--primary:#FF4952;--on-primary:#130D0E;--accent:#84ABFF;--profit:#54DBA6;--loss:#FF8593;--on-loss:#130D0E;--tint:color-mix(in srgb,#F5F7FA 7%,#191C22);--soft:color-mix(in srgb,#FF4952 12%,#191C22);--skeleton:#2B313D;--violet:#AE9CFF;--amber:#F2B04C}
+.frame[lang=ar]{font-family:var(--f-ar)}
+.frame *{border-color:var(--border)}
+.frame button{font:inherit;color:inherit;cursor:pointer}
+.frame input,.frame select,.frame textarea{font:inherit;color:var(--text)}
+.frame a{color:inherit;text-decoration:none}
+
+/* ── App shell ───────────────────────────────────────────────── */
+.app{position:absolute;inset:0;display:flex}
+.side{width:232px;flex-shrink:0;background:var(--sidebar);color:#fff;display:flex;flex-direction:column;border-inline-end:1px solid rgba(255,255,255,.1)}
+.side .brandrow{height:69px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.1);flex-shrink:0}
+.side nav{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;scrollbar-width:none}
+.side .gl{padding:0 12px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.45)}
+.frame[lang=ar] .side .gl{text-transform:none;letter-spacing:0;font-size:12px}
+.side .grp{margin-bottom:16px}
+.nl{display:flex;align-items:center;gap:12px;border-radius:6px;padding:9px 12px;font-size:14px;font-weight:600;color:#CCD0D9;margin-bottom:2px}
+.nl svg{width:18px;height:18px;color:#9BA3B4;flex-shrink:0}
+.nl.on{background:#D8222C;color:#fff}.nl.on svg{color:#fff}
+.nl .bdg{margin-inline-start:auto;min-width:20px;border-radius:99px;padding:0 6px;text-align:center;font-size:11px;font-weight:700;line-height:20px;background:#D8222C;color:#fff}
+.nl.on .bdg{background:#fff;color:#D8222C}
+.side .sys{margin-top:auto;border-top:1px solid rgba(255,255,255,.15);padding-top:12px}
+.brand{display:inline-flex;align-items:center;gap:8px;transform:skewX(-13deg);user-select:none}
+.brand i{display:block;width:22px;height:23px;background:repeating-linear-gradient(90deg,var(--stripe) 0 25%,transparent 25% 37.5%)}
+.brand b{font-family:var(--f-brand);font-weight:800;font-size:27px;letter-spacing:-.06em;line-height:1}
+.col{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:69px;flex-shrink:0;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 28px;gap:10px}
+.top .po{font-size:14px;font-weight:700}
+.top .tr{margin-inline-start:auto;display:flex;align-items:center;gap:10px}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:6px;color:var(--muted);position:relative;background:none;border:0}
+.ib svg{width:20px;height:20px}
+.ib .dot{position:absolute;top:7px;inset-inline-end:7px;width:8px;height:8px;border-radius:50%;background:var(--primary);border:2px solid var(--surface)}
+.langb{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;font-size:14px;font-weight:700;border-radius:6px;background:none;border:0}
+.langb svg{width:16px;height:16px;color:var(--muted)}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--sidebar);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;font-family:var(--f-disp);letter-spacing:.02em}
+.main{flex:1;overflow:auto;scrollbar-width:thin}
+.page{padding:28px;max-width:1240px;margin:0 auto}
+.phonebar{display:none}
+/* phone */
+.phone .side{display:none}
+.phone.drawer .side{display:flex;position:absolute;top:56px;bottom:0;inset-inline-start:0;z-index:60;box-shadow:0 0 0 2000px rgba(0,0,0,.5)}
+.phone .top{height:56px;padding:0 10px}
+.phone .top .po{display:none}
+.phone .top .tr{gap:2px}
+.phone .page{padding:16px 14px 90px}
+.phone .phonebar{display:grid;grid-template-columns:repeat(6,1fr);position:absolute;bottom:0;left:0;right:0;height:64px;background:var(--surface);border-top:1px solid var(--border);z-index:40;padding-bottom:6px}
+.phonebar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--muted)}
+.phonebar a svg{width:22px;height:22px}
+.phonebar a.on{color:var(--primary)}
+.desk-only{}.phone .desk-only{display:none!important}
+.phone-only{display:none!important}.phone .phone-only{display:revert!important}
+.phone .phone-only.flex{display:flex!important}.phone .phone-only.grid{display:grid!important}
+
+/* ── Type ────────────────────────────────────────────────────── */
+.h1{font-family:var(--f-disp);font-weight:800;text-transform:uppercase;letter-spacing:-.015em;font-size:30px;line-height:1.05;margin:0}
+.frame[lang=ar] .h1,.frame[lang=ar] .disp{font-family:var(--f-ar);text-transform:none;letter-spacing:0;line-height:1.36;font-weight:800}
+.frame[lang=ar] .h1{font-size:26px}
+.disp{font-family:var(--f-disp);font-weight:800;text-transform:uppercase;letter-spacing:.01em}
+.h3{font-size:14px;font-weight:700;margin:0}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 0}
+.mut{color:var(--muted)}.xs{font-size:12px}.sm{font-size:13px}.b{font-weight:700}.sb{font-weight:600}
+.mono{font-family:var(--f-mono);font-size:12.5px}
+.num{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.money{unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
+.money .cur{font-size:.82em;color:var(--muted);font-weight:600}
+.tx-success{color:var(--profit)}.tx-info{color:var(--accent)}.tx-destructive{color:var(--loss)}.tx-stock{color:var(--violet)}.tx-warning{color:var(--amber)}.tx-primary{color:var(--primary)}
+.link{color:var(--primary);font-weight:600;cursor:pointer}
+.code{font-family:var(--f-mono);font-size:12px;font-weight:600;color:var(--primary);white-space:nowrap;unicode-bidi:isolate;direction:ltr}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ── Layout helpers ──────────────────────────────────────────── */
+.row{display:flex;align-items:center;gap:8px}.wrap{flex-wrap:wrap}.col-f{display:flex;flex-direction:column}
+.between{justify-content:space-between}.end{margin-inline-start:auto}.g4{gap:4px}.g12{gap:12px}.g16{gap:16px}.g24{gap:24px}
+.stack>*+*{margin-top:24px}.stack-s>*+*{margin-top:12px}.stack-xs>*+*{margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.phone .grid3{grid-template-columns:1fr}.phone .grid4{grid-template-columns:1fr 1fr;gap:10px}.phone .grid2.keep{grid-template-columns:1fr 1fr}
+.phone .grid2:not(.keep){grid-template-columns:1fr}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt24{margin-top:24px}.mb8{margin-bottom:8px}.mb12{margin-bottom:12px}.p16{padding:16px}.p20{padding:20px}
+.ta-end{text-align:end}.ta-c{text-align:center}
+.hr{height:1px;background:var(--border);margin:12px 0}
+
+/* ── Components ──────────────────────────────────────────────── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.card-h{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.card-h svg{width:16px;height:16px;color:var(--muted)}
+.card-b{padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:8px;font-size:14px;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text);white-space:nowrap;line-height:1.2}
+.btn svg{width:16px;height:16px;flex-shrink:0}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.dng{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 40%,transparent)}
+.btn.gh{border-color:transparent;background:none;color:var(--muted)}
+.btn.sm{padding:6px 11px;font-size:13px;border-radius:7px}
+.btn.xs{padding:4px 9px;font-size:12px;border-radius:6px;gap:5px}
+.btn.xs svg{width:14px;height:14px}
+.phone .btn{min-height:44px}.phone .btn.xs{min-height:32px}
+.ic-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;color:var(--muted);background:none;border:0}
+.ic-btn svg{width:16px;height:16px}
+.ic-btn:hover{background:var(--tint)}
+.pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;line-height:18px}
+.pill svg{width:12px;height:12px}
+.p-gray{background:var(--tint);color:var(--muted)}
+.p-info{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.p-success{background:color-mix(in srgb,var(--profit) 13%,transparent);color:var(--profit)}
+.p-warning{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber)}
+.p-destructive{background:color-mix(in srgb,var(--loss) 13%,transparent);color:var(--loss)}
+.p-stock{background:color-mix(in srgb,var(--violet) 14%,transparent);color:var(--violet)}
+.p-primary{background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary)}
+.p-solid{background:var(--primary);color:var(--on-primary)}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;flex-shrink:0;color:#fff}
+.chip svg{width:14px;height:14px}
+.bg-success{background:var(--chip-success)}.bg-info{background:var(--chip-info)}.bg-destructive{background:var(--chip-destructive)}.bg-stock{background:var(--chip-stock)}.bg-warning{background:var(--chip-warning)}.bg-primary{background:var(--chip-primary)}.bg-gray{background:var(--muted)}
+.tint-success{background:color-mix(in srgb,var(--profit) 9%,var(--surface))}.tint-info{background:color-mix(in srgb,var(--accent) 9%,var(--surface))}.tint-warning{background:color-mix(in srgb,var(--amber) 10%,var(--surface))}.tint-destructive{background:color-mix(in srgb,var(--loss) 9%,var(--surface))}.tint{background:var(--tint)}.tint-stock{background:color-mix(in srgb,var(--violet) 9%,var(--surface))}
+/* stat card — Big Number */
+.stat{position:relative;background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--border);border-radius:10px;padding:14px 16px 14px;min-width:0;display:block;text-align:start}
+.stat.success{border-top-color:var(--chip-success)}.stat.info{border-top-color:var(--chip-info)}.stat.destructive{border-top-color:var(--chip-destructive)}.stat.stock{border-top-color:var(--chip-stock)}.stat.warning{border-top-color:var(--chip-warning)}.stat.primary{border-top-color:var(--chip-primary)}
+.stat .si{position:absolute;top:12px;inset-inline-end:12px;width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+.stat .si svg{width:22px;height:22px}
+.stat.success .si{color:var(--profit);background:color-mix(in srgb,var(--profit) 12%,transparent)}.stat.info .si{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}.stat.destructive .si{color:var(--loss);background:color-mix(in srgb,var(--loss) 12%,transparent)}.stat.stock .si{color:var(--violet);background:color-mix(in srgb,var(--violet) 12%,transparent)}.stat.warning .si{color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,transparent)}.stat.primary .si{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.stat .sl{display:flex;align-items:center;gap:6px;height:20px;margin-bottom:14px;padding-inline-end:40px;min-width:0}
+.stat .sl span.l{font-family:var(--f-disp);font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frame[lang=ar] .stat .sl span.l{font-family:var(--f-ar);text-transform:none;letter-spacing:0;font-size:13px;font-weight:700}
+.stat .sbdg{display:inline-flex;flex-shrink:0;border-radius:99px;background:var(--tint);padding:0 6px;font-size:11px;font-weight:600;line-height:16px;color:var(--muted)}
+.stat .sv{font-family:var(--f-disp);font-weight:800;font-size:34px;line-height:1;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;unicode-bidi:isolate;text-align:inherit}
+.frame[lang=ar] .stat .sv{text-align:right}
+.stat .sv .cur{font-family:var(--f-ui);font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0;margin-inline-start:4px}
+.stat .ss{margin-top:8px;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat .subj{font-size:12px;font-weight:600;color:var(--text);margin-top:-8px;margin-bottom:8px}
+.phone .stat{padding:12px}
+.phone .stat .si{width:36px;height:36px;top:10px;inset-inline-end:10px}
+.phone .stat .sv{font-size:26px}
+/* table */
+.tw{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:auto}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{background:var(--tint);border-bottom:1px solid var(--border);font-weight:500;color:var(--muted);text-align:start;padding:11px 10px;white-space:nowrap;font-size:13px}
+table.t td{padding:12px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.t th:first-child,table.t td:first-child{padding-inline-start:16px}
+table.t th:last-child,table.t td:last-child{padding-inline-end:16px}
+table.t tr:last-child td{border-bottom:0}
+table.t tbody tr{cursor:pointer}
+table.t tbody tr:hover td{background:color-mix(in srgb,var(--tint) 60%,transparent)}
+table.t .e{text-align:end}
+table.t.compact th{background:none;font-size:12px;padding:8px 8px}
+table.t.compact td{padding:9px 8px}
+table.t.compact th:first-child,table.t.compact td:first-child{padding-inline-start:0}
+table.t.compact th:last-child,table.t.compact td:last-child{padding-inline-end:0}
+table.t tr.na td{background:color-mix(in srgb,var(--amber) 5%,transparent)}
+table.t tr.sel td{background:var(--soft)}
+table.t tfoot td{font-weight:700;border-top:1px solid var(--border)}
+/* toolbar */
+.search{position:relative;flex:1;min-width:220px;max-width:420px}
+.search input{width:100%;height:40px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 12px 0 36px;font-size:14px}
+.frame[dir=rtl] .search input{padding:0 36px 0 12px}
+.search svg{position:absolute;top:12px;inset-inline-start:12px;width:16px;height:16px;color:var(--muted)}
+.fld{display:inline-flex;align-items:center;gap:8px;height:40px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 12px;font-size:13.5px;color:var(--text);white-space:nowrap}
+.fld svg{width:16px;height:16px;color:var(--muted)}
+.fld .ph{color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills button{border-radius:8px;padding:6px 12px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--surface);color:var(--muted);white-space:nowrap}
+.pills button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.pills button .n{display:inline-block;margin-inline-start:6px;font-weight:700;opacity:.85}
+.phone .pills{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+.phone .pills button{min-height:36px}
+.tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--surface);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:none;border-radius:6px;padding:8px 16px;font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap}
+.tabs button.on{background:var(--primary);color:var(--on-primary)}
+.utabs{display:flex;gap:22px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.utabs button{border:0;background:none;padding:10px 0;font-size:14px;font-weight:700;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.utabs button.on{color:var(--text);border-bottom-color:var(--primary)}
+.utabs .n{font-size:11px;background:var(--tint);border-radius:99px;padding:0 6px;color:var(--muted)}
+.utabs button.on .n{background:var(--primary);color:var(--on-primary)}
+.seg{display:inline-flex;max-width:100%;overflow-x:auto;scrollbar-width:none;border:1px solid var(--border);border-radius:8px;padding:2px;background:var(--surface)}
+.seg button{border:0;background:none;border-radius:6px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--tint);color:var(--text)}
+.pager{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);padding:4px 2px}
+.pager .pg{display:flex;gap:4px}
+.pager .pg b,.pager .pg span{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:7px;border:1px solid var(--border);background:var(--surface)}
+.pager .pg b{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 20px;gap:6px}
+.empty .ei{width:48px;height:48px;border-radius:50%;background:var(--tint);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);margin-bottom:6px}
+.empty .ei svg{width:24px;height:24px}
+.empty.compact{padding:18px 12px}
+.empty.compact .ei{width:36px;height:36px}
+.note{display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:11px 14px;font-size:13px;border:1px solid}
+.note svg{width:16px;height:16px;flex-shrink:0;margin-top:2px}
+.note.warn{background:color-mix(in srgb,var(--amber) 9%,var(--surface));border-color:color-mix(in srgb,var(--amber) 35%,transparent)}
+.note.warn svg{color:var(--amber)}
+.note.bad{background:color-mix(in srgb,var(--loss) 8%,var(--surface));border-color:color-mix(in srgb,var(--loss) 35%,transparent)}
+.note.bad svg{color:var(--loss)}
+.note.ok{background:color-mix(in srgb,var(--profit) 9%,var(--surface));border-color:color-mix(in srgb,var(--profit) 35%,transparent)}
+.note.ok svg{color:var(--profit)}
+.note.info{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.note.info svg{color:var(--accent)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;font-size:14px}
+.kv .k{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
+.kv .v{font-weight:600}
+.phone .kv{grid-template-columns:1fr 1fr}
+.lbl{display:block;font-size:13.5px;font-weight:600;margin-bottom:5px}
+.lbl .req{color:var(--loss);margin-inline-start:3px}
+.lbl .opt{color:var(--muted);font-weight:500;font-size:12px;margin-inline-start:4px}
+.inp{width:100%;height:40px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 12px;font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.inp svg{width:16px;height:16px;color:var(--muted);flex-shrink:0}
+.inp.sel{justify-content:space-between}
+.inp .ph{color:var(--muted)}
+.inp.ta{height:72px;align-items:flex-start;padding-top:9px;white-space:normal}
+.inp.err{border-color:var(--loss)}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.switch i{width:34px;height:20px;border-radius:99px;background:var(--border);position:relative;flex-shrink:0}
+.switch i:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.16s}
+.switch.on i{background:var(--primary)}.switch.on i:after{left:16px}
+.frame[dir=rtl] .switch i{transform:scaleX(-1)}
+.cbx{display:inline-flex;align-items:flex-start;gap:8px;font-size:13.5px}
+.cbx i{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--border);flex-shrink:0;margin-top:1px;display:inline-flex;align-items:center;justify-content:center}
+.cbx.on i{background:var(--primary);border-color:var(--primary);color:#fff}
+.cbx i svg{width:12px;height:12px}
+.bar{height:8px;border-radius:99px;background:var(--tint);overflow:hidden;display:flex}
+.bar>span{display:block;height:100%}
+.dl{display:flex;justify-content:space-between;gap:16px;padding:3px 0;font-size:14px}
+.dl dt{margin:0}.dl dd{margin:0;white-space:nowrap}
+.dl.strong{font-weight:700}
+/* overlay / dialog / drawer */
+.ov{position:absolute;inset:0;z-index:80;background:rgba(8,9,12,.55);display:flex;align-items:flex-start;justify-content:center;padding:40px 20px;overflow:auto}
+.dlg{background:var(--surface);border:1px solid var(--border);border-radius:12px;width:100%;max-width:760px;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:calc(100% - 20px)}
+.dlg.sm{max-width:460px}.dlg.md{max-width:600px}.dlg.xl{max-width:980px}
+.dlg-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border);flex-shrink:0}
+.dlg-h h2{margin:0;font-size:18px;font-weight:700}
+.dlg-b{padding:20px 24px;overflow:auto;flex:1}
+.dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--border);flex-shrink:0}
+.phone .ov{padding:0;align-items:flex-end}
+.phone .dlg{max-width:none;border-radius:16px 16px 0 0;max-height:94%}
+.phone .dlg-h,.phone .dlg-b,.phone .dlg-f{padding-left:16px;padding-right:16px}
+.phone .dlg-f{display:grid;grid-template-columns:1fr 1fr}
+.phone .dlg-f>.full{grid-column:1/-1}
+.drw{position:absolute;top:0;bottom:0;inset-inline-end:0;width:620px;max-width:100%;background:var(--surface);border-inline-start:1px solid var(--border);box-shadow:-20px 0 60px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.phone .drw{width:100%}
+.ov.side-ov{padding:0;display:block}
+/* misc */
+.avatar-l{width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0;background:var(--tint);color:var(--text)}
+.kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--muted)}
+.rule-l{border-inline-start:3px solid var(--border);padding-inline-start:12px}
+.timeline{position:relative;padding-inline-start:20px}
+.timeline:before{content:"";position:absolute;top:6px;bottom:6px;inset-inline-start:5px;width:2px;background:var(--border)}
+.timeline .tl{position:relative;padding-bottom:16px}
+.timeline .tl:before{content:"";position:absolute;inset-inline-start:-19px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--muted)}
+.timeline .tl.on:before{border-color:var(--primary);background:var(--primary)}
+.timeline .tl.ok:before{border-color:var(--chip-success);background:var(--chip-success)}
+.timeline .tl.bad:before{border-color:var(--chip-destructive);background:var(--chip-destructive)}
+.timeline .tl.warn:before{border-color:var(--chip-warning);background:var(--chip-warning)}
+.flip{}
+.frame[dir=rtl] .flip{transform:scaleX(-1)}
+svg.i{width:16px;height:16px;flex-shrink:0;vertical-align:middle}
+.sec-t{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px}
+.frame[lang=ar] .sec-t{text-transform:none;letter-spacing:0;font-size:13px}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
+.lane{background:var(--tint);border-radius:10px;padding:10px;min-height:200px}
+.lane-h{display:flex;align-items:center;gap:8px;padding:2px 4px 10px;font-weight:700;font-size:13px}
+.lane-h .cnt{margin-inline-start:auto;font-size:12px;color:var(--muted)}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:11px 12px;cursor:pointer}
+.tile+.tile{margin-top:8px}
+.tile.na{border-color:color-mix(in srgb,var(--amber) 55%,transparent);box-shadow:inset 3px 0 0 var(--chip-warning)}
+.frame[dir=rtl] .tile.na{box-shadow:inset -3px 0 0 var(--chip-warning)}
+.split{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start}
+.listpane .li{display:block;padding:12px 14px;border-bottom:1px solid var(--border);cursor:pointer}
+.listpane .li:last-child{border-bottom:0}
+.listpane .li.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}
+.frame[dir=rtl] .listpane .li.on{box-shadow:inset -3px 0 0 var(--primary)}
+.sticky{position:sticky;top:0}
+.paper{--pp:40px;background:#fff;color:#13151A;border:1px solid var(--border);border-radius:10px;padding:var(--pp);max-width:820px;margin:0 auto;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.frame.dark .paper{background:#fff;color:#13151A}
+.paper .mut{color:#525C6B}
+.paper table.t th{background:#F2F4F7;color:#525C6B;border-color:#D9DEE5}
+.paper table.t td{border-color:#D9DEE5}
+.paper *{border-color:#D9DEE5}
+.ph-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer}
+.ph-card+.ph-card{margin-top:10px}
+
+.phone .end{margin-inline-start:0}
+span.end{display:inline-block;max-width:100%}
+.listpane .li .ell{display:block}
+a.ell,span.ell{display:inline-block;max-width:100%;vertical-align:bottom}
+.phone .paper{--pp:16px}
+.paper .money .cur{color:#525C6B}
+
+.seg button{white-space:nowrap}
+
+</style></head>
+<body><div id="cb"></div><div id="ol"></div><div id="stage"><div id="frame" class="frame"></div></div>
+<script>
+var ICONS = {"SquaresFour":"<path d=\"M112,56v48a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8h48A8,8,0,0,1,112,56Zm88-8H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V56A8,8,0,0,0,200,48Zm-96,96H56a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,104,144Zm96,0H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,200,144Z\" opacity=\"0.2\"/><path d=\"M200,136H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48ZM104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Z\"/>","ChartBar":"<path d=\"M208,40V208H152V40Z\" opacity=\"0.2\"/><path d=\"M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z\"/>","Path":"<path d=\"M224,200a24,24,0,1,1-24-24A24,24,0,0,1,224,200Z\" opacity=\"0.2\"/><path d=\"M200,168a32.06,32.06,0,0,0-31,24H72a32,32,0,0,1,0-64h96a40,40,0,0,0,0-80H72a8,8,0,0,0,0,16h96a24,24,0,0,1,0,48H72a48,48,0,0,0,0,96h97a32,32,0,1,0,31-40Zm0,48a16,16,0,1,1,16-16A16,16,0,0,1,200,216Z\"/>","Factory":"<path d=\"M216,136v80H40V88l64,48V88l64,48Z\" opacity=\"0.2\"/><path d=\"M116,176a8,8,0,0,1-8,8H80a8,8,0,0,1,0-16h28A8,8,0,0,1,116,176Zm60-8H148a8,8,0,0,0,0,16h28a8,8,0,0,0,0-16Zm64,48a8,8,0,0,1-8,8H24a8,8,0,0,1,0-16h8V88a8,8,0,0,1,12.8-6.4L96,120V88a8,8,0,0,1,12.8-6.4l38.74,29.05L159.1,29.74A16.08,16.08,0,0,1,174.94,16h18.12A16.08,16.08,0,0,1,208.9,29.74l15,105.13s.08.78.08,1.13v72h8A8,8,0,0,1,240,216Zm-77.86-94.4,8.53,6.4h36.11L193.06,32H174.94ZM48,208H208V144H168a8,8,0,0,1-4.8-1.6l-14.4-10.8,0,0L112,104v32a8,8,0,0,1-12.8,6.4L48,104Z\"/>","Package":"<path d=\"M128,129.09V232a8,8,0,0,1-3.84-1l-88-48.18a8,8,0,0,1-4.16-7V80.18a8,8,0,0,1,.7-3.25Z\" opacity=\"0.2\"/><path d=\"M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44-29.77,16.3-80.35-44ZM128,120,47.66,76l33.9-18.56,80.34,44ZM40,90l80,43.78v85.79L40,175.82Zm176,85.78h0l-80,43.79V133.82l32-17.51V152a8,8,0,0,0,16,0V107.55L216,90v85.77Z\"/>","Stack":"<path d=\"M224,80l-96,56L32,80l96-56Z\" opacity=\"0.2\"/><path d=\"M230.91,172A8,8,0,0,1,228,182.91l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,36,169.09l92,53.65,92-53.65A8,8,0,0,1,230.91,172ZM220,121.09l-92,53.65L36,121.09A8,8,0,0,0,28,134.91l96,56a8,8,0,0,0,8.06,0l96-56A8,8,0,1,0,220,121.09ZM24,80a8,8,0,0,1,4-6.91l96-56a8,8,0,0,1,8.06,0l96,56a8,8,0,0,1,0,13.82l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,24,80Zm23.88,0L128,126.74,208.12,80,128,33.26Z\"/>","Globe":"<path d=\"M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z\" opacity=\"0.2\"/><path d=\"M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z\"/>","Percent":"<path d=\"M95.8,56.2a28,28,0,1,1-39.6,0A28,28,0,0,1,95.8,56.2Zm104,104a28,28,0,1,0,0,39.6A28,28,0,0,0,199.8,160.2Z\" opacity=\"0.2\"/><path d=\"M205.66,61.64l-144,144a8,8,0,0,1-11.32-11.32l144-144a8,8,0,0,1,11.32,11.31ZM50.54,101.44a36,36,0,0,1,50.92-50.91h0a36,36,0,0,1-50.92,50.91ZM56,76A20,20,0,1,0,90.14,61.84h0A20,20,0,0,0,56,76ZM216,180a36,36,0,1,1-10.54-25.46h0A35.76,35.76,0,0,1,216,180Zm-16,0a20,20,0,1,0-5.86,14.14A19.87,19.87,0,0,0,200,180Z\"/>","ShoppingBag":"<path d=\"M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z\" opacity=\"0.2\"/><path d=\"M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM176,88a48,48,0,0,1-96,0,8,8,0,0,1,16,0,32,32,0,0,0,64,0,8,8,0,0,1,16,0Z\"/>","Users":"<path d=\"M136,108A52,52,0,1,1,84,56,52,52,0,0,1,136,108Z\" opacity=\"0.2\"/><path d=\"M117.25,157.92a60,60,0,1,0-66.5,0A95.83,95.83,0,0,0,3.53,195.63a8,8,0,1,0,13.4,8.74,80,80,0,0,1,134.14,0,8,8,0,0,0,13.4-8.74A95.83,95.83,0,0,0,117.25,157.92ZM40,108a44,44,0,1,1,44,44A44.05,44.05,0,0,1,40,108Zm210.14,98.7a8,8,0,0,1-11.07-2.33A79.83,79.83,0,0,0,172,168a8,8,0,0,1,0-16,44,44,0,1,0-16.34-84.87,8,8,0,1,1-5.94-14.85,60,60,0,0,1,55.53,105.64,95.83,95.83,0,0,1,47.22,37.71A8,8,0,0,1,250.14,206.7Z\"/>","CreditCard":"<path d=\"M232,96v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V96Z\" opacity=\"0.2\"/><path d=\"M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88H32V64Zm0,128H32V104H224v88Zm-16-24a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h32A8,8,0,0,1,208,168Zm-64,0a8,8,0,0,1-8,8H120a8,8,0,0,1,0-16h16A8,8,0,0,1,144,168Z\"/>","HandCoins":"<path d=\"M16,152H48v56H16a8,8,0,0,1-8-8V160A8,8,0,0,1,16,152ZM204,56a28,28,0,0,0-12,2.71h0A28,28,0,1,0,176,85.29h0A28,28,0,1,0,204,56Z\" opacity=\"0.2\"/><path d=\"M230.33,141.06a24.43,24.43,0,0,0-21.24-4.23l-41.84,9.62A28,28,0,0,0,140,112H89.94a31.82,31.82,0,0,0-22.63,9.37L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9ZM164,96a36,36,0,0,0,5.9-.48,36,36,0,1,0,28.22-47A36,36,0,1,0,164,96Zm60-12a20,20,0,1,1-20-20A20,20,0,0,1,224,84ZM164,40a20,20,0,0,1,19.25,14.61,36,36,0,0,0-15,24.93A20.42,20.42,0,0,1,164,80a20,20,0,0,1,0-40Z\"/>","BookOpen":"<path d=\"M232,56V200H160a32,32,0,0,0-32,32,32,32,0,0,0-32-32H24V56H96a32,32,0,0,1,32,32,32,32,0,0,1,32-32Z\" opacity=\"0.2\"/><path d=\"M232,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64Z\"/>","Handshake":"<path d=\"M200,152l-40,40L96,176,40,136,72.68,70.63,128,56l55.32,14.63L183.6,72H144L98.34,116.29a8,8,0,0,0,1.38,12.42C117.23,139.9,141,139.13,160,120Z\" opacity=\"0.2\"/><path d=\"M254.3,107.91,228.78,56.85a16,16,0,0,0-21.47-7.15L182.44,62.13,130.05,48.27a8.14,8.14,0,0,0-4.1,0L73.56,62.13,48.69,49.7a16,16,0,0,0-21.47,7.15L1.7,107.9a16,16,0,0,0,7.15,21.47l27,13.51,55.49,39.63a8.06,8.06,0,0,0,2.71,1.25l64,16a8,8,0,0,0,7.6-2.1l55.07-55.08,26.42-13.21a16,16,0,0,0,7.15-21.46Zm-54.89,33.37L165,113.72a8,8,0,0,0-10.68.61C136.51,132.27,116.66,130,104,122L147.24,80h31.81l27.21,54.41ZM41.53,64,62,74.22,36.43,125.27,16,115.06Zm116,119.13L99.42,168.61l-49.2-35.14,28-56L128,64.28l9.8,2.59-45,43.68-.08.09a16,16,0,0,0,2.72,24.81c20.56,13.13,45.37,11,64.91-5L188,152.66Zm62-57.87-25.52-51L214.47,64,240,115.06Zm-87.75,92.67a8,8,0,0,1-7.75,6.06,8.13,8.13,0,0,1-1.95-.24L80.41,213.33a7.89,7.89,0,0,1-2.71-1.25L51.35,193.26a8,8,0,0,1,9.3-13l25.11,17.94L126,208.24A8,8,0,0,1,131.82,217.94Z\"/>","GearSix":"<path d=\"M230.1,108.76,198.25,90.62c-.64-1.16-1.31-2.29-2-3.41l-.12-36A104.61,104.61,0,0,0,162,32L130,49.89c-1.34,0-2.69,0-4,0L94,32A104.58,104.58,0,0,0,59.89,51.25l-.16,36c-.7,1.12-1.37,2.26-2,3.41l-31.84,18.1a99.15,99.15,0,0,0,0,38.46l31.85,18.14c.64,1.16,1.31,2.29,2,3.41l.12,36A104.61,104.61,0,0,0,94,224l32-17.87c1.34,0,2.69,0,4,0L162,224a104.58,104.58,0,0,0,34.08-19.25l.16-36c.7-1.12,1.37-2.26,2-3.41l31.84-18.1A99.15,99.15,0,0,0,230.1,108.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z\" opacity=\"0.2\"/><path d=\"M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.1,8.1,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8,8,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z\"/>","DownloadSimple":"<path d=\"M216,48V208H40V48A16,16,0,0,1,56,32H200A16,16,0,0,1,216,48Z\" opacity=\"0.2\"/><path d=\"M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z\"/>","CaretRight":"<path d=\"M176,128,96,208V48Z\" opacity=\"0.2\"/><path d=\"M181.66,122.34l-80-80A8,8,0,0,0,88,48V208a8,8,0,0,0,13.66,5.66l80-80A8,8,0,0,0,181.66,122.34ZM104,188.69V67.31L164.69,128Z\"/>","CaretLeft":"<path d=\"M160,48V208L80,128Z\" opacity=\"0.2\"/><path d=\"M163.06,40.61a8,8,0,0,0-8.72,1.73l-80,80a8,8,0,0,0,0,11.32l80,80A8,8,0,0,0,168,208V48A8,8,0,0,0,163.06,40.61ZM152,188.69,91.31,128,152,67.31Z\"/>","CaretDown":"<path d=\"M208,96l-80,80L48,96Z\" opacity=\"0.2\"/><path d=\"M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z\"/>","ShoppingCart":"<path d=\"M224,64l-12.16,66.86A16,16,0,0,1,196.1,144H70.55L56,64Z\" opacity=\"0.2\"/><path d=\"M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z\"/>","Wallet":"<path d=\"M224,80V192a8,8,0,0,1-8,8H56a16,16,0,0,1-16-16V56A16,16,0,0,0,56,72H216A8,8,0,0,1,224,80Z\" opacity=\"0.2\"/><path d=\"M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,128H56a8,8,0,0,1-8-8V78.63A23.84,23.84,0,0,0,56,80H216Zm-48-60a12,12,0,1,1,12,12A12,12,0,0,1,168,132Z\"/>","FileText":"<path d=\"M208,88H152V32Z\" opacity=\"0.2\"/><path d=\"M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-32-80a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,136Zm0,32a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,168Z\"/>","CheckCircle":"<path d=\"M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z\" opacity=\"0.2\"/><path d=\"M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM232,128A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z\"/>","ArrowCounterClockwise":"<path d=\"M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z\" opacity=\"0.2\"/><path d=\"M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z\"/>","Phone":"<path d=\"M223.94,174.08A48.33,48.33,0,0,1,176,216,136,136,0,0,1,40,80,48.33,48.33,0,0,1,81.92,32.06a8,8,0,0,1,8.3,4.8l21.13,47.2a8,8,0,0,1-.66,7.53L89.32,117a7.93,7.93,0,0,0-.54,7.81c8.27,16.93,25.77,34.22,42.75,42.41a7.92,7.92,0,0,0,7.83-.59l25-21.3a8,8,0,0,1,7.59-.69l47.16,21.13A8,8,0,0,1,223.94,174.08Z\" opacity=\"0.2\"/><path d=\"M222.37,158.46l-47.11-21.11-.13-.06a16,16,0,0,0-15.17,1.4,8.12,8.12,0,0,0-.75.56L134.87,160c-15.42-7.49-31.34-23.29-38.83-38.51l20.78-24.71c.2-.25.39-.5.57-.77a16,16,0,0,0,1.32-15.06l0-.12L97.54,33.64a16,16,0,0,0-16.62-9.52A56.26,56.26,0,0,0,32,80c0,79.4,64.6,144,144,144a56.26,56.26,0,0,0,55.88-48.92A16,16,0,0,0,222.37,158.46ZM176,208A128.14,128.14,0,0,1,48,80,40.2,40.2,0,0,1,82.87,40a.61.61,0,0,0,0,.12l21,47L83.2,111.86a6.13,6.13,0,0,0-.57.77,16,16,0,0,0-1,15.7c9.06,18.53,27.73,37.06,46.46,46.11a16,16,0,0,0,15.75-1.14,8.44,8.44,0,0,0,.74-.56L168.89,152l47,21.05h0s.08,0,.11,0A40.21,40.21,0,0,1,176,208Z\"/>","EnvelopeSimple":"<path d=\"M224,56l-96,88L32,56Z\" opacity=\"0.2\"/><path d=\"M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM203.43,64,128,133.15,52.57,64ZM216,192H40V74.19l82.59,75.71a8,8,0,0,0,10.82,0L216,74.19V192Z\"/>","PencilSimple":"<path d=\"M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z\" opacity=\"0.2\"/><path d=\"M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z\"/>","Warning":"<path d=\"M215.46,216H40.54C27.92,216,20,202.79,26.13,192.09L113.59,40.22c6.3-11,22.52-11,28.82,0l87.46,151.87C236,202.79,228.08,216,215.46,216Z\" opacity=\"0.2\"/><path d=\"M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z\"/>","Printer":"<path d=\"M232,96v80H192V152H64v24H24V96c0-8.84,7.76-16,17.33-16H214.67C224.24,80,232,87.16,232,96Z\" opacity=\"0.2\"/><path d=\"M214.67,72H200V40a8,8,0,0,0-8-8H64a8,8,0,0,0-8,8V72H41.33C27.36,72,16,82.77,16,96v80a8,8,0,0,0,8,8H56v32a8,8,0,0,0,8,8H192a8,8,0,0,0,8-8V184h32a8,8,0,0,0,8-8V96C240,82.77,228.64,72,214.67,72ZM72,48H184V72H72ZM184,208H72V160H184Zm40-40H200V152a8,8,0,0,0-8-8H64a8,8,0,0,0-8,8v16H32V96c0-4.41,4.19-8,9.33-8H214.67c5.14,0,9.33,3.59,9.33,8Zm-24-52a12,12,0,1,1-12-12A12,12,0,0,1,200,116Z\"/>","Signature":"<path d=\"M67.41,142.56C35.71,129.52,45.41,32.07,78,32,111.82,32.05,92,90.26,67.41,142.56Z\" opacity=\"0.2\"/><path d=\"M232,168H63.86c2.66-5.24,5.33-10.63,8-16.11,14.94,1.65,32.58-8.78,52.66-31.14,5,13.46,14.45,30.93,30.58,31.25,9.09.18,18.11-5.2,27.42-16.37C189.31,143.75,203.3,152,232,152a8,8,0,0,0,0-16c-30.43,0-39.43-10.45-40-16.11a7.67,7.67,0,0,0-5.46-7.75,8.14,8.14,0,0,0-9.25,3.49C165.23,134.17,158,136.06,155.38,136c-8.26-.16-16.66-19.52-19.54-33.42a8,8,0,0,0-14.09-3.37C101.54,124.55,88,133.08,79.57,135.29,88.06,116.42,94.4,99.85,98.46,85.9c6.82-23.44,7.32-39.83,1.51-50.1-3-5.38-9.34-11.8-22.06-11.8C61.85,24,49.18,39.18,43.14,65.65c-3.59,15.71-4.18,33.21-1.62,48s7.87,25.55,15.59,31.94c-3.73,7.72-7.53,15.26-11.23,22.41H24a8,8,0,0,0,0,16H37.41c-11.32,21-20.12,35.64-20.26,35.88a8,8,0,1,0,13.71,8.24c.15-.26,11.27-18.79,24.7-44.12H232a8,8,0,0,0,0-16ZM58.74,69.21C62.72,51.74,70.43,40,77.91,40c5.33,0,7.1,1.86,8.13,3.67,3,5.33,6.52,24.19-21.66,86.39C56.12,118.78,53.31,93,58.74,69.21Z\"/>","Bell":"<path d=\"M208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192Z\" opacity=\"0.2\"/><path d=\"M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z\"/>","Moon":"<path d=\"M227.89,147.89A96,96,0,1,1,108.11,28.11,96.09,96.09,0,0,0,227.89,147.89Z\" opacity=\"0.2\"/><path d=\"M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z\"/>","Sun":"<path d=\"M184,128a56,56,0,1,1-56-56A56,56,0,0,1,184,128Z\" opacity=\"0.2\"/><path d=\"M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z\"/>","List":"<path d=\"M216,64V192H40V64Z\" opacity=\"0.2\"/><path d=\"M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z\"/>","Storefront":"<path d=\"M224,96v16a32,32,0,0,1-64,0V96H96v16a32,32,0,0,1-64,0V96L46.34,45.8A8,8,0,0,1,54,40H202a8,8,0,0,1,7.69,5.8Z\" opacity=\"0.2\"/><path d=\"M231.69,93.81,217.35,43.6A16.07,16.07,0,0,0,202,32H54A16.07,16.07,0,0,0,38.65,43.6L24.31,93.81A7.94,7.94,0,0,0,24,96v16a40,40,0,0,0,16,32v72a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V144a40,40,0,0,0,16-32V96A7.94,7.94,0,0,0,231.69,93.81ZM54,48H202l11.42,40H42.61Zm98,56v8a24,24,0,0,1-48,0v-8ZM51.06,132.2A24,24,0,0,1,40,112v-8H88v8a24,24,0,0,1-35.12,21.26A7.88,7.88,0,0,0,51.06,132.2ZM200,208H56V151.2a40.57,40.57,0,0,0,8,.8,40,40,0,0,0,32-16,40,40,0,0,0,64,0,40,40,0,0,0,32,16,40.57,40.57,0,0,0,8-.8Zm16-96a24,24,0,0,1-11.07,20.2,8.08,8.08,0,0,0-1.8,1.05A24,24,0,0,1,168,112v-8h48Z\"/>","Receipt":"<path d=\"M224,56V208l-32-16-32,16-32-16L96,208,64,192,32,208V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z\" opacity=\"0.2\"/><path d=\"M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z\"/>","CalendarBlank":"<path d=\"M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z\" opacity=\"0.2\"/><path d=\"M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z\"/>","User":"<path d=\"M192,96a64,64,0,1,1-64-64A64,64,0,0,1,192,96Z\" opacity=\"0.2\"/><path d=\"M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z\"/>","Money":"<path d=\"M160,128a32,32,0,1,1-32-32A32,32,0,0,1,160,128Zm40-64a48.85,48.85,0,0,0,40,40V64Zm0,128h40V152A48.85,48.85,0,0,0,200,192ZM16,152v40H56A48.85,48.85,0,0,0,16,152Zm0-48A48.85,48.85,0,0,0,56,64H16Z\" opacity=\"0.2\"/><path d=\"M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152ZM240,56H16a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8H240a8,8,0,0,0,8-8V64A8,8,0,0,0,240,56ZM24,72H45.37A40.81,40.81,0,0,1,24,93.37Zm0,112V162.63A40.81,40.81,0,0,1,45.37,184Zm208,0H210.63A40.81,40.81,0,0,1,232,162.63Zm0-38.35A56.78,56.78,0,0,0,193.65,184H62.35A56.78,56.78,0,0,0,24,145.65v-35.3A56.78,56.78,0,0,0,62.35,72h131.3A56.78,56.78,0,0,0,232,110.35Zm0-52.28A40.81,40.81,0,0,1,210.63,72H232Z\"/>","ArrowLeft":"<path d=\"M112,56V200L40,128Z\" opacity=\"0.2\"/><path d=\"M216,120H120V56a8,8,0,0,0-13.66-5.66l-72,72a8,8,0,0,0,0,11.32l72,72A8,8,0,0,0,120,200V136h96a8,8,0,0,0,0-16ZM104,180.69,51.31,128,104,75.31Z\"/>","Note":"<path d=\"M216,160l-56,56V160Z\" opacity=\"0.2\"/><path d=\"M88,96a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H96A8,8,0,0,1,88,96Zm8,40h64a8,8,0,0,0,0-16H96a8,8,0,0,0,0,16Zm32,16H96a8,8,0,0,0,0,16h32a8,8,0,0,0,0-16ZM224,48V156.69A15.86,15.86,0,0,1,219.31,168L168,219.31A15.86,15.86,0,0,1,156.69,224H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM48,208H152V160a8,8,0,0,1,8-8h48V48H48Zm120-40v28.7L196.69,168Z\"/>","Plus":"<path d=\"M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z\"/>","X":"<path d=\"M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z\"/>"};
+/* ── Shared mock runtime: state, helpers, the Apex shell, the control bar ── */
+var S = { opt: 'A', theme: 'light', lang: 'en', device: 'desktop', dlg: null, arg: null, drawer: false, v: {} };
+var AR = function () { return S.lang === 'ar'; };
+function L(en, ar) { return S.lang === 'ar' ? ar : en; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function ic(name, cls) {
+  var p = ICONS[name] || '';
+  return '<svg class="i ' + (cls || '') + '" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' + p + '</svg>';
+}
+function N(v, dec) {
+  dec = dec || 0;
+  var n = Number(v), neg = n < 0; n = Math.abs(n);
+  var s = n.toFixed(dec), parts = s.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + parts.join('.');
+}
+function M(v, cur, cls) {
+  return '<span class="money ' + (cls || '') + '" dir="ltr">' + N(v, 2) + ' <span class="cur">' + (cur || 'EGP') + '</span></span>';
+}
+var MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function D(iso, time) {
+  var d = iso.slice(0, 10).split('-'), m = +d[1] - 1, day = +d[2];
+  var s = AR() ? day + ' ' + MON_AR[m] + ' ' + d[0] : day + ' ' + MON_EN[m] + ' ' + d[0];
+  if (time && iso.length > 10) s += (AR() ? '، ' : ', ') + '<span dir="ltr">' + iso.slice(11, 16) + '</span>';
+  return s;
+}
+function nm(o) { return typeof o === 'string' ? o : (AR() && o.ar ? o.ar : o.en); }
+function bdi(s) { return '<bdi>' + esc(s) + '</bdi>'; }
+function pill(tone, text, icon) { return '<span class="pill p-' + tone + '">' + (icon ? ic(icon) : '') + text + '</span>'; }
+function stat(o) {
+  return '<' + (o.act ? 'button data-a="' + o.act + '"' : 'div') + ' class="stat ' + o.tone + '">' +
+    '<span class="si">' + ic(o.icon) + '</span>' +
+    '<div class="sl"><span class="l">' + o.label + '</span>' + (o.badge != null ? '<span class="sbdg">' + o.badge + '</span>' : '') + '</div>' +
+    (o.subject ? '<div class="subj ell">' + o.subject + '</div>' : '') +
+    '<div class="sv ' + (o.vcls || '') + '">' + o.value + (o.cur ? '<span class="cur">' + o.cur + '</span>' : '') + '</div>' +
+    (o.sub ? '<div class="ss">' + o.sub + '</div>' : '') +
+    '</' + (o.act ? 'button' : 'div') + '>';
+}
+function empty(icon, title, hint, action, compact) {
+  return '<div class="empty ' + (compact ? 'compact' : '') + '"><span class="ei">' + ic(icon) + '</span><p class="b" style="margin:0">' + title + '</p>' +
+    (hint ? '<p class="mut sm" style="margin:0;max-width:420px">' + hint + '</p>' : '') + (action || '') + '</div>';
+}
+function tabsHtml(key, items, cls, def) {
+  var cur = S.v[key] || def || items[0][0];
+  return '<div class="' + (cls || 'tabs') + '" role="tablist">' + items.map(function (t) {
+    return '<button type="button" role="tab" class="' + (t[0] === cur ? 'on' : '') + '" data-a="set:' + key + ':' + t[0] + '">' + t[1] + (t[2] != null ? ' <span class="n">' + t[2] + '</span>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function pillsHtml(key, items, def) {
+  var cur = S.v[key] || def || items[0][0];
+  return '<div class="pills">' + items.map(function (t) {
+    return '<button type="button" class="' + (t[0] === cur ? 'on' : '') + '" data-a="set:' + key + ':' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="n">' + t[2] + '</span>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function cur(key, def) { return S.v[key] || def; }
+function dialog(o) {
+  return '<div class="ov" data-ov="1"><div class="dlg ' + (o.size || '') + '" role="dialog">' +
+    '<div class="dlg-h"><div style="min-width:0"><h2>' + o.title + '</h2>' + (o.sub ? '<p class="sub">' + o.sub + '</p>' : '') + '</div>' +
+    '<button type="button" class="ic-btn" data-a="close" aria-label="' + L('Close', 'إغلاق') + '">' + ic('X') + '</button></div>' +
+    '<div class="dlg-b">' + o.body + '</div>' + (o.foot ? '<div class="dlg-f">' + o.foot + '</div>' : '') + '</div></div>';
+}
+function drawer(o) {
+  return '<div class="ov side-ov" data-ov="1"><aside class="drw" role="dialog">' +
+    '<div class="dlg-h"><div style="min-width:0"><h2>' + o.title + '</h2>' + (o.sub ? '<p class="sub">' + o.sub + '</p>' : '') + '</div>' +
+    '<button type="button" class="ic-btn" data-a="close">' + ic('X') + '</button></div>' +
+    '<div class="dlg-b">' + o.body + '</div>' + (o.foot ? '<div class="dlg-f">' + o.foot + '</div>' : '') + '</aside></div>';
+}
+function field(label, value, opts) {
+  opts = opts || {};
+  return '<div><span class="lbl">' + label + (opts.req ? '<span class="req">*</span>' : '') + (opts.opt ? '<span class="opt">' + L('optional', 'اختياري') + '</span>' : '') + '</span>' +
+    '<div class="inp ' + (opts.cls || '') + '">' + (opts.icon ? ic(opts.icon) : '') + '<span class="ell ' + (opts.ph ? 'ph' : '') + '">' + value + '</span>' + (opts.sel ? ic('CaretDown') : '') + '</div>' +
+    (opts.hint ? '<p class="hint">' + opts.hint + '</p>' : '') + '</div>';
+}
+function pager(total, shown) {
+  shown = shown || Math.min(20, total);
+  var pages = Math.ceil(total / 20), pg = '<b>1</b>';
+  for (var i = 2; i <= Math.min(pages, 3); i++) pg += '<span>' + i + '</span>';
+  if (pages > 4) pg += '<span>…</span><span>' + pages + '</span>';
+  return '<div class="pager"><span>' + L('Showing 1–' + shown + ' of ' + N(total), 'عرض 1–' + shown + ' من ' + N(total)) + '</span><div class="pg"><span>' + ic('CaretLeft', 'flip') + '</span>' + pg + '<span>' + ic('CaretRight', 'flip') + '</span></div></div>';
+}
+
+/* ── Navigation (nav-model.ts) ───────────────────────────────── */
+var NAV = [
+  ['overview', 'Overview', 'نظرة عامة', [['dashboard', 'Dashboard', 'لوحة التحكم', 'SquaresFour'], ['analytics', 'Analytics', 'التحليلات', 'ChartBar']]],
+  ['importing', 'Importing', 'الاستيراد', [['cycles', 'Import Cycles', 'دورات الاستيراد', 'Path'], ['suppliers', 'Suppliers', 'المورّدون', 'Factory']]],
+  ['catalogue', 'Products & Stock', 'المنتجات والمخزون', [['products', 'Products', 'المنتجات', 'Package'], ['inventory', 'Inventory', 'المخزون', 'Stack'], ['website', 'Website CMS', 'إدارة الموقع', 'Globe']]],
+  ['selling', 'Sales & Customers', 'المبيعات والعملاء', [['sales', 'Sales', 'المبيعات', 'Percent'], ['onlineOrders', 'Online orders', 'طلبات المتجر', 'ShoppingBag'], ['customers', 'Customers', 'العملاء', 'Users']]],
+  ['money', 'Money', 'المالية', [['payments', 'Payments', 'المدفوعات', 'CreditCard'], ['lenders', 'Lenders', 'المُقرضون', 'HandCoins'], ['ledger', 'Ledger', 'سِجِلّ الحسابات', 'BookOpen']]],
+  ['partners', 'Partners', 'الشركاء', [['partners', 'Partners & Investors', 'الشركاء والمستثمرون', 'Handshake']]]
+];
+var PHONE_BAR = [['dashboard', 'Home', 'الرئيسية', 'SquaresFour'], ['sales', 'Sales', 'المبيعات', 'Percent'], ['customers', 'Clients', 'العملاء', 'Users'], ['inventory', 'Stock', 'المخزون', 'Stack'], ['cycles', 'Cycles', 'الدورات', 'Path'], ['more', 'More', 'المزيد', 'List']];
+function navLink(it) {
+  var on = it[0] === PAGE.nav;
+  return '<a class="nl ' + (on ? 'on' : '') + '">' + ic(it[3]) + '<span>' + L(it[1], it[2]) + '</span>' + (it[0] === 'onlineOrders' ? '<span class="bdg">5</span>' : '') + '</a>';
+}
+function shell(content, overlay) {
+  var side = '<aside class="side"><div class="brandrow"><span class="brand"><i></i><b>S&amp;F</b></span></div><nav>' +
+    NAV.map(function (g) { return '<div class="grp"><p class="gl">' + L(g[1], g[2]) + '</p>' + g[3].map(navLink).join('') + '</div>'; }).join('') +
+    '<div class="sys">' + navLink(['settings', 'Settings', 'الإعدادات', 'GearSix']) + '</div></nav></aside>';
+  var phone = S.device === 'phone';
+  var top = '<header class="top">' +
+    (phone ? '<button class="ib" data-a="drawer">' + ic('List') + '</button><span class="brand" style="color:var(--text);transform:skewX(-13deg) scale(.85)"><i></i><b>S&amp;F</b></span>' : '<span class="po">' + L('Partner office', 'مكتب الشركاء') + '</span>') +
+    '<div class="tr"><button class="langb" data-a="lang">' + ic('Globe') + '<span>' + L('العربية', 'English') + '</span></button>' +
+    '<button class="ib" data-a="theme">' + ic(S.theme === 'dark' ? 'Sun' : 'Moon') + '</button>' +
+    '<button class="ib">' + ic('Bell') + '<span class="dot"></span></button>' +
+    (phone ? '' : '<span class="avatar">' + ic('User') + '</span>') + '</div></header>';
+  var bar = '<nav class="phonebar">' + PHONE_BAR.map(function (p) { return '<a class="' + (p[0] === PAGE.nav ? 'on' : '') + '">' + ic(p[3]) + '<span>' + L(p[1], p[2]) + '</span></a>'; }).join('') + '</nav>';
+  return '<div class="app">' + side + '<div class="col">' + top + '<main class="main"><div class="page">' + content + '</div></main>' + bar + '</div>' + (overlay || '') + '</div>';
+}
+
+/* ── Render loop ─────────────────────────────────────────────── */
+var frame, lastKey = '';
+function render() {
+  var main = frame.querySelector('.main'), sc = main ? main.scrollTop : 0;
+  var keep = lastKey === S.opt + S.device;
+  frame.className = 'frame ' + S.theme + ' ' + S.device + (S.drawer ? ' drawer' : '');
+  frame.setAttribute('dir', AR() ? 'rtl' : 'ltr');
+  frame.setAttribute('lang', S.lang);
+  var r = PAGE.render(S.opt);
+  frame.innerHTML = shell(r.page, r.overlay || '');
+  [].forEach.call(frame.querySelectorAll('.stat .sv'), function (el) {
+    var fs = parseFloat(getComputedStyle(el).fontSize), guard = 0;
+    while (el.scrollWidth > el.clientWidth + 1 && fs > 16 && guard++ < 30) { fs -= 1; el.style.fontSize = fs + 'px'; }
+  });
+  var m2 = frame.querySelector('.main');
+  if (m2 && keep) m2.scrollTop = sc;
+  lastKey = S.opt + S.device;
+  var o = PAGE.options[S.opt];
+  document.getElementById('ol').innerHTML = '<b>' + S.opt + ' — ' + o.name + '</b><span>' + o.line + '</span>';
+  [].forEach.call(document.querySelectorAll('#cb [data-k]'), function (b) { b.classList.toggle('on', S[b.dataset.k] === b.dataset.v); });
+}
+function act(spec) {
+  spec.split('|').forEach(function (one) {
+    var p = one.split(':'), a = p[0];
+    if (a === 'set') S.v[p[1]] = p.slice(2).join(':');
+    else if (a === 'tog') S.v[p[1]] = !S.v[p[1]];
+    else if (a === 'open') { S.dlg = p[1]; S.arg = p.slice(2).join(':') || null; }
+    else if (a === 'close') { S.dlg = null; }
+    else if (a === 'drawer') S.drawer = !S.drawer;
+    else if (a === 'lang') S.lang = AR() ? 'en' : 'ar';
+    else if (a === 'theme') S.theme = S.theme === 'dark' ? 'light' : 'dark';
+  });
+  render();
+}
+window.mock = { S: S, set: function (o) { for (var k in o) { if (k === 'v') { for (var j in o.v) S.v[j] = o.v[j]; } else S[k] = o[k]; } render(); } };
+document.addEventListener('DOMContentLoaded', function () {
+  frame = document.getElementById('frame');
+  document.getElementById('cb').innerHTML = '<span class="nm">' + PAGE.title + '<small>' + PAGE.route + '</small></span>' +
+    '<span class="grp"><button data-k="opt" data-v="A">A</button><button data-k="opt" data-v="B">B</button><button data-k="opt" data-v="C">C</button></span>' +
+    '<span class="sp"></span>' +
+    '<span class="grp"><button data-k="theme" data-v="light">Light</button><button data-k="theme" data-v="dark">Dark</button></span>' +
+    '<span class="grp"><button data-k="lang" data-v="en">EN</button><button data-k="lang" data-v="ar">AR</button></span>' +
+    '<span class="grp"><button data-k="device" data-v="desktop">Desktop 1440</button><button data-k="device" data-v="phone">Phone 390</button></span>';
+  document.getElementById('cb').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-k]'); if (!b) return;
+    S[b.dataset.k] = b.dataset.v;
+    if (b.dataset.k === 'opt' || b.dataset.k === 'device') { S.dlg = null; S.drawer = false; }
+    render();
+  });
+  frame.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-a]');
+    if (el && frame.contains(el)) { e.preventDefault(); act(el.dataset.a); return; }
+    if (e.target.dataset && e.target.dataset.ov) { S.dlg = null; render(); }
+    if (S.drawer && !e.target.closest('.side')) { S.drawer = false; render(); }
+  });
+  render();
+});
+
+/* ── Invented data for the selling pages. Not from any database. ── */
+var TODAY = '2026-12-18';
+var P = {
+  p1: { en: 'Front brake pads — Bajaj Boxer 150', ar: 'تيل فرامل أمامي — بجاج بوكسر 150', sku: 'BRK-BX150-F', cat: { en: 'Brakes', ar: 'الفرامل' }, price: 185, stock: 412 },
+  p2: { en: 'Chain & sprocket kit 428H × 116L', ar: 'طقم جنزير وترس 428H × 116', sku: 'CHN-428H-116', cat: { en: 'Drive', ar: 'نقل الحركة' }, price: 640, stock: 96 },
+  p3: { en: 'Halogen headlight bulb 12V 35/35W', ar: 'لمبة كشاف هالوجين 12 فولت 35/35 وات', sku: 'LMP-H4-3535', cat: { en: 'Electrics', ar: 'الكهرباء' }, price: 45, stock: 1840 },
+  p4: { en: 'Clutch plate set — Haojue HJ150', ar: 'طقم أسطوانات دبرياج — هوجن HJ150', sku: 'CLT-HJ150-SET', cat: { en: 'Engine', ar: 'المحرك' }, price: 390, stock: 58 },
+  p5: { en: 'Spark plug CR7HSA', ar: 'بوجيه CR7HSA', sku: 'SPK-CR7HSA', cat: { en: 'Engine', ar: 'المحرك' }, price: 55, stock: 2210 },
+  p6: { en: 'Full-face helmet LS2 FF353 Rapid, size L', ar: 'خوذة كاملة LS2 FF353 Rapid مقاس L', sku: 'HLM-LS2-353-L', cat: { en: 'Riding gear', ar: 'معدات القيادة' }, price: 2350, stock: 14 },
+  p7: { en: 'Engine oil 10W-40 semi-synthetic 1 L', ar: 'زيت محرك 10W-40 نصف تخليقي 1 لتر', sku: 'OIL-1040-1L', cat: { en: 'Oils', ar: 'الزيوت' }, price: 210, stock: 640 },
+  p8: { en: 'Rear shock absorber pair 320 mm', ar: 'زوج مساعدين خلفي 320 مم', sku: 'SHK-R320-PR', cat: { en: 'Suspension', ar: 'نظام التعليق' }, price: 1180, stock: 0 },
+  p9: { en: 'Carburetor PZ26', ar: 'كاربراتير PZ26', sku: 'CRB-PZ26', cat: { en: 'Fuel system', ar: 'نظام الوقود' }, price: 875, stock: 37 }
+};
+var C = {
+  c1: { name: 'El-Masry Moto Center', type: 'B2B', phone: '+20 100 482 7713', email: 'orders@elmasry-moto.com', owes: 184250, orders: 31, paid: 2418600, branches: 3 },
+  c2: { name: 'مؤسسة الفتح لقطع غيار الدراجات النارية والإكسسوارات', type: 'B2B', phone: '+20 122 905 3318', email: 'alfath.parts.mansoura@outlook.com', owes: 10567340, orders: 46, paid: 24915200, branches: 3 },
+  c3: { name: 'Hamdy Spare Parts', type: 'B2B', phone: '+20 111 230 6645', email: 'hamdy.spares@gmail.com', owes: 7020, orders: 12, paid: 318400 },
+  c4: { name: 'ورشة النجمة — شبرا', type: 'B2B', phone: '+20 128 774 0192', email: '', owes: 0, orders: 6, paid: 96250 },
+  c5: { name: 'Delta Two-Wheel Trading & Import Company of Mansoura', type: 'B2B', phone: '+20 50 223 9087', email: 'procurement@delta-two-wheel-trading-mansoura.com.eg', owes: 31250, orders: 9, paid: 412800 },
+  c6: { name: 'محل السلطان للموتوسيكلات', type: 'B2B', phone: '+20 106 551 2840', email: '', owes: 0, orders: 17, paid: 588150 },
+  c7: { name: 'Giza Riders Supply Co.', type: 'B2B', phone: '+20 115 908 4471', email: 'info@gizariders.co', owes: 61000, orders: 4, paid: 0 },
+  c8: { name: 'Youssef Adel', type: 'B2C', phone: '+20 109 334 5521', email: 'youssef.adel92@gmail.com', owes: 0, orders: 2, paid: 9050 },
+  c9: { name: 'مريم سامي', type: 'B2C', phone: '+20 127 660 0418', email: '', owes: -1180, orders: 1, paid: 1180 },
+  c10: { name: 'Speed House Alexandria', type: 'B2B', phone: '+20 103 442 9018', email: 'speedhouse.alex@gmail.com', owes: 0, orders: 0, paid: 0, unverified: true },
+  c11: { name: 'معرض الأمانة لقطع الغيار — أسيوط', type: 'B2B', phone: '+20 155 018 3372', email: '', owes: 0, orders: 0, paid: 0, unverified: true }
+};
+/* Orders: id, no, c (customer key or 'walk'), branch, ch, st, total, now (value now), out, date, units (samples) */
+var ORD = [
+  { id: 'o1', no: 'ORD-2026-00418', c: 'c2', br: { en: 'Mansoura branch', ar: 'فرع المنصورة' }, ch: 'B2B', st: 'PARTIALLY_PAID', total: 1284500, out: 684500, date: '2026-12-16' },
+  { id: 'o2', no: 'ORD-2026-00417', c: 'c1', br: { en: 'Faisal', ar: 'فيصل' }, ch: 'B2B', st: 'CONFIRMED', total: 48610, out: 48610, date: '2026-12-15' },
+  { id: 'o3', no: 'ORD-2026-00416', c: 'walk', ch: 'B2C', st: 'PAID', total: 2560, out: 0, date: '2026-12-15' },
+  { id: 'o4', no: 'ORD-2026-00415', c: 'c3', ch: 'B2B', st: 'DRAFT', total: 18200, out: 18200, date: '2026-12-14' },
+  { id: 'o5', no: 'ORD-2026-00414', c: 'c4', ch: 'B2B', st: 'SAMPLES', total: 0, out: 0, date: '2026-12-12', units: 12 },
+  { id: 'o6', no: 'ORD-2026-00413', c: 'c5', ch: 'B2B', st: 'PARTIALLY_PAID', total: 95200, now: 91250, out: 31250, date: '2026-12-10' },
+  { id: 'o7', no: 'ORD-2026-00412', c: 'c8', ch: 'B2C', st: 'PAID', total: 4700, out: 0, date: '2026-12-09' },
+  { id: 'o8', no: 'ORD-2026-00411', c: 'c9', ch: 'B2C', st: 'RETURNED', total: 1180, now: 0, out: 0, date: '2026-12-08' },
+  { id: 'o9', no: 'ORD-2026-00410', c: 'c6', ch: 'B2B', st: 'PAID', total: 33400, out: 0, date: '2026-12-06' },
+  { id: 'o10', no: 'ORD-2026-00409', c: 'c2', br: { en: 'Tanta branch', ar: 'فرع طنطا' }, ch: 'B2B', st: 'CONFIRMED', total: 9797840, out: 9797840, date: '2026-12-05' },
+  { id: 'o11', no: 'ORD-2026-00405', c: 'c3', ch: 'B2B', st: 'PARTIALLY_PAID', total: 22020, out: 7020, date: '2026-12-03' },
+  { id: 'o12', no: 'ORD-2026-00401', c: 'c7', ch: 'B2B', st: 'CONFIRMED', total: 61000, out: 61000, date: '2026-11-29' }
+];
+var ST = {
+  DRAFT: ['gray', 'Draft', 'مسودة'], CONFIRMED: ['info', 'Confirmed', 'مؤكد'], PARTIALLY_PAID: ['warning', 'Partially paid', 'مدفوع جزئيًا'],
+  PAID: ['success', 'Paid', 'مدفوع'], CANCELLED: ['destructive', 'Cancelled', 'ملغى'], RETURNED: ['stock', 'Returned', 'مرتجع'],
+  SAMPLES: ['primary', 'Samples', 'عينات'], SAMPLES_RETURNED: ['gray', 'Samples returned', 'عينات مرتجعة']
+};
+function stPill(st, o) {
+  var s = ST[st];
+  var t = st === 'SAMPLES' && o ? L('Samples · ' + o.units + ' units', 'عينات · ' + o.units + ' وحدة') : L(s[1], s[2]);
+  return pill(s[0], t);
+}
+function cname(o) { return o.c === 'walk' ? L('Walk-in', 'زبون عابر') : C[o.c].name; }
+function chPill(ch) { return ch === 'B2B' ? pill('info', L('B2B', 'جملة')) : pill('success', L('B2C', 'تجزئة')); }
+var COST = { p1: 112.40, p2: 401.75, p3: 21.30, p4: 236, p5: 29.60, p6: 1715, p7: 148, p8: 742, p9: 905 };
+/* Lines: [product, qty, unit price, discount, opts] — opts.cutTo: the price now, opts.back: units returned */
+var ITEMS = {
+  o1: [['p1', 1200, 185, 0], ['p3', 2400, 45, 0], ['p5', 1000, 55, 0], ['p6', 120, 2350, 0], ['p7', 1500, 210, 0], ['p2', 480, 640, 4700]],
+  o2: [['p2', 40, 640, 0], ['p4', 59, 390, 0]],
+  o3: [['p6', 1, 2350, 0], ['p7', 1, 210, 0]],
+  o4: [['p9', 10, 875, 0], ['p4', 20, 390, 0], ['p5', 30, 55, 0]],
+  o5: [['p6', 2, 0, 0], ['p2', 4, 0, 0], ['p1', 6, 0, 0]],
+  o6: [['p8', 40, 1180, 0, { cutTo: 1082.5 }], ['p4', 80, 390, 0], ['p7', 80, 210, 0]],
+  o7: [['p6', 2, 2350, 0]],
+  o8: [['p8', 1, 1180, 0, { back: 1 }]],
+  o9: [['p1', 60, 185, 0], ['p7', 80, 210, 0], ['p5', 100, 55, 0]],
+  o10: [['p7', 20000, 210, 0], ['p6', 1500, 2350, 0], ['p2', 3200, 640, 0], ['p3', 552, 45, 0]],
+  o11: [['p1', 60, 185, 0], ['p4', 28, 390, 0]],
+  o12: [['p8', 30, 1180, 0], ['p2', 40, 640, 0]]
+};
+/* Payments on an order: [amount, method, reference, day] */
+var PAYS = {
+  o1: [[400000, 'BANK_TRANSFER', 'CIB-77120394', '2026-12-16'], [200000, 'CASH', '—', '2026-12-17']],
+  o3: [[2560, 'CASH', '—', '2026-12-15']], o6: [[60000, 'BANK_TRANSFER', 'NBE-4410028', '2026-12-11']],
+  o7: [[4700, 'INSTAPAY', 'IP-26121-88401', '2026-12-09']], o8: [[1180, 'CASH', '—', '2026-12-08']],
+  o9: [[33400, 'BANK_TRANSFER', 'QNB-3381120', '2026-12-07']], o11: [[15000, 'CASH', '—', '2026-12-04']]
+};
+var METHOD = { CASH: ['Cash', 'نقدًا'], BANK_TRANSFER: ['Bank transfer', 'تحويل بنكي'], INSTAPAY: ['InstaPay', 'إنستاباي'], MOBILE_WALLET: ['Mobile wallet', 'محفظة إلكترونية'], CHEQUE: ['Cheque', 'شيك'] };
+function method(k) { return L(METHOD[k][0], METHOD[k][1]); }
+function ordById(id) { for (var i = 0; i < ORD.length; i++) if (ORD[i].id === id) return ORD[i]; return ORD[0]; }
+
+/* ── /customers/[id] — one customer's account ───────────────── */
+var PAGE = {
+  title: 'Customer', route: '/customers/[id]', nav: 'customers',
+  options: {
+    A: { name: 'As built', line: 'One long page: header with Record payment / New Order, the overdue banner, three tiles, Branches, Orders, Payments, Contracts, then the Statement with print and CSV.' },
+    B: { name: 'Tabbed account', line: 'The same sections as tabs under a fixed header, with the branch picker in the header narrowing every tab at once — less scrolling, and the statement is one click away.' },
+    C: { name: 'Statement first', line: 'The account as a timeline with the running balance on every entry, month by month; the profile, branches and contracts sit in a side column. Reads like the shop\'s story rather than five tables.' }
+  }
+};
+var CU = C.c2;
+var BRS = [
+  { id: 'b1', n: { en: 'Mansoura branch', ar: 'فرع المنصورة' }, addr: { en: '14 El-Gomhoreya St., Mansoura', ar: '14 شارع الجمهورية، المنصورة' }, phone: '+20 50 236 1184', orders: 22, owes: 769500, def: true },
+  { id: 'b2', n: { en: 'Tanta branch', ar: 'فرع طنطا' }, addr: { en: 'El-Bahr St., Tanta', ar: 'شارع البحر، طنطا' }, phone: '+20 40 331 7720', orders: 15, owes: 9797840 },
+  { id: 'b3', n: { en: 'Zagazig branch', ar: 'فرع الزقازيق' }, addr: { en: 'El-Qawmeya St., Zagazig', ar: 'شارع القومية، الزقازيق' }, phone: '+20 55 230 4419', orders: 6, owes: 0, archived: true }
+];
+var CO = [
+  { no: 'ORD-2026-00421', d: '2026-12-17', b: 'b1', st: 'DRAFT', total: 54300, out: 54300 },
+  { no: 'ORD-2026-00418', d: '2026-12-16', b: 'b1', st: 'PARTIALLY_PAID', total: 1284500, out: 684500 },
+  { no: 'ORD-2026-00409', d: '2026-12-05', b: 'b2', st: 'CONFIRMED', total: 9797840, out: 9797840 },
+  { no: 'ORD-2026-00402', d: '2026-12-01', b: 'b2', st: 'PAID', total: 48750, out: 0 },
+  { no: 'ORD-2026-00377', d: '2026-11-18', b: 'b1', st: 'PARTIALLY_PAID', total: 412000, out: 85000 },
+  { no: 'ORD-2026-00362', d: '2026-11-05', b: 'b2', st: 'PAID', total: 1960000, out: 0 },
+  { no: 'ORD-2026-00340', d: '2026-10-22', b: 'b3', st: 'PAID', total: 288400, out: 0 },
+  { no: 'ORD-2026-00318', d: '2026-10-09', b: null, st: 'PAID', total: 96000, out: 0 }
+];
+var CP = [
+  ['2026-12-17', 200000, 'CASH', 'RECORDED', 0, 'b1'], ['2026-12-16', 400000, 'BANK_TRANSFER', 'RECORDED', 0, 'b1'], ['2026-12-02', 48750, 'CASH', 'RECORDED', 0, 'b2'],
+  ['2026-11-28', 85000, 'CASH', 'RECORDED', 0, 'b1'], ['2026-11-21', 242000, 'BANK_TRANSFER', 'RECORDED', 0, 'b1'], ['2026-11-20', 1960000, 'BANK_TRANSFER', 'RECORDED', 0, 'b2'], ['2026-11-14', 50000, 'CASH', 'REVERSED', 0, 'b2']
+];
+/* Statement: day, kind, ref, branch, debit, credit, balance, profit, extra */
+var STM = [
+  ['2026-11-05', 'SALE', 'ORD-2026-00362', 'b2', 1960000, 0, 1960000, 412300],
+  ['2026-11-14', 'PAYMENT', 'CASH', 'b2', 0, 50000, 1910000, null, 'ORD-2026-00362'],
+  ['2026-11-15', 'REVERSAL', '', 'b2', 50000, 0, 1960000, null, 'ORD-2026-00362'],
+  ['2026-11-18', 'SALE', 'ORD-2026-00377', 'b1', 412000, 0, 2372000, 38600],
+  ['2026-11-20', 'PAYMENT', 'BANK_TRANSFER', 'b2', 0, 1960000, 412000, null, 'ORD-2026-00362'],
+  ['2026-11-21', 'PAYMENT', 'BANK_TRANSFER', 'b1', 0, 242000, 170000, null, 'ORD-2026-00377'],
+  ['2026-11-28', 'PAYMENT', 'CASH', 'b1', 0, 85000, 85000, null, 'ORD-2026-00377'],
+  ['2026-12-01', 'SALE', 'ORD-2026-00402', 'b2', 48750, 0, 133750, -6150],
+  ['2026-12-02', 'PAYMENT', 'CASH', 'b2', 0, 48750, 85000, null, 'ORD-2026-00402'],
+  ['2026-12-05', 'SALE', 'ORD-2026-00409', 'b2', 9797840, 0, 9882840, 1236900],
+  ['2026-12-16', 'SALE', 'ORD-2026-00418', 'b1', 1284500, 0, 11167340, 201430],
+  ['2026-12-16', 'PAYMENT', 'BANK_TRANSFER', 'b1', 0, 400000, 10767340, null, 'ORD-2026-00418'],
+  ['2026-12-17', 'PAYMENT', 'CASH', 'b1', 0, 200000, 10567340, null, 'ORD-2026-00418']
+];
+var OWED = 10567340;
+function brName(id) { if (!id) return L('On the owner', 'على المالك'); for (var i = 0; i < BRS.length; i++) if (BRS[i].id === id) return nm(BRS[i].n); }
+function bf() { return S.v.bf || ''; }
+function inBranch(b) { var f = bf(); return !f || (f === 'none' ? !b : b === f); }
+function outOf(o) { return o.st === 'DRAFT' ? '<span class="mut sm">— <span class="xs">(' + L('not confirmed', 'غير مؤكد') + ')</span></span>' : '<span class="sb ' + (o.out > 0 ? 'tx-destructive' : 'tx-success') + '">' + M(o.out) + '</span>'; }
+function desc(r) {
+  var p = [];
+  if (r[1] === 'SALE') p.push(L('Sale ', 'بيع ') + '<span class="code">' + r[2] + '</span>');
+  if (r[1] === 'PAYMENT') p.push(L('Payment', 'دفعة') + ' · ' + method(r[2]));
+  if (r[1] === 'REVERSAL') p.push(L('Payment reversed', 'عكس دفعة'));
+  if (r[1] !== 'SALE' && r[8]) p.push(L('on ', 'على ') + '<span class="code">' + r[8] + '</span>');
+  return p.join(' · ');
+}
+function backLink() { return '<a class="row g4 sm sb mut" style="cursor:pointer">' + ic('ArrowLeft', 'flip') + L('Back to customers', 'العودة إلى العملاء') + '</a>'; }
+function headerBlock() {
+  return '<div class="row wrap between g12"><div style="min-width:0"><h1 class="h1" style="text-transform:none;font-family:' + (AR() ? 'var(--f-ar)' : 'var(--f-ui)') + ';font-size:26px;letter-spacing:0">' + bdi(CU.name) + '</h1><p class="sub">' + L('B2B', 'جملة') + ' · <span dir="ltr">' + CU.phone + '</span> ' + pill('primary', L('Owner · 3 branches', 'المالك · 3 فروع')) + '</p></div>' +
+    '<div class="row g12"><button class="btn pri" data-a="open:pay">' + ic('Wallet') + L('Record payment', 'تسجيل دفعة') + '</button><button class="btn">' + ic('Plus') + L('New Order', 'طلب جديد') + '</button></div></div>';
+}
+function overdue() { return '<div class="note bad">' + ic('Warning') + '<span>' + L('Behind across all contracts: ', 'إجمالي المتأخر عبر العقود: ') + '<b>' + M(85000) + '</b> — <span class="code">CTR-2026-0009</span> · ' + L('due ', 'استحق في ') + D('2026-12-10') + '</span></div>'; }
+function tiles() {
+  return '<div class="grid3">' + stat({ tone: 'info', icon: 'HandCoins', label: L('Owes us', 'المستحق عليه'), value: N(OWED, 2), cur: 'EGP', sub: L('across 3 branches', 'على 3 فروع') }) +
+    stat({ tone: 'success', icon: 'Wallet', label: L('Payments', 'المدفوعات'), value: N(CU.paid, 2), cur: 'EGP', sub: L('recorded, all time', 'المسجّلة على الإطلاق') }) +
+    stat({ tone: 'stock', icon: 'ShoppingCart', label: L('Sales', 'المبيعات'), value: String(CU.orders), sub: L('orders, all time', 'طلبًا على الإطلاق') }) + '</div>';
+}
+function branchesCard() {
+  var rows = BRS.map(function (b) {
+    var on = bf() === b.id;
+    return '<tr class="' + (on ? 'sel' : '') + '" data-a="set:bf:' + (on ? '' : b.id) + '"><td><span class="sb">' + nm(b.n) + '</span> ' + (b.def ? pill('primary', L('Default', 'الافتراضي')) : '') + (b.archived ? pill('gray', L('Archived', 'مؤرشف')) : '') + '</td><td class="xs mut">' + nm(b.addr) + ' · <span dir="ltr" style="white-space:nowrap">' + b.phone + '</span></td><td class="e num">' + b.orders + '</td><td class="e sb ' + (b.owes ? 'tx-info' : 'mut') + '">' + M(b.owes) + '</td><td><div class="row g4">' + (b.def || b.archived ? '' : '<button class="btn xs gh">' + L('Make default', 'اجعله الافتراضي') + '</button>') + '<button class="ic-btn">' + ic('PencilSimple') + '</button>' + (b.archived ? '<button class="btn xs gh">' + L('Restore', 'استعادة') + '</button>' : '<button class="btn xs gh">' + L('Archive', 'أرشفة') + '</button>') + '</div></td></tr>';
+  }).join('') + '<tr class="' + (bf() === 'none' ? 'sel' : '') + '" data-a="set:bf:' + (bf() === 'none' ? '' : 'none') + '"><td class="mut">' + L('On the owner', 'على المالك') + '</td><td class="xs mut">' + L('Orders from before the branches, or sold with no default branch.', 'طلبات من قبل الفروع، أو بيعت بلا فرع افتراضي.') + '</td><td class="e num">3</td><td class="e mut">' + M(0) + '</td><td></td></tr>';
+  return '<div class="card"><div class="card-h">' + ic('Storefront') + '<span class="h3">' + L('Branches', 'الفروع') + '</span><button class="btn xs end">' + ic('Plus') + L('Add branch', 'إضافة فرع') + '</button></div><div class="card-b" style="padding-top:4px"><div class="scrollx" style="overflow-x:auto"><table class="t compact" style="min-width:640px"><thead><tr><th>' + L('Branch', 'الفرع') + '</th><th>' + L('Address · Phone', 'العنوان · الهاتف') + '</th><th class="e">' + L('Orders', 'الطلبات') + '</th><th class="e">' + L('Owes', 'المستحق') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="3">' + L('All branches (= Owes us)', 'كل الفروع (= المستحق عليه)') + '</td><td class="e tx-info">' + M(OWED) + '</td><td></td></tr></tfoot></table></div><p class="xs mut" style="margin:8px 0 0">' + L('Each branch has its own orders, balance and statement. Pick one to show only its orders and statement.', 'لكل فرع طلباته ورصيده وكشف حسابه. اختر فرعًا لعرض طلباته وكشف حسابه فقط.') + '</p></div></div>';
+}
+function branchPills() { return pillsHtml('bf', [['', L('All branches', 'كل الفروع')]].concat(BRS.map(function (b) { return [b.id, nm(b.n)]; })).concat([['none', L('On the owner', 'على المالك')]]), ''); }
+function ordersTable() {
+  var rows = CO.filter(function (o) { return inBranch(o.b); });
+  if (!rows.length) return empty('ShoppingCart', L('No orders for this branch', 'لا توجد طلبات لهذا الفرع'), L('A sale to this customer appears here once it is created.', 'يظهر هنا أي بيع لهذا العميل بمجرد إنشائه.'), '', true);
+  return '<div class="scrollx" style="overflow-x:auto"><table class="t compact" style="min-width:640px"><thead><tr><th>' + L('Order #', 'رقم الطلب') + '</th><th>' + L('Date', 'التاريخ') + '</th><th>' + L('Branch', 'الفرع') + '</th><th>' + L('Status', 'الحالة') + '</th><th class="e">' + L('Total', 'الإجمالي') + '</th><th class="e">' + L('Outstanding', 'المستحق') + '</th></tr></thead><tbody>' +
+    rows.map(function (o) { return '<tr><td><span class="code">' + o.no + '</span></td><td class="xs mut" style="white-space:nowrap">' + D(o.d) + '</td><td class="sm">' + brName(o.b) + '</td><td class="sm">' + stPill(o.st) + '</td><td class="e">' + M(o.total) + '</td><td class="e">' + outOf(o) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+function paymentsTable() {
+  var rows = CP.filter(function (p) { return inBranch(p[5]); });
+  if (!rows.length) return empty('Wallet', L('No payments from this customer yet', 'لا توجد مدفوعات من هذا العميل بعد'), L('Record a payment when they pay, and it is applied to their oldest unpaid orders first.', 'سجّل الدفعة عند الدفع، وتُطبَّق على أقدم طلباته غير المدفوعة أولًا.'), '', true);
+  return '<div class="scrollx" style="overflow-x:auto"><table class="t compact" style="min-width:560px"><thead><tr><th>' + L('Date', 'التاريخ') + '</th><th class="e">' + L('Amount', 'المبلغ') + '</th><th>' + L('Method', 'الطريقة') + '</th><th>' + L('Status', 'الحالة') + '</th><th class="e">' + L('Unapplied', 'غير مخصص') + '</th></tr></thead><tbody>' +
+    rows.map(function (p) { return '<tr><td class="xs mut" style="white-space:nowrap">' + D(p[0]) + '</td><td class="e sb ' + (p[3] === 'REVERSED' ? 'mut' : '') + '" style="' + (p[3] === 'REVERSED' ? 'text-decoration:line-through' : '') + '">' + M(p[1]) + '</td><td class="sm">' + method(p[2]) + '</td><td class="xs ' + (p[3] === 'REVERSED' ? 'tx-warning sb' : 'mut') + '">' + (p[3] === 'REVERSED' ? L('Reversed', 'معكوسة') : L('Recorded', 'مسجّلة')) + '</td><td class="e xs mut">—</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+var CONTRACTS = [['CTR-2026-0014', 'ORD-2026-00418', 684500, 0, '2027-01-15', 171125, false], ['CTR-2026-0009', 'ORD-2026-00377', 412000, 327000, '2026-12-10', 85000, true]];
+function contractsList() {
+  return CONTRACTS.map(function (c, i) {
+    var share = c[3] / c[2];
+    return '<div class="row wrap between g12" style="padding:12px 0;' + (i ? 'border-top:1px solid var(--border)' : '') + '"><div style="min-width:0"><p class="sm" style="margin:0"><span class="code">' + c[0] + '</span> · <span class="code" style="color:var(--muted)">' + c[1] + '</span></p><p class="xs mut" style="margin:2px 0 0">' + L('Contract total ', 'إجمالي العقد ') + M(c[2]) + '</p></div>' +
+      '<div style="min-width:220px;flex:1;max-width:320px"><div class="row between xs"><span>' + L('Paid ', 'المدفوع ') + M(c[3]) + L(' of ', ' من ') + M(c[2]) + '</span></div><div class="bar mt8"><span class="bg-success" style="width:' + (share * 100).toFixed(0) + '%"></span></div></div>' +
+      '<div class="ta-end">' + (c[6] ? pill('destructive', L('Overdue', 'متأخر')) + '<p class="xs tx-destructive sb" style="margin:4px 0 0">' + M(c[5]) + ' · ' + D(c[4]) + '</p>' : '<p class="xs mut" style="margin:0">' + L('Next due', 'الاستحقاق القادم') + '</p><p class="sm sb" style="margin:0">' + M(c[5]) + ' · ' + D(c[4]) + '</p>') + '</div></div>';
+  }).join('');
+}
+function statement(opts) {
+  opts = opts || {};
+  var showBr = !bf();
+  var rows = STM.filter(function (r) { return inBranch(r[3]); });
+  var head = '<div class="row wrap between g12 mb12"><div><h2 class="h3 row g4">' + ic('FileText', 'mut') + L('Statement', 'كشف الحساب') + '</h2><p class="xs mut" style="margin:2px 0 0">' + L('Every sale, payment and return in these dates, with the balance after each.', 'كل بيع ودفعة ومرتجع في هذه الفترة، والرصيد بعد كلٍّ منها.') + '</p></div><div class="row g12"><button class="btn sm">' + ic('Printer') + L('Print', 'طباعة') + '</button><button class="btn sm">' + ic('DownloadSimple') + 'CSV</button></div></div>' +
+    '<div class="row wrap g12 mb12"><span class="fld">' + ic('CalendarBlank') + '<span>' + D('2026-11-01') + ' – ' + D('2026-12-18') + '</span>' + ic('CaretDown') + '</span>' + (bf() ? pill('primary', L('Showing ', 'عرض ') + brName(bf() === 'none' ? null : bf())) : '') + '</div>';
+  if (!rows.length) return head + empty('FileText', L('Nothing was sold, paid or returned in these dates.', 'لم يُبَع أو يُدفَع أو يُرتجَع شيء في هذه الفترة.'), '', '', true);
+  var body = rows.map(function (r) {
+    return '<tr style="cursor:default"><td class="xs mut" style="white-space:nowrap">' + D(r[0]) + '</td>' + (showBr ? '<td class="sm">' + brName(r[3]) + '</td>' : '') + '<td class="sm">' + desc(r) + '</td><td class="e num">' + (r[4] ? M(r[4]) : '') + '</td><td class="e num">' + (r[5] ? M(r[5]) : '') + '</td><td class="e sb num">' + (bf() ? '' : M(r[6])) + '</td><td class="e num sb ' + (r[7] == null ? '' : r[7] < 0 ? 'tx-destructive' : 'tx-success') + '">' + (r[7] == null ? '' : M(r[7])) + '</td></tr>';
+  }).join('');
+  var cols = showBr ? 7 : 6;
+  return head + '<div class="scrollx" style="overflow-x:auto"><table class="t compact" style="min-width:' + (showBr ? 820 : 700) + 'px"><thead><tr><th>' + L('Date', 'التاريخ') + '</th>' + (showBr ? '<th>' + L('Branch', 'الفرع') + '</th>' : '') + '<th>' + L('Description', 'البيان') + '</th><th class="e">' + L('Owes more', 'مدين') + '</th><th class="e">' + L('Owes less', 'دائن') + '</th><th class="e">' + L('Balance', 'الرصيد') + '</th><th class="e">' + L('Profit', 'الربح') + '</th></tr></thead><tbody>' +
+    '<tr style="cursor:default"><td class="xs mut">' + D('2026-11-01') + '</td>' + (showBr ? '<td></td>' : '') + '<td class="sm sb">' + L('Opening balance', 'الرصيد الافتتاحي') + '</td><td></td><td></td><td class="e sb">' + M(0) + '</td><td></td></tr>' + body +
+    '</tbody><tfoot><tr><td colspan="' + (showBr ? 3 : 2) + '">' + L('Closing balance', 'الرصيد الختامي') + '</td><td class="e">' + M(13553090) + '</td><td class="e">' + M(2985750) + '</td><td class="e tx-info">' + M(OWED) + '</td><td class="e tx-success">' + M(1883080) + '</td></tr></tfoot></table></div><p class="xs mut" style="margin:8px 0 0">' + L('Profit in these dates: ', 'الربح في هذه الفترة: ') + '<b class="tx-success">' + M(1883080) + '</b> · ' + L('one sale below cost: ', 'بيع واحد بأقل من التكلفة: ') + '<span class="code">ORD-2026-00402</span> <b class="tx-destructive">' + M(-6150) + '</b></p>';
+}
+function payDialog() {
+  var body = '<div class="stack-s"><div class="grid2">' + field(L('Amount', 'المبلغ'), '<span dir="ltr">150,000.00</span>', { req: 1 }) + field(L('Method', 'طريقة الدفع'), L('Bank transfer', 'تحويل بنكي'), { req: 1, sel: 1 }) + '</div>' +
+    '<div class="grid2">' + field(L('Received on', 'تاريخ الاستلام'), D(TODAY), { req: 1, icon: 'CalendarBlank' }) + field(L('Reference', 'المرجع'), 'CIB-77135510', { opt: 1 }) + '</div>' +
+    field(L('Pay to', 'الدفع إلى'), L('All branches, oldest first', 'كل الفروع، الأقدم أولًا'), { sel: 1, hint: L('Oldest first on this branch\'s orders, never more than it owes.', 'الأقدم أولًا على طلبات هذا الفرع، ولا يزيد عمّا عليه.') }) +
+    '<div class="card" style="padding:12px 14px;background:var(--canvas)"><p class="sec-t">' + L('Where it goes', 'أين تُخصَّص') + '</p>' +
+    '<div class="dl"><dt><span class="code">ORD-2026-00377</span> <span class="xs mut">' + L('Mansoura', 'المنصورة') + '</span></dt><dd>' + M(85000) + '</dd></div><div class="dl"><dt><span class="code">ORD-2026-00409</span> <span class="xs mut">' + L('Tanta', 'طنطا') + '</span></dt><dd>' + M(65000) + '</dd></div><div class="hr"></div><div class="dl strong"><dt>' + L('Owes us after', 'المستحق بعدها') + '</dt><dd class="tx-info">' + M(OWED - 150000) + '</dd></div></div>' +
+    '<p class="xs mut" style="margin:0">' + L('More than the ' + M(OWED) + ' owed is refused, and a payment cannot be dated in the future.', 'يُرفض أي مبلغ أكبر من المستحق ' + M(OWED) + '، ولا يجوز تأريخ دفعة بتاريخ مستقبلي.') + '</p>' + field(L('Note', 'ملاحظة'), '', { opt: 1, cls: 'ta' }) + '</div>';
+  return dialog({ title: L('Record payment', 'تسجيل دفعة'), sub: bdi(CU.name), body: body, size: 'md', foot: '<button class="btn gh" data-a="close">' + L('Cancel', 'إلغاء') + '</button><button class="btn pri full">' + ic('Wallet') + L('Record payment', 'تسجيل دفعة') + '</button>' });
+}
+function card(icon, title, body, extra) { return '<div class="card"><div class="card-h">' + ic(icon) + '<span class="h3">' + title + '</span>' + (extra || '') + '</div><div class="card-b">' + body + '</div></div>'; }
+function ov() { return S.dlg === 'pay' ? payDialog() : ''; }
+
+/* ── A ── */
+function renderA() {
+  var page = '<div class="stack">' + backLink() + headerBlock() + overdue() + tiles() + branchesCard() +
+    card('ShoppingCart', L('Sales', 'المبيعات'), '<div class="mb12">' + branchPills() + '</div>' + ordersTable()) +
+    card('Wallet', L('Payments', 'المدفوعات'), paymentsTable()) +
+    card('Signature', L('Contracts', 'العقود'), contractsList()) +
+    '<div class="card card-b">' + statement() + '</div></div>';
+  return { page: page, overlay: ov() };
+}
+/* ── B ── */
+function renderB() {
+  var t = cur('ct', 'orders');
+  var brSel = '<div class="seg">' + [['', L('All branches', 'كل الفروع')]].concat(BRS.map(function (b) { return [b.id, nm(b.n)]; })).concat([['none', L('On the owner', 'على المالك')]]).map(function (x) { return '<button class="' + (bf() === x[0] ? 'on' : '') + '" data-a="set:bf:' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  var tabs = tabsHtml('ct', [['orders', L('Sales', 'المبيعات'), CO.filter(function (o) { return inBranch(o.b); }).length], ['payments', L('Payments', 'المدفوعات'), CP.filter(function (p) { return inBranch(p[5]); }).length], ['contracts', L('Contracts', 'العقود'), 2], ['statement', L('Statement', 'كشف الحساب')], ['branches', L('Branches', 'الفروع'), 3]], 'utabs', 'orders');
+  var body = t === 'payments' ? paymentsTable() : t === 'contracts' ? contractsList() : t === 'statement' ? statement() : t === 'branches' ? '' : ordersTable();
+  var main = t === 'branches' ? branchesCard() : '<div class="card card-b">' + body + '</div>';
+  var hdr = '<div class="card" style="padding:18px 20px"><div class="row wrap between g16" style="align-items:flex-start"><div class="row g12" style="min-width:0;align-items:flex-start"><span class="avatar-l" style="width:52px;height:52px;font-size:22px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)">م</span><div style="min-width:0"><h1 class="b" style="margin:0;font-size:22px">' + bdi(CU.name) + '</h1><p class="sub">' + L('B2B', 'جملة') + ' · <span dir="ltr">' + CU.phone + '</span> · ' + CU.email + '</p><div class="row wrap g4 mt8">' + pill('primary', L('Owner · 3 branches', 'المالك · 3 فروع')) + pill('destructive', L('Overdue ', 'متأخر ') + '<span dir="ltr">' + N(85000, 2) + ' EGP</span>', 'Warning') + '</div></div></div><div class="row g12"><button class="btn pri" data-a="open:pay">' + ic('Wallet') + L('Record payment', 'تسجيل دفعة') + '</button><button class="btn">' + ic('Plus') + L('New Order', 'طلب جديد') + '</button></div></div>' +
+    '<div class="grid3 mt16">' + stat({ tone: 'info', icon: 'HandCoins', label: L('Owes us', 'المستحق عليه'), value: N(bf() ? (bf() === 'none' ? 0 : BRS.filter(function (b) { return b.id === bf(); })[0].owes) : OWED, 2), cur: 'EGP', sub: bf() ? brName(bf() === 'none' ? null : bf()) : L('across 3 branches', 'على 3 فروع') }) + stat({ tone: 'success', icon: 'Wallet', label: L('Payments', 'المدفوعات'), value: N(CU.paid, 2), cur: 'EGP', sub: L('recorded, all time', 'المسجّلة على الإطلاق') }) + stat({ tone: 'stock', icon: 'ShoppingCart', label: L('Sales', 'المبيعات'), value: String(CU.orders), sub: L('orders, all time', 'طلبًا على الإطلاق') }) + '</div>' +
+    '<div class="row wrap g12 mt16"><span class="xs mut sb">' + L('Branch', 'الفرع') + '</span>' + brSel + '</div></div>';
+  return { page: '<div class="stack">' + backLink() + hdr + tabs + main + '</div>', overlay: ov() };
+}
+/* ── C ── */
+function renderC() {
+  var phone = S.device === 'phone';
+  var kf = cur('kf', 'all');
+  var side = '<div class="stack-s ' + (phone ? '' : 'sticky') + '" style="top:0">' +
+    '<div class="card card-b"><h1 class="b" style="margin:0;font-size:19px;line-height:1.35">' + bdi(CU.name) + '</h1><p class="xs mut" style="margin:6px 0 0">' + L('B2B', 'جملة') + ' · ' + pill('primary', L('Owner · 3 branches', 'المالك · 3 فروع')) + '</p><div class="stack-xs mt12 sm"><p class="row g4" style="margin:0">' + ic('Phone', 'mut') + '<span dir="ltr">' + CU.phone + '</span></p><p class="row g4" style="margin:0;min-width:0">' + ic('EnvelopeSimple', 'mut') + '<span class="ell">' + CU.email + '</span></p></div>' +
+    '<div class="row g12 mt16"><button class="btn pri" style="flex:1" data-a="open:pay">' + ic('Wallet') + L('Record payment', 'تسجيل دفعة') + '</button><button class="btn" style="flex:1">' + ic('Plus') + L('New Order', 'طلب جديد') + '</button></div></div>' +
+    stat({ tone: 'info', icon: 'HandCoins', label: L('Owes us', 'المستحق عليه'), value: N(OWED, 2), cur: 'EGP', sub: L('across 3 branches', 'على 3 فروع') }) +
+    '<div class="grid2 keep">' + stat({ tone: 'success', icon: 'Wallet', label: L('Payments', 'المدفوعات'), value: N(CU.paid / 1e6, 1) + 'M', cur: 'EGP', sub: L('all time', 'على الإطلاق') }) + stat({ tone: 'stock', icon: 'ShoppingCart', label: L('Sales', 'المبيعات'), value: String(CU.orders), sub: L('orders', 'طلبًا') }) + '</div>' +
+    '<div class="card"><div class="card-h">' + ic('Storefront') + '<span class="h3">' + L('Branches', 'الفروع') + '</span><button class="btn xs end">' + ic('Plus') + L('Add', 'إضافة') + '</button></div>' + [{ id: '', n: { en: 'All branches', ar: 'كل الفروع' }, owes: OWED }].concat(BRS).concat([{ id: 'none', n: { en: 'On the owner', ar: 'على المالك' }, owes: 0 }]).map(function (b) {
+      var on = bf() === b.id;
+      return '<div data-a="set:bf:' + b.id + '" class="row between g12" style="padding:10px 16px;cursor:pointer;border-bottom:1px solid var(--border);' + (on ? 'background:var(--soft)' : '') + '"><span class="sm ' + (on ? 'b' : '') + '">' + nm(b.n) + (b.def ? ' ' + pill('primary', L('Default', 'الافتراضي')) : '') + (b.archived ? ' ' + pill('gray', L('Archived', 'مؤرشف')) : '') + '</span><span class="sm sb ' + (b.owes ? 'tx-info' : 'mut') + '">' + M(b.owes) + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="card"><div class="card-h">' + ic('Signature') + '<span class="h3">' + L('Contracts', 'العقود') + '</span></div><div class="card-b" style="padding-top:4px">' + CONTRACTS.map(function (c) { return '<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div class="row between"><span class="code">' + c[0] + '</span>' + (c[6] ? pill('destructive', L('Overdue', 'متأخر')) : pill('info', L('On time', 'منتظم'))) + '</div><div class="bar mt8"><span class="bg-success" style="width:' + (c[3] / c[2] * 100).toFixed(0) + '%"></span></div><p class="xs mut" style="margin:4px 0 0">' + M(c[3]) + L(' of ', ' من ') + M(c[2]) + ' · ' + (c[6] ? '<span class="tx-destructive sb">' + M(c[5]) + ' ' + L('due ', 'استحق ') + D(c[4]) + '</span>' : L('next ', 'التالي ') + D(c[4])) + '</p></div>'; }).join('') + '</div></div></div>';
+  var open = CO.filter(function (o) { return (o.out > 0 || o.st === 'DRAFT') && inBranch(o.b); });
+  var openCard = '<div class="card"><div class="card-h">' + ic('ShoppingCart') + '<span class="h3">' + L('Still open', 'ما زالت مفتوحة') + '</span><span class="pill p-gray">' + open.length + '</span><span class="end xs mut">' + L('8 orders in all · ', '8 طلبات إجمالًا · ') + '<a class="link" data-a="tog:allOrders">' + (S.v.allOrders ? L('Hide paid', 'إخفاء المدفوعة') : L('Show every order', 'عرض كل الطلبات')) + '</a></span></div>' +
+    (S.v.allOrders ? '<div class="card-b">' + ordersTable() + '</div>' : (open.length ? open.map(function (o) { var share = o.st === 'DRAFT' ? 0 : (o.total - o.out) / o.total; return '<div class="row wrap g12" style="padding:12px 16px;border-bottom:1px solid var(--border)"><span class="code">' + o.no + '</span><span class="xs mut">' + brName(o.b) + '</span>' + stPill(o.st) + '<div class="bar" style="flex:1;min-width:80px"><span class="bg-success" style="width:' + (share * 100).toFixed(0) + '%"></span></div>' + outOf(o) + '</div>'; }).join('') : '<div class="card-b">' + empty('CheckCircle', L('Nothing open on this branch', 'لا شيء مفتوح على هذا الفرع'), '', '', true) + '</div>')) + '</div>';
+  var rows = STM.filter(function (r) { return inBranch(r[3]) && (kf === 'all' || (kf === 'sales' ? r[1] === 'SALE' : kf === 'pay' ? r[1] === 'PAYMENT' : r[1] !== 'SALE' && r[1] !== 'PAYMENT')); }).slice().reverse();
+  var month = '';
+  var tl = rows.map(function (r) {
+    var mm = r[0].slice(0, 7), headM = '';
+    if (mm !== month) { month = mm; var mi = +mm.slice(5) - 1; headM = '<p class="sec-t" style="margin:14px 0 8px">' + L(MON_EN[mi] + ' ' + mm.slice(0, 4), MON_AR[mi] + ' ' + mm.slice(0, 4)) + '</p>'; }
+    var k = r[1] === 'SALE' ? ['info', 'Receipt', L('Owes more', 'مدين')] : r[1] === 'PAYMENT' ? ['success', 'Wallet', L('Owes less', 'دائن')] : ['warning', 'ArrowCounterClockwise', L('Owes more', 'مدين')];
+    var amt = r[4] || r[5];
+    return headM + '<div class="row g12" style="align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--border)"><span class="chip bg-' + k[0] + '" style="margin-top:2px">' + ic(k[1]) + '</span><div style="flex:1;min-width:0"><p class="sm sb" style="margin:0">' + desc(r) + '</p><p class="xs mut" style="margin:2px 0 0">' + D(r[0]) + ' · ' + brName(r[3]) + (r[7] != null ? ' · ' + L('profit ', 'الربح ') + '<b class="' + (r[7] < 0 ? 'tx-destructive' : 'tx-success') + '">' + M(r[7]) + '</b>' + (r[7] < 0 ? ' ' + pill('destructive', L('below cost', 'أقل من التكلفة')) : '') : '') + '</p></div><div class="ta-end" style="flex-shrink:0"><p class="sb num ' + (r[1] === 'PAYMENT' ? 'tx-success' : '') + '" style="margin:0"><span dir="ltr" style="unicode-bidi:isolate">' + (r[1] === 'PAYMENT' ? '− ' : '+ ') + M(amt) + '</span></p>' + (bf() ? '' : '<p class="xs" style="margin:2px 0 0"><span class="pill p-info">' + L('Balance ', 'الرصيد ') + N(r[6], 2) + '</span></p>') + '</div></div>';
+  }).join('');
+  var stm = '<div class="card card-b"><div class="row wrap between g12"><div><h2 class="h3">' + L('Statement', 'كشف الحساب') + '</h2><p class="xs mut" style="margin:2px 0 0">' + L('Newest first, the balance after each entry.', 'الأحدث أولًا، والرصيد بعد كل قيد.') + '</p></div><div class="row wrap g12"><span class="fld">' + ic('CalendarBlank') + '<span>' + D('2026-11-01') + ' – ' + D('2026-12-18') + '</span></span><button class="btn sm">' + ic('Printer') + L('Print', 'طباعة') + '</button><button class="btn sm">' + ic('DownloadSimple') + 'CSV</button></div></div>' +
+    '<div class="row wrap between g12 mt12">' + pillsHtml('kf', [['all', L('Everything', 'الكل')], ['sales', L('Sales', 'المبيعات')], ['pay', L('Payments', 'المدفوعات')], ['other', L('Returns, reversals, price cuts', 'المرتجعات والعكس والتخفيضات')]]) + '</div>' +
+    '<div class="row between tint-info mt12" style="border-radius:8px;padding:10px 14px"><span class="sb">' + L('Closing balance · 18 Dec 2026', 'الرصيد الختامي · 18 ديسمبر 2026') + '</span><b class="tx-info">' + M(OWED) + '</b></div>' +
+    (rows.length ? tl : empty('FileText', L('Nothing was sold, paid or returned in these dates.', 'لم يُبَع أو يُدفَع أو يُرتجَع شيء في هذه الفترة.'), '', '', true)) +
+    '<div class="row between tint mt12" style="border-radius:8px;padding:10px 14px"><span class="sb">' + L('Opening balance · 1 Nov 2026', 'الرصيد الافتتاحي · 1 نوفمبر 2026') + '</span><b>' + M(0) + '</b></div>' +
+    '<p class="xs mut" style="margin:10px 0 0">' + L('Profit in these dates: ', 'الربح في هذه الفترة: ') + '<b class="tx-success">' + M(1883080) + '</b></p></div>';
+  var main = '<div class="stack-s">' + overdue() + openCard + stm + '</div>';
+  var page = '<div class="stack-s">' + backLink() + (phone ? side + main : '<div class="split" style="grid-template-columns:330px 1fr">' + side + main + '</div>') + '</div>';
+  return { page: page, overlay: ov() };
+}
+PAGE.render = function (opt) { return opt === 'B' ? renderB() : opt === 'C' ? renderC() : renderA(); };
+
+</script></body></html>
