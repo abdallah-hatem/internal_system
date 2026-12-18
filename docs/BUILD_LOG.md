@@ -109,6 +109,16 @@ Stops only for: money, missing access, irreversible data loss.
     (8d81579b).
   - Owner 2026-12-18: not using Docker or servers locally — stop agent stacks as they finish, stop Docker at the end,
     no local servers at hand-over.
+  - ⏸ **Paused by the owner 2026-12-18 ("hold and lets continue later").** To resume:
+    1. **Wave 4 e2e (`shop/e2efix`, worktree `../sf-shop-wt/e2efix`, NOT merged):** 7 commits — categories card tree,
+       Arabic titles/dates fit in Cairo, card skeletons, tests reach v2's cards/menu by clicking, shipment re-read fix,
+       two data-dependent tests, v2 merged in, and **v2 visual baselines** (9e3b4f11). Stopped before its final full
+       local run and before TC-MENU-07 / TC-FLASH-03 were confirmed. Resume: merge v2 in again, run the full e2e on an
+       agent env, fix what's left (incl. those two), LOOK at the new baselines, merge into v2.
+    2. **Re-audit (`shop/reaudit`) stopped unfinished** — rerun it on v2 after the MSA and login changes.
+    3. Then one push of v2 and a fully green CI; final hand-over list (InstaPay details, delivery fees + courier,
+       domain, email key, publish products with shop prices). No local servers at hand-over (owner).
+    4. Office mockups await the owner's picks (`docs/design/office/README.md`).
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
