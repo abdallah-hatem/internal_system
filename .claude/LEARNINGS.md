@@ -536,3 +536,12 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   behind the old office app for an hour until the owner asked "is it live?". After a push, check each app once
   (`vercel ls --prod` in apps/api, apps/web, apps/storefront). One that failed on next/font gets
   `vercel redeploy <url> --target production`. One still building goes into the reply as "still building". — 2026-11-29
+
+## Public shop (apps/site)
+- The store's Arabic is Modern Standard Arabic (plain, warm فصحى مبسّطة), never Egyptian colloquial — copy,
+  WhatsApp/email texts, CMS defaults and seed alike. I wrote the whole shop in Egyptian (هنكلّمك، مدفعش، موتوسيكل) and
+  the owner said "I want normal arabic not egyptian arabic in the store". The office app's Arabic is not covered by
+  this. — 2026-12-18
+- Never tell the buyer items are held, reserved or booked for them; show only the time to pay (InstaPay) or that we
+  will call to confirm (COD). The hold is internal. Owner: "dont tell the user that a product is booked for him" —
+  and a hard-coded "HOLD" badge slipped past the copy fix, so a guard test scans the buyer copy. — 2026-12-17
