@@ -95,6 +95,14 @@ Stops only for: money, missing access, irreversible data loss.
   - CI run 50146181465 (v2 at ec129373, office + 3a + 3b in): lint, types, unit, builds and the site job green; e2e
     1251 passed / 54 failed — the known 52 plus TC-MENU-07 (Online orders is a new entry) and TC-FLASH-03 (sidebar
     server paint vs hydrated). Both handed to wave 4. Re-audit of the fixed screens running (shop/reaudit).
+  - Owner 2026-12-18: **"I want normal arabic not egyptian arabic in the store"** — shop/msa rewriting all buyer
+    Arabic (site, WhatsApp/email, CMS defaults via a data migration touching only unedited rows) in MSA, with a guard.
+  - Owner 2026-12-18: **"make mockups for all tabs and page in the admin panel so i can later choose"** — 5 agents,
+    one per menu group, write `docs/design/office/<group>/<page>.html` per `docs/design/office/BRIEF.md`: A as built,
+    B and C different layouts, all in S&F Apex so any per-page mix stays consistent; light/dark, EN/AR (MSA), 1440/390.
+    The owner chooses later; nothing is built from them until he does.
+  - Owner 2026-12-18: not using Docker or servers locally — stop agent stacks as they finish, stop Docker at the end,
+    no local servers at hand-over.
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**
