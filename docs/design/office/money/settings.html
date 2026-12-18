@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S&amp;F office mockup — Settings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@1,800&family=Barlow+Condensed:wght@600;700;800&family=Cairo:wght@400;500;600;700;800;900&family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#2a2d33}
+body{font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+/* ── control bar (outside the mock) ── */
+#cb{position:fixed;top:0;left:0;right:0;height:40px;z-index:1000;display:flex;align-items:center;gap:14px;padding:0 12px;background:#0b0c0f;color:#cfd3db;font:600 12px/1 Figtree,system-ui,sans-serif;border-bottom:1px solid #2b2f37;direction:ltr}
+#cb .pn{font-weight:800;color:#fff;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+#cb .pn small{color:#8d95a3;font-weight:600;margin-left:6px}
+#cb .grp{display:inline-flex;border:1px solid #333944;border-radius:6px;overflow:hidden}
+#cb .grp button{padding:6px 10px;color:#aeb5c1;font-weight:700;font-size:12px}
+#cb .grp button+button{border-left:1px solid #333944}
+#cb .grp button.on{background:#D8222C;color:#fff}
+#cb .sp{flex:1}
+#stage{padding:52px 12px 40px;min-height:100vh;width:max-content;min-width:100%}
+.frame{container:app/inline-size;margin:0 auto;background:var(--canvas);box-shadow:0 0 0 1px #3a3f48,0 20px 60px rgba(0,0,0,.45)}
+.frame.desk{width:1440px}.frame.phone{width:390px}
+/* ── tokens ── */
+.app{--canvas:#F2F4F7;--surface:#FFFFFF;--border:#D9DEE5;--text:#13151A;--muted:#525C6B;--primary:#D8222C;--on-primary:#fff;--stripe:#F62E39;--accent:#335ED1;--profit:#087348;--loss:#BA233D;--on-loss:#fff;--tint:color-mix(in srgb,#13151A 6%,#fff);--soft:color-mix(in srgb,#D8222C 9%,#fff);--sidebar:#14161B;--violet:#6B4FD8;--amber:#A8610A;--c-success:#0E8A5F;--c-info:#335ED1;--c-loss:#C2304A;--c-stock:#6B4FD8;--c-warn:#C77A0A;--c-primary:#D8222C;--hdr:#14161B;
+ --fd:"Barlow Condensed","Cairo",sans-serif;--fu:Figtree,"Cairo",system-ui,sans-serif;--fm:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+ background:var(--canvas);color:var(--text);font-family:var(--fu);font-size:14px;line-height:1.45;display:flex;min-height:calc(100vh - 92px);font-variant-numeric:tabular-nums lining-nums}
+.app.dark{--canvas:#0E1014;--surface:#191C22;--border:#323842;--text:#F5F7FA;--muted:#B4BDCA;--primary:#FF4952;--on-primary:#130D0E;--accent:#84ABFF;--profit:#54DBA6;--loss:#FF8593;--on-loss:#130D0E;--tint:color-mix(in srgb,#F5F7FA 7%,#191C22);--soft:color-mix(in srgb,#FF4952 12%,#191C22);--violet:#AE9CFF;--amber:#F2B04C;--hdr:#0E1014}
+.frame:has(.app.dark){--canvas:#0E1014}
+.app[lang=ar]{--fd:"Cairo",sans-serif;--fu:"Cairo",system-ui,sans-serif;line-height:1.6}
+.app *{border-color:var(--border)}
+.flip{}
+.app[dir=rtl] .flip{transform:scaleX(-1)}
+svg.i{width:18px;height:18px;flex:none;fill:currentColor;vertical-align:middle}
+svg.i.s14{width:14px;height:14px}svg.i.s16{width:16px;height:16px}svg.i.s20{width:20px;height:20px}svg.i.s22{width:22px;height:22px}svg.i.s24{width:24px;height:24px}svg.i.s32{width:32px;height:32px}
+/* ── sidebar ── */
+.sb{width:228px;flex:none;background:var(--sidebar);color:#CCD0D9;display:flex;flex-direction:column;position:sticky;top:40px;height:calc(100vh - 40px);align-self:flex-start}
+.sb .brand{height:69px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.bm{display:inline-flex;align-items:center;gap:8px;transform:skewX(-13deg);color:#fff}
+.bm i{display:block;width:22px;height:22px;background:repeating-linear-gradient(90deg,var(--stripe) 0 25%,transparent 25% 37.5%)}
+.bm b{font:800 26px/1 Archivo,"Barlow Condensed",sans-serif;letter-spacing:-.06em}
+.sb nav{padding:12px;overflow:auto;flex:1;display:flex;flex-direction:column}
+.sb .g{margin-bottom:16px}
+.sb .gl{padding:0 12px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.45)}
+.app[lang=ar] .sb .gl{text-transform:none;letter-spacing:0;font-size:12px}
+.sb a{display:flex;align-items:center;gap:12px;border-radius:6px;padding:9px 12px;font-size:14px;font-weight:600;color:#CCD0D9;text-decoration:none}
+.sb a svg{color:#9BA3B4}
+.sb a.on{background:#D8222C;color:#fff}.sb a.on svg{color:#fff}
+.sb .foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.15);padding-top:12px}
+/* ── main ── */
+.mn{flex:1;min-width:0;display:flex;flex-direction:column}
+.hd{height:69px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 28px;gap:10px;position:sticky;top:40px;z-index:20}
+.hd .po{font-weight:700;font-size:14px}
+.hd .end{margin-inline-start:auto;display:flex;align-items:center;gap:10px}
+.hd .hb{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:6px;font-weight:700;font-size:14px;position:relative}
+.hd .hb svg{color:var(--muted)}
+.hd .dot{position:absolute;top:4px;inset-inline-end:4px;min-width:16px;height:16px;border-radius:9px;background:var(--primary);color:var(--on-primary);font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.av{width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--primary);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.hd .phb{display:none}
+.ct{padding:24px;display:flex;flex-direction:column;gap:24px;flex:1}
+.pbar{display:none}
+/* ── type ── */
+.h1{font:800 28px/1.1 var(--fd);text-transform:uppercase;letter-spacing:-.015em}
+.app[lang=ar] .h1{text-transform:none;letter-spacing:0;line-height:1.36;font-size:26px}
+.h2{font-size:18px;font-weight:700}
+.dsp{font-family:var(--fd);font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.app[lang=ar] .dsp{text-transform:none;letter-spacing:0}
+.mut{color:var(--muted)}.xs{font-size:12px}.sm{font-size:13px}.b{font-weight:700}.sb6{font-weight:600}
+.mono{font-family:var(--fm);font-size:12px}
+.row{display:flex;align-items:center;gap:8px}.wrap{flex-wrap:wrap}.between{justify-content:space-between}.col{display:flex;flex-direction:column}
+.g4{gap:4px}.g12{gap:12px}.g16{gap:16px}.g24{gap:24px}
+.grow{flex:1;min-width:0}.ms-auto{margin-inline-start:auto}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nw{white-space:nowrap}
+.te{text-align:end}.ts{text-align:start}
+.t-in{color:var(--profit)}.t-owed{color:var(--accent)}.t-loss{color:var(--loss)}.t-stock{color:var(--violet)}.t-warn{color:var(--amber)}.t-cyc{color:var(--primary)}
+/* money */
+.money{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
+.money small{font-size:.78em;color:var(--muted);font-weight:500;margin-left:3px}
+/* ── components ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.pad{padding:20px}.pad16{padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid transparent;line-height:1.2}
+.btn-p{background:var(--primary);color:var(--on-primary)}
+.btn-o{background:var(--surface);border-color:var(--border);color:var(--text)}
+.btn-g{color:var(--muted)}.btn-g:hover{background:var(--tint)}
+.btn-d{background:var(--loss);color:var(--on-loss)}
+.btn-dg{color:var(--loss)}
+.btn-s{padding:6px 12px;font-size:13px}
+.ib{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--muted)}
+.ib:hover{background:var(--tint);color:var(--text)}
+.ib.r:hover{color:var(--loss)}.ib.bl:hover{color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;line-height:1.6}
+.p-in{background:color-mix(in srgb,var(--profit) 13%,transparent);color:var(--profit)}
+.p-loss{background:color-mix(in srgb,var(--loss) 13%,transparent);color:var(--loss)}
+.p-owed{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.p-warn{background:color-mix(in srgb,var(--amber) 15%,transparent);color:var(--amber)}
+.p-stock{background:color-mix(in srgb,var(--violet) 14%,transparent);color:var(--violet)}
+.p-cyc{background:var(--soft);color:var(--primary)}
+.p-mut{background:var(--tint);color:var(--muted)}
+.tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--border);background:var(--surface);border-radius:8px;width:fit-content;max-width:100%;overflow-x:auto}
+.tabs button{padding:8px 16px;border-radius:6px;font-weight:700;font-size:14px;color:var(--muted);white-space:nowrap}
+.tabs button.on{background:var(--primary);color:var(--on-primary)}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{padding:7px 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button+button{border-inline-start:1px solid var(--border)}
+.seg button.on{background:var(--tint);color:var(--text)}
+/* inputs */
+.in{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;min-width:0}
+.in .ph{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.in.sel::after{content:"";margin-inline-start:auto;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);flex:none}
+.in.dis{background:var(--tint);color:var(--muted)}
+input.in{width:100%;outline:none}
+.lbl{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.lbl .req{color:var(--loss);margin-inline-start:3px}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.tb{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tb .srch{flex:1;min-width:240px}
+/* table */
+.tw{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.tw .sc{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{background:var(--tint);color:var(--muted);font-size:12px;font-weight:700;text-align:start;padding:10px 14px;white-space:nowrap;border-bottom:1px solid var(--border)}
+table.t td{white-space:nowrap;padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.t tr:last-child td{border-bottom:0}
+table.t .te{text-align:end}
+table.t tr.click{cursor:pointer}table.t tr.click:hover td{background:color-mix(in srgb,var(--tint) 60%,transparent)}
+table.t tr.selr td{background:var(--soft)}
+table.t tr.struck td{color:var(--muted);text-decoration:line-through}
+.lnk{color:var(--primary);font-weight:600;text-decoration:none;cursor:pointer}
+.code{font-family:var(--fm);font-size:12px;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.pg{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);gap:12px;flex-wrap:wrap}
+.pg .pb{display:flex;gap:4px}
+.pg .pb button{min-width:32px;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-weight:600;color:var(--text)}
+.pg .pb button.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+/* Big Number stat */
+.stats{display:grid;gap:16px}
+.stat{container-type:inline-size;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px 14px;border-top:3px solid var(--tc,var(--c-primary));min-width:0}
+.stat .sl{display:flex;align-items:center;gap:6px;padding-inline-end:48px;font:700 13px/1.2 var(--fd);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app[lang=ar] .stat .sl{text-transform:none;letter-spacing:0;font-size:13px}
+.stat .si{position:absolute;top:13px;inset-inline-end:14px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--ic);background:color-mix(in srgb,var(--ic) 12%,transparent)}
+.stat .sv{margin-top:10px;font:800 min(34px,11.5cqi)/1 "Barlow Condensed","Cairo",sans-serif;white-space:nowrap;direction:ltr;unicode-bidi:isolate;display:block;text-align:start}
+.app[dir=rtl] .stat .sv{text-align:right}
+.stat .sv small{font:500 13px Figtree,sans-serif;color:var(--muted);margin-left:5px}
+.stat .ss{margin-top:8px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .subj{font-size:13px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline-end:44px}
+.tn-in{--tc:var(--c-success);--ic:var(--profit)}.tn-owed{--tc:var(--c-info);--ic:var(--accent)}.tn-loss{--tc:var(--c-loss);--ic:var(--loss)}.tn-stock{--tc:var(--c-stock);--ic:var(--violet)}.tn-warn{--tc:var(--c-warn);--ic:var(--amber)}.tn-cyc{--tc:var(--c-primary);--ic:var(--primary)}
+/* banners */
+.ban{display:flex;align-items:center;gap:10px;border-radius:10px;padding:12px 16px;font-size:14px;border:1px solid}
+.ban.loss{border-color:color-mix(in srgb,var(--loss) 30%,transparent);background:color-mix(in srgb,var(--loss) 6%,transparent);color:var(--loss)}
+.ban.warn{border-color:color-mix(in srgb,var(--amber) 30%,transparent);background:color-mix(in srgb,var(--amber) 8%,transparent);color:var(--amber)}
+.ban.info{border-color:color-mix(in srgb,var(--accent) 30%,transparent);background:color-mix(in srgb,var(--accent) 6%,transparent);color:var(--text)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:40px 20px;color:var(--muted)}
+.empty .ei{width:52px;height:52px;border-radius:50%;background:var(--tint);display:grid;place-items:center;color:var(--muted)}
+.empty b{color:var(--text);font-size:15px}
+/* dialog */
+.ov{position:fixed;inset:40px 0 0 0;background:rgba(8,10,14,.55);z-index:500;display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto}
+.dlg{width:560px;max-width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.dlg.wide{width:720px}
+.dlg .dh{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--border)}
+.dlg .dh h3{font-size:17px;font-weight:700;flex:1}
+.dlg .db{padding:20px;display:flex;flex-direction:column;gap:16px}
+.dlg .df{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--border)}
+.drw{position:fixed;top:40px;bottom:0;inset-inline-end:0;width:460px;max-width:100%;background:var(--surface);border-inline-start:1px solid var(--border);z-index:510;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(0,0,0,.25)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border);border-radius:10px;cursor:pointer}
+.choice.on{border-color:var(--primary);background:var(--soft)}
+.radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);flex:none;margin-top:3px}
+.choice.on .radio{border:5px solid var(--primary)}
+.optt{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;border-radius:10px;border:1px dashed var(--border);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.optt .ob{font:800 13px/1 "Barlow Condensed",sans-serif;background:var(--text);color:var(--surface);border-radius:6px;padding:5px 8px;letter-spacing:.05em;flex:none}
+.optt .ot{font-weight:700;font-size:14px}
+.optt .od{font-size:13px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--tint);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.kv .k{font-size:12px;color:var(--muted)}.kv .v{font-weight:600}
+.dv{height:1px;background:var(--border)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;font-size:13px;font-weight:600;background:var(--surface);color:var(--muted);white-space:nowrap}
+.chip.on{border-color:var(--primary);color:var(--primary);background:var(--soft)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#14161B;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:900}
+.obs th{background:var(--sidebar)!important;color:#E6E9EF!important;font-family:var(--fd);font-size:13px!important;letter-spacing:.03em}
+.app.dark .obs th{background:var(--canvas)!important}
+/* ── phone / narrow (container queries on the frame) ── */
+@container app (max-width:1159px){
+ .sb{display:none}
+ .hd{height:56px;padding:0 12px;top:40px}
+ .hd .po{display:none}
+ .hd .phb{display:flex}
+ .hd .hb .lt{display:none}
+ .hd .hb{padding:6px}
+ .hd .av{display:none}
+ .ct{padding:16px 14px 90px;gap:16px}
+ .h1{font-size:24px}
+ .pbar{display:flex;position:sticky;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--border);justify-content:space-around;padding:6px 4px 10px}
+ .pbar a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--muted);min-width:56px;text-decoration:none}
+ .pbar a.on{color:var(--primary)}
+ .stat .si{width:36px;height:36px}
+ .fgrid,.kv{grid-template-columns:1fr}
+ .tb>.in{flex:1 1 140px}
+ .tb>.srch{min-width:0;flex-basis:100%}
+ .dlg,.dlg.wide{width:370px}
+ .ov{padding:16px 10px;align-items:flex-end}
+ .drw{width:390px;top:auto;height:82vh;inset-inline-end:auto;left:50%;transform:translateX(-50%);border-radius:14px 14px 0 0;border:1px solid var(--border)}
+ .optt .od{font-size:12px}
+ .tabs{max-width:100%}
+ .hide-ph{display:none!important}
+}
+@container app (min-width:1160px){.only-ph{display:none!important}}
+
+.nm{display:block}.app[dir=ltr] .nm{text-align:left}.app[dir=rtl] .nm{text-align:right}
+.av{font-family:var(--fu)}
+.selr{background:var(--soft)!important;box-shadow:inset 3px 0 0 var(--primary)}.app[dir=rtl] .selr{box-shadow:inset -3px 0 0 var(--primary)}
+
+</style></head><body>
+<div id="cb"></div><div id="stage"></div>
+<script>
+const ICONS={"SquaresFour":"<path d=\"M112,56v48a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8h48A8,8,0,0,1,112,56Zm88-8H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V56A8,8,0,0,0,200,48Zm-96,96H56a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,104,144Zm96,0H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,200,144Z\" opacity=\"0.2\"/><path d=\"M200,136H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48ZM104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Z\"/>","ChartBar":"<path d=\"M208,40V208H152V40Z\" opacity=\"0.2\"/><path d=\"M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z\"/>","Path":"<path d=\"M224,200a24,24,0,1,1-24-24A24,24,0,0,1,224,200Z\" opacity=\"0.2\"/><path d=\"M200,168a32.06,32.06,0,0,0-31,24H72a32,32,0,0,1,0-64h96a40,40,0,0,0,0-80H72a8,8,0,0,0,0,16h96a24,24,0,0,1,0,48H72a48,48,0,0,0,0,96h97a32,32,0,1,0,31-40Zm0,48a16,16,0,1,1,16-16A16,16,0,0,1,200,216Z\"/>","Factory":"<path d=\"M216,136v80H40V88l64,48V88l64,48Z\" opacity=\"0.2\"/><path d=\"M116,176a8,8,0,0,1-8,8H80a8,8,0,0,1,0-16h28A8,8,0,0,1,116,176Zm60-8H148a8,8,0,0,0,0,16h28a8,8,0,0,0,0-16Zm64,48a8,8,0,0,1-8,8H24a8,8,0,0,1,0-16h8V88a8,8,0,0,1,12.8-6.4L96,120V88a8,8,0,0,1,12.8-6.4l38.74,29.05L159.1,29.74A16.08,16.08,0,0,1,174.94,16h18.12A16.08,16.08,0,0,1,208.9,29.74l15,105.13s.08.78.08,1.13v72h8A8,8,0,0,1,240,216Zm-77.86-94.4,8.53,6.4h36.11L193.06,32H174.94ZM48,208H208V144H168a8,8,0,0,1-4.8-1.6l-14.4-10.8,0,0L112,104v32a8,8,0,0,1-12.8,6.4L48,104Z\"/>","Package":"<path d=\"M128,129.09V232a8,8,0,0,1-3.84-1l-88-48.18a8,8,0,0,1-4.16-7V80.18a8,8,0,0,1,.7-3.25Z\" opacity=\"0.2\"/><path d=\"M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44-29.77,16.3-80.35-44ZM128,120,47.66,76l33.9-18.56,80.34,44ZM40,90l80,43.78v85.79L40,175.82Zm176,85.78h0l-80,43.79V133.82l32-17.51V152a8,8,0,0,0,16,0V107.55L216,90v85.77Z\"/>","Stack":"<path d=\"M224,80l-96,56L32,80l96-56Z\" opacity=\"0.2\"/><path d=\"M230.91,172A8,8,0,0,1,228,182.91l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,36,169.09l92,53.65,92-53.65A8,8,0,0,1,230.91,172ZM220,121.09l-92,53.65L36,121.09A8,8,0,0,0,28,134.91l96,56a8,8,0,0,0,8.06,0l96-56A8,8,0,1,0,220,121.09ZM24,80a8,8,0,0,1,4-6.91l96-56a8,8,0,0,1,8.06,0l96,56a8,8,0,0,1,0,13.82l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,24,80Zm23.88,0L128,126.74,208.12,80,128,33.26Z\"/>","Globe":"<path d=\"M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z\" opacity=\"0.2\"/><path d=\"M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z\"/>","Percent":"<path d=\"M95.8,56.2a28,28,0,1,1-39.6,0A28,28,0,0,1,95.8,56.2Zm104,104a28,28,0,1,0,0,39.6A28,28,0,0,0,199.8,160.2Z\" opacity=\"0.2\"/><path d=\"M205.66,61.64l-144,144a8,8,0,0,1-11.32-11.32l144-144a8,8,0,0,1,11.32,11.31ZM50.54,101.44a36,36,0,0,1,50.92-50.91h0a36,36,0,0,1-50.92,50.91ZM56,76A20,20,0,1,0,90.14,61.84h0A20,20,0,0,0,56,76ZM216,180a36,36,0,1,1-10.54-25.46h0A35.76,35.76,0,0,1,216,180Zm-16,0a20,20,0,1,0-5.86,14.14A19.87,19.87,0,0,0,200,180Z\"/>","ShoppingBag":"<path d=\"M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z\" opacity=\"0.2\"/><path d=\"M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM176,88a48,48,0,0,1-96,0,8,8,0,0,1,16,0,32,32,0,0,0,64,0,8,8,0,0,1,16,0Z\"/>","UsersThree":"<path d=\"M168,144a40,40,0,1,1-40-40A40,40,0,0,1,168,144ZM64,56A32,32,0,1,0,96,88,32,32,0,0,0,64,56Zm128,0a32,32,0,1,0,32,32A32,32,0,0,0,192,56Z\" opacity=\"0.2\"/><path d=\"M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1,0-16,24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.85,8,57,57,0,0,0-98.15,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z\"/>","CreditCard":"<path d=\"M232,96v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V96Z\" opacity=\"0.2\"/><path d=\"M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88H32V64Zm0,128H32V104H224v88Zm-16-24a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h32A8,8,0,0,1,208,168Zm-64,0a8,8,0,0,1-8,8H120a8,8,0,0,1,0-16h16A8,8,0,0,1,144,168Z\"/>","HandCoins":"<path d=\"M16,152H48v56H16a8,8,0,0,1-8-8V160A8,8,0,0,1,16,152ZM204,56a28,28,0,0,0-12,2.71h0A28,28,0,1,0,176,85.29h0A28,28,0,1,0,204,56Z\" opacity=\"0.2\"/><path d=\"M230.33,141.06a24.43,24.43,0,0,0-21.24-4.23l-41.84,9.62A28,28,0,0,0,140,112H89.94a31.82,31.82,0,0,0-22.63,9.37L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9ZM164,96a36,36,0,0,0,5.9-.48,36,36,0,1,0,28.22-47A36,36,0,1,0,164,96Zm60-12a20,20,0,1,1-20-20A20,20,0,0,1,224,84ZM164,40a20,20,0,0,1,19.25,14.61,36,36,0,0,0-15,24.93A20.42,20.42,0,0,1,164,80a20,20,0,0,1,0-40Z\"/>","BookOpen":"<path d=\"M232,56V200H160a32,32,0,0,0-32,32,32,32,0,0,0-32-32H24V56H96a32,32,0,0,1,32,32,32,32,0,0,1,32-32Z\" opacity=\"0.2\"/><path d=\"M232,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64Z\"/>","Handshake":"<path d=\"M200,152l-40,40L96,176,40,136,72.68,70.63,128,56l55.32,14.63L183.6,72H144L98.34,116.29a8,8,0,0,0,1.38,12.42C117.23,139.9,141,139.13,160,120Z\" opacity=\"0.2\"/><path d=\"M254.3,107.91,228.78,56.85a16,16,0,0,0-21.47-7.15L182.44,62.13,130.05,48.27a8.14,8.14,0,0,0-4.1,0L73.56,62.13,48.69,49.7a16,16,0,0,0-21.47,7.15L1.7,107.9a16,16,0,0,0,7.15,21.47l27,13.51,55.49,39.63a8.06,8.06,0,0,0,2.71,1.25l64,16a8,8,0,0,0,7.6-2.1l55.07-55.08,26.42-13.21a16,16,0,0,0,7.15-21.46Zm-54.89,33.37L165,113.72a8,8,0,0,0-10.68.61C136.51,132.27,116.66,130,104,122L147.24,80h31.81l27.21,54.41ZM41.53,64,62,74.22,36.43,125.27,16,115.06Zm116,119.13L99.42,168.61l-49.2-35.14,28-56L128,64.28l9.8,2.59-45,43.68-.08.09a16,16,0,0,0,2.72,24.81c20.56,13.13,45.37,11,64.91-5L188,152.66Zm62-57.87-25.52-51L214.47,64,240,115.06Zm-87.75,92.67a8,8,0,0,1-7.75,6.06,8.13,8.13,0,0,1-1.95-.24L80.41,213.33a7.89,7.89,0,0,1-2.71-1.25L51.35,193.26a8,8,0,0,1,9.3-13l25.11,17.94L126,208.24A8,8,0,0,1,131.82,217.94Z\"/>","GearSix":"<path d=\"M230.1,108.76,198.25,90.62c-.64-1.16-1.31-2.29-2-3.41l-.12-36A104.61,104.61,0,0,0,162,32L130,49.89c-1.34,0-2.69,0-4,0L94,32A104.58,104.58,0,0,0,59.89,51.25l-.16,36c-.7,1.12-1.37,2.26-2,3.41l-31.84,18.1a99.15,99.15,0,0,0,0,38.46l31.85,18.14c.64,1.16,1.31,2.29,2,3.41l.12,36A104.61,104.61,0,0,0,94,224l32-17.87c1.34,0,2.69,0,4,0L162,224a104.58,104.58,0,0,0,34.08-19.25l.16-36c.7-1.12,1.37-2.26,2-3.41l31.84-18.1A99.15,99.15,0,0,0,230.1,108.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z\" opacity=\"0.2\"/><path d=\"M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.1,8.1,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8,8,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z\"/>","Eye":"<path d=\"M128,56C48,56,16,128,16,128s32,72,112,72,112-72,112-72S208,56,128,56Zm0,112a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z\" opacity=\"0.2\"/><path d=\"M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z\"/>","PencilSimple":"<path d=\"M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z\" opacity=\"0.2\"/><path d=\"M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z\"/>","MagnifyingGlass":"<path d=\"M192,112a80,80,0,1,1-80-80A80,80,0,0,1,192,112Z\" opacity=\"0.2\"/><path d=\"M229.66,218.34,179.6,168.28a88.21,88.21,0,1,0-11.32,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z\"/>","List":"<path d=\"M216,64V192H40V64Z\" opacity=\"0.2\"/><path d=\"M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z\"/>","CaretDown":"<path d=\"M208,96l-80,80L48,96Z\" opacity=\"0.2\"/><path d=\"M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z\"/>","CaretLeft":"<path d=\"M160,48V208L80,128Z\" opacity=\"0.2\"/><path d=\"M163.06,40.61a8,8,0,0,0-8.72,1.73l-80,80a8,8,0,0,0,0,11.32l80,80A8,8,0,0,0,168,208V48A8,8,0,0,0,163.06,40.61ZM152,188.69,91.31,128,152,67.31Z\"/>","CaretRight":"<path d=\"M176,128,96,208V48Z\" opacity=\"0.2\"/><path d=\"M181.66,122.34l-80-80A8,8,0,0,0,88,48V208a8,8,0,0,0,13.66,5.66l80-80A8,8,0,0,0,181.66,122.34ZM104,188.69V67.31L164.69,128Z\"/>","SignOut":"<path d=\"M224,56V200a16,16,0,0,1-16,16H48V40H208A16,16,0,0,1,224,56Z\" opacity=\"0.2\"/><path d=\"M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40a8,8,0,0,0-11.32,11.32L204.69,120H112a8,8,0,0,0,0,16h92.69l-26.35,26.34a8,8,0,0,0,11.32,11.32l40-40A8,8,0,0,0,229.66,122.34Z\"/>","Bell":"<path d=\"M208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192Z\" opacity=\"0.2\"/><path d=\"M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z\"/>","Sun":"<path d=\"M184,128a56,56,0,1,1-56-56A56,56,0,0,1,184,128Z\" opacity=\"0.2\"/><path d=\"M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z\"/>","Moon":"<path d=\"M227.89,147.89A96,96,0,1,1,108.11,28.11,96.09,96.09,0,0,0,227.89,147.89Z\" opacity=\"0.2\"/><path d=\"M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z\"/>","ShieldCheck":"<path d=\"M216,56v56c0,96-88,120-88,120S40,208,40,112V56a8,8,0,0,1,8-8H208A8,8,0,0,1,216,56Z\" opacity=\"0.2\"/><path d=\"M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z\"/>","User":"<path d=\"M192,96a64,64,0,1,1-64-64A64,64,0,0,1,192,96Z\" opacity=\"0.2\"/><path d=\"M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z\"/>","ClockCounterClockwise":"<path d=\"M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z\" opacity=\"0.2\"/><path d=\"M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z\"/>","Phone":"<path d=\"M223.94,174.08A48.33,48.33,0,0,1,176,216,136,136,0,0,1,40,80,48.33,48.33,0,0,1,81.92,32.06a8,8,0,0,1,8.3,4.8l21.13,47.2a8,8,0,0,1-.66,7.53L89.32,117a7.93,7.93,0,0,0-.54,7.81c8.27,16.93,25.77,34.22,42.75,42.41a7.92,7.92,0,0,0,7.83-.59l25-21.3a8,8,0,0,1,7.59-.69l47.16,21.13A8,8,0,0,1,223.94,174.08Z\" opacity=\"0.2\"/><path d=\"M222.37,158.46l-47.11-21.11-.13-.06a16,16,0,0,0-15.17,1.4,8.12,8.12,0,0,0-.75.56L134.87,160c-15.42-7.49-31.34-23.29-38.83-38.51l20.78-24.71c.2-.25.39-.5.57-.77a16,16,0,0,0,1.32-15.06l0-.12L97.54,33.64a16,16,0,0,0-16.62-9.52A56.26,56.26,0,0,0,32,80c0,79.4,64.6,144,144,144a56.26,56.26,0,0,0,55.88-48.92A16,16,0,0,0,222.37,158.46ZM176,208A128.14,128.14,0,0,1,48,80,40.2,40.2,0,0,1,82.87,40a.61.61,0,0,0,0,.12l21,47L83.2,111.86a6.13,6.13,0,0,0-.57.77,16,16,0,0,0-1,15.7c9.06,18.53,27.73,37.06,46.46,46.11a16,16,0,0,0,15.75-1.14,8.44,8.44,0,0,0,.74-.56L168.89,152l47,21.05h0s.08,0,.11,0A40.21,40.21,0,0,1,176,208Z\"/>","Info":"<path d=\"M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z\" opacity=\"0.2\"/><path d=\"M144,176a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176Zm88-48A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128ZM124,96a12,12,0,1,0-12-12A12,12,0,0,0,124,96Z\"/>","ArrowUpRight":"<path d=\"M192,64V168L88,64Z\" opacity=\"0.2\"/><path d=\"M192,56H88a8,8,0,0,0-5.66,13.66L128.69,116,58.34,186.34a8,8,0,0,0,11.32,11.32L140,127.31l46.34,46.35A8,8,0,0,0,200,168V64A8,8,0,0,0,192,56Zm-8,92.69-38.34-38.34h0L107.31,72H184Z\"/>","ArrowDownRight":"<path d=\"M192,88V192H88Z\" opacity=\"0.2\"/><path d=\"M195.06,80.61a8,8,0,0,0-8.72,1.73L140,128.69,69.66,58.34A8,8,0,0,0,58.34,69.66L128.69,140,82.34,186.34A8,8,0,0,0,88,200H192a8,8,0,0,0,8-8V88A8,8,0,0,0,195.06,80.61ZM184,184H107.31l38.34-38.34h0L184,107.31Z\"/>","ArrowLeft":"<path d=\"M112,56V200L40,128Z\" opacity=\"0.2\"/><path d=\"M216,120H120V56a8,8,0,0,0-13.66-5.66l-72,72a8,8,0,0,0,0,11.32l72,72A8,8,0,0,0,120,200V136h96a8,8,0,0,0,0-16ZM104,180.69,51.31,128,104,75.31Z\"/>","ArrowRight":"<path d=\"M216,128l-72,72V56Z\" opacity=\"0.2\"/><path d=\"M221.66,122.34l-72-72A8,8,0,0,0,136,56v64H40a8,8,0,0,0,0,16h96v64a8,8,0,0,0,13.66,5.66l72-72A8,8,0,0,0,221.66,122.34ZM152,180.69V75.31L204.69,128Z\"/>","CalendarBlank":"<path d=\"M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z\" opacity=\"0.2\"/><path d=\"M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z\"/>","Money":"<path d=\"M160,128a32,32,0,1,1-32-32A32,32,0,0,1,160,128Zm40-64a48.85,48.85,0,0,0,40,40V64Zm0,128h40V152A48.85,48.85,0,0,0,200,192ZM16,152v40H56A48.85,48.85,0,0,0,16,152Zm0-48A48.85,48.85,0,0,0,56,64H16Z\" opacity=\"0.2\"/><path d=\"M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152ZM240,56H16a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8H240a8,8,0,0,0,8-8V64A8,8,0,0,0,240,56ZM24,72H45.37A40.81,40.81,0,0,1,24,93.37Zm0,112V162.63A40.81,40.81,0,0,1,45.37,184Zm208,0H210.63A40.81,40.81,0,0,1,232,162.63Zm0-38.35A56.78,56.78,0,0,0,193.65,184H62.35A56.78,56.78,0,0,0,24,145.65v-35.3A56.78,56.78,0,0,0,62.35,72h131.3A56.78,56.78,0,0,0,232,110.35Zm0-52.28A40.81,40.81,0,0,1,210.63,72H232Z\"/>","Key":"<path d=\"M232,98.36C230.73,136.92,198.67,168,160.09,168a71.68,71.68,0,0,1-26.92-5.17h0L120,176H96v24H72v24H40a8,8,0,0,1-8-8V187.31a8,8,0,0,1,2.34-5.65l58.83-58.83h0A71.68,71.68,0,0,1,88,95.91c0-38.58,31.08-70.64,69.64-71.87A72,72,0,0,1,232,98.36Z\" opacity=\"0.2\"/><path d=\"M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z\"/>","CurrencyCircleDollar":"<path d=\"M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z\" opacity=\"0.2\"/><path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm40-68a28,28,0,0,1-28,28h-4v8a8,8,0,0,1-16,0v-8H104a8,8,0,0,1,0-16h36a12,12,0,0,0,0-24H116a28,28,0,0,1,0-56h4V72a8,8,0,0,1,16,0v8h16a8,8,0,0,1,0,16H116a12,12,0,0,0,0,24h24A28,28,0,0,1,168,148Z\"/>","DotsThree":"<path d=\"M240,96v64a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V96A16,16,0,0,1,32,80H224A16,16,0,0,1,240,96Z\" opacity=\"0.2\"/><path d=\"M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z\"/>","ArrowsDownUp":"<path d=\"M176,48V208H80V48Z\" opacity=\"0.2\"/><path d=\"M117.66,170.34a8,8,0,0,1,0,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L72,188.69V48a8,8,0,0,1,16,0V188.69l18.34-18.35A8,8,0,0,1,117.66,170.34Zm96-96-32-32a8,8,0,0,0-11.32,0l-32,32a8,8,0,0,0,11.32,11.32L168,67.31V208a8,8,0,0,0,16,0V67.31l18.34,18.35a8,8,0,0,0,11.32-11.32Z\"/>","PlusB":"<path d=\"M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z\"/>","XB":"<path d=\"M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z\"/>"};
+/* /settings — tabs: Settings, Exchange rates, Audit logs. Main dialogs: change a rate; an audit entry's detail. */
+const FX = [
+  { c: 'EGP', n: ['Egyptian pound', 'الجنيه المصري'], r: 1, base: 1 },
+  { c: 'CNY', n: ['Chinese yuan', 'اليوان الصيني'], r: 6.95, d: '2026-12-14', prev: 6.88 },
+  { c: 'AED', n: ['UAE dirham', 'الدرهم الإماراتي'], r: 13.45, d: '2026-12-01', prev: 13.52 },
+  { c: 'USD', n: ['US dollar', 'الدولار الأمريكي'], r: 49.3, d: '2026-11-20', prev: 49.1 },
+  { c: 'GBP', n: ['Pound sterling', 'الجنيه الإسترليني'], r: null },
+];
+const ACT = { CREATE: ['Created', 'إنشاء', 'in'], UPDATE: ['Updated', 'تعديل', 'owed'], DELETE: ['Deleted', 'حذف', 'loss'], REVERSE: ['Reversed', 'عكس', 'warn'], PRICE_CHANGE: ['Price changed', 'تغيير سعر', 'stock'], TRANSITION: ['Status changed', 'تغيير حالة', 'owed'], APPROVE: ['Approved', 'اعتماد', 'in'], LOGIN: ['Signed in', 'تسجيل دخول', 'mut'] };
+const ENT = { Payment: ['Payment', 'دفعة'], LedgerEntry: ['Ledger entry', 'قيد'], Product: ['Product', 'منتج'], Cycle: ['Cycle', 'دورة'], Settlement: ['Settlement', 'تسوية'], Customer: ['Customer', 'عميل'], User: ['User', 'مستخدم'], Lender: ['Lender', 'مُقرض'], CurrencyRate: ['Exchange rate', 'سعر صرف'] };
+const LOG = [
+  { t: '2026-12-18 09:42', who: 'Karim Adel', a: 'CREATE', e: 'Payment', r: 'TRX-88412093 · 1,284,500.00 EGP', ch: [['amount', null, '1,284,500.00'], ['method', null, 'Bank transfer'], ['customer', null, 'شركة الأمل لقطع غيار الموتوسيكلات…']] },
+  { t: '2026-12-18 09:15', who: 'Omar Saleh', a: 'CREATE', e: 'LedgerEntry', r: 'Fuel · 1,250.00 EGP', ch: [['category', null, 'Fuel'], ['amount', null, '1,250.00']] },
+  { t: '2026-12-17 18:03', who: 'Youssef Nabil', a: 'REVERSE', e: 'Payment', r: 'RCPT-004498', ch: [['status', 'Recorded', 'Reversed'], ['reason', null, 'Entered twice']] },
+  { t: '2026-12-17 17:40', who: 'Karim Adel', a: 'PRICE_CHANGE', e: 'Product', r: 'Brake pads – Bajaj Boxer 150 (front)', ch: [['unitPrice', '185.00', '210.00']] },
+  { t: '2026-12-17 16:22', who: null, a: 'TRANSITION', e: 'Cycle', r: 'CYC-2026-0007', ch: [['status', 'In customs', 'Selling']] },
+  { t: '2026-12-17 12:10', who: 'Karim Adel', a: 'APPROVE', e: 'Settlement', r: 'CYC-2026-0006', ch: [['status', 'Draft', 'Approved']] },
+  { t: '2026-12-16 11:00', who: 'Omar Saleh', a: 'UPDATE', e: 'Customer', r: 'شركة الأمل لقطع غيار الموتوسيكلات والتوكيلات التجارية – فرع المنصورة', ch: [['phone', '+20 50 223 1100', '+20 50 223 1188']] },
+  { t: '2026-12-15 15:30', who: 'Youssef Nabil', a: 'CREATE', e: 'Lender', r: 'Sherif Mansour', ch: [['name', null, 'Sherif Mansour']] },
+  { t: '2026-12-15 09:02', who: 'Karim Adel', a: 'LOGIN', e: 'User', r: 'karim@sf-moto.com', ch: [] },
+  { t: '2026-12-14 14:18', who: 'Omar Saleh', a: 'DELETE', e: 'Product', r: 'Chain kit 428H – sample', ch: [['name', 'Chain kit 428H – sample', null]] },
+  { t: '2026-12-14 10:31', who: 'Karim Adel', a: 'UPDATE', e: 'CurrencyRate', r: 'CNY', ch: [['rateToEgp', '6.88', '6.95']] },
+];
+const FLD = { amount: ['Amount', 'المبلغ'], method: ['Payment method', 'طريقة الدفع'], customer: ['Customer', 'العميل'], category: ['Category', 'الفئة'], status: ['Status', 'الحالة'], reason: ['Reason', 'السبب'], unitPrice: ['Unit price', 'سعر الوحدة'], phone: ['Phone', 'الهاتف'], rateToEgp: ['Exchange rate', 'سعر الصرف'], name: ['Name', 'الاسم'] };
+const actP = (a) => pill(L(ACT[a][0], ACT[a][1]), ACT[a][2]);
+const who = (l) => (l.who ? `<bdi>${l.who}</bdi>` : `<span class="mut">${L('System', 'النظام')}</span>`);
+const ent = (e) => L(...ENT[e]);
+const prefill = () => `<div class="ban info sm">${ic('Info', 's16 t-owed')}<span>${L('These rates only prefill forms. Every order, payment and receipt keeps the rate it was recorded at, so changing one here changes nothing already recorded.', 'هذه الأسعار تُعبّئ النماذج فقط. يحتفظ كل طلب ودفعة وإيصال بالسعر الذي سُجّل به، فتغيير السعر هنا لا يغيّر شيئًا مسجّلًا.')}</span></div>`;
+const rateV = (f) => (f.base ? `<span class="xs mut">${L('Base currency', 'العملة الأساسية')}</span>` : f.r == null ? `<span class="mut">${L('No rate yet', 'لا يوجد سعر بعد')}</span>` : `<b dir="ltr">${f.r.toFixed(4).replace(/0{1,2}$/, '')}</b>`);
+const PAGE = {
+  title: 'Settings', route: '/settings', nav: 'settings',
+  tabs: [{ k: 'settings', l: ['Settings', 'الإعدادات'] }, { k: 'fx-rates', l: ['Exchange rates', 'أسعار الصرف'] }, { k: 'audit-logs', l: ['Audit Logs', 'سجلات التدقيق'] }],
+  opts: {
+    A: { t: ['As built — v2 today', 'كما هي الآن في الإصدار الثاني'], d: ['Three tabs: profile, language and password cards; a rates table with a note; the audit table with its filters and a detail dialog.', 'ثلاثة تبويبات: بطاقات الملف الشخصي واللغة وكلمة المرور؛ وجدول أسعار مع ملاحظة؛ وجدول التدقيق بمرشحاته ونافذة التفاصيل.'] },
+    B: { t: ['B — Side menu, rate cards, activity feed', 'ب — قائمة جانبية، وبطاقات أسعار، وموجز نشاط'], d: ['The tabs become a side menu like a phone’s settings; each rate is a big card with its last move; the audit log reads as sentences by day (“Omar updated a customer’s phone”).', 'تصبح التبويبات قائمة جانبية كإعدادات الهاتف؛ وكل سعر بطاقة كبيرة مع آخر تغيّر له؛ ويُقرأ سجل التدقيق كجمل مرتبة حسب اليوم.'] },
+    C: { t: ['C — One page with anchors, dense log', 'ج — صفحة واحدة بروابط داخلية، وسجل كثيف'], d: ['Everything on one scrolling page with a sticky jump bar; rates edit in place with a converter beside them; the audit log is a compact console whose rows open to a before/after diff.', 'كل شيء في صفحة واحدة مع شريط انتقال ثابت؛ تُعدَّل الأسعار في مكانها مع محوّل بجانبها؛ وسجل التدقيق مضغوط تُفتح صفوفه على مقارنة قبل/بعد.'] },
+  },
+  mainDialogs: [['fx-rates', 'rate', 'A'], ['audit-logs', 'log', 'A'], ['fx-rates', 'add', 'B']],
+  render() {
+    if (S.opt === 'A') return tabs(PAGE.tabs, S.tab) + (S.tab === 'settings' ? setA() : S.tab === 'fx-rates' ? fxA() : auditA());
+    if (S.opt === 'B') {
+      const phone = S.dev === 'phone';
+      const icn = { settings: 'User', 'fx-rates': 'CurrencyCircleDollar', 'audit-logs': 'ClockCounterClockwise' };
+      const nav = `<nav class="card" data-scroll style="padding:8px;${phone ? 'display:flex;gap:4px;overflow-x:auto;width:100%' : 'width:240px;flex:none;position:sticky;top:125px'}">${PAGE.tabs.map((t) => `<button data-a="tab" data-v="${t.k}" class="row g12" style="width:${phone ? 'auto' : '100%'};padding:10px 12px;border-radius:8px;font-weight:600;white-space:nowrap;${S.tab === t.k ? 'background:var(--soft);color:var(--primary)' : 'color:var(--text)'}"><span class="av" style="width:30px;height:30px;${S.tab === t.k ? '' : 'background:var(--tint);color:var(--muted)'}">${ic(icn[t.k], 's16')}</span>${tx(t.l)}${phone ? '' : `<span class="ms-auto mut">${ic('CaretRight', 's14')}</span>`}</button>`).join('')}</nav>`;
+      return `<div class="${phone ? 'col g16' : 'row g24'}" style="align-items:flex-start">${nav}<div class="grow col g24" style="min-width:0;${phone ? 'width:100%' : ''}">${S.tab === 'settings' ? setB() : S.tab === 'fx-rates' ? fxB() : auditB()}</div></div>`;
+    }
+    const anch = `<div class="row g8" style="position:sticky;top:109px;z-index:10;background:var(--canvas);padding:8px 0;border-bottom:1px solid var(--border);overflow-x:auto">${[['settings', L('Profile', 'الملف الشخصي')], ['settings', L('Language', 'اللغة')], ['settings', L('Password', 'كلمة المرور')], ['fx-rates', L('Exchange rates', 'أسعار الصرف')], ['audit-logs', L('Audit log', 'سجل التدقيق')]].map(([k, l], i) => `<button class="chip ${S.tab === k && (k !== 'settings' || i === 0) ? 'on' : ''}" data-a="tab" data-v="${k}">${l}</button>`).join('')}</div>`;
+    return `<h1 class="h1">${L('Settings', 'الإعدادات')}</h1>${anch}${setC()}${fxC()}${auditC()}`;
+  },
+  dialog(d) {
+    if (d === 'rate') return dialog(L('CNY rate', 'سعر اليوان'), `${field(L('Rate (CNY → EGP)', 'السعر (يوان ← جنيه)'), inp('6.95', { dir: 'ltr' }), { req: true, hint: L('Above zero, at most four decimals', 'أكبر من صفر، وأربع خانات عشرية كحد أقصى') })}<p class="xs mut">${L('Last changed', 'آخر تغيير')}: ${dt('2026-12-14')}</p>`, foot(L('Save', 'حفظ'), { toast: L('CNY rate saved', 'تم حفظ سعر اليوان') }));
+    if (d === 'add') return dialog(L('Add a currency', 'إضافة عملة'), `${field(L('Currency code', 'رمز العملة'), inp('SAR', { dir: 'ltr' }), { req: true, hint: L('Three letters, such as GBP or SAR', 'ثلاثة أحرف، مثل GBP أو SAR') })}${field(L('Rate (SAR → EGP)', 'السعر (ريال ← جنيه)'), inp('13.14', { dir: 'ltr' }), { req: true, hint: L('Above zero, at most four decimals', 'أكبر من صفر، وأربع خانات عشرية كحد أقصى') })}`, foot(L('Add currency', 'إضافة عملة'), { toast: L('SAR added', 'تمت إضافة الريال') }));
+    const l = LOG[+(S.dx || 6)];
+    return dialog(`${L('Action', 'الإجراء')}: ${L(ACT[l.a][0], ACT[l.a][1])}`, `<div class="kv">${[[L('Timestamp', 'الوقت'), dt(l.t)], [L('Actor', 'المنفّذ'), who(l)], [L('Action', 'الإجراء'), actP(l.a)], [L('Entity', 'الكيان'), ent(l.e)], [L('Record', 'السجل'), `<span dir="auto">${l.r}</span>`], [L('IP Address', 'عنوان IP'), '<span dir="ltr">156.204.18.77</span>']].map(([k, v]) => `<div style="min-width:0"><div class="k">${k}</div><div class="v ell">${v}</div></div>`).join('')}</div><div><b class="sm">${L('What changed', 'ما الذي تغيّر')}</b>${diffT(l)}</div><div><b class="sm">${L('User Agent', 'متصفح المستخدم')}</b><p class="mono mut" dir="ltr" style="margin-top:4px;word-break:break-all;text-align:start">Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 Safari/17.6</p></div>`, '', { wide: true });
+  },
+};
+function diffT(l) {
+  return l.ch.length ? tbl([
+    { h: L('Field', 'الحقل'), cell: (c) => L(...FLD[c[0]]) },
+    { h: L('Before', 'قبل'), cell: (c) => (c[1] == null ? '<span class="mut">—</span>' : `<span class="t-loss" style="text-decoration:line-through" dir="auto">${c[1]}</span>`) },
+    { h: L('After', 'بعد'), cell: (c) => (c[2] == null ? '<span class="mut">—</span>' : `<span class="t-in ell" style="display:inline-block;max-width:260px;vertical-align:bottom" dir="auto">${c[2]}</span>`) },
+  ], l.ch) : `<p class="sm mut">${L('Nothing changed — a sign-in.', 'لم يتغير شيء — تسجيل دخول.')}</p>`;
+}
+/* ── Settings tab ── */
+const sec = (icon, title, body, extra = '') => `<section class="card pad" style="${extra}"><h2 class="h2 row g8" style="margin-bottom:16px">${ic(icon, 's20 mut')}${title}</h2>${body}</section>`;
+const prof = () => `<div class="col g16">${field(L('Display Name', 'الاسم المعروض'), inp('Karim Adel', { dis: 1 }))}${field(L('Email', 'البريد الإلكتروني'), inp('karim@sf-moto.com', { dis: 1, dir: 'ltr' }))}${field(L('Role', 'الدور'), inp(L('Core partner', 'شريك أساسي'), { dis: 1 }))}</div>`;
+const lang = () => `<div class="row g12"><button class="btn btn-o" style="${!AR() ? 'border-color:var(--primary);background:var(--soft);color:var(--primary)' : ''}" data-a="lang" data-v="en">English</button><button class="btn btn-o" style="font-family:Cairo;${AR() ? 'border-color:var(--primary);background:var(--soft);color:var(--primary)' : ''}" data-a="lang" data-v="ar">العربية</button></div>`;
+const pw = () => `<div class="col g16">${field(L('Current Password', 'كلمة المرور الحالية'), inp('', { ph: '••••••••••' }), { req: true })}${field(L('New Password', 'كلمة المرور الجديدة'), inp('', { ph: '••••••••••' }), { req: true, hint: L('At least 10 characters, with a letter and a digit, and different from your current one.', '10 أحرف على الأقل، تتضمن حرفًا ورقمًا، ومختلفة عن الحالية.') })}${field(L('Confirm Password', 'تأكيد كلمة المرور'), inp('', { ph: '••••••••••' }), { req: true })}<button class="btn btn-p" style="width:fit-content" data-a="toast">${ic('Key', 's16')}${L('Change Password', 'تغيير كلمة المرور')}</button></div>`;
+function setA() {
+  const phone = S.dev === 'phone';
+  return `<h1 class="h1">${L('Settings', 'الإعدادات')}</h1><div style="display:grid;grid-template-columns:${phone ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)'};gap:24px;align-items:start"><div class="col g24">${sec('User', L('Profile', 'الملف الشخصي'), prof())}${sec('Globe', L('Language', 'اللغة'), lang())}</div>${sec('ShieldCheck', L('Security', 'الأمان'), pw())}</div>`;
+}
+function setB() {
+  return `<div class="card pad row g16 wrap" style="border-top:3px solid var(--c-primary)"><span class="av" style="width:64px;height:64px;font-size:24px">KA</span><div class="grow"><div class="h2" style="font-size:22px">Karim Adel</div><div class="sm mut" dir="ltr" style="text-align:start">karim@sf-moto.com</div><div style="margin-top:6px">${pill(L('Core partner', 'شريك أساسي'), 'cyc')}</div></div><p class="xs mut" style="max-width:260px">${L('Your name, email and role are set by a core partner.', 'يحدد الشريك الأساسي اسمك وبريدك ودورك.')}</p></div><div class="card" style="overflow:hidden">${[[ic('Globe', 's20 mut'), L('Language', 'اللغة'), L('The office and the documents you print', 'المكتب والمستندات التي تطبعها'), `<div class="seg"><button class="${!AR() ? 'on' : ''}" data-a="lang" data-v="en">English</button><button class="${AR() ? 'on' : ''}" data-a="lang" data-v="ar" style="font-family:Cairo">العربية</button></div>`], [ic('Moon', 's20 mut'), L('Appearance', 'المظهر'), L('Light or dark; the sidebar stays dark', 'فاتح أو داكن؛ تبقى القائمة الجانبية داكنة'), `<div class="seg"><button class="${S.theme === 'light' ? 'on' : ''}" data-a="theme" data-v="light">${L('Light', 'فاتح')}</button><button class="${S.theme === 'dark' ? 'on' : ''}" data-a="theme" data-v="dark">${L('Dark', 'داكن')}</button></div>`]].map(([i, t, h, c]) => `<div class="row wrap g12" style="padding:16px 20px;border-bottom:1px solid var(--border)">${i}<div class="grow"><b>${t}</b><div class="xs mut">${h}</div></div>${c}</div>`).join('')}<div class="row wrap g12" style="padding:16px 20px">${ic('ShieldCheck', 's20 mut')}<div class="grow"><b>${L('Password', 'كلمة المرور')}</b><div class="xs mut">${L('Last changed 3 Oct 2026', 'آخر تغيير 3 أكتوبر 2026')}</div></div><button class="btn btn-o btn-s" data-a="tog" data-v="pw">${ic('Key', 's16')}${L('Change Password', 'تغيير كلمة المرور')}</button></div>${S.open.pw ? `<div style="padding:0 20px 20px;max-width:520px">${pw()}</div>` : ''}</div>`;
+}
+function setC() {
+  return `<div style="display:grid;grid-template-columns:${S.dev === 'phone' ? 'minmax(0,1fr)' : 'repeat(3,minmax(0,1fr))'};gap:16px;align-items:start">${sec('User', L('Profile', 'الملف الشخصي'), prof())}${sec('Globe', L('Language', 'اللغة'), lang())}${sec('ShieldCheck', L('Password', 'كلمة المرور'), pw())}</div>`;
+}
+/* ── Exchange rates ── */
+const fxHead = (sub = true) => `<div class="row between wrap g16" style="align-items:flex-start"><div><h1 class="h1">${L('Exchange rates', 'أسعار الصرف')}</h1>${sub ? `<p class="sm mut" style="margin-top:4px">${L('What one unit of each currency is worth in Egyptian pounds', 'قيمة وحدة واحدة من كل عملة بالجنيه المصري')}</p>` : ''}</div><button class="btn btn-p" data-a="dlg" data-v="add">${ic('Plus', 's16')}${L('Add currency', 'إضافة عملة')}</button></div>`;
+function fxA() {
+  return fxHead() + prefill() + tbl([
+    { h: L('Currency', 'العملة'), cell: (f) => `<b>${f.c}</b> <span class="mut sm">${tx(f.n)}</span>` },
+    { h: L('Rate to EGP', 'السعر مقابل الجنيه'), cls: 'te', w: '10rem', cell: rateV },
+    { h: L('Last changed', 'آخر تغيير'), w: '10rem', cell: (f) => (f.d ? `<span class="mut">${dt(f.d)}</span>` : '<span class="mut">—</span>') },
+    { h: '', cls: 'te', w: '6.5rem', cell: (f) => (f.base ? '' : `<button class="ib bl" data-a="dlg" data-v="rate" title="${L(`${f.c} rate`, `سعر ${f.c}`)}">${ic('PencilSimple', 's16')}</button>`) },
+  ], FX);
+}
+function fxB() {
+  const card = (f) => {
+    const up = f.prev && f.r > f.prev;
+    return `<div class="card" style="padding:16px 18px;border-top:3px solid ${f.base ? 'var(--c-primary)' : f.r == null ? 'var(--c-warn)' : 'var(--c-info)'}"><div class="row between"><div><b class="dsp" style="font-size:18px">${f.c}</b><div class="xs mut">${tx(f.n)}</div></div>${f.base ? pill(L('Base', 'الأساس'), 'cyc') : `<button class="ib bl" data-a="dlg" data-v="rate">${ic('PencilSimple', 's16')}</button>`}</div><div style="font:800 36px/1.1 'Barlow Condensed',sans-serif;margin-top:10px;direction:ltr;text-align:${AR() ? 'right' : 'left'}">${f.base ? '1.00' : f.r == null ? '—' : f.r.toFixed(2)}<small style="font:500 13px Figtree;color:var(--muted)"> EGP</small></div><div class="xs ${f.r == null ? 't-warn' : 'mut'}" style="margin-top:6px">${f.base ? L('Everything is counted in pounds', 'كل شيء يُحسب بالجنيه') : f.r == null ? L('No rate yet — forms will ask for one', 'لا يوجد سعر بعد — ستطلبه النماذج') : `<span class="${up ? 't-loss' : 't-in'}">${up ? '▲' : '▼'} ${Math.abs(f.r - f.prev).toFixed(2)}</span> ${L('since', 'منذ')} ${dt(f.d)}`}</div></div>`;
+  };
+  return fxHead() + prefill() + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${S.dev === 'phone' ? 150 : 230}px,1fr));gap:16px">${FX.map(card).join('')}<button class="card" data-a="dlg" data-v="add" style="border-style:dashed;display:grid;place-items:center;min-height:150px;color:var(--muted)"><span class="col" style="align-items:center;gap:6px">${ic('Plus', 's24')}${L('Add currency', 'إضافة عملة')}</span></button></div>`;
+}
+function fxC() {
+  const phone = S.dev === 'phone';
+  const rows = FX.map((f) => `<tr><td><b>${f.c}</b> <span class="xs mut">${tx(f.n)}</span></td><td class="te">${f.base ? `<span class="xs mut">${L('Base currency', 'العملة الأساسية')}</span>` : `<input class="in" dir="ltr" value="${f.r ?? ''}" placeholder="${L('No rate yet', 'لا يوجد سعر')}" style="width:110px;height:34px;text-align:end;display:inline-flex">`}</td><td class="xs mut hide-ph">${f.d ? dt(f.d) : '—'}</td></tr>`).join('');
+  const conv = `<div class="card pad col g12"><b>${L('Converter', 'المحوّل')}</b><div class="row g8">${inp('2,500.00', { dir: 'ltr' })}<div class="in sel" style="width:100px">CNY</div></div><div class="row g8 mut sm">${ic('ArrowsDownUp', 's16')}${L('at today’s rate', 'بسعر اليوم')} 6.95</div><div style="font:800 32px/1 'Barlow Condensed',sans-serif" class="money">17,375.00 <small style="font:500 13px Figtree">EGP</small></div><p class="xs mut">${L('For a quick check only; nothing is recorded.', 'للتحقق السريع فقط؛ لا يُسجَّل شيء.')}</p></div>`;
+  return `<section class="col g16" style="padding-top:8px">${fxHead(false)}${prefill()}<div style="display:grid;grid-template-columns:${phone ? 'minmax(0,1fr)' : 'minmax(0,2fr) minmax(0,1fr)'};gap:16px;align-items:start"><div class="tw"><table class="t"><thead><tr><th>${L('Currency', 'العملة')}</th><th class="te">${L('Rate to EGP', 'السعر مقابل الجنيه')}</th><th class="hide-ph">${L('Last changed', 'آخر تغيير')}</th></tr></thead><tbody>${rows}</tbody></table><div class="row between" style="padding:10px 14px;border-top:1px solid var(--border)"><span class="xs mut">${L('2 unsaved changes', 'تغييران غير محفوظين')}</span><button class="btn btn-p btn-s" data-a="toast">${L('Save rates', 'حفظ الأسعار')}</button></div></div>${conv}</div></section>`;
+}
+/* ── Audit ── */
+const auditFilters = () => `<div class="tb">${search(L('Search by action, record or user email', 'ابحث بالإجراء أو السجل أو بريد المستخدم'))}${sel(L('All entities', 'كل الكيانات'), '12rem')}${sel(L('Everyone', 'الجميع'), '12rem')}</div>`;
+function auditA() {
+  return `<h1 class="h1">${L('Audit Logs', 'سجلات التدقيق')}</h1>${auditFilters()}` + tbl([
+    { h: L('Timestamp', 'الوقت'), w: '11.5rem', cell: (l) => `<span class="xs mut">${dt(l.t)}</span>` },
+    { h: L('Actor', 'المنفّذ'), cell: who },
+    { h: L('Action', 'الإجراء'), w: '10rem', cell: (l) => actP(l.a) },
+    { h: L('Entity', 'الكيان'), w: '10rem', cell: (l) => `<span class="mut">${ent(l.e)}</span>` },
+    { h: L('Record', 'السجل'), w: '15rem', cell: (l) => nm(l.r, '', 'max-width:15rem') },
+    { h: L('Actions', 'الإجراءات'), w: '5.5rem', cell: (l, i) => `<button class="ib" data-a="dlg" data-v="log" data-x="${i}">${ic('Eye', 's16')}</button>` },
+  ], LOG, { min: '960px' }) + pager(3412, 8);
+}
+function sentence(l) {
+  const w = l.who ? `<b><bdi>${l.who}</bdi></b>` : `<b>${L('The system', 'النظام')}</b>`;
+  const r = `<b dir="auto">${l.r.length > 48 ? l.r.slice(0, 46) + '…' : l.r}</b>`;
+  const c = l.ch[0];
+  const verbs = { CREATE: L('created', 'أنشأ'), UPDATE: L('updated', 'عدّل'), DELETE: L('deleted', 'حذف'), REVERSE: L('reversed', 'عكس'), PRICE_CHANGE: L('changed the price of', 'غيّر سعر'), TRANSITION: L('moved', 'نقل'), APPROVE: L('approved', 'اعتمد'), LOGIN: L('signed in', 'سجّل الدخول') };
+  if (l.a === 'LOGIN') return `${w} ${verbs.LOGIN}`;
+  return `${w} ${verbs[l.a]} ${L('a', '')}${L(ENT[l.e][0].toLowerCase(), ENT[l.e][1])} ${r}${c && c[1] && c[2] ? ` <span class="mut">${L(FLD[c[0]][0].toLowerCase(), FLD[c[0]][1])}:</span> <span class="t-loss" style="text-decoration:line-through" dir="auto">${c[1]}</span> ${AR() ? '←' : '→'} <span class="t-in" dir="auto">${c[2]}</span>` : ''}`;
+}
+function auditB() {
+  const days = [...new Set(LOG.map((l) => l.t.slice(0, 10)))];
+  return `<h1 class="h1">${L('Audit Logs', 'سجلات التدقيق')}</h1>${auditFilters()}<div class="row wrap g8">${['CREATE', 'UPDATE', 'DELETE', 'REVERSE'].map((a) => `<span class="chip">${actP(a)}</span>`).join('')}</div>${days.map((d) => `<section><div class="dsp mut" style="font-size:14px;margin-bottom:8px">${dt(d, { wd: true })}</div><div class="card" style="overflow:hidden">${LOG.map((l, i) => [l, i]).filter(([l]) => l.t.startsWith(d)).map(([l, i]) => `<div class="row g12" style="padding:12px 16px;border-bottom:1px solid var(--border);align-items:flex-start;cursor:pointer" data-a="dlg" data-v="log" data-x="${i}"><span class="av" style="width:32px;height:32px;font-size:12px;${l.who ? '' : 'background:var(--tint);color:var(--muted)'}">${l.who ? l.who.split(' ').map((p) => p[0]).join('') : ic('GearSix', 's16')}</span><div class="grow sm" style="min-width:0;line-height:1.6">${sentence(l)}</div><span class="xs mut nw" dir="ltr">${l.t.slice(11)}</span></div>`).join('')}</div></section>`).join('')}<div class="card">${empty('ClockCounterClockwise', L('That is everything for these filters', 'هذا كل ما يطابق المرشحات'), L('Older activity loads as you scroll.', 'يُحمَّل النشاط الأقدم عند التمرير.'))}</div>`;
+}
+function auditC() {
+  const rows = LOG.map((l, i) => `<tr class="click" data-a="tog" data-v="a${i}"><td class="mono mut" dir="ltr" style="text-align:start">${l.t}</td><td>${who(l)}</td><td>${actP(l.a)}</td><td class="mut">${ent(l.e)}</td><td>${nm(l.r, '', 'max-width:300px')}</td><td class="te mut">${ic(S.open['a' + i] ? 'CaretDown' : 'CaretRight', 's14')}</td></tr>${S.open['a' + i] ? `<tr><td colspan="6" style="background:var(--tint);white-space:normal"><div style="display:grid;grid-template-columns:${S.dev === 'phone' ? '1fr' : '1fr 1fr'};gap:12px">${['before', 'after'].map((k, j) => `<div class="card pad16"><div class="xs b ${j ? 't-in' : 't-loss'}" style="margin-bottom:6px">${j ? L('After', 'بعد') : L('Before', 'قبل')}</div>${l.ch.map((c) => `<div class="row between sm" style="padding:3px 0"><span class="mut">${L(...FLD[c[0]])}</span><span dir="auto" class="ell" style="max-width:60%">${c[j + 1] ?? '—'}</span></div>`).join('') || '<span class="xs mut">—</span>'}</div>`).join('')}</div><div class="xs mut" style="margin-top:8px" dir="ltr">IP 156.204.18.77 · Safari 17.6 · macOS</div></td></tr>` : ''}`).join('');
+  return `<section class="col g16" style="padding-top:8px"><h2 class="h1" style="font-size:24px">${L('Audit Logs', 'سجلات التدقيق')}</h2>${auditFilters()}<div class="tw"><div class="sc"><table class="t" style="min-width:900px;font-size:13px"><thead><tr><th>${L('Timestamp', 'الوقت')}</th><th>${L('Actor', 'المنفّذ')}</th><th>${L('Action', 'الإجراء')}</th><th>${L('Entity', 'الكيان')}</th><th>${L('Record', 'السجل')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pager(3412, 8)}</section>`;
+}
+PAGE.act = (a) => { if (a === 'toast') { S.toast = L('Saved', 'تم الحفظ'); setTimeout(() => { S.toast = null; render(); }, 1500); } };
+
+/* Shared mock runtime: state, helpers, the Apex shell and the control bar. */
+const S = Object.assign({ opt: 'A', theme: 'light', lang: 'en', dev: 'desk', tab: null, dlg: null, dx: null, sel: null, open: {}, f: {}, toast: null }, PAGE.init || {});
+if (PAGE.tabs && !S.tab) S.tab = PAGE.tabs[0].k;
+const L = (en, ar) => (S.lang === 'ar' ? ar : en);
+const tx = (o) => (o == null ? '' : Array.isArray(o) ? L(o[0], o[1]) : o);
+const AR = () => S.lang === 'ar';
+const FLIP = new Set(['ArrowLeft', 'ArrowRight', 'CaretLeft', 'CaretRight', 'SignOut', 'ArrowUpRight', 'ArrowDownRight']);
+function ic(n, c = '') {
+  const p = ICONS[n] || ICONS[n + 'B'] || '';
+  const flip = FLIP.has(n) ? ' flip' : '';
+  return `<svg class="i ${c}${flip}" viewBox="0 0 256 256" aria-hidden="true">${p}</svg>`;
+}
+function nf(v, d = 2) { return Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function money(v, cur = 'EGP', cls = '', o = {}) {
+  const sign = v < 0 ? '-' : o.plus && v > 0 ? '+' : '';
+  return `<span class="money ${cls}">${sign}${nf(v, o.d ?? 2)}${cur ? ` <small>${cur}</small>` : ''}</span>`;
+}
+function big(v, cur = 'EGP', d = 2) { return `${v < 0 ? '-' : ''}${nf(v, d)}${cur ? `<small>${cur}</small>` : ''}`; }
+const MEN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MAR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const DEN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+function dt(s, o = {}) {
+  const [d, t] = s.split(' ');
+  const [y, m, dd] = d.split('-').map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, dd)).getUTCDay();
+  let r = `${dd} ${AR() ? MAR[m - 1] : MEN[m - 1]}${o.noYear ? '' : ' ' + y}`;
+  if (o.wd) r = `${AR() ? DAR[wd] : DEN[wd]}، `.replace('، ', AR() ? '، ' : ', ') + r;
+  if (t && o.time !== false) r += (AR() ? ' · ' : ', ') + `<span dir="ltr">${t}</span>`;
+  return r;
+}
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const nm = (s, cls = '', st = '') => `<span class="ell nm ${cls}" dir="auto" style="${st}">${s}</span>`;
+const plural = (n, en1, enN, ar1, ar2, arN) => (AR() ? (n === 1 ? ar1 : n === 2 ? ar2 : `${n} ${arN}`) : `${n} ${n === 1 ? en1 : enN}`);
+const bdi = (s) => `<bdi>${s}</bdi>`;
+const code = (s) => `<span class="code">${s}</span>`;
+function pill(text, tone = 'mut', icon) { return `<span class="pill p-${tone}">${icon ? ic(icon, 's14') : ''}${text}</span>`; }
+function stat({ tone = 'cyc', label, icon, value, sub, subject, count }) {
+  return `<div class="stat tn-${tone}"><div class="sl">${label}${count != null ? ` <span class="pill p-mut" style="font-family:Figtree;letter-spacing:0">${count}</span>` : ''}</div><div class="si">${ic(icon, 's22')}</div>${subject ? `<div class="subj">${subject}</div>` : ''}<span class="sv">${value}</span>${sub ? `<div class="ss">${sub}</div>` : ''}</div>`;
+}
+function tbl(cols, rows, o = {}) {
+  const head = cols.map((c) => `<th class="${c.cls || ''}" style="${c.w ? 'width:' + c.w : ''}">${c.h}</th>`).join('');
+  const body = rows.length
+    ? rows.map((r, i) => `<tr ${o.attr ? o.attr(r, i) : ''}>${cols.map((c) => `<td class="${c.cls || ''} ${c.tdc || ''}">${c.cell(r, i)}</td>`).join('')}</tr>${o.after ? o.after(r, i) : ''}`).join('')
+    : `<tr><td colspan="${cols.length}">${o.empty || ''}</td></tr>`;
+  return `<div class="tw ${o.wcls || ''}"><div class="sc"><table class="t ${o.cls || ''}" style="${o.min ? 'min-width:' + o.min : ''}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${o.foot || ''}</table></div></div>`;
+}
+function empty(icon, title, hint, action) {
+  return `<div class="empty"><div class="ei">${ic(icon, 's24')}</div><b>${title}</b><div class="sm" style="max-width:420px">${hint}</div>${action || ''}</div>`;
+}
+function search(ph) { return `<div class="in srch">${ic('MagnifyingGlass', 's16')}<span class="ph">${ph}</span></div>`; }
+function sel(ph, w) { return `<div class="in sel" style="${w ? 'width:' + w : ''}"><span class="ph">${ph}</span></div>`; }
+function field(label, inner, o = {}) { return `<div class="${o.cls || ''}"><label class="lbl">${label}${o.req ? '<span class="req">*</span>' : ''}</label>${inner}${o.hint ? `<div class="hint">${o.hint}</div>` : ''}</div>`; }
+function inp(v, o = {}) { return `<input class="in" ${o.dir ? `dir="${o.dir}"` : ''} value="${v}" placeholder="${o.ph || ''}" ${o.dis ? 'disabled' : ''} style="${o.dis ? 'background:var(--tint);color:var(--muted)' : ''}${o.style || ''}">`; }
+function dateRange() { return `<div class="in" style="width:auto">${ic('CalendarBlank', 's16')}<span class="ph">${L('Received from', 'الاستلام من')}</span><span class="mut">–</span><span class="ph">${L('to', 'إلى')}</span></div>`; }
+function pager(total, pages = 3) {
+  return `<div class="pg"><span>${L(`Showing 1–${Math.min(20, total)} of ${total}`, `عرض 1–${Math.min(20, total)} من ${total}`)}</span><div class="pb"><button>${ic('CaretLeft', 's14')}</button>${Array.from({ length: pages }, (_, i) => `<button class="${i ? '' : 'on'}">${i + 1}</button>`).join('')}<button>${ic('CaretRight', 's14')}</button></div></div>`;
+}
+function tabs(list, cur, act = 'tab') { return `<div class="tabs" role="tablist">${list.map((t) => `<button data-a="${act}" data-v="${t.k}" class="${t.k === cur ? 'on' : ''}">${tx(t.l)}</button>`).join('')}</div>`; }
+function dialog(title, body, foot, o = {}) {
+  return `<div class="ov" data-a="close"><div class="dlg ${o.wide ? 'wide' : ''}" data-a="stop" role="dialog"><div class="dh">${o.icon ? ic(o.icon, 's20') : ''}<h3>${title}</h3><button class="ib" data-a="close" aria-label="close">${ic('X', 's16')}</button></div><div class="db">${body}</div>${foot ? `<div class="df">${foot}</div>` : ''}</div></div>`;
+}
+function foot(primary, o = {}) {
+  return `<button class="btn btn-g" data-a="close">${L('Cancel', 'إلغاء')}</button><button class="btn ${o.danger ? 'btn-d' : 'btn-p'}" data-a="done" data-v="${o.toast || ''}">${o.icon ? ic(o.icon, 's16') : ''}${primary}</button>`;
+}
+function optStrip() {
+  const o = PAGE.opts[S.opt];
+  return `<div class="optt"><span class="ob">${S.opt}</span><div><div class="ot">${tx(o.t)}</div><div class="od">${tx(o.d)}</div></div></div>`;
+}
+/* ── shell ── */
+const NAV = [
+  ['overview', ['Overview', 'نظرة عامة'], [['dashboard', 'SquaresFour', ['Dashboard', 'لوحة التحكم']], ['analytics', 'ChartBar', ['Analytics', 'التحليلات']]]],
+  ['importing', ['Importing', 'الاستيراد'], [['cycles', 'Path', ['Import Cycles', 'دورات الاستيراد']], ['suppliers', 'Factory', ['Suppliers', 'المورّدون']]]],
+  ['catalogue', ['Products & Stock', 'المنتجات والمخزون'], [['products', 'Package', ['Products', 'المنتجات']], ['inventory', 'Stack', ['Inventory', 'المخزون']], ['website', 'Globe', ['Website CMS', 'إدارة الموقع']]]],
+  ['selling', ['Sales & Customers', 'المبيعات والعملاء'], [['sales', 'Percent', ['Sales', 'المبيعات']], ['onlineOrders', 'ShoppingBag', ['Online orders', 'طلبات المتجر']], ['customers', 'UsersThree', ['Customers', 'العملاء']]]],
+  ['money', ['Money', 'المالية'], [['payments', 'CreditCard', ['Payments', 'المدفوعات']], ['lenders', 'HandCoins', ['Lenders', 'المُقرضون']], ['ledger', 'BookOpen', ['Ledger', 'سجل الحسابات']]]],
+  ['partners', ['Partners', 'الشركاء'], [['partners', 'Handshake', ['Partners & Investors', 'الشركاء والمستثمرون']]]],
+];
+function sidebar() {
+  const a = (k, i, l) => `<a class="${PAGE.nav === k ? 'on' : ''}">${ic(i)}<span>${tx(l)}</span>${k === 'onlineOrders' ? '<span class="pill" style="margin-inline-start:auto;background:#D8222C;color:#fff;padding:0 7px;font-size:11px">3</span>' : ''}</a>`;
+  return `<aside class="sb"><div class="brand"><span class="bm"><i></i><b>S&amp;F</b></span></div><nav>${NAV.map(([, gl, items]) => `<div class="g"><div class="gl">${tx(gl)}</div>${items.map((x) => a(...x)).join('')}</div>`).join('')}<div class="foot">${a('settings', 'GearSix', ['Settings', 'الإعدادات'])}</div></nav></aside>`;
+}
+function header() {
+  return `<header class="hd"><button class="phb ib" style="display:none"></button><span class="phb bm" style="color:var(--text)"><i></i><b style="font-size:22px">S&amp;F</b></span><span class="po">${L('Partner office', 'مكتب الشركاء')}</span><div class="end"><button class="hb" data-a="lang" data-v="${AR() ? 'en' : 'ar'}">${ic('Globe', 's16')}<span class="lt">${L('English', 'العربية')}</span>${ic('CaretDown', 's14 lt')}</button><button class="hb" data-a="theme" data-v="${S.theme === 'dark' ? 'light' : 'dark'}">${ic(S.theme === 'dark' ? 'Sun' : 'Moon', 's20')}</button><button class="hb">${ic('Bell', 's20')}<span class="dot">4</span></button><span class="av">KA</span><button class="hb phb">${ic('List', 's22')}</button></div></header>`;
+}
+function pbar() {
+  const it = [['SquaresFour', ['Home', 'الرئيسية']], ['Percent', ['Sales', 'المبيعات']], ['UsersThree', ['Clients', 'العملاء']], ['Stack', ['Stock', 'المخزون']], ['Path', ['Cycles', 'الدورات']], ['DotsThree', ['More', 'المزيد']]];
+  return `<nav class="pbar">${it.map(([i, l], n) => `<a class="${n === 5 ? 'on' : ''}">${ic(i, 's22')}<span>${tx(l)}</span></a>`).join('')}</nav>`;
+}
+function cbar() {
+  const g = (act, list, cur) => `<div class="grp">${list.map(([v, l]) => `<button data-a="${act}" data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  document.getElementById('cb').innerHTML = `<span class="pn">${PAGE.title}<small>${PAGE.route}</small></span>${g('opt', [['A', 'A · as built'], ['B', 'B'], ['C', 'C']], S.opt)}<span class="sp"></span>${g('theme', [['light', 'Light'], ['dark', 'Dark']], S.theme)}${g('lang', [['en', 'EN'], ['ar', 'AR']], S.lang)}${g('dev', [['desk', 'Desktop 1440'], ['phone', 'Phone 390']], S.dev)}`;
+}
+function render() {
+  cbar();
+  const body = PAGE.render();
+  document.getElementById('stage').innerHTML = `<div class="frame ${S.dev}"><div class="app ${S.theme === 'dark' ? 'dark' : ''}" dir="${AR() ? 'rtl' : 'ltr'}" lang="${S.lang}">${sidebar()}<div class="mn">${header()}<main class="ct">${optStrip()}${body}</main>${pbar()}</div>${S.dlg ? PAGE.dialog(S.dlg) : ''}${S.toast ? `<div class="toast">${S.toast}</div>` : ''}</div></div>`;
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]');
+  if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v;
+  if (a === 'stop') return;
+  e.preventDefault();
+  if (a === 'opt') { S.opt = v; S.dlg = null; S.sel = PAGE.selDefault ? PAGE.selDefault() : null; S.open = {}; }
+  else if (a === 'theme') S.theme = v;
+  else if (a === 'lang') S.lang = v;
+  else if (a === 'dev') S.dev = v;
+  else if (a === 'tab') { S.tab = v; S.sel = PAGE.selDefault ? PAGE.selDefault() : null; S.open = {}; }
+  else if (a === 'dlg') { S.dlg = v; S.dx = el.dataset.x || null; }
+  else if (a === 'close') S.dlg = null;
+  else if (a === 'done') { S.dlg = null; if (v) { S.toast = v; setTimeout(() => { S.toast = null; render(); }, 1800); } }
+  else if (a === 'tog') S.open[v] = !S.open[v];
+  else if (a === 'sel') S.sel = v;
+  else if (a === 'set') S.f[el.dataset.k] = v;
+  else if (PAGE.act) PAGE.act(a, v, el);
+  render();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.dlg) { S.dlg = null; render(); } });
+window.__S = S; window.__render = render;
+if (PAGE.selDefault) S.sel = PAGE.selDefault();
+render();
+
+</script>
+</body></html>
