@@ -15,7 +15,6 @@ import { useNumberFormat } from '@/lib/numbers';
 import { useServerList } from '@/lib/server-list';
 import { ContinueSetupLink } from '@/components/cycles/continue-setup';
 import { RemainderPill } from '@/components/cycles/cycle-parts';
-import { CyclesSummary } from '@/components/summary/tab-summaries';
 import { CellBadge } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChevronRight, Plus, Route } from '@/components/ui/icons';
@@ -28,6 +27,7 @@ import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/
 
 // ─── Types ────────────────────────────────────────────────────────────
 interface Cycle {
+  parent?: { id: string; code: string } | null;
   id: string;
   code: string;
   originType: string;
@@ -174,6 +174,7 @@ function CycleCardSkeleton() {
 export default function CyclesPage() {
   const t = useTranslations('cycles');
   const tc = useTranslations('common');
+  const tr = useTranslations('remainder');
   const tph = useTranslations('placeholders');
   const locale = useLocale();
   const router = useRouter();
@@ -187,6 +188,7 @@ export default function CyclesPage() {
   const list = useServerList<Cycle>({
     queryKey: 'cycles',
     path: '/cycles',
+    fixed: { includeRemainders: 'true' },
     filters: {
       status: 'status',
       origin: 'originType',
@@ -246,9 +248,6 @@ export default function CyclesPage() {
         )}
       </div>
 
-      {/* Top profitable cycles summary */}
-      <CyclesSummary />
-
       {/* Search + Solid Dropdown Filters (no status pill strip) */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -287,6 +286,7 @@ export default function CyclesPage() {
           id="cycle-sort-filter"
           className="w-full sm:w-40"
           value={sortFilter}
+          placeholder={t('sortNewest')}
           onChange={(v) => list.set('sort', v === 'oldest' ? 'oldest' : 'newest')}
           options={[
             { value: 'newest', label: t('sortNewest') },
@@ -339,7 +339,12 @@ export default function CyclesPage() {
                           <bdi dir="ltr">{cycle.code}</bdi>
                         </span>
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          {cycle.remainder && <RemainderPill tag={cycle.remainder} />}
+                          {cycle.remainder && (
+                            <Link href={`/${locale}/cycles/${cycle.remainder.id}/details`} onClick={(event) => event.stopPropagation()}
+                              className="rounded-full hover:underline">
+                              <RemainderPill tag={cycle.remainder} />
+                            </Link>
+                          )}
                           <StatusBadge
                             status={cycle.status}
                             label={codeLabel('cycleStatus', cycle.status)}
@@ -361,7 +366,12 @@ export default function CyclesPage() {
                       </div>
 
                       {/* Route progress */}
-                      <RouteProgressTrack originType={cycle.originType} status={cycle.status} />
+                      {cycle.parent ? (
+                        <Link href={`/${locale}/cycles/${cycle.parent.id}/details`} onClick={(event) => event.stopPropagation()}
+                          className="w-fit rounded-lg bg-stock/10 px-3 py-2 text-sm font-bold text-stock hover:underline">
+                          {tr('parentLink', { code: cycle.parent.code })}
+                        </Link>
+                      ) : <RouteProgressTrack originType={cycle.originType} status={cycle.status} />}
 
                       {/* Profit + ROI */}
                       <div className="flex items-end justify-between gap-3 pt-0.5">
@@ -379,12 +389,12 @@ export default function CyclesPage() {
                         {figure?.roiPct != null && (
                           <div className="text-end">
                             <span className="block text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground rtl:normal-case rtl:tracking-normal">
-                              {t('roi')}
+                              {t(cycle.parent ? 'roiOnCapital' : 'roi')}
                             </span>
                             <span
                               data-testid="cycle-roi"
                               className="mt-0.5 block text-sm font-extrabold tabular-nums"
-                              title={t('roi')}
+                              title={t(cycle.parent ? 'roiOnCapital' : 'roi')}
                             >
                               <RoiFigure figure={figure} />
                             </span>
@@ -397,7 +407,7 @@ export default function CyclesPage() {
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
                       <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                         {formatNumber(cycle.participants?.length ?? 0)} {t('participants')} ·{' '}
-                        {formatNumber(cycle.purchaseOrders?.length ?? 0)} {t('purchases')} ·{' '}
+                        {!cycle.parent && <>{formatNumber(cycle.purchaseOrders?.length ?? 0)} {t('purchases')} ·{' '}</>}
                         <bdi>{formatDate(cycle.startedOn)}</bdi>
                       </span>
                       <div className="ms-auto flex items-center gap-2">

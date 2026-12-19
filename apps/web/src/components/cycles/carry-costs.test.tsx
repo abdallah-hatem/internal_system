@@ -354,6 +354,24 @@ const row = (over: Record<string, unknown>) => ({
 });
 
 describe('both cycles’ transfer rows', () => {
+  it('expands a long transfer independently of its costs and other transfers, keeping samples visible', async () => {
+    const [line, sample] = row({}).lines;
+    const lines = [...Array.from({ length: 4 }, (_, i) => ({ ...line, qty: '5', costEgp: '3433.55', id: 'pad-' + i })), sample];
+    state.transfers = { out: [row({ lines }), row({ id: 't-2', lines })], in: [] };
+    wrap(<CycleTransfersSection cycleId="cyc-a" />);
+    const [first, second] = (await screen.findAllByTestId('transfer-row')).map((el) => within(el));
+    const toggle = first.getByRole('button', { name: 'Show all 5 lines' });
+    expect(first.getByTestId('transfer-line-samples').textContent).toContain('Moto Center');
+    fireEvent.click(first.getByTestId('transfer-carried-toggle'));
+    fireEvent.click(toggle);
+    expect(first.getAllByTestId('transfer-line')).toHaveLength(5);
+    expect(second.getAllByTestId('transfer-line').length).toBeLessThan(5);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(first.getAllByTestId('transfer-line').length).toBeLessThan(5);
+    expect(first.getByTestId('carried-total').dataset.total).toBe('987.03');
+  });
+
   it('the giving cycle: "24 units to CYC-2026-0003 at cost …, with 987.03 of costs", the samples named, and the table opens', async () => {
     state.transfers = { out: [row({})], in: [] };
     wrap(<CycleTransfersSection cycleId="cyc-a" />);

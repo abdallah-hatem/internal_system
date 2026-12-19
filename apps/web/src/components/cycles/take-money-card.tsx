@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
@@ -20,8 +20,9 @@ import { Dialog, DialogAlert } from '@/components/ui/dialog';
 import { FieldLabel, FormActions } from '@/components/ui/fields';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
-import { SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { AlertTriangle, HandCoins, LogOut, Plus, Undo2 } from '@/components/ui/icons';
+import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame } from '@/components/ui/stat-head';
+import { AlertTriangle, HandCoins, LogOut, Plus, TrendingUp, Undo2, Wallet } from '@/components/ui/icons';
 
 /**
  * "Take money from this cycle" / «سحب أموال من هذه الدورة» (BUSINESS_LOGIC §8,
@@ -165,6 +166,7 @@ export function useRefreshTaken(cycleId: string) {
 
 export function TakeMoneyCard({ cycleId }: { cycleId: string }) {
   const t = useTranslations('takeMoney');
+  const ar = useLocale() === 'ar';
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
@@ -210,192 +212,214 @@ export function TakeMoneyCard({ cycleId }: { cycleId: string }) {
   const pct = (v: string) => <bdi dir="ltr">{formatNumber(num(v), { maximumFractionDigits: 2 })}</bdi>;
 
   return (
-    <section data-testid="take-money-card" className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <CardTitle />
-        {mayTake && (
-          <button type="button" data-testid="take-money" onClick={() => setTaking(true)} className={primaryButton}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t('take')}
-          </button>
+    <section data-testid="take-money-card" className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-success bg-card">
+      <div className="px-5 pb-5 pt-5">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <CardTitle />
+          {mayTake && (
+            <button type="button" data-testid="take-money" onClick={() => setTaking(true)} className={primaryButton}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('take')}
+            </button>
+          )}
+        </div>
+        <p className="mb-4 text-xs text-muted-foreground">{t('intro')}</p>
+
+        {locked && (
+          <p data-testid="take-money-locked" className="mb-3 rounded-lg border border-border/80 bg-muted px-3 py-2 text-sm text-muted-foreground">
+            {t('locked', { reason: codeLabel('profitDrawLock', locked) })}
+          </p>
         )}
-      </div>
-      <p className="mb-3 text-xs text-muted-foreground">{t('intro')}</p>
-
-      {locked && (
-        <p data-testid="take-money-locked" className="mb-3 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-          {t('locked', { reason: codeLabel('profitDrawLock', locked) })}
-        </p>
-      )}
-      {data.problem && (
-        <p data-testid="take-money-problem" className="mb-3 flex items-start gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-sm text-accent-800">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {t('problem')}
-        </p>
-      )}
-
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{t('collected')}</p>
-          <p data-testid="take-money-collected" className="text-lg font-bold text-foreground">
-            <Money value={data.collectedProfitEgp} />
+        {data.problem && (
+          <p data-testid="take-money-problem" className="mb-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+            {t('problem')}
           </p>
-          <p className="text-xs text-muted-foreground">{t('collectedHint')}</p>
-          {data.profitEgp !== null && (
-            <p className="text-xs text-muted-foreground">
-              {t.rich('profitSoFar', { amount: () => <Money value={data.profitEgp} />, pct: () => pct(data.sharePaidPct) })}
-            </p>
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{t('recovered')}</p>
-          <p data-testid="take-money-recovered" className="text-lg font-bold text-foreground">
-            <bdi dir="ltr">{formatNumber(num(data.recoveredPct), { maximumFractionDigits: 2 })}%</bdi>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t.rich('recoveredHint', {
-              amount: () => <Money value={data.recoveredEgp} />,
-              total: () => <Money value={data.toFundEgp} />,
-            })}
-          </p>
-          {anyExited && data.remainingRecoveredPct != null && (
-            <p data-testid="take-money-remaining-recovered" className="text-xs text-muted-foreground">
-              {t.rich('remainingRecovered', { pct: () => pct(data.remainingRecoveredPct!) })}
-            </p>
-          )}
-        </div>
-      </div>
+        )}
 
-      {data.people.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">{t('noPeople')}</p>
-      ) : (
-        <ul className="mt-4 divide-y divide-border">
-          {data.people.map((p) =>
-            p.exit ? (
-              <ExitedRow key={p.userId} person={p} exit={p.exit} />
-            ) : (
-            <li key={p.userId} data-testid="take-person" data-person={p.userId} className="py-2">
-              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <p className="min-w-0 break-words font-medium text-foreground [overflow-wrap:anywhere]">
-                <bdi>{p.name}</bdi>
-                {p.participantType === 'TEMP_INVESTOR' && (
-                  <span className="ms-2 inline-block whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-normal text-primary">{t('investor')}</span>
-                )}
-                {p.profit?.sharePct != null && (
-                  <span className="ms-2 text-xs font-normal text-muted-foreground">
-                    {t('sharePct', { pct: formatNumber(num(p.profit.sharePct), { maximumFractionDigits: 2 }) })}
-                  </span>
-                )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={cn(statFrame('profit'), 'min-w-0')}>
+            <div className="px-4 pb-3.5 pt-4">
+              <StatHead icon={TrendingUp} tone="profit" label={t('collected')} iconTestId="take-stat-icon" />
+              <p data-testid="take-money-collected" className="font-display text-[1.75rem] font-extrabold leading-none tabular-nums text-success">
+                <Money value={data.collectedProfitEgp} currencyClassName={STAT_CURRENCY} />
               </p>
-              {p.participantType === 'TEMP_INVESTOR' && p.participantId && canTake && !locked && (
-                <button type="button" data-testid="exit-investor" onClick={() => setExiting(p)} className={linkButton}>
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  {t('exit.button')}
-                </button>
-              )}
-              </div>
-              <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('colProfit')}</dt>
-                  <dd data-testid="take-profit-room" className="whitespace-nowrap tabular-nums text-foreground">
-                    {p.profit ? <Money value={p.profit.availableEgp} /> : <span className="text-xs text-muted-foreground">{t('noProfitShare')}</span>}
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('colCapital')}</dt>
-                  <dd data-testid="take-capital-room" className="whitespace-nowrap tabular-nums text-foreground">
-                    <Money value={p.capital.availableEgp} />
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('colTaken')}</dt>
-                  <dd data-testid="take-taken" className="text-xs tabular-nums text-muted-foreground">
-                    {p.profit && (
-                      <span className="block whitespace-nowrap">{t.rich('takenProfit', { amount: () => <Money value={p.profit!.takenEgp} /> })}</span>
-                    )}
-                    <span className="block whitespace-nowrap">{t.rich('takenCapital', { amount: () => <Money value={p.capital.takenEgp} /> })}</span>
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('colTotal')}</dt>
-                  <dd data-testid="take-total" className="whitespace-nowrap font-semibold tabular-nums text-foreground">
-                    <Money value={p.availableEgp} />
-                  </dd>
-                </div>
-              </dl>
-              {p.profit && num(p.profit.investorFeeEgp) > 0 && (
-                <p data-testid="take-fee" className="mt-1 text-xs text-muted-foreground">
-                  {t.rich('afterFee', { amount: () => <Money value={p.profit!.investorFeeEgp!} /> })}
-                </p>
-              )}
-              {p.profit && num(p.profit.feeReceivedEgp) > 0 && (
-                <p data-testid="take-fee-received" className="mt-1 text-xs text-muted-foreground">
-                  {t.rich('withFeeReceived', { amount: () => <Money value={p.profit!.feeReceivedEgp!} /> })}
-                </p>
-              )}
-              {p.profit && num(p.profit.owedEgp) > 0 && (
-                <p data-testid="take-owes" className="mt-1 text-xs text-destructive">
-                  {t.rich('owes', { amount: () => <Money value={p.profit!.owedEgp} /> })}
-                </p>
-              )}
-            </li>
-            ),
-          )}
-        </ul>
-      )}
-
-      <h3 className="mt-4 mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('historyHeading')}</h3>
-      {data.taken.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('noneYet')}</p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {data.taken.map((d) => {
-            const standing = !d.reversedAt && !d.settled && !d.exit;
-            return (
-              <li key={d.id} data-testid="taken-row" data-taken={d.id} data-kind={d.kind} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-foreground [overflow-wrap:anywhere]">
-                    <bdi>{d.name}</bdi>
-                    <span
-                      data-testid="taken-kind"
-                      className={cn(
-                        'ms-2 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] [overflow-wrap:normal]',
-                        d.kind === 'PROFIT' ? 'bg-success/10 text-success' : 'bg-primary/10 text-primary',
-                      )}
-                    >
-                      {t(`kind${d.kind}`)}
-                    </span>
-                    <span className="ms-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(d.takenOn)}</span>
+              <div className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+                <p>{t('collectedHint')}</p>
+                {data.profitEgp !== null && (
+                  <p>
+                    {t.rich('profitSoFar', { amount: () => <Money value={data.profitEgp} />, pct: () => pct(data.sharePaidPct) })}
                   </p>
-                  {d.note && <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]"><bdi>{d.note}</bdi></p>}
-                  {d.reversedAt && (
-                    <p data-testid="taken-reversed" className="text-xs text-muted-foreground">
-                      {d.reversalReason ? t('reversedReason', { reason: d.reversalReason }) : t('reversed')}
-                    </p>
-                  )}
-                  {d.settled && !d.reversedAt && (
-                    <p data-testid="taken-settled" className="text-xs text-muted-foreground">{t(`settled${d.kind}`)}</p>
-                  )}
-                  {d.exit && (
-                    <p data-testid="taken-exit" className="text-xs text-muted-foreground">{t('exit.paidAtExit')}</p>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={cn('whitespace-nowrap tabular-nums', d.reversedAt ? 'text-muted-foreground line-through' : 'text-foreground')}>
-                    <Money value={d.amountEgp} />
-                  </span>
-                  {standing && canReverse && !locked && (
-                    <button type="button" data-testid="undo-taken" onClick={() => setUndoing(d)} className={linkButton}>
-                      <Undo2 className="h-4 w-4" aria-hidden="true" />
-                      {t('undo')}
+                )}
+              </div>
+            </div>
+          </div>
+          <div className={cn(statFrame('owed'), 'min-w-0')}>
+            <div className="px-4 pb-3.5 pt-4">
+              <StatHead icon={Wallet} tone="owed" label={t('recovered')} iconTestId="take-stat-icon" />
+              <p data-testid="take-money-recovered" className="font-display text-[1.75rem] font-extrabold leading-none tabular-nums text-card-foreground">
+                <bdi dir="ltr">{formatNumber(num(data.recoveredPct), { maximumFractionDigits: 2 })}%</bdi>
+              </p>
+              <div className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+                <p>
+                  {t.rich('recoveredHint', {
+                    amount: () => <Money value={data.recoveredEgp} />,
+                    total: () => <Money value={data.toFundEgp} />,
+                  })}
+                </p>
+                {anyExited && data.remainingRecoveredPct != null && (
+                  <p data-testid="take-money-remaining-recovered">
+                    {t.rich('remainingRecovered', { pct: () => pct(data.remainingRecoveredPct!) })}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-border bg-background/50 px-5 py-4">
+        {data.people.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('noPeople')}</p>
+        ) : (
+          <ul className="space-y-2.5">
+            {data.people.map((p) =>
+              p.exit ? (
+                <ExitedRow key={p.userId} person={p} exit={p.exit} />
+              ) : (
+              <li key={p.userId} data-testid="take-person" data-person={p.userId} className="rounded-lg border border-border/80 bg-card p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 break-words font-semibold text-foreground [overflow-wrap:anywhere]">
+                    <bdi>{p.name}</bdi>
+                    {p.participantType === 'TEMP_INVESTOR' && (
+                      <span className="ms-2 inline-block whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">{t('investor')}</span>
+                    )}
+                    {p.profit?.sharePct != null && (
+                      <span className="ms-2 text-xs font-normal text-muted-foreground">
+                        {t('sharePct', { pct: formatNumber(num(p.profit.sharePct), { maximumFractionDigits: 2 }) })}
+                      </span>
+                    )}
+                  </p>
+                  {p.participantType === 'TEMP_INVESTOR' && p.participantId && canTake && !locked && (
+                    <button type="button" data-testid="exit-investor" onClick={() => setExiting(p)} className={linkButton}>
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      {t('exit.button')}
                     </button>
                   )}
                 </div>
+                <dl className="mt-2.5 grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-4">
+                  <div className="min-w-0 rounded-md bg-background/60 px-2.5 py-2">
+                    <dt className="text-xs text-muted-foreground">{t('colProfit')}</dt>
+                    <dd data-testid="take-profit-room" className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-foreground">
+                      {p.profit ? <Money value={p.profit.availableEgp} /> : <span className="text-xs text-muted-foreground">{t('noProfitShare')}</span>}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 rounded-md bg-background/60 px-2.5 py-2">
+                    <dt className="text-xs text-muted-foreground">{t('colCapital')}</dt>
+                    <dd data-testid="take-capital-room" className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-foreground">
+                      <Money value={p.capital.availableEgp} />
+                    </dd>
+                  </div>
+                  <div className="min-w-0 rounded-md bg-background/60 px-2.5 py-2">
+                    <dt className="text-xs text-muted-foreground">{t('colTaken')}</dt>
+                    <dd data-testid="take-taken" className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                      {p.profit && (
+                        <span className="block whitespace-nowrap">{t.rich('takenProfit', { amount: () => <Money value={p.profit!.takenEgp} /> })}</span>
+                      )}
+                      <span className="block whitespace-nowrap">{t.rich('takenCapital', { amount: () => <Money value={p.capital.takenEgp} /> })}</span>
+                    </dd>
+                  </div>
+                  <div className={cn('min-w-0 rounded-md px-2.5 py-2', num(p.availableEgp) > 0 ? 'bg-success/8' : 'bg-background/60')}>
+                    <dt className="text-xs text-muted-foreground">{t('colTotal')}</dt>
+                    <dd data-testid="take-total" className={cn('mt-0.5 whitespace-nowrap font-bold tabular-nums', num(p.availableEgp) > 0 ? 'text-success' : 'text-foreground')}>
+                      <Money value={p.availableEgp} />
+                    </dd>
+                  </div>
+                </dl>
+                {p.profit && num(p.profit.investorFeeEgp) > 0 && (
+                  <p data-testid="take-fee" className="mt-2 text-xs text-muted-foreground">
+                    {t.rich('afterFee', { amount: () => <Money value={p.profit!.investorFeeEgp!} /> })}
+                  </p>
+                )}
+                {p.profit && num(p.profit.feeReceivedEgp) > 0 && (
+                  <p data-testid="take-fee-received" className="mt-1.5 text-xs text-muted-foreground">
+                    {t.rich('withFeeReceived', { amount: () => <Money value={p.profit!.feeReceivedEgp!} /> })}
+                  </p>
+                )}
+                {p.profit && num(p.profit.owedEgp) > 0 && (
+                  <p data-testid="take-owes" className="mt-1.5 text-xs text-destructive">
+                    {t.rich('owes', { amount: () => <Money value={p.profit!.owedEgp} /> })}
+                  </p>
+                )}
               </li>
-            );
-          })}
-        </ul>
-      )}
+              ),
+            )}
+          </ul>
+        )}
+      </div>
+
+      <div className="border-t border-border px-5 py-4">
+        <h3 className={cn('mb-2.5 text-xs font-bold text-muted-foreground', !ar && 'uppercase tracking-wider')}>
+          {t('historyHeading')}
+        </h3>
+        {data.taken.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('noneYet')}</p>
+        ) : (
+          <ul className="space-y-2">
+            {data.taken.map((d) => {
+              const standing = !d.reversedAt && !d.settled && !d.exit;
+              return (
+                <li
+                  key={d.id}
+                  data-testid="taken-row"
+                  data-taken={d.id}
+                  data-kind={d.kind}
+                  className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 rounded-lg border border-border/80 bg-background/50 px-3.5 py-2.5 text-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-foreground [overflow-wrap:anywhere]">
+                      <bdi>{d.name}</bdi>
+                      <span
+                        data-testid="taken-kind"
+                        className={cn(
+                          'ms-2 inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium [overflow-wrap:normal]',
+                          d.kind === 'PROFIT' ? 'bg-success/10 text-success' : 'bg-primary/10 text-primary',
+                        )}
+                      >
+                        {t(`kind${d.kind}`)}
+                      </span>
+                      <span className="ms-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(d.takenOn)}</span>
+                    </p>
+                    {d.note && <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]"><bdi>{d.note}</bdi></p>}
+                    {d.reversedAt && (
+                      <p data-testid="taken-reversed" className="text-xs text-muted-foreground">
+                        {d.reversalReason ? t('reversedReason', { reason: d.reversalReason }) : t('reversed')}
+                      </p>
+                    )}
+                    {d.settled && !d.reversedAt && (
+                      <p data-testid="taken-settled" className="text-xs text-muted-foreground">{t(`settled${d.kind}`)}</p>
+                    )}
+                    {d.exit && (
+                      <p data-testid="taken-exit" className="text-xs text-muted-foreground">{t('exit.paidAtExit')}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className={cn('whitespace-nowrap font-medium tabular-nums', d.reversedAt ? 'text-muted-foreground line-through' : 'text-foreground')}>
+                      <Money value={d.amountEgp} />
+                    </span>
+                    {standing && canReverse && !locked && (
+                      <button type="button" data-testid="undo-taken" onClick={() => setUndoing(d)} className={linkButton}>
+                        <Undo2 className="h-4 w-4" aria-hidden="true" />
+                        {t('undo')}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       {taking && <TakeMoneyDialog cycleId={cycleId} people={takers} defaultPerson={me} onClose={() => setTaking(false)} />}
       {exiting?.participantId && (
@@ -409,10 +433,12 @@ export function TakeMoneyCard({ cycleId }: { cycleId: string }) {
 function CardTitle() {
   const t = useTranslations('takeMoney');
   return (
-    <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-      <HandCoins className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-      {t('title')}
-    </h2>
+    <div className="flex items-center gap-2.5">
+      <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-lg bg-success/12 text-success">
+        <HandCoins className="size-4" />
+      </span>
+      <h2 className="text-sm font-bold text-foreground">{t('title')}</h2>
+    </div>
   );
 }
 
@@ -587,7 +613,7 @@ export function ExitedRow({ person, exit }: { person: TakePerson; exit: TakeExit
   const t = useTranslations('takeMoney');
   const { formatDate } = useDateFormat();
   return (
-    <li data-testid="take-person-exited" data-person={person.userId} className="py-2 opacity-70">
+    <li data-testid="take-person-exited" data-person={person.userId} className="rounded-lg border border-border/80 bg-card/70 p-3.5 opacity-75">
       <p className="min-w-0 break-words font-medium text-muted-foreground [overflow-wrap:anywhere]">
         <bdi>{person.name}</bdi>
         <span className="ms-2 inline-block whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
@@ -849,34 +875,40 @@ export function UndoTakenDialog({ cycleId, taken, onClose }: { cycleId: string; 
 /** The card above while it loads: the title, the two figures and three people's rows. */
 export function TakeMoneyCardSkeleton() {
   return (
-    <section data-testid="take-money-loading" className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-3">
-        <CardTitle />
-      </div>
+    <section data-testid="take-money-loading" className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-success bg-card">
       <SkeletonRegion testId="take-money-skeleton">
-        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          {repeat(2, (i) => (
-            <div key={i}>
-              <SkeletonText size="xs" className="w-32" />
-              <SkeletonText size="lg" className="w-28" />
-              <SkeletonText size="xs" className="w-56 max-w-full" />
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 divide-y divide-border">
-          {repeat(3, (i) => (
-            <div key={i} data-testid="skeleton-row" className="py-2">
-              <SkeletonText className="w-32" />
-              <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-                {repeat(4, (j) => (
-                  <div key={j}>
-                    <SkeletonText size="xs" className="w-16" />
-                    <SkeletonText className="w-20" />
-                  </div>
-                ))}
+        <div className="px-5 pb-5 pt-5">
+          <div className="mb-3">
+            <CardTitle />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {repeat(2, (i) => (
+              <div key={i} className={statFrame()}>
+                <div className="px-4 pb-3.5 pt-4">
+                  <StatHeadSkeleton label="w-28" />
+                  <Skeleton className="h-7 w-28" />
+                  <SkeletonText size="xs" className="mt-1.5 w-48 max-w-full" />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+        </div>
+        <div className="border-t border-border bg-background/50 px-5 py-4">
+          <div className="space-y-2.5">
+            {repeat(3, (i) => (
+              <div key={i} data-testid="skeleton-row" className="rounded-lg border border-border/80 bg-card p-3.5">
+                <SkeletonText className="w-32" />
+                <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {repeat(4, (j) => (
+                    <div key={j} className="rounded-md bg-background/60 px-2.5 py-2">
+                      <SkeletonText size="xs" className="w-16" />
+                      <SkeletonText className="mt-1 w-20" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </SkeletonRegion>
     </section>

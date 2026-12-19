@@ -64,7 +64,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ cycleId: 'c-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/en/cycles/c-1/details',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams('tab=money'),
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,

@@ -446,7 +446,7 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
     return {
       netProfit: kpis.netProfit,
       totalExpenses: kpis.totalExpenses,
-      activeCycles: kpis.activeCycles,
+      activeCycles: Number(kpis.activeCycles),
       cashOnHand: cash.cashOnHand.toFixed(2),
       sumOfCycleProfits: rows
         .reduce((s, c) => s.add(D(String(c.profit))), D(0))
@@ -625,12 +625,19 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
     ).toEqual(frozen);
   });
 
-  it('S6/S31 — R is no row of its own: the list carries it as a tag, its code finds P, active cycles unchanged, no cycle number used', async () => {
+  it('S6/S31 — R is independent on the list, tagged in pickers, and uses no cycle number', async () => {
     const w = await world();
     const before = await businessWide();
     const r = (await keep(w)).data!;
     const after = await businessWide();
-    expect(after.activeCycles).toBe(before.activeCycles);
+    expect(after.activeCycles).toBe(before.activeCycles + 1);
+    const office = await cycles.findAll({
+      includeRemainders: 'true',
+      search: r.code,
+    });
+    expect(office.data).toMatchObject([
+      { id: r.id, parent: { id: w.p.cycle.id, code: w.p.cycle.code } },
+    ]);
     const found = (await cycles.findAll({ search: r.code })).data as {
       id: string;
       remainder: { id: string; state: string } | null;
@@ -1079,7 +1086,10 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
     const before = await businessWide();
     const pBefore = (await preview(w.p.cycle.id)).grossProfitEgp;
     const r = (await keep(w)).data!;
-    expect(await businessWide()).toEqual(before);
+    expect(await businessWide()).toEqual({
+      ...before,
+      activeCycles: before.activeCycles + 1,
+    });
     await remainders.undo(w.p.cycle.id, 'chose wrong', actor);
     expect(await businessWide()).toEqual(before);
     expect((await preview(w.p.cycle.id)).grossProfitEgp).toEqual(pBefore);
@@ -1600,9 +1610,9 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
     });
   });
 
-  it('review UI (a) — P closed while R sells: still under Selling (and its count) and among the active cycles', async () => {
+  it('review UI (a) — P closed while R sells: only R remains under Selling and counts as active', async () => {
     const w = await world();
-    await keep(w);
+    const r = (await keep(w)).data!;
     const active = async () =>
       (await analytics.getDashboardKPIs()).data.activeCycles;
     const before = await active();
@@ -1614,16 +1624,15 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
         })
       ).status,
     ).toBe('CLOSED');
-    expect(await active()).toBe(before);
+    expect(await active()).toBe(before - 1);
     const selling = await cycles.findAll({
+      includeRemainders: 'true',
       status: 'SELLING',
       search: w.p.cycle.code,
       page: 1,
       pageSize: 20,
     });
-    expect((selling.data as { id: string }[]).map((c) => c.id)).toEqual([
-      w.p.cycle.id,
-    ]);
+    expect((selling.data as { id: string }[]).map((c) => c.id)).toEqual([r.id]);
     expect(
       (selling.meta as { statusCounts: Record<string, number> }).statusCounts
         .SELLING,

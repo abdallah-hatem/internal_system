@@ -220,7 +220,10 @@ describe('Cycle details page', () => {
     state.role = 'TEMP_INVESTOR';
     wrap(<CycleDetailsPage />);
     await screen.findByText('CYC-1');
+    fireEvent.click(screen.getByTestId('tab-shipment'));
     await screen.findAllByTestId('shipment-delivery');
+    fireEvent.click(screen.getByTestId('tab-money'));
+    expect(screen.getByTestId('tab-money').getAttribute('aria-selected')).toBe('true');
     expect(state.gets).not.toContain('/users');
     expect(screen.queryByRole('button', { name: en.fundingCard.addInvestor })).toBeNull();
     expect(screen.queryByRole('button', { name: en.cycles.splitEqually })).toBeNull();
@@ -230,6 +233,7 @@ describe('Cycle details page', () => {
     state.role = 'CORE_PARTNER';
     wrap(<CycleDetailsPage />);
     await screen.findByText('CYC-1');
+    fireEvent.click(screen.getByTestId('tab-money'));
     const add = await screen.findByRole('button', { name: en.fundingCard.addInvestor });
     expect(await screen.findByRole('button', { name: en.cycles.splitEqually })).toBeTruthy();
     expect(state.gets).not.toContain('/users');

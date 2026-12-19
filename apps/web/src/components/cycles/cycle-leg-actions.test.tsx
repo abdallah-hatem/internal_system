@@ -37,7 +37,7 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ cycleId: 'c-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/en/cycles/c-1/details',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams('tab=shipment'),
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
@@ -224,15 +224,21 @@ describe('Leg header: who sees Record departure and Record delivery', () => {
 });
 
 describe('one place for the legs', () => {
-  it('the Funding card comes after the Shipment card, not first on the page (owner 2026-10-26)', async () => {
+  it('the Shipment tab comes before Money in the section tabs, and switching to Money opens Funding', async () => {
     wrap();
-    const shipment = await screen.findByTestId('shipment-panel');
-    const funding = await waitFor(() => {
-      const el = document.querySelector('[data-testid^="funding-card"]');
-      if (!el) throw new Error('no funding card yet');
-      return el;
-    });
-    expect(shipment.compareDocumentPosition(funding) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const shipmentTab = await screen.findByTestId('tab-shipment');
+    const moneyTab = screen.getByTestId('tab-money');
+    expect(shipmentTab.compareDocumentPosition(moneyTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByTestId('shipment-panel')).toBeTruthy();
+
+    fireEvent.click(moneyTab);
+    expect(
+      await waitFor(() => {
+        const el = document.querySelector('[data-testid^="funding-card"]');
+        if (!el) throw new Error('no funding card yet');
+        return el;
+      }),
+    ).toBeTruthy();
   });
 
   it('each leg is listed once and each action appears once per leg — no second Shipping card', async () => {

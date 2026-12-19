@@ -34,7 +34,12 @@ export class CyclesController {
       'List import cycles with pagination (an investor: their cycles only)',
   })
   findAll(
-    @Query() query: ListQuery & { status?: string; originType?: string },
+    @Query()
+    query: ListQuery & {
+      status?: string;
+      originType?: string;
+      includeRemainders?: string;
+    },
     @CurrentUser() user: Viewer,
   ) {
     return this.cyclesService.findAll(query, user);

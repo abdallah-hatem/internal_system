@@ -5,8 +5,8 @@
  *  tail open (BUSINESS_LOGIC §8, owner 2026-12-01, option A)
  * ═══════════════════════════════════════════════════════════════════════
  *  Cycle A finished most of its selling; its 30 slow units are kept open in
- *  its remainder so the main part can settle now. The remainder is not a new
- *  cycle: the cycle's page grows a second tab, the main part settles and
+ *  its remainder so the main part can settle now. The parent links to the new
+ *  remainder cycle. The main part settles and
  *  leaves each partner's capital share in the remainder, and an expense can be
  *  charged to "<code> · Remainder" from New Entry.
  *
@@ -16,18 +16,15 @@
  *  rules' own tests: apps/api/src/modules/stock-transfers/cycle-remainder*,
  *  and the Vitest beside keep-open-dialog, remainder-panel and the breakdown.
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { API } from './support/fixtures';
 import { leftoverWorld } from './support/leftovers';
 import { login, messages, openCycleByCode, openNav } from './support/ui';
 
 const en = messages('en');
 
-/** In the cycle's page: the tab and what it says. */
-const tab = (page: Page, key: 'main' | 'remainder') => page.getByRole('main').getByTestId(`tab-${key}`);
-
 test.describe('Keep the rest open, settle the main part, spend on the remainder', () => {
-  test('TC-REM-01: keep the 30 leftovers open → two tabs (?part=remainder) → the main part settles leaving the capital in → an expense charged to “<code> · Remainder” shows on its tab', async ({ page, request }) => {
+  test('TC-REM-01: keep the 30 leftovers open → linked cycles → the main part settles leaving the capital in → an expense charged to “<code> · Remainder” shows on its page', async ({ page, request }) => {
     // A: 40 pads at 100, 10 sold at 200, 30 on the shelf; one partner put in 4,000.
     const { headers, a } = await leftoverWorld(request, 'REM Keep');
     const remainderLabel = en.remainder.of.replace('{code}', a.code);
@@ -35,8 +32,8 @@ test.describe('Keep the rest open, settle the main part, spend on the remainder'
     await login(page);
     await openCycleByCode(page, a.code);
     const main = page.getByRole('main');
-    // Before: no tabs, the button in the header.
-    await expect(tab(page, 'remainder')).toHaveCount(0);
+    // Before: no child link, the button in the header.
+    await expect(main.getByTestId('open-remainder')).toHaveCount(0);
 
     // ── Keep the rest open ────────────────────────────────────────────
     await main.getByTestId('keep-open').click();
@@ -52,8 +49,8 @@ test.describe('Keep the rest open, settle the main part, spend on the remainder'
     await expect(d).toHaveCount(0);
     await expect(page.getByText(en.remainder.kept)).toBeVisible();
 
-    // Two tabs, Main part selected, the address unchanged; the pill says it is open.
-    await expect(tab(page, 'main')).toHaveAttribute('aria-selected', 'true');
+    // Overview selected, the address unchanged; the pill says it is open.
+    await expect(main.getByTestId('tab-overview')).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(new RegExp(`/cycles/${a.id}/details$`));
     await expect(main.getByTestId('remainder-pill')).toHaveText(en.remainder.pillOpen);
     await expect(main.getByTestId('main-settled-pill')).toHaveCount(0);
@@ -66,20 +63,25 @@ test.describe('Keep the rest open, settle the main part, spend on the remainder'
     await expect(row).toContainText(en.transfers.keptOpenInRemainder);
     await expect(main.getByTestId('keep-open')).toHaveCount(0);
 
-    // ── The Remainder tab, in the address; it survives a reload ───────
-    await tab(page, 'remainder').click();
-    await expect(page).toHaveURL(new RegExp(`/cycles/${a.id}/details\\?part=remainder$`));
+    // ── The linked remainder page; it survives a reload ───────
+    const child = main.getByTestId('open-remainder');
+    await expect(child).toHaveAttribute('href', /cycles\/[0-9a-f-]{36}\/details$/);
+    const childUrl = new URL((await child.getAttribute('href'))!, page.url());
+    expect(childUrl.href).not.toBe(page.url());
+    await child.click();
+    await expect(page).toHaveURL(childUrl.href);
     const shelf = main.locator('[data-testid="remainder-tile"][data-place="shelf"]');
     await expect(shelf.getByTestId('remainder-tile-value')).toHaveText('30');
+    await main.getByTestId('tab-money').click();
     await expect(main.getByTestId('remainder-capital')).toHaveAttribute('data-capital', '3000.00');
     const funding = main.getByTestId('remainder-partner-funding');
     await expect(funding).toHaveText(en.remainder.toCome.replace('{cycle}', a.code));
     await page.reload();
-    await expect(tab(page, 'remainder')).toHaveAttribute('aria-selected', 'true');
+    await expect(main.getByTestId('open-parent')).toHaveAttribute('href', `/en/cycles/${a.id}/details`);
     await expect(main.getByTestId('remainder-panel')).toBeVisible();
 
     // ── Settle the main part: Calculate → Approve → Mark paid ─────────
-    await tab(page, 'main').click();
+    await main.getByTestId('open-parent').click();
     await expect(page).toHaveURL(new RegExp(`/cycles/${a.id}/details$`));
     await main.getByRole('button', { name: en.cycles.settlement, exact: true }).click();
     await expect(page).toHaveURL(/view=settlements/, { timeout: 15000 });
@@ -124,9 +126,10 @@ test.describe('Keep the rest open, settle the main part, spend on the remainder'
     await entry.getByRole('button', { name: en.common.save, exact: true }).click();
     await expect(entry).toHaveCount(0);
 
-    // It shows on the Remainder tab — the cycle reached through the menu again.
+    // It shows under Money on the remainder page — the cycle reached through the menu again.
     await openCycleByCode(page, a.code);
-    await tab(page, 'remainder').click();
+    await main.getByTestId('open-remainder').click();
+    await main.getByTestId('tab-money').click();
     const expense = main.getByTestId('remainder-expense').filter({ hasText: note });
     await expect(expense).toHaveCount(1, { timeout: 15000 });
     await expect(expense).toContainText(en.codes.ledgerCategory.salaries);

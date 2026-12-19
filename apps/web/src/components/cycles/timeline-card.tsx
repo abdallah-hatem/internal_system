@@ -69,8 +69,34 @@ export function useTimeline(cycleId: string) {
   });
 }
 
-export function TimelineCard({ cycleId }: { cycleId: string }) {
+function compactStepsOf(steps: TimelineStepView[]): TimelineStepView[] {
+  if (steps.length <= 5) return steps;
+  const keep = new Set<number>([0]);
+  const doneIdx = steps.map((s, i) => (s.state === 'DONE' ? i : -1)).filter((i) => i >= 0);
+  const upcomingIdx = steps.map((s, i) => (s.state !== 'DONE' ? i : -1)).filter((i) => i >= 0);
+  for (const idx of upcomingIdx.slice(0, 2)) keep.add(idx);
+  for (const idx of [...doneIdx].reverse()) {
+    if (keep.size >= 5) break;
+    keep.add(idx);
+  }
+  for (const idx of upcomingIdx) {
+    if (keep.size >= 5) break;
+    keep.add(idx);
+  }
+  return steps.filter((_, i) => keep.has(i));
+}
+
+export function TimelineCard({
+  cycleId,
+  compact = false,
+  onViewAll,
+}: {
+  cycleId: string;
+  compact?: boolean;
+  onViewAll?: () => void;
+}) {
   const t = useTranslations('cycleTimeline');
+  const tc = useTranslations('cycles');
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
   const query = useTimeline(cycleId);
@@ -95,6 +121,7 @@ export function TimelineCard({ cycleId }: { cycleId: string }) {
   /** A count of days in words, its figure in the app's digits. */
   const days = (key: string, count: number) => t(key, { count, n: formatNumber(count) });
   const summary = data.summary;
+  const visibleSteps = compact ? compactStepsOf(data.steps) : data.steps;
 
   return (
     <section data-testid="timeline-card" className="rounded-xl border border-border bg-card p-5">
@@ -129,10 +156,22 @@ export function TimelineCard({ cycleId }: { cycleId: string }) {
       )}
 
       <ol data-testid="timeline-steps" className="mt-4">
-        {data.steps.map((s, i) => (
-          <Step key={s.key} step={s} last={i === data.steps.length - 1} days={days} formatDay={(d) => formatDate(atNoon(d))} />
+        {visibleSteps.map((s, i) => (
+          <Step key={s.key} step={s} last={i === visibleSteps.length - 1} days={days} formatDay={(d) => formatDate(atNoon(d))} />
         ))}
       </ol>
+      {compact && onViewAll && (
+        <div className="mt-3 border-t border-border pt-3">
+          <button
+            type="button"
+            data-testid="timeline-view-all"
+            onClick={onViewAll}
+            className="cursor-pointer text-xs font-semibold text-primary hover:underline"
+          >
+            {tc('viewFullTimeline')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -3,9 +3,8 @@
  * smaller section just so I can clear the big cycle") — the shapes the API
  * sends (`apps/api/src/modules/stock-transfers/cycle-remainder.service.ts`).
  *
- * A remainder is a cycle row (`kind: 'REMAINDER'`) under its parent, never
- * listed as a cycle of its own: the parent's page shows it as a second tab,
- * and every picker offers it as "<parent code> · Remainder".
+ * A remainder has its own card and details URL linked to its parent.
+ * Pickers offer it once as "<parent code> · Remainder".
  */
 
 import type { CarriedCostLine, TransferPreview } from './stock-transfer';

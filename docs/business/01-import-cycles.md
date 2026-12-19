@@ -502,14 +502,13 @@ handed over and not arrived as waiting at the UAE. Every place that counts goods
 | The status | Unchanged: the first handover already moves the cycle to In transit to Egypt (L3). | DECIDED |
 | Arabic | «مع الشاحن» (the leg card's word), «في الإمارات أو مع الشاحن» for the per-product title. | GUESS |
 
-### A cycle's remainder in the Cycles list and its status — 2026-12-01 (owner), on `feature/cycle-remainder`, not merged
+### Linked remainder cycles — 2026-12-18 (owner)
 
-The slow tail of a cycle kept open as its remainder (§8, the rules) is not a cycle of its own here: the Cycles list shows
-the parent's one row with a **Remainder open** tag (**Remainder settled** once its settlement is paid), the status counts
-and the dashboard's Active cycles do not count it as a cycle of its own — but while it sells, its parent stays under Selling and among the Active cycles even when the parent is Closed — and searching its code (`CYC-2026-0001 · R`) finds the parent. It
-takes no cycle number. Its own status runs Selling → Settlement → Closed like any cycle's (CANCELLED when undone, and
-then it is gone everywhere); the parent may be Closed while its remainder still sells, and its page keeps both tabs,
-**Main part** and **Remainder** (`?part=remainder`), with header pills "Main part settled" · "Remainder open". It has no
-purchase order, leg, shipment or wizard. DECIDED (owner: "sub cycle"; option A); list tag wording GUESS.
+Each open or settled remainder (§8) has a searchable card and details page under its own code, such as
+`CYC-2026-0001 · R`. It links back to the original cycle for purchase orders and shipments. The original
+links to the remainder through its status badge and transfer history. Old `?part=remainder` bookmarks redirect.
+The remainder moves through Selling → Settlement → Closed independently. Status filters and dashboard counts
+use each cycle's own status, so a closed original stays closed while its remainder sells. Undo hides the
+cancelled remainder. Pickers continue to offer each remainder once.
 
 ---

@@ -10,6 +10,7 @@ import { useCan } from '@/lib/can';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { localName } from '@/lib/localized-name';
+import { Button } from '@/components/ui/button';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -133,15 +134,17 @@ export function MarkDamagedButton({
   const name = localName(batch.product ?? {}, locale) || '—';
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         data-testid="mark-damaged"
         aria-label={t('markBatch', { product: name })}
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-primary hover:bg-muted sm:min-h-0 sm:py-1"
+        className="h-auto min-h-11 max-w-full cursor-pointer whitespace-normal rounded-lg px-2 py-1 text-xs text-destructive @2xl:min-h-9"
       >
         <PackageX className="h-3.5 w-3.5" aria-hidden="true" /> {t('markDamaged')}
-      </button>
+      </Button>
       {open && (
         <MarkDamagedDialog
           batch={batch}
@@ -335,14 +338,16 @@ export function CycleDamagesSection({ cycleId }: { cycleId: string }) {
   const standing = rows.filter((r) => !r.undoneAt).reduce((s, r) => s + Number(r.costEgp), 0);
 
   return (
-    <section data-testid="cycle-damages" className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-foreground">
-        <span className="flex items-center gap-2">
-          <PackageX className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+    <section data-testid="cycle-damages" className="rounded-xl border border-t-[3px] border-border border-t-chip-destructive bg-card [overflow-wrap:anywhere]">
+      <h2 className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 text-sm font-bold text-foreground sm:px-5">
+        <span className="flex items-center gap-2.5">
+          <span className="inline-flex size-8 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+            <PackageX className="size-4" aria-hidden="true" />
+          </span>
           {t('title')}
         </span>
         <span className="text-xs font-normal text-muted-foreground">
-          {t('total')} <span data-testid="damages-total" className="font-medium text-foreground"><Money value={standing} /></span>
+          {t('total')} <span data-testid="damages-total" className="text-sm font-bold tabular-nums text-destructive"><Money value={standing} /></span>
         </span>
       </h2>
       <ul className="divide-y divide-border">
@@ -354,7 +359,7 @@ export function CycleDamagesSection({ cycleId }: { cycleId: string }) {
               : null;
           const product = localName({ name: r.productName, nameAr: r.productNameAr }, locale) || r.productName;
           return (
-            <li key={r.id} data-testid="damage-row" data-status={undone ? 'UNDONE' : 'STANDING'} className="space-y-1 py-3">
+            <li key={r.id} data-testid="damage-row" data-status={undone ? 'UNDONE' : 'STANDING'} className="space-y-1 px-4 py-3 sm:px-5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span className="text-muted-foreground">{formatDate(r.damagedOn)}</span>
                 <span className="min-w-0 break-words font-medium text-foreground">
@@ -370,14 +375,16 @@ export function CycleDamagesSection({ cycleId }: { cycleId: string }) {
                   <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t('undone')}</span>
                 )}
                 {!undone && mayUndo && r.undo.allowed && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     data-testid="damage-undo"
                     onClick={() => setUndoing(r)}
-                    className="ms-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted sm:min-h-0"
+                    className="ms-auto min-h-11 cursor-pointer rounded-lg md:min-h-9"
                   >
                     <Undo2 className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('undo')}
-                  </button>
+                  </Button>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">

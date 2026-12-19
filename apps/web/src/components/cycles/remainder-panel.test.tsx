@@ -9,15 +9,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import { viewPath } from '@/lib/page-views';
 import type { RemainderView } from '@/lib/cycle-remainder';
 import { RemainderPanel, remainderGoods } from './remainder-panel';
-import { CyclePartPills, CyclePartTabs, RemainderPill, useCyclePart } from './cycle-parts';
-
-/**
- * The two parts of a cycle that kept its rest open (§8, owner 2026-12-01,
- * option A; spec 12, 13): the tabs and their address, the header's pills, and
- * the Remainder tab — where its goods are, what it cost, who is on it and how
- * much of his share has arrived, its expenses, Settle the remainder, and Undo
- * keep open or why not. Figures from remainder-scenarios F1/S1.
- */
+import { CyclePartPills, RemainderPill } from './cycle-parts';
 
 const state = vi.hoisted(() => ({
   role: 'CORE_PARTNER' as string,
@@ -157,35 +149,6 @@ function wrap(node: ReactNode, locale: 'en' | 'ar' = 'en') {
   );
 }
 
-function Tabs() {
-  const [part, setPart] = useCyclePart();
-  return <CyclePartTabs value={part} onChange={setPart} />;
-}
-
-describe('the two tabs and their address (spec 12, 13)', () => {
-  it('S1 — opens on Main part; Remainder writes ?part=remainder as a history entry, never scrolling', () => {
-    wrap(<Tabs />);
-    expect(screen.getByTestId('tab-main').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByTestId('tab-remainder').getAttribute('aria-selected')).toBe('false');
-    fireEvent.click(screen.getByTestId('tab-remainder'));
-    expect(state.pushes).toEqual([{ to: '/en/cycles/c-1/details?part=remainder', opts: { scroll: false } }]);
-  });
-
-  it('S31 — the address decides the tab (a reload, Back); Main part takes the part — and the remainder’s page number — off it', () => {
-    state.search = 'part=remainder&page=2';
-    wrap(<Tabs />);
-    expect(screen.getByTestId('tab-remainder').getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(screen.getByTestId('tab-main'));
-    expect(state.pushes).toEqual([{ to: '/en/cycles/c-1/details', opts: { scroll: false } }]);
-  });
-
-  it('an address naming a part that does not exist opens Main part', () => {
-    state.search = 'part=nonsense';
-    wrap(<Tabs />);
-    expect(screen.getByTestId('tab-main').getAttribute('aria-selected')).toBe('true');
-  });
-});
-
 describe('the pills and the list’s tag (S1, S7, S18)', () => {
   it('S1 — “Remainder open”, and no “Main part settled” before the main part is paid', () => {
     wrap(<CyclePartPills mainSettled={false} tag={{ id: 'r-1', code: 'X · R', status: 'SELLING', state: 'OPEN' }} />);
@@ -208,7 +171,7 @@ describe('the pills and the list’s tag (S1, S7, S18)', () => {
   });
 });
 
-describe('the Remainder tab (spec 12)', () => {
+describe('the remainder page (spec 12)', () => {
   const panel = async (locale: 'en' | 'ar' = 'en') => {
     const onUndone = vi.fn();
     wrap(<RemainderPanel parentId="c-1" onUndone={onUndone} />, locale);
@@ -216,15 +179,31 @@ describe('the Remainder tab (spec 12)', () => {
     return { onUndone };
   };
 
+  it('keeps an old bookmark from opening a replacement remainder', async () => {
+    wrap(<RemainderPanel parentId="c-1" expectedId="old-id" onUndone={vi.fn()} />, 'en');
+    expect(await screen.findByText(en.remainder.goneTitle)).toBeTruthy();
+    expect(screen.queryByTestId('remainder-panel')).toBeNull();
+  });
+
   it('S1 — where its goods are: 20 on the shelf, 4 at shops, none sold; a line per product', async () => {
     await panel();
-    await waitFor(() => expect(screen.getAllByTestId('remainder-product')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByTestId('remainder-tile-value')[0].textContent).toBe('20'));
     const tiles = Object.fromEntries(
       screen.getAllByTestId('remainder-tile').map((t) => [t.dataset.place, within(t).getByTestId('remainder-tile-value').textContent]),
     );
     expect(tiles).toEqual({ shelf: '20', atShops: '4', sold: '0', lost: '0' });
+    fireEvent.click(screen.getByTestId('tab-stock'));
+    expect(screen.getAllByTestId('remainder-product')).toHaveLength(4);
     const y30 = screen.getAllByTestId('remainder-product').find((p) => p.dataset.product === 'Y30')!;
-    expect(y30.textContent).toContain('0 on the shelf · 2 at shops · 0 sold · 0 written off / damaged');
+    expect(within(y30).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['0','2','0','0']);
+  });
+
+  it('opens the money tab for a legacy paged expense link and clears paging on tab change', async () => {
+    state.search = 'page=2';
+    await panel();
+    expect(screen.getByTestId('tab-money').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByTestId('tab-overview'));
+    expect(state.pushes.at(-1)?.to).toBe('/en/cycles/c-1/details');
   });
 
   it('a written-off sample is lost, not sold: 24 kept = 19 on the shelf + 3 sold + 1 written off + 1 damaged', () => {
@@ -245,13 +224,17 @@ describe('the Remainder tab (spec 12)', () => {
 
   it('S1 — its cost: goods 16,904.87 + carried 1,214.88 = 18,119.75, with the same five carried lines', async () => {
     await panel();
+    fireEvent.click(screen.getByTestId('tab-money'));
     const cost = screen.getByTestId('remainder-cost');
     expect(within(cost).getByTestId('remainder-capital').textContent).toMatch(/16,904\.87.*1,214\.88.*18,119\.75/);
+    fireEvent.click(within(cost).getByTestId('remainder-show-costs'));
     expect(within(cost).getAllByTestId('carried-line')).toHaveLength(5);
   });
 
   it('S1 — before the main part is paid, every share is “to come from CYC-2026-0001’s payout”', async () => {
     await panel();
+    fireEvent.click(screen.getByTestId('tab-money'));
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
     const rows = screen.getAllByTestId('remainder-partner');
     expect(rows.map((r) => r.dataset.name)).toEqual(['Abdallah', 'Shady', 'Fares']);
     expect(rows[0].textContent).toMatch(/37\.6277%/);
@@ -263,9 +246,10 @@ describe('the Remainder tab (spec 12)', () => {
 
   it('the Funding text wraps instead of being cut at one line (cut off at 1280 wide)', async () => {
     await panel();
+    fireEvent.click(screen.getByTestId('tab-money'));
     for (const cell of screen.getAllByTestId('remainder-partner-funding')) {
       expect(cell.querySelector('.truncate')).toBeNull();
-      expect(cell.querySelector('.line-clamp-2')).not.toBeNull();
+      expect(cell.querySelector('.line-clamp-2')).toBeNull();
     }
   });
 
@@ -276,9 +260,12 @@ describe('the Remainder tab (spec 12)', () => {
     r.participants[2] = { ...r.participants[2], leftInEgp: '2998.88', putInEgp: '2998.88', owedEgp: '2651.98' };
     state.remainder = r;
     await panel();
+    fireEvent.click(screen.getByTestId('tab-money'));
     const cells = screen.getAllByTestId('remainder-partner-funding').map((c) => c.textContent);
     expect(cells[0]).toBe(en.remainder.leftIn.replace('{cycle}', 'CYC-2026-0001'));
     expect(cells[2]).toContain(en.remainder.leftIn.replace('{cycle}', 'CYC-2026-0001'));
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('85');
+    expect(screen.getByTestId('paid-of-target').textContent).toContain('2,651.98');
     expect(cells[2]).toMatch(/2,651\.98/);
   });
 
@@ -287,6 +274,7 @@ describe('the Remainder tab (spec 12)', () => {
       { id: 'l-1', category: 'fuel', amount: 300, currency: 'EGP', reason: 'Fuel for deliveries', occurredOn: '2026-12-05', createdAt: '2026-12-05T10:00:00Z' },
     ];
     await panel();
+    fireEvent.click(screen.getByTestId('tab-money'));
     const row = await screen.findByTestId('remainder-expense');
     expect(row.textContent).toContain(en.codes.ledgerCategory.fuel);
     expect(row.textContent).toMatch(/300\.00/);
@@ -295,6 +283,7 @@ describe('the Remainder tab (spec 12)', () => {
 
   it('no expenses yet: says so, and where one is recorded', async () => {
     await panel();
+    fireEvent.click(screen.getByTestId('tab-money'));
     const box = screen.getByTestId('remainder-expenses');
     await within(box).findByText(en.remainder.expensesEmpty);
   });

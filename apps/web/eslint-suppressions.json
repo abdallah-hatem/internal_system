@@ -23,14 +23,6 @@
       "count": 62
     }
   },
-  "src/app/[locale]/cycles/[cycleId]/details/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "local/no-raw-colors": {
-      "count": 23
-    }
-  },
   "src/app/[locale]/inventory/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2

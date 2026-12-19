@@ -3,7 +3,10 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Forklift, Undo2 } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
+import { STAT_BADGE, STAT_CURRENCY } from '@/components/ui/stat-head';
+import { cn } from '@/lib/utils';
+import { ArrowDownRight, ArrowRightLeft, ArrowUpRight, ChevronDown, Forklift, Info, Package, Undo2 } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
@@ -46,7 +49,7 @@ export function MoveLeftoversButton({ cycleId, cycleCode, status }: { cycleId: s
         type="button"
         data-testid="move-leftovers"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted touch-manipulation"
+        className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-xs hover:bg-muted touch-manipulation"
       >
         <Forklift className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('moveLeftovers')}
       </button>
@@ -70,15 +73,15 @@ export function CycleTransfersSection({ cycleId }: { cycleId: string }) {
   if (out.length === 0 && inn.length === 0) return null;
 
   return (
-    <section data-testid="cycle-transfers" className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-        <ArrowRightLeft className="h-4 w-4 text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />
-        {t('title')}
-      </h2>
-      <div className="space-y-4">
-        {out.length > 0 && <TransferList heading={t('movedOut')} direction="out" rows={out} onUndo={setUndoing} />}
-        {inn.length > 0 && <TransferList heading={t('movedIn')} direction="in" rows={inn} onUndo={setUndoing} />}
+    <section id="transfers" data-testid="cycle-transfers" className="min-w-0 scroll-mt-24 overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-stock bg-card">
+      <div className="flex items-center gap-2.5 p-4 sm:px-5">
+        <span className="inline-flex size-8 items-center justify-center rounded-lg bg-stock/12 text-stock">
+          <ArrowRightLeft className="size-4 rtl:-scale-x-100" aria-hidden="true" />
+        </span>
+        <h2 className="text-sm font-bold text-foreground">{t('title')}</h2>
       </div>
+      {out.length > 0 && <TransferList heading={t('movedOut')} direction="out" rows={out} onUndo={setUndoing} />}
+      {inn.length > 0 && <TransferList heading={t('movedIn')} direction="in" rows={inn} onUndo={setUndoing} />}
       {undoing && <UndoTransferDialog transfer={undoing} onClose={() => setUndoing(null)} />}
     </section>
   );
@@ -95,148 +98,191 @@ function TransferList({
   rows: Transfer[];
   onUndo: (t: Transfer) => void;
 }) {
+  const { formatNumber } = useNumberFormat();
+  const Arrow = direction === 'out' ? ArrowUpRight : ArrowDownRight;
+  return (
+    <div>
+      <h3 className="flex items-center gap-2 border-y border-border bg-muted/50 px-4 py-2 text-xs font-bold sm:px-5 ltr:uppercase ltr:tracking-wide">
+        <Arrow aria-hidden="true" className={cn('size-4 rtl:-scale-x-100', direction === 'out' ? 'text-destructive' : 'text-success')} />
+        {heading}
+        <span className={cn(STAT_BADGE, 'ms-auto bg-card')}>{formatNumber(rows.length)}</span>
+      </h3>
+      <ul className="divide-y divide-border">
+        {rows.map((r) => <TransferRow key={r.id} r={r} direction={direction} onUndo={onUndo} />)}
+      </ul>
+    </div>
+  );
+}
+
+function TransferRow({
+  r,
+  direction,
+  onUndo,
+}: {
+  r: Transfer;
+  direction: 'out' | 'in';
+  onUndo: (t: Transfer) => void;
+}) {
   const t = useTranslations('transfers');
   const apiError = useApiError();
   const mayUndo = useCan('stockTransfer.undo');
   const { formatDate } = useDateFormat();
   const { formatNumber, formatMoney } = useNumberFormat();
-  const fmt = (n: string | number) => formatNumber(Number(n), { maximumFractionDigits: 3 });
-  // Which rows show the costs they carried (§8, 2026-12-01).
-  const [shown, setShown] = useState<Set<string>>(() => new Set());
-  const toggle = (id: string) =>
-    setShown((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const [showCosts, setShowCosts] = useState(false);
+  const other = direction === 'out' ? r.toCycle : r.fromCycle;
+  const undone = r.status === 'REVERSED';
+  const why = !undone && !r.undo.allowed
+    ? apiError({ response: { data: { error: { code: r.undo.code, message: '', params: r.undo.params } } } }, t('undoNotAllowed'))
+    : null;
+  // "Moved N units to B at cost X, with Y of costs" / "from A: N units
+  // at cost X + Y of A's costs" (§8, owner 2026-12-01).
+  const units = formatNumber(r.lines.reduce((s, l) => s + Number(l.qty), 0), { maximumFractionDigits: 3 });
+  const carried = Number(r.carriedTotalEgp ?? 0);
+  const carries = !!r.carriesCosts && (r.carriedCosts?.length ?? 0) > 0 && carried !== 0;
+  // The keep-open move (§8, 2026-12-01) reads "kept open in the
+  // remainder", never "moved to CYC-… · R": it is the same cycle's tail.
+  const keptOpen = direction === 'out' && !!r.keptOpen;
+  const summaryKey = keptOpen
+    ? carries ? (carried < 0 ? 'summaryKeptOpenGain' : 'summaryKeptOpenCarried') : 'summaryKeptOpen'
+    : direction === 'out'
+      ? carries ? (carried < 0 ? 'summaryOutGain' : 'summaryOutCarried') : 'summaryOut'
+      : carries ? (carried < 0 ? 'summaryInGain' : 'summaryInCarried') : 'summaryIn';
+  const share = r.goodsCostEgp && Number(r.goodsCostEgp) > 0
+    ? Number(r.totalCostEgp) / Number(r.goodsCostEgp)
+    : null;
+  const linkClass = 'cursor-pointer font-bold text-info underline-offset-2 hover:underline';
+  return (
+    <li data-testid="transfer-row" data-direction={direction} data-status={r.status} data-kept-open={keptOpen || undefined}
+      className="space-y-3 p-4 text-sm [overflow-wrap:anywhere] sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="font-medium">
+          {keptOpen ? (
+            <Link href={`/cycles/${r.toCycle.id}/details`} className={linkClass}>
+              {t('keptOpenInRemainder')}
+            </Link>
+          ) : (
+            t.rich(direction === 'out' ? 'toCycle' : 'fromCycle', {
+              code: () => (
+                <Link href={`/cycles/${other.id}/details`} className={cn(linkClass, 'font-mono')}>
+                  <bdi dir="ltr">{other.code}</bdi>
+                </Link>
+              ),
+            })
+          )}
+        </span>
+        <time dateTime={r.movedOn} className="text-xs tabular-nums text-muted-foreground">{formatDate(r.movedOn)}</time>
+        {undone && <span data-testid="transfer-undone" className={cn(STAT_BADGE, 'px-2 py-1')}>{t('undone')}</span>}
+      </div>
 
+      {/* Read the figures as one localized sentence, including the direction and any gain. */}
+      <p data-testid="transfer-summary" className="sr-only">
+        {t(summaryKey, {
+          count: units,
+          cycle: other.code,
+          cost: formatMoney(r.totalCostEgp),
+          carried: formatMoney(Math.abs(carried)),
+        })}
+      </p>
+      <div aria-hidden="true" className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div>
+          <p className="text-xs font-medium text-muted-foreground">{t('landedCost')}</p>
+          <div data-testid="transfer-cost" className={cn('font-display text-[1.75rem] font-extrabold leading-tight tabular-nums', undone && 'text-muted-foreground line-through')}>
+            <Money value={r.totalCostEgp} currencyClassName={STAT_CURRENCY} />
+          </div>
+        </div>
+        <div className="text-end">
+          <p className="text-xs font-medium text-muted-foreground">{t('units')}</p>
+          <p className={cn('font-display text-[1.75rem] font-extrabold leading-tight tabular-nums', undone ? 'text-muted-foreground line-through' : 'text-stock')}>
+            {units}
+          </p>
+        </div>
+      </div>
+      {carries && (
+        <div>
+          <button
+            type="button"
+            data-testid="transfer-carried-toggle"
+            aria-expanded={showCosts}
+            title={showCosts ? t('hideCarried') : t('showCarried', { cycle: r.fromCycle.code })}
+            onClick={() => setShowCosts(!showCosts)}
+            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-start text-xs font-semibold shadow-xs hover:bg-muted"
+          >
+            <span className="flex flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {carried < 0 ? t('gainCarried') : t('costsCarried')}
+              <Money value={Math.abs(carried)} className={cn('font-bold tabular-nums', carried < 0 && 'text-success', undone && 'text-muted-foreground line-through')} />
+            </span>
+            <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground', showCosts && 'rotate-180')} />
+          </button>
+          {showCosts && (
+            <div className="mt-2">
+              <CarriedCostsTable compact lines={r.carriedCosts ?? []} share={share} totalEgp={r.carriedTotalEgp ?? '0'} fromCode={r.fromCycle.code} />
+            </div>
+          )}
+        </div>
+      )}
+
+      <TransferLines lines={r.lines} />
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
+        <div className="min-w-0 flex-1 basis-36">
+          <p>{t('byWhy', { name: r.createdBy.name, reason: r.reason })}</p>
+          {undone && r.reversalReason && <p>{t('undoneBy', { name: r.reversedBy?.name ?? '—', reason: r.reversalReason })}</p>}
+        </div>
+        {!undone && mayUndo && r.undo.allowed && (
+          <Button type="button" variant="outline" size="sm" data-testid="transfer-undo" onClick={() => onUndo(r)}
+            className="min-h-11 cursor-pointer rounded-lg text-foreground sm:min-h-9">
+            <Undo2 className="size-4 rtl:-scale-x-100" aria-hidden="true" /> {t('undo')}
+          </Button>
+        )}
+        {why && mayUndo && (
+          <p data-testid="transfer-permanent" className="flex basis-full items-start gap-1.5">
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{why}</span>
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+const PREVIEW_LINES = 3;
+
+function TransferLines({ lines }: { lines: Transfer['lines'] }) {
+  const t = useTranslations('transfers');
+  const { formatNumber } = useNumberFormat();
+  const [expanded, setExpanded] = useState(false);
+  // Keep every shop visible even when the shelf list is folded.
+  const preview = lines.filter((line, i) => i < PREVIEW_LINES || line.samples);
   return (
     <div>
-      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</h3>
       <ul className="divide-y divide-border">
-        {rows.map((r) => {
-          const other = direction === 'out' ? r.toCycle : r.fromCycle;
-          const undone = r.status === 'REVERSED';
-          const why = !undone && !r.undo.allowed
-            ? apiError({ response: { data: { error: { code: r.undo.code, message: '', params: r.undo.params } } } }, t('undoNotAllowed'))
-            : null;
-          // "Moved N units to B at cost X, with Y of costs" / "from A: N units
-          // at cost X + Y of A's costs" (§8, owner 2026-12-01).
-          const units = r.lines.reduce((s, l) => s + Number(l.qty), 0);
-          const carried = Number(r.carriedTotalEgp ?? 0);
-          const carries = !!r.carriesCosts && (r.carriedCosts?.length ?? 0) > 0 && carried !== 0;
-          // The keep-open move (§8, 2026-12-01) reads "kept open in the
-          // remainder", never "moved to CYC-… · R": it is the same cycle's tail.
-          const keptOpen = direction === 'out' && !!r.keptOpen;
-          const summaryKey = keptOpen
-            ? carries ? (carried < 0 ? 'summaryKeptOpenGain' : 'summaryKeptOpenCarried') : 'summaryKeptOpen'
-            : direction === 'out'
-              ? carries ? (carried < 0 ? 'summaryOutGain' : 'summaryOutCarried') : 'summaryOut'
-              : carries ? (carried < 0 ? 'summaryInGain' : 'summaryInCarried') : 'summaryIn';
-          const share = r.goodsCostEgp && Number(r.goodsCostEgp) > 0
-            ? Number(r.totalCostEgp) / Number(r.goodsCostEgp)
-            : null;
+        {(expanded ? lines : preview).map((line) => {
+          const qty = formatNumber(line.qty, { maximumFractionDigits: 3 });
           return (
-            <li key={r.id} data-testid="transfer-row" data-direction={direction} data-status={r.status} data-kept-open={keptOpen || undefined} className="space-y-1 py-3">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="text-muted-foreground">{formatDate(r.movedOn)}</span>
-                <span className="font-medium text-foreground">
-                  {keptOpen ? (
-                    <Link href={`/cycles/${r.fromCycle.id}/details?part=remainder`} className="underline-offset-2 hover:underline">
-                      {t('keptOpenInRemainder')}
-                    </Link>
-                  ) : (
-                    t.rich(direction === 'out' ? 'toCycle' : 'fromCycle', {
-                      code: () => (
-                        <Link href={`/cycles/${other.id}/details`} className="font-mono underline-offset-2 hover:underline">
-                          <bdi dir="ltr">{other.code}</bdi>
-                        </Link>
-                      ),
-                    })
-                  )}
+            <li key={line.id} data-testid="transfer-line" data-samples={line.samples ? 'true' : undefined}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-[13px]">
+              <span className="flex min-w-0 flex-1 basis-28 items-start gap-2 font-semibold">
+                <Package className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <LatinText wrap>{line.productName}</LatinText>
+              </span>
+              <span dir="ltr" className="ms-auto text-end tabular-nums text-muted-foreground">
+                <strong className="text-foreground">{qty}</strong> × <Money value={line.unitCostEgp} />
+              </span>
+              {line.samples && (
+                <span data-testid="transfer-line-samples" className="basis-full ps-6 text-xs font-medium text-stock">
+                  {t('atShopAsSamples', { count: qty, shop: line.samples.shop })}
                 </span>
-                <span data-testid="transfer-cost" className={undone ? 'text-muted-foreground line-through' : 'text-foreground'}>
-                  <Money value={Number(r.totalCostEgp)} />
-                </span>
-                {undone && (
-                  <span data-testid="transfer-undone" className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                    {t('undone')}
-                  </span>
-                )}
-                {!undone && mayUndo && r.undo.allowed && (
-                  <button
-                    type="button"
-                    data-testid="transfer-undo"
-                    onClick={() => onUndo(r)}
-                    className="ms-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted sm:min-h-0"
-                  >
-                    <Undo2 className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('undo')}
-                  </button>
-                )}
-              </div>
-              <p data-testid="transfer-summary" className="text-sm text-muted-foreground">
-                {t(summaryKey, {
-                  count: fmt(units),
-                  cycle: other.code,
-                  cost: formatMoney(r.totalCostEgp),
-                  carried: formatMoney(Math.abs(carried)),
-                })}
-              </p>
-              <ul className="text-sm text-foreground">
-                {r.lines.map((l) => (
-                  <li key={l.id} data-testid="transfer-line" data-samples={l.samples ? 'true' : undefined} className="flex flex-wrap gap-x-2">
-                    <LatinText>{l.productName}</LatinText>
-                    {/* One left-to-right run, so "× 20 @ 100.00 EGP" is not reordered in Arabic. */}
-                    <span dir="ltr" className="inline-block whitespace-nowrap text-muted-foreground">
-                      × {fmt(l.qty)} @ <Money value={Number(l.unitCostEgp)} />
-                    </span>
-                    {l.samples && (
-                      <span data-testid="transfer-line-samples" className="text-muted-foreground">
-                        {t('atShopAsSamples', { count: fmt(l.qty), shop: l.samples.shop })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {carries && (
-                <div>
-                  <button
-                    type="button"
-                    data-testid="transfer-carried-toggle"
-                    aria-expanded={shown.has(r.id)}
-                    onClick={() => toggle(r.id)}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-primary hover:underline sm:min-h-0"
-                  >
-                    {shown.has(r.id) ? t('hideCarried') : t('showCarried', { cycle: r.fromCycle.code })}
-                  </button>
-                  {shown.has(r.id) && (
-                    <div className="mt-2">
-                      <CarriedCostsTable
-                        lines={r.carriedCosts ?? []}
-                        share={share}
-                        totalEgp={r.carriedTotalEgp ?? '0'}
-                        fromCode={r.fromCycle.code}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {t('byWhy', { name: r.createdBy.name, reason: r.reason })}
-              </p>
-              {undone && r.reversalReason && (
-                <p className="text-xs text-muted-foreground">
-                  {t('undoneBy', { name: r.reversedBy?.name ?? '—', reason: r.reversalReason })}
-                </p>
-              )}
-              {why && mayUndo && (
-                <p data-testid="transfer-permanent" className="text-xs text-muted-foreground">{why}</p>
               )}
             </li>
           );
         })}
       </ul>
+      {preview.length < lines.length && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-muted/60 px-2 text-xs font-bold hover:bg-muted">
+          {expanded ? t('fewerLines') : t('allLines', { count: formatNumber(lines.length) })}
+          <ChevronDown className={cn('size-4', expanded && 'rotate-180')} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

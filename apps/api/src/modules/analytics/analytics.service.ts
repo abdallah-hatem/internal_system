@@ -3,7 +3,6 @@ import {
   carriedInEgp,
   carriedNetEgp,
 } from '../../common/carried-costs';
-import { PARENT_OF_ACTIVE_REMAINDER } from '../../common/cycle-remainder';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
 import { Injectable } from '@nestjs/common';
 import { sharedRunningCosts } from '../../common/running-cost-allocation';
@@ -95,9 +94,6 @@ import { unitsOnShelf } from '../../common/repositories/units-on-shelf';
 /** A cycle still running: anything but closed or cancelled (CLOSED_CYCLE_STATUSES). */
 export const ACTIVE_CYCLE_WHERE = {
   status: { notIn: [...CLOSED_CYCLE_STATUSES] as CycleStatus[] },
-  // A remainder is part of its parent, not a cycle of its own (§8, decision
-  // 2026-12-01): one shipment, one count.
-  kind: 'MAIN',
 } satisfies Prisma.ImportCycleWhereInput;
 
 /** How the top products are ranked. */
@@ -1215,9 +1211,8 @@ export class AnalyticsService {
     // of a finished cycle (rule 11). This read 'CLOSED' alone, so a cancelled
     // cycle stayed "active" on the dashboard for good (owner, 2026-10-17).
     const activeCycles = await this.prisma.importCycle.count({
-      // A parent Closed while its remainder still sells counts as active (§8,
-      // review of PR #26): one shipment, one count, while any of it is open.
-      where: { OR: [ACTIVE_CYCLE_WHERE, PARENT_OF_ACTIVE_REMAINDER] },
+      // Both kinds count while active, each by its own status.
+      where: ACTIVE_CYCLE_WHERE,
     });
 
     // Inventory value: sum of remainingQty * landedUnitCostEgp from InventoryBatch

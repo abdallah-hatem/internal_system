@@ -17,8 +17,8 @@ import {
  *
  * A remainder is a cycle row (`kind REMAINDER`, `parentCycleId`), so every
  * path that is scoped to a cycle — expenses, sales, samples, settlement,
- * running costs, stock — works on it unchanged. It is never listed as a cycle
- * of its own: its parent's row carries it.
+ * running costs, stock — works on it unchanged. The office lists it independently,
+ * and the parent's row carries a link to it.
  *
  * Pure: no reads.
  */
@@ -38,27 +38,6 @@ export function remainderCode(parentCode: string) {
 export const OPEN_REMAINDER = {
   kind: 'REMAINDER',
   status: { not: 'CANCELLED' },
-} as const satisfies Prisma.ImportCycleWhereInput;
-
-/**
- * A main cycle whose remainder is still selling (review of PR #26): the Cycles
- * list's Selling filter lists it, whatever its own status — its tail is on the
- * shelf.
- */
-export const PARENT_OF_SELLING_REMAINDER = {
-  kind: 'MAIN',
-  remainders: { some: { kind: 'REMAINDER', status: 'SELLING' } },
-} as const satisfies Prisma.ImportCycleWhereInput;
-
-/**
- * A main cycle whose remainder is not yet closed or undone: the dashboard
- * counts it among the active cycles while its own status is Closed.
- */
-export const PARENT_OF_ACTIVE_REMAINDER = {
-  kind: 'MAIN',
-  remainders: {
-    some: { kind: 'REMAINDER', status: { notIn: ['CLOSED', 'CANCELLED'] } },
-  },
 } as const satisfies Prisma.ImportCycleWhereInput;
 
 /** What a parent's row and page say of its remainder. */

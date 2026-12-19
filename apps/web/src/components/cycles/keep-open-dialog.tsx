@@ -53,7 +53,7 @@ export function KeepOpenButton({
         type="button"
         data-testid="keep-open"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted touch-manipulation"
+        className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-xs hover:bg-muted touch-manipulation"
       >
         <Hourglass className="h-4 w-4" aria-hidden="true" /> {t('keepOpen')}
       </button>

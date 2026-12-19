@@ -9,6 +9,10 @@ dark and light with a switch. Push to `origin v2` only; never a PR into dev/mast
 Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
+- **2026-12-19 — Remainder Money tab.** Main and remainder cycles now share the Funding heading and progress bar. The remainder compares ledger contributions with capital, so a shortfall stays visible after the original cycle pays out. Partner rows show shares, contributions and outstanding amounts. Expand the capital breakdown to see costs carried from the original cycle. Expenses remain scoped to the remainder. No accounting rules changed.
+  - Verified the funded remainder in local Edge. All 104 focused tests passed, including pending funding and a payout shortfall. Web type checking and lint on the changed Money components passed. The staged snapshot passed 426 web tests, 134 UI checks and 3 cycle-list API tests. Unstaged Inventory and Sales changes trigger two additional workspace failures for scrollbar styling and a missing filter placeholder.
+- 2026-12-18 — Remainder detail redesign. Both cycle types share the KPI cards, stage tracker and tab controls. Remainders use Selling → Settlement → Closed, with Overview for stock and profit, Money for capital, partners and expenses, and Stock for product quantities. Checked each tab in local Edge. No accounting or stock rules changed.
+- 2026-12-18 — Linked remainder cycles implemented locally. The Cycles list opts into separate cards through `includeRemainders=true`. Dashboard counts follow each cycle's status. Direct details links work both ways and old tab links redirect. Picker behavior, stock and settlement rules are unchanged. Verified the closed original and selling remainder in Edge, including the Selling filter. Passed 128 API unit tests, 31 disposable PostgreSQL tests, 425 focused web tests and 134 guards.
 - **2026-12-17 — shop build (autonomous):**
   - Decided: Night ride, **both themes with a switch** (follows the system setting; the buyer can override). Payment
     InstaPay (proof upload, approved by hand) + cash on delivery. Owner's "go" made every GUESS in the plan the decision.

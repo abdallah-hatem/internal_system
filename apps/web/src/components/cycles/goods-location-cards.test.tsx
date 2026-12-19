@@ -304,6 +304,7 @@ describe('where the goods are, at the top of cycle details', () => {
     state.shipment = { cycleId: 'c-1', code: 'CYC-1', status: 'PLANNING', accounted: true, totals, lines: [], legs: [] };
     wrap();
     await screen.findByTestId('cycle-status');
+    fireEvent.click(screen.getByTestId('tab-shipment'));
     await screen.findByTestId('shipment-panel');
     expect(screen.queryByTestId('goods-location')).toBeNull();
   });
@@ -349,29 +350,31 @@ describe('where the goods are, at the top of cycle details', () => {
     return within(leg2).getAllByRole('columnheader').map((h) => h.textContent);
   };
 
-  const totalsLine = async () => (await screen.findByTestId('shipment-totals')).textContent;
+  const totalsLine = async () => {
+    fireEvent.click(screen.getByTestId('tab-shipment'));
+    return (await screen.findByTestId('shipment-totals')).textContent;
+  };
 
   it('everything handed over with a count: the cards put it on the way to Egypt, not in the UAE, and the totals line says "with the forwarder", not "not left yet"', async () => {
     state.batches = [];
     state.shipment = handoverShipment({ withForwarder: 50, withForwarderUnknown: 0, notLeft: 0 });
     wrap();
     expect(await cards()).toMatchObject({ inChina: '0', toUae: '0', inUae: '0', toEgypt: '50', inEgypt: '0' });
-    const line = await totalsLine();
-    expect(line).toContain('50 with the forwarder');
-    expect(line).not.toContain('not left yet');
-    // No "0 on the way" beside them: nothing else is on the way.
-    expect(line).not.toContain('on the way');
-    // The leg card says the same, and its product table does not say "Not left".
-    expect(screen.getByTestId('handovers-footer').textContent).toContain(`${en.handovers.withForwarder} 50`);
-    expect(legHeaders()).toContain(en.shipment.atOriginOrForwarderCol);
-    expect(legHeaders()).not.toContain(en.shipment.atOriginCol);
-    // Per product nobody knows which are with the forwarder: the chip says so, and a note explains.
+    // Per product nobody knows which are with the forwarder: the chip says so, and a note explains (Overview tab).
     const section = screen.getByTestId('goods-location');
     expect(chipsOf('Brake pad')).toEqual({ inUae: en.goodsLocation.chip.inUaeOrForwarder.replace('{count}', '40') });
     expect(within(section).getByTestId('location-forwarder-note').textContent).toBe(
       en.goodsLocation.forwarderNote.replace('{count}', '50'),
     );
     expect(within(section).queryByTestId('location-forwarder-unknown')).toBeNull();
+    // Shipment tab totals and leg table
+    const line = await totalsLine();
+    expect(line).toContain('50 with the forwarder');
+    expect(line).not.toContain('not left yet');
+    expect(line).not.toContain('on the way');
+    expect(screen.getByTestId('handovers-footer').textContent).toContain(`${en.handovers.withForwarder} 50`);
+    expect(legHeaders()).toContain(en.shipment.atOriginOrForwarderCol);
+    expect(legHeaders()).not.toContain(en.shipment.atOriginCol);
   });
 
   it('a handover with no count: nothing moves to Egypt, the card and the totals line say "not known", the rest is still not left', async () => {
@@ -418,13 +421,13 @@ describe('where the goods are, at the top of cycle details', () => {
     state.shipment = handoverShipment({ withForwarder: 50, withForwarderUnknown: 0, notLeft: 0 });
     wrap('ar');
     expect(await cards()).toMatchObject({ inUae: '0', toEgypt: '50' });
+    const section = screen.getByTestId('goods-location');
+    expect(chipsOf('Brake pad').inUae).toContain('مع الشاحن');
+    expect(within(section).getByTestId('location-forwarder-note').textContent).toContain('مع الشاحن');
     const line = await totalsLine();
     expect(line).toContain('مع الشاحن');
     expect(line).not.toContain('لم تغادر بعد');
     expect(legHeaders()).toContain(ar.shipment.atOriginOrForwarderCol);
-    const section = screen.getByTestId('goods-location');
-    expect(chipsOf('Brake pad').inUae).toContain('مع الشاحن');
-    expect(within(section).getByTestId('location-forwarder-note').textContent).toContain('مع الشاحن');
   });
 
   it('in Arabic: the stage labels, chips and samples stage are the Arabic ones', async () => {

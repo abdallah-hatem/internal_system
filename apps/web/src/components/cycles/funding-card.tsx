@@ -11,6 +11,7 @@ import { useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { useAllRecords } from '@/lib/list-all';
 import { splitAcrossPartners } from '@/lib/funding-split';
+import { FundingTitle, FundingProgress, SectionHeading } from './funding-summary';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
@@ -226,14 +227,14 @@ export const participantName = (p: CardParticipant): string =>
 const linkButton =
   'inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700 disabled:cursor-not-allowed disabled:opacity-50';
 const quietButton =
-  'inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground shadow-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
 const primaryButton =
   'inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Section rows: on a phone the name and the last value, then the two middle ones; on a computer one line. */
-const ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-0.5 py-2 md:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_14rem]';
+const ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-0.5 px-3.5 py-2.5 md:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_14rem]';
 /** "Put in so far" rows: name, put in (= into capital), how it came in. */
-const PUT_IN_ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-0.5 py-2 md:grid-cols-[minmax(0,1fr)_9.5rem_14rem]';
+const PUT_IN_ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-0.5 px-3.5 py-2.5 md:grid-cols-[minmax(0,1fr)_9.5rem_14rem]';
 
 export function FundingCard({
   cycle,
@@ -376,7 +377,7 @@ export function FundingCard({
   if (funding.isError || !data?.putIn || !data.shares) {
     return (
       <section data-testid="funding-card-error" className="rounded-xl border border-border bg-card p-5">
-        <CardTitle />
+        <FundingTitle />
         <EmptyState
           size="compact"
           icon={AlertTriangle}
@@ -401,7 +402,6 @@ export function FundingCard({
   // ── 1. Target and put in so far ───────────────────────────────────────
   const target = data.target;
   const paidInTarget = num(data.putIn.inTargetCurrency);
-  const pct = target && num(target.amount) > 0 ? Math.floor((paidInTarget / num(target.amount)) * 100) : null;
   // The server lists the cycle's partners first, then its investors, then anyone else who paid for it.
   const putInRows = data.putIn.byPartner;
   // Every row reads the same (owner 2026-12-02): "Put in" is what went into this cycle's capital;
@@ -468,172 +468,162 @@ export function FundingCard({
   const names = lenderList(data.participants.map((p) => p.name), locale);
 
   return (
-    <section data-testid="funding-card" className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <CardTitle />
-        <span data-testid="funding-target" className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          {target ? (
-            <>
-              {ta.rich('target', { amount: () => <Money value={target.amount} currency={target.currency} /> })}
-              {target.currency !== 'EGP' && (
-                <span className="text-xs">
-                  {ta.rich('targetEgp', { rate: Number(target.fxRateToEgp), egp: () => <Money value={target.amountEgp} /> })}
-                </span>
-              )}
-            </>
-          ) : (
-            ta('noTarget')
-          )}
-          {canTarget && (
-            <button
-              type="button"
-              onClick={() => setTargeting(true)}
-              disabled={!!accountsReason}
-              title={accountsReason}
-              data-testid="edit-funding-target"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <PencilLine className="h-3.5 w-3.5" /> {target ? ta('changeTarget') : ta('setTarget')}
-            </button>
-          )}
-        </span>
-      </div>
+    <section data-testid="funding-card" className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-info bg-card">
+      <div className="px-5 pb-5 pt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <FundingTitle />
+          <span
+            data-testid="funding-target"
+            className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-border/80 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground"
+          >
+            {target ? (
+              <>
+                {ta.rich('target', { amount: () => <Money value={target.amount} currency={target.currency} className="font-semibold text-foreground" /> })}
+                {target.currency !== 'EGP' && (
+                  <span>
+                    {ta.rich('targetEgp', { rate: Number(target.fxRateToEgp), egp: () => <Money value={target.amountEgp} /> })}
+                  </span>
+                )}
+              </>
+            ) : (
+              ta('noTarget')
+            )}
+            {canTarget && (
+              <button
+                type="button"
+                onClick={() => setTargeting(true)}
+                disabled={!!accountsReason}
+                title={accountsReason}
+                data-testid="edit-funding-target"
+                className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <PencilLine className="h-3.5 w-3.5" /> {target ? ta('changeTarget') : ta('setTarget')}
+              </button>
+            )}
+          </span>
+        </div>
 
-      <div className="space-y-2">
-        <FundingNote
-          cycle={{ status: cycle.status, fundingLock }}
-          totals={totals}
-          lenders={lenderNames}
-          canFinance={canFinance}
-          onPaidByLender={onPaidByLender}
-        />
-        {accountsReason && (
-          <p data-testid="funding-locked" className="text-xs text-muted-foreground">
-            {accountsReason}
-          </p>
-        )}
-      </div>
-
-      {/* ── 1. Target and put in so far ───────────────────────────────── */}
-      <div data-testid="funding-paid" className="mt-4">
-        {target ? (
-          <div className="space-y-1.5">
-            <p data-testid="paid-of-target" className="text-base font-semibold text-foreground">
-              {pct !== null && pct >= 100
-                ? t.rich('putInReached', { paid: () => <Money value={paidInTarget} currency={target.currency} /> })
-                : t.rich('putInToGo', {
-                    paid: () => <Money value={paidInTarget} currency={target.currency} />,
-                    left: () => <Money value={Math.max(num(target.amount) - paidInTarget, 0)} currency={target.currency} />,
-                  })}
+        <div className="space-y-2">
+          <FundingNote
+            cycle={{ status: cycle.status, fundingLock }}
+            totals={totals}
+            lenders={lenderNames}
+            canFinance={canFinance}
+            onPaidByLender={onPaidByLender}
+          />
+          {accountsReason && (
+            <p data-testid="funding-locked" className="text-xs text-muted-foreground">
+              {accountsReason}
             </p>
-            <div
-              data-testid="funding-progress"
-              className="h-2 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-valuenow={Math.min(pct ?? 0, 100)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div className="h-full rounded-full bg-primary-600" style={{ width: `${Math.min(pct ?? 0, 100)}%` }} />
-            </div>
+          )}
+        </div>
+
+        {/* ── 1. Target and put in so far ───────────────────────────────── */}
+        <div data-testid="funding-paid" className="mt-4">
+          <div className="rounded-xl border border-border/80 bg-background/60 p-4">
+            {target ? (
+              <FundingProgress paid={paidInTarget} target={num(target.amount)} currency={target.currency} />
+            ) : (
+              <p data-testid="paid-so-far" className="text-lg font-bold tabular-nums text-foreground">
+                {t.rich('putInSoFar', { paid: () => <Money value={data.putIn.totalEgp} /> })}
+              </p>
+            )}
+
+            {leftForCycle > 0 && (
+              <p data-testid="paid-breakdown" className="mt-1.5 text-xs text-muted-foreground">
+                {t.rich('putInBreakdown', {
+                  capital: () => <Money value={capitalIn} className="font-medium text-foreground" />,
+                  left: () => <Money value={leftForCycle} className="font-medium text-foreground" />,
+                })}
+              </p>
+            )}
           </div>
-        ) : (
-          <p data-testid="paid-so-far" className="text-base font-semibold text-foreground">
-            {t.rich('putInSoFar', { paid: () => <Money value={data.putIn.totalEgp} /> })}
-          </p>
-        )}
 
-        {leftForCycle > 0 && (
-          <p data-testid="paid-breakdown" className="mt-1 text-xs text-muted-foreground">
-            {t.rich('putInBreakdown', {
-              capital: () => <Money value={capitalIn} className="text-foreground" />,
-              left: () => <Money value={leftForCycle} className="text-foreground" />,
-            })}
-          </p>
-        )}
-
-        <SectionHeading>{t('putInHeading')}</SectionHeading>
-        <div className="divide-y divide-border">
-          <ColumnHeads cols={[t('colName'), t('colPutIn'), t('colHow')]} rowClass={PUT_IN_ROW} />
-          {putInRows.length === 0 && <p className="py-2 text-sm text-muted-foreground">{ta('nothingPaid')}</p>}
-          {putInRows.map((r) => {
-            const parts = howParts(r);
-            const tied = num(r.undrawnAdvancesEgp);
-            const untied = untiedOf(r.partnerUserId);
-            return (
-              <div key={r.partnerUserId} data-testid="paid-row" className={PUT_IN_ROW}>
-                <span className="min-w-0">
-                  <bdi className="block truncate font-medium text-foreground">{r.name}</bdi>
-                  {(tied > 0 || untied > 0) && (
-                    <span data-testid="paid-leftover" className="block text-xs text-muted-foreground">
-                      {tied > 0 && (
-                        <span data-testid="paid-leftover-tied" className="block">
-                          {t.rich('leftForCycle', { amount: () => <Money value={tied} className="text-foreground" /> })}
-                        </span>
-                      )}
-                      {untied > 0 && (
-                        <span data-testid="paid-leftover-free" className="block">
-                          {t.rich('leftFree', { amount: () => <Money value={untied} className="text-foreground" /> })}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </span>
-                <span data-testid="paid-amount" className="text-end text-sm tabular-nums md:text-start">
-                  {num(r.contributionEgp) > 0 ? <Money value={r.contributionEgp} /> : '—'}
-                </span>
-                <span className="text-end text-xs text-muted-foreground md:text-start">
-                  <span data-testid="paid-how">
-                    {parts.map((part, i) => (
-                      <span key={part.key} className="block md:inline">
-                        {i > 0 && <span className="hidden md:inline"> · </span>}
-                        {part.label}
-                        {parts.length > 1 && (
-                          <>
-                            {' '}
-                            <Money value={part.amount} className="text-foreground" />
-                          </>
+          <SectionHeading>{t('putInHeading')}</SectionHeading>
+          <div className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border/80 bg-card">
+            <ColumnHeads cols={[t('colName'), t('colPutIn'), t('colHow')]} rowClass={PUT_IN_ROW} />
+            {putInRows.length === 0 && <p className="px-3.5 py-3 text-sm text-muted-foreground">{ta('nothingPaid')}</p>}
+            {putInRows.map((r) => {
+              const parts = howParts(r);
+              const tied = num(r.undrawnAdvancesEgp);
+              const untied = untiedOf(r.partnerUserId);
+              return (
+                <div key={r.partnerUserId} data-testid="paid-row" className={PUT_IN_ROW}>
+                  <span className="min-w-0">
+                    <bdi className="block truncate font-medium text-foreground">{r.name}</bdi>
+                    {(tied > 0 || untied > 0) && (
+                      <span data-testid="paid-leftover" className="block text-xs text-muted-foreground">
+                        {tied > 0 && (
+                          <span data-testid="paid-leftover-tied" className="block">
+                            {t.rich('leftForCycle', { amount: () => <Money value={tied} className="text-foreground" /> })}
+                          </span>
+                        )}
+                        {untied > 0 && (
+                          <span data-testid="paid-leftover-free" className="block">
+                            {t.rich('leftFree', { amount: () => <Money value={untied} className="text-foreground" /> })}
+                          </span>
                         )}
                       </span>
-                    ))}
+                    )}
                   </span>
-                  {/* An investor has no account: only a partner's money has Details (owner 2026-11-14). */}
-                  {r.participantType !== 'TEMP_INVESTOR' && (
-                    <button
-                      type="button"
-                      onClick={() => setDetails({ partnerUserId: r.partnerUserId, name: r.name })}
-                      data-testid="paid-details"
-                      aria-label={t('details.linkLabel', { name: r.name })}
-                      className="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary-600 hover:text-primary-700 md:mt-0 md:ms-2"
-                    >
-                      <History className="h-3.5 w-3.5" /> {t('details.link')}
-                    </button>
-                  )}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        {canAdvance && (
-          <div className="mt-2">
-            <button
-              type="button"
-              onClick={() => setAdvancing(true)}
-              disabled={!!accountsReason}
-              title={accountsReason}
-              data-testid="record-advance"
-              className={linkButton}
-            >
-              <Plus className="h-4 w-4" /> {t('recordWhatIPaid')}
-            </button>
+                  <span data-testid="paid-amount" className="text-end text-sm font-medium tabular-nums md:text-start">
+                    {num(r.contributionEgp) > 0 ? <Money value={r.contributionEgp} /> : '—'}
+                  </span>
+                  <span className="text-end text-xs text-muted-foreground md:text-start">
+                    <span data-testid="paid-how">
+                      {parts.map((part, i) => (
+                        <span key={part.key} className="block md:inline">
+                          {i > 0 && <span className="hidden md:inline"> · </span>}
+                          {part.label}
+                          {parts.length > 1 && (
+                            <>
+                              {' '}
+                              <Money value={part.amount} className="text-foreground" />
+                            </>
+                          )}
+                        </span>
+                      ))}
+                    </span>
+                    {/* An investor has no account: only a partner's money has Details (owner 2026-11-14). */}
+                    {r.participantType !== 'TEMP_INVESTOR' && (
+                      <button
+                        type="button"
+                        onClick={() => setDetails({ partnerUserId: r.partnerUserId, name: r.name })}
+                        data-testid="paid-details"
+                        aria-label={t('details.linkLabel', { name: r.name })}
+                        className="mt-0.5 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-medium text-primary-600 hover:text-primary-700 md:mt-0 md:ms-2"
+                      >
+                        <History className="h-3.5 w-3.5" /> {t('details.link')}
+                      </button>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        )}
+          {canAdvance && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setAdvancing(true)}
+                disabled={!!accountsReason}
+                title={accountsReason}
+                data-testid="record-advance"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('recordWhatIPaid')}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── 2. Contributions ──────────────────────────────────────────── */}
-      <div data-testid="funding-contributions" className="mt-5 border-t border-border pt-4">
+      <div data-testid="funding-contributions" className="border-t border-border bg-background/40 px-5 py-5">
         {data.equalShares ? (
-          <EqualSharesRows gap={data.equalShares} friends={friendNames} />
+          <div className="rounded-xl border border-border/80 bg-card p-4">
+            <EqualSharesRows gap={data.equalShares} friends={friendNames} />
+          </div>
         ) : (
         <>
         <SectionHeading first>
@@ -656,9 +646,9 @@ export function FundingCard({
                   },
                 )}
         </SectionHeading>
-        <div className="divide-y divide-border">
+        <div className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border/80 bg-card">
           <ColumnHeads cols={[t('colName'), t('colShare'), t('colFromAdvances'), t('colStatus')]} />
-          {count === 0 && <p className="py-2 text-sm text-accent-700">{tcy('noParticipantsYet')}</p>}
+          {count === 0 && <p className="px-3.5 py-3 text-sm text-warning">{tcy('noParticipantsYet')}</p>}
           {data.partners.map((p) => {
             const cover = num(p.coverEgp);
             return (
@@ -749,7 +739,7 @@ export function FundingCard({
             that section already shows each one's share, what he put in and the gap, and here unequal
             amounts each read "25%". */}
         {lenderPaid > 0 && coreTotal > 0 && !data.equalShares && (
-          <div data-testid="repay-shares" className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <div data-testid="repay-shares" className="mt-3 rounded-lg border border-border/80 bg-card px-3.5 py-2.5 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">
               {investors.length > 0
                 ? t('sharesOfCycle', { lenders: lenderList(lenderNames, locale) || tcy('fundingNoteSomeLender') })
@@ -781,7 +771,7 @@ export function FundingCard({
           <ExchangeLine friends={friends} names={friendNames} />
         )}
 
-        <p className="mt-2 text-xs text-muted-foreground">{data.equalShares ? t('equal.hint') : t('sharesHint')}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{data.equalShares ? t('equal.hint') : t('sharesHint')}</p>
         {(canContribute || canEdit) && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {canContribute && !contributeDone && (
@@ -826,50 +816,54 @@ export function FundingCard({
       </div>
 
       {/* ── 3. Profit split and who is on the cycle ───────────────────── */}
-      <div data-testid="funding-split" className="mt-5 space-y-3 border-t border-border pt-4">
+      <div data-testid="funding-split" className="border-t border-border px-5 py-4">
         <SectionHeading first>{t('profitHeading')}</SectionHeading>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p data-testid="profit-split-line" className="text-sm text-foreground">{splitLine}</p>
-          {canSaveSplit && data.participants.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setChangingSplit(true)}
-              disabled={!!lockReason}
-              title={lockReason}
-              data-testid="change-split"
-              className={linkButton}
-            >
-              <PencilLine className="h-4 w-4" /> {t('changeSplit')}
-            </button>
+        <div className="mt-2 divide-y divide-border/80 rounded-lg border border-border/80 bg-background/50 px-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+            <p data-testid="profit-split-line" className="text-sm text-foreground">{splitLine}</p>
+            {canSaveSplit && data.participants.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setChangingSplit(true)}
+                disabled={!!lockReason}
+                title={lockReason}
+                data-testid="change-split"
+                className={linkButton}
+              >
+                <PencilLine className="h-4 w-4" /> {t('changeSplit')}
+              </button>
+            )}
+          </div>
+          {data.profitSplit.problem && (
+            <p data-testid="profit-split-problem" className="py-2 text-xs text-destructive">{t('splitProblem')}</p>
           )}
-        </div>
-        {data.profitSplit.problem && (
-          <p data-testid="profit-split-problem" className="text-xs text-destructive">{t('splitProblem')}</p>
-        )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p data-testid="on-cycle" className="text-sm text-foreground">
-            {data.participants.length > 0 ? t('onCycle', { names }) : tcy('noParticipantsYet')}
-          </p>
-          {canAdd && !adding && (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              disabled={!!lockReason}
-              title={lockReason}
-              data-testid="add-investor"
-              className={linkButton}
-            >
-              <Plus className="h-4 w-4" /> {t('addInvestor')}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+            <p data-testid="on-cycle" className="text-sm text-foreground">
+              {data.participants.length > 0 ? t('onCycle', { names }) : tcy('noParticipantsYet')}
+            </p>
+            {canAdd && !adding && (
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                disabled={!!lockReason}
+                title={lockReason}
+                data-testid="add-investor"
+                className={linkButton}
+              >
+                <Plus className="h-4 w-4" /> {t('addInvestor')}
+              </button>
+            )}
+          </div>
         </div>
         {adding && !lockReason && (
-          <AddParticipantForm
-            users={users}
-            pending={addParticipant.isPending}
-            onCancel={() => setAdding(false)}
-            onSubmit={(body) => addParticipant.mutate(body)}
-          />
+          <div className="mt-3">
+            <AddParticipantForm
+              users={users}
+              pending={addParticipant.isPending}
+              onCancel={() => setAdding(false)}
+              onSubmit={(body) => addParticipant.mutate(body)}
+            />
+          </div>
         )}
       </div>
 
@@ -1007,24 +1001,6 @@ function ExchangeLine({ friends, names }: { friends: NonNullable<AccountFunding[
         />
       )}
     </div>
-  );
-}
-
-function CardTitle() {
-  const ta = useTranslations('accounts');
-  return (
-    <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-      <Wallet className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-      {ta('fundingTitle')}
-    </h2>
-  );
-}
-
-function SectionHeading({ children, first }: { children: ReactNode; first?: boolean }) {
-  return (
-    <h3 className={cn('mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground', !first && 'mt-4')}>
-      {children}
-    </h3>
   );
 }
 
@@ -1290,7 +1266,7 @@ function PaymentLine({
 /** Column titles over a section's rows — on a computer; a phone labels each value instead. */
 function ColumnHeads({ cols, rowClass = ROW }: { cols: string[]; rowClass?: string }) {
   return (
-    <div className={cn(rowClass, 'hidden py-1.5 text-xs text-muted-foreground md:grid')} aria-hidden="true">
+    <div className={cn(rowClass, 'hidden bg-muted/50 py-2 text-xs font-medium text-muted-foreground md:grid')} aria-hidden="true">
       {cols.map((c) => (
         <span key={c}>{c}</span>
       ))}
@@ -1519,7 +1495,7 @@ function SplitDialog({
           </div>
         ))}
       </div>
-      <p data-testid="split-total" className={cn('mt-3 text-xs', valid ? 'text-muted-foreground' : 'text-accent-700')}>
+      <p data-testid="split-total" className={cn('mt-3 text-xs', valid ? 'text-muted-foreground' : 'text-destructive')}>
         {cleared ? t('splitWillFollow') : t('splitTotal', { total: formatNumber(totalCents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
       </p>
     </Dialog>
@@ -1545,31 +1521,35 @@ function HeadsSkeleton() {
 
 export function FundingCardSkeleton() {
   return (
-    <section data-testid="funding-card-loading" className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <CardTitle />
-        <SkeletonText size="sm" className="w-44" />
-      </div>
+    <section data-testid="funding-card-loading" className="overflow-hidden rounded-xl border border-t-[3px] border-border bg-card">
       <SkeletonRegion testId="funding-card-skeleton">
-        <div className="mt-4 space-y-1.5">
-          <SkeletonText size="base" className="w-64 max-w-full" />
-          <Skeleton className="h-2 w-full rounded-full" />
+        <div className="px-5 pb-5 pt-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <FundingTitle />
+            <SkeletonText size="sm" className="w-44" />
+          </div>
+          <div className="mt-4 space-y-2 rounded-xl border border-border/80 bg-background/60 p-4">
+            <SkeletonText size="base" className="w-64 max-w-full" />
+            <Skeleton className="h-2.5 w-full rounded-full" />
+          </div>
+          <SkeletonText size="xs" className="mt-4 mb-2 w-40" />
+          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border/80 bg-card">
+            <HeadsSkeleton />
+            {repeat(3, (i) => (
+              <div key={i} data-testid="skeleton-row" className={ROW}>
+                <SkeletonText size="base" className="w-20" />
+                <SkeletonText size="sm" className="w-24 justify-self-end md:justify-self-start" />
+                <SkeletonText size="xs" className="w-20" />
+                <SkeletonText size="xs" className="w-16 justify-self-end md:justify-self-start" />
+              </div>
+            ))}
+          </div>
+          <SkeletonText size="sm" className="mt-3 w-32" />
         </div>
-        <SkeletonText size="xs" className="mt-4 mb-1 w-40" />
-        <div className="divide-y divide-border"><HeadsSkeleton />
-          {repeat(3, (i) => (
-            <div key={i} data-testid="skeleton-row" className={ROW}>
-              <SkeletonText size="base" className="w-20" />
-              <SkeletonText size="sm" className="w-24 justify-self-end md:justify-self-start" />
-              <SkeletonText size="xs" className="w-20" />
-              <SkeletonText size="xs" className="w-16 justify-self-end md:justify-self-start" />
-            </div>
-          ))}
-        </div>
-        <SkeletonText size="sm" className="mt-2 w-32" />
-        <div className="mt-5 border-t border-border pt-4">
-          <SkeletonText size="xs" className="mb-1 w-72 max-w-full" />
-          <div className="divide-y divide-border"><HeadsSkeleton />
+        <div className="border-t border-border bg-background/40 px-5 py-5">
+          <SkeletonText size="xs" className="mb-2 w-72 max-w-full" />
+          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border/80 bg-card">
+            <HeadsSkeleton />
             {repeat(3, (i) => (
               <div key={i} data-testid="skeleton-row" className={ROW}>
                 <SkeletonText size="base" className="w-20" />
@@ -1579,14 +1559,14 @@ export function FundingCardSkeleton() {
               </div>
             ))}
           </div>
-          <SkeletonText size="xs" className="mt-2 w-3/4" />
+          <SkeletonText size="xs" className="mt-3 w-3/4" />
           <div className="mt-3 flex flex-wrap gap-2">
             <Skeleton className="h-8 w-48 rounded-lg" />
             <Skeleton className="h-8 w-36 rounded-lg" />
             <Skeleton className="h-8 w-32 rounded-lg" />
           </div>
         </div>
-        <div className="mt-5 space-y-3 border-t border-border pt-4">
+        <div className="space-y-3 border-t border-border px-5 py-4">
           <SkeletonText size="xs" className="w-24" />
           <SkeletonText size="sm" className="w-64 max-w-full" />
           <SkeletonText size="sm" className="w-56 max-w-full" />

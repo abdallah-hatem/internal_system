@@ -1,57 +1,8 @@
 'use client';
 
-import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { TabBar } from '@/components/ui/tab-bar';
 import { cn } from '@/lib/utils';
 import type { RemainderTag } from '@/lib/cycle-remainder';
-
-/**
- * The two parts of a cycle that kept its rest open (§8, owner 2026-12-01,
- * option A): **Main part** — the page as it always was — and **Remainder**.
- * Which one is open lives in the address (`?part=remainder`), so a reload, a
- * shared link and Back all return to it.
- */
-
-export type CyclePart = 'main' | 'remainder';
-
-/** The open part, from the address, and the way to change it (a history entry, never a scroll). */
-export function useCyclePart(): [CyclePart, (next: CyclePart) => void] {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const part: CyclePart = searchParams.get('part') === 'remainder' ? 'remainder' : 'main';
-  const setPart = useCallback(
-    (next: CyclePart) => {
-      const q = new URLSearchParams(searchParams.toString());
-      if (next === 'remainder') q.set('part', 'remainder');
-      else q.delete('part');
-      // The remainder's expenses page through the address too; a page number
-      // belongs to the part it was read on.
-      q.delete('page');
-      const qs = q.toString();
-      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    },
-    [searchParams, router, pathname],
-  );
-  return [part, setPart];
-}
-
-export function CyclePartTabs({ value, onChange }: { value: CyclePart; onChange: (next: CyclePart) => void }) {
-  const t = useTranslations('remainder');
-  return (
-    <TabBar
-      label={t('tabsLabel')}
-      value={value}
-      onChange={onChange}
-      tabs={[
-        { key: 'main', label: t('tabMain') },
-        { key: 'remainder', label: t('tabRemainder') },
-      ]}
-    />
-  );
-}
 
 const PILL = 'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium';
 
