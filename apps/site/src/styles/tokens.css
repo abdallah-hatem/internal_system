@@ -54,13 +54,6 @@
   --tn: #8c96a8;
   --ring: rgba(255, 255, 255, 0.1);
   --lit-glow: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55));
-  /* product art */
-  --art-w: #eef2f7;
-  --art-t: rgba(238, 242, 247, 0.42);
-  --art-r: #ff3b46;
-  --art-fill: rgba(238, 242, 247, 0.05);
-  --art-lb: rgba(238, 242, 247, 0.55);
-  --art-glow: drop-shadow(0 0 4px rgba(255, 70, 80, 0.5));
   /* lamps (reasons to buy) */
   --lamp-1: #43e3a3;
   --lamp-2: #ffb547;
@@ -118,12 +111,6 @@
   --tn: #3a4352;
   --ring: rgba(16, 19, 26, 0.12);
   --lit-glow: none;
-  --art-w: #10131a;
-  --art-t: rgba(16, 19, 26, 0.42);
-  --art-r: #f62e39;
-  --art-fill: rgba(246, 46, 57, 0.05);
-  --art-lb: rgba(16, 19, 26, 0.6);
-  --art-glow: drop-shadow(0 0 5px rgba(246, 46, 57, 0.3));
   --lamp-1: #0a8a55;
   --lamp-2: #c26f00;
   --lamp-3: #2563eb;

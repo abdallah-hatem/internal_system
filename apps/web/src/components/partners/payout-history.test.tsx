@@ -73,3 +73,14 @@ describe('a partner’s payout history', () => {
     expect(screen.getByText(en.partners.noPayouts)).toBeTruthy();
   });
 });
+
+it('totals all paid cycles and expands only one payout at a time', () => {
+  renderIt([PAYOUT, { ...PAYOUT, settlementId: 'second', cycleCode: 'CYC-2' }]);
+  expect(screen.getByTestId('payout-total').textContent).toContain('40,960.00');
+  const [first, second] = within(screen.getByTestId('payout-history')).getAllByRole('button');
+  fireEvent.click(first);
+  fireEvent.click(second);
+  expect(first.getAttribute('aria-expanded')).toBe('false');
+  expect(second.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getAllByTestId('payout-breakdown')).toHaveLength(1);
+});

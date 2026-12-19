@@ -30,6 +30,12 @@ async function balanceOf(request: any, headers: any, userId: string): Promise<st
   return ((await res.json()).data as any[]).find((a) => a.partnerUserId === userId).balanceEgp;
 }
 
+async function openFuelExpense(page: Page) {
+  await page.getByRole('button', { name: en.ledger.create, exact: true }).click();
+  await dialog(page).locator('#ledger-category').click();
+  await page.getByRole('option', { name: en.codes.ledgerCategory.fuel, exact: true }).click();
+}
+
 test.describe('Paid by on an expense', () => {
   test('TC-PAIDBY-01: Fuel paid by Shady — cash on hand does not move, his account is credited, the ledger names him', async ({ page, request }) => {
     const { headers } = await apiCtx(request);
@@ -41,7 +47,7 @@ test.describe('Paid by on an expense', () => {
 
     await login(page);
     await openNav(page, en.nav.ledger);
-    await page.getByTestId('quick-action-recordFuel').click();
+    await openFuelExpense(page);
     await expect(dialog(page).locator('#ledger-paid-by')).toContainText(en.ledger.paidByBusiness);
     await dialog(page).locator('#ledger-paid-by').click();
     await page.getByRole('option', { name: /Shady/ }).click();
@@ -52,7 +58,7 @@ test.describe('Paid by on an expense', () => {
     await expect(dialog(page)).toHaveCount(0);
 
     await page.getByPlaceholder(en.ledger.search).fill(note);
-    const row = page.locator('table tbody tr').filter({ visible: true });
+    const row = page.locator('table tbody tr:has(button[aria-pressed])').filter({ visible: true });
     // The search is sent once typing rests (lists on the server, 2026-10-26).
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(en.ledger.paidByTag.replace('{partner}', 'Shady'));
@@ -72,13 +78,13 @@ test.describe('Paid by on an expense', () => {
     const cashBefore = await cashOnHand(request, headers);
     await login(page);
     await openNav(page, en.nav.ledger);
-    await page.getByTestId('quick-action-recordFuel').click();
+    await openFuelExpense(page);
     await dialog(page).locator('#ledger-paid-by').click();
     await page.getByRole('option', { name: /Shady/ }).click();
     await dialog(page).getByRole('button', { name: en.common.cancel }).click();
     await expect(dialog(page)).toHaveCount(0);
 
-    await page.getByTestId('quick-action-recordFuel').click();
+    await openFuelExpense(page);
     await expect(dialog(page).locator('#ledger-paid-by')).toContainText(en.ledger.paidByBusiness);
     await dialog(page).locator('#ledger-amount').fill('90');
     await dialog(page).getByRole('button', { name: en.common.save, exact: true }).click();

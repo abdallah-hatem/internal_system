@@ -23,7 +23,7 @@ export function ProductCard({ product, position }: { product: ShopProduct; posit
         </span>
       ) : null}
       <div className="pc-art">
-        <ProductVisual product={product} label={name} />
+        <ProductVisual src={product.images[0]} label={name} />
       </div>
       <div className="pc-info">
         <h3>

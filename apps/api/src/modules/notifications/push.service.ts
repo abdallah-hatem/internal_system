@@ -77,9 +77,15 @@ export class PushService {
    */
   async subscribe(
     userId: string,
-    sub: { endpoint: string; keys: { p256dh: string; auth: string } },
+    sub: {
+      endpoint: string;
+      keys: { p256dh: string; auth: string };
+      locale?: 'en' | 'ar';
+    },
     userAgent?: string,
   ) {
+    const locale =
+      sub.locale === 'en' || sub.locale === 'ar' ? sub.locale : undefined;
     const saved = await this.prisma.pushSubscription.upsert({
       where: { endpoint: sub.endpoint },
       update: {
@@ -87,6 +93,7 @@ export class PushService {
         p256dh: sub.keys.p256dh,
         auth: sub.keys.auth,
         userAgent,
+        ...(locale ? { locale } : {}),
         failureCount: 0,
       },
       create: {
@@ -95,6 +102,7 @@ export class PushService {
         p256dh: sub.keys.p256dh,
         auth: sub.keys.auth,
         userAgent,
+        ...(locale ? { locale } : {}),
       },
     });
 
@@ -149,7 +157,7 @@ export class PushService {
    */
   async sendToUsers(
     userIds: readonly string[],
-    payloadFor: (userId: string) => PushPayload,
+    payloadFor: (userId: string, locale?: string | null) => PushPayload,
   ): Promise<{ sent: number; removed: number }> {
     const none = { sent: 0, removed: 0 };
     if (!this.vapidPublicKey) return none;
@@ -162,6 +170,7 @@ export class PushService {
       endpoint: string;
       p256dh: string;
       auth: string;
+      locale: string | null;
     }[];
     try {
       subs = await this.prisma.pushSubscription.findMany({
@@ -172,6 +181,7 @@ export class PushService {
           endpoint: true,
           p256dh: true,
           auth: true,
+          locale: true,
         },
       });
     } catch (err) {
@@ -193,7 +203,7 @@ export class PushService {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
-          JSON.stringify(payloadFor(sub.userId)),
+          JSON.stringify(payloadFor(sub.userId, sub.locale ?? null)),
           { timeout: PushService.SEND_TIMEOUT_MS },
         );
         return 'sent';

@@ -1,20 +1,30 @@
-import type { ShopProduct } from '@sf/shared';
-import Image from 'next/image';
-import { ProductArt, artKind } from './product-art';
+'use client';
 
-/** A product's main picture: its photo on the stage when it has one, else the drawn art. */
+import Image from 'next/image';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { Icon } from '@/components/ui/icons';
+
 export function ProductVisual({
-  product,
+  src,
   label,
   sizes = '(min-width: 900px) 30vw, 72px',
   priority,
 }: {
-  product: Pick<ShopProduct, 'name' | 'sku' | 'images' | 'category'>;
+  src: string | undefined;
   label: string;
   sizes?: string;
   priority?: boolean;
 }) {
-  const src = product.images[0];
-  if (src) return <Image src={src} alt={label} fill sizes={sizes} priority={priority} />;
-  return <ProductArt kind={artKind(product)} label={label} />;
+  const t = useTranslations('product');
+  const [failedSrc, setFailedSrc] = useState<string>();
+  if (src && src !== failedSrc) {
+    return <Image src={src} alt={label} fill sizes={sizes} priority={priority} onError={() => setFailedSrc(src)} />;
+  }
+  return (
+    <span className="no-photo">
+      <Icon name="image" weight="regular" />
+      {t('noPhoto')}
+    </span>
+  );
 }

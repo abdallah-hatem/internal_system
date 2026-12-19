@@ -14,6 +14,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { PushService } from './push.service';
+import { PushSubscribeDto, PushUnsubscribeDto } from './dto/push.dto';
 import type { ListQuery } from '../../common/list-query';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -72,7 +73,7 @@ export class NotificationsController {
   subscribe(
     @CurrentUser() user: { id: string },
     @Req() req: Request,
-    @Body() body: { endpoint: string; keys: { p256dh: string; auth: string } },
+    @Body() body: PushSubscribeDto,
   ) {
     return this.push.subscribe(user.id, body, req.headers['user-agent']);
   }
@@ -92,7 +93,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Stop alerts on this browser' })
   unsubscribe(
     @CurrentUser() user: { id: string },
-    @Body() body: { endpoint: string },
+    @Body() body: PushUnsubscribeDto,
   ) {
     return this.push.unsubscribe(user.id, body.endpoint);
   }

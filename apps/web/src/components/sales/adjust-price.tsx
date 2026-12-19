@@ -56,7 +56,7 @@ export function AdjustPriceButton({ sale, onOpen }: { sale: AdjustSale; onOpen: 
       type="button"
       data-testid="order-adjust-price"
       onClick={onOpen}
-      className="bg-background inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-muted"
+      className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
     >
       <TrendingDown className="h-4 w-4" />
       {t('open')}

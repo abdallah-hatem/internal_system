@@ -21,7 +21,7 @@ import { AuditChanges, auditChanges } from '@/components/audit/audit-changes';
 import { AuditRecord, useAuditRecordName, type AuditRecordRef } from '@/components/audit/audit-record';
 import { AUDIT_ENTITY_TYPES } from '@/components/audit/audit-entity-types';
 import { EVERYONE, useAuditActors } from '@/components/audit/audit-actors';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 
 // ─── Types ────────────────────────────────────────────────────────────
 interface AuditLog extends AuditRecordRef {
@@ -75,20 +75,10 @@ export default function AuditLogsPage() {
 
   // Who did it: kept in the address beside the view (`?view=audit-logs&actor=<id>`),
   // so a refresh or a shared link keeps the person chosen.
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { options: actorOptions, actor, nameOf, loading: actorsLoading } = useAuditActors(
     searchParams.get('actor') ?? '',
   );
-  const setActor = (next: string) => {
-    const q = new URLSearchParams(searchParams.toString());
-    if (next && next !== EVERYONE) q.set('actor', next);
-    else q.delete('actor');
-    q.delete('page');
-    const query = q.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
   const [viewingLog, setViewingLog] = useState<AuditLog | null>(null);
   // ── Queries ───────────────────────────────────────────────────────
   // One page, searched, filtered and paged by the API (owner 2026-10-25).
@@ -214,7 +204,7 @@ export default function AuditLogsPage() {
         <div data-testid="audit-actor-filter" className="w-full sm:w-52">
           <Select
             value={actor || EVERYONE}
-            onChange={setActor}
+            onChange={(next) => list.set('actor', next === EVERYONE ? null : next)}
             placeholder={t('everyone')}
             options={actorOptions}
           />
@@ -243,7 +233,7 @@ export default function AuditLogsPage() {
         </SkeletonGroup>
       )}
       {!isLoading && (
-        <div aria-busy={reloading} className={`md:hidden space-y-3 transition-opacity ${reloading ? 'opacity-60' : ''}`}>
+        <div aria-busy={reloading} className="md:hidden space-y-3">
           {logs.length === 0 ? (
             <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
           ) : (

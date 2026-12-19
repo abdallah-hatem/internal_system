@@ -4,7 +4,7 @@ import { Money } from '../../../components/ui/money';
 import { Select } from '../../../components/ui/select';
 
 import { useTranslations } from 'next-intl';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -12,16 +12,11 @@ import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
 import { useApiError } from '@/lib/api-error';
 import { fetchAll } from '@/lib/list-all';
-import {
-  Plus, Eye, 
-  RotateCcw, ArrowUpRight, ArrowDownRight,
-} from '@/components/ui/icons';
+import { Plus, Eye, RotateCcw, ArrowUpRight, ArrowDownRight } from '@/components/ui/icons';
 import { useDateFormat } from '../../../lib/dates';
 import { useToast } from '../../../components/ui/toast';
 import { TextareaField } from '../../../components/ui/textarea-field';
 import { LedgerEntryDialog } from '@/components/ledger/LedgerEntryDialog';
-import { LedgerQuickActions } from '@/components/dashboard/quick-actions';
-import { useAuth } from '@/lib/auth-context';
 import { MANUAL_CATEGORIES, manualKindOf } from '@/lib/ledger-categories';
 import { downloadCsv, datedFilename } from '../../../lib/export-csv';
 import { Download } from '@/components/ui/icons';
@@ -29,10 +24,12 @@ import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useCodeLabel } from '@/lib/labels';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { LatinText } from '@/components/ui/latin-text';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
+import { useAuth } from '@/lib/auth-context';
+import { StatementSummary, type Statement } from '@/components/ledger/statement-summary';
+import { cn } from '@/lib/utils';
+import { DataTable, DataTableSkeletonRow, type Column } from '@/components/ui/data-table';
 import { Dialog } from '@/components/ui/dialog';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
 
 // ─── Types ────────────────────────────────────────────────────────────
 /** Who recorded a ledger row: the partner's name, else the login's email. */
@@ -107,29 +104,59 @@ const TYPE_KEYS: Record<string, string> = {
 };
 
 const DIRECTION_COLORS: Record<string, string> = {
-  INFLOW: 'bg-green-100 text-green-700',
-  OUTFLOW: 'bg-red-100 text-red-700',
+  INFLOW: 'bg-success/10 text-success',
+  OUTFLOW: 'bg-destructive/10 text-destructive',
 };
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand, with no Reverse footer
-// (most rows are a flow's). Change one, change the other.
+const INSPECTOR_FRAME = 'min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 xl:p-5';
+const PHONE_LIST = 'overflow-hidden rounded-xl border border-border bg-card md:hidden';
+const SELECTED_ROW = 'bg-primary/5 [&>td:first-child]:border-s-[3px] [&>td:first-child]:border-s-primary';
+
+function EntryDescriptionSkeleton() {
+  return (
+    <div className="min-w-0 flex-1">
+      <SkeletonText className="w-1/2" />
+      <SkeletonText size="xs" className="w-5/6" />
+    </div>
+  );
+}
 
 function LedgerCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <Skeleton className="h-5 w-20 rounded-full" />
-        <SkeletonText size="base" className="w-24" />
-      </div>
-      <div className="flex items-center gap-2 mb-1">
-        <SkeletonText className="w-24" />
-        <SkeletonText className="w-20" />
-      </div>
-      <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
+    <div data-testid="skeleton-row" className="space-y-2 border-b border-border p-4 last:border-b-0">
+      <div className="flex justify-between">
         <SkeletonText size="xs" className="w-20" />
+        <SkeletonText size="xs" className="w-24" />
       </div>
+      <div className="flex items-center justify-between gap-2">
+        <EntryDescriptionSkeleton />
+        <SkeletonText className="w-24" />
+      </div>
+    </div>
+  );
+}
+
+function InspectorSkeleton() {
+  return (
+    <div className={INSPECTOR_FRAME} data-testid="ledger-inspector-skeleton">
+      <div className="flex items-center justify-between gap-2">
+        <SkeletonText size="xs" className="w-24" />
+        <Skeleton className="h-6 w-20 rounded-full" />
+      </div>
+      <div className="space-y-1">
+        <SkeletonText size="2xl" className="w-36" />
+        <SkeletonText className="w-5/6" />
+      </div>
+      <div className="space-y-3 border-y border-dashed border-border py-4">
+        {repeat(5, (i) => (
+          <div className="flex justify-between gap-2" key={i}>
+            <SkeletonText className="w-16" />
+            <SkeletonText className="w-24" />
+          </div>
+        ))}
+      </div>
+      <SkeletonText className="w-14" />
     </div>
   );
 }
@@ -142,20 +169,21 @@ const typeCodesOf = (name: string) =>
 
 // ─── Main Page ────────────────────────────────────────────────────────
 export default function LedgerPage() {
+  const { user } = useAuth();
+  const canWrite = user?.role === 'CORE_PARTNER';
+  const [activeId, setActiveId] = useState<string | null>(null);
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const t = useTranslations('ledger');
   const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
-  const { user } = useAuth();
 
   // `type` is a free-form column: fall back to the raw value rather than
   // asking next-intl for a message key that does not exist.
   const typeLabel = (type: string) => (TYPE_KEYS[type] ? t(TYPE_KEYS[type]) : type);
   // A category in the reader's language — the manual list and the ones the
   // flows write; free text written before L6 comes back exactly as written.
-  const categoryLabel = (category?: string | null) =>
-    !category ? '—' : codeLabel('ledgerCategory', category);
+  const categoryLabel = (category?: string | null) => (!category ? '—' : codeLabel('ledgerCategory', category));
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const apiError = useApiError();
@@ -193,11 +221,25 @@ export default function LedgerPage() {
     path: '/ledger',
     filters: {
       direction: 'direction',
+      cycleId: 'cycleId',
       type: { param: 'type', toApi: typeCodesOf },
       category: 'category',
     },
   });
   const { rows: entries, isLoading, reloading } = list;
+  const active = entries.find((e) => e.id === activeId) ?? entries[0];
+  const cycleFilter = list.get('cycleId');
+  const { data: cycles = [] } = useQuery({
+    queryKey: ['ledger', 'cycles'],
+    queryFn: () => api.get('/ledger/cycles').then((r) => r.data.data as { code: string; id: string }[]),
+  });
+  const statement = useQuery({
+    queryKey: ['ledger', 'statement', list.exportParams],
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    queryFn: () => api.get('/ledger/statement', { params: list.exportParams }).then((r) => r.data.data as Statement),
+  });
+  const summary = statement.data?.points ? statement.data : undefined;
   const directionFilter = list.get('direction');
   const typeFilter = list.get('type');
   const categoryFilter = list.get('category');
@@ -209,17 +251,18 @@ export default function LedgerPage() {
 
   const { data: entryDetail } = useQuery({
     queryKey: ['ledger-entry', viewingId],
-    queryFn: () =>
-      api.get(`/ledger/${viewingId}`).then((r) => r.data.data ?? r.data),
+    queryFn: () => api.get(`/ledger/${viewingId}`).then((r) => r.data.data ?? r.data),
     enabled: !!viewingId,
   });
 
   // ── Mutations ─────────────────────────────────────────────────────
   const reverseMutation = useMutation({
-    mutationFn: (data: any) => api.post(`/ledger/${selectedEntry!.id}/reverse`, data),
+    mutationFn: (data: { reason: FormDataEntryValue | null }) => api.post(`/ledger/${selectedEntry!.id}/reverse`, data),
+    onError: (e: unknown) => toast(apiError(e, tc('error')), 'error'),
     onSuccess: () => {
       toast(t('entryReversed'), 'success');
-      queryClient.invalidateQueries({ queryKey: ['ledger'] });
+      for (const key of ['ledger', 'analytics', 'partner-accounts', 'cycles', 'cycle', 'settlements', 'settlement'])
+        void queryClient.invalidateQueries({ queryKey: [key] });
       setShowReverseModal(false);
       setSelectedEntry(null);
     },
@@ -234,10 +277,10 @@ export default function LedgerPage() {
       <EmptyState
         title={t('emptyTitle')}
         description={t('emptyHint')}
-        action={{ label: t('create'), onClick: openCreate }}
+        action={canWrite ? { label: t('create'), onClick: openCreate } : undefined}
       />
     ) : (
-      <NoMatch filtered={!!(directionFilter || typeFilter || categoryFilter)} onClear={list.clear} />
+      <NoMatch filtered={!!(cycleFilter || directionFilter || typeFilter || categoryFilter)} onClear={list.clear} />
     );
 
   const detail = (entryDetail as LedgerEntry) ?? viewingEntry;
@@ -251,144 +294,212 @@ export default function LedgerPage() {
     });
   };
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Date, type, category, direction, amount, cycle, actions
-  // (components/ui/data-table.tsx). The category is what tells rows apart and
-  // takes what is left; a long type is cut with the whole of it on hover; the
-  // amount fits "-123,456.00 EGP".
+  const signed = (e: LedgerEntry) => (
+    <span
+      dir="ltr"
+      className={cn(
+        'inline-flex items-center font-bold tabular-nums',
+        e.direction === 'INFLOW' ? 'text-success' : 'text-destructive',
+      )}
+    >
+      <span className="sr-only">{e.direction === 'INFLOW' ? t('inflow') : t('outflow')}</span>
+      {e.direction === 'INFLOW' ? '+' : ''}
+      <Money value={Number(e.amount) * (e.direction === 'INFLOW' ? 1 : -1)} currency={e.currency} />
+    </span>
+  );
+  const description = (e: LedgerEntry) => (
+    <span className="block min-w-0 text-start">
+      <bdi className="block truncate font-semibold">{categoryLabel(e.category)}</bdi>
+      <span className="block truncate text-xs text-muted-foreground">
+        {e.paidBy && (
+          <span className="me-1 after:content-['·'] after:ms-1" data-testid="ledger-paid-by">
+            {t('paidByTag', { partner: e.paidBy.partner?.displayName ?? '' })}
+          </span>
+        )}
+        <bdi>{e.reason || typeLabel(e.type)}</bdi>
+      </span>
+    </span>
+  );
+  const reverse = (e: LedgerEntry) => {
+    setSelectedEntry(e);
+    setShowReverseModal(true);
+  };
+  const panel = (e: LedgerEntry) => (
+    <aside className={INSPECTOR_FRAME} data-testid="ledger-inspector">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold text-muted-foreground">
+          {t('entryNo')}{' '}
+          <bdi className="font-mono" title={e.id}>
+            {e.id.slice(0, 8)}
+          </bdi>
+        </h2>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold',
+            DIRECTION_COLORS[e.direction],
+          )}
+        >
+          {e.direction === 'INFLOW' ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
+          {e.direction === 'INFLOW' ? t('inflow') : t('outflow')}
+        </span>
+      </div>
+      <div className="space-y-1">
+        <div className="font-display text-2xl">{signed(e)}</div>
+        {e.originalAmount != null && e.originalCurrency && (
+          <Money className="text-sm text-muted-foreground" value={e.originalAmount} currency={e.originalCurrency} />
+        )}
+        {e.reason && (
+          <p className="break-words text-sm" dir="auto">
+            {e.reason}
+          </p>
+        )}
+      </div>
+      <dl className="space-y-3 border-y border-dashed border-border py-4 text-sm">
+        {[
+          [t('date'), formatDate(entryDate(e))],
+          [t('category'), categoryLabel(e.category)],
+          [t('type'), typeLabel(e.type)],
+          [t('cycle'), e.cycle?.code ?? '—'],
+          [t('createdBy'), actorName(e)],
+          ...(e.paidBy ? [[t('paidBy'), e.paidBy.partner?.displayName ?? '—']] : []),
+        ].map(([label, value]) => (
+          <div key={label} className="flex items-start justify-between gap-2">
+            <dt className="shrink-0 text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words text-end font-semibold">
+              <bdi>{value}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 hover:underline"
+          onClick={() => setViewingEntry(e)}
+        >
+          <Eye className="size-4" />
+          {tc('view')}
+        </button>
+        {canWrite && reversible(e) && (
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-lg border border-destructive/30 bg-card px-3 py-2 text-destructive hover:bg-destructive/10"
+            title={t('reverse')}
+            onClick={() => reverse(e)}
+          >
+            <RotateCcw className="size-4" />
+            {t('reverse')}
+          </button>
+        )}
+      </div>
+    </aside>
+  );
   const columns: Column<LedgerEntry>[] = [
     {
-      // "10 أغسطس 2026" is 90px at text-xs in Plex Arabic: 7.5rem held 88 (2026-11-02).
-      key: 'date', header: t('date'), width: '8rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (e) => formatDate(entryDate(e)),
+      key: 'date',
+      skeleton: { kind: 'text', size: 'xs', share: 'w-20' },
+      header: t('date'),
+      width: '8rem',
+      kind: 'value',
+      className: 'text-xs text-muted-foreground',
+      cell: (e) => formatDate(entryDate(e)),
     },
     {
-      key: 'type', header: t('type'), width: '11.5rem', kind: 'label', className: 'text-gray-600',
-      title: (e) => typeLabel(e.type), skeleton: { kind: 'text', share: 'w-2/3' }, cell: (e) => typeLabel(e.type),
-    },
-    {
-      key: 'category', header: t('category'), width: 'auto', kind: 'name', className: 'text-gray-600',
-      title: (e) => categoryLabel(e.category),
+      key: 'entry',
+      skeleton: { kind: 'custom', render: () => <EntryDescriptionSkeleton /> },
+      header: t('entry'),
+      width: 'auto',
+      title: (e) => e.reason || categoryLabel(e.category),
       cell: (e) => (
-        <>
-          <bdi>{categoryLabel(e.category)}</bdi>
-          {e.paidBy && (
-            <span data-testid="ledger-paid-by" className="ms-2 text-xs text-muted-foreground">
-              {t('paidByTag', { partner: e.paidBy.partner?.displayName ?? '' })}
-            </span>
-          )}
-        </>
+        <button
+          type="button"
+          className="block w-full min-w-0 rounded-sm text-start"
+          aria-pressed={active?.id === e.id}
+          onClick={() => setActiveId(e.id)}
+        >
+          {description(e)}
+        </button>
       ),
     },
     {
-      key: 'direction', header: t('direction'), width: '7rem', skeleton: { kind: 'pill', share: 'w-3/4' },
-      cell: (entry) => (
-        <CellBadge className={DIRECTION_COLORS[entry.direction] ?? 'bg-gray-100 text-gray-600'}>
-          {entry.direction === 'INFLOW' ? <ArrowUpRight className="inline h-3 w-3" /> : <ArrowDownRight className="inline h-3 w-3" />}{' '}
-          {t(entry.direction?.toLowerCase() ?? entry.direction)}
-        </CellBadge>
-      ),
+      key: 'cycle',
+      skeleton: { kind: 'text', size: 'xs', share: 'w-24' },
+      header: t('cycle'),
+      width: '8.5rem',
+      kind: 'label',
+      className: 'font-mono text-xs text-muted-foreground',
+      title: (e) => e.cycle?.code,
+      cell: (e) => e.cycle?.code ?? '—',
     },
     {
-      key: 'amount', header: t('amount'), width: '9.5rem', kind: 'value', className: 'font-medium text-gray-900',
-      skeleton: { kind: 'text', share: 'w-2/3' }, cell: (e) => <Money value={e.amount} currency={e.currency} />,
-    },
-    {
-      key: 'cycle', header: t('cycle'), width: '8rem', kind: 'label', className: 'text-gray-600',
-      title: (e) => e.cycle?.code, skeleton: { kind: 'text', share: 'w-2/3' }, cell: (e) => e.cycle?.code ?? '—',
-    },
-    {
-      // Who recorded the row (owner 2026-10-22): the partner's name, else the login.
-      key: 'by', header: t('by'), width: '8rem', kind: 'label', className: 'text-gray-600',
-      title: (e) => actorName(e), skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (e) => <LatinText truncate>{actorName(e)}</LatinText>,
-    },
-    {
-      // Most rows are a flow's, which has only the View button (a hand-written
-      // entry adds Reverse), so the skeleton carries one.
-      key: 'actions', header: tc('actions'), width: '6rem', skeleton: { kind: 'buttons', count: 1 },
-      cell: (entry) => (
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setViewingEntry(entry)}
-            className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-            title={tc('view')}
-          >
-            <Eye className="h-4 w-4" />
-          </button>
-          {reversible(entry) && (
-            <button
-              type="button"
-              onClick={() => { setSelectedEntry(entry); setShowReverseModal(true); }}
-              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-              title={t('reverse')}
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      ),
+      key: 'amount',
+      skeleton: { kind: 'text', share: 'w-28' },
+      header: t('amount'),
+      width: '11rem',
+      align: 'end',
+      kind: 'value',
+      cell: signed,
     },
   ];
-
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
-          {/* A quick action, not a toolbar button (owner 2026-10-18). */}
-          <LedgerQuickActions role={user?.role} />
+          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        {/* Whatever the filters currently show, not the whole table — the
+          {/* Whatever the filters currently show, not the whole table — the
             filtered view is the question being asked. Amount goes out as a
             number so the spreadsheet can total it. */}
-        <button
-          type="button"
-          onClick={() => void fetchAll<LedgerEntry>('/ledger', list.exportParams, Infinity).then(({ items: matching }) =>
-            downloadCsv(datedFilename('ledger'), matching, [
-              { header: tc('date'), value: (e) => entryDate(e)?.slice(0, 10) ?? '' },
-              { header: t('direction'), value: (e) => e.direction },
-              { header: t('category'), value: (e) => categoryLabel(e.category) },
-              { header: tc('amount'), value: (e) => e.amount },
-              { header: t('currency'), value: (e) => e.currency },
-              { header: t('cycle'), value: (e) => e.cycle?.code ?? '' },
-              { header: t('by'), value: (e) => (e.actor ? actorName(e) : '') },
-              { header: t('reason'), value: (e) => e.reason ?? '' },
-            ]),
-          ).catch((e) => toast(apiError(e, tc('error')), 'error'))}
-          disabled={list.total === 0}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" />
-          {tc('export')}
-        </button>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          {t('create')}
-        </button>
+          <button
+            type="button"
+            onClick={() =>
+              void fetchAll<LedgerEntry>('/ledger', list.exportParams, Infinity)
+                .then(({ items: matching }) =>
+                  downloadCsv(datedFilename('ledger'), matching, [
+                    { header: tc('date'), value: (e) => entryDate(e)?.slice(0, 10) ?? '' },
+                    { header: t('direction'), value: (e) => e.direction },
+                    { header: t('category'), value: (e) => categoryLabel(e.category) },
+                    { header: tc('amount'), value: (e) => e.amount },
+                    { header: t('currency'), value: (e) => e.currency },
+                    { header: t('cycle'), value: (e) => e.cycle?.code ?? '' },
+                    { header: t('by'), value: (e) => (e.actor ? actorName(e) : '') },
+                    { header: t('reason'), value: (e) => e.reason ?? '' },
+                  ]),
+                )
+                .catch((e) => toast(apiError(e, tc('error')), 'error'))
+            }
+            disabled={list.total === 0}
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            {tc('export')}
+          </button>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              {t('create')}
+            </button>
+          )}
         </div>
       </div>
 
+      <StatementSummary data={summary} failed={statement.isError} busy={statement.isPlaceholderData} />
       {/* Search + Filters */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search'), phonePlaceholder: t('searchPhone') }}>
-        <Select
-          className="w-full sm:w-44"
-          value={directionFilter}
-          onChange={(v) => list.set('direction', v || null)}
-          clearable
-          placeholder={t('allDirections')}
-          options={[
-            { value: 'INFLOW', label: t('inflow') },
-            { value: 'OUTFLOW', label: t('outflow') },
-          ]}
-        />
+      <ListToolbar
+        search={{
+          value: list.search,
+          onChange: list.setSearch,
+          placeholder: t('search'),
+          phonePlaceholder: t('searchPhone'),
+        }}
+      >
         <Select
           className="w-full sm:w-52"
           value={typeFilter}
@@ -424,78 +535,121 @@ export default function LedgerPage() {
         />
       </ListToolbar>
 
-
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      <DataTable
-        className="hidden md:block"
-        // Categories are short labels; with the By column (2026-10-22) the
-        // default 14rem pushed the table past a 1440px page.
-        autoMin="9rem"
-        columns={columns}
-        rows={entries}
-        rowKey={(e) => e.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-      />
-
-      {/* Mobile Cards */}
-      {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <LedgerCardSkeleton key={i} />)}
-        </SkeletonGroup>
-      )}
-      {!isLoading && (
-        <div className="md:hidden space-y-3">
-          {entries.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
+      {(isLoading || statement.isLoading) && <LoadingStatus />}
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-5',
+          (isLoading || entries.length > 0) && 'xl:grid-cols-[minmax(0,1fr)_19rem] 2xl:grid-cols-[minmax(0,1fr)_21rem]',
+        )}
+      >
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <FilterPills
+              label={t('direction')}
+              value={directionFilter}
+              onChange={(v) => list.set('direction', v || null)}
+              options={[
+                { value: '', label: t('all') + (summary ? ' · ' + (summary.inCount + summary.outCount) : '') },
+                { value: 'INFLOW', label: t('inflow') + (summary ? ' · ' + summary.inCount : '') },
+                { value: 'OUTFLOW', label: t('outflow') + (summary ? ' · ' + summary.outCount : '') },
+              ]}
+            />
+            <Select
+              className="w-full sm:w-52"
+              value={cycleFilter}
+              clearable
+              placeholder={t('allCycles')}
+              searchPlaceholder={tph('searchCycles')}
+              onChange={(v) => list.set('cycleId', v || null)}
+              options={[
+                { value: 'none', label: t('noCycleFilter') },
+                ...cycles.map((c) => ({ value: c.id, label: c.code })),
+              ]}
+            />
+          </div>
+          <DataTable
+            className="hidden md:block"
+            autoMin="10rem"
+            columns={columns}
+            rows={entries}
+            rowKey={(e) => e.id}
+            isLoading={isLoading}
+            skeletonRows={PAGE_SIZE - 1}
+            beforeRows={
+              isLoading && (
+                <>
+                  <DataTableSkeletonRow columns={columns} className={SELECTED_ROW} />
+                  <tr className="xl:hidden">
+                    <td colSpan={columns.length} className="p-3">
+                      <InspectorSkeleton />
+                    </td>
+                  </tr>
+                </>
+              )
+            }
+            stale={reloading}
+            empty={emptyList}
+            onRowClick={(e) => setActiveId(e.id)}
+            rowClassName={(e) => (e.id === active?.id ? SELECTED_ROW : undefined)}
+            afterRow={(e) =>
+              e.id === active?.id ? (
+                <tr className="xl:hidden">
+                  <td colSpan={columns.length} className="p-3">
+                    {panel(e)}
+                  </td>
+                </tr>
+              ) : null
+            }
+          />
+          {isLoading ? (
+            <SkeletonGroup className={PHONE_LIST} testId="ledger-phone-skeleton">
+              {repeat(PAGE_SIZE, (i) => (
+                <LedgerCardSkeleton key={i} />
+              ))}
+            </SkeletonGroup>
           ) : (
-            entries.map((entry) => (
-              <div
-                key={entry.id}
-                data-testid="ledger-card"
-                onClick={() => setViewingEntry(entry)}
-                className="bg-white rounded-xl border border-gray-200 p-4 cursor-pointer hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${DIRECTION_COLORS[entry.direction] ?? 'bg-gray-100 text-gray-600'}`}>
-                    {entry.direction === 'INFLOW' ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
-                    {t(entry.direction?.toLowerCase() ?? entry.direction)}
-                  </span>
-                  <span className="font-medium text-gray-900"><Money value={entry.amount} currency={entry.currency} /></span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600 mb-1">
-                  <span>{typeLabel(entry.type)}</span>
-                  <span className="text-gray-400">•</span>
-                  <bdi>{categoryLabel(entry.category)}</bdi>
-                </div>
-                {entry.paidBy && (
-                  <div data-testid="ledger-paid-by" className="text-xs text-muted-foreground">
-                    {t('paidByTag', { partner: entry.paidBy.partner?.displayName ?? '' })}
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-xs text-gray-500 mt-2 pt-2 border-t border-gray-100">
-                  <span>{formatDate(entryDate(entry))}</span>
-                </div>
-                {reversible(entry) && (
-                  <div className="flex items-center gap-2 mt-2 pt-2 border-t border-gray-100">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setSelectedEntry(entry); setShowReverseModal(true); }}
-                      className="flex items-center gap-1 text-xs text-red-600 hover:text-red-700 px-2 py-1 rounded"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> {t('reverse')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))
+            <div aria-busy={reloading} className={PHONE_LIST}>
+              {!entries.length
+                ? emptyList
+                : entries.map((e) => {
+                    const expanded = e.id === activeId;
+                    return (
+                      <div key={e.id} data-testid="ledger-card" className="border-b border-border last:border-b-0">
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() => setActiveId(expanded ? null : e.id)}
+                          className={cn(
+                            'flex w-full flex-wrap items-center justify-between gap-2 p-4 text-sm',
+                            expanded && 'bg-primary/5',
+                          )}
+                        >
+                          <span className="flex w-full items-center justify-between text-xs text-muted-foreground">
+                            <span>{formatDate(entryDate(e))}</span>
+                            <bdi>{e.cycle?.code}</bdi>
+                          </span>
+                          <span className="min-w-0 flex-1">{description(e)}</span>
+                          {signed(e)}
+                        </button>
+                        {expanded && <div className="p-2">{panel(e)}</div>}
+                      </div>
+                    );
+                  })}
+            </div>
           )}
         </div>
-      )}
-
+        {(isLoading || active) && (
+          <div className="sticky top-24 hidden min-w-0 xl:block">
+            {isLoading ? (
+              <SkeletonGroup testId="ledger-side-skeleton">
+                <InspectorSkeleton />
+              </SkeletonGroup>
+            ) : (
+              panel(active)
+            )}
+          </div>
+        )}
+      </div>
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
@@ -514,20 +668,47 @@ export default function LedgerPage() {
       {showReverseModal && selectedEntry && (
         <Dialog
           title={t('reverse')}
-          onClose={() => { setShowReverseModal(false); setSelectedEntry(null); }}
+          onClose={() => {
+            setShowReverseModal(false);
+            setSelectedEntry(null);
+          }}
           footer={
             <>
-              <button type="button" onClick={() => { setShowReverseModal(false); setSelectedEntry(null); }} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
-              <button type="submit"
-                form="ledger-1-form" className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700">{t('reverse')}</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowReverseModal(false);
+                  setSelectedEntry(null);
+                }}
+                className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg"
+              >
+                {tc('cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={reverseMutation.isPending}
+                form="ledger-1-form"
+                className="px-4 py-2 text-sm bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90"
+              >
+                {t('reverse')}
+              </button>
             </>
           }
         >
           <ValidatedForm id="ledger-1-form" onSubmit={handleReverse} className="space-y-4">
-            <p className="text-sm text-gray-600">
-              {t('amount')}: <span className="font-medium text-gray-900"><Money value={selectedEntry.amount} currency={selectedEntry.currency} /></span>
+            <p className="text-sm text-muted-foreground">
+              {t('amount')}:{' '}
+              <span className="font-medium text-foreground">
+                <Money value={selectedEntry.amount} currency={selectedEntry.currency} />
+              </span>
             </p>
-            <TextareaField label={t('reverseReason')} name="reason" required minLength={3} placeholder={tph('reverseReason')} />
+            <TextareaField
+              label={t('reverseReason')}
+              name="reason"
+              required
+              minLength={3}
+              placeholder={tph('reverseReason')}
+            />
           </ValidatedForm>
         </Dialog>
       )}
@@ -538,25 +719,42 @@ export default function LedgerPage() {
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <Detail label={t('date')} value={formatDate(entryDate(detail))} />
+              <Detail label={t('createdBy')} value={actorName(detail)} />
               <Detail label={t('type')} value={typeLabel(detail.type)} />
               <Detail label={t('category')} value={<bdi>{categoryLabel(detail.category)}</bdi>} />
               <Detail
                 label={t('direction')}
                 value={
-                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${DIRECTION_COLORS[detail.direction] ?? 'bg-gray-100 text-gray-600'}`}>
-                    {detail.direction === 'INFLOW' ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${DIRECTION_COLORS[detail.direction] ?? 'bg-muted text-muted-foreground'}`}
+                  >
+                    {detail.direction === 'INFLOW' ? (
+                      <ArrowUpRight className="h-3 w-3" />
+                    ) : (
+                      <ArrowDownRight className="h-3 w-3" />
+                    )}
                     {t(detail.direction?.toLowerCase() ?? detail.direction)}
                   </span>
                 }
               />
               <Detail label={t('amount')} value={<Money value={detail.amount} currency={detail.currency} />} />
               {detail.originalAmount != null && detail.originalCurrency && (
-                <Detail label={t('originalAmount')} value={<Money value={detail.originalAmount} currency={detail.originalCurrency} />} />
+                <Detail
+                  label={t('originalAmount')}
+                  value={<Money value={detail.originalAmount} currency={detail.originalCurrency} />}
+                />
               )}
               <Detail label={t('fxRate')} value={detail.fxRateToEgp?.toString() ?? '—'} />
               <Detail label={t('cycle')} value={detail.cycle?.code ?? '—'} />
               {detail.paidBy && <Detail label={t('paidBy')} value={detail.paidBy.partner?.displayName ?? '—'} />}
-              <Detail label={t('relatedTo')} value={detail.relatedType && detail.relatedId ? `${codeLabel('referenceType', detail.relatedType)} (${detail.relatedId})` : '—'} />
+              <Detail
+                label={t('relatedTo')}
+                value={
+                  detail.relatedType && detail.relatedId
+                    ? `${codeLabel('referenceType', detail.relatedType)} (${detail.relatedId})`
+                    : '—'
+                }
+              />
               <Detail label={t('reason')} value={detail.reason ?? '—'} />
             </div>
           </div>
@@ -569,8 +767,8 @@ export default function LedgerPage() {
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <span className="text-gray-500 text-xs">{label}</span>
-      <p className="font-medium text-gray-900">{value}</p>
+      <span className="text-muted-foreground text-xs">{label}</span>
+      <p className="font-medium text-foreground">{value}</p>
     </div>
   );
 }

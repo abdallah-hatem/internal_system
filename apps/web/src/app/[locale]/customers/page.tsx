@@ -1,89 +1,122 @@
 'use client';
+
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
-import { Money } from '../../../components/ui/money';
-import { CustomerLink } from '../../../components/ui/entity-link';
-import { Select } from '../../../components/ui/select';
-
+import { Money } from '@/components/ui/money';
+import { Select } from '@/components/ui/select';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../../lib/api';
-import { useToast } from '../../../components/ui/toast';
-import { Suspense, useState } from 'react';
-import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useToast } from '@/components/ui/toast';
+import { Suspense, useRef, useState } from 'react';
+import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
-import { useDateFormat } from '../../../lib/dates';
 import {
-  Users, Plus, Eye, Edit, Loader2,
-  ChevronRight, Phone, Mail, DollarSign, ShoppingCart,
-  ShieldAlert, ShieldCheck,
+  Plus, Edit, Loader2, ChevronRight, Phone, Mail, ShoppingCart, Wallet, X,
 } from '@/components/ui/icons';
-
-import { useApiError } from '../../../lib/api-error';
-import { ENTITY_FORMS } from '../../../components/entities/entity-forms';
-import { InputField } from '../../../components/ui/fields';
-import { useCodeLabel } from '@/lib/labels';
+import { useApiError } from '@/lib/api-error';
+import { ENTITY_FORMS } from '@/components/entities/entity-forms';
+import { InputField } from '@/components/ui/fields';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
 import { Dialog } from '@/components/ui/dialog';
 import { ListToolbar } from '@/components/ui/list-toolbar';
 import { CustomersSummary } from '@/components/summary/tab-summaries';
+import { RecordPaymentDialog } from '@/components/payments/RecordPaymentDialog';
+
 const CUSTOMER_TYPES = ['B2B', 'B2C'] as const;
+const CUSTOMERS_PAGE_SIZE = 9;
 
 // ─── Types ────────────────────────────────────────────────────────────
 interface Customer {
   id: string;
   displayName: string;
   type: string;
-  /** UNVERIFIED until someone in the office vets a self-signed-up shop. */
-  verificationStatus?: 'VERIFIED' | 'UNVERIFIED';
   phone?: string;
   email?: string;
-  outstandingBalance: number;
+  outstandingBalance: number | string;
   currency?: string;
-  orders?: CustomerOrder[];
+  _count?: {
+    saleOrders: number;
+    payments: number;
+    branches?: number;
+  };
 }
 
-interface CustomerOrder {
-  id: string;
-  orderNo: string;
-  status: string;
-  total: number;
-  currency: string;
-  createdAt: string;
-  /** The day it was sold (§4). */
-  orderedAt?: string;
-}
-
-const TYPE_COLORS: Record<string, string> = {
-  B2B: 'bg-blue-100 text-blue-700',
-  B2C: 'bg-emerald-100 text-emerald-700',
+const TYPE_PILL_COLORS: Record<string, string> = {
+  B2B: 'bg-info/12 text-info',
+  B2C: 'bg-success/12 text-success',
 };
 
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand. Change one, change the other.
+function customerInitials(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '?';
+  if (/[\u0600-\u06FF]/.test(trimmed)) {
+    const words = trimmed.split(/\s+/).filter((w) => w.length > 1);
+    return (words[0] ?? trimmed)[0] ?? '?';
+  }
+  const words = trimmed.replace(/[—\-–&.]/g, ' ').split(/\s+/).filter(Boolean);
+  const first = words[0]?.[0] ?? '';
+  const second = words[1]?.[0] ?? '';
+  return (first + second).toUpperCase() || trimmed[0].toUpperCase();
+}
 
+function balanceTone(balance: number) {
+  if (balance > 0) {
+    return {
+      rule: 'border-s-chip-info',
+      text: 'text-info',
+      labelKey: 'balance' as const,
+    };
+  }
+  if (balance < 0) {
+    return {
+      rule: 'border-s-chip-destructive',
+      text: 'text-destructive',
+      labelKey: 'weOweThem' as const,
+    };
+  }
+  return {
+    rule: 'border-s-chip-success',
+    text: 'text-success',
+    labelKey: 'settled' as const,
+  };
+}
+
+// ─── Skeletons ────────────────────────────────────────────────────────
 function CustomerCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <SkeletonText size="base" className="w-40" />
-        <Skeleton className="h-5 w-12 rounded-full" />
-      </div>
-      <div className="flex items-center gap-4 mb-2">
-        <SkeletonText className="w-28" />
-        <SkeletonText className="w-32" />
-      </div>
-      <div className="flex items-center justify-between pt-2 border-t border-muted">
-        <SkeletonText className="w-36" />
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-[22px] w-[30px] rounded" />
-          <Skeleton className="size-4 rounded" />
+    <div
+      data-testid="skeleton-row"
+      className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
+    >
+      <div className="flex-1 p-4">
+        <div className="flex items-start gap-3">
+          <Skeleton className="size-10 shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <SkeletonText size="base" className="w-3/4" />
+            <div className="flex items-center gap-1.5">
+              <Skeleton className="h-5 w-12 rounded-full" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          </div>
         </div>
+        <div className="mt-4 space-y-1.5 border-s-[3px] border-s-border ps-2.5">
+          <SkeletonText size="xs" className="w-16" />
+          <Skeleton className="h-7 w-32 rounded" />
+        </div>
+        <div className="mt-3 space-y-1.5">
+          <SkeletonText size="xs" className="w-28" />
+          <SkeletonText size="xs" className="w-40" />
+          <SkeletonText size="xs" className="w-32" />
+        </div>
+      </div>
+      <div className="flex items-center gap-2 border-t border-border bg-muted/30 px-3 py-2">
+        <Skeleton className="h-7 w-20 rounded-lg" />
+        <Skeleton className="h-7 w-14 rounded-lg" />
+        <Skeleton className="ms-auto h-5 w-12 rounded" />
       </div>
     </div>
   );
@@ -104,92 +137,57 @@ export default function CustomersPage() {
 }
 
 function CustomersPageContent() {
-  const codeLabel = useCodeLabel();
-  const { formatDate } = useDateFormat();
   const apiError = useApiError();
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('customers');
   const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
-  const td = useTranslations('dashboard');
-  const ts = useTranslations('sales');
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Shops that signed themselves up are UNVERIFIED, and the API hides those
-  // from an unfiltered list — so without this control they were unreachable
-  // from the panel entirely, and nothing could ever vet them.
-  const [verifyingCustomer, setVerifyingCustomer] = useState<Customer | null>(null);
+  const gridTopRef = useRef<HTMLDivElement>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
-  const [viewingCustomer, setViewingCustomer] = useState<Customer | null>(null);
-
+  const [payingCustomer, setPayingCustomer] = useState<Customer | null>(null);
 
   // ── Queries ───────────────────────────────────────────────────────
-  // Changing the verification filter is a new query: keep the rows on screen
-  // (dimmed) until it answers rather than dropping back to skeletons.
-  //
-  // Searched, filtered, sorted and paged by the API (owner 2026-10-25): the
-  // URL's `?q=`, `?verification=`, `?sort=balance` (the dashboard's "who
-  // owes" tile) and `?page=` go to it as they are.
   const list = useServerList<Customer>({
     queryKey: 'customers',
     path: '/customers',
-    filters: { verification: 'verification' },
+    pageSize: CUSTOMERS_PAGE_SIZE,
   });
   const { rows: customers, isLoading, reloading } = list;
-  const verification = list.get('verification');
   const byBalance = list.sort === 'balance';
-
-  const { data: customerDetail } = useQuery({
-    queryKey: ['customer', viewingCustomer?.id],
-    queryFn: () =>
-      api.get(`/customers/${viewingCustomer!.id}`).then((r) => r.data.data ?? r.data),
-    enabled: !!viewingCustomer,
-  });
+  const hasActiveFilter = Boolean(list.search || byBalance);
 
   // ── Mutations ─────────────────────────────────────────────────────
   const createMutation = useMutation({
-    mutationFn: (data: any) => api.post('/customers', data),
+    mutationFn: (data: Record<string, unknown>) => api.post('/customers', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       setShowCreateModal(false);
       toast(t('createSuccess'), 'success');
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       toast(apiError(error, t('createFailed')), 'error');
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => api.put(`/customers/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: string } & Record<string, unknown>) => api.put(`/customers/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       queryClient.invalidateQueries({ queryKey: ['customer'] });
       setEditingCustomer(null);
       toast(t('updateSuccess'), 'success');
     },
-    onError: (error: any) => {
+    onError: (error: unknown) => {
       toast(apiError(error, t('updateFailed')), 'error');
     },
   });
 
-  const verifyMutation = useMutation({
-    mutationFn: (id: string) => api.post(`/customers/${id}/verify`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      toast(t('verifySuccess'), 'success');
-    },
-    onError: (error: any) => {
-      toast(apiError(error, t('verifyFailed')), 'error');
-    },
-  });
-
   // ── Derived ───────────────────────────────────────────────────────
-
-  // Nothing at all says what goes here and offers the first one; nothing for
-  // this search or filter says only that (UX #12).
   const emptyList =
     list.total === 0 && !list.filtered ? (
       <EmptyState
@@ -198,10 +196,8 @@ function CustomersPageContent() {
         action={{ label: t('create'), onClick: () => setShowCreateModal(true) }}
       />
     ) : (
-      <NoMatch filtered={!!verification} onClear={list.clear} />
+      <NoMatch filtered={byBalance} onClear={list.clear} />
     );
-
-  const detail = (customerDetail as Customer) ?? viewingCustomer;
 
   // ── Handlers ──────────────────────────────────────────────────────
   const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
@@ -223,220 +219,225 @@ function CustomersPageContent() {
     });
   };
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Name, type, phone, email, balance, actions (components/ui/data-table.tsx).
-  // The phone fits "+971 50 123 4567", the balance "-19,847,808.93 EGP" (132px
-  // at font-medium; "19,847,808.93 EGP" spilled 13px out of 9rem, 2026-11-02),
-  // as the Sales list's Total and the contracts' do; a long
-  // email is cut with the whole of it on hover; the name takes what is left.
-  const columns: Column<Customer>[] = [
-    {
-      key: 'name', header: t('name'), width: 'auto', title: (c) => c.displayName,
-      className: 'font-medium text-gray-900',
-      cell: (customer) => (
-        // The name wraps to two lines and is cut after them; the badge keeps its line.
-        <span className="flex items-center gap-2" title={customer.displayName}>
-          <span className="min-w-0 line-clamp-2 break-words">
-            <CustomerLink id={customer.id} name={customer.displayName} />
-          </span>
-          {customer.verificationStatus === 'UNVERIFIED' && (
-            <span
-              title={t('awaitingReviewHint')}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700"
-            >
-              <ShieldAlert className="h-3 w-3" />
-              {t('awaitingReview')}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
-      key: 'type', header: t('type'), width: '5.5rem', skeleton: { kind: 'pill', share: 'w-1/2' },
-      cell: (customer) => (
-        <CellBadge className={TYPE_COLORS[customer.type] ?? 'bg-gray-100 text-gray-600'}>
-          {customer.type === 'B2B' ? t('b2b') : t('b2c')}
-        </CellBadge>
-      ),
-    },
-    {
-      key: 'phone', header: t('phone'), width: '10rem', className: 'text-gray-600', skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (customer) => (
-        <span className="flex items-center gap-1">
-          <Phone className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-          {customer.phone ? <LatinText dir="ltr" truncate>{customer.phone}</LatinText> : '—'}
-        </span>
-      ),
-    },
-    {
-      key: 'email', header: t('email'), width: '13rem', className: 'text-gray-600', skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (customer) => (
-        <span className="flex items-center gap-1">
-          <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-          {customer.email ? <LatinText truncate>{customer.email}</LatinText> : '—'}
-        </span>
-      ),
-    },
-    {
-      key: 'balance', header: t('balance'), width: '10.5rem', kind: 'value', skeleton: { kind: 'text', share: 'w-2/3' },
-      headerProps: { 'aria-sort': byBalance ? 'descending' : undefined },
-      cell: (customer) => (
-        <Money
-          value={customer.outstandingBalance ?? 0}
-          currency={customer.currency ?? 'EGP'}
-          className={`font-medium ${customer.outstandingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}
-        />
-      ),
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '8rem', skeleton: { kind: 'buttons', count: 2 },
-      cell: (customer) => (
-        <div className="flex items-center gap-1">
-          {customer.verificationStatus === 'UNVERIFIED' && (
-            <button
-              onClick={() => setVerifyingCustomer(customer)}
-              disabled={verifyMutation.isPending}
-              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50"
-              title={t('verify')}
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
-            className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-            title={tc('view')}
-          >
-            <Eye className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setEditingCustomer(customer)}
-            className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-            title={tc('edit')}
-          >
-            <Edit className="h-4 w-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
+  const handlePageChange = (nextPage: number) => {
+    list.setPage(nextPage);
+    gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const openOnKey = (customerId: string) => (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      router.push(`/${locale}/customers/${customerId}`);
+    }
+  };
 
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
         <button
+          type="button"
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <Plus className="h-4 w-4" />
           {t('create')}
         </button>
       </div>
 
-      {/* How many customers, and who has paid the most (owner 2026-10-22). */}
+      {/* How many customers, and who has paid the most */}
       <CustomersSummary />
 
-      {/* Search + verification filter */}
+      {/* Search + Sort toggle + Clear all */}
       <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
-        <Select
-          id="verification-filter"
-          className="w-full sm:w-52"
-          value={verification}
-          onChange={(v) => list.set('verification', v || null)}
-          clearable
-          placeholder={t('verifiedOnly')}
-          options={[
-            { value: 'UNVERIFIED', label: t('awaitingReview'), hint: t('awaitingReviewHint') },
-            { value: 'ALL', label: t('allCustomers') },
-          ]}
-        />
-      </ListToolbar>
-
-      {byBalance && (
-        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="balance-sort-chip">
-          <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">
-            {td('sortedByBalance')}
-          </span>
+        <div
+          role="group"
+          aria-label={t('title')}
+          className="inline-flex items-center rounded-lg border border-border bg-card p-1"
+        >
           <button
             type="button"
             onClick={() => list.setSort(null)}
-            className="min-h-11 cursor-pointer px-2 text-primary hover:underline sm:min-h-0"
+            aria-pressed={!byBalance}
+            className={`cursor-pointer rounded-md px-3 py-1.5 text-xs transition-colors ${
+              !byBalance
+                ? 'bg-muted font-semibold text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
           >
-            {tc('clear')}
+            {t('sortNewest')}
+          </button>
+          <button
+            type="button"
+            onClick={() => list.setSort('balance')}
+            aria-pressed={byBalance}
+            className={`cursor-pointer rounded-md px-3 py-1.5 text-xs transition-colors ${
+              byBalance
+                ? 'bg-muted font-semibold text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t('sortOwesMost')}
           </button>
         </div>
-      )}
+        {hasActiveFilter && (
+          <button
+            type="button"
+            data-testid="customers-clear-all"
+            onClick={list.clear}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('clearAll')}
+          </button>
+        )}
+      </ListToolbar>
 
+      {/* Scroll anchor for card-grid pagination */}
+      <div ref={gridTopRef} />
 
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      {/* The name takes what the fixed 47rem leave: about 13rem at 1280, more
-          above. Its floor is 12rem so the table still fits a 1280 card with a
-          classic scrollbar instead of scrolling for a name that wraps anyway. */}
-      <DataTable
-        className="hidden md:block"
-        autoMin="12rem"
-        columns={columns}
-        rows={customers}
-        rowKey={(c) => c.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-      />
-
-      {/* Mobile Cards */}
+      {/* Loading: Option B Account card skeletons */}
       {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <CustomerCardSkeleton key={i} />)}
-        </SkeletonGroup>
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(CUSTOMERS_PAGE_SIZE, (i) => (
+              <CustomerCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
       )}
+
+      {/* Option B: Unified 3-column Account Cards Grid */}
       {!isLoading && (
-        <div className={`md:hidden space-y-3 transition-opacity ${reloading ? 'opacity-60' : ''}`}>
-          {customers.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
-          ) : (
-            customers.map((customer) => (
-              <div
-                key={customer.id}
-onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
-                className="bg-white rounded-xl border border-gray-200 p-4 cursor-pointer hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <p className="font-medium text-gray-900">
-                    <CustomerLink id={customer.id} name={customer.displayName} />
-                  </p>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${TYPE_COLORS[customer.type] ?? 'bg-gray-100 text-gray-600'}`}>
-                    {customer.type === 'B2B' ? t('b2b') : t('b2c')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
-                  <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5 text-gray-400" />{customer.phone ? <LatinText dir="ltr">{customer.phone}</LatinText> : '—'}</span>
-                  <span className="inline-flex items-center gap-1"><Mail className="h-3.5 w-3.5 text-gray-400" />{customer.email ? <LatinText>{customer.email}</LatinText> : '—'}</span>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                  <span className={`font-medium text-sm ${customer.outstandingBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                    {t('balance')}:{' '}
-                    <Money value={customer.outstandingBalance ?? 0} currency={customer.currency ?? 'EGP'} />
-                  </span>
-                  <div className="flex items-center gap-2">
+        customers.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card">{emptyList}</div>
+        ) : (
+          <div
+            data-testid="customers-grid"
+            aria-busy={reloading}
+            className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
+          >
+            {customers.map((customer) => {
+              const bal = Number(customer.outstandingBalance ?? 0);
+              const tone = balanceTone(bal);
+              const branchCount = customer._count?.branches ?? 0;
+              const pillColor = TYPE_PILL_COLORS[customer.type] ?? 'bg-muted text-muted-foreground';
+
+              return (
+                <article
+                  key={customer.id}
+                  role="button"
+                  tabIndex={0}
+                  data-testid="customer-card"
+                  onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
+                  onKeyDown={openOnKey(customer.id)}
+                  className="flex cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/45 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex-1 p-4">
+                    {/* Identity */}
+                    <div className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${pillColor}`}
+                      >
+                        {customerInitials(customer.displayName)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          title={customer.displayName}
+                          className="line-clamp-2 break-words text-sm font-bold leading-snug text-foreground"
+                        >
+                          {customer.displayName}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide ${pillColor}`}
+                          >
+                            {customer.type === 'B2B' ? t('b2b') : t('b2c')}
+                          </span>
+                          {branchCount > 0 && (
+                            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {t('branchesCount', { count: branchCount })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Hero balance figure */}
+                    <div className={`mt-4 border-s-[3px] ps-2.5 ${tone.rule}`}>
+                      <p className="text-xs font-semibold text-muted-foreground">{t(tone.labelKey)}</p>
+                      <div className={`mt-0.5 ${tone.text}`}>
+                        <Money
+                          value={Math.abs(bal)}
+                          currency={customer.currency ?? 'EGP'}
+                          className="text-2xl font-extrabold tracking-tight"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Contact & history */}
+                    <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+                      <p className="flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5 shrink-0" />
+                        {customer.phone ? <LatinText dir="ltr" truncate>{customer.phone}</LatinText> : '—'}
+                      </p>
+                      <p className="flex min-w-0 items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5 shrink-0" />
+                        {customer.email ? <LatinText truncate>{customer.email}</LatinText> : t('noEmail')}
+                      </p>
+                      {customer._count && (
+                        <p className="flex items-center gap-1.5">
+                          <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {t('ordersSummary', {
+                              orders: customer._count.saleOrders,
+                              payments: customer._count.payments,
+                            })}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Footer actions */}
+                  <div className="flex items-center gap-1.5 border-t border-border bg-muted/30 px-3 py-2">
                     <button
-                      onClick={(e) => { e.stopPropagation(); setEditingCustomer(customer); }}
-                      className="text-xs text-gray-500 hover:text-amber-600 px-2 py-1 rounded"
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPayingCustomer(customer);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                    >
+                      <Wallet className="h-3.5 w-3.5" />
+                      {t('recordPayment')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingCustomer(customer);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
                       <Edit className="h-3.5 w-3.5" />
+                      {tc('edit')}
                     </button>
-                    <ChevronRight className="h-4 w-4 text-gray-400 rtl:rotate-180" />
+                    <span className="ms-auto inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                      {t('open')}
+                      <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                    </span>
                   </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )
       )}
 
       {/* Pagination */}
@@ -444,7 +445,7 @@ onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={handlePageChange}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
@@ -457,9 +458,19 @@ onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
           onClose={() => setShowCreateModal(false)}
           footer={
             <>
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
-              <button type="submit"
-                form="customers-1-form" disabled={createMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
+              >
+                {tc('cancel')}
+              </button>
+              <button
+                type="submit"
+                form="customers-1-form"
+                disabled={createMutation.isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
                 {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('create')}
               </button>
@@ -472,46 +483,6 @@ onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
         </Dialog>
       )}
 
-      {/* ─── Verify Confirmation ───────────────────────────────────── */}
-      {verifyingCustomer && (
-        <Dialog
-          title={t('verify')}
-          onClose={() => setVerifyingCustomer(null)}
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setVerifyingCustomer(null)}
-                className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
-              >
-                {tc('cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={verifyMutation.isPending}
-                onClick={() =>
-                  verifyMutation.mutate(verifyingCustomer.id, {
-                    onSuccess: () => setVerifyingCustomer(null),
-                  })
-                }
-                className="px-4 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 inline-flex items-center gap-2"
-              >
-                {verifyMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {t('verify')}
-              </button>
-            </>
-          }
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">{t('confirmVerify')}</p>
-            <p className="text-sm font-medium text-gray-900">{verifyingCustomer.displayName}</p>
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
-              {t('verifyWarning')}
-            </p>
-          </div>
-        </Dialog>
-      )}
-
       {/* ─── Edit Modal ────────────────────────────────────────────── */}
       {editingCustomer && (
         <Dialog
@@ -519,9 +490,19 @@ onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
           onClose={() => setEditingCustomer(null)}
           footer={
             <>
-              <button type="button" onClick={() => setEditingCustomer(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
-              <button type="submit"
-                form="customers-3-form" disabled={updateMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingCustomer(null)}
+                className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
+              >
+                {tc('cancel')}
+              </button>
+              <button
+                type="submit"
+                form="customers-3-form"
+                disabled={updateMutation.isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
                 {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('save')}
               </button>
@@ -529,10 +510,17 @@ onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
           }
         >
           <ValidatedForm id="customers-3-form" onSubmit={handleUpdate} className="space-y-4">
-            <InputField label={t('name')} name="displayName" defaultValue={editingCustomer.displayName} required placeholder={tph('customerName')} />
+            <InputField
+              label={t('name')}
+              name="displayName"
+              defaultValue={editingCustomer.displayName}
+              required
+              placeholder={tph('customerName')}
+            />
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('type')}<span className="text-red-500 ms-1">*</span>
+              <label className="mb-1 block text-sm font-medium text-foreground">
+                {t('type')}
+                <span className="ms-1 text-destructive">*</span>
               </label>
               <Select
                 name="type"
@@ -542,77 +530,38 @@ onClick={() => router.push(`/${locale}/customers/${customer.id}`)}
                 options={CUSTOMER_TYPES.map((v) => ({ value: v, label: t(v.toLowerCase()) }))}
               />
             </div>
-            <InputField label={t('phone')} name="phone" type="tel" defaultValue={editingCustomer.phone} placeholder={tph('phone')} />
-            <InputField label={t('email')} name="email" type="email" defaultValue={editingCustomer.email} placeholder={tph('email')} />
+            <InputField
+              label={t('phone')}
+              name="phone"
+              type="tel"
+              defaultValue={editingCustomer.phone}
+              placeholder={tph('phone')}
+            />
+            <InputField
+              label={t('email')}
+              name="email"
+              type="email"
+              defaultValue={editingCustomer.email}
+              placeholder={tph('email')}
+            />
           </ValidatedForm>
         </Dialog>
       )}
 
-      {/* ─── View Customer Detail ──────────────────────────────────── */}
-      {viewingCustomer && detail && (
-        <Dialog title={detail.displayName} onClose={() => setViewingCustomer(null)}>
-          <div className="space-y-6">
-            {/* Info */}
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <Detail label={t('name')} value={detail.displayName} />
-              <Detail label={t('type')} value={detail.type === 'B2B' ? t('b2b') : t('b2c')} />
-              <Detail label={t('phone')} value={detail.phone ? <LatinText dir="ltr">{detail.phone}</LatinText> : '—'} />
-              <Detail label={t('email')} value={detail.email ?? '—'} />
-              <Detail
-                label={t('balance')}
-                value={<Money value={detail.outstandingBalance ?? 0} currency={detail.currency ?? 'EGP'} />}
-              />
-            </div>
-
-            {/* Orders */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold text-gray-900">{t('orders')}</h3>
-                <span className="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-600 px-2.5 py-0.5 rounded-full">
-                  <ShoppingCart className="h-3 w-3" />
-                  {(detail.orders ?? []).length}
-                </span>
-              </div>
-              {(detail.orders ?? []).length === 0 ? (
-                <EmptyState
-                  size="compact"
-                  icon={ShoppingCart}
-                  title={t('noOrders')}
-                  description={t('noOrdersHint')}
-                  action={{ label: ts('create'), href: `/sales?new=1&customer=${detail.id}` }}
-                />
-              ) : (
-                <div className="space-y-2">
-                  {(detail.orders ?? []).map((order: CustomerOrder) => (
-                    <div key={order.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3 text-sm">
-                      <div>
-                        <p className="font-medium text-gray-900">{order.orderNo}</p>
-                        <p className="text-xs text-gray-500">{formatDate(order.orderedAt ?? order.createdAt)}</p>
-                      </div>
-                      <div className="text-end">
-                        <p className="font-medium text-gray-900"><Money value={order.total} currency={order.currency} /></p>
-                        <span className={`text-xs font-medium ${order.status === 'PAID' ? 'text-green-600' : 'text-orange-600'}`}>
-                          {codeLabel('orderStatus', order.status)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </Dialog>
-      )}
-    </div>
-  );
-}
-
-
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <span className="text-gray-500 text-xs">{label}</span>
-      <p className="font-medium text-gray-900">{value}</p>
+      {/* ─── Record Payment Modal ──────────────────────────────────── */}
+      <RecordPaymentDialog
+        open={!!payingCustomer}
+        onClose={() => setPayingCustomer(null)}
+        customer={
+          payingCustomer
+            ? {
+                id: payingCustomer.id,
+                displayName: payingCustomer.displayName,
+                currency: payingCustomer.currency,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

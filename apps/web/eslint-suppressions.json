@@ -7,39 +7,11 @@
   "src/app/[locale]/customers/[id]/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    },
-    "local/no-raw-colors": {
-      "count": 24
     }
   },
   "src/app/[locale]/customers/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 4
-    },
-    "local/no-raw-colors": {
-      "count": 62
-    }
-  },
-  "src/app/[locale]/inventory/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 36
-    }
-  },
-  "src/app/[locale]/ledger/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "local/no-raw-colors": {
-      "count": 36
+      "count": 3
     }
   },
   "src/app/[locale]/login/page.tsx": {
@@ -91,7 +63,7 @@
       "count": 9
     },
     "local/no-raw-colors": {
-      "count": 67
+      "count": 49
     },
     "no-restricted-syntax": {
       "count": 1
@@ -229,18 +201,7 @@
       "count": 3
     },
     "local/no-raw-colors": {
-      "count": 7
-    }
-  },
-  "src/components/views/partners-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "i18next/no-literal-string": {
-      "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 27
+      "count": 6
     }
   },
   "src/components/views/products-view.tsx": {
@@ -276,17 +237,6 @@
   "src/components/views/settings-view.tsx": {
     "local/no-raw-colors": {
       "count": 39
-    }
-  },
-  "src/components/views/settlements-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "local/no-raw-colors": {
-      "count": 29
     }
   },
   "src/components/views/suppliers-view.tsx": {

@@ -29,6 +29,7 @@ test.describe('Running accounts', () => {
 
     await login(page);
     await openCycleByCode(page, cycle.code);
+    await page.getByTestId('tab-money').click();
     // One Funding card since 2026-10-26: a row per partner under "paid so far on this cycle".
     const panel = page.getByTestId('funding-card');
     await expect(panel.getByTestId('paid-so-far')).toContainText('900.00 EGP');
@@ -57,6 +58,7 @@ test.describe('Running accounts', () => {
     const cycle = await mk('cycles', { originType: 'UAE_DIRECT', currency: 'EGP' });
     await login(page);
     await openCycleByCode(page, cycle.code);
+    await page.getByTestId('tab-money').click();
     await page.getByTestId('funding-card').getByTestId('contribute-thirds').click();
     const panel = page.getByTestId('contribute-dialog');
     await panel.locator('#contribute-total').fill('999999999');
@@ -87,6 +89,7 @@ test.describe('Running accounts', () => {
 
     await login(page);
     await openNav(page, en.nav.partners);
+    await page.locator('[data-testid="partner-card"][data-email="fares@motoparts.com"]').click();
     const card = page.locator('[data-testid="partner-account"][data-email="fares@motoparts.com"]');
     const balance = Number((await card.getByTestId('account-balance').innerText()).replace(/[^\d.]/g, ''));
     await card.getByTestId('withdraw').click();

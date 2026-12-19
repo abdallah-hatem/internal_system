@@ -16,7 +16,7 @@
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { apiCtx, daysAgo } from './support/fixtures';
-import { login, messages, type Locale, pickCard } from './support/ui';
+import { BASE, login, messages, type Locale, pickCard } from './support/ui';
 
 const SHOTS = process.env.L3_SHOTS === '1';
 const SHOT_DIR = '../../.ui-audit/l3';
@@ -166,7 +166,7 @@ for (const locale of ['en', 'ar'] as Locale[]) {
       await shot(page, `wizard-${tag}`);
 
       // Lenders → the friend → Record repayment.
-      await go(page, locale, m.nav.lenders, phone);
+      await page.goto(`${BASE}/${locale}/lenders`);
       await page.getByRole('main').getByText(lender.name, { exact: true }).filter({ visible: true }).first().click();
       await page.getByTestId('record-repayment').first().click();
       const repay = page.getByTestId('record-repayment-dialog');

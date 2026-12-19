@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { STAT_BADGE, STAT_CURRENCY } from '@/components/ui/stat-head';
 import { cn } from '@/lib/utils';
@@ -64,16 +65,37 @@ export function MoveLeftoversButton({ cycleId, cycleCode, status }: { cycleId: s
  * with Undo while the server would allow it. Whether it would is the server's
  * own `undoRefusal`, sent with each transfer, so the button is never a dead end.
  */
+const transferFrame = 'min-w-0 scroll-mt-24 overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-stock bg-card';
+
+export function CycleTransfersSkeleton() {
+  return (
+    <SkeletonRegion className={transferFrame} testId="cycle-transfers-skeleton">
+      <div className="flex items-center gap-2.5 p-4 sm:px-5">
+        <Skeleton className="size-8 rounded-lg" /><SkeletonText className="w-28" />
+      </div>
+      <div className="border-y border-border bg-muted/50 px-4 py-2 sm:px-5">
+        <SkeletonText size="xs" className="w-24" />
+      </div>
+      <div className="space-y-3 p-4 sm:px-5">
+        <div className="flex justify-between"><SkeletonText className="w-28" /><SkeletonText className="w-16" /></div>
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <SkeletonText size="xs" className="w-2/3" lineClassName="border-t border-border pt-3" />
+      </div>
+    </SkeletonRegion>
+  );
+}
+
 export function CycleTransfersSection({ cycleId }: { cycleId: string }) {
   const t = useTranslations('transfers');
-  const { data } = useCycleTransfers(cycleId);
+  const { data, isLoading } = useCycleTransfers(cycleId);
   const [undoing, setUndoing] = useState<Transfer | null>(null);
+  if (isLoading) return <CycleTransfersSkeleton />;
   const out = data?.out ?? [];
   const inn = data?.in ?? [];
   if (out.length === 0 && inn.length === 0) return null;
 
   return (
-    <section id="transfers" data-testid="cycle-transfers" className="min-w-0 scroll-mt-24 overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-stock bg-card">
+    <section id="transfers" data-testid="cycle-transfers" className={transferFrame}>
       <div className="flex items-center gap-2.5 p-4 sm:px-5">
         <span className="inline-flex size-8 items-center justify-center rounded-lg bg-stock/12 text-stock">
           <ArrowRightLeft className="size-4 rtl:-scale-x-100" aria-hidden="true" />

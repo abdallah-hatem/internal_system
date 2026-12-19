@@ -21,14 +21,13 @@ import en from '../src/i18n/locales/en.json';
 
 const DESKTOP = { width: 1280, height: 900 };
 
-// The partners' sidebar on v2 (2026-12-17): 14 entries. Requests left the
-// menu with the storefront; the Website CMS joined it.
+// The partners' sidebar includes Online orders and hides Suppliers and Lenders.
 const PARTNER_HREFS = [
   '/dashboard', '/analytics',
-  '/cycles', '/suppliers',
+  '/cycles',
   '/products', '/inventory',
-  '/website', '/sales', '/customers',
-  '/payments', '/lenders', '/ledger',
+  '/website', '/sales', '/online-orders', '/customers',
+  '/payments', '/ledger',
   '/partners',
   '/settings',
 ];
@@ -104,12 +103,12 @@ test.describe('The menu', () => {
     }
   });
 
-  test('TC-MENU-07: a core partner sees the 14 v2 entries and nothing that became a tab', async ({ page }) => {
+  test('TC-MENU-07: a core partner sees the 13 v2 entries and nothing that became a tab', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await login(page, EMAIL);
     const hrefs = await sidebarHrefs(page);
     expect(hrefs.sort()).toEqual([...PARTNER_HREFS].sort());
-    for (const gone of ['/requests', '/purchases', '/shipments', '/providers', '/categories', '/settlements', '/fx-rates', '/audit-logs', '/notifications', '/payment-plans']) {
+    for (const gone of ['/suppliers', '/lenders', '/requests', '/purchases', '/shipments', '/providers', '/categories', '/settlements', '/fx-rates', '/audit-logs', '/notifications', '/payment-plans']) {
       expect(hrefs, gone).not.toContain(gone);
     }
   });

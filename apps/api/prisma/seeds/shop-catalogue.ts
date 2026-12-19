@@ -42,8 +42,10 @@ import { WebsiteService } from '../../src/modules/website/website.service';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { PushService } from '../../src/modules/notifications/push.service';
 
-const CYCLE_CODE = 'CYC-SHOP-01';
-const PO_REF = 'SHOP-DMA-2612';
+// Run npm run db:seed:shop -- --extras for a second, independent shipment.
+const extras = process.argv.includes('--extras');
+const CYCLE_CODE = extras ? 'CYC-SHOP-02' : 'CYC-SHOP-01';
+const PO_REF = extras ? 'SHOP-DMA-2612-B' : 'SHOP-DMA-2612';
 const STARTED_ON = '2026-12-01';
 const ORDERED_ON = '2026-12-02';
 const DEPARTED_ON = '2026-12-05';
@@ -54,6 +56,9 @@ const CATEGORIES = [
   { key: 'headsets', name: 'Headsets', nameAr: 'السماعات' },
   { key: 'bags', name: 'Bags', nameAr: 'الحقائب' },
   { key: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والأدوات' },
+  { key: 'mounts', name: 'Mounts', nameAr: 'الحوامل' },
+  { key: 'gear', name: 'Riding gear', nameAr: 'معدات القيادة' },
+  { key: 'lights', name: 'Lights', nameAr: 'الإضاءة' },
 ] as const;
 
 interface ShopProductSpec {
@@ -74,7 +79,7 @@ interface ShopProductSpec {
   badgeAr?: string;
 }
 
-const PRODUCTS: ShopProductSpec[] = [
+const ORIGINAL_PRODUCTS: ShopProductSpec[] = [
   {
     slug: 'q58-max-headset',
     name: 'Q58 Max Headset',
@@ -164,6 +169,143 @@ const PRODUCTS: ShopProductSpec[] = [
   },
 ];
 
+const EXTRA_PRODUCTS: ShopProductSpec[] = [
+  {
+    slug: 'bar-phone-mount',
+    name: 'Handlebar phone mount',
+    nameAr: 'حامل هاتف للمقود',
+    description:
+      'Adjustable clamp with rubber pads for phones up to 85 mm wide.',
+    descriptionAr:
+      'مشبك قابل للتعديل بوسادات مطاطية للهواتف بعرض يصل إلى ٨٥ مم.',
+    category: 'mounts',
+    b2b: 650,
+    b2c: 890,
+    qty: 16,
+    aed: 26,
+    minStock: 3,
+  },
+  {
+    slug: 'mirror-mount',
+    name: 'Mirror stem mount',
+    nameAr: 'حامل لذراع المرآة',
+    description: 'Compact phone holder that fits under the mirror bolt.',
+    descriptionAr: 'حامل هاتف صغير يثبت أسفل مسمار المرآة.',
+    category: 'mounts',
+    b2b: 490,
+    b2c: 690,
+    qty: 10,
+    aed: 20,
+    minStock: 3,
+  },
+  {
+    slug: 'camera-clamp',
+    name: 'Action camera clamp',
+    nameAr: 'مشبك كاميرا رياضية',
+    description: 'Swivelling camera base for round handlebars.',
+    descriptionAr: 'قاعدة كاميرا دوارة للمقود الدائري.',
+    category: 'mounts',
+    b2b: 390,
+    b2c: 550,
+    qty: 8,
+    aed: 16,
+    minStock: 3,
+  },
+  {
+    slug: 'summer-gloves',
+    name: 'Mesh gloves · L',
+    nameAr: 'قفازات شبكية مقاس كبير',
+    description: 'Light mesh gloves with an adjustable wrist strap.',
+    descriptionAr: 'قفازات شبكية خفيفة مع حزام معصم قابل للتعديل.',
+    category: 'gear',
+    b2b: 720,
+    b2c: 990,
+    qty: 12,
+    aed: 33,
+    minStock: 3,
+  },
+  {
+    slug: 'neck-tube',
+    name: 'Cotton neck tube',
+    nameAr: 'واقي رقبة قطني',
+    description: 'Stretch cotton neck tube in charcoal grey.',
+    descriptionAr: 'واقي رقبة من القطن المرن باللون الرمادي الداكن.',
+    category: 'gear',
+    b2b: 190,
+    b2c: 290,
+    qty: 20,
+    aed: 7,
+    minStock: 3,
+  },
+  {
+    slug: 'rain-cover',
+    name: 'Backpack rain cover',
+    nameAr: 'غطاء مطر لحقيبة الظهر',
+    description: 'Packs into its own pouch and fits 20–30 L bags.',
+    descriptionAr: 'غطاء يطوى في جيبه ويناسب الحقائب من ٢٠ إلى ٣٠ لترًا.',
+    category: 'bags',
+    b2b: 300,
+    b2c: 450,
+    qty: 10,
+    aed: 12,
+    minStock: 3,
+  },
+  {
+    slug: 'tail-light',
+    name: 'LED tail light',
+    nameAr: 'مصباح خلفي ليد',
+    description: 'Compact red rear light with a 12 V connector.',
+    descriptionAr: 'مصباح خلفي أحمر صغير بموصل ١٢ فولت.',
+    category: 'lights',
+    b2b: 590,
+    b2c: 820,
+    qty: 10,
+    aed: 25,
+    minStock: 3,
+  },
+  {
+    slug: 'amber-signals',
+    name: 'Amber indicators · pair',
+    nameAr: 'زوج إشارات برتقالية',
+    description: 'Two 12 V indicators with threaded stems.',
+    descriptionAr: 'إشارتان بجهد ١٢ فولت وقواعد ملولبة.',
+    category: 'lights',
+    b2b: 790,
+    b2c: 1100,
+    qty: 8,
+    aed: 34,
+    minStock: 3,
+  },
+  {
+    slug: 'hex-key-set',
+    name: 'Folding hex key set',
+    nameAr: 'طقم مفاتيح ألن قابل للطي',
+    description: 'Eight metric sizes in one folding handle.',
+    descriptionAr: 'ثمانية مقاسات مترية في مقبض واحد قابل للطي.',
+    category: 'screws-tools',
+    b2b: 310,
+    b2c: 460,
+    qty: 14,
+    aed: 13,
+    minStock: 3,
+  },
+  {
+    slug: 'tank-pouch',
+    name: 'Mini tank pouch',
+    nameAr: 'حقيبة خزان صغيرة',
+    description: 'Two-litre zip pouch with a clear map pocket.',
+    descriptionAr: 'حقيبة بسحّاب سعة لترين مع جيب شفاف للخريطة.',
+    category: 'bags',
+    b2b: 1050,
+    b2c: 1450,
+    qty: 6,
+    aed: 50,
+    minStock: 3,
+  },
+];
+
+const PRODUCTS = extras ? EXTRA_PRODUCTS : ORIGINAL_PRODUCTS;
+
 const SUPPLIER = {
   name: 'Deira Moto Accessories',
   country: 'AE',
@@ -236,6 +378,7 @@ async function run(app: INestApplicationContext) {
   // ── Catalogue ────────────────────────────────────────────────────────
   const categoryId = new Map<string, string>();
   for (const c of CATEGORIES) {
+    if (!PRODUCTS.some((product) => product.category === c.key)) continue;
     const found = await db.category.findUnique({ where: { name: c.name } });
     if (found) {
       categoryId.set(c.key, found.id);
@@ -287,7 +430,7 @@ async function run(app: INestApplicationContext) {
         {
           publishedOnWebsite: true,
           websiteFeatured: Boolean(p.featured),
-          websiteSortOrder: i,
+          websiteSortOrder: extras ? ORIGINAL_PRODUCTS.length + i : i,
           websiteBadgeEn: p.badgeEn,
           websiteBadgeAr: p.badgeAr,
           slug: p.slug,

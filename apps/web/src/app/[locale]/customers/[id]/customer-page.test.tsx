@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -130,6 +130,7 @@ describe('a payment on a phone reads the same way', () => {
       { id: 'p-2', amount: '1000', currency: 'EGP', method: 'BANK_TRANSFER', status: 'RECORDED', receivedOn: '2026-10-15', allocations: [{ amount: '1000' }] },
     ];
     renderPage();
+    fireEvent.click(screen.getByTestId('customer-tab-payments'));
     const [credit, applied] = await screen.findAllByTestId('customer-payment-card');
     const [top, mid, bottom] = Array.from(credit.children) as HTMLElement[];
     expect(top.textContent).toContain(en.codes.paymentMethod.CASH);

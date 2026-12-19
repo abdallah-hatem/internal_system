@@ -76,7 +76,7 @@ async function findRow(page: Page, note: string) {
   await page.getByPlaceholder(en.ledger.search).fill(note);
   // The search goes to the server once typing rests (lists on the server,
   // 2026-10-26): until then the newest page is on screen. Wait for the one row.
-  const rows = page.locator('table tbody tr').filter({ visible: true });
+  const rows = page.locator('table tbody tr:has(button[aria-pressed])').filter({ visible: true });
   await expect(rows).toHaveCount(1);
   return rows;
 }
@@ -175,7 +175,8 @@ test.describe('Record money in or out (L6)', () => {
     await expect(dialog(page)).toHaveCount(0);
     const row = await findRow(page, note);
     await expect(row).toContainText('500.00');
-    await row.getByTitle(en.common.view).click();
+    await row.getByRole('button').click();
+    await page.getByTestId('ledger-inspector').filter({ visible: true }).getByRole('button', { name: en.common.view, exact: true }).click();
     await expect(page.getByText(en.ledger.originalAmount)).toBeVisible();
   });
 
@@ -188,12 +189,13 @@ test.describe('Record money in or out (L6)', () => {
     await save(page);
     await expect(dialog(page)).toHaveCount(0);
     const row = await findRow(page, note);
-    await row.getByTitle(en.ledger.reverse).click();
+    await row.getByRole('button').click();
+    await page.getByTestId('ledger-inspector').filter({ visible: true }).getByRole('button', { name: en.ledger.reverse, exact: true }).click();
     await page.locator('textarea[name="reason"]').fill('entered by mistake');
     await page.getByRole('button', { name: en.ledger.reverse }).last().click();
     // The reversal carries the reason as its note; the original keeps its own.
     await page.getByPlaceholder(en.ledger.search).fill('entered by mistake');
-    await expect(page.locator('table tbody tr').filter({ visible: true }).filter({ hasText: en.codes.ledgerCategory.marketing }).first()).toContainText(en.ledger.inflow);
+    await expect(page.locator('table tbody tr:has(button[aria-pressed])').filter({ visible: true }).filter({ hasText: en.codes.ledgerCategory.marketing }).first()).toContainText(en.ledger.inflow);
 
     await page.getByPlaceholder(en.ledger.search).fill('');
     await openNewEntry(page);
@@ -225,7 +227,7 @@ test.describe('Record money in or out (L6)', () => {
       await expect(page.getByRole('option', { name: new RegExp(`^${esc(en.codes.ledgerCategory[c])}`) }).first()).toBeVisible();
     }
     await page.getByRole('option', { name: new RegExp(`^${en.codes.ledgerCategory.rent}`) }).first().click();
-    const rows = page.locator('table tbody tr').filter({ visible: true });
+    const rows = page.locator('table tbody tr:has(button[aria-pressed])').filter({ visible: true });
     await expect(rows.first()).toContainText(en.codes.ledgerCategory.rent);
     // Waited for, not read once: the newest row is the rent entry above, so the
     // line before passes while the unfiltered page is still on screen, and a
@@ -267,7 +269,8 @@ test.describe('Record money in or out (L6)', () => {
     expect(heads).toContain(en.ledger.cycle);
     expect(heads.map((h) => h.trim())).not.toContain('Account');
 
-    await row.getByTitle(en.common.view).click();
+    await row.getByRole('button').click();
+    await page.getByTestId('ledger-inspector').filter({ visible: true }).getByRole('button', { name: en.common.view, exact: true }).click();
     const detail = page.locator('.fixed.inset-0').filter({ hasText: en.ledger.relatedTo });
     await expect(detail.getByText(en.ledger.cycle, { exact: true })).toBeVisible();
     await expect(detail.getByText('Account', { exact: true })).toHaveCount(0);

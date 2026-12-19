@@ -1,0 +1,101 @@
+// @vitest-environment node
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { exportPKCS8, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { NextRequest } from 'next/server';
+
+const local = vi.hoisted(() => ({ publicKey: null as CryptoKey | null }));
+vi.mock('jose', async (load) => ({
+  ...await load<typeof import('jose')>(),
+  createRemoteJWKSet: () => async () => local.publicKey,
+}));
+
+let signing: CryptoKey;
+const host = 'https://shop.example.com';
+const request = (action: string, init: ConstructorParameters<typeof NextRequest>[1] = {}) =>
+  new NextRequest(host + '/api/account/' + action, init);
+const context = (action: string) => ({ params: Promise.resolve({ action }) });
+
+beforeAll(async () => {
+  const pair = await generateKeyPair('RS256');
+  local.publicKey = pair.publicKey;
+  signing = pair.privateKey;
+  const ec = await generateKeyPair('ES256', { extractable: true });
+  vi.stubEnv('APPLE_PRIVATE_KEY', await exportPKCS8(ec.privateKey));
+  vi.stubEnv('SHOP_ORIGIN', host);
+  for (const name of ['APPLE_TEAM_ID', 'APPLE_KEY_ID', 'APPLE_SERVICE_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']) {
+    vi.stubEnv(name, name);
+  }
+  vi.stubEnv('SHOP_SESSION_SECRET', 's'.repeat(40));
+  vi.stubEnv('SHOP_TICKET_SECRET', 't'.repeat(40));
+});
+
+beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
+afterEach(() => vi.unstubAllGlobals());
+
+async function idToken(google: boolean, nonce: string, audience?: string) {
+  return new SignJWT({ nonce, email: 'rider@example.com', email_verified: true })
+    .setProtectedHeader({ alg: 'RS256' }).setSubject('same-subject')
+    .setIssuer(google ? 'https://accounts.google.com' : 'https://appleid.apple.com')
+    .setAudience(audience ?? (google ? 'GOOGLE_CLIENT_ID' : 'APPLE_SERVICE_ID'))
+    .setIssuedAt().setExpirationTime('5m').sign(signing);
+}
+
+describe('shop sign-in with simulated identity providers', () => {
+  it.each(['google', 'apple'] as const)('checks the %s callback and returns to Arabic checkout', async (provider) => {
+    const { GET, POST } = await import('@/app/api/account/[action]/route');
+    const { flowName, sessionName, unseal } = await import('./shop-auth');
+    const google = provider === 'google';
+    const start = await POST(request('start?provider=' + provider + '&next=checkout&locale=ar',
+      { method: 'POST', headers: { origin: host } }), context('start'));
+    const url = new URL(start.headers.get('location')!);
+    const flow = start.cookies.get(flowName)!;
+    expect(flow.httpOnly && flow.secure).toBe(true);
+    expect(flow.sameSite).toBe(google ? 'lax' : 'none');
+    expect(url.searchParams.get('redirect_uri')).toBe(host + '/api/account/' + provider);
+    expect(url.searchParams.get(google ? 'code_challenge_method' : 'response_mode')).toBe(google ? 'S256' : 'form_post');
+    const id_token = await idToken(google, url.searchParams.get('nonce')!);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ id_token }));
+    const values = new URLSearchParams({ code: 'one-use', state: url.searchParams.get('state')! });
+    const headers = { cookie: flowName + '=' + flow.value };
+    const response = google
+      ? await GET(request(provider + '?' + values, { headers }), context(provider))
+      : await POST(request(provider, { method: 'POST', headers, body: values }), context(provider));
+    expect(response.headers.get('location')).toBe(host + '/ar/checkout');
+    const session = response.cookies.get(sessionName)!;
+    expect(session.httpOnly && session.secure).toBe(true);
+    expect(await unseal(session.value, 'session')).toMatchObject({ provider, email: 'rider@example.com' });
+    expect(await unseal(flow.value, 'session')).toBeNull();
+    expect(await unseal(session.value + 'x', 'session')).toBeNull();
+    expect(response.cookies.get(flowName)?.maxAge).toBe(0);
+    const logout = await POST(request('logout?locale=en', { method: 'POST', headers: { origin: host } }), context('logout'));
+    expect(logout.cookies.get(sessionName)?.maxAge).toBe(0);
+  });
+
+  it('rejects state, provider, nonce, audience and expired cookies', async () => {
+    const { begin, finish, seal, unseal } = await import('./shop-auth');
+    const { flow } = begin('google', 'en', false);
+    await expect(finish(flow, 'google', 'other', 'code')).rejects.toThrow();
+    await expect(finish(flow, 'apple', flow.state, 'code')).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+    for (const id_token of [await idToken(true, 'wrong'), await idToken(true, flow.nonce, 'other'), await idToken(false, flow.nonce)]) {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ id_token }));
+      await expect(finish(flow, 'google', flow.state, 'code')).rejects.toThrow();
+    }
+    expect(await unseal(await seal(flow, 'login', -2), 'login')).toBeNull();
+  });
+
+  it('binds checkout to the active session, browser origin and order key', async () => {
+    const { seal, sessionName } = await import('./shop-auth');
+    const { POST } = await import('@/app/api/account/[action]/route');
+    const token = await seal({ sid: 'one', sub: 'b'.repeat(64) }, 'session', 60);
+    const key = crypto.randomUUID();
+    const send = (sid: string, origin: string) => POST(request('ticket', { method: 'POST', headers: {
+      cookie: sessionName + '=' + token, origin, 'x-shop-session': sid, 'x-checkout-key': key,
+    } }), context('ticket'));
+    expect((await send('two', host)).status).toBe(403);
+    expect((await send('one', 'https://other.example.com')).status).toBe(403);
+    const { ticket } = await (await send('one', host)).json();
+    const signed = await jwtVerify(ticket, new TextEncoder().encode(process.env.SHOP_TICKET_SECRET));
+    expect(signed.payload.aud).toBe('checkout:' + key);
+  });
+});

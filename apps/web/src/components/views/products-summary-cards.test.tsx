@@ -127,7 +127,7 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
-// The address bar: `router.replace` writes it and the page re-renders, as Next's would.
+// The address bar: `history.replaceState` writes it and the page re-renders, as Next's would.
 const nav = vi.hoisted(() => {
   let query = '';
   const listeners = new Set<() => void>();
@@ -175,11 +175,14 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 beforeEach(() => {
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
+    nav.set(String(url).split('?')[1] ?? '');
+  });
   nav.set('');
   server.calls.length = 0;
   server.hold = null;
 });
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function open(locale: 'en' | 'ar' = 'en') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -389,14 +392,16 @@ describe('the Products tab’s cards follow its filters', () => {
     expect(screen.queryByTestId('products-summary-skeleton')).toBeNull();
   });
 
-  it('the second visit: after the filter changes, the last filter’s figures are never shown under it — skeletons until its own arrive; back again shows that filter’s own', async () => {
+  it('keeps the summary mounted and hides old counts until the next category arrives', async () => {
     open();
     await cardsSay('14', '89');
+    const strip = screen.getByTestId('products-summary');
     server.hold = [];
-    nav.set(`category=${CAT_B}`); // a link, or the back button
-    // While category B's figures are on their way, the cards do not say 14 / 89.
-    expect(await screen.findByTestId('products-summary-skeleton')).toBeTruthy();
-    expect(screen.queryByTestId('products-summary')).toBeNull();
+    nav.set(`category=${CAT_B}`);
+    await waitFor(() => expect(strip.textContent).toContain('—'));
+    expect(screen.getByTestId('products-summary')).toBe(strip);
+    expect(screen.queryByTestId('products-summary-skeleton')).toBeNull();
+    expect(strip.textContent).not.toContain('89');
     await act(async () => server.hold!.splice(0).forEach((go) => go()));
     await cardsSay('2', '11');
     // And back to every category: that filter's own figures, not B's.

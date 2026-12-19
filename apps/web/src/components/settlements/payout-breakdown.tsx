@@ -315,7 +315,7 @@ export function PayoutBreakdownView({
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className={b.participants.length > 1 ? 'grid gap-3 md:grid-cols-2' : 'grid gap-3'}>
         {b.participants.map((p) => {
           const pct = p.sharePct;
           const running = num(p.runningCostsEgp);

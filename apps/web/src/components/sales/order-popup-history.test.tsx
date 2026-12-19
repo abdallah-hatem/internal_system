@@ -133,7 +133,7 @@ function renderPage(locale: 'en' | 'ar' = 'en') {
 
 async function openOrder(orderNo: string) {
   const table = await screen.findByTestId('sales-table');
-  fireEvent.click((await within(table).findAllByText(orderNo))[0]);
+  fireEvent.click(table.querySelector<HTMLElement>(`[data-testid="sale-row"][data-order-no="${orderNo}"]`)!);
 }
 
 describe('the sale order popup', () => {

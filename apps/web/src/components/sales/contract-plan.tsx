@@ -146,7 +146,7 @@ export function ContractButton({ sale, onAgree }: { sale: ContractSale; onAgree:
       type="button"
       data-testid="order-contract"
       onClick={() => (hasPlan ? router.push(`/${locale}/sales/${sale.id}/contract`) : onAgree())}
-      className="bg-background inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-muted"
+      className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
     >
       <FileSignature className="h-4 w-4" />
       {t('open')}
@@ -303,7 +303,7 @@ export function ContractPlanDialog({
   const fieldClass =
     'w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm';
   const quietButton =
-    'inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
 
   return (
     <Dialog

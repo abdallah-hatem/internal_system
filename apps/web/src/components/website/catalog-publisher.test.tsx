@@ -61,7 +61,11 @@ function show() {
 describe('Website → Products on a phone', () => {
   it('each product is a card with everything the table has — the table is md and up only', async () => {
     show();
+    expect(screen.getByTestId('catalog-cards-skeleton').children).toHaveLength(10);
+    expect(screen.getByTestId('catalog-table-skeleton').querySelectorAll('tr:first-child td')).toHaveLength(5);
     const card = await screen.findByTestId('cms-product-card');
+    expect(screen.queryByTestId('catalog-cards-skeleton')).toBeNull();
+    expect(screen.queryByTestId('catalog-table-skeleton')).toBeNull();
     expect(screen.getByTestId('cms-product-cards').className).toMatch(/(^|\s)md:hidden(\s|$)/);
     const table = screen.getByRole('table').parentElement!;
     expect(table.className).toMatch(/(^|\s)hidden(\s|$)/);

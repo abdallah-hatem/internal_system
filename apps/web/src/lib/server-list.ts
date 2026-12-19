@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { api } from './api';
 import { PAGE_SIZE } from '@/components/ui/pagination';
 
@@ -91,7 +91,6 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
 ) {
   const { queryKey, path, filters = {}, defaults = {}, fixed, pageSize: defaultPageSize = PAGE_SIZE, enabled = true } = opts;
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
 
   const filterNames = Object.keys(filters);
@@ -168,9 +167,12 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
       if (!keepPage) next.delete('page');
       const qs = next.toString();
       latest.current = qs;
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      // Only the client list consumes these params. Next syncs useSearchParams
+      // with the History API without navigating or remounting the page.
+      const url = (qs ? `${pathname}?${qs}` : pathname) + window.location.hash;
+      window.history.replaceState(null, '', url);
     },
-    [router, pathname, defaultsKey],
+    [pathname, defaultsKey],
   );
 
   // The search box answers every key at once; the URL, and so the request,

@@ -51,14 +51,7 @@ notification was only a row.
   bell's mapping). A device the push service calls gone (404/410) is forgotten.
 - Bounded: every device is tried at once, each gets 2.5 s, the whole delivery
   3 s, so a slow push service cannot hold a sale's response for longer.
-- **GUESS 2026-10-18, not asked — the language.** Nothing records which language
-  a partner reads (no user, session or device stores one), so a push with no
-  stored language goes out in **Arabic**, the business's language — the office's
-  included, and the storefront's office alerts too, which were English before.
-  The office app itself still opens in English. When a tap opens the app it uses
-  the language of a window already open, else the push's. If a partner wants
-  English pushes, the fix is to store the language with the device when alerts
-  are turned on (the page knows it then).
+- **The language (updated 2026-12-19).** Each device stores its locale (`en`/`ar`) on `PushSubscription` when alerts are turned on (`locale` sent by the browser). Pushes go out in that device's stored language; older or untagged subscriptions fall back to **Arabic**, the business's language. When a tap opens the app it uses the language of a window already open, else the push's.
 - GUESSED: a new alert about the same thing replaces the earlier one on the
   phone rather than stacking. The push's tag is the bell's link for it
   (`bellLink` in `common/notification-messages.ts`: the event plus the payload's

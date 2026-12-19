@@ -20,10 +20,9 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 
 import { API, EMAIL, PASSWORD, apiCtx, daysAgo } from './support/fixtures';
 import { ROOT, codeFor, redeem } from './support/oauth-flow';
-import { login, messages, openNav } from './support/ui';
+import { BASE, login } from './support/ui';
 
 const MCP = `${ROOT}/mcp`;
-const en = messages('en');
 
 interface ToolResult {
   isError?: boolean;
@@ -137,7 +136,7 @@ test.describe('The assistant and a friend who paid a supplier (§16, §18 — L2
 
     // What a partner sees afterwards, reached the way he reaches it.
     await login(page);
-    await openNav(page, en.nav.lenders);
+    await page.goto(`${BASE}/en/lenders`);
     await expect(page).toHaveURL(/\/en\/lenders$/, { timeout: 15000 });
     const main = page.getByRole('main');
     await main.getByRole('link', { name: friend, exact: true }).filter({ visible: true }).first().click();

@@ -39,6 +39,11 @@ export function clearCheckoutKey(): void {
   store()?.removeItem(KEY);
 }
 
+export function clearShopSession() {
+  store()?.removeItem(PHONES);
+  clearCheckoutKey();
+}
+
 function phones(): Record<string, string> {
   try {
     return JSON.parse(store()?.getItem(PHONES) ?? '{}') as Record<string, string>;

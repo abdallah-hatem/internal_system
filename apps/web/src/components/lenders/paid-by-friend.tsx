@@ -92,15 +92,18 @@ export function PaidByFriend({
   return (
     <section data-testid="paid-by-friend" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <HandCoins className="h-4 w-4 text-muted-foreground" /> {t('paidByFriend')}
-        </h3>
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-lg bg-warning/12 text-warning">
+            <HandCoins className="size-4" />
+          </span>
+          <h3 className="text-sm font-bold text-foreground">{t('paidByFriend')}</h3>
+        </div>
         {mayAdd && !closed && !fullyPaid && !adding && pickable.length > 0 && (
           <button
             type="button"
             onClick={() => setAdding(true)}
             data-testid="add-financing"
-            className="inline-flex items-center gap-1 rounded-lg bg-accent-50 px-3 py-1.5 text-xs font-medium text-accent-700 hover:bg-accent-100"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
           >
             <Plus className="h-3.5 w-3.5" /> {t('addFinancing')}
           </button>
@@ -120,13 +123,13 @@ export function PaidByFriend({
             <li
               key={f.id}
               data-testid="financing-line"
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-accent-50/60 px-3 py-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border/80 bg-background/60 px-3.5 py-2.5 text-sm"
             >
               <span className="min-w-0 text-foreground">
                 {t.rich(Number(f.owed) > 0 ? 'paidByLine' : 'paidByLineRepaid', {
                   lender: () => <LenderLink id={f.lender.id} name={f.lender.name} className="font-medium" />,
                   amount: () => <Money value={f.amount} currency={f.currency} className="font-medium" />,
-                  owed: () => <Money value={f.owed} currency={f.currency} className="font-semibold text-accent-800" />,
+                  owed: () => <Money value={f.owed} currency={f.currency} className="font-semibold text-warning" />,
                 })}
               </span>
               {cycleId && (

@@ -51,6 +51,14 @@ export interface Statement {
 /** A calendar day at noon UTC, so no browser timezone can move it a day. */
 const noon = (day: string) => `${day}T12:00:00Z`;
 
+const KIND_ACCENT: Record<StatementRow['kind'], { dot: string; rule: string }> = {
+  SALE: { dot: 'bg-chip-info', rule: 'border-s-chip-info' },
+  PAYMENT: { dot: 'bg-chip-success', rule: 'border-s-chip-success' },
+  RETURN: { dot: 'bg-chip-stock', rule: 'border-s-chip-stock' },
+  REVERSAL: { dot: 'bg-chip-warning', rule: 'border-s-chip-warning' },
+  ADJUSTMENT: { dot: 'bg-chip-primary', rule: 'border-s-chip-primary' },
+};
+
 /** Movements a statement's skeleton shows before the real ones arrive. */
 const SKELETON_ROWS = 4;
 
@@ -244,7 +252,15 @@ export function CustomerStatement({
       // rather than running over the debit beside it.
       key: 'description', header: t('description'), width: 'auto',
       className: 'break-words text-foreground [&_bdi]:inline-block [&_bdi]:max-w-full [&_bdi]:whitespace-normal [&_bdi]:[overflow-wrap:anywhere]',
-      cell: (row) => isolateCodes(describe(row)),
+      cell: (row) => (
+        <span className="inline-flex items-start gap-2">
+          <span
+            aria-hidden="true"
+            className={`mt-1.5 size-2 shrink-0 rounded-full print:hidden ${KIND_ACCENT[row.kind]?.dot ?? 'bg-muted-foreground'}`}
+          />
+          <span className="min-w-0">{isolateCodes(describe(row))}</span>
+        </span>
+      ),
     },
     {
       key: 'debit', header: t('debit'), width: '8rem', kind: 'value', align: 'end',
@@ -309,7 +325,7 @@ export function CustomerStatement({
             data-testid="statement-print"
             onClick={() => window.print()}
             disabled={!data}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
           >
             <Printer className="h-4 w-4" />
             {tc('print')}
@@ -319,7 +335,7 @@ export function CustomerStatement({
             data-testid="statement-export"
             onClick={exportCsv}
             disabled={!data}
-            className="bg-background inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
           >
             <Download className="h-4 w-4" />
             {tc('export')}
@@ -329,6 +345,11 @@ export function CustomerStatement({
 
       <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
         <DateRangeFilter idPrefix="statement" value={range} onChange={setRange} busy={reloading} />
+        {branchName && (
+          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            <LatinText>{branchName}</LatinText>
+          </span>
+        )}
       </div>
 
       {error && (
@@ -360,10 +381,41 @@ export function CustomerStatement({
           </SkeletonGroup>
         </div>
       ) : data ? (
-        <div
-          aria-busy={reloading}
-          className={`transition-opacity ${reloading ? 'opacity-60' : ''}`}
-        >
+        <div aria-busy={reloading}>
+          {/* S&F Apex KPI summary strip (screen only) */}
+          <div className={`mb-4 grid grid-cols-2 gap-3 print:hidden ${hasProfit ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4'}`}>
+            <div className="rounded-xl border border-border bg-background/50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('opening')}</p>
+              <div className="mt-1 text-sm font-bold text-foreground">
+                <Money value={data.openingBalance} currency="EGP" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-background/50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('debit')}</p>
+              <div className="mt-1 text-sm font-bold text-foreground">
+                <Money value={data.debits} currency="EGP" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-background/50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('credit')}</p>
+              <div className="mt-1 text-sm font-bold text-success">
+                <Money value={data.credits} currency="EGP" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-background/50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('closing')}</p>
+              <div className={`mt-1 text-sm font-bold ${Number(data.closingBalance) > 0 ? 'text-info' : 'text-success'}`}>
+                <Money value={data.closingBalance} currency="EGP" />
+              </div>
+            </div>
+            {hasProfit && (
+              <div className="col-span-2 rounded-xl border border-border bg-background/50 p-3 sm:col-span-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('profit')}</p>
+                <div className="mt-1 text-sm font-bold">{profitCell(data.profit)}</div>
+              </div>
+            )}
+          </div>
+
           {/* From sm up, and always on paper: one table, money end-aligned. */}
           <DataTable
             className="hidden sm:block print:block"
@@ -378,7 +430,7 @@ export function CustomerStatement({
             rowProps={(row) => ({ 'data-testid': 'statement-row', 'data-kind': row.kind })}
             empty={<p className="py-4 text-center text-sm text-muted-foreground">{t('empty')}</p>}
             beforeRows={
-              <tr data-testid="statement-opening" className="bg-muted/60 font-medium">
+              <tr data-testid="statement-opening" className="bg-muted/50 font-medium">
                 <td className={`${pad} whitespace-nowrap text-xs text-muted-foreground`}>{data.from ? formatDate(noon(data.from)) : '—'}</td>
                 {showBranches && <td className={pad} />}
                 <td className={pad}>{t('opening')}</td>
@@ -389,7 +441,7 @@ export function CustomerStatement({
               </tr>
             }
             afterRows={
-              <tr data-testid="statement-closing" className="border-t-2 border-border font-semibold">
+              <tr data-testid="statement-closing" className="border-t-2 border-border bg-muted/40 font-bold">
                 <td className={`${pad} whitespace-nowrap text-xs text-muted-foreground`}>{data.to ? formatDate(noon(data.to)) : '—'}</td>
                 {showBranches && <td className={pad} />}
                 <td className={pad}>{t('closing')}</td>
@@ -415,7 +467,10 @@ export function CustomerStatement({
               <Money value={data.openingBalance} />
             </div>
             {data.rows.map((row, i) => (
-              <div key={`${row.kind}-${row.reference}-${i}`} className="rounded-lg border border-border px-3 py-2 text-sm">
+              <div
+                key={`${row.kind}-${row.reference}-${i}`}
+                className={`rounded-lg border border-s-[3px] border-border bg-card px-3 py-2 text-sm ${KIND_ACCENT[row.kind]?.rule ?? 'border-s-border'}`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <span className="min-w-0 text-foreground">{isolateCodes(describe(row))}</span>
                   <span className={`shrink-0 whitespace-nowrap tabular-nums ${Number(row.effect) < 0 ? 'text-foreground' : ''}`}>

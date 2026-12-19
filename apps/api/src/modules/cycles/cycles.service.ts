@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import {
   assignWaitingRunningCosts,
   takesRunningCosts,
@@ -126,6 +126,8 @@ function assertParticipantType(value: string): ParticipantType {
 
 @Injectable()
 export class CyclesService {
+  private readonly logger = new Logger(CyclesService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -916,17 +918,23 @@ export class CyclesService {
         // Notify each participant
         const notifyUserId = p.partnerUserId || p.investorUserId;
         if (notifyUserId) {
-          await this.notifications.create({
-            userId: notifyUserId,
-            eventType: 'ADDED_TO_CYCLE',
-            code: 'ADDED_TO_CYCLE',
-            params: { cycleCode: cycle.code },
-            payload: {
-              cycleId: cycle.id,
-              cycleCode: cycle.code,
-              contribution: p.contributionAmount,
-            },
-          });
+          try {
+            await this.notifications.create({
+              userId: notifyUserId,
+              eventType: 'ADDED_TO_CYCLE',
+              code: 'ADDED_TO_CYCLE',
+              params: { cycleCode: cycle.code },
+              payload: {
+                cycleId: cycle.id,
+                cycleCode: cycle.code,
+                contribution: p.contributionAmount,
+              },
+            });
+          } catch (err) {
+            this.logger.warn(
+              `ADDED_TO_CYCLE notification failed for ${cycle.code}: ${(err as Error).message}`,
+            );
+          }
         }
       }
     }
@@ -944,15 +952,21 @@ export class CyclesService {
       where: { role: 'CORE_PARTNER', status: 'ACTIVE' },
     });
     if (corePartners.length > 0) {
-      await this.notifications.createForMultipleUsers(
-        corePartners.map((u) => u.id),
-        {
-          eventType: 'CYCLE_CREATED',
-          code: 'CYCLE_CREATED',
-          params: { cycleCode: cycle.code },
-          payload: { cycleId: cycle.id, cycleCode: cycle.code },
-        },
-      );
+      try {
+        await this.notifications.createForMultipleUsers(
+          corePartners.map((u) => u.id),
+          {
+            eventType: 'CYCLE_CREATED',
+            code: 'CYCLE_CREATED',
+            params: { cycleCode: cycle.code },
+            payload: { cycleId: cycle.id, cycleCode: cycle.code },
+          },
+        );
+      } catch (err) {
+        this.logger.warn(
+          `CYCLE_CREATED notification failed for ${cycle.code}: ${(err as Error).message}`,
+        );
+      }
     }
 
     return { data: cycle };
@@ -1483,18 +1497,24 @@ export class CyclesService {
       .filter(Boolean) as string[];
 
     if (userIds.length > 0) {
-      await this.notifications.createForMultipleUsers(userIds, {
-        eventType: 'CYCLE_STATUS_CHANGED',
-        code: 'CYCLE_STATUS_CHANGED',
-        // `toStatus` is itself a code; the reader's app translates it too.
-        params: { cycleCode: cycle.code, toStatus: targetStatus },
-        payload: {
-          cycleId: cycle.id,
-          cycleCode: cycle.code,
-          fromStatus: cycle.status,
-          toStatus: targetStatus,
-        },
-      });
+      try {
+        await this.notifications.createForMultipleUsers(userIds, {
+          eventType: 'CYCLE_STATUS_CHANGED',
+          code: 'CYCLE_STATUS_CHANGED',
+          // `toStatus` is itself a code; the reader's app translates it too.
+          params: { cycleCode: cycle.code, toStatus: targetStatus },
+          payload: {
+            cycleId: cycle.id,
+            cycleCode: cycle.code,
+            fromStatus: cycle.status,
+            toStatus: targetStatus,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `CYCLE_STATUS_CHANGED notification failed for ${cycle.code}: ${(err as Error).message}`,
+        );
+      }
     }
   }
 
@@ -1610,17 +1630,23 @@ export class CyclesService {
     // Notify the added participant
     const notifyUserId = data.partnerUserId || data.investorUserId;
     if (notifyUserId) {
-      await this.notifications.create({
-        userId: notifyUserId,
-        eventType: 'ADDED_TO_CYCLE',
-        code: 'ADDED_TO_CYCLE',
-        params: { cycleCode: cycle.code },
-        payload: {
-          cycleId: cycle.id,
-          cycleCode: cycle.code,
-          contribution: data.contributionAmount,
-        },
-      });
+      try {
+        await this.notifications.create({
+          userId: notifyUserId,
+          eventType: 'ADDED_TO_CYCLE',
+          code: 'ADDED_TO_CYCLE',
+          params: { cycleCode: cycle.code },
+          payload: {
+            cycleId: cycle.id,
+            cycleCode: cycle.code,
+            contribution: data.contributionAmount,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `ADDED_TO_CYCLE notification failed for ${cycle.code}: ${(err as Error).message}`,
+        );
+      }
     }
 
     return { data: participant.created };

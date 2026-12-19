@@ -19,8 +19,6 @@ import {
   Building2,
   CalendarClock,
   ChevronDown,
-  CreditCard,
-  Factory,
   Globe,
   Handshake,
   LayoutDashboard,
@@ -31,7 +29,6 @@ import {
   Scale,
   Settings,
   ShieldCheck,
-  HandCoins,
   ShoppingBag,
   ShoppingCart,
   Store,
@@ -65,7 +62,6 @@ const NAV_ICONS: Record<string, Icon> = {
   analytics: BarChart3,
   cycles: Route,
   purchases: ShoppingCart,
-  suppliers: Factory,
   shipments: Truck,
   // A distinct icon from Shipments: the two shared Truck and were hard to
   // tell apart at a glance.
@@ -78,8 +74,6 @@ const NAV_ICONS: Record<string, Icon> = {
   sales: BadgePercent,
   onlineOrders: ShoppingBag,
   customers: Users,
-  payments: CreditCard,
-  lenders: HandCoins,
   ledger: BookOpen,
   partners: Handshake,
   settlements: Scale,
@@ -162,9 +156,10 @@ export function AppShell({
   const groups = navForRole(drawnRole, NAV_GROUPS, ENABLED_FEATURES);
   const systemItems = systemForRole(drawnRole);
   const barItems = phoneBarItems(drawnRole, NAV_GROUPS, ENABLED_FEATURES);
-  const shopNeedsAction = useShopNeedsActionCount(groups.some((g) => g.items.some((i) => i.key === 'onlineOrders')));
-
   const isLoginPage = pathname.includes('/login');
+  const shopNeedsAction = useShopNeedsActionCount(
+    !isLoginPage && !isLoading && Boolean(user) && groups.some((g) => g.items.some((i) => i.key === 'onlineOrders')),
+  );
 
   useEffect(() => {
     if (!isLoading && !user && !isLoginPage) {
@@ -291,7 +286,7 @@ export function AppShell({
             type="button"
             onClick={() => setSidebarOpen(true)}
             aria-label={t('openMenu')}
-            className="hidden md:flex lg:hidden -ms-2 h-10 w-10 cursor-pointer items-center justify-center rounded-[6px] border border-border text-muted-foreground hover:text-foreground"
+            className="hidden md:flex lg:hidden -ms-2 h-10 w-10 cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-muted-foreground hover:text-foreground"
           >
             <Menu className="h-5 w-5" />
           </button>

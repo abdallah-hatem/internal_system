@@ -1,4 +1,26 @@
 {
+  "account": {
+    "title": "My account",
+    "signIn": "Sign in",
+    "lead": "Save your delivery details and see your recent orders on any device.",
+    "google": "Continue with Google",
+    "apple": "Continue with Apple",
+    "guest": "Continue as guest",
+    "browseGuest": "Shop as guest",
+    "track": "Track a guest order",
+    "logout": "Sign out",
+    "orders": "Recent orders",
+    "empty": "Your orders will appear here when you check out while signed in.",
+    "browse": "Browse products",
+    "failed": "Sign-in didn’t finish. Try again or continue as a guest.",
+    "unavailable": "Sign-in is unavailable here. You can still shop as a guest.",
+    "checkout": "Guest checkout",
+    "checkoutLead": "Sign in to reuse delivery details, or fill in the form below.",
+    "historyError": "Order history is temporarily unavailable.",
+    "signed": "Signed in with {provider}",
+    "switch": "Sign out and check out as guest",
+    "saved": "Delivery details from your last order are filled in below."
+  },
   "meta": {
     "siteName": "S&F",
     "title": "S&F — motorcycle accessories, delivered across Egypt",
@@ -60,6 +82,8 @@
     "h1": "Gear up for the road.",
     "lead": "Helmet intercoms, bags and tools. Original imports, delivered to your door in every governorate. Pay by InstaPay or cash on delivery.",
     "featuredLabel": "Featured: {name}",
+    "heroImageAlt": "Motorcycle helmet Bluetooth headset",
+    "browseCta": "Browse products",
     "calloutDelivery": "{count}",
     "calloutDeliverySub": "governorates delivered",
     "calloutOriginal": "Original",
@@ -104,6 +128,7 @@
   },
   "product": {
     "home": "Home",
+    "noPhoto": "No photo",
     "gallery": "Photos of {name}",
     "view": "View {n} of {total}",
     "priceNote": "Prices in Egyptian pounds. Delivery is charged by governorate.",
@@ -337,6 +362,7 @@
     "dark": "Night"
   },
   "errors": {
+    "SHOP_SESSION_EXPIRED": "Your session changed. Reload checkout to continue.",
     "GENERIC": "Something went wrong. Try again, or message us on WhatsApp.",
     "SHOP_CLOSED": "We are not taking orders right now. Your cart is kept; try again later.",
     "MAINTENANCE": "The shop is closed for a short while. Try again soon.",
@@ -361,11 +387,5 @@
     "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for an order with another phone number. Press Place order again to start a new one.",
     "SHOP_ORDER_EXPIRED": "This order expired: it wasn't paid in time. Place it again.",
     "thisProduct": "this product"
-  },
-  "art": {
-    "side": "SIDE",
-    "mic": "MIC",
-    "hard": "HARD",
-    "pieces": "{n} PCS"
   }
 }

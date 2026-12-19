@@ -147,9 +147,9 @@ export class NotificationsService {
     try {
       const url = event.push?.url ?? bellLink(event.eventType, event.payload);
       const tag = event.push?.tag ?? url;
-      await this.push.sendToUsers(userIds, () => {
-        // Per reader, so a stored language is a change here and nowhere else.
-        const locale = pushLocaleFor({});
+      await this.push.sendToUsers(userIds, (_userId, deviceLocale) => {
+        // Per device, falling back to Arabic when no language was stored.
+        const locale = pushLocaleFor({ locale: deviceLocale });
         const words = renderNotification(event.code, event.params, locale);
         return {
           title: words.title,

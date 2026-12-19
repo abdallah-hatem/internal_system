@@ -55,6 +55,23 @@ describe('the shop API client reads the code, never the status', () => {
     await expect(api.categories()).resolves.toEqual([{ slug: 'bags' }]);
   });
 
+  it('requests an order-specific ticket when signed in and never sends the session identifier to the API', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ ticket: 'proof' }))
+      .mockResolvedValueOnce(Response.json({ data: { number: 'SF-1234567' } }));
+    await api.placeOrder({ idempotencyKey: 'k' } as never, 'sid-1');
+    expect(spy.mock.calls[0]?.[0]).toBe('/api/account/ticket');
+    expect(spy.mock.calls[0]?.[1]?.headers).toMatchObject({ 'x-shop-session': 'sid-1', 'x-checkout-key': 'k' });
+    expect(spy.mock.calls[1]?.[1]?.headers).toMatchObject({ 'x-shop-ticket': 'proof' });
+    expect(JSON.stringify(spy.mock.calls[1])).not.toContain('sid-1');
+  });
+
+  it('does not silently place a guest order after a session change', async () => {
+    const spy = reply(403, {});
+    await expect(api.placeOrder({ idempotencyKey: 'k' } as never, 'old')).rejects.toMatchObject({ code: 'SHOP_SESSION_EXPIRED' });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('places an order with the key in the body and no extra header', async () => {
     const spy = reply(201, { data: { number: 'SF-1234567' } });
     await api.placeOrder({ idempotencyKey: 'k' } as never);

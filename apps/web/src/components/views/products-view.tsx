@@ -1,5 +1,6 @@
 'use client';
 
+import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from '@/components/products/product-image';
 import { NoMatch } from '@/components/ui/no-match';
 import { Select } from '@/components/ui/select';
 import { Money } from '@/components/ui/money';
@@ -15,7 +16,7 @@ import { useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
-import { Plus, Edit, Package } from '@/components/ui/icons';
+import { Plus, Edit } from '@/components/ui/icons';
 
 import { useApiError } from '@/lib/api-error';
 import { ENTITY_FORMS, namedOption } from '@/components/entities/entity-forms';
@@ -118,58 +119,8 @@ function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-// ─── Option C: Compact 2:1 Banner + Default Empty-State Image ─────────
-function ProductEmptyImage({ label }: { label: string }) {
-  return (
-    <div
-      data-testid="product-empty-image"
-      className="flex h-full w-full flex-col items-center justify-center gap-2 bg-background"
-      style={{
-        backgroundImage:
-          'radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px)',
-        backgroundSize: '14px 14px',
-      }}
-    >
-      <div className="relative inline-flex size-11 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground">
-        <span aria-hidden="true" className="absolute inset-x-2 -top-px h-[3px] rounded-b bg-primary/75" />
-        <Package className="size-5" />
-      </div>
-      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </span>
-    </div>
-  );
-}
-
-function ExternalProductImage({
-  src,
-  alt,
-  fallback,
-}: {
-  src: string;
-  alt: string;
-  fallback: React.ReactNode;
-}) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <>{fallback}</>;
-  return (
-    <img
-      src={src}
-      alt={alt}
-      onError={() => setFailed(true)}
-      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-    />
-  );
-}
-
-function ProductImageStage({
-  product,
-  emptyLabel,
-}: {
-  product: Product;
-  emptyLabel: string;
-}) {
-  const empty = <ProductEmptyImage label={emptyLabel} />;
+function ProductImageStage({ product }: { product: Product }) {
+  const empty = <ProductEmptyImage />;
 
   return (
     <div className="relative aspect-[2/1] w-full overflow-hidden border-b border-border/70 bg-background">
@@ -300,9 +251,6 @@ export default function ProductsPage() {
   });
 
   const mapProduct = (raw: ProductRaw): Product => {
-    const gallery = Array.isArray(raw.websiteGalleryUrls)
-      ? raw.websiteGalleryUrls.filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
-      : [];
     return {
       id: raw.id,
       sku: raw.sku,
@@ -324,7 +272,7 @@ export default function ProductsPage() {
       b2bPrice: listPriceOf(raw, 'B2B'),
       b2cPrice: listPriceOf(raw, 'B2C'),
       primaryImageKey: raw.primaryImageKey ?? null,
-      websiteImageUrl: gallery[0] ?? null,
+      websiteImageUrl: firstGalleryPhoto(raw.websiteGalleryUrls) ?? null,
     };
   };
 
@@ -449,9 +397,8 @@ export default function ProductsPage() {
         ) : (
           <div
             data-testid="products-card-grid"
-            className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
-              reloading ? 'opacity-60' : ''
-            }`}
+            aria-busy={reloading}
+            className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
           >
             {productList.map((product) => {
               const lowStock =
@@ -474,7 +421,7 @@ export default function ProductsPage() {
                     aria-label={product.displayName}
                     className="absolute inset-0 z-10 rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
-                  <ProductImageStage product={product} emptyLabel={t('noPhotoYet')} />
+                  <ProductImageStage product={product} />
 
                   <div className="flex flex-1 flex-col gap-2 px-4 pb-3.5 pt-3.5">
                     {/* Eyebrow: Category (crimson) + SKU (mono) */}

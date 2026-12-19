@@ -1,0 +1,44 @@
+.summary {
+  background: #17222f;
+  color: #f6f9ff;
+  display: grid;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding: 1.25rem;
+  border-radius: 0.875rem;
+}
+.trend,
+.incoming {
+  color: #8debc9;
+}
+.incoming,
+.outgoing {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.outgoing {
+  color: #ffa69f;
+}
+@media (min-width: 64rem) {
+  .summary {
+    grid-template-columns: 1fr minmax(12rem, 1fr) 1fr;
+    padding-inline: 1.5rem;
+  }
+}
+@media (max-width: 63.999rem) {
+  .summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trend {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+@media (max-width: 39.999rem) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trend {
+    display: none;
+  }
+}

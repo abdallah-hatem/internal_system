@@ -25,7 +25,7 @@ export default defineConfig({
   use: { baseURL: STORE, trace: 'retain-on-failure', locale: 'ar-EG', colorScheme: process.env.THEME === 'light' ? 'light' : 'dark' },
   projects: [
     { name: 'api', testMatch: /mock-parity\.spec\.ts/ },
-    { name: 'phone-390', testMatch: /(purchase|abuse)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
-    { name: 'desktop-1440', testMatch: /(purchase|abuse)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'phone-390', testMatch: /(purchase|abuse|guest)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'desktop-1440', testMatch: /(purchase|abuse|guest)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
 });

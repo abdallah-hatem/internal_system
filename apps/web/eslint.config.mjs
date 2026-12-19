@@ -145,6 +145,85 @@ const COLOR_PREFIX =
 const PALETTE_RE = new RegExp(`^(?:${COLOR_PREFIX})-(?:${PALETTE})(?:-\\d{2,3})?(?:/(?:\\d{1,3}|\\[[^\\]]+\\]))?$`);
 const HEX_RE = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z])/;
 
+const BASE_PREFIXES = new Set(["sm", "md", "lg", "xl", "2xl"]);
+
+function isBaseToken(token) {
+  const parts = token.split(":");
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!BASE_PREFIXES.has(parts[i])) return false;
+  }
+  return true;
+}
+
+function resolveIdentifierInit(sourceCode, idNode) {
+  let scope = sourceCode.getScope(idNode);
+  while (scope) {
+    const variable = scope.set.get(idNode.name);
+    if (variable && variable.defs.length > 0) {
+      const def = variable.defs[0];
+      if (def.type === "Variable" && def.node.init) return def.node.init;
+      return null;
+    }
+    scope = scope.upper;
+  }
+  return null;
+}
+
+function collectClassStrings(node, resolveIdent, out = [], seen = new Set()) {
+  if (!node) return out;
+  switch (node.type) {
+    case "Literal":
+      if (typeof node.value === "string") out.push(node.value);
+      break;
+    case "TemplateLiteral":
+      for (const q of node.quasis) out.push(q.value.cooked ?? q.value.raw);
+      for (const e of node.expressions) collectClassStrings(e, resolveIdent, out, seen);
+      break;
+    case "JSXExpressionContainer":
+    case "TSAsExpression":
+    case "TSSatisfiesExpression":
+      collectClassStrings(node.expression, resolveIdent, out, seen);
+      break;
+    case "ConditionalExpression":
+      collectClassStrings(node.consequent, resolveIdent, out, seen);
+      collectClassStrings(node.alternate, resolveIdent, out, seen);
+      break;
+    case "LogicalExpression":
+    case "BinaryExpression":
+      collectClassStrings(node.left, resolveIdent, out, seen);
+      collectClassStrings(node.right, resolveIdent, out, seen);
+      break;
+    case "ArrayExpression":
+      for (const el of node.elements) collectClassStrings(el, resolveIdent, out, seen);
+      break;
+    case "ObjectExpression":
+      for (const p of node.properties) {
+        if (p.type !== "Property") continue;
+        if (p.key.type === "Literal") collectClassStrings(p.key, resolveIdent, out, seen);
+        collectClassStrings(p.value, resolveIdent, out, seen);
+      }
+      break;
+    case "CallExpression": {
+      const name = calleeName(node.callee);
+      if (name && CLASS_FUNCTIONS.has(name)) {
+        for (const arg of node.arguments) collectClassStrings(arg, resolveIdent, out, seen);
+      }
+      break;
+    }
+    case "Identifier": {
+      if (!seen.has(node.name)) {
+        seen.add(node.name);
+        const init = resolveIdent(node);
+        if (init) collectClassStrings(init, resolveIdent, out, seen);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  return out;
+}
+
 const localPlugin = {
   meta: { name: "local" },
   rules: {
@@ -217,6 +296,46 @@ const localPlugin = {
             const ann = node.id.typeAnnotation?.typeAnnotation;
             const typeName = ann?.type === "TSTypeReference" ? context.sourceCode.getText(ann.typeName) : "";
             if (/CSSProperties$/.test(typeName) && node.init?.type === "ObjectExpression") checkStyleObject(node.init);
+          },
+        };
+      },
+    },
+    "no-transparent-bordered-buttons": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Require bordered buttons to use a solid surface (e.g. bg-card), never bg-background, bg-transparent, or no background.",
+        },
+        messages: {
+          canvasBg:
+            "Bordered buttons must use a solid surface (e.g. bg-card), never bg-background or bg-transparent, so the page canvas does not bleed through.",
+          missingBg:
+            "Bordered buttons must set a solid background (e.g. bg-card), never leave the background transparent.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const resolveIdent = (idNode) => resolveIdentifierInit(context.sourceCode, idNode);
+        return {
+          JSXOpeningElement(node) {
+            if (node.name.type !== "JSXIdentifier" || node.name.name !== "button") return;
+            const classAttr = node.attributes.find(
+              (attr) => attr.type === "JSXAttribute" && attr.name.type === "JSXIdentifier" && attr.name.name === "className",
+            );
+            if (!classAttr?.value) return;
+            const strings = collectClassStrings(classAttr.value, resolveIdent);
+            const tokens = strings.flatMap((s) => s.split(/\s+/).filter(Boolean));
+            const baseUtils = tokens.filter(isBaseToken).map(baseUtility);
+            const hasFullBorder = baseUtils.some((u) => u === "border" || /^border-[1248]$/.test(u));
+            if (!hasFullBorder) return;
+            const baseBgs = baseUtils.filter((u) => u.startsWith("bg-"));
+            const canvasBgs = baseBgs.filter((u) => u === "bg-background" || u === "bg-transparent" || u === "bg-none");
+            if (canvasBgs.length > 0) {
+              context.report({ node: classAttr, messageId: "canvasBg" });
+            } else if (baseBgs.length === 0) {
+              context.report({ node: classAttr, messageId: "missingBg" });
+            }
           },
         };
       },
@@ -295,6 +414,12 @@ export default defineConfig([
     files: SOURCE,
     plugins: { local: localPlugin },
     rules: { "local/no-physical-direction": "error" },
+  },
+  {
+    files: SOURCE,
+    ignores: [...TESTS, ...CONFIGS],
+    plugins: { local: localPlugin },
+    rules: { "local/no-transparent-bordered-buttons": "error" },
   },
   {
     files: SOURCE,

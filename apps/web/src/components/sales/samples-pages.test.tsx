@@ -142,6 +142,9 @@ const SALE = {
   samples: null,
 };
 
+const saleRow = (table: HTMLElement, orderNo: string) =>
+  table.querySelector<HTMLElement>(`[data-testid="sale-row"][data-order-no="${orderNo}"]`)!;
+
 describe('Sales — a samples order', () => {
   beforeEach(() => {
     data.orders = [SAMPLES_ORDER, SALE];
@@ -151,7 +154,7 @@ describe('Sales — a samples order', () => {
   it('the list shows "Samples · 5 units", owes nothing and has no total', async () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    await within(table).findAllByText('ORD-2026-00042');
+    expect(saleRow(table, 'ORD-2026-00042')).toBeTruthy();
     const badge = within(table).getByTestId('samples-badge');
     expect(badge.textContent).toBe('Samples · 5 units');
     expect(table.textContent).not.toMatch(/at shop/i);
@@ -163,7 +166,7 @@ describe('Sales — a samples order', () => {
   it('the order says where they are, since when and when the reminder is due, and offers exactly They’re buying, Returned and Write off', async () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     const panel = await screen.findByTestId('samples-panel');
     expect(panel.textContent).toContain('Nile Motors');
     expect(panel.textContent).toContain('Left 10 days ago');
@@ -181,7 +184,7 @@ describe('Sales — a samples order', () => {
   it('Write off asks first, shows the cost written off, and only then posts', async () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     fireEvent.click(await screen.findByTestId('samples-write-off'));
     expect(post).not.toHaveBeenCalled();
     expect((await screen.findByTestId('samples-write-off-cost')).textContent).toContain('500');
@@ -193,7 +196,7 @@ describe('Sales — a samples order', () => {
   it('Returned asks first, then posts the return', async () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     fireEvent.click(await screen.findByTestId('samples-returned'));
     fireEvent.click(await screen.findByTestId('samples-return-confirm'));
     await waitFor(() => expect(post).toHaveBeenCalled());
@@ -214,7 +217,7 @@ describe('Sales — a samples order', () => {
     ];
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     fireEvent.click(await screen.findByTestId('samples-buying'));
     const form = await screen.findByTestId('sale-order-form');
     expect(within(form).getByText('Complete sale from samples ORD-2026-00042')).toBeTruthy();
@@ -236,7 +239,7 @@ describe('Sales — a samples order', () => {
     role.value = 'ADMIN_SUPPORT';
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     await screen.findByTestId('samples-buying');
     expect(screen.queryByTestId('samples-write-off')).toBeNull();
   });
@@ -247,7 +250,7 @@ describe('Sales — a samples order', () => {
     data.detail = { 'o-s': back };
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
-    fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     const panel = await screen.findByTestId('samples-panel');
     expect(panel.textContent).toMatch(/came back/);
     expect(screen.queryByTestId('samples-buying')).toBeNull();
@@ -265,7 +268,7 @@ describe('Sales — a samples order', () => {
     const table = await screen.findByTestId('sales-table');
     const badge = await within(table).findByTestId('samples-badge');
     expect(badge.textContent).toBe('عينات · 5 وحدات');
-    fireEvent.click(within(table).getAllByText('ORD-2026-00042')[0]);
+    fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     expect((await screen.findByTestId('samples-buying')).textContent).toContain(ar.sales.samples.buying);
     expect(screen.getByTestId('samples-returned').textContent).toContain(ar.sales.samples.returned);
     expect(screen.getByTestId('samples-write-off').textContent).toContain(ar.sales.samples.writeOff);
@@ -281,35 +284,42 @@ describe('Inventory — Samples', () => {
     availableStock: shelf,
     atShopsStock: atShops,
     allStock: shelf + atShops,
-    batches: [{ id: `b-${name}`, remainingQty: shelf, atShopsQty: atShops, product: { minStock: 4, status: 'ACTIVE' } }],
+    batches: [
+      {
+        id: `b-${name}`,
+        cycle: { id: 'c-1', code: 'CYC-2026-0001' },
+        receivedQty: shelf + atShops,
+        remainingQty: shelf,
+        atShopsQty: atShops,
+        landedUnitCostEgp: 100,
+        verificationStatus: 'VERIFIED',
+        product: { minStock: 4, status: 'ACTIVE' },
+      },
+    ],
   });
 
-  it('shows the units out as samples, headed "Samples", beside the shelf; total = shelf + samples, and low stock still reads the shelf', async () => {
+  it('shows the samples pill on batches with units out at shops, and low stock still reads the shelf', async () => {
     data.inventory = [row('Piston kit', 3, 2), row('Chain', 10, 0)];
     renderPage(<InventoryPage />);
     const rows = await screen.findAllByTestId('inventory-row');
     const piston = rows.find((r) => r.dataset.product === 'Piston kit')!;
-    expect(within(piston).getByTestId('at-shops').textContent).toBe('2');
-    expect(within(piston).getByTestId('all-stock').textContent).toBe('5');
+    expect(within(piston).getByTestId('at-shops').textContent).toBe('2 at shops');
     // 3 on the shelf is under the minimum of 4, though 5 are ours in all.
     expect(piston.dataset.low).toBe('true');
     const chain = rows.find((r) => r.dataset.product === 'Chain')!;
-    expect(within(chain).getByTestId('at-shops').textContent).toBe('0');
-    expect(within(chain).getByTestId('all-stock').textContent).toBe('10');
+    expect(within(chain).queryByTestId('at-shops')).toBeNull();
     expect(en.inventory.atShops).toBe('Samples');
-    expect(screen.getAllByText('Samples').length).toBeGreaterThan(0);
     expect(screen.queryByText(/At shops/i)).toBeNull();
-    expect(screen.getAllByText(en.inventory.onShelf).length).toBeGreaterThan(0);
   });
 
-  it('Arabic headers', async () => {
+  it('Arabic vocabulary and samples pill', async () => {
     data.inventory = [row('Piston kit', 3, 2)];
     renderPage(<InventoryPage />, 'ar');
-    await screen.findAllByTestId('inventory-row');
+    const rows = await screen.findAllByTestId('inventory-row');
+    const piston = rows.find((r) => r.dataset.product === 'Piston kit')!;
+    expect(within(piston).getByTestId('at-shops').textContent).toBe('2 عينات');
     expect(ar.inventory.atShops).toBe('عينات');
-    expect(screen.getAllByText('عينات').length).toBeGreaterThan(0);
     expect(screen.queryByText(/عند المحلات/)).toBeNull();
-    expect(screen.getAllByText(ar.inventory.onShelf).length).toBeGreaterThan(0);
   });
 });
 

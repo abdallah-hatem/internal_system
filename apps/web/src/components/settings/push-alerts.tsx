@@ -1,7 +1,7 @@
 'use client';
 
 import { Bell, BellOff, BellRing, Info, Loader2 } from '@/components/ui/icons';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
@@ -41,6 +41,7 @@ type Status = 'checking' | 'unsupported' | 'homeScreenFirst' | 'blocked' | 'off'
 
 export function PushAlerts() {
   const t = useTranslations('push');
+  const locale = useLocale();
   const apiError = useApiError();
 
   const { data: publicKey } = useQuery({
@@ -127,6 +128,7 @@ export function PushAlerts() {
       await api.post('/notifications/push-subscriptions', {
         endpoint: subscription.endpoint,
         keys,
+        locale: locale === 'en' || locale === 'ar' ? locale : undefined,
       });
       setStatus('on');
     } catch (err) {
@@ -228,7 +230,7 @@ export function PushAlerts() {
                   onClick={() => void sendTest()}
                   disabled={testing || busy}
                   data-testid="push-test"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
                 >
                   {testing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <BellRing className="h-4 w-4" aria-hidden />}
                   {t('sendTest')}

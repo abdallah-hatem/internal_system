@@ -66,6 +66,11 @@ export async function Catalogue({
               {pick(locale, c.name, c.nameAr)}
             </Link>
           ))}
+          {search && list.data.length > 0 && (
+            <Link href={basePath} className="chip">
+              {t('clear')}
+            </Link>
+          )}
         </nav>
         <SortSelect value={sort} />
       </div>

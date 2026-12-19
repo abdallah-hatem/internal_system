@@ -1,5 +1,8 @@
 import type { IconProps } from '@phosphor-icons/react';
 import {
+  AppleLogoIcon,
+  GoogleLogoIcon,
+  UserCircleIcon,
   ArrowClockwiseIcon,
   CaretDoubleLeftIcon,
   CaretDoubleRightIcon,
@@ -47,6 +50,9 @@ import type { ComponentType } from 'react';
  * person sees comes through here, at 1em so it follows the text around it.
  */
 const SET = {
+  apple: AppleLogoIcon,
+  google: GoogleLogoIcon,
+  user: UserCircleIcon,
   refresh: ArrowClockwiseIcon,
   caretDown: CaretDownIcon,
   caretFirst: CaretDoubleLeftIcon,

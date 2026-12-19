@@ -121,7 +121,7 @@ export function SamplesAtShopHint({
   const linkClass =
     'mt-1 inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-900 underline underline-offset-2 hover:text-accent-700 sm:min-h-0';
   const addClass =
-    'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-accent-400 bg-background px-3 py-1 text-xs font-medium text-accent-900 hover:bg-accent-100 disabled:cursor-default disabled:border-transparent disabled:bg-transparent disabled:opacity-80 sm:min-h-0';
+    'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-accent-400 bg-card px-3 py-1 text-xs font-medium text-accent-900 hover:bg-accent-100 disabled:cursor-default disabled:border-transparent disabled:bg-transparent disabled:opacity-80 sm:min-h-0';
   const { here, elsewhere } = orderBranch
     ? splitByBranch(orders, orderBranch.id)
     : { here: orders, elsewhere: [] as ShopSamplesOrder[] };

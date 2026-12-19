@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { PAGE_SIZE } from '@/components/ui/pagination';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
 import { NoMatch } from '@/components/ui/no-match';
@@ -98,7 +100,7 @@ function SlugEditor({
         disabled={!changed || invalid || !cleaned || pending}
         aria-label={t('slugSave')}
         title={t('slugSave')}
-        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
       >
         {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
       </button>
@@ -122,6 +124,7 @@ export function CatalogPublisher() {
 
   const products = useQuery({
     queryKey: ['website', 'products', search, published],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const params: Record<string, string> = {};
       if (search.trim()) params.search = search.trim();
@@ -185,7 +188,22 @@ export function CatalogPublisher() {
       {/* On a phone, a card per product: the five-column table needed 44rem
           and hid Featured and the address off the side (UI audit 2026-12-17,
           5). A table from md up, cards below it, as the office's lists do. */}
+      {products.isLoading && <LoadingStatus />}
       <div data-testid="cms-product-cards" className="space-y-3 md:hidden">
+        {products.isLoading && (
+          <SkeletonGroup className="space-y-3" testId="catalog-cards-skeleton">
+            {repeat(PAGE_SIZE, (i) => (
+              <div key={i} className="space-y-3 rounded-[10px] border border-border bg-card p-4">
+                <div className="flex justify-between">
+                  <div><SkeletonText size="base" className="w-36" /><SkeletonText size="xs" className="w-24" /></div>
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+                <div className="flex gap-6"><SkeletonText className="w-20" /><SkeletonText className="w-20" /></div>
+                <div className="space-y-1"><SkeletonText size="xs" className="w-12" /><Skeleton className="h-9" /></div>
+              </div>
+            ))}
+          </SkeletonGroup>
+        )}
         {rows.map((p) => {
           const name = localName(p, locale);
           const category = locale === 'ar' && p.categoryNameAr ? p.categoryNameAr : p.categoryName;
@@ -245,6 +263,18 @@ export function CatalogPublisher() {
               <th className="w-72 px-3 py-3 text-start font-medium">{t('catalog.slug')}</th>
             </tr>
           </thead>
+          {products.isLoading && (
+            <SkeletonGroup as="tbody" testId="catalog-table-skeleton" className="divide-y divide-border">
+              {repeat(PAGE_SIZE, (i) => (
+                <tr key={i}>
+                  <td className="px-4 py-3"><SkeletonText className="w-32" /><SkeletonText size="xs" className="w-20" /></td>
+                  <td className="px-3 py-3"><Skeleton className="h-5 w-16 rounded-full" /></td>
+                  {repeat(2, (j) => <td key={j} className="px-3 py-3"><Skeleton className="size-5" /></td>)}
+                  <td className="px-3 py-2"><Skeleton className="h-9" /></td>
+                </tr>
+              ))}
+            </SkeletonGroup>
+          )}
           <tbody className="divide-y divide-border">
             {rows.map((p) => {
               const name = localName(p, locale);

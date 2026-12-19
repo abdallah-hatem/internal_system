@@ -34,7 +34,7 @@ export const SITE_SETTINGS_KEY = ['website', 'settings'] as const;
 
 type TextKey = Exclude<keyof SiteSettings, 'id' | 'heroImageUrl' | 'showPricesGlobally' | 'maintenanceMode'>;
 
-const FIELDS: { key: TextKey; label: string; required?: boolean; long?: boolean; dir?: 'rtl' | 'ltr' }[][] = [
+export const SITE_FIELDS: { key: TextKey; label: string; required?: boolean; long?: boolean; dir?: 'rtl' | 'ltr' }[][] = [
   [
     { key: 'brandNameEn', label: 'brandEn', required: true, dir: 'ltr' },
     { key: 'taglineEn', label: 'taglineEn', dir: 'ltr' },
@@ -106,7 +106,7 @@ export function SiteSettingsForm({
       }}
       className="grid gap-6 rounded-[10px] border border-border bg-card p-4 sm:p-6 md:grid-cols-2"
     >
-      {FIELDS.map((column, i) => (
+      {SITE_FIELDS.map((column, i) => (
         <div key={i} className="space-y-4">
           <h2 className="apex-heading text-lg font-bold text-foreground">{t(i === 0 ? 'site.english' : 'site.arabic')}</h2>
           {column.map((f) => (

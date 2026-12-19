@@ -78,15 +78,9 @@ profit or a settlement. Now "Record money in or out":
   a test fails if they differ).
   - Expense: rent, salaries, utilities, transport and delivery, fuel, packaging,
     marketing, bank fees, customs and clearance, extra freight (for a cycle), other.
-  - **Fuel** (added 2026-10-17, owner: fuelling the delivery car is a regular expense). A **Fuel** quick-action
-    button (core partners, who alone may write the ledger) opens this same form in place already on Expense → Fuel,
-    dated today, no cycle; only the amount (and a note, if wanted) is typed. No cycle means it is a running cost,
-    shared to the cycles running like rent (§8, 2026-11-08); charge it to a cycle by picking one. Not automatic:
-    fuel is a different amount each time, so a schedule would record figures nobody paid.
-    **It lives on the Ledger page only** (owner 2026-10-18: "remove fuel from dashboard"): a labelled "Quick
-    actions" strip under the page title — set apart from Add entry and Export, which stay the page's toolbar —
-    shown to core partners only, same form, same refresh. History: it began on the dashboard (2026-10-17), was
-    added to the ledger page on 2026-10-18, and left the dashboard the same day.
+  - **Fuel** is a regular expense. Core partners record it under New Entry → Expense → Fuel.
+    The separate Fuel shortcut was removed on 2026-12-19. With no cycle selected, fuel is a running
+    cost shared like rent (§8). Choosing a cycle charges that cycle. Each amount is entered manually.
   - Other income: other income, interest, other.
 - **Refused by the server**, each with a code in both languages: any other
   category (`LEDGER_CATEGORY_NOT_MANUAL` — every system category, free text,
@@ -193,8 +187,7 @@ TC-L6-08.
 The owner (2026-10-26, "build it" 2026-10-27): an expense can be paid by the business or by one of the partners — fuel
 for a delivery paid from a partner's own pocket. It is still booked as the same expense (charged to a cycle, or a
 running cost shared from payouts, as today), but no business cash leaves and the partner's running account (§8) is
-credited with it: the business owes it back; he withdraws it or leaves it in for a contribution. The Ledger form and
-the Fuel quick action get a **Paid by** picker, defaulting to the business. Reversing the expense reverses the credit;
+credited with it: the business owes it back; he withdraws it or leaves it in for a contribution. The Ledger form has a **Paid by** picker, defaulting to the business. Reversing the expense reverses the credit;
 the account may not go negative.
 
 Built (API, office screens, Postgres and unit tests; e2e written, not run — owner: not for now):
@@ -219,7 +212,7 @@ Built (API, office screens, Postgres and unit tests; e2e written, not run — ow
   (income with a payer), `EXPENSE_CREDIT_ALREADY_TAKEN` (`partner`, `amount`, `available`) and every refusal a manual
   entry already had (zero or negative, a future day, a closed or cancelled cycle). Nothing is written on a refusal.
 - **Who records it**: core partners, as for every manual entry (`POST /ledger` is `CORE_PARTNER` only, CLAUDE.md §12).
-- **The screens**: the entry form (Add entry and the Fuel quick action are the same form) shows Paid by for an expense
+- **The screens**: the entry form shows Paid by for an expense
   only, opening on "The business"; choosing a partner says "No business cash leaves: {partner}'s account is credited
   with it…". The form is mounted fresh on every open, so a partner chosen and cancelled is never the next entry's payer
   (tested). The ledger row says "Paid by {partner}", and its detail too.

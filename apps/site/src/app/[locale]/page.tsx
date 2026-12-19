@@ -17,20 +17,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
   setRequestLocale(locale);
   const t = await getTranslations('home');
   const opts = { revalidate: CATALOGUE_REVALIDATE };
-  const [config, categories, best, featured] = await Promise.all([
+  const [config, categories, best] = await Promise.all([
     api.config({ revalidate: 60 }),
     api.categories(opts).catch(() => []),
     api.products({ sort: 'featured', pageSize: 6 }, opts).catch(() => null),
-    api.products({ featured: true, pageSize: 1 }, opts).catch(() => null),
   ]);
   const board: ShopProduct[] = best?.data ?? [];
-  const hero = featured?.data[0] ?? board[0] ?? null;
   const title = pick(locale, config.heroTitleEn, config.heroTitleAr).trim() || t('h1');
   const lead = pick(locale, config.heroSubtitleEn, config.heroSubtitleAr).trim() || t('lead');
 
   return (
     <>
-      <Hero product={hero} title={title} lead={lead} governorates={config.deliveryFees.length} />
+      <Hero title={title} lead={lead} />
       {categories.length > 0 && (
         <section className="sec wrap" aria-labelledby="cats-h">
           <div className="sec-h">

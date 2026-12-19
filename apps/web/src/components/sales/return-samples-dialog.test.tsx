@@ -119,7 +119,7 @@ function renderPage(locale: 'en' | 'ar' = 'en') {
 /** The Sales list → the order → Returned, as a partner clicks it. */
 async function openReturned() {
   const table = await screen.findByTestId('sales-table');
-  fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+  fireEvent.click(table.querySelector<HTMLElement>('[data-testid="sale-row"][data-order-no="ORD-2026-00042"]')!);
   fireEvent.click(await screen.findByTestId('samples-returned'));
   return screen.findByTestId('samples-return-dialog');
 }
@@ -304,7 +304,7 @@ describe('the order number in the Returned and Write off titles stays whole (UI 
     it(`Write off, in ${locale}`, async () => {
       renderPage(locale);
       const table = await screen.findByTestId('sales-table');
-      fireEvent.click((await within(table).findAllByText('ORD-2026-00042'))[0]);
+      fireEvent.click(table.querySelector<HTMLElement>('[data-testid="sale-row"][data-order-no="ORD-2026-00042"]')!);
       fireEvent.click(await screen.findByTestId('samples-write-off'));
       await screen.findByTestId('samples-write-off-confirm');
       const title = titleOf(m.sales.samples.writeOffTitle.split('{')[0]);

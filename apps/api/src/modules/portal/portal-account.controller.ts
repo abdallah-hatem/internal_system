@@ -17,6 +17,10 @@ import { notFound } from '../../common/api-error';
 import { Surface } from '../../common/surface';
 import { CurrentShop } from '../../common/decorators/current-shop.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  PushSubscribeDto,
+  PushUnsubscribeDto,
+} from '../notifications/dto/push.dto';
 
 /**
  * The shop's own account, and the devices it wants alerts on.
@@ -72,7 +76,7 @@ export class PortalAccountController {
   subscribe(
     @CurrentUser() user: { id: string },
     @Req() req: Request,
-    @Body() body: { endpoint: string; keys: { p256dh: string; auth: string } },
+    @Body() body: PushSubscribeDto,
   ) {
     return this.push.subscribe(user.id, body, req.headers['user-agent']);
   }
@@ -81,7 +85,7 @@ export class PortalAccountController {
   @ApiOperation({ summary: 'Stop alerts on this browser' })
   unsubscribe(
     @CurrentUser() user: { id: string },
-    @Body() body: { endpoint: string },
+    @Body() body: PushUnsubscribeDto,
   ) {
     return this.push.unsubscribe(user.id, body.endpoint);
   }

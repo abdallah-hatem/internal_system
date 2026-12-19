@@ -28,7 +28,7 @@
  * small enough phone.
  */
 import { test, expect, type ElementHandle, type Locator, type Page } from '@playwright/test';
-import { login, messages, type Locale } from './support/ui';
+import { BASE, login, messages, type Locale } from './support/ui';
 import { go } from './support/gate';
 
 type Opener = {
@@ -136,7 +136,7 @@ const OPENERS: Opener[] = [
     slug: 'add-lender',
     async open(page, locale) {
       const m = messages(locale);
-      await go(page, m.nav.lenders, locale);
+      await page.goto(`${BASE}/${locale}/lenders`);
       await clickCreate(page, m.lenders.create);
       return card(page);
     },

@@ -19,7 +19,8 @@ const placed = { number: 'SF-10427', status: 'AWAITING_PAYMENT', paymentMethod: 
 async function fillValid(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(ar.checkout.name, { exact: false }), 'أحمد مصطفى');
   await user.type(screen.getByLabelText(ar.checkout.phone, { exact: false }), '01012345678');
-  await user.selectOptions(screen.getByLabelText(ar.checkout.governorate, { exact: false }), 'CAI');
+  await user.click(screen.getByRole('combobox', { name: ar.checkout.governorate }));
+  await user.click(await screen.findByRole('option', { name: 'القاهرة' }));
   await user.type(screen.getByLabelText(ar.checkout.city, { exact: false }), 'مدينة نصر');
   await user.type(screen.getByLabelText(ar.checkout.address, { exact: false }), '12 شارع عباس العقاد');
 }
@@ -34,6 +35,21 @@ beforeEach(() => {
 });
 
 describe('checkout', () => {
+  it('starts with saved details, respects edits, and sends the active session on checkout', async () => {
+    const user = userEvent.setup();
+    const initial = { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' };
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    renderIntl(<CheckoutForm config={config} initial={initial} sid="signed" />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    const name = screen.getByLabelText(ar.checkout.name, { exact: false });
+    expect(name).toHaveValue('Ahmed');
+    await user.type(name, ' Ali');
+    await user.click(placeButton());
+    await waitFor(() => expect(api.placeOrder).toHaveBeenCalledWith(expect.objectContaining({
+      buyer: expect.objectContaining({ name: 'Ahmed Ali', phone: initial.phone }),
+    }), 'signed'));
+  });
+
   it('shows each broken rule beside its field and sends nothing', async () => {
     const user = userEvent.setup();
     renderIntl(<CheckoutForm config={config} />);

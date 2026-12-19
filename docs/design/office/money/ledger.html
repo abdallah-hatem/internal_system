@@ -212,6 +212,20 @@ table.t tr.struck td{color:var(--muted);text-decoration:line-through}
 .av{font-family:var(--fu)}
 .selr{background:var(--soft)!important;box-shadow:inset 3px 0 0 var(--primary)}.app[dir=rtl] .selr{box-shadow:inset -3px 0 0 var(--primary)}
 
+.ld-grid{display:grid;grid-template-columns:minmax(0,1fr) 324px;gap:20px;align-items:start}
+.ld-sum{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:36px;background:#17222f;color:#f6f9ff;border-radius:14px;padding:22px 26px}
+.ld-net{font:800 38px/1.2 var(--fd);margin-top:8px;text-align:match-parent}
+.ld-net small{font:600 14px var(--fu);margin-inline-start:6px;color:#afbccd}
+.ld-trend{color:#b7c8d9}
+.ld-info{position:sticky;top:124px;padding:20px}
+.ld-row{display:grid;grid-template-columns:70px minmax(0,1fr) 138px 156px;gap:8px;width:100%;text-align:start;padding:13px 18px;align-items:center;background:var(--surface);color:var(--text);border:0;border-top:1px solid var(--border);font-size:14px}
+.ld-row.ld-label,.ld-row:hover{background:var(--tint)}
+.ld-row.ld-label{font-size:12px;font-weight:600;padding-block:9px;color:var(--muted)}
+.ld-row[aria-pressed=true]{background:color-mix(in srgb,var(--primary) 6%,var(--surface));border-inline-start:3px solid var(--primary);padding-inline-start:15px}
+@container app (max-width:1180px){.ld-grid{grid-template-columns:minmax(0,1fr) 268px}.ld-row{grid-template-columns:54px minmax(0,1fr) 106px 132px;font-size:12px}.ld-sum{gap:14px}.ld-info{padding:14px}}
+@container app (max-width:940px){.ld-grid,.ld-sum{grid-template-columns:minmax(0,1fr)}.ld-trend{display:none}.ld-info{position:static}.ld-sum{padding:18px}}
+.phone .ld-row{grid-template-columns:48px minmax(0,1fr) 120px;padding:12px 10px}
+.phone .ld-info{margin:6px 10px 12px;background:var(--tint)}
 </style></head><body>
 <div id="cb"></div><div id="stage"></div>
 <script>
@@ -238,18 +252,41 @@ const tyl = (e) => L(...TY[e.t]); const ctl = (c) => L(...CT[c]);
 const dirP = (e) => (e.dir === 'IN' ? pill(L('Inflow', 'وارد'), 'in', 'ArrowUpRight') : pill(L('Outflow', 'صادر'), 'loss', 'ArrowDownRight'));
 const acts = (e) => `<div class="row g4"><button class="ib" data-a="dlg" data-v="view" title="${L('View', 'عرض')}">${ic('Eye', 's16')}</button>${e.man ? `<button class="ib r" data-a="dlg" data-v="reverse" title="${L('Reverse Entry', 'عكس القيد')}">${ic('ArrowCounterClockwise', 's16')}</button>` : ''}</div>`;
 const pbTag = (e) => (e.pb ? `<span class="xs mut" style="margin-inline-start:8px">${L(`Paid by ${e.pb}`, `دفعها ${e.pb}`)}</span>` : '');
-const quick = () => `<div class="row g12" style="margin-top:12px;display:inline-flex;border:1px solid var(--border);background:color-mix(in srgb,var(--tint) 60%,transparent);border-radius:10px;padding:6px 6px 6px 12px"><span class="xs b mut row g4">${ic('Lightning', 's14 t-cyc')}${L('Quick actions', 'إجراءات سريعة')}</span><button class="btn btn-o btn-s" data-a="dlg" data-v="new">${ic('GasPump', 's16')}${L('Fuel', 'وقود')}</button></div>`;
+function statement() {
+  const phone=S.dev==='phone';
+  const sign=e=>e.dir==='IN'?1:-1;
+  const signed=e=>sign(e)*e.a*RATE[e.cur];
+  const sum=es=>es.reduce((s,e)=>s+signed(e),0);
+  const amount=e=>money(sign(e)*e.a,e.cur,e.dir==='IN'?'t-in':'t-loss',{plus:true});
+  const items=E.filter(e=>(!S.f.flow||e.dir===S.f.flow)&&(!S.f.cycle||(e.cyc||'general')===S.f.cycle));
+  const selected=items.find(e=>E.indexOf(e)===Number(S.sel??-1))||items[0];
+  const days=Array.from({length:11},(_,i)=>'2026-12-'+String(7+i).padStart(2,'0'));
+  const totals=days.map(d=>sum(items.filter(e=>e.d<=d)));
+  const lo=Math.min(0,...totals), hi=Math.max(0,...totals);
+  const pts=totals.map((n,i)=>[i*30,65-60*(n-lo)/(hi-lo||1)]);
+  const line=pts.map(([x,y])=>x+','+y).join(' ');
+  const trend=`<div class="ld-trend"><svg viewBox="-4 0 308 72" width="100%" height="76" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#57dfb3" stop-opacity=".32"/><stop offset="1" stop-color="#57dfb3" stop-opacity="0"/></linearGradient></defs><polygon fill="url(#shade)" points="0,72 ${line} 300,72"/><polyline points="${line}" fill="none" stroke="#66deb8" stroke-width="2.4" stroke-linejoin="round"/>${pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===10?4:2}" fill="#91ffda"><title>${dt(days[i])} · ${nf(totals[i])}</title></circle>`).join('')}</svg><div class="row between xs" dir="ltr"><span>${dt(days[0],{noYear:true})}</span><span>${dt(days[10],{noYear:true})}</span></div></div>`;
+  const summary=`<section class="ld-sum"><div><div class="row g8">${ic('CalendarBlank','s16')}${L('Net movement · December 2026','صافي الحركة · ديسمبر ٢٠٢٦')}</div><div class="ld-net" dir="ltr">${big(sum(items))}</div></div>${trend}<div class="col g12">${['IN','OUT'].map(d=>`<div class="row between g12"><span class="row g4" style="color:${d==='IN'?'#8debc9':'#ffa69f'}">${ic(d==='IN'?'ArrowUpRight':'ArrowDownRight','s16')}${d==='IN'?L('Money in','الوارد'):L('Money out','الصادر')}</span>${money(Math.abs(sum(items.filter(e=>e.dir===d))))}</div>`).join('')}</div></section>`;
+  const filters=`<div class="row wrap between g8" style="padding:16px"><div class="row g4">${[['',L('All','الكل')],['IN',L('In','وارد')],['OUT',L('Out','صادر')]].map(([v,l])=>`<button class="chip ${(S.f.flow||'')===v?'on':''}" data-a="set" data-k="flow" data-v="${v}">${l} · ${E.filter(e=>!v||e.dir===v).length}</button>`).join('')}</div><select class="in" style="width:auto" aria-label="${L('Cycle','الدورة')}" id="ld-cycle">${['',...new Set(E.map(e=>e.cyc||'general'))].map(v=>`<option value="${v}" ${S.f.cycle===v?'selected':''}>${v==='general'?L('No cycle','بلا دورة'):v||L('All cycles','كل الدورات')}</option>`).join('')}</select></div>`;
+  const info=e=>`<aside class="card ld-info"><div class="row between"><b class="mut xs">${L('ENTRY','قيد')} #${4813-E.indexOf(e)}</b>${dirP(e)}</div><div style="font-size:24px;font-weight:800;margin:16px 0 4px">${amount(e)}</div>${e.cur!=='EGP'?`<div class="sm mut">≈ ${money(signed(e))}</div>`:''}<div style="margin:10px 0 18px">${e.r}</div><div class="col g12" style="border-block:1px dashed var(--border);padding-block:18px">${[[L('Posted','التاريخ'),dt(e.d)],[L('Category','الفئة'),ctl(e.c)],[L('Type','النوع'),tyl(e)],[L('Cycle','الدورة'),e.cyc?code(e.cyc):'—'],[L('Recorded by','سجّله'),e.by],...(e.pb?[[L('Paid by','دفعها'),e.pb]]:[])].map(([k,v])=>`<div class="row between g8 sm"><span class="mut">${k}</span><b style="text-align:end">${v}</b></div>`).join('')}</div><div class="row between sm" style="margin-top:16px"><span class="mut">${e.man?L('Manual entry','قيد يدوي'):L('Automatic entry','قيد تلقائي')}</span>${e.man?`<button class="btn btn-o t-loss" data-a="dlg" data-v="reverse" data-x="${E.indexOf(e)}">${L('Reverse','عكس')}</button>`:''}</div></aside>`;
+  const rows=items.map(e=>`<button class="ld-row" data-a="sel" data-v="${E.indexOf(e)}" aria-pressed="${selected===e}"><span class="mut sm">${dt(e.d,{noYear:true})}</span><span style="min-width:0"><b class="ell" style="display:block">${ctl(e.c)}</b><span class="mut xs ell" style="display:block">${e.r}</span></span>${phone?'':`<span>${e.cyc?code(e.cyc):'—'}</span>`}<b class="te">${amount(e)}</b></button>${phone&&selected===e?info(e):''}`).join('');
+  return summary+`<div class="ld-grid"><section class="card" style="overflow:hidden">${filters}<div class="ld-row ld-label mut xs"><span>${L('Date','التاريخ')}</span><span>${L('Entry','القيد')}</span>${phone?'':`<span>${L('Cycle','الدورة')}</span>`}<span class="te">${L('Amount','المبلغ')}</span></div>${rows||`<div class="pad16 mut">${L('No matching entries','لا توجد قيود مطابقة')}</div>`}</section>${!phone&&selected?info(selected):''}</div>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='ld-cycle'){S.f.cycle=e.target.value;render()}});
 const PAGE = {
   title: 'Financial Ledger', route: '/ledger', nav: 'ledger',
+  init: { opt:'D' },
   opts: {
-    A: { t: ['As built — v2 today', 'كما هي الآن في الإصدار الثاني'], d: ['Title with the Fuel quick action, Export and New Entry, search and three filters, and one table of every entry.', 'العنوان مع إجراء الوقود السريع، والتصدير وقيد جديد، وبحث وثلاثة مرشحات، وجدول واحد لكل القيود.'] },
+    D: {t:['D — Statement','د — كشف الحساب'], d:['Select an entry to see its details. The chart tracks cumulative net movement in EGP for the filtered entries.','اختر قيدًا لعرض تفاصيله. يوضح الرسم صافي الحركة التراكمي بالجنيه للقيود المعروضة.']},
+    A: { t: ['As built — v2 today', 'كما هي الآن في الإصدار الثاني'], d: ['Title with Export and New Entry, search and three filters, and one table of every entry.', 'العنوان مع التصدير وقيد جديد، وبحث وثلاثة مرشحات، وجدول واحد لكل القيود.'] },
     B: { t: ['B — Money in and money out, side by side', 'ب — الوارد والصادر جنبًا إلى جنب'], d: ['Each day split into an In column and an Out column with the day’s net, under three Big Numbers for the filtered period. Reads like a cash book; a wrong-way entry stands out.', 'كل يوم مقسوم إلى عمود للوارد وآخر للصادر مع صافي اليوم، تحت ثلاثة أرقام كبيرة للفترة المختارة. يُقرأ كدفتر نقدية.'] },
     C: { t: ['C — Grouped by category', 'ج — مجمّع حسب الفئة'], d: ['Where the money went first: one bar per category with its total and count, each opening to its entries. For the question “what did fuel cost us this month?”.', 'أين ذهب المال أولًا: شريط لكل فئة بإجماليها وعدد قيودها، يُفتح كل منها على قيوده. لسؤال «كم كلّفنا الوقود هذا الشهر؟».'] },
   },
   mainDialogs: [[null, 'new', 'A'], [null, 'new', 'C']],
   render() {
-    const head = `<div class="row between wrap g16" style="align-items:flex-start"><div><h1 class="h1">${L('Financial Ledger', 'سجل الحسابات')}</h1>${quick()}</div><div class="row wrap"><button class="btn btn-o">${ic('DownloadSimple', 's16')}${L('Export', 'تصدير')}</button><button class="btn btn-p" data-a="dlg" data-v="new">${ic('Plus', 's16')}${L('New Entry', 'قيد جديد')}</button></div></div>`;
+    const head = `<div class="row between wrap g16" style="align-items:flex-start"><div><h1 class="h1">${L('Financial Ledger', 'سجل الحسابات')}</h1></div><div class="row wrap"><button class="btn btn-o">${ic('DownloadSimple', 's16')}${L('Export', 'تصدير')}</button><button class="btn btn-p" data-a="dlg" data-v="new">${ic('Plus', 's16')}${L('New Entry', 'قيد جديد')}</button></div></div>`;
     const filters = `<div class="tb">${search(L('Search the ledger by reason, category or amount', 'ابحث في السجل بالسبب أو الفئة أو المبلغ'))}${sel(L('All Directions', 'كل الاتجاهات'), '11rem')}${sel(L('All Types', 'كل الأنواع'), '13rem')}${sel(L('All categories', 'كل الفئات'), '14rem')}</div>`;
+    if (S.opt === 'D') return head + statement();
     if (S.opt === 'A') {
       const cols = [
         { h: L('Date', 'التاريخ'), w: '8rem', cell: (e) => `<span class="xs mut">${dt(e.d)}</span>` },
@@ -297,12 +334,12 @@ const PAGE = {
     return head + kpi + `<div class="tb">${search(L('Search the ledger by reason, category or amount', 'ابحث في السجل بالسبب أو الفئة أو المبلغ'))}${sel(L('All Types', 'كل الأنواع'), '13rem')}</div>` + chips + `<div class="card" style="overflow:hidden"><div class="row between xs b mut" style="padding:10px 18px;background:var(--tint);border-bottom:1px solid var(--border)"><span>${L('Category', 'الفئة')}</span><span>${L('Total in pounds', 'الإجمالي بالجنيه')}</span></div>${rows}</div>`;
   },
   dialog(d) {
-    const e = E[1];
+    const e = E[S.dx ?? 1];
     if (d === 'view') return dialog(L('Entry #4812', 'القيد رقم 4812'), `<div class="kv">${[[L('Date', 'التاريخ'), dt(e.d)], [L('Type', 'النوع'), tyl(e)], [L('Category', 'الفئة'), ctl(e.c)], [L('Direction', 'الاتجاه'), dirP(e)], [L('Amount', 'المبلغ'), money(e.a, e.cur)], [L('Cycle', 'الدورة'), L('No cycle — the business as a whole', 'بلا دورة — النشاط ككل')], [L('Paid by', 'دفعها'), e.pb], [L('Created By', 'أنشأه'), e.by]].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}</div><div><div class="xs mut">${L('Reason', 'السبب')}</div><div>${e.r}</div></div>`);
     if (d === 'reverse') return dialog(L('Reverse Entry', 'عكس القيد'), `<p class="sm mut">${ctl(e.c)} · ${money(e.a, e.cur)} · ${dt(e.d)}</p>${field(L('Reason for reversal', 'سبب العكس'), `<textarea class="in" style="height:80px;padding:10px 12px;width:100%"></textarea>`, { req: true })}`, foot(L('Reverse Entry', 'عكس القيد'), { danger: true, toast: L('Entry reversed successfully', 'تم عكس القيد') }));
     const kind = S.f.kind || 'EXPENSE';
     const ch = (k, t, h, i, tone) => `<div class="choice ${kind === k ? 'on' : ''}" data-a="set" data-k="kind" data-v="${k}"><span class="radio"></span><div><div class="b row g4">${ic(i, 's16 ' + tone)}${t}</div><div class="xs mut">${h}</div></div></div>`;
-    return dialog(L('Record money in or out', 'تسجيل وارد أو صادر'), `<div><div class="lbl">${L('What is it?', 'ما نوعه؟')}</div><div class="fgrid">${ch('EXPENSE', L('An expense', 'مصروف'), L('Money we spent', 'مال أنفقناه'), 'ArrowDownRight', 't-loss')}${ch('OTHER_INCOME', L('Other income', 'إيراد آخر'), L('Money in that isn’t a sale, a customer payment, a contribution or a refund', 'مال وارد ليس بيعًا ولا دفعة عميل ولا مساهمة ولا استردادًا'), 'ArrowUpRight', 't-in')}</div></div>${field(L('Category', 'الفئة'), `<div class="in sel"><span>${kind === 'EXPENSE' ? ctl('fuel') : ctl('interest')}</span></div>`, { req: true })}<div class="fgrid">${field(L('Amount', 'المبلغ'), inp('1,250.00', { dir: 'ltr' }), { req: true })}${field(L('Currency', 'العملة'), `<div class="in sel"><span>EGP</span></div>`)}</div>${field(L('Date', 'التاريخ'), `<div class="in">${ic('CalendarBlank', 's16')}${dt('2026-12-18')}</div>`, { req: true })}${field(`${L('Charge to a cycle', 'تحميله على دورة')} <span class="xs mut" style="font-weight:400">${L('(optional)', '(اختياري)')}</span>`, sel(L('No cycle — the business as a whole', 'بلا دورة — النشاط ككل')), { hint: L('With no cycle it is a running cost: shared equally to the cycles running on the day it is dated, borne by everyone in them, investors too.', 'بلا دورة يُعدّ تكلفة تشغيل: يُوزَّع بالتساوي على الدورات الجارية في تاريخه، ويتحمله كل المشاركين فيها، والمستثمرون أيضًا.') })}${field(L('Paid by', 'دفعها'), `<div class="in sel"><span>Omar Saleh</span></div>`, { hint: L('No business cash leaves: Omar Saleh’s account is credited with it, and the business owes it back.', 'لا يخرج نقد من النشاط: يُضاف المبلغ إلى حساب Omar Saleh، ويصبح النشاط مدينًا له به.') })}${field(L('Note', 'ملاحظة'), inp('', { ph: L('Shop rent for October', 'إيجار المحل لشهر أكتوبر') }))}`, foot(L('Save', 'حفظ'), { toast: L('Entry created successfully', 'تم إنشاء القيد') }));
+    return dialog(L('Record money in or out', 'تسجيل وارد أو صادر'), `<div><div class="lbl">${L('What is it?', 'ما نوعه؟')}</div><div class="fgrid">${ch('EXPENSE', L('An expense', 'مصروف'), L('Money we spent', 'مال أنفقناه'), 'ArrowDownRight', 't-loss')}${ch('OTHER_INCOME', L('Other income', 'إيراد آخر'), L('Money in that isn’t a sale, a customer payment, a contribution or a refund', 'مال وارد ليس بيعًا ولا دفعة عميل ولا مساهمة ولا استردادًا'), 'ArrowUpRight', 't-in')}</div></div>${field(L('Category', 'الفئة'), `<div class="in sel"><span>${kind === 'EXPENSE' ? L('Choose a category','اختر الفئة') : ctl('interest')}</span></div>`, { req: true })}<div class="fgrid">${field(L('Amount', 'المبلغ'), inp('1,250.00', { dir: 'ltr' }), { req: true })}${field(L('Currency', 'العملة'), `<div class="in sel"><span>EGP</span></div>`)}</div>${field(L('Date', 'التاريخ'), `<div class="in">${ic('CalendarBlank', 's16')}${dt('2026-12-18')}</div>`, { req: true })}${field(`${L('Charge to a cycle', 'تحميله على دورة')} <span class="xs mut" style="font-weight:400">${L('(optional)', '(اختياري)')}</span>`, sel(L('No cycle — the business as a whole', 'بلا دورة — النشاط ككل')), { hint: L('With no cycle it is a running cost: shared equally to the cycles running on the day it is dated, borne by everyone in them, investors too.', 'بلا دورة يُعدّ تكلفة تشغيل: يُوزَّع بالتساوي على الدورات الجارية في تاريخه، ويتحمله كل المشاركين فيها، والمستثمرون أيضًا.') })}${field(L('Paid by', 'دفعها'), `<div class="in sel"><span>Omar Saleh</span></div>`, { hint: L('No business cash leaves: Omar Saleh’s account is credited with it, and the business owes it back.', 'لا يخرج نقد من النشاط: يُضاف المبلغ إلى حساب Omar Saleh، ويصبح النشاط مدينًا له به.') })}${field(L('Note', 'ملاحظة'), inp('', { ph: L('Shop rent for October', 'إيجار المحل لشهر أكتوبر') }))}`, foot(L('Save', 'حفظ'), { toast: L('Entry created successfully', 'تم إنشاء القيد') }));
   },
 };
 
@@ -397,7 +434,7 @@ function pbar() {
 }
 function cbar() {
   const g = (act, list, cur) => `<div class="grp">${list.map(([v, l]) => `<button data-a="${act}" data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  document.getElementById('cb').innerHTML = `<span class="pn">${PAGE.title}<small>${PAGE.route}</small></span>${g('opt', [['A', 'A · as built'], ['B', 'B'], ['C', 'C']], S.opt)}<span class="sp"></span>${g('theme', [['light', 'Light'], ['dark', 'Dark']], S.theme)}${g('lang', [['en', 'EN'], ['ar', 'AR']], S.lang)}${g('dev', [['desk', 'Desktop 1440'], ['phone', 'Phone 390']], S.dev)}`;
+  document.getElementById('cb').innerHTML = `<span class="pn">${PAGE.title}<small>${PAGE.route}</small></span>${g('opt', [['A', 'A · as built'], ['B', 'B'], ['C', 'C'], ['D', 'D · Statement']], S.opt)}<span class="sp"></span>${g('theme', [['light', 'Light'], ['dark', 'Dark']], S.theme)}${g('lang', [['en', 'EN'], ['ar', 'AR']], S.lang)}${g('dev', [['desk', 'Desktop 1440'], ['phone', 'Phone 390']], S.dev)}`;
 }
 function render() {
   cbar();

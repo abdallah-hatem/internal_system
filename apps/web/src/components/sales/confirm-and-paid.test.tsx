@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -135,7 +135,7 @@ function renderPage(locale: 'en' | 'ar' = 'en') {
 
 async function openOrder(orderNo: string) {
   const table = await screen.findByTestId('sales-table');
-  fireEvent.click((await within(table).findAllByText(orderNo))[0]);
+  fireEvent.click(table.querySelector<HTMLElement>(`[data-testid="sale-row"][data-order-no="${orderNo}"]`)!);
 }
 
 describe('Confirm & paid in the order popup', () => {

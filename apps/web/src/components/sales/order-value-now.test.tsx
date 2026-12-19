@@ -149,12 +149,11 @@ const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace
 
 async function rowOf(orderNo: string) {
   const table = await screen.findByTestId('sales-table');
-  const cell = (await within(table).findAllByText(orderNo))[0];
-  return cell.closest('[data-testid="sale-row"]') as HTMLElement;
+  return table.querySelector<HTMLElement>(`[data-testid="sale-row"][data-order-no="${orderNo}"]`)!;
 }
 
 async function openOrder(orderNo: string) {
-  fireEvent.click(within(await rowOf(orderNo)).getByText(orderNo));
+  fireEvent.click(await rowOf(orderNo));
   return screen.findByRole('dialog');
 }
 

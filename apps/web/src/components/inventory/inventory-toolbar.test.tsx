@@ -111,10 +111,13 @@ async function pick(id: string, label: string) {
 }
 
 beforeEach(() => {
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
+    nav.set(String(url).split('?')[1] ?? '');
+  });
   nav.set('');
   gets.length = 0;
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('the Inventory filters', () => {
   it('open on All: nothing in the address, nothing sent', async () => {

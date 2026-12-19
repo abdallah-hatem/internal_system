@@ -430,7 +430,7 @@ export function DatePicker({
             data-date-picker={name}
             aria-label={placeholder ?? t('pickDate')}
             className={cn(
-              'flex w-full items-center gap-2 rounded-lg border border-input bg-background',
+              'flex w-full items-center gap-2 rounded-lg border border-border bg-card shadow-xs',
               'px-3 py-2 text-start text-sm transition-colors',
               'hover:border-gray-300',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-ring',

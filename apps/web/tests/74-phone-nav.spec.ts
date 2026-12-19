@@ -78,13 +78,14 @@ test.describe('Phone navigation', () => {
     // has outgrown a 844px screen (order and import requests joined it), so
     // Settings is scrolled out of sight inside the open drawer — it read as
     // "More did not open" when the drawer was open all along.
-    const suppliers = page.locator('aside').getByRole('link', { name: 'Suppliers' });
+    const cycles = page.locator('aside').getByRole('link', { name: 'Import Cycles' });
+    await expect(page.locator('aside a[href$="/suppliers"], aside a[href$="/lenders"]')).toHaveCount(0);
     await bar(page).getByRole('button', { name: 'More' }).click();
-    await expect(suppliers).toBeInViewport();
+    await expect(cycles).toBeInViewport();
     await page.getByRole('button', { name: 'Close menu' }).click();
-    await expect(suppliers).not.toBeInViewport();
+    await expect(cycles).not.toBeInViewport();
     await bar(page).getByRole('button', { name: 'More' }).click();
-    await expect(suppliers).toBeInViewport();
+    await expect(cycles).toBeInViewport();
   });
 
   test('the last thing on a page can be scrolled clear of the bar', async ({ page }) => {

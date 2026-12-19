@@ -101,7 +101,7 @@ export function TimelineCard({
   const { formatNumber } = useNumberFormat();
   const query = useTimeline(cycleId);
 
-  if (query.isLoading) return <TimelineCardSkeleton />;
+  if (query.isLoading) return <TimelineCardSkeleton compact={compact} />;
   const data = query.data;
   if (query.isError || !data || !Array.isArray(data.steps)) {
     return (
@@ -329,7 +329,7 @@ function CardTitle() {
 }
 
 /** The card while its timeline loads: the title, the summary and six steps. */
-export function TimelineCardSkeleton() {
+export function TimelineCardSkeleton({ compact = false }: { compact?: boolean } = {}) {
   return (
     <section data-testid="timeline-loading" className="rounded-xl border border-border bg-card p-5">
       <CardTitle />
@@ -340,7 +340,7 @@ export function TimelineCardSkeleton() {
           <SkeletonText size="xs" className="w-44" />
         </div>
         <div className="mt-4">
-          {repeat(6, (i) => (
+          {repeat(compact ? 5 : 6, (i) => (
             <div key={i} data-testid="skeleton-row" className="flex gap-3 pb-4 last:pb-0">
               <span className="mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full bg-muted" />
               <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:justify-between sm:gap-x-3">
@@ -353,6 +353,7 @@ export function TimelineCardSkeleton() {
             </div>
           ))}
         </div>
+        {compact && <SkeletonText className="w-28" lineClassName="mt-4" />}
       </SkeletonRegion>
     </section>
   );

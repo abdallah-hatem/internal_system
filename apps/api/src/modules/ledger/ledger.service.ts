@@ -1,3 +1,4 @@
+import { ledgerStatement } from '../../common/repositories/ledger-statement';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Prisma } from '@prisma/client';
@@ -63,6 +64,15 @@ function ledgerTypes(value: unknown): string[] | undefined {
   return types;
 }
 
+export type LedgerFilters = ListQuery & {
+  cycleId?: string;
+  type?: string;
+  category?: string;
+  direction?: string;
+  from?: string;
+  to?: string;
+};
+
 @Injectable()
 export class LedgerService {
   constructor(
@@ -80,48 +90,9 @@ export class LedgerService {
    *   cycleId    one cycle's rows
    *   search     type, category, reason or amount
    */
-  async findAll(
-    query: ListQuery & {
-      cycleId?: string;
-      type?: string;
-      category?: string;
-      direction?: string;
-      from?: string;
-      to?: string;
-    },
-  ) {
-    const { cycleId, category, from, to } = query;
-    if (cycleId) assertUuid(cycleId, 'cycleId');
-    const types = ledgerTypes(query.type);
-    const direction = filterOf(query.direction, 'direction', [
-      'INFLOW',
-      'OUTFLOW',
-    ] as const);
-    const search = searchOf(query);
+  async findAll(query: LedgerFilters) {
+    const where = await this.listWhere(query);
     const { orderBy } = sortOf(query, LEDGER_SORTS);
-
-    const where: Prisma.FinancialTransactionWhereInput = {};
-    if (cycleId) where.cycleId = cycleId;
-    if (types) where.type = { in: types };
-    if (typeof category === 'string' && category) where.category = category;
-    if (direction) where.direction = direction;
-    if (from || to) {
-      where.createdAt = {
-        ...(from ? { gte: new Date(from) } : {}),
-        ...(to ? { lte: new Date(to) } : {}),
-      };
-    }
-    if (search) {
-      where.id = {
-        in: await searchIds(
-          this.prisma,
-          `financial_transactions t`,
-          [`t.type`, `t.category`, `t.reason`, `t.amount::text`],
-          search,
-        ),
-      };
-    }
-
     const { rows, meta } = await listRows(query, {
       rows: (window) =>
         this.prisma.financialTransaction.findMany({
@@ -144,6 +115,57 @@ export class LedgerService {
       count: () => this.prisma.financialTransaction.count({ where }),
     });
     return { data: rows, meta };
+  }
+
+  async statement(query: LedgerFilters) {
+    return {
+      data: await ledgerStatement(this.prisma, await this.listWhere(query)),
+    };
+  }
+
+  async cycles() {
+    return {
+      data: await this.prisma.importCycle.findMany({
+        where: { financialTransactions: { some: {} } },
+        select: { id: true, code: true },
+        orderBy: { code: 'desc' },
+      }),
+    };
+  }
+
+  private async listWhere(query: LedgerFilters) {
+    const { cycleId, category, from, to } = query;
+    if (cycleId && cycleId !== 'none') assertUuid(cycleId, 'cycleId');
+    const types = ledgerTypes(query.type);
+    const direction = filterOf(query.direction, 'direction', [
+      'INFLOW',
+      'OUTFLOW',
+    ] as const);
+    const search = searchOf(query);
+
+    const where: Prisma.FinancialTransactionWhereInput = {};
+    if (cycleId) where.cycleId = cycleId === 'none' ? null : cycleId;
+    if (types) where.type = { in: types };
+    if (typeof category === 'string' && category) where.category = category;
+    if (direction) where.direction = direction;
+    if (from || to) {
+      where.createdAt = {
+        ...(from ? { gte: new Date(from) } : {}),
+        ...(to ? { lte: new Date(to) } : {}),
+      };
+    }
+    if (search) {
+      where.id = {
+        in: await searchIds(
+          this.prisma,
+          `financial_transactions t`,
+          [`t.type`, `t.category`, `t.reason`, `t.amount::text`],
+          search,
+        ),
+      };
+    }
+
+    return where;
   }
 
   /**

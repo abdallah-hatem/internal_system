@@ -354,6 +354,58 @@ suite('shop orders (Postgres)', () => {
       return Number(b.saleableQty);
     };
 
+    it('only signed orders belong to the matching shopper, even with one phone and retries', async () => {
+      await seedShopSettings(prisma);
+      const product = await productWithStock(4);
+      await prisma.product.update({
+        where: { id: product },
+        data: {
+          publishedOnWebsite: true,
+          prices: {
+            create: {
+              channel: 'B2C',
+              currency: 'EGP',
+              amount: 500,
+              effectiveFrom: new Date(Date.now() - DAY),
+            },
+          },
+        },
+      });
+      const input = {
+        idempotencyKey: randomUUID(),
+        locale: 'ar',
+        buyer: { name: 'Rider', phone: '01012345678' },
+        address: {
+          governorate: 'CAI',
+          city: 'Nasr City',
+          line: '12 Abbas El Akkad',
+        },
+        paymentMethod: 'COD',
+        lines: [{ productId: product, qty: 1 }],
+      };
+      const shopper = randomUUID();
+      const guest = await orders.place(input, '');
+      expect((await orders.place(input, '', shopper)).created).toBe(false);
+      expect((await orders.history(shopper)).orders).toEqual([]);
+      const signed = { ...input, idempotencyKey: randomUUID() };
+      const placed = await orders.place(signed, '', shopper);
+      expect((await orders.place(signed, '', shopper)).created).toBe(false);
+      expect(placed.order.number).not.toBe(guest.order.number);
+      const history = await orders.history(shopper);
+      expect(history.orders.map((o) => o.number)).toEqual([
+        placed.order.number,
+      ]);
+      expect(history.delivery?.line).toBe(input.address.line);
+      expect(await orders.history(randomUUID())).toEqual({
+        orders: [],
+        delivery: null,
+      });
+      await prisma.product.update({
+        where: { id: product },
+        data: { publishedOnWebsite: false },
+      });
+    });
+
     it('checkout holds the units for 20 minutes, on the order and on the hold', async () => {
       // The shop's settings as every seed level leaves them (InstaPay set up,
       // the governorates delivered to); idempotent, never overwrites.

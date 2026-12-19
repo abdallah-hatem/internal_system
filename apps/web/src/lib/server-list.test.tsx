@@ -49,7 +49,7 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
-// The address bar: a store the hook reads and `router.replace` writes, so a
+// The address bar: a store the hook reads and `history.replaceState` writes, so a
 // change re-renders the hook as Next's would.
 const nav = vi.hoisted(() => {
   let query = '';
@@ -81,16 +81,6 @@ vi.mock('next/navigation', () => ({
     return new URLSearchParams(q);
   },
   usePathname: () => '/en/sales',
-  // One router for the page's life, as Next's is: a fresh one each render would
-  // re-run every effect that depends on it and hide a listener left behind.
-  useRouter: () => router,
-}));
-const router = vi.hoisted(() => ({
-  replace: (url: string) => {
-    nav.replace(url);
-    if (nav.deferred) nav.pending.push(url);
-    else nav.set(url.split('?')[1] ?? '');
-  },
 }));
 
 import { SEARCH_DELAY_MS, useServerList } from './server-list';
@@ -119,6 +109,12 @@ const useSales = () =>
 const lastCall = () => server.calls[server.calls.length - 1];
 
 beforeEach(() => {
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, target) => {
+    const url = String(target);
+    nav.replace(url);
+    if (nav.deferred) nav.pending.push(url);
+    else nav.set(url.split('?')[1] ?? '');
+  });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   server.calls = [];
   server.failWith = 0;
@@ -128,7 +124,7 @@ beforeEach(() => {
   nav.pending = [];
   seed();
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('useServerList — the URL is sent to the API', () => {
   it('page 1 of 10 by default, and the total is the server\'s, not the rows on screen', async () => {

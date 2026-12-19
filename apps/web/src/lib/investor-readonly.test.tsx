@@ -193,7 +193,11 @@ describe('Settlements page', () => {
   it('an investor sees their settlements and no calculate, approve, pay or reverse — and the cycle picker is not fetched', async () => {
     state.role = 'TEMP_INVESTOR';
     wrap(<SettlementsPage />);
+    const loading = screen.getByTestId('settlements-skeleton');
+    expect(loading.children).toHaveLength(2);
+    expect(loading.querySelector('button')).toBeNull();
     await screen.findByText('CYC-2');
+    expect(screen.queryByTestId('settlements-skeleton')).toBeNull();
     const b = buttons();
     expect(b.calculate).toBeNull();
     expect(b.approve).toBeNull();
@@ -202,15 +206,19 @@ describe('Settlements page', () => {
     expect(state.gets).not.toContain('/cycles');
   });
 
-  it('a core partner sees all four', async () => {
+  it('a core partner sees the actions for the selected settlement', async () => {
     state.role = 'CORE_PARTNER';
     wrap(<SettlementsPage />);
     await screen.findByText('CYC-2');
     const b = buttons();
     expect(b.calculate).not.toBeNull();
     expect(b.approve).not.toBeNull();
-    expect(b.pay).not.toBeNull();
-    expect(b.reverse).toHaveLength(2);
+    expect(b.pay).toBeNull();
+    expect(b.reverse).toHaveLength(1);
+    fireEvent.click(screen.getByText('CYC-2').closest('button')!);
+    expect(buttons().pay).not.toBeNull();
+    expect(buttons().approve).toBeNull();
+    expect(buttons().reverse).toHaveLength(1);
     expect(state.gets).toContain('/cycles');
   });
 });

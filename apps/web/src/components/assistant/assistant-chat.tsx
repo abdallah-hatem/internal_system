@@ -293,7 +293,7 @@ export function AssistantChat() {
                         data-testid="assistant-chat-cancel"
                         disabled={e.state === 'saving'}
                         onClick={() => setState(e.id, 'cancelled')}
-                        className="cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                        className="cursor-pointer rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {t('cancel')}
                       </button>

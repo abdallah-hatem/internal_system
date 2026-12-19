@@ -212,6 +212,28 @@ table.t tr.struck td{color:var(--muted);text-decoration:line-through}
 .av{font-family:var(--fu)}
 .selr{background:var(--soft)!important;box-shadow:inset 3px 0 0 var(--primary)}.app[dir=rtl] .selr{box-shadow:inset -3px 0 0 var(--primary)}
 
+
+.people-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.people-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+.person{--person:var(--primary);display:flex;flex-direction:column;min-width:0;text-align:start;transition:border-color .15s,box-shadow .15s}
+.person.investor{--person:var(--violet)}
+.person:hover,.person:focus-visible{border-color:var(--person);box-shadow:0 4px 12px #0001}
+.person:focus-visible,.people-picker button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.person .av{width:42px;height:42px;font-size:17px;color:var(--person);background:color-mix(in srgb,var(--person) 10%,var(--surface))}
+.person-head,.person-line{display:flex;align-items:center;gap:12px;width:100%}
+.person-head{padding:17px 18px;border-bottom:1px solid var(--border)}
+.person-head .who{display:flex;flex-direction:column;align-items:flex-start;gap:5px;flex:1;font-size:17px;font-weight:750}
+.person-head .next{color:var(--muted)}
+.person:hover .next{color:var(--person)}
+.app[dir=rtl] .next{transform:rotate(180deg)}
+.person-line{justify-content:space-between;padding:6px 18px;font-size:13px}
+.person-line .money{font-size:14px;font-weight:700}
+.person-head + .person-line{padding-top:15px}
+.person-line.latest{margin-top:10px;border-top:1px solid var(--border);background:var(--tint);border-radius:0 0 10px 10px;padding-block:13px}
+.latest .when{display:block;font-size:12px;margin-top:3px;color:var(--muted)}
+.people-picker .chip{padding-block:6px;min-height:38px}
+@container app (max-width:1050px){.people-grid,.people-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container app (max-width:680px){.people-grid{grid-template-columns:minmax(0,1fr)}.people-summary{gap:10px}.people-summary .stat{padding:12px}.people-summary .stat .si{display:none}.people-summary .sl{padding:0;white-space:normal}.people-summary .sv{font-size:17px}.people-summary .sv small{font-size:10px}}
 </style></head><body>
 <div id="cb"></div><div id="stage"></div>
 <script>
@@ -249,14 +271,15 @@ function settActions(s) {
   return `${s.st === 'DRAFT' ? b(L('Approve', 'اعتماد'), 'SealCheck') : ''}${s.st === 'APPROVED' ? b(L('Mark paid', 'تسجيل الدفع'), 'Wallet') + b(L('Pay, leave it in the accounts', 'دفع وإبقاؤه في الحسابات'), 'Wallet') : ''}${s.st !== 'REVERSED' ? b(L('Reverse', 'عكس'), 'ArrowCounterClockwise', 'd', 'reverseS') : ''}`;
 }
 const PAGE = {
+  init: { opt: 'C', tab: location.hash === '#settlements' ? 'settlements' : 'partners' },
   title: 'Partners & Investors', route: '/partners', nav: 'partners',
   tabs: [{ k: 'partners', l: ['Partners & Investors', 'الشركاء والمستثمرون'] }, { k: 'settlements', l: ['Settlements', 'التسويات'] }],
   opts: {
     A: { t: ['As built — v2 today', 'كما هي الآن في الإصدار الثاني'], d: ['Five totals, the running accounts, the running costs, then a card per partner and investor; Settlements is a cycle picker over one long card per settlement.', 'خمسة إجماليات، والحسابات الجارية، وتكاليف التشغيل، ثم بطاقة لكل شريك ومستثمر؛ والتسويات قائمة اختيار دورة فوق بطاقة طويلة لكل تسوية.'] },
     B: { t: ['B — Side-by-side table, settlements as a board', 'ب — جدول مقارنة، والتسويات لوحة مراحل'], d: ['Partners become columns and every figure a row, so the three partners compare at a glance; settlements move across Draft → Approved → Paid → Reversed.', 'يصبح الشركاء أعمدة وكل رقم صفًا، فتسهل المقارنة بين الشركاء الثلاثة؛ وتنتقل التسويات عبر مسودة ← معتمدة ← مدفوعة ← معكوسة.'] },
-    C: { t: ['C — One person, one cycle at a time', 'ج — شخص واحد ودورة واحدة في كل مرة'], d: ['Pick a partner and read his whole story: Big Numbers, cycles, account and payouts. A settlement is drawn as a waterfall from revenue to each payout, so the split explains itself.', 'اختر شريكًا واقرأ قصته كاملة: الأرقام الكبيرة والدورات والحساب والمدفوعات. وتُرسم التسوية شلالًا من الإيرادات حتى نصيب كل مشارك.'] },
+    C: { t: ['C — All accounts and individual profiles', 'ج — جميع الحسابات والملفات الفردية'], d: ['Select a card for cycles, account activity and payouts. Choose All to return to the overview.', 'اختر بطاقة لعرض الدورات وحركة الحساب والدفعات، ثم اختر الكل للعودة إلى النظرة العامة.'] },
   },
-  selDefault: () => (S.tab === 'settlements' ? 'CYC-2026-0007' : 'k'),
+  selDefault: () => (S.tab === 'settlements' ? 'CYC-2026-0007' : 'all'),
   mainDialogs: [['partners', 'advance', 'A'], ['settlements', 'reverseS', 'A'], ['partners', 'advance', 'B']],
   render() {
     const tb = tabs(PAGE.tabs, S.tab);
@@ -318,9 +341,45 @@ function partB() {
   const actions = `<tr><td style="position:sticky;inset-inline-start:0;background:var(--surface)"></td>${ppl.map((p) => `<td>${p.acct ? `<div class="row g4"><button class="btn btn-o btn-s" data-a="dlg" data-v="advance">${ic('Plus', 's14')}${L('Payment', 'دفعة')}</button>${p.acct.bal ? `<button class="ib" data-a="dlg" data-v="takeOut" title="${L('Take money out', 'سحب مال')}">${ic('ArrowDownRight', 's16')}</button>` : ''}</div>` : '<span class="xs mut">—</span>'}</td>`).join('')}<td></td></tr>`;
   return `<div class="tb">${search(L('Search partners by name, email or role', 'ابحث عن شريك بالاسم أو البريد أو الدور'))}</div>${totals()}<div class="tw"><div class="sc"><table class="t" style="min-width:1100px"><thead>${th}</thead><tbody>${body}${actions}</tbody></table></div></div>${runCosts()}`;
 }
+function personCard(p) {
+  const latest = p.pay[0];
+  const line = (label, value) => `<span class="person-line"><span class="mut">${label}</span>${value}</span>`;
+  return `<button type="button" class="card person ${p.core ? '' : 'investor'}" data-a="sel" data-v="${p.id}">
+    <span class="person-head"><span class="av" aria-hidden="true">${ini(p.n)}</span>
+      <span class="who"><bdi>${p.n}</bdi>${role(p)}</span><span class="next">${ic('ArrowRight','s18')}</span>
+    </span>
+    ${line(L('Capital invested','رأس المال المستثمر'), e0(p.cap))}
+    ${line(L('Profit earned','الأرباح المحققة'), e0(p.prof, p.prof < 0 ? 't-loss' : 't-in'))}
+    ${line(L('Account balance','رصيد الحساب'), p.acct ? e0(p.acct.bal) : `<span class="xs mut">${L('No running account','لا يوجد حساب جارٍ')}</span>`)}
+    ${line(L('Active cycles','الدورات النشطة'), pill(String(p.open), p.open ? 'stock' : 'mut'))}
+    <span class="person-line latest"><span>${L('Latest payout','آخر دفعة')}${latest ? `<span class="when">${dt(latest[0])}</span>` : ''}</span>
+      ${latest ? e0(latest[1]) : '—'}</span>
+  </button>`;
+}
+function allPeople() {
+  const sum = read => PP.reduce((total, person) => total + read(person), 0);
+  const section = (title, people) => `<section class="col g12">
+    <h2 class="h2 row g8">${title}${pill(String(people.length))}</h2>
+    <div class="people-grid">${people.map(personCard).join('')}</div></section>`;
+  return `<div class="stats people-summary">
+    ${stat({tone:'cyc', label:L('Capital invested','رأس المال المستثمر'), icon:'Wallet', value:big(sum(p => p.cap))})}
+    ${stat({tone:'in', label:L('Profit earned','الأرباح المحققة'), icon:'TrendUp', value:big(sum(p => p.prof))})}
+    ${stat({tone:'owed', label:L('Account balances','أرصدة الحسابات'), icon:'Bank', value:big(sum(p => p.acct?.bal ?? 0))})}
+    ${stat({tone:'warn', label:L('Still in play','ما زال في الدورات'), icon:'Clock', value:big(sum(p => p.risk))})}
+  </div>
+  ${section(L('Core partners','الشركاء الأساسيون'), PP.filter(p => p.core))}
+  ${section(L('Temporary investors','المستثمرون المؤقتون'), PP.filter(p => !p.core))}
+  ${runCosts()}`;
+}
 function partC() {
-  const p = PP.find((x) => x.id === S.sel) || PP[0]; const phone = S.dev === 'phone';
-  const picker = `<div class="row wrap g8">${PP.map((x) => `<button class="chip ${x.id === p.id ? 'on' : ''}" data-a="sel" data-v="${x.id}" style="padding:6px 12px 6px 6px"><span class="av" style="width:24px;height:24px;font-size:11px">${ini(x.n)}</span><bdi>${x.n}</bdi>${x.core ? '' : `<span class="xs" style="color:var(--violet)">· ${L('investor', 'مستثمر')}</span>`}</button>`).join('')}<span class="chip" style="border-style:dashed">${L('All partners', 'كل الشركاء')}</span></div>`;
+  const p = PP.find(x => x.id === S.sel);
+  const phone = S.dev === 'phone';
+  const choice = (id, content) => `<button class="chip ${S.sel === id ? 'on' : ''}" aria-pressed="${S.sel === id}" data-a="sel" data-v="${id}">${content}</button>`;
+  const picker = `<div class="row wrap g8 people-picker">
+    ${choice('all', ic('SquaresFour','s16') + L('All','الكل'))}
+    ${PP.filter(x => x.core).map(x => choice(x.id, `<span class="av" aria-hidden="true" style="width:24px;height:24px;font-size:11px">${ini(x.n)}</span><bdi>${x.n}</bdi>`)).join('')}
+  </div>`;
+  if (!p) return picker + allPeople();
   const hero = `<div class="card pad row wrap g16" style="border-top:3px solid var(--c-primary)"><span class="av" style="width:56px;height:56px;font-size:22px">${ini(p.n)}</span><div class="grow" style="min-width:0"><div class="h2" dir="auto" style="font-size:22px">${p.n}</div><div class="sm mut row g8 wrap"><span dir="ltr">${p.e}</span>${role(p)}</div></div>${p.acct ? `<div class="row g8"><button class="btn btn-o btn-s" data-a="dlg" data-v="advance">${ic('Plus', 's14')}${L('Record a payment', 'تسجيل دفعة')}</button>${p.acct.bal ? `<button class="btn btn-g btn-s" data-a="dlg" data-v="takeOut">${ic('ArrowDownRight', 's14')}${L('Take money out', 'سحب مال')}</button>` : ''}</div>` : ''}</div>`;
   const st = `<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(${phone ? 160 : 200}px,1fr))">${stat({ tone: 'in', label: L('Put in so far', 'ما دفعه'), icon: 'Wallet', value: big(p.putIn) })}${stat({ tone: 'owed', label: L('Profit earned', 'الأرباح المحققة'), icon: 'TrendUp', value: big(p.prof) })}${stat({ tone: 'stock', label: L('Earned so far', 'المكتسب حتى الآن'), icon: 'Hourglass', value: big(p.acc) })}${stat({ tone: 'warn', label: L('Still in play', 'ما زال في الدورات'), icon: 'Clock', value: big(p.risk) })}${p.acct ? stat({ tone: 'owed', label: L('In his account', 'في حسابه'), icon: 'Bank', value: big(p.acct.bal) }) : ''}</div>`;
   const cyc = tbl([
@@ -438,7 +497,9 @@ function foot(primary, o = {}) {
   return `<button class="btn btn-g" data-a="close">${L('Cancel', 'إلغاء')}</button><button class="btn ${o.danger ? 'btn-d' : 'btn-p'}" data-a="done" data-v="${o.toast || ''}">${o.icon ? ic(o.icon, 's16') : ''}${primary}</button>`;
 }
 function optStrip() {
-  const o = PAGE.opts[S.opt];
+  const o = S.tab === 'settlements' && S.opt === 'C'
+    ? { t: ['Settlement waterfall', 'تفاصيل التسوية'], d: ['Choose a cycle to see how revenue becomes profit and how much each participant receives.', 'اختر دورة لعرض كيفية حساب الربح من الإيرادات ونصيب كل مشارك.'] }
+    : PAGE.opts[S.opt];
   return `<div class="optt"><span class="ob">${S.opt}</span><div><div class="ot">${tx(o.t)}</div><div class="od">${tx(o.d)}</div></div></div>`;
 }
 /* ── shell ── */
@@ -489,6 +550,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'set') S.f[el.dataset.k] = v;
   else if (PAGE.act) PAGE.act(a, v, el);
   render();
+  if (a === 'sel' && S.tab === 'partners' && S.opt === 'C') {
+    document.querySelector('.people-picker .on')?.focus({preventScroll:true});
+    document.querySelector('.people-picker')?.scrollIntoView({block:'nearest'});
+  }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.dlg) { S.dlg = null; render(); } });
 window.__S = S; window.__render = render;

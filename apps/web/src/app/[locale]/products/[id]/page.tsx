@@ -33,6 +33,7 @@ import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { ProductBatches, ProductBatchesSkeleton, type ProductBatch } from '@/components/products/product-batches';
 // ─── Types ────────────────────────────────────────────────────────────
 interface Product {
+  websiteGalleryUrls?: unknown;
   id: string;
   sku: string;
   name: string;
@@ -147,7 +148,7 @@ const DETAIL_SPAN: Record<DetailSpan, string> = {
 function SectionCardSkeleton({ children, heading = 'w-32' }: { children: React.ReactNode; heading?: string }) {
   return (
     <div className="rounded-[10px] border border-border bg-card p-5">
-      <SkeletonText lineClassName="mb-4" className={heading} />
+      <SkeletonText size="base" lineClassName="mb-4" className={heading} />
       {children}
     </div>
   );
@@ -177,17 +178,20 @@ function DetailItemSkeleton({ span }: { span?: DetailSpan }) {
 
 /** `PriceRow` for someone who may set a price: label line, then currency, input and Save. */
 function PriceRowSkeleton() {
+  const maySet = useCan('product.setPrice');
   return (
-    <div className="rounded-lg bg-muted/50 px-4 py-3">
+    <div className="rounded-[8px] border border-border/70 bg-background px-3.5 py-3">
       <div className="mb-2 flex items-center gap-2">
         <Skeleton className="size-4 rounded" />
         <SkeletonText className="w-20" />
       </div>
-      <div className="flex items-center gap-2">
-        <SkeletonText size="xs" className="w-7" />
-        <Skeleton className="h-11 flex-1 rounded-lg sm:h-[34px]" />
-        <Skeleton className="h-11 w-20 shrink-0 rounded-lg sm:h-[34px] sm:w-16" />
-      </div>
+      {maySet ? (
+        <div className="flex items-center gap-2">
+          <SkeletonText size="xs" className="w-7" />
+          <Skeleton className="h-11 flex-1 rounded-lg sm:h-[34px]" />
+          <Skeleton className="h-11 w-20 shrink-0 rounded-lg sm:h-[34px] sm:w-16" />
+        </div>
+      ) : <SkeletonText className="w-24" />}
     </div>
   );
 }
@@ -195,7 +199,7 @@ function PriceRowSkeleton() {
 /** One price-history entry: the channel badge, the amount over its date at the end. */
 function PriceHistoryRowSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2.5">
+    <div data-testid="skeleton-row" className="flex items-center justify-between rounded-[8px] border border-border/70 bg-background px-3 py-2.5">
       <Skeleton className="h-5 w-16 rounded-full" />
       <div className="flex flex-col items-end">
         <SkeletonText className="w-20" />
@@ -213,7 +217,7 @@ function ProductDetailSkeleton() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <SkeletonText size="2xl" className="w-56" />
+            <SkeletonText size="3xl" className="w-48" lineClassName="sm:h-10" />
             <Skeleton className="h-5 w-14 rounded-full" />
           </div>
           <SkeletonText className="w-24" />
@@ -252,7 +256,7 @@ function ProductDetailSkeleton() {
             <Skeleton className="h-[68px] w-full rounded-lg" />
           </div>
           <SectionCardSkeleton heading="w-20">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {repeat(6, (i) => <DetailItemSkeleton key={i} />)}
               <DetailItemSkeleton span="full" />
               <DetailItemSkeleton span="full" />
@@ -553,7 +557,7 @@ export default function ProductDetailPage() {
         <div className={MAIN}>
           {/* First, because it is what a shop sees first. The catalogue card
               and the product page in the store both render these. */}
-          <ProductPhotos productId={productId} />
+          <ProductPhotos productId={productId} galleryUrls={productData.websiteGalleryUrls} />
 
           {/* ── Product Details ──────────────────────────────────── */}
           <div className="rounded-[10px] border border-border bg-card p-5">

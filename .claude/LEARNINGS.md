@@ -4,6 +4,11 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
 
 ## Interface
 
+- Use the shared themed Select for storefront dropdowns, including sorting and checkout. Check the open menu in both directions on desktop and mobile. The storefront lint rule covers the UI kit too.
+- Product cards use saved photos only. Show the localized empty state when none exist and reserve equal title and description space across cards.
+
+- Never draw transparent or canvas-colored (`bg-background`) bordered buttons or picker triggers — always give them a solid `bg-card` surface so the page canvas does not bleed through (enforced by `local/no-transparent-bordered-buttons` in `apps/web/eslint.config.mjs`). — 2026-12-18
+
 - Search, filters and pagination are server-side, always. On 2026-10-25 the owner found the products table searching and
   paging in the browser and asked "how can you do it client from the first place"; 14 lists did it through
   `paginate()`. A new list sends page/pageSize/search/filters to the API from the URL; never `paginate()` or

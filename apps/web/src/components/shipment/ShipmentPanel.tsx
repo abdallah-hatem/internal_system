@@ -365,7 +365,7 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
             type="button"
             data-testid="add-next-leg"
             onClick={() => setOpen({ kind: 'addLeg' })}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
           >
             <Plus className="h-4 w-4" aria-hidden="true" /> {t('addLeg', { leg: nextLeg!.sequence })}
           </button>
@@ -708,7 +708,7 @@ function LegBlock({
                 type="button"
                 data-testid="edit-leg"
                 onClick={() => onOpen({ kind: 'editLeg', legId: leg.legId })}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
               >
                 <Edit className="h-4 w-4" aria-hidden="true" /> {t('editLeg')}
               </button>
@@ -718,7 +718,7 @@ function LegBlock({
                 type="button"
                 data-testid="mark-lost"
                 onClick={() => onOpen({ kind: 'lost', legId: leg.legId })}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
               >
                 <PackageX className="h-4 w-4" aria-hidden="true" /> {t('markLost')}
               </button>
@@ -733,7 +733,7 @@ function LegBlock({
           aria-label={expanded ? t('hideDetails') : t('showDetails')}
           title={expanded ? t('hideDetails') : t('showDetails')}
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-9 sm:min-w-9"
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-9 sm:min-w-9"
         >
           <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
         </button>
@@ -972,7 +972,7 @@ function LegBlock({
                         type="button"
                         data-testid="record-refund"
                         onClick={() => onOpen({ kind: 'refund', legId: leg.legId, lossId: loss.id })}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
+                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
                       >
                         <HandCoins className="h-4 w-4" aria-hidden="true" /> {t('recordRefund')}
                       </button>

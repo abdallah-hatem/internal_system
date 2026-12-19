@@ -100,7 +100,6 @@ const SOURCES = {
   dashboard: ['analytics/analytics.controller.ts', 'AnalyticsController', 'cycle-profitability'],
   analytics: ['analytics/analytics.controller.ts', 'AnalyticsController', 'revenue-by-month'],
   cycles: ['cycles/cycles.controller.ts', 'CyclesController', ''],
-  suppliers: ['suppliers/suppliers.controller.ts', 'SuppliersController', ''],
   products: ['products/products.controller.ts', 'ProductsController', ''],
   inventory: ['inventory/inventory.controller.ts', 'InventoryController', 'inventory'],
   // No Requests entry in v2 (owner): the page is reached by its URL only.
@@ -109,8 +108,6 @@ const SOURCES = {
   onlineOrders: ['shop/shop-office.controller.ts', 'ShopOfficeController', ''],
   website: ['website/website.controller.ts', 'WebsiteController', 'settings'],
   customers: ['customers/customers.controller.ts', 'CustomersController', ''],
-  payments: ['payments/payments.controller.ts', 'PaymentsController', ''],
-  lenders: ['lenders/lenders.controller.ts', 'LendersController', ''],
   ledger: ['ledger/ledger.controller.ts', 'LedgerController', ''],
   partners: ['users/users.controller.ts', 'UsersController', 'participation'],
   settings: ['auth/auth.controller.ts', 'AuthController', 'profile'],
@@ -133,13 +130,13 @@ for (const item of ALL) {
 
 // ─── What each role is offered ──────────────────────────────────────────
 
-test('a core partner sees all 15 entries', () => {
+test('a core partner sees all 12 entries', () => {
   // After merging pages into tabs (owner, 2026-10-18), with Website and
   // Online orders (§24, 2026-12-17).
-  assert.equal(menuKeys('CORE_PARTNER').length, 15);
+  assert.equal(menuKeys('CORE_PARTNER').length, 12);
 });
 
-test('v2 has no Requests entry: a core partner sees the same 15 with the switch off', () => {
+test('v2 has no Requests entry: a core partner sees the same 12 with the switch off', () => {
   assert.deepEqual(menuKeys('CORE_PARTNER', []), menuKeys('CORE_PARTNER'));
   assert.ok(!menuKeys('CORE_PARTNER').includes('requests'));
 });
@@ -149,9 +146,9 @@ test('v2 has no Requests entry: a core partner sees the same 15 with the switch 
 // other restricted endpoint lets admin support read.
 const PARTNER_ONLY = ['website', 'onlineOrders'];
 
-test('admin support sees the partner menu but Website and Online orders: 13 entries', () => {
+test('admin support sees the partner menu but Website and Online orders: 10 entries', () => {
   assert.deepEqual(menuKeys('ADMIN_SUPPORT'), menuKeys('CORE_PARTNER').filter((k) => !PARTNER_ONLY.includes(k)));
-  assert.equal(menuKeys('ADMIN_SUPPORT').length, 13);
+  assert.equal(menuKeys('ADMIN_SUPPORT').length, 10);
 });
 
 test('the entries admin support misses are exactly the ones whose endpoints name the core partner alone', () => {
@@ -168,7 +165,7 @@ test('the entries admin support misses are exactly the ones whose endpoints name
 // settlements. No analytics, customers or payment plans.
 const INVESTOR_MENU = [
   'dashboard',
-  'cycles', 'suppliers',
+  'cycles',
   'products', 'inventory',
   // Purchases, shipments, providers, categories and exchange rates are tabs
   // of these pages now (owner, 2026-10-18).

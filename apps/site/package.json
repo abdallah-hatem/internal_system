@@ -16,8 +16,10 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "@radix-ui/react-select": "^2.4.1",
     "@sf/shared": "file:../../packages/shared",
     "clsx": "^2.1.1",
+    "jose": "^6.3.1",
     "next": "16.3.1",
     "next-intl": "^4.13.7",
     "react": "19.2.8",

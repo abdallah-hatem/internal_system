@@ -200,9 +200,8 @@ export default function ShipmentsPage() {
           ) : (
             <div
               data-testid="shipments-card-grid"
-              className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
-                reloading ? 'opacity-60' : ''
-              }`}
+              aria-busy={reloading}
+              className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
             >
               {shipments.map((ship) => (
                 <article

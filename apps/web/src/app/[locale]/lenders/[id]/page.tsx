@@ -526,7 +526,7 @@ function FinancingCard({
             <button
               type="button"
               onClick={() => onOpen({ kind: 'plan', financing: f })}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
             >
               <CalendarClock className="h-4 w-4" /> {t('setPlan')}
             </button>

@@ -229,9 +229,11 @@ test.describe('Carrying the costs with them (§8, owner 2026-12-01)', () => {
     await mk(`settlements/calculate/${b.id}`, {});
     await openView(page, 'settlements');
     const card = (code: string) => page.locator(`[data-testid="settlement-card"][data-cycle="${code}"]`);
+    await page.locator(`[data-testid="settlement-choice"][data-cycle="${a.code}"]`).first().click();
     await expect(card(a.code).getByTestId('payout-breakdown')).toContainText(
       en.settlementsPage.costCarriedTo.replace('{cycle}', b.code).replace('{cost}', en.codes.ledgerCategory.salaries),
     );
+    await page.locator(`[data-testid="settlement-choice"][data-cycle="${b.code}"]`).first().click();
     await expect(card(b.code).getByTestId('payout-breakdown')).toContainText(
       en.settlementsPage.costCarriedFrom.replace('{cycle}', a.code).replace('{cost}', en.codes.ledgerCategory.salaries),
     );

@@ -95,14 +95,14 @@ describe('DataTable', () => {
     expect(amount.getAttribute('title')).toBeNull();
   });
 
-  it('dims a stale table and keeps its rows', () => {
+  it('keeps a stale table at full opacity and marks it busy', () => {
     const { rerender, container } = render(<DataTable columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} />);
     const outer = container.firstElementChild as HTMLElement;
     expect(outer.getAttribute('aria-busy')).toBe('false');
 
     rerender(<DataTable columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} stale />);
     expect(outer.getAttribute('aria-busy')).toBe('true');
-    expect(outer.className).toContain('opacity-60');
+    expect(outer.className).not.toContain('opacity-');
     expect(screen.getByText('Chain')).toBeTruthy();
     expect(screen.queryAllByTestId('skeleton-row')).toHaveLength(0);
   });

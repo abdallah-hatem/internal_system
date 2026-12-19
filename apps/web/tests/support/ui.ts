@@ -49,7 +49,8 @@ export async function openView(page: Page, slug: string, locale: Locale = 'en') 
   if (!host) throw new Error(`Not a page view: ${slug}`);
   const nav = messages(locale).nav as unknown as Record<string, string>;
   const first = PAGE_VIEWS[host][0];
-  await openNav(page, nav[first.navKey]);
+  if (host === 'suppliers') await page.goto(`${BASE}/${locale}/suppliers`);
+  else await openNav(page, nav[first.navKey]);
   if (first.slug === slug) return;
   await page.getByRole('main').getByRole('tab', { name: nav[(PAGE_VIEWS[host] as readonly ViewDef[]).find((v) => v.slug === slug)!.navKey], exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/${host}\\?(.*&)?view=${slug}(&|$)`), { timeout: 15000 });

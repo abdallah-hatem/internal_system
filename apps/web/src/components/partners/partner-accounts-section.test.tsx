@@ -102,13 +102,13 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-function wrap(locale: 'en' | 'ar' = 'en') {
+function wrap(locale: 'en' | 'ar' = 'en', partnerId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
       <QueryClientProvider client={client}>
         <ToastProvider>
-          <PartnerAccountsSection />
+          <PartnerAccountsSection partnerId={partnerId} />
         </ToastProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
@@ -116,6 +116,19 @@ function wrap(locale: 'en' | 'ar' = 'en') {
 }
 
 describe('running accounts on the Partners page', () => {
+  it('scopes a profile to one account and expands older entries on request', async () => {
+    state.accounts.push({ ...state.accounts[0], partnerUserId: 'u-2', name: 'Fares', email: 'fares@example.org' });
+    state.accounts[0].movements.push(movement('m5', 'ADVANCE', '9.00'), movement('m6', 'ADVANCE', '12.00'));
+    wrap('en', 'u-s');
+    const card = await screen.findByTestId('partner-account');
+    expect(card.dataset.email).toBe('shady@motoparts.com');
+    expect(screen.getAllByTestId('account-movement')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'All 6 entries' }));
+    expect(screen.getAllByTestId('account-movement')).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: en.accounts.showFewer }));
+    expect(screen.getAllByTestId('account-movement')).toHaveLength(5);
+  });
+
   // UI audit M10 (2026-11-06): on /ar the email took the page's direction, so
   // a narrow card cut its start and every card read "…@motoparts.com".
   it('in Arabic the email runs left to right, so a cut one keeps its name, and the whole of it is on hover', async () => {

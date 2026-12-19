@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma, ShipmentLoss } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -195,6 +195,8 @@ function assertHasOrderLines(cycle: LoadedShipment) {
 
 @Injectable()
 export class DeliveriesService {
+  private readonly logger = new Logger(DeliveriesService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -894,21 +896,27 @@ export class DeliveriesService {
         select: { sequence: true, origin: true, destination: true },
       });
       if (!leg) continue;
-      await this.notifications.createForMultipleUsers(userIds, {
-        eventType: 'SHIPPING_LEG_ARRIVED',
-        code: 'SHIPPING_LEG_ARRIVED',
-        params: {
-          sequence: leg.sequence,
-          origin: leg.origin,
-          destination: leg.destination,
-        },
-        payload: {
-          legId: c.legId,
-          cycleId,
-          cycleCode: cycle?.code,
-          sequence: leg.sequence,
-        },
-      });
+      try {
+        await this.notifications.createForMultipleUsers(userIds, {
+          eventType: 'SHIPPING_LEG_ARRIVED',
+          code: 'SHIPPING_LEG_ARRIVED',
+          params: {
+            sequence: leg.sequence,
+            origin: leg.origin,
+            destination: leg.destination,
+          },
+          payload: {
+            legId: c.legId,
+            cycleId,
+            cycleCode: cycle?.code,
+            sequence: leg.sequence,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `SHIPPING_LEG_ARRIVED notification failed for leg ${c.legId}: ${(err as Error).message}`,
+        );
+      }
     }
   }
 }

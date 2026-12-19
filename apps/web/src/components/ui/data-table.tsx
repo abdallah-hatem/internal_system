@@ -90,7 +90,7 @@ export interface DataTableProps<Row> {
   /** First load: the real header over `skeletonRows` skeleton rows. */
   isLoading?: boolean;
   skeletonRows?: number;
-  /** A refetch of rows already shown: they stay, dimmed and marked busy. */
+  /** A refetch of rows already shown: they stay visible and are marked busy. */
   stale?: boolean;
   /** Shown across the whole width when there are no rows. */
   empty?: ReactNode;
@@ -396,8 +396,6 @@ export function DataTable<Row>({
       aria-busy={stale}
       className={cn(
         frame === 'card' && 'bg-white rounded-xl border border-gray-200 overflow-hidden',
-        'transition-opacity',
-        stale && 'opacity-60',
         className,
       )}
     >

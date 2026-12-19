@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Boxes, ChevronDown, Receipt, Scale, Undo2, Wallet } from '@/components/ui/icons';
 import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
 import { useCodeLabel } from '@/lib/labels';
@@ -16,7 +17,7 @@ import { localName } from '@/lib/localized-name';
 import { viewPath } from '@/lib/page-views';
 import { useServerList } from '@/lib/server-list';
 import { remainderKey, type RemainderParticipant, type RemainderView } from '@/lib/cycle-remainder';
-import { CycleResults, CycleStageTrack, CycleTabs, KpiCard, useCycleDetailTab } from './cycle-summary';
+import { CycleResults, CycleStageTrack, CycleTabs, KpiCard, useCycleDetailTab, type CycleDetailTab } from './cycle-summary';
 import { STAT_CURRENCY, StatHeadSkeleton, statFrame } from '@/components/ui/stat-head';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
@@ -154,7 +155,7 @@ export function RemainderPanel({
   });
   const goods = useMemo(() => remainderGoods(rCycle?.inventoryBatches ?? [], locale), [rCycle, locale]);
 
-  if (isLoading) return <RemainderPanelSkeleton />;
+  if (isLoading) return <RemainderPanelSkeleton tab={tab} />;
   if (!r || (expectedId && r.id !== expectedId)) {
     return (
       <div className="rounded-xl border border-border bg-card">
@@ -409,6 +410,9 @@ export function RemainderPanel({
   );
 }
 
+const fundingGrid =
+  'grid-cols-2 items-center gap-x-3 gap-y-1 px-3.5 py-2.5 md:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_minmax(10rem,1.2fr)]';
+
 function RemainderFunding({ remainder: r }: { remainder: RemainderView }) {
   const t = useTranslations('remainder');
   const { formatMoney } = useNumberFormat();
@@ -422,8 +426,6 @@ function RemainderFunding({ remainder: r }: { remainder: RemainderView }) {
     if (Number(p.owedEgp) > 0) parts.push(t('stillOwed', { amount: formatMoney(p.owedEgp) }));
     return parts.join(' · ') || '—';
   };
-  const grid =
-    'grid-cols-2 items-center gap-x-3 gap-y-1 px-3.5 py-2.5 md:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem_minmax(10rem,1.2fr)]';
   return (
     <section
       data-testid="remainder-funding"
@@ -454,7 +456,7 @@ function RemainderFunding({ remainder: r }: { remainder: RemainderView }) {
               ) : (
                 <div
                   aria-hidden="true"
-                  className={grid + ' hidden bg-muted/40 text-xs font-medium text-muted-foreground md:grid'}
+                  className={fundingGrid + ' hidden bg-muted/40 text-xs font-medium text-muted-foreground md:grid'}
                 >
                   <span>{t('colPartner')}</span>
                   <span>{t('colCapital')}</span>
@@ -467,7 +469,7 @@ function RemainderFunding({ remainder: r }: { remainder: RemainderView }) {
                   key={p.participantId}
                   data-testid="remainder-partner"
                   data-name={p.name}
-                  className={grid + ' grid text-sm'}
+                  className={fundingGrid + ' grid text-sm'}
                 >
                   <div className="min-w-0">
                     <bdi className="block break-words font-medium">{p.name}</bdi>
@@ -735,7 +737,53 @@ function UndoKeepOpenDialog({
   );
 }
 
-export function RemainderPanelSkeleton() {
+function RemainderMoneySkeleton() {
+  return (
+    <div className="space-y-6" data-testid="remainder-money-skeleton">
+      <div className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-info bg-card">
+        <div className="p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-8 w-32" /><Skeleton className="h-8 w-36" />
+          </div>
+          <div className="mt-4 space-y-3 rounded-xl border border-border/80 bg-background/60 p-4">
+            <SkeletonText className="w-36" /><Skeleton className="h-2 w-full rounded-full" />
+            <SkeletonText size="xs" className="w-40" />
+          </div>
+        </div>
+        <div className="border-t border-border bg-background/40 p-4 sm:p-5">
+          <SkeletonText className="w-28" />
+          <div className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border/80 bg-card">
+            {repeat(4, (i) => (
+              <div key={i} className={cn(fundingGrid, i ? 'grid' : 'hidden bg-muted/40 md:grid')}>
+                {repeat(4, (j) => <SkeletonText key={j} size={i ? 'sm' : 'xs'} className="w-2/3" />)}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="border-t border-border p-4 sm:p-5">
+          <SkeletonText className="w-24" />
+          <div className="mt-2 grid gap-3 rounded-lg border border-border/80 px-4 py-3 sm:grid-cols-3">
+            {repeat(3, (i) => (
+              <div key={i} className="flex justify-between gap-1 sm:flex-col">
+                <SkeletonText size="xs" className="w-20" /><SkeletonText className="w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="rounded-xl border border-t-[3px] border-border border-t-chip-warning bg-card p-4 sm:p-5">
+        <Skeleton className="mb-4 h-8 w-36" />
+        {repeat(2, (i) => (
+          <div key={i} className="grid grid-cols-2 gap-3 border-t border-border py-3 md:grid-cols-4">
+            {repeat(4, (j) => <SkeletonText key={j} className="w-2/3" />)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function RemainderPanelSkeleton({ tab = 'overview' }: { tab?: CycleDetailTab } = {}) {
   const t = useTranslations('remainder');
   const cycles = useTranslations('cycles');
   return (
@@ -769,14 +817,34 @@ export function RemainderPanelSkeleton() {
         <span>{cycles('tabMoney')}</span>
         <span>{t('stock')}</span>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-5 rounded-xl border border-border bg-card p-5">
-          {repeat(5, (i) => (
-            <SkeletonText key={i} className="w-full" />
+      {tab === 'money' ? <RemainderMoneySkeleton /> : tab === 'stock' ? (
+        <div data-testid="remainder-stock-skeleton" className="overflow-hidden rounded-xl border border-border bg-card">
+          <SkeletonText className="w-40" lineClassName="m-5" />
+          {repeat(6, (i) => (
+            <div key={i} className={cn('grid grid-cols-[2fr_repeat(4,1fr)] gap-3 px-5 py-3', i === 0 || i === 5 ? 'bg-muted' : 'border-b border-border')}>
+              {repeat(5, (j) => <SkeletonText key={j} size={i ? 'sm' : 'xs'} className="w-3/4" lineClassName={j ? 'justify-end' : ''} />)}
+            </div>
           ))}
         </div>
-        <ProfitCardSkeleton />
-      </div>
+      ) : (
+        <div data-testid="remainder-overview-skeleton" className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex justify-between"><SkeletonText className="w-32" /><SkeletonText className="w-16" /></div>
+              <Skeleton className="my-4 h-2 w-full rounded-full" />
+              <div className="divide-y divide-border">
+                {repeat(4, (i) => (
+                  <div key={i} className="flex justify-between py-2"><SkeletonText className="w-24" /><SkeletonText className="w-12" /></div>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2 rounded-xl border border-border bg-card p-5">
+              <SkeletonText className="w-32" /><SkeletonText className="w-3/4" />
+            </div>
+          </div>
+          <ProfitCardSkeleton />
+        </div>
+      )}
     </SkeletonRegion>
   );
 }

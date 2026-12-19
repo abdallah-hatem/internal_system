@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronDown } from '@/components/ui/icons';
@@ -261,7 +261,6 @@ export function ProfitAndLossSection() {
   const codeLabel = useCodeLabel();
   const apiError = useApiError();
   const { formatDate } = useDateFormat();
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -284,7 +283,8 @@ export function ProfitAndLossSection() {
       if (range.to) q.set('to', range.to);
     }
     const query = q.toString();
-    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    // Keep Back/Forward for periods without navigating away from the report.
+    window.history.pushState(null, '', (query ? `${pathname}?${query}` : pathname) + window.location.hash);
   };
 
   const { data, isLoading, isFetching, error } = useQuery<ProfitAndLoss>({
@@ -357,7 +357,7 @@ export function ProfitAndLossSection() {
         <ProfitAndLossSkeleton />
       ) : (
         // A new period holds the last figures, dimmed, until it arrives.
-        <div className={cn('transition-opacity', isFetching ? 'opacity-60' : '')} aria-busy={isFetching || undefined}>
+        <div aria-busy={isFetching || undefined}>
           {isQuietPeriod(data) ? (
             <p
               data-testid="pnl-empty"

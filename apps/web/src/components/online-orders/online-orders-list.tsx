@@ -11,7 +11,7 @@ import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
 import { Money } from '@/components/ui/money';
 import { NoMatch } from '@/components/ui/no-match';
 import { Pagination } from '@/components/ui/pagination';
-import { LoadingStatus } from '@/components/ui/skeleton';
+import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { ShoppingBag } from '@/components/ui/icons';
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
@@ -217,11 +217,25 @@ export function OnlineOrdersList() {
             empty={<NoMatch filtered={list.filtered} onClear={list.clear} />}
           />
 
-          {!list.isLoading && (
+          {list.isLoading ? (
+            <SkeletonGroup testId="online-order-cards-skeleton" className="space-y-3 md:hidden">
+              {repeat(list.pageSize, (i) => (
+                <div key={i} className="rounded-[10px] border border-border bg-card p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <SkeletonText className="w-24" /><Skeleton className="h-5 w-28 rounded-full" />
+                  </div>
+                  <SkeletonText className="w-32" />
+                  <SkeletonText size="xs" className="w-44" lineClassName="mt-0.5" />
+                  <div className="mt-2 flex justify-between"><SkeletonText className="w-20" /><SkeletonText className="w-24" /></div>
+                  <SkeletonText size="xs" className="w-32" lineClassName="mt-1" />
+                </div>
+              ))}
+            </SkeletonGroup>
+          ) : (
             <div
               data-testid="online-order-cards"
               aria-busy={list.reloading}
-              className={cn('space-y-3 transition-opacity md:hidden', list.reloading && 'opacity-60')}
+              className="space-y-3 md:hidden"
             >
               {list.rows.length === 0 ? (
                 <div className="rounded-[10px] border border-border bg-card">

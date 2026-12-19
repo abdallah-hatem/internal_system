@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -28,10 +28,19 @@ vi.mock('@/components/partners/running-costs-section', async () => {
 
 // The running accounts (§8, 2026-10-25) ask the API on their own; not under test here.
 vi.mock('@/components/partners/partner-accounts-section', () => ({
-  PartnerAccountsSection: () => null,
+  usePartnerAccounts: () => ({
+    canRead: true,
+    data: [
+      { partnerUserId: 'p1', balanceEgp: '125.75' },
+      { partnerUserId: 'p3', balanceEgp: '0' },
+    ],
+  }),
+  PartnerAccountsSection: ({ partnerId }: { partnerId: string }) => (
+    <div data-testid="selected-account">{partnerId}</div>
+  ),
 }));
 
-const reply = vi.hoisted(() => ({ resolve: (_: unknown) => {} }));
+const reply = vi.hoisted(() => ({ resolve: vi.fn() as (value: unknown) => void }));
 vi.mock('@/lib/api', () => ({
   api: {
     get: vi.fn(
@@ -79,7 +88,7 @@ describe('the running-costs section on the Partners tab', () => {
     expect(mounts.count).toBe(1);
 
     await act(async () => reply.resolve({ data: { data: [PARTNER] } }));
-    await screen.findByText('Abdallah');
+    await screen.findByTestId('partner-card');
     expect(screen.getAllByTestId('running-costs')).toHaveLength(1);
     expect(mounts.count).toBe(1);
   });
@@ -147,10 +156,13 @@ describe('a core partner card: put in so far', () => {
 
   it('each cycle on the card reads its own put in so far, not its capital', async () => {
     const card = await cardOf('abdallah@x.test');
-    const two = within(card).getByText('CYC-2026-0002').closest('li')!;
+    fireEvent.click(card);
+    const profile = screen.getByTestId('partner-profile');
+    expect(within(profile).getByTestId('selected-account').textContent).toBe('p1');
+    const two = within(profile).getByText('CYC-2026-0002').closest('li')!;
     expect(flat(two)).toContain('50,775.00 EGP');
     expect(flat(two)).not.toContain('0.00 EGP →');
-    const one = within(card).getByText('CYC-2026-0001').closest('li')!;
+    const one = within(profile).getByText('CYC-2026-0001').closest('li')!;
     expect(flat(one)).toContain('55,000.00 EGP');
   });
 
@@ -164,9 +176,7 @@ describe('a core partner card: put in so far', () => {
     renderView();
     await act(async () => reply.resolve({ data: { data: [ABDALLAH, FARES] } }));
     await screen.findAllByTestId('partner-card');
-    const labels = screen.getAllByText('Put in so far');
-    const total = labels.find((l) => !l.closest('[data-testid="partner-card"]'))!;
-    const tile = total.parentElement!.parentElement!;
+    const tile = screen.getByTestId('position-breakdown');
     expect(flat(tile)).toContain('138,859.49 EGP');
     expect(flat(tile)).toContain('Capital 88,084.49 EGP · 50,775.00 EGP paid, not drawn yet');
   });
@@ -179,4 +189,53 @@ describe('a core partner card: put in so far', () => {
     // Each amount sits inside its own isolate, so RTL does not reorder it.
     expect(line.textContent).toContain('\u206655,000.00 EGP\u2069');
   });
+});
+
+it('starts on All, sums the visible people, and keeps investors separate from running accounts', async () => {
+  renderView();
+  await act(async () =>
+    reply.resolve({
+      data: {
+        data: [
+          {
+            ...PARTNER,
+            cycleCount: 0,
+            openCycleCount: 0,
+            payouts: [
+              { paidAt: '2026-12-10', breakdown: { participants: [{ paidEgp: '90.00' }, { paidEgp: '1.25' }] } },
+            ],
+          },
+          {
+            ...PARTNER,
+            id: 'i2',
+            role: 'TEMP_INVESTOR',
+            displayName: 'Sam',
+            email: 'sam@example.org',
+            cycleCount: 0,
+            openCycleCount: 0,
+          },
+        ],
+      },
+    }),
+  );
+  const [core, investor] = await screen.findAllByTestId('partner-card');
+  const summary = screen.getByTestId('summary-strip');
+  expect(summary.textContent).toContain('2,000.00 EGP');
+  expect(summary.textContent).toContain('125.75 EGP');
+  expect(core.textContent).toContain('91.25 EGP');
+  expect(investor.textContent).toContain(en.partners.noAccount);
+  const picker = within(screen.getByRole('group', { name: en.partners.title }));
+  expect(picker.getAllByRole('button').map((b) => b.getAttribute('id'))).toEqual([
+    'partner-choice-all',
+    'partner-choice-p1',
+  ]);
+  expect(picker.queryByText('Sam')).toBeNull();
+  fireEvent.click(investor);
+  expect(screen.queryByTestId('selected-account')).toBeNull();
+  expect(screen.getByTestId('partner-profile').dataset.email).toBe('sam@example.org');
+  fireEvent.click(screen.getByRole('button', { name: en.partners.all }));
+  expect(screen.getAllByTestId('partner-card')).toHaveLength(2);
+  fireEvent.change(screen.getByPlaceholderText(en.partners.search), { target: { value: 'sam' } });
+  expect(screen.getByTestId('partner-card').dataset.email).toBe('sam@example.org');
+  expect(screen.getByTestId('summary-strip').textContent).toContain('1,000.00 EGP');
 });

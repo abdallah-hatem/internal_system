@@ -687,7 +687,7 @@ export function SaleOrderForm({
                   form={formId}
                   onClick={() => (mode.current = 'draft')}
                   disabled={pending}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
                 >
                   {pending && !confirming && !paying && <Loader2 className="h-4 w-4 animate-spin" />}
                   {t('saveDraft')}
@@ -1255,7 +1255,7 @@ function SamplesSwitch({
       className={`flex w-full cursor-pointer touch-manipulation select-none items-start gap-3 rounded-lg border px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         on
           ? 'border-accent-400 bg-accent-50'
-          : 'border-border bg-background hover:bg-muted'
+          : 'border-border bg-card hover:bg-muted'
       }`}
     >
       <span

@@ -9,8 +9,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { LedgerService } from './ledger.service';
-import type { ListQuery } from '../../common/list-query';
+import { LedgerService, type LedgerFilters } from './ledger.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CreateLedgerEntryDto, ReverseTransactionDto } from './dto/ledger.dto';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
@@ -33,18 +32,18 @@ export class LedgerController {
   @ApiOperation({
     summary: 'List financial transactions with filtering and pagination',
   })
-  findAll(
-    @Query()
-    query: ListQuery & {
-      cycleId?: string;
-      type?: string;
-      category?: string;
-      direction?: string;
-      from?: string;
-      to?: string;
-    },
-  ) {
+  findAll(@Query() query: LedgerFilters) {
     return this.ledgerService.findAll(query);
+  }
+
+  @Get('statement')
+  statement(@Query() query: LedgerFilters) {
+    return this.ledgerService.statement(query);
+  }
+
+  @Get('cycles')
+  cycles() {
+    return this.ledgerService.cycles();
   }
 
   /** Every category the ledger holds, for the list's filter. */

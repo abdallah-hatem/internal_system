@@ -5,7 +5,6 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { BuyBox } from '@/components/shop/buy-box';
 import { Gallery } from '@/components/shop/gallery';
 import { Money } from '@/components/shop/money';
-import { artKind, artViews } from '@/components/shop/product-art';
 import { StockBand } from '@/components/shop/stock-band';
 import { Forward, Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
@@ -80,7 +79,6 @@ export default async function ProductPage({ params }: Props) {
   const desc = pick(locale, p.description ?? '', p.descriptionAr);
   const [lead, ...rest] = desc.split('\n');
   const soldOut = p.stockBand === 'OUT_OF_STOCK';
-  const kind = artKind(p);
   const wa = whatsappLink(config.whatsappNumber, t('product.waMessage', { name, url: `${siteUrl()}/${locale}/p/${p.slug}` }));
   const fee = minFee(config);
   const methods = (config.instapay ? 1 : 0) + (config.codEnabled ? 1 : 0);
@@ -102,7 +100,7 @@ export default async function ProductPage({ params }: Props) {
         <span aria-current="page">{name}</span>
       </nav>
       <div className="pdp">
-        <Gallery name={name} images={p.images} views={artViews(kind)} tag={tag} />
+        <Gallery name={name} images={p.images} tag={tag} />
         <div className="pdp-info">
           <h1 className="disp p-name">{name}</h1>
           {lead ? <p className="p-sub">{lead}</p> : null}

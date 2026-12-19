@@ -38,9 +38,10 @@ async function findSupplier(page: Page, name: string) {
 }
 
 test.describe('Suppliers', () => {
-  test('TC-SUP-UI-01: the sidebar reaches the page and it lists the seeded suppliers', async ({ page }) => {
+  test('TC-SUP-UI-01: the menu hides Suppliers and the direct link still lists seeded suppliers', async ({ page }) => {
     await login(page);
-    await page.getByRole('link', { name: /suppliers/i }).click();
+    await expect(page.getByRole('link', { name: /suppliers/i })).toHaveCount(0);
+    await page.goto(`${BASE}/en/suppliers`);
     await expect(page).toHaveURL(/\/en\/suppliers/);
     await expect(page.getByRole('heading', { name: 'Suppliers' })).toBeVisible();
     // The desktop table and the mobile card both render the name; the mobile

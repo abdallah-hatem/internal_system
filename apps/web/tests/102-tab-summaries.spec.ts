@@ -6,7 +6,7 @@
  *  Payments (owner 2026-10-18; reshaped 2026-10-22: products and units in
  *  stock on Products and Inventory, customers and who paid the most, the
  *  largest payment, "products" on the largest order, an icon on every card),
- *  and the ledger's By column.
+ *  and the ledger's Created by field.
  *
  *  Every figure on a card must be the API's analytics figure — never a second
  *  sum in the browser (rule 11) — so each test reads the endpoint and checks
@@ -210,11 +210,11 @@ test.describe('Tab summaries', () => {
     await login(page);
     await openNav(page, en.nav.ledger);
     const table = page.getByRole('main').locator('table');
-    await expect(table.getByRole('columnheader', { name: en.ledger.by, exact: true })).toBeVisible({ timeout: 15000 });
     await page.getByRole('main').getByPlaceholder(en.ledger.search).fill(reason);
-    await expect(table.locator('tbody tr')).toHaveCount(1, { timeout: 15000 });
-    await expect(table.locator('tbody tr').first()).toContainText(name);
-    // The table still fits a 1440px page with the column added.
+    const matches = table.locator('tbody tr:has(button[aria-pressed])');
+    await expect(matches).toHaveCount(1, { timeout: 15000 });
+    await matches.getByRole('button').click();
+    await expect(page.getByTestId('ledger-inspector').filter({ visible: true })).toContainText(name);
     await page.setViewportSize({ width: 1440, height: 900 });
     const fits = await table.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth + 1);
     expect(fits).toBe(true);

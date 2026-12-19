@@ -19,9 +19,6 @@
 export const SELLING_ROLES = ['CORE_PARTNER', 'ADMIN_SUPPORT'] as const;
 /** May start a cycle. */
 export const CYCLE_ROLES = ['CORE_PARTNER'] as const;
-/** May record an expense by hand — POST /ledger. */
-export const LEDGER_WRITE_ROLES = ['CORE_PARTNER'] as const;
-
 export type TileKey =
   | 'revenue'
   | 'collected'
@@ -110,11 +107,6 @@ export const PHONE_FIRST_TILES: readonly TileKey[] = [
   ...THIS_MONTH_TILES,
 ];
 
-/**
- * The dashboard's quick actions. Fuel is not one of them (owner 2026-10-18:
- * "remove fuel from dashboard") — it lives on the Ledger page only, gated by
- * `canRecordFuel`.
- */
 export type QuickActionKey = 'newSale' | 'recordPayment' | 'newCycle';
 
 export interface QuickAction {
@@ -129,15 +121,6 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
   { key: 'recordPayment', href: '/payments?new=1', roles: SELLING_ROLES },
   { key: 'newCycle', href: '/cycles/new', roles: CYCLE_ROLES },
 ];
-
-/**
- * Whether the Ledger page's Fuel quick action shows: only a role that may write
- * the ledger (POST /ledger is core partners only) — a button it could not save
- * from would be a dead end.
- */
-export function canRecordFuel(role: string | undefined): boolean {
-  return allows(LEDGER_WRITE_ROLES, role);
-}
 
 export function allows(roles: readonly string[] | undefined, role: string | undefined): boolean {
   if (!roles) return true;

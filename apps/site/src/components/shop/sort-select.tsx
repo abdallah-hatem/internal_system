@@ -22,11 +22,11 @@ export function SortSelect({ value }: { value: ShopProductSort }) {
         id="sort"
         className="min-w-[190px]"
         value={value}
-        onChange={(e) => {
+        onValueChange={(sort) => {
           const q = new URLSearchParams(params.toString());
           q.delete('page');
-          if (e.target.value === 'featured') q.delete('sort');
-          else q.set('sort', e.target.value);
+          if (sort === 'featured') q.delete('sort');
+          else q.set('sort', sort);
           const s = q.toString();
           router.push(s ? `${pathname}?${s}` : pathname, { scroll: false });
         }}

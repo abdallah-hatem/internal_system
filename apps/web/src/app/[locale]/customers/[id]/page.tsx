@@ -1,23 +1,8 @@
 'use client';
+
 import { LatinText } from '@/components/ui/latin-text';
 import { useAllRecords } from '@/lib/list-all';
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
-
-/**
- * Everything about one shop, in one place.
- *
- * The business thinks per customer — what does this shop owe, what have they
- * paid, what did they promise — but the system was organised per document
- * type, so answering that meant four screens (customers for the balance,
- * sales for the orders, payments for the receipts, payment plans for the
- * schedule) with no links between them and no screen that knew the customer.
- *
- * Taking money was the worst of it: record a payment on one page, find it in
- * a list, then allocate it to an order chosen from every order in the system.
- * Here it is one action, through `RecordPaymentDialog` — the same form the
- * Payments page and an order open (rule 11).
- */
-
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { cachedListRow } from '@/lib/server-list';
@@ -33,30 +18,33 @@ import {
   oldestFirst,
 } from '../../../../components/payments/RecordPaymentDialog';
 import {
-  Wallet, ShoppingCart, FileSignature, AlertTriangle, Plus,
+  Wallet, ShoppingCart, AlertTriangle, Plus, HandCoins,
 } from '@/components/ui/icons';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-
-import { DataTable, type Column } from '@/components/ui/data-table';
 import { BackLink } from '../../../../components/ui/back-link';
 import { CustomerStatement } from '../../../../components/customers/customer-statement';
 import { ContractsList } from '@/components/payments/contracts-list';
 import { OrderTotal } from '@/components/sales/value-now';
 import { useCustomerBranches } from '@/lib/customer-branches';
-import { BranchesCard, BranchesCardSkeleton, NO_BRANCH, type BranchFilter } from '@/components/customers/customer-branches';
+import {
+  BranchesCard,
+  BranchesCardSkeleton,
+  NO_BRANCH,
+  type BranchFilter,
+} from '@/components/customers/customer-branches';
+
+type AccountTab = 'orders' | 'payments' | 'contracts' | 'statement' | 'branches';
+
 interface SaleOrder {
   id: string;
   orderNo: string;
   status: string;
   total: number | string;
-  /** Worth now, after returns and price cuts (§4, 2026-10-22), from the API. */
   valueNowEgp?: string;
   outstanding: number | string;
   currency: string;
   createdAt: string;
-  /** The day it was sold (§4). */
   orderedAt?: string;
-  /** The branch it was sold to (§7, 2026-10-25); null on the owner. */
   branchId?: string | null;
   branch?: { id: string; name: string } | null;
 }
@@ -74,6 +62,55 @@ interface PaymentRecord {
 
 const num = (v: unknown) => Number(v ?? 0);
 
+const ORDER_STATUS_COLORS: Record<string, string> = {
+  DRAFT: 'bg-muted text-muted-foreground',
+  CONFIRMED: 'bg-info/12 text-info',
+  PARTIALLY_PAID: 'bg-warning/15 text-warning',
+  PAID: 'bg-success/12 text-success',
+  CANCELLED: 'bg-destructive/12 text-destructive',
+  RETURNED: 'bg-stock/14 text-stock',
+  SAMPLES: 'bg-warning/15 text-warning',
+  SAMPLES_RETURNED: 'bg-muted text-muted-foreground',
+  SAMPLES_WRITTEN_OFF: 'bg-destructive/12 text-destructive',
+  SAMPLES_BOUGHT: 'bg-muted text-muted-foreground',
+};
+
+const ORDER_TOP_RULE: Record<string, string> = {
+  DRAFT: 'border-t-border',
+  CONFIRMED: 'border-t-chip-info',
+  PARTIALLY_PAID: 'border-t-chip-warning',
+  PAID: 'border-t-chip-success',
+  CANCELLED: 'border-t-chip-destructive',
+  RETURNED: 'border-t-chip-stock',
+  SAMPLES: 'border-t-chip-stock',
+};
+
+const METHOD_COLORS: Record<string, string> = {
+  CASH: 'bg-success/10 text-success',
+  BANK_TRANSFER: 'bg-info/10 text-info',
+  INSTAPAY: 'bg-info/10 text-info',
+  MOBILE_WALLET: 'bg-info/10 text-info',
+  CHEQUE: 'bg-stock/12 text-stock',
+};
+
+const PAYMENT_STATUS_COLORS: Record<string, string> = {
+  RECORDED: 'bg-success/12 text-success',
+  REVERSED: 'bg-warning/15 text-warning',
+};
+
+function customerInitials(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return '?';
+  if (/[\u0600-\u06FF]/.test(trimmed)) {
+    const words = trimmed.split(/\s+/).filter((w) => w.length > 1);
+    return (words[0] ?? trimmed)[0] ?? '?';
+  }
+  const words = trimmed.replace(/[—\-–&.]/g, ' ').split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')).toUpperCase() || trimmed[0].toUpperCase();
+}
+
+const SECTION_SKELETON_ROWS = 4;
+
 export default function CustomerPage() {
   const t = useTranslations('customers');
   const tp = useTranslations('payments');
@@ -87,8 +124,8 @@ export default function CustomerPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
+  const [activeTab, setActiveTab] = useState<AccountTab>('orders');
   const [showPay, setShowPay] = useState(false);
-  /** The orders and statement narrowed to one branch, or the owner's whole (§7). */
   const [branchFilter, setBranchFilter] = useState<BranchFilter>(null);
   const branchData = useCustomerBranches(id);
   const hasBranches = branchData.branches.length > 0;
@@ -99,8 +136,6 @@ export default function CustomerPage() {
     queryFn: () => api.get(`/customers/${id}`).then((r) => r.data.data ?? r.data),
   });
 
-  // Each section waits for its own list. Until it has it, it shows its
-  // skeleton — not "No orders yet", which is a claim, and not a balance of 0.
   const { items: orders, capped: ordersCapped, isLoading: ordersLoading } = useAllRecords<SaleOrder>(
     ['sales', id],
     '/sales/orders',
@@ -116,24 +151,34 @@ export default function CustomerPage() {
   });
 
   const allOrders = useMemo(() => (Array.isArray(orders) ? orders : []), [orders]);
-  // One branch's orders when one is picked; the owner's page shows them all.
   const orderList =
     branchFilter === null
       ? allOrders
       : allOrders.filter((o) => (o.branchId ?? NO_BRANCH) === branchFilter);
   const paymentList = Array.isArray(payments) ? payments : [];
-  const plan = (Array.isArray(plans) ? plans : []).find((p) => p.status === 'ACTIVE');
+  const planList = Array.isArray(plans) ? plans : [];
+  const plan = planList.find((p) => p.status === 'ACTIVE');
 
-  // Confirmed orders only, the rule the dialog applies money by. A draft is
-  // not a sale yet — it reserves nothing and counts for nothing (§4).
-  // The balance is the owner's, every branch together, whatever is filtered.
   const openOrders = useMemo(() => oldestFirst(allOrders), [allOrders]);
-  const owed = openOrders.reduce((s, o) => s + num(o.outstanding), 0);
-  const paid = paymentList
-    .filter((p) => p.status === 'RECORDED')
-    .reduce((s, p) => s + num(p.amount), 0);
+  const totalOwed = openOrders.reduce((s, o) => s + num(o.outstanding), 0);
+  const displayedOwed =
+    branchFilter === null
+      ? totalOwed
+      : branchFilter === NO_BRANCH
+        ? num(branchData.noBranchOwed)
+        : num(filteredBranch?.owed ?? 0);
+  const owedSub =
+    branchFilter === null
+      ? hasBranches
+        ? tb('acrossBranches', { count: branchData.branches.length })
+        : undefined
+      : branchFilter === NO_BRANCH
+        ? tb('noBranch')
+        : filteredBranch?.name;
 
-  /** What an order still owes: a draft owes nothing (§4) — a dash and why, not a red number. */
+  const recordedPayments = paymentList.filter((p) => p.status === 'RECORDED');
+  const paid = recordedPayments.reduce((s, p) => s + num(p.amount), 0);
+
   const outstandingOf = (o: SaleOrder) =>
     o.status === 'DRAFT' ? (
       <span className="text-sm text-muted-foreground" data-testid="outstanding">
@@ -142,69 +187,31 @@ export default function CustomerPage() {
     ) : (
       <span
         data-testid="outstanding"
-        className={`text-sm font-medium ${num(o.outstanding) > 0 ? 'text-destructive' : 'text-success'}`}
+        className={`text-sm font-semibold ${num(o.outstanding) > 0 ? 'text-destructive' : 'text-success'}`}
       >
         <Money value={num(o.outstanding)} currency={o.currency} />
       </span>
     );
-  /** Money from a payment not yet applied to any order — a credit. */
+
   const unappliedOf = (p: PaymentRecord) =>
     num(p.amount) - (p.allocations ?? []).reduce((s, a) => s + num(a.amount), 0);
+  const totalUnapplied = recordedPayments.reduce((s, p) => s + Math.max(0, unappliedOf(p)), 0);
 
-  // Order #, date, status, total, outstanding — the amounts end-aligned
-  // together (re-audit N8), through the one table (components/ui/data-table).
-  const orderColumns: Column<SaleOrder>[] = [
-    {
-      key: 'orderNo', header: ts('orderNo'), width: '9rem', skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (o) => <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">{o.orderNo}</bdi>,
-    },
-    {
-      key: 'date', header: ts('date'), width: '8rem', kind: 'value', className: 'text-xs text-muted-foreground',
-      cell: (o) => formatDate(o.orderedAt ?? o.createdAt),
-    },
-    ...(hasBranches
-      ? [
-          {
-            key: 'branch', header: tb('column'), width: '8rem', kind: 'label',
-            cellProps: () => ({ 'data-testid': 'order-branch' }),
-            cell: (o: SaleOrder) =>
-              o.branch ? <LatinText>{o.branch.name}</LatinText> : <span className="text-muted-foreground">{tb('noBranch')}</span>,
-          } satisfies Column<SaleOrder>,
-        ]
-      : []),
-    { key: 'status', header: tc('status'), width: 'auto', kind: 'label', cell: (o) => codeLabel('orderStatus', o.status) },
-    {
-      // Room for "sold at -123,456.00 EGP" under the value now (§4, 2026-10-22).
-      key: 'total', header: ts('total'), width: '10.5rem', kind: 'value', align: 'end',
-      cell: (o) => <OrderTotal total={o.total} valueNow={o.valueNowEgp} currency={o.currency} />,
-    },
-    { key: 'outstanding', header: ts('outstanding'), width: '9.5rem', kind: 'value', align: 'end', cell: outstandingOf },
-  ];
-  // Date, method, status, amount, unapplied — status before the amount, so
-  // the two money columns sit together (re-audit N8).
-  const paymentColumns: Column<PaymentRecord>[] = [
-    {
-      key: 'receivedOn', header: tp('receivedOn'), width: '8rem', kind: 'value', className: 'text-xs text-muted-foreground',
-      cell: (p) => formatDate(p.receivedOn),
-    },
-    { key: 'method', header: tp('method'), width: 'auto', kind: 'label', cell: (p) => codeLabel('paymentMethod', p.method) },
-    {
-      key: 'status', header: tp('status'), width: '8rem', kind: 'label', className: 'text-xs text-muted-foreground',
-      cell: (p) => codeLabel('paymentStatus', p.status),
-    },
-    {
-      key: 'amount', header: tp('amount'), width: '9.5rem', kind: 'value', align: 'end', className: 'font-medium',
-      cell: (p) => <Money value={num(p.amount)} currency={p.currency} />,
-    },
-    {
-      key: 'unapplied', header: t('unappliedColumn'), width: '9rem', kind: 'value', align: 'end', className: 'text-xs text-muted-foreground',
-      cell: (p) => (unappliedOf(p) > 0 ? <Money value={unappliedOf(p)} currency={p.currency} /> : '—'),
-    },
+  const isWalkIn = Boolean(
+    (customer ?? cachedListRow<{ id: string; isWalkIn?: boolean }>(queryClient, 'customers', id))?.isWalkIn,
+  );
+
+  const tabs: { key: AccountTab; label: string; count?: number }[] = [
+    { key: 'orders', label: ts('title'), count: orderList.length },
+    { key: 'payments', label: tp('title'), count: paymentList.length },
+    { key: 'contracts', label: tk('title'), count: planList.length },
+    { key: 'statement', label: t('statement.title') },
+    ...(!isWalkIn ? [{ key: 'branches' as const, label: tb('title'), count: branchData.branches.length }] : []),
   ];
 
   if (!isLoading && !customer) {
     return (
-      <div className="rounded-xl border border-gray-200 bg-white">
+      <div className="rounded-xl border border-border bg-card">
         <EmptyState
           title={t('notFoundTitle')}
           description={t('notFoundHint')}
@@ -214,218 +221,526 @@ export default function CustomerPage() {
     );
   }
 
+  const avatarTone = customer?.type === 'B2C' ? 'bg-success/12 text-success' : 'bg-info/12 text-info';
+
   return (
-    <div className="space-y-6">
-      {/* On paper only the statement is printed (its own heading says whose);
-          the rest of the page is for the screen. */}
+    <div className="space-y-5">
       <div className="print:hidden">
         <BackLink onClick={() => router.push(`/${locale}/customers`)} />
       </div>
 
       {(isLoading || ordersLoading || paymentsLoading || plansLoading) && <LoadingStatus />}
 
+      {/* Option B: Fixed Account Header Card */}
       {isLoading ? (
         <CustomerHeaderSkeleton />
       ) : (
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{customer.displayName}</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            {codeLabel('customerType', customer.type)}
-            {/* A phone number is a left-to-right run: un-isolated, the "+"
-                of "+20…" jumps to the far end on an Arabic page. */}
-            {customer.phone && (
-              <>
-                {' · '}
-                <LatinText dir="ltr">{customer.phone}</LatinText>
-              </>
-            )}
-            {hasBranches && (
-              <span data-testid="owner-tag" className="ms-2 inline-block rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700">
-                {tb('ownerTag', { count: branchData.branches.length })}
+        <section className="rounded-xl border border-border bg-card p-5 print:hidden">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <span
+                aria-hidden="true"
+                className={`flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${avatarTone}`}
+              >
+                {customerInitials(customer.displayName)}
               </span>
-            )}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPay(true)}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 sm:min-h-0"
-          >
-            <Wallet className="h-4 w-4" /> {tp('create')}
-          </button>
-          <button
-            type="button"
-            onClick={() => router.push(`/${locale}/sales?new=1&customer=${id}`)}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:min-h-0"
-          >
-            <Plus className="h-4 w-4" /> {ts('create')}
-          </button>
-        </div>
-      </div>
-      )}
-
-      {plan?.isOverdue && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 print:hidden">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-red-500" />
-          <p className="text-sm text-red-800">
-            {tk('overdue')} — <Money value={num(plan.overdueEgp)} className="font-semibold" />
-          </p>
-        </div>
-      )}
-
-      {/* The balance and the order count come from the orders, the paid
-          figure from the payments: a tile waits for the list it adds up. */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 print:hidden">
-        {ordersLoading ? (
-          <TileSkeleton label={t('balance')} />
-        ) : (
-          <Tile
-            testId="customer-balance"
-            label={t('balance')}
-            value={<Money value={owed} />}
-            tone={owed > 0 ? 'red' : 'green'}
-            hint={hasBranches ? tb('acrossBranches', { count: branchData.branches.length }) : undefined}
-          />
-        )}
-        {paymentsLoading ? <TileSkeleton label={tp('title')} /> : <Tile label={tp('title')} value={<Money value={paid} />} />}
-        {ordersLoading ? <TileSkeleton label={ts('title')} /> : <Tile label={ts('title')} value={String(allOrders.length)} />}
-      </div>
-
-      {/* Its branches (§7, 2026-10-25): what each owes, and the total. */}
-      {customer && !customer.isWalkIn && !branchData.isLoading ? (
-        <BranchesCard customerId={id} data={branchData} selected={branchFilter} onSelect={setBranchFilter} />
-      ) : (
-        // Its place held while the customer or its branches load, unless the
-        // list it was opened from says this is the walk-in, which has none.
-        (isLoading || branchData.isLoading) &&
-        !(customer ?? cachedListRow<{ id: string; isWalkIn?: boolean }>(queryClient, 'customers', id))?.isWalkIn && <BranchesCardSkeleton />
-      )}
-
-      <Card title={ts('title')} icon={<ShoppingCart className="h-4 w-4 text-gray-400" />}>
-        {hasBranches && (
-          <BranchChips
-            branches={branchData.branches.map((b) => ({ id: b.id, name: b.name }))}
-            withNone={allOrders.some((o) => !o.branchId)}
-            selected={branchFilter}
-            onSelect={setBranchFilter}
-            allLabel={tb('allBranches')}
-            noneLabel={tb('noBranch')}
-          />
-        )}
-        <ListCapNotice capped={ordersCapped} count={allOrders.length} />
-        {!ordersLoading && orderList.length === 0 ? (
-          <EmptyState
-            title={t('noOrders')}
-            description={t('noOrdersHint')}
-            action={{ label: ts('create'), onClick: () => router.push(`/${locale}/sales?new=1&customer=${id}`) }}
-          />
-        ) : (
-          <>
-            {/* Desktop: the shared table. Phone: a card per order — order and
-                status, then date and total, then what is owed (owner
-                2026-10-17: five values in a two-column grid left one alone). */}
-            <DataTable
-              className="hidden md:block"
-              frame="none"
-              density="compact"
-              isLoading={ordersLoading}
-              skeletonRows={SECTION_SKELETON_ROWS}
-              columns={orderColumns}
-              rows={orderList}
-              rowKey={(o) => o.id}
-              rowProps={() => ({ 'data-testid': 'customer-order-row' })}
-            />
-            <ul className="space-y-2 md:hidden" aria-busy={ordersLoading}>
-              {ordersLoading
-                ? repeat(SECTION_SKELETON_ROWS, (i) => <PhoneCardSkeleton key={i} />)
-                : orderList.map((o) => (
-                    <PhoneCard
-                      key={o.id}
-                      testId="customer-order-card"
-                      topStart={<bdi dir="ltr" className="font-mono text-xs text-muted-foreground">{o.orderNo}</bdi>}
-                      topEnd={<span className="text-sm text-foreground">{codeLabel('orderStatus', o.status)}</span>}
-                      midStart={
-                        <span className="text-xs text-muted-foreground">
-                          {formatDate(o.orderedAt ?? o.createdAt)}
-                          {o.branch && (
-                            <>
-                              {' · '}
-                              <LatinText>{o.branch.name}</LatinText>
-                            </>
-                          )}
+              <div className="min-w-0">
+                <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">
+                  {customer.displayName}
+                </h1>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <span>{codeLabel('customerType', customer.type)}</span>
+                  {customer.phone && (
+                    <>
+                      <span>·</span>
+                      <LatinText dir="ltr">{customer.phone}</LatinText>
+                    </>
+                  )}
+                  {customer.email && (
+                    <>
+                      <span>·</span>
+                      <LatinText truncate>{customer.email}</LatinText>
+                    </>
+                  )}
+                </p>
+                {(hasBranches || plan?.isOverdue) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {hasBranches && (
+                      <span
+                        data-testid="owner-tag"
+                        className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
+                      >
+                        {tb('ownerTag', { count: branchData.branches.length })}
+                      </span>
+                    )}
+                    {plan?.isOverdue && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-destructive/12 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {tk('overdue')} · <Money value={num(plan.overdueEgp)} />
                         </span>
-                      }
-                      midEnd={<span className="text-sm font-medium text-foreground"><OrderTotal total={o.total} valueNow={o.valueNowEgp} currency={o.currency} /></span>}
-                      bottomLabel={ts('outstanding')}
-                      bottom={outstandingOf(o)}
-                    />
-                  ))}
-            </ul>
-          </>
-        )}
-      </Card>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
 
-      <Card title={tp('title')} icon={<Wallet className="h-4 w-4 text-gray-400" />}>
-        <ListCapNotice capped={paymentsCapped} count={paymentList.length} />
-        {!paymentsLoading && paymentList.length === 0 ? (
-          <EmptyState
-            title={t('noPayments')}
-            description={t('noPaymentsHint')}
-            action={{ label: tp('create'), onClick: () => setShowPay(true) }}
-          />
-        ) : (
-          <>
-            <DataTable
-              className="hidden md:block"
-              frame="none"
-              density="compact"
-              isLoading={paymentsLoading}
-              skeletonRows={SECTION_SKELETON_ROWS}
-              columns={paymentColumns}
-              rows={paymentList}
-              rowKey={(p) => p.id}
-              rowProps={() => ({ 'data-testid': 'customer-payment-row' })}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPay(true)}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:min-h-0"
+              >
+                <Wallet className="h-4 w-4" /> {tp('create')}
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(`/${locale}/sales?new=1&customer=${id}`)}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:min-h-0"
+              >
+                <Plus className="h-4 w-4" /> {ts('create')}
+              </button>
+            </div>
+          </div>
+
+          {/* 3 S&F Apex Telemetry Stat Cards */}
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {ordersLoading ? (
+              <TileSkeleton label={t('balance')} />
+            ) : (
+              <StatTile
+                testId="customer-balance"
+                label={t('balance')}
+                value={<Money value={displayedOwed} currency={customer.currency ?? 'EGP'} />}
+                sub={owedSub}
+                icon={HandCoins}
+                tone={displayedOwed > 0 ? 'info' : 'success'}
+              />
+            )}
+            {paymentsLoading ? (
+              <TileSkeleton label={tp('title')} />
+            ) : (
+              <StatTile
+                label={tp('title')}
+                value={<Money value={paid} currency={customer.currency ?? 'EGP'} />}
+                sub={String(recordedPayments.length)}
+                icon={Wallet}
+                tone="success"
+              />
+            )}
+            {ordersLoading ? (
+              <TileSkeleton label={ts('title')} />
+            ) : (
+              <StatTile
+                label={ts('title')}
+                value={String(orderList.length)}
+                sub={
+                  branchFilter === null
+                    ? undefined
+                    : branchFilter === NO_BRANCH
+                      ? tb('noBranch')
+                      : filteredBranch?.name
+                }
+                icon={ShoppingCart}
+                tone="stock"
+              />
+            )}
+          </div>
+
+          {/* Branch switcher (narrows every tab at once) */}
+          {hasBranches && (
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <span className="text-xs font-semibold text-muted-foreground">{tb('column')}</span>
+              <BranchSwitcher
+                branches={branchData.branches.map((b) => ({ id: b.id, name: b.name }))}
+                withNone={allOrders.some((o) => !o.branchId)}
+                selected={branchFilter}
+                onSelect={setBranchFilter}
+                allLabel={tb('allBranches')}
+                noneLabel={tb('noBranch')}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Underline Tab Bar */}
+      <div
+        role="tablist"
+        aria-label={t('title')}
+        className="scrollbar-clean flex gap-6 overflow-x-auto border-b border-border print:hidden"
+      >
+        {tabs.map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`customer-tab-${tab.key}`}
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 pb-3 pt-1 text-sm transition-colors ${
+                active
+                  ? 'border-primary font-bold text-foreground'
+                  : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                    active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content: Sales */}
+      {activeTab === 'orders' && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card print:hidden">
+          <ListCapNotice capped={ordersCapped} count={allOrders.length} />
+          {!ordersLoading && orderList.length === 0 ? (
+            <EmptyState
+              title={t('noOrders')}
+              description={t('noOrdersHint')}
+              action={{ label: ts('create'), onClick: () => router.push(`/${locale}/sales?new=1&customer=${id}`) }}
             />
-            <ul className="space-y-2 md:hidden" aria-busy={paymentsLoading}>
-              {paymentsLoading
-                ? repeat(SECTION_SKELETON_ROWS, (i) => <PhoneCardSkeleton key={i} />)
-                : paymentList.map((p) => {
-                    const credit = unappliedOf(p);
-                    return (
+          ) : (
+            <>
+              <div className="scrollbar-clean hidden overflow-x-auto md:block">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-border bg-muted/50 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="whitespace-nowrap px-4 py-3 text-start first:ps-5">{ts('orderNo')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-start">{ts('date')}</th>
+                      {hasBranches && <th className="whitespace-nowrap px-4 py-3 text-start">{tb('column')}</th>}
+                      <th className="whitespace-nowrap px-4 py-3 text-start">{tc('status')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-end">{ts('total')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-end last:pe-5">{ts('outstanding')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {ordersLoading
+                      ? repeat(SECTION_SKELETON_ROWS, (i) => (
+                          <tr key={i} data-testid="skeleton-row">
+                            <td className="px-4 py-3.5 first:ps-5"><SkeletonText className="w-28" /></td>
+                            <td className="px-4 py-3.5"><SkeletonText size="xs" className="w-20" /></td>
+                            {hasBranches && (
+                              <td className="px-4 py-3.5"><Skeleton className="h-5 w-20 rounded-md" /></td>
+                            )}
+                            <td className="px-4 py-3.5"><Skeleton className="h-5 w-24 rounded-full" /></td>
+                            <td className="px-4 py-3.5"><SkeletonText className="w-24" lineClassName="justify-end" /></td>
+                            <td className="px-4 py-3.5 last:pe-5"><SkeletonText className="w-24" lineClassName="justify-end" /></td>
+                          </tr>
+                        ))
+                      : orderList.map((o) => (
+                          <tr
+                            key={o.id}
+                            data-testid="customer-order-row"
+                            onClick={() => router.push(`/${locale}/sales?order=${o.id}`)}
+                            className="cursor-pointer transition-colors hover:bg-muted/40"
+                          >
+                            <td className="whitespace-nowrap px-4 py-3.5 first:ps-5">
+                              <bdi dir="ltr" className="font-mono text-xs font-semibold text-primary">
+                                {o.orderNo}
+                              </bdi>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground tabular-nums">
+                              {formatDate(o.orderedAt ?? o.createdAt)}
+                            </td>
+                            {hasBranches && (
+                              <td data-testid="order-branch" className="px-4 py-3.5">
+                                {o.branch ? (
+                                  <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+                                    <LatinText>{o.branch.name}</LatinText>
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">{tb('noBranch')}</span>
+                                )}
+                              </td>
+                            )}
+                            <td className="px-4 py-3.5">
+                              <span
+                                className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                  ORDER_STATUS_COLORS[o.status] ?? 'bg-muted text-muted-foreground'
+                                }`}
+                              >
+                                {codeLabel('orderStatus', o.status)}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-end font-semibold text-foreground tabular-nums">
+                              <OrderTotal total={o.total} valueNow={o.valueNowEgp} currency={o.currency} />
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-end tabular-nums last:pe-5">
+                              {outstandingOf(o)}
+                            </td>
+                          </tr>
+                        ))}
+                  </tbody>
+                  {!ordersLoading && orderList.length > 0 && (
+                    <tfoot className="border-t border-border bg-muted/35 font-semibold text-foreground">
+                      <tr>
+                        <td colSpan={hasBranches ? 5 : 4} className="px-4 py-3 text-xs text-muted-foreground first:ps-5">
+                          {ts('title')} ({orderList.length})
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end tabular-nums last:pe-5">
+                          <Money
+                            value={displayedOwed}
+                            currency={customer?.currency ?? 'EGP'}
+                            className={displayedOwed > 0 ? 'text-destructive' : 'text-success'}
+                          />
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+              <ul className="space-y-2.5 p-3 md:hidden" aria-busy={ordersLoading}>
+                {ordersLoading
+                  ? repeat(SECTION_SKELETON_ROWS, (i) => <PhoneCardSkeleton key={i} />)
+                  : orderList.map((o) => (
                       <PhoneCard
-                        key={p.id}
-                        testId="customer-payment-card"
-                        topStart={<span className="text-sm text-foreground">{codeLabel('paymentMethod', p.method)}</span>}
-                        topEnd={<span className="text-sm font-medium text-foreground"><Money value={num(p.amount)} currency={p.currency} /></span>}
-                        midStart={<span className="text-xs text-muted-foreground">{formatDate(p.receivedOn)}</span>}
-                        midEnd={<span className="text-xs text-muted-foreground">{codeLabel('paymentStatus', p.status)}</span>}
-                        bottomLabel={credit > 0 ? t('unappliedColumn') : undefined}
-                        bottom={credit > 0 ? <Money value={credit} currency={p.currency} /> : undefined}
+                        key={o.id}
+                        testId="customer-order-card"
+                        topRule={ORDER_TOP_RULE[o.status] ?? 'border-t-border'}
+                        onClick={() => router.push(`/${locale}/sales?order=${o.id}`)}
+                        topStart={
+                          <bdi dir="ltr" className="font-mono text-xs font-semibold text-primary">
+                            {o.orderNo}
+                          </bdi>
+                        }
+                        topEnd={
+                          <span
+                            className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              ORDER_STATUS_COLORS[o.status] ?? 'bg-muted text-muted-foreground'
+                            }`}
+                          >
+                            {codeLabel('orderStatus', o.status)}
+                          </span>
+                        }
+                        midStart={
+                          <span className="text-xs text-muted-foreground">
+                            {formatDate(o.orderedAt ?? o.createdAt)}
+                            {o.branch && (
+                              <>
+                                {' · '}
+                                <LatinText>{o.branch.name}</LatinText>
+                              </>
+                            )}
+                          </span>
+                        }
+                        midEnd={
+                          <span className="text-sm font-semibold text-foreground">
+                            <OrderTotal total={o.total} valueNow={o.valueNowEgp} currency={o.currency} />
+                          </span>
+                        }
+                        bottomLabel={ts('outstanding')}
+                        bottom={outstandingOf(o)}
                       />
-                    );
-                  })}
-            </ul>
-          </>
-        )}
-      </Card>
+                    ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
 
-      {/* This shop's contracts, each opening its own (owner, 2026-10-17). The
-          same list as Payments' Contracts tab, narrowed to the shop. */}
-      <Card title={tk('title')} icon={<FileSignature className="h-4 w-4 text-gray-400" />} testId="customer-contracts">
-        <ContractsList customerId={id} />
-      </Card>
+      {/* Tab Content: Payments */}
+      {activeTab === 'payments' && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card print:hidden">
+          <ListCapNotice capped={paymentsCapped} count={paymentList.length} />
+          {!paymentsLoading && paymentList.length === 0 ? (
+            <EmptyState
+              title={t('noPayments')}
+              description={t('noPaymentsHint')}
+              action={{ label: tp('create'), onClick: () => setShowPay(true) }}
+            />
+          ) : (
+            <>
+              <div className="scrollbar-clean hidden overflow-x-auto md:block">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-border bg-muted/50 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="whitespace-nowrap px-4 py-3 text-start first:ps-5">{tp('receivedOn')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-start">{tp('method')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-start">{tp('status')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-end">{tp('amount')}</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-end last:pe-5">{t('unappliedColumn')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {paymentsLoading
+                      ? repeat(SECTION_SKELETON_ROWS, (i) => (
+                          <tr key={i} data-testid="skeleton-row">
+                            <td className="px-4 py-3.5 first:ps-5"><SkeletonText size="xs" className="w-20" /></td>
+                            <td className="px-4 py-3.5"><Skeleton className="h-5 w-28 rounded-md" /></td>
+                            <td className="px-4 py-3.5"><Skeleton className="h-5 w-20 rounded-full" /></td>
+                            <td className="px-4 py-3.5"><SkeletonText className="w-24" lineClassName="justify-end" /></td>
+                            <td className="px-4 py-3.5 last:pe-5"><SkeletonText className="w-20" lineClassName="justify-end" /></td>
+                          </tr>
+                        ))
+                      : paymentList.map((p) => {
+                          const credit = unappliedOf(p);
+                          return (
+                            <tr
+                              key={p.id}
+                              data-testid="customer-payment-row"
+                              className="transition-colors hover:bg-muted/40"
+                            >
+                              <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground tabular-nums first:ps-5">
+                                {formatDate(p.receivedOn)}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span
+                                  className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${
+                                    METHOD_COLORS[p.method] ?? 'bg-muted text-foreground'
+                                  }`}
+                                >
+                                  {codeLabel('paymentMethod', p.method)}
+                                </span>
+                                {p.reference && (
+                                  <bdi dir="ltr" className="ms-2 font-mono text-xs text-muted-foreground">
+                                    {p.reference}
+                                  </bdi>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span
+                                  className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                    PAYMENT_STATUS_COLORS[p.status] ?? 'bg-muted text-muted-foreground'
+                                  }`}
+                                >
+                                  {codeLabel('paymentStatus', p.status)}
+                                </span>
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3.5 text-end tabular-nums">
+                                <Money
+                                  value={num(p.amount)}
+                                  currency={p.currency}
+                                  className={`font-semibold ${
+                                    p.status === 'REVERSED' ? 'text-muted-foreground line-through' : 'text-foreground'
+                                  }`}
+                                />
+                              </td>
+                              <td className="whitespace-nowrap px-4 py-3.5 text-end tabular-nums last:pe-5">
+                                {credit > 0 ? (
+                                  <span className="inline-flex items-center rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                                    <Money value={credit} currency={p.currency} />
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                  </tbody>
+                  {!paymentsLoading && paymentList.length > 0 && (
+                    <tfoot className="border-t border-border bg-muted/35 font-semibold text-foreground">
+                      <tr>
+                        <td colSpan={3} className="px-4 py-3 text-xs text-muted-foreground first:ps-5">
+                          {tp('title')} ({recordedPayments.length})
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end text-success tabular-nums">
+                          <Money value={paid} currency={customer?.currency ?? 'EGP'} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end tabular-nums last:pe-5">
+                          {totalUnapplied > 0 ? (
+                            <Money value={totalUnapplied} currency={customer?.currency ?? 'EGP'} className="text-warning" />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+              <ul className="space-y-2.5 p-3 md:hidden" aria-busy={paymentsLoading}>
+                {paymentsLoading
+                  ? repeat(SECTION_SKELETON_ROWS, (i) => <PhoneCardSkeleton key={i} />)
+                  : paymentList.map((p) => {
+                      const credit = unappliedOf(p);
+                      return (
+                        <PhoneCard
+                          key={p.id}
+                          testId="customer-payment-card"
+                          topRule={p.status === 'REVERSED' ? 'border-t-chip-warning' : 'border-t-chip-success'}
+                          topStart={
+                            <span className="text-sm font-semibold text-foreground">
+                              {codeLabel('paymentMethod', p.method)}
+                            </span>
+                          }
+                          topEnd={
+                            <span
+                              className={`text-sm font-semibold ${
+                                p.status === 'REVERSED' ? 'text-muted-foreground line-through' : 'text-foreground'
+                              }`}
+                            >
+                              <Money value={num(p.amount)} currency={p.currency} />
+                            </span>
+                          }
+                          midStart={
+                            <span className="text-xs text-muted-foreground">{formatDate(p.receivedOn)}</span>
+                          }
+                          midEnd={
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                PAYMENT_STATUS_COLORS[p.status] ?? 'bg-muted text-muted-foreground'
+                              }`}
+                            >
+                              {codeLabel('paymentStatus', p.status)}
+                            </span>
+                          }
+                          bottomLabel={credit > 0 ? t('unappliedColumn') : undefined}
+                          bottom={
+                            credit > 0 ? (
+                              <span className="text-sm font-semibold text-warning">
+                                <Money value={credit} currency={p.currency} />
+                              </span>
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
 
-      {/* Fetches its own figures, so it starts alongside the customer rather
-          than after it, and shows its own skeleton meanwhile. */}
-      <CustomerStatement
-        customerId={id}
-        customerName={customer?.displayName ?? ''}
-        branch={branchFilter}
-        branchName={branchFilter === NO_BRANCH ? tb('noBranch') : filteredBranch?.name}
-        showBranches={hasBranches && branchFilter === null}
-      />
+      {/* Tab Content: Contracts */}
+      {activeTab === 'contracts' && (
+        <div data-testid="customer-contracts" className="print:hidden">
+          <ContractsList customerId={id} variant="cards" />
+        </div>
+      )}
+
+      {/* Tab Content: Statement */}
+      <div className={activeTab === 'statement' ? 'block' : 'hidden print:block'}>
+        <CustomerStatement
+          customerId={id}
+          customerName={customer?.displayName ?? ''}
+          branch={branchFilter}
+          branchName={branchFilter === NO_BRANCH ? tb('noBranch') : filteredBranch?.name}
+          showBranches={hasBranches && branchFilter === null}
+        />
+      </div>
+
+      {/* Tab Content: Branches */}
+      {activeTab === 'branches' && !isWalkIn && (
+        customer && !branchData.isLoading ? (
+          <BranchesCard customerId={id} data={branchData} selected={branchFilter} onSelect={setBranchFilter} />
+        ) : (
+          <BranchesCardSkeleton />
+        )
+      )}
 
       {customer && (
         <RecordPaymentDialog
@@ -439,68 +754,87 @@ export default function CustomerPage() {
   );
 }
 
-// ─── Skeletons ────────────────────────────────────────────────────────
-// Each traces the real piece beside it: the heading block and its two
-// buttons, a tile, a phone card. Change one, change the other.
+// ─── Components & Skeletons ───────────────────────────────────────────
 
-/** The name, the type · phone line, and the two actions (44px on a phone). */
+function StatTile({
+  label,
+  value,
+  sub,
+  icon: Icon,
+  tone,
+  testId,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: 'info' | 'success' | 'stock';
+  testId?: string;
+}) {
+  const styles = {
+    info: { rule: 'border-t-chip-info', iconBg: 'bg-info/12 text-info', valueText: 'text-info' },
+    success: { rule: 'border-t-chip-success', iconBg: 'bg-success/12 text-success', valueText: 'text-success' },
+    stock: { rule: 'border-t-chip-stock', iconBg: 'bg-stock/12 text-stock', valueText: 'text-foreground' },
+  }[tone];
+
+  return (
+    <div
+      data-testid={testId}
+      className={`relative min-w-0 rounded-xl border border-t-[3px] border-border bg-card p-4 ${styles.rule}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute end-3 top-3 inline-flex size-9 items-center justify-center rounded-full ${styles.iconBg}`}
+      >
+        <Icon className="h-4.5 w-4.5" />
+      </span>
+      <p className="truncate pe-11 text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <div className={`mt-2 truncate text-2xl font-extrabold tracking-tight ${styles.valueText}`}>{value}</div>
+      {sub && <p className="mt-1 truncate text-xs text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
 function CustomerHeaderSkeleton() {
   return (
-    <SkeletonGroup className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-      <div>
-        <SkeletonText size="2xl" className="w-56" />
-        <SkeletonText className="w-40" lineClassName="mt-1" />
+    <SkeletonGroup className="rounded-xl border border-border bg-card p-5 print:hidden">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <Skeleton className="size-12 shrink-0 rounded-xl" />
+          <div className="space-y-2">
+            <SkeletonText size="2xl" className="w-56" />
+            <SkeletonText className="w-44" />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-11 w-36 rounded-lg sm:h-9" />
+          <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
+        </div>
       </div>
-      <div className="flex gap-2">
-        <Skeleton className="h-11 w-36 rounded-lg sm:h-9" />
-        <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {repeat(3, (i) => (
+          <div key={i} className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-4">
+            <SkeletonText size="xs" className="w-24" />
+            <Skeleton className="mt-2 h-7 w-32 rounded" />
+          </div>
+        ))}
       </div>
     </SkeletonGroup>
   );
 }
 
-/** A tile whose label is known and whose figure is not yet. */
 function TileSkeleton({ label }: { label: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
+    <div className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-4">
+      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
       <SkeletonGroup>
-        <SkeletonText size="xl" className="w-28" lineClassName="mt-1" />
+        <Skeleton className="mt-2 h-7 w-32 rounded" />
       </SkeletonGroup>
     </div>
   );
 }
 
-/** Rows a section shows while its list loads. */
-const SECTION_SKELETON_ROWS = 3;
-
-function Tile({
-  label,
-  value,
-  tone,
-  testId,
-  hint,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone?: 'red' | 'green';
-  testId?: string;
-  /** A line under the figure, e.g. "across 3 branches". */
-  hint?: string;
-}) {
-  return (
-    <div data-testid={testId} className="rounded-xl border border-gray-200 bg-white p-4">
-      <p className="text-xs text-gray-500">{label}</p>
-      <p className={`mt-1 text-xl font-bold ${tone === 'red' ? 'text-red-600' : tone === 'green' ? 'text-green-600' : 'text-gray-900'}`}>
-        {value}
-      </p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-/** All · each branch · on the owner: narrows the orders and the statement to one. */
-function BranchChips({
+function BranchSwitcher({
   branches,
   withNone,
   selected,
@@ -522,15 +856,17 @@ function BranchChips({
       aria-pressed={selected === value}
       data-testid="branch-chip"
       onClick={() => onSelect(value)}
-      className={`min-h-11 cursor-pointer rounded-full px-2.5 py-1 text-xs sm:min-h-0 ${
-        selected === value ? 'bg-primary-50 font-medium text-primary-700' : 'text-muted-foreground hover:bg-muted'
+      className={`min-h-9 cursor-pointer rounded-md px-3 py-1 text-xs transition-colors sm:min-h-0 ${
+        selected === value
+          ? 'bg-muted font-semibold text-foreground'
+          : 'text-muted-foreground hover:text-foreground'
       }`}
     >
       <LatinText>{label}</LatinText>
     </button>
   );
   return (
-    <div className="mb-3 flex flex-wrap gap-1 print:hidden">
+    <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-border bg-background/60 p-1 print:hidden">
       {chip(null, allLabel)}
       {branches.map((b) => chip(b.id, b.name))}
       {withNone && chip(NO_BRANCH, noneLabel)}
@@ -538,22 +874,10 @@ function BranchChips({
   );
 }
 
-function Card({ title, icon, children, testId }: { title: string; icon: React.ReactNode; children: React.ReactNode; testId?: string }) {
-  return (
-    <div data-testid={testId} className="rounded-xl border border-gray-200 bg-white p-5 print:hidden">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">{icon}{title}</h2>
-      {children}
-    </div>
-  );
-}
-
-/**
- * One order or payment on a phone: two pairs, each start and end of its line,
- * then an optional labelled amount under a hairline. A five-column row folded
- * into a two-column grid left the fifth value alone in the middle.
- */
 function PhoneCard({
   testId,
+  topRule = 'border-t-border',
+  onClick,
   topStart,
   topEnd,
   midStart,
@@ -562,6 +886,8 @@ function PhoneCard({
   bottom,
 }: {
   testId: string;
+  topRule?: string;
+  onClick?: () => void;
   topStart: React.ReactNode;
   topEnd: React.ReactNode;
   midStart: React.ReactNode;
@@ -570,17 +896,23 @@ function PhoneCard({
   bottom?: React.ReactNode;
 }) {
   return (
-    <li data-testid={testId} className="rounded-lg border border-border p-3">
+    <li
+      data-testid={testId}
+      onClick={onClick}
+      className={`rounded-xl border border-t-[3px] border-border bg-card p-3.5 ${topRule} ${
+        onClick ? 'cursor-pointer hover:border-primary/45' : ''
+      }`}
+    >
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate">{topStart}</span>
         <span className="shrink-0">{topEnd}</span>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-3">
+      <div className="mt-1.5 flex items-center justify-between gap-3">
         <span className="min-w-0">{midStart}</span>
         <span className="shrink-0 whitespace-nowrap tabular-nums">{midEnd}</span>
       </div>
       {bottomLabel && (
-        <div className="mt-2 flex items-center justify-between gap-3 border-t border-border pt-2">
+        <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border pt-2">
           <span className="text-xs text-muted-foreground">{bottomLabel}</span>
           <span className="whitespace-nowrap tabular-nums">{bottom}</span>
         </div>
@@ -589,17 +921,22 @@ function PhoneCard({
   );
 }
 
-/** The card above while its list loads. */
 function PhoneCardSkeleton() {
   return (
-    <li data-testid="skeleton-row" className="rounded-lg border border-border p-3">
+    <li data-testid="skeleton-row" className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-3.5">
       <SkeletonGroup>
-        {/* Each row of the real card is a line of the page's base text (its outer
-            spans set no size), so 24px, not the 20px of text-sm: three rows of
-            text-sm came out 12px short of the card that replaced them. */}
-        <div className="flex justify-between"><SkeletonText size="base" className="w-28" /><SkeletonText size="base" className="w-16" /></div>
-        <div className="mt-1 flex justify-between"><SkeletonText size="base" className="w-20" /><SkeletonText size="base" className="w-24" /></div>
-        <div className="mt-2 flex justify-between border-t border-border pt-2"><SkeletonText size="base" className="w-16" /><SkeletonText size="base" className="w-24" /></div>
+        <div className="flex justify-between">
+          <SkeletonText size="base" className="w-28" />
+          <SkeletonText size="base" className="w-16" />
+        </div>
+        <div className="mt-1.5 flex justify-between">
+          <SkeletonText size="base" className="w-20" />
+          <SkeletonText size="base" className="w-24" />
+        </div>
+        <div className="mt-2.5 flex justify-between border-t border-border pt-2">
+          <SkeletonText size="base" className="w-16" />
+          <SkeletonText size="base" className="w-24" />
+        </div>
       </SkeletonGroup>
     </li>
   );

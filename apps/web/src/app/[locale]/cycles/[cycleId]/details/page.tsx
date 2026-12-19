@@ -32,14 +32,14 @@ import { CycleStock, CycleStockSkeleton } from '@/components/cycles/cycle-stock'
 import { useCycleDamages } from '@/components/cycles/cycle-damages';
 import { CyclePartPills } from '@/components/cycles/cycle-parts';
 import { CycleStatusButton } from '@/components/cycles/cycle-status-button';
-import { CycleTransfersSection, MoveLeftoversButton, useCycleTransfers } from '@/components/cycles/cycle-transfers';
+import { CycleTransfersSection, CycleTransfersSkeleton, MoveLeftoversButton, useCycleTransfers } from '@/components/cycles/cycle-transfers';
 import { FundingCard, FundingCardSkeleton } from '@/components/cycles/funding-card';
 import { locateGoods } from '@/components/cycles/goods-location';
 import { GoodsLocationCards, GoodsLocationSkeleton } from '@/components/cycles/goods-location-cards';
 import { KeepOpenButton } from '@/components/cycles/keep-open-dialog';
 import { ProfitCard, ProfitCardSkeleton, type CycleProfit } from '@/components/cycles/profit-card';
 import { RemainderPanel, RemainderPanelSkeleton } from '@/components/cycles/remainder-panel';
-import { TakeMoneyCard } from '@/components/cycles/take-money-card';
+import { TakeMoneyCard, TakeMoneyCardSkeleton } from '@/components/cycles/take-money-card';
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
 import { PaidByFriend } from '@/components/lenders/paid-by-friend';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
@@ -81,7 +81,7 @@ export default function CycleDetailsPage() {
     return (
       <div className="space-y-6">
         {back}
-        {legacyId || cached?.kind === 'REMAINDER' ? <RemainderPanelSkeleton /> :
+        {legacyId || cached?.kind === 'REMAINDER' ? <RemainderPanelSkeleton tab={page && !params?.get('tab') ? 'money' : tab} /> :
           <CycleDetailSkeleton direct={cached?.originType === 'UAE_DIRECT'} tab={tab} />}
       </div>
     );
@@ -439,12 +439,21 @@ function CycleDetailSkeleton({
             <ProfitCardSkeleton />
           </div>
           <div className="space-y-6">
-            <TimelineCardSkeleton />
+            <TimelineCardSkeleton compact />
+            <CycleTransfersSkeleton />
           </div>
         </div>
       )}
       {tab === 'shipment' && <ShipmentPanelSkeleton inside />}
-      {tab === 'money' && <FundingCardSkeleton />}
+      {tab === 'money' && (
+        <div className="space-y-6">
+          <FundingCardSkeleton />
+          <TakeMoneyCardSkeleton />
+          <div className="flex items-center justify-between rounded-xl border border-t-[3px] border-border border-t-chip-warning bg-card p-5">
+            <SkeletonText className="w-32" /><Skeleton className="h-8 w-24 rounded-lg" />
+          </div>
+        </div>
+      )}
       {tab === 'stock' && <CycleStockSkeleton />}
       {tab === 'timeline' && <TimelineCardSkeleton />}
     </SkeletonRegion>

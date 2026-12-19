@@ -8,7 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { CustomerLink } from '@/components/ui/entity-link';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonText, SkeletonRegion, repeat } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { Link } from '@/i18n/navigation';
 import { Mail, MapPin, Phone } from '@/components/ui/icons';
@@ -120,11 +120,35 @@ export function OnlineOrderDetail({
             {apiError(query.error, td('loadFailed'))}
           </p>
         ) : (
-          <div data-testid="online-order-skeleton" className="space-y-3">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
+          <SkeletonRegion testId="online-order-skeleton" className="space-y-6">
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <Skeleton className="h-5 w-24 rounded-full" /><SkeletonText className="w-36" /><SkeletonText className="w-44" />
+            </div>
+            <div className="space-y-2">
+              <SkeletonText size="xs" className="w-20" />
+              <div className="flex gap-2"><Skeleton className="h-11 w-32" /><Skeleton className="h-11 w-28" /></div>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2">
+              {repeat(2, (i) => (
+                <div key={i} className="space-y-2">
+                  <SkeletonText size="xs" className="w-24" />
+                  <SkeletonText className="w-36" />
+                  <Skeleton className={i ? 'h-5 w-3/4' : 'h-11 w-36 sm:h-9'} />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <SkeletonText size="xs" className="w-28" />
+              <div className="divide-y divide-border rounded-[10px] border border-border">
+                {repeat(3, (i) => (
+                  <div key={i} className="grid grid-cols-2 gap-1 px-3 py-2.5 md:grid-cols-[2fr_1fr_1fr]">
+                    <SkeletonText className="w-3/4" lineClassName="col-span-2 md:col-span-1" />
+                    <SkeletonText className="w-16" /><SkeletonText className="w-20" lineClassName="justify-end" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </SkeletonRegion>
         )}
       </Dialog>
     );

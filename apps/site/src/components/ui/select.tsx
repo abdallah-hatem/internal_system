@@ -1,32 +1,51 @@
-import type { SelectHTMLAttributes } from 'react';
+'use client';
+
+import * as SelectPrimitive from '@radix-ui/react-select';
+import { useLocale } from 'next-intl';
 import { Icon } from './icons';
 
-/**
- * The shop's select: the platform picker (best on a phone) inside a field
- * drawn by the design — solid surface, 54px, label kept outside.
- */
-export function Select({
-  options,
-  placeholder,
-  className,
-  invalid,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { options: { value: string; label: string }[]; placeholder?: string; invalid?: boolean }) {
+interface SelectProps {
+  id: string;
+  name?: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+  className?: string;
+  invalid?: boolean;
+  required?: boolean;
+  'aria-describedby'?: string;
+}
+
+export function Select({ id, name, value, onValueChange, options, placeholder, className, invalid, required, 'aria-describedby': describedBy }: SelectProps) {
+  const dir = useLocale() === 'ar' ? 'rtl' : 'ltr';
   return (
-    <div className={`in${invalid ? ' bad' : ''}${className ? ` ${className}` : ''}`}>
-      <select {...props} aria-invalid={invalid || undefined}>
-        {placeholder !== undefined && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <Icon name="caretDown" weight="bold" />
-    </div>
+    <SelectPrimitive.Root dir={dir} name={name} value={value} onValueChange={onValueChange} required={required} disabled={!options.length}>
+      <SelectPrimitive.Trigger
+        id={id}
+        className={`in shop-select${invalid ? ' bad' : ''}${className ? ` ${className}` : ''}`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+      >
+        <SelectPrimitive.Value placeholder={placeholder} />
+        <SelectPrimitive.Icon asChild>
+          <Icon name="caretDown" weight="bold" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content className="shop-options" position="popper" align="start" sideOffset={6} collisionPadding={12}>
+          <SelectPrimitive.Viewport className="shop-options-list scrollbar-clean">
+            {options.map((option) => (
+              <SelectPrimitive.Item className="shop-option" key={option.value} value={option.value}>
+                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemIndicator>
+                  <Icon name="check" weight="bold" />
+                </SelectPrimitive.ItemIndicator>
+              </SelectPrimitive.Item>
+            ))}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }

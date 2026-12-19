@@ -5,7 +5,10 @@ import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
 import { Select } from '@/components/ui/select';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { ProfitSplit, SettlementWaterfall } from '@/components/settlements/settlement-charts';
+import { cn } from '@/lib/utils';
+import type { AxiosError } from 'axios';
+import { useTranslations } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -13,10 +16,7 @@ import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
-import {
-  Scale, Loader2, TrendingUp, TrendingDown,
-  CheckCircle2, Wallet, RotateCcw, Calculator, 
-} from '@/components/ui/icons';
+import { Scale, Loader2, CheckCircle2, Wallet, RotateCcw, Calculator } from '@/components/ui/icons';
 import { EmptyState } from '@/components/ui/empty-state';
 
 import { useApiError } from '@/lib/api-error';
@@ -53,14 +53,11 @@ interface Settlement {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  DRAFT: 'bg-gray-100 text-gray-700',
-  APPROVED: 'bg-blue-100 text-blue-700',
-  PAID: 'bg-green-100 text-green-700',
-  REVERSED: 'bg-red-100 text-red-700',
+  DRAFT: 'bg-warning/10 text-warning',
+  APPROVED: 'bg-info/10 text-info',
+  PAID: 'bg-success/10 text-success',
+  REVERSED: 'bg-destructive/10 text-destructive',
 };
-
-const isBlank = (v: unknown) =>
-  v === null || v === undefined || !Number.isFinite(Number(v));
 
 type SettlementPermissions = { calculate: boolean; approve: boolean; pay: boolean; reverse: boolean };
 
@@ -90,6 +87,7 @@ export default function SettlementsPage() {
     const query = q.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
+  const [focusedId, setFocusedId] = useState('');
   const [warnings, setWarnings] = useState<SettlementWarning[]>([]);
   // An investor reads their cycles' settlements and their own line; every
   // write here is a partner's (R1b). Each flag mirrors its endpoint's @Roles.
@@ -131,6 +129,7 @@ export default function SettlementsPage() {
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['settlements'] }),
+      queryClient.invalidateQueries({ queryKey: ['partner-accounts'] }),
       refetchNow(['users', 'participation']),
       refetchNow(['running-costs']),
       queryClient.invalidateQueries({ queryKey: ['cycles'] }),
@@ -144,18 +143,14 @@ export default function SettlementsPage() {
       queryClient.invalidateQueries({ queryKey: ['take-money'] }),
     ]);
 
-  const onError = (e: any) =>
-    addToast(
-      apiError(e, tc('operationFailed')),
-      'error',
-    );
+  const onError = (e: unknown) => addToast(apiError(e, tc('operationFailed')), 'error');
 
   const calcMutation = useMutation({
-    mutationFn: (cycleId: string) =>
-      api.post(`/settlements/calculate/${cycleId}`).then((r) => r.data),
-    onSuccess: (data: any) => {
+    mutationFn: (cycleId: string) => api.post(`/settlements/calculate/${cycleId}`).then((r) => r.data),
+    onSuccess: async (data: { data?: { id: string }; warnings?: SettlementWarning[] }) => {
+      setFocusedId(data?.data?.id ?? '');
       setWarnings(data?.warnings ?? []);
-      refresh();
+      await refresh();
       addToast(t('calculated'), 'success');
     },
     onError,
@@ -187,8 +182,8 @@ export default function SettlementsPage() {
     // three made Mark paid fail every time it was pressed.
     mutationFn: ({ id, action, body }: { id: string; action: string; body?: unknown }) =>
       api.post(`/settlements/${id}/${action}`, body ?? {}),
-    onSuccess: () => {
-      refresh();
+    onSuccess: async () => {
+      await refresh();
       setReversing(null);
       setReverseReason('');
       setStockPrompt(null);
@@ -198,19 +193,26 @@ export default function SettlementsPage() {
   });
 
   const payMutation = useMutation({
-    mutationFn: ({ id, acceptRemainingStock, leaveIn }: { id: string; acceptRemainingStock?: boolean; leaveIn?: string[] }) =>
+    mutationFn: ({
+      id,
+      acceptRemainingStock,
+      leaveIn,
+    }: {
+      id: string;
+      acceptRemainingStock?: boolean;
+      leaveIn?: string[];
+    }) =>
       api.post(`/settlements/${id}/pay`, {
         ...(acceptRemainingStock ? { acceptRemainingStock } : {}),
         ...(leaveIn && leaveIn.length > 0 ? { leaveInPartnerUserIds: leaveIn } : {}),
       }),
-    onSuccess: () => {
-      refresh();
-      void queryClient.invalidateQueries({ queryKey: ['partner-accounts'] });
+    onSuccess: async () => {
+      await refresh();
       setStockPrompt(null);
       setLeaveInFor(null);
       addToast(t('paid'), 'success');
     },
-    onError: (e: any, variables) => {
+    onError: (e: AxiosError<{ error?: { code?: string; params?: Record<string, unknown> } }>, variables) => {
       // Closing a cycle that still holds stock writes that cost off, so the API
       // refuses until it is asked for deliberately. Ask, rather than showing a
       // refusal the person cannot act on.
@@ -260,45 +262,61 @@ export default function SettlementsPage() {
   // rather than a blank picker whose Calculate would answer "not found".
   const chosenCycle = cycleList.some((c) => c.id === selectedCycle) ? selectedCycle : '';
 
+  const busy = calcMutation.isPending || actionMutation.isPending || payMutation.isPending;
+  const current =
+    list.find((s) => s.id === focusedId && (!selectedCycle || s.cycle?.id === selectedCycle)) ??
+    list.find((s) => s.cycle?.id === selectedCycle) ??
+    (chosenCycle ? undefined : list[0]);
+  const choose = (cycle: string, id = '') => {
+    setFocusedId(id);
+    setWarnings([]);
+    setSelectedCycle(cycle);
+  };
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <Scale className="h-6 w-6 text-primary-600" /> {t('title')}
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <Scale className="h-6 w-6 text-primary" /> {t('title')}
         </h1>
 
         {may.calculate && (
-        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-          <label htmlFor="cycle-select" className="sr-only">
-            {t('selectCycle')}
-          </label>
-          <Select
-            id="cycle-select"
-            className="min-w-0 flex-1 sm:w-64 sm:flex-none"
-            value={chosenCycle}
-            onChange={setSelectedCycle}
-            placeholder={t('selectCycle')}
-            searchPlaceholder={tph('searchCycles')}
-            options={cycleList.map((c) => ({
-              value: c.id,
-              label: c.label,
-              hint: [c.originType && codeLabel('originType', c.originType), c.status && codeLabel('cycleStatus', c.status)].filter(Boolean).join(' · '),
-            }))}
-          />
-          <button
-            type="button"
-            onClick={() => calcMutation.mutate(chosenCycle)}
-            disabled={!chosenCycle || calcMutation.isPending}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {calcMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Calculator className="h-4 w-4" />
-            )}
-            {t('calculate')}
-          </button>
-        </div>
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+            <label htmlFor="cycle-select" className="sr-only">
+              {t('selectCycle')}
+            </label>
+            <Select
+              id="cycle-select"
+              className="min-w-0 flex-1 sm:w-64 sm:flex-none"
+              value={chosenCycle}
+              disabled={busy}
+              onChange={(next) => choose(next)}
+              placeholder={t('selectCycle')}
+              searchPlaceholder={tph('searchCycles')}
+              options={cycleList.map((c) => ({
+                value: c.id,
+                label: c.label,
+                hint: [
+                  c.originType && codeLabel('originType', c.originType),
+                  c.status && codeLabel('cycleStatus', c.status),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              }))}
+            />
+            <button
+              type="button"
+              onClick={() => calcMutation.mutate(chosenCycle)}
+              disabled={!chosenCycle || busy}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {calcMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Calculator className="h-4 w-4" />
+              )}
+              {t('calculate')}
+            </button>
+          </div>
         )}
       </div>
 
@@ -307,25 +325,67 @@ export default function SettlementsPage() {
       <ListCapNotice capped={capped} count={settlements.length} />
 
       {isLoading ? (
-        <SkeletonRegion className="space-y-5">
-          {repeat(SKELETON_CARDS, (i) => <SettlementCardSkeleton key={i} />)}
-        </SkeletonRegion>
-      ) : list.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200">
+        <SettlementsSkeleton showSplit={may.calculate} />
+      ) : !list.length ? (
+        <div className="bg-card rounded-xl border border-border">
           <EmptyState icon={Scale} title={t('empty')} description={t('emptyHint')} />
         </div>
       ) : (
-        <div className="space-y-5">
-          {list.map((s) => (
+        <div className={settlementLayout}>
+          <div className={settlementRail}>
+            {list.map((s) => {
+              const active = current?.id === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  data-testid="settlement-choice"
+                  data-cycle={s.cycle?.code}
+                  aria-pressed={active}
+                  disabled={busy}
+                  onClick={() => choose(s.cycle?.id ?? '', s.id)}
+                  className={cn(
+                    'block w-full cursor-pointer border-s-[3px] p-4 text-start focus-visible:outline-offset-[-3px]',
+                    active ? 'border-s-primary bg-primary/5' : 'border-s-transparent hover:bg-muted',
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <bdi dir="ltr" className="font-mono text-sm font-bold">
+                      {s.cycle?.code ?? '—'}
+                    </bdi>
+                    <span className={cn('rounded-full px-2 py-1 text-xs font-semibold', STATUS_STYLE[s.status])}>
+                      {codeLabel('settlementStatus', s.status)}
+                    </span>
+                  </span>
+                  <span className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+                    {t('profit')}
+                    <span
+                      className={cn(
+                        'text-sm font-bold tabular-nums',
+                        Number(s.grossProfitEgp) < 0 ? 'text-destructive' : 'text-foreground',
+                      )}
+                    >
+                      {s.grossProfitEgp == null ? '—' : <Money value={s.grossProfitEgp} />}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {current ? (
             <SettlementCard
-              key={s.id}
-              settlement={s}
+              key={current.id}
+              settlement={current}
               t={t}
               may={may}
-              onAction={(action) => onAction(s.id, action)}
-              busy={actionMutation.isPending || payMutation.isPending}
+              onAction={(action) => onAction(current.id, action)}
+              busy={busy}
             />
-          ))}
+          ) : (
+            <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              {t('chooseFirst')}
+            </div>
+          )}
         </div>
       )}
 
@@ -340,7 +400,7 @@ export default function SettlementsPage() {
               <button
                 type="button"
                 onClick={() => setReversing(null)}
-                className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
+                className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg"
               >
                 {tc('cancel')}
               </button>
@@ -348,7 +408,7 @@ export default function SettlementsPage() {
                 type="submit"
                 form="settlements-1-form"
                 disabled={actionMutation.isPending}
-                className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 inline-flex items-center gap-2"
+                className="px-4 py-2 text-sm bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90 disabled:opacity-50 inline-flex items-center gap-2"
               >
                 {actionMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('reverse')}
@@ -356,7 +416,8 @@ export default function SettlementsPage() {
             </>
           }
         >
-          <ValidatedForm id="settlements-1-form"
+          <ValidatedForm
+            id="settlements-1-form"
             onSubmit={(e) => {
               e.preventDefault();
               actionMutation.mutate({
@@ -368,8 +429,9 @@ export default function SettlementsPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="reverse-reason" className="block text-sm font-medium text-gray-700 mb-1">
-                {t('reverseReason')}<span className="text-red-500 ms-1">*</span>
+              <label htmlFor="reverse-reason" className="block text-sm font-medium text-foreground mb-1">
+                {t('reverseReason')}
+                <span className="text-destructive ms-1">*</span>
               </label>
               <textarea
                 id="reverse-reason"
@@ -379,25 +441,26 @@ export default function SettlementsPage() {
                 minLength={3}
                 rows={3}
                 placeholder={t('reverseReasonHint')}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
           </ValidatedForm>
         </Dialog>
       )}
 
-      {leaveInFor && (() => {
-        const s = list.find((x) => x.id === leaveInFor);
-        return s ? (
-          <LeaveInDialog
-            cycleCode={s.cycle?.code ?? ''}
-            lines={s.lines}
-            paying={payMutation.isPending}
-            onPay={(leaveIn) => payMutation.mutate({ id: s.id, leaveIn })}
-            onClose={() => setLeaveInFor(null)}
-          />
-        ) : null;
-      })()}
+      {leaveInFor &&
+        (() => {
+          const s = list.find((x) => x.id === leaveInFor);
+          return s ? (
+            <LeaveInDialog
+              cycleCode={s.cycle?.code ?? ''}
+              lines={s.lines}
+              paying={payMutation.isPending}
+              onPay={(leaveIn) => payMutation.mutate({ id: s.id, leaveIn })}
+              onClose={() => setLeaveInFor(null)}
+            />
+          ) : null;
+        })()}
 
       {/* Unsold stock keeps its cost with the cycle, so closing writes it off —
           or its leftovers move to another cycle at their cost (L5). */}
@@ -410,7 +473,11 @@ export default function SettlementsPage() {
           remainder={stockPrompt.remainder}
           paying={payMutation.isPending}
           onPay={(accept) =>
-            payMutation.mutate({ id: stockPrompt.id, acceptRemainingStock: accept || undefined, leaveIn: stockPrompt.leaveIn })
+            payMutation.mutate({
+              id: stockPrompt.id,
+              acceptRemainingStock: accept || undefined,
+              leaveIn: stockPrompt.leaveIn,
+            })
           }
           onClose={() => setStockPrompt(null)}
         />
@@ -421,87 +488,57 @@ export default function SettlementsPage() {
 
 // ─── Card ─────────────────────────────────────────────────────────────
 /** Cards the list shows while it loads: each is tall, so two fill the screen. */
-const SKELETON_CARDS = 2;
+const settlementLayout = 'grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17.5rem_minmax(0,1fr)]';
 
-/**
- * The top of `SettlementCard` below, traced: the cycle code and status over
- * its 28px actions, the four-figure P&L strip, the participants (a table from
- * md, cards below it) and the footnote. The breakdown under them depends on
- * the settlement and is left out. Change the card, change this.
- */
-function SettlementCardSkeleton() {
-  // Arabic words are shorter: on a phone the actions fit beside the code, and the footnote takes two lines, not three.
-  const english = useLocale() !== 'ar';
+const settlementRail = 'scrollbar-clean max-h-60 overflow-y-auto rounded-xl border border-border bg-card divide-y divide-border lg:max-h-[70vh]';
+
+function SettlementsSkeleton({ showSplit }: { showSplit: boolean }) {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-muted">
-        <div className="flex min-w-0 items-center gap-3">
-          <SkeletonText className="w-24" />
-          <Skeleton className="h-5 w-16 rounded-full" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className={`h-7 rounded-lg ${english ? 'w-20' : 'w-14'}`} />
-          <Skeleton className={`h-7 rounded-lg ${english ? 'w-20' : 'w-14'}`} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-muted border-b border-muted">
-        {repeat(4, (i) => (
-          <div key={i} className="min-w-0 px-4 py-3 sm:px-5">
-            <SkeletonText size="xs" className="w-16" lineClassName="mb-0.5" />
-            <SkeletonText className="w-24" />
-            {/* Unsold stock's unit count (11px), on the last figure. */}
-            {i === 3 && <SkeletonText size="xs" className="h-2 w-12" lineClassName="mt-0.5 h-[16.5px]" />}
+    <SkeletonRegion className={settlementLayout} testId="settlements-skeleton">
+      <div className={settlementRail}>
+        {repeat(5, (i) => (
+          <div key={i} className="space-y-2 p-4">
+            <div className="flex justify-between"><SkeletonText className="w-16" /><Skeleton className="h-6 w-20 rounded-full" /></div>
+            <div className="flex justify-between"><SkeletonText size="xs" className="w-12" /><SkeletonText className="w-20" /></div>
           </div>
         ))}
       </div>
-
-      {/* The unsold-stock warning: a settlement worked out while some of the cycle is still on the shelf. */}
-      <div className="px-5 py-2 border-b border-muted">
-        <SkeletonText size="xs" className="w-2/3" />
-        <SkeletonText size="xs" className="w-1/3" lineClassName="sm:hidden" />
-      </div>
-
-      <div className="divide-y divide-muted md:hidden">
-        {repeat(3, (i) => (
-          <div key={i} className="px-4 py-3">
-            <SkeletonText size="base" className="w-32" />
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
-              {repeat(5, (c) => (
-                <div key={c} className="min-w-0">
-                  <SkeletonText size="xs" className="w-14" />
-                  <SkeletonText className="w-20" />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="hidden md:block">
-        <Skeleton className="h-8 w-full rounded-none" />
-        <div className="divide-y divide-muted">
-          {repeat(3, (i) => (
-            <div key={i} className="flex items-center justify-between gap-4 px-5 py-3">
-              <SkeletonText className="w-32" />
-              <div className="flex gap-8">
-                {repeat(5, (c) => <SkeletonText key={c} className="w-16" />)}
-              </div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border p-4 sm:px-5">
+          <SkeletonText className="w-36" /><Skeleton className="h-9 w-24" />
+        </div>
+        <div className="@container space-y-3 p-4 sm:p-5">
+          <SkeletonText className="w-32" lineClassName="mb-4" />
+          {repeat(4, (i) => (
+            <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 @lg:grid-cols-[9rem_minmax(0,1fr)_10rem]">
+              <SkeletonText className="w-24" />
+              <Skeleton className="col-span-2 row-start-2 h-3 @lg:col-span-1 @lg:col-start-2 @lg:row-start-1 @lg:h-5" />
+              <SkeletonText className="w-20" lineClassName="justify-end" />
             </div>
           ))}
         </div>
+        <div className="bg-muted/40 px-5 py-3"><SkeletonText size="xs" className="w-44" /></div>
+        {showSplit && (
+          <div className="space-y-3 border-y border-border p-4 sm:p-5">
+            <SkeletonText className="w-28" /><Skeleton className="h-5" /><SkeletonText size="xs" className="w-2/3" />
+          </div>
+        )}
+        <div className="divide-y divide-border">
+          {repeat(3, (i) => (
+            <div key={i} className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-5">
+              <SkeletonText className="w-24" lineClassName="col-span-2 md:col-span-1" />
+              {repeat(4, (j) => (
+                <div key={j}>
+                  <SkeletonText size="xs" className="w-14" lineClassName="md:hidden" />
+                  <SkeletonText className="w-16" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-border"><PayoutBreakdownSkeleton /></div>
       </div>
-
-      <div className="border-t border-border">
-        <PayoutBreakdownSkeleton />
-      </div>
-
-      <div className="px-5 py-2 border-t border-muted">
-        {/* One line on a desktop; three on a phone in English, two in Arabic. */}
-        <SkeletonText size="xs" className="w-2/3 h-2" lineClassName="h-[16.5px]" />
-        <SkeletonText size="xs" className="w-full h-2" lineClassName="h-[16.5px] sm:hidden" />
-        {english && <SkeletonText size="xs" className="w-1/2 h-2" lineClassName="h-[16.5px] sm:hidden" />}
-      </div>
-    </div>
+    </SkeletonRegion>
   );
 }
 
@@ -521,19 +558,23 @@ function SettlementCard({
   const codeLabel = useCodeLabel();
   const tAccounts = useTranslations('accounts');
   const { formatNumber } = useNumberFormat();
-  const profit = Number(s.grossProfitEgp ?? 0);
+
   const remaining = Number(s.unitsRemaining ?? 0);
 
   return (
-    <div data-testid="settlement-card" data-cycle={s.cycle?.code} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-gray-100">
+    <div
+      data-testid="settlement-card"
+      data-cycle={s.cycle?.code}
+      className="bg-card rounded-xl border border-border overflow-hidden"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-border">
         <div className="flex min-w-0 items-center gap-3">
-          <span dir="ltr" className="font-mono text-sm text-gray-700 whitespace-nowrap">
+          <span dir="ltr" className="font-mono text-sm text-foreground whitespace-nowrap">
             {s.cycle?.code ?? '—'}
           </span>
           <span
             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-              STATUS_STYLE[s.status] ?? 'bg-gray-100 text-gray-600'
+              STATUS_STYLE[s.status] ?? 'bg-muted text-muted-foreground'
             }`}
           >
             {codeLabel('settlementStatus', s.status)}
@@ -557,50 +598,30 @@ function SettlementCard({
             </ActionButton>
           )}
           {may.reverse && s.status !== 'REVERSED' && (
-            <ActionButton
-              onClick={() => onAction('reverse')}
-              busy={busy}
-              icon={RotateCcw}
-              tone="danger"
-            >
+            <ActionButton onClick={() => onAction('reverse')} busy={busy} icon={RotateCcw} tone="danger">
               {t('reverse')}
             </ActionButton>
           )}
         </div>
       </div>
 
-      {/* P&L strip. No lump "Expenses": the costs are itemised in the
-          breakdown below (§8 "a payout explains itself", L7). */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 border-b border-gray-100">
-        <Metric label={t('revenue')} value={s.revenueEgp} />
-        <Metric label={t('cogs')} value={s.cogsEgp} />
-        <Metric
-          label={t('profit')}
-          value={s.grossProfitEgp}
-          tone={profit >= 0 ? 'good' : 'bad'}
-          icon={profit >= 0 ? TrendingUp : TrendingDown}
-        />
-        <Metric
-          label={t('unsoldStock')}
-          value={s.unsoldValueEgp}
-          hint={remaining > 0 ? t('unitsCount', { units: formatNumber(remaining) }) : undefined}
-        />
-      </div>
-
-      {/* A cycle cannot settle while a friend is owed (§18): who, and how much. */}
       {s.cycle && s.status === 'DRAFT' && <LenderDebtNotice cycleId={s.cycle.id} />}
-
-      {remaining > 0 && (
-        <p className="px-5 py-2 text-xs text-amber-700 bg-amber-50 border-b border-amber-100">
-          {t('unsoldWarning', { units: formatNumber(remaining) })}
-        </p>
-      )}
+      <SettlementWaterfall figures={s} />
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs',
+          remaining > 0 ? 'bg-warning/10 text-warning' : 'bg-muted/40 text-muted-foreground',
+        )}
+      >
+        <span className="flex items-center gap-2">
+          {t('unsoldStock')} {s.unsoldValueEgp == null ? '—' : <Money value={s.unsoldValueEgp} className="font-bold" />}
+        </span>
+        {remaining > 0 && <span>{t('unsoldWarning', { units: formatNumber(remaining) })}</span>}
+      </div>
+      {may.calculate && <ProfitSplit rows={participantRows(s.lines ?? [])} />}
 
       {/* Participants */}
-      <SettlementParticipants
-        lines={s.lines ?? []}
-        cycleCode={s.cycle?.code}
-      />
+      <SettlementParticipants lines={s.lines ?? []} cycleCode={s.cycle?.code} />
 
       {/* Line by line, before approving, approved and paid (§8, L7). */}
       {s.breakdown && (
@@ -608,45 +629,22 @@ function SettlementCard({
           <PayoutBreakdownView
             breakdown={s.breakdown}
             status={s.status}
-            names={Object.fromEntries(
-              participantRows(s.lines ?? []).map((r) => [r.key, r.name ?? '']),
-            )}
+            names={Object.fromEntries(participantRows(s.lines ?? []).map((r) => [r.key, r.name ?? '']))}
           />
         </div>
       )}
 
-      <p className="px-5 py-2 text-[11px] text-gray-400 border-t border-gray-100">
-        {t('footnote')}
-      </p>
-    </div>
-  );
-}
-
-function Metric({
-  label, value, tone, icon: Icon, hint,
-}: {
-  label: string;
-  value: number | string | null | undefined;
-  tone?: 'good' | 'bad';
-  icon?: React.ComponentType<{ className?: string }>;
-  hint?: string;
-}) {
-  const color =
-    tone === 'good' ? 'text-green-700' : tone === 'bad' ? 'text-red-600' : 'text-gray-900';
-  return (
-    <div className="min-w-0 px-4 py-3 sm:px-5">
-      <p className="text-xs text-gray-500 mb-0.5">{label}</p>
-      <p className={`text-sm font-semibold tabular-nums flex items-center gap-1 whitespace-nowrap ${color}`}>
-        {Icon && <Icon className="h-3.5 w-3.5" />}
-        {isBlank(value) ? '—' : <Money value={value as number} />}
-      </p>
-      {hint && <p className="text-[11px] text-gray-400 mt-0.5">{hint}</p>}
+      <p className="px-5 py-2 text-[11px] text-muted-foreground border-t border-border">{t('footnote')}</p>
     </div>
   );
 }
 
 function ActionButton({
-  onClick, busy, icon: Icon, children, tone,
+  onClick,
+  busy,
+  icon: Icon,
+  children,
+  tone,
 }: {
   onClick: () => void;
   busy: boolean;
@@ -661,8 +659,8 @@ function ActionButton({
       disabled={busy}
       className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
         tone === 'danger'
-          ? 'text-red-600 hover:bg-red-50'
-          : 'text-primary-700 hover:bg-primary-50'
+          ? 'border border-destructive/30 text-destructive hover:bg-destructive/10'
+          : 'bg-primary text-primary-foreground hover:bg-primary/90'
       }`}
     >
       <Icon className="h-3.5 w-3.5" />

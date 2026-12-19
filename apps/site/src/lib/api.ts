@@ -39,6 +39,15 @@ export class ApiError extends Error {
 
 type ReadOpts = { revalidate?: number | false };
 
+async function checkoutTicket(sid: string, key: string): Promise<string> {
+  const res = await fetch('/api/account/ticket', {
+    method: 'POST', cache: 'no-store',
+    headers: { 'x-checkout-key': key, 'x-shop-session': sid },
+  });
+  if (!res.ok) throw new ApiError('SHOP_SESSION_EXPIRED', 'Please sign in again.', res.status);
+  return (await res.json()).ticket;
+}
+
 async function request<T>(path: string, init: RequestInit & { next?: { revalidate?: number | false } } = {}): Promise<T> {
   let res: Response;
   try {
@@ -109,12 +118,15 @@ export const api = {
   product: (slug: string, opts?: ReadOpts) =>
     request<{ data: ShopProduct }>(`/public/shop/products/${encodeURIComponent(slug)}`, readInit(opts)).then(data),
 
-  placeOrder: (order: CreateShopOrder) =>
+  placeOrder: async (order: CreateShopOrder, sid?: string) =>
     // The idempotency key travels in the body (the contract's CreateShopOrder), so the same tap twice is one order.
     request<{ data: PublicShopOrder }>('/public/shop/orders', {
       method: 'POST',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(sid && { 'x-shop-ticket': await checkoutTicket(sid, order.idempotencyKey) }),
+      },
       body: JSON.stringify(order),
     }).then(data),
 

@@ -1,29 +1,52 @@
 'use client';
-import { NoMatch } from '@/components/ui/no-match';
-import { localName } from '@/lib/localized-name';
-import { ProductLink } from '../../../components/ui/entity-link';
-import { BatchRef } from '../../../components/ui/batch-ref';
-import { Money } from '../../../components/ui/money';
 
-import { useTranslations, useLocale } from 'next-intl';
-import { isBelowMinStock } from '@/lib/low-stock';
+import { Suspense, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../../../lib/api';
-import { ReceiveStockList } from '../../../components/shipment/ReceiveStockList';
-import { Suspense, useState } from 'react';
-import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
-import { useServerList } from '@/lib/server-list';
-import {
-  ChevronDown, AlertTriangle,
-  ArrowUpDown, CheckCircle2, Clock, PackageCheck,
-} from '@/components/ui/icons';
+import { Link } from '@/i18n/navigation';
+import { api } from '@/lib/api';
 import { useCan } from '@/lib/can';
+import { useDateFormat } from '@/lib/dates';
+import { localName } from '@/lib/localized-name';
+import { isBelowMinStock } from '@/lib/low-stock';
+import { useNumberFormat } from '@/lib/numbers';
+import { useServerList } from '@/lib/server-list';
+import { cn } from '@/lib/utils';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  PackageCheck,
+} from '@/components/ui/icons';
+import { BatchRef } from '@/components/ui/batch-ref';
 import { EmptyState } from '@/components/ui/empty-state';
-import { LoadingStatus, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, type Column } from '@/components/ui/data-table';
+import { ProductLink } from '@/components/ui/entity-link';
+import { Money } from '@/components/ui/money';
+import { NoMatch } from '@/components/ui/no-match';
+import { PAGE_SIZE, Pagination } from '@/components/ui/pagination';
+import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { BatchMovementList, type BatchMovement } from '@/components/inventory/batch-movements';
+import { INVENTORY_FILTERS, InventoryToolbar } from '@/components/inventory/inventory-toolbar';
+import { ReceiveStockList } from '@/components/shipment/ReceiveStockList';
+import { StockSummary } from '@/components/summary/tab-summaries';
 
 // ─── Types ────────────────────────────────────────────────────────────
+interface InventoryBatch {
+  id: string;
+  cycleId?: string | null;
+  cycle?: { id?: string; code?: string | null } | null;
+  receivedQty?: number | string | null;
+  remainingQty: number | string;
+  atShopsQty?: number | string | null;
+  landedUnitCostEgp?: number | string | null;
+  verificationStatus?: string;
+  arrivedOn?: string | null;
+  receivedAt?: string | null;
+  createdAt?: string | null;
+  product?: { minStock?: number | null; status?: string | null } | null;
+}
+
 interface InventorySummary {
   productId: string;
   productName: string;
@@ -37,31 +60,161 @@ interface InventorySummary {
   atShopsStock?: number;
   /** On the shelf + at shops. */
   allStock?: number;
-  batches: any[];
+  batches: InventoryBatch[];
 }
 
+interface BatchEntry {
+  item: InventorySummary;
+  batch: InventoryBatch;
+}
+
+interface InventoryGroup {
+  key: string;
+  cycleId: string | null;
+  cycleCode: string | null;
+  item: InventorySummary | null;
+  entries: BatchEntry[];
+  units: number;
+  value: number;
+}
+
+type GroupMode = 'cycle' | 'product';
+
+// ─── Pure helpers ─────────────────────────────────────────────────────
+function num(v: number | string | null | undefined): number {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function receivedTimestamp(batch: InventoryBatch): number | null {
+  const raw = batch.receivedAt ?? batch.createdAt;
+  if (!raw) return null;
+  const ms = new Date(raw).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function ageDaysOf(batch: InventoryBatch): number | null {
+  const ms = receivedTimestamp(batch);
+  if (ms === null) return null;
+  return Math.max(0, Math.round((Date.now() - ms) / 86_400_000));
+}
+
+function compareByFifo(a: BatchEntry, b: BatchEntry): number {
+  const ta = receivedTimestamp(a.batch) ?? Number.MAX_SAFE_INTEGER;
+  const tb = receivedTimestamp(b.batch) ?? Number.MAX_SAFE_INTEGER;
+  if (ta !== tb) return ta - tb;
+  return a.batch.id.localeCompare(b.batch.id);
+}
+
+function buildCycleGroups(inventory: InventorySummary[]): {
+  groups: InventoryGroup[];
+  noBatchItems: InventorySummary[];
+} {
+  const byKey = new Map<string, InventoryGroup>();
+  const noBatchItems: InventorySummary[] = [];
+
+  for (const item of inventory) {
+    const batches = item.batches ?? [];
+    if (batches.length === 0) {
+      noBatchItems.push(item);
+      continue;
+    }
+    for (const batch of batches) {
+      const code = batch.cycle?.code?.trim() || null;
+      const key = code ?? '__unassigned__';
+      const existing = byKey.get(key);
+      const rem = num(batch.remainingQty);
+      const value = rem * num(batch.landedUnitCostEgp);
+      if (existing) {
+        existing.entries.push({ item, batch });
+        existing.units += rem;
+        existing.value += value;
+        if (!existing.cycleId && (batch.cycle?.id ?? batch.cycleId)) {
+          existing.cycleId = batch.cycle?.id ?? batch.cycleId ?? null;
+        }
+      } else {
+        byKey.set(key, {
+          key,
+          cycleId: batch.cycle?.id ?? batch.cycleId ?? null,
+          cycleCode: code,
+          item: null,
+          entries: [{ item, batch }],
+          units: rem,
+          value,
+        });
+      }
+    }
+  }
+
+  const groups = [...byKey.values()].sort((a, b) => {
+    if (!a.cycleCode && b.cycleCode) return 1;
+    if (a.cycleCode && !b.cycleCode) return -1;
+    return (b.cycleCode ?? '').localeCompare(a.cycleCode ?? '');
+  });
+
+  for (const g of groups) g.entries.sort(compareByFifo);
+  return { groups, noBatchItems };
+}
+
+function buildProductGroups(inventory: InventorySummary[]): InventoryGroup[] {
+  return inventory.map((item) => {
+    const entries = (item.batches ?? []).map((batch) => ({ item, batch })).sort(compareByFifo);
+    const units = entries.reduce((sum, e) => sum + num(e.batch.remainingQty), 0);
+    const value = entries.reduce(
+      (sum, e) => sum + num(e.batch.remainingQty) * num(e.batch.landedUnitCostEgp),
+      0,
+    );
+    return {
+      key: item.productId,
+      cycleId: null,
+      cycleCode: null,
+      item,
+      entries,
+      units,
+      value,
+    };
+  });
+}
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand: the name and four
-// counts. Change one, change the other.
-
-function InventoryCardSkeleton() {
+function InventoryGroupSkeleton() {
+  const columns = 'grid grid-cols-[1rem_2fr_1fr_2fr_1fr_1fr_1fr] items-center gap-6 px-4';
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border overflow-hidden">
-      <div className="p-4">
-        <SkeletonText size="base" className="w-2/3" />
-        <div className="grid grid-cols-4 gap-3 mt-3">
-          {repeat(4, (i) => (
-            <div key={i}>
-              {/* A text-xs label inline in a text-sm cell: an 18px line. */}
-              <SkeletonText size="xs" className="w-14" lineClassName="h-[18px]" />
-              <SkeletonText className="w-8" />
-            </div>
-          ))}
+    <section className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-primary bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/35 px-4 py-3">
+        <SkeletonText size="base" className="w-36" />
+        <div className="flex items-center gap-2">
+          <SkeletonText size="xl" className="w-16" /><SkeletonText size="xl" className="w-32" />
         </div>
       </div>
-    </div>
+      <div className={cn(columns, 'hidden border-b border-border bg-muted/40 py-2.5 md:grid')}>
+        <span />
+        {repeat(6, (i) => <SkeletonText key={i} size="xs" className="w-2/3" />)}
+      </div>
+      <div className="divide-y divide-border">
+        {repeat(3, (i) => (
+          <div key={i} data-testid="skeleton-row" className="py-3">
+            <div className="flex items-start justify-between gap-3 px-4 md:hidden">
+              <div className="min-w-0 flex-1 space-y-1">
+                <SkeletonText className="w-1/2" /><SkeletonText size="xs" className="w-5/6" />
+              </div>
+              <div className="flex items-center gap-2 pt-0.5"><SkeletonText className="w-14" /><Skeleton className="size-4" /></div>
+            </div>
+            <div className={cn(columns, 'hidden md:grid')}>
+              <Skeleton className="size-4" />
+              <div className="space-y-0.5">
+                <SkeletonText className="w-3/4" /><SkeletonText size="xs" className="w-1/2" />
+              </div>
+              <Skeleton className="h-5 rounded-full" />
+              <div className="flex items-center gap-2"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-1.5 flex-1" /></div>
+              <SkeletonText className="w-3/4" lineClassName="justify-end" />
+              <SkeletonText className="w-3/4" lineClassName="justify-end" />
+              <Skeleton className="h-5 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -81,22 +234,19 @@ export default function InventoryPage() {
 
 function InventoryPageContent() {
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
   const t = useTranslations('inventory');
-  const tc = useTranslations('common');
   const td = useTranslations('dashboard');
   const locale = useLocale();
-  const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
-  // "Receive stock" replaced a dialog that asked for product IDs typed by hand
-  // (UX #4): it now lists the deliveries waiting to be counted in.
+  const [groupBy, setGroupBy] = useState<GroupMode>('product');
   const [showReceive, setShowReceive] = useState(false);
-  // Receiving is a partner's act (POST /receipts/verify); an investor reads
-  // the stock and is not offered the list of deliveries to receive (R1b).
   const canReceive = useCan('inventory.receive');
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
 
+  const fmt = (v: number | string | null | undefined) =>
+    formatNumber(num(v), { maximumFractionDigits: 3 });
+
   // ── Queries ───────────────────────────────────────────────────────
-  // One page of products, searched (either language, §3), filtered by
-  // `?stock=low` (the dashboard tile) and paged by the API (owner 2026-10-25).
   const list = useServerList<InventorySummary>({
     queryKey: 'inventory',
     path: '/inventory',
@@ -112,12 +262,20 @@ function InventoryPageContent() {
     enabled: !!selectedBatchId,
   });
 
-  // ── Derived ───────────────────────────────────────────────────────
   const movementList: BatchMovement[] = Array.isArray(movements) ? movements : [];
 
+  // ── Grouping ──────────────────────────────────────────────────────
+  const cycleView = useMemo(() => buildCycleGroups(inventory), [inventory]);
+  const productGroups = useMemo(() => buildProductGroups(inventory), [inventory]);
+  const groups = groupBy === 'cycle' ? cycleView.groups : productGroups;
+  const noBatchItems = groupBy === 'cycle' ? cycleView.noBatchItems : [];
 
-  // Nothing at all says what goes here and offers the first one; nothing for
-  // this search or filter says only that (UX #12).
+  const batchCountLabel = (count: number) =>
+    count === 1 ? t('batchCountOne') : t('batchCountMany', { n: formatNumber(count) });
+
+  const toggleBatch = (id: string) =>
+    setSelectedBatchId((cur) => (cur === id ? null : id));
+
   const emptyList =
     list.total === 0 && !list.filtered ? (
       <EmptyState
@@ -129,168 +287,23 @@ function InventoryPageContent() {
       <NoMatch filtered={list.filtered} onClear={list.clear} />
     );
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // The chevron, product, on shelf, at shops, total, available, batches (Reserved
-  // removed 2026-10-19: nothing writes it, owner)
-  // (components/ui/data-table.tsx). Each fixed column fits its title in
-  // English and Arabic; the product takes what is left.
-  const columns: Column<InventorySummary>[] = [
-    {
-      key: 'expand', header: null, width: '3rem', skeleton: { kind: 'text', share: 'w-4' },
-      cell: (item) => (
-        <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${expandedProduct === item.productId ? 'rotate-180' : ''}`} />
-      ),
-    },
-    {
-      key: 'product', header: t('product'), width: 'auto',
-      cell: (item) => {
-        const name = localName({ name: item.productName, nameAr: item.productNameAr }, locale);
-        return (
-          // The name wraps to two lines and is cut after them; the badge keeps its line.
-          <div className="flex items-center gap-2" title={name}>
-            <p className="min-w-0 font-medium text-gray-900 line-clamp-2 break-words">
-              <ProductLink id={item.productId} name={name} />
-            </p>
-            {isBelowMinStock(item) && (
-              <span data-testid="low-stock-badge" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-red-600 bg-red-100 rounded-full px-2 py-0.5">
-                <AlertTriangle className="h-3 w-3" aria-hidden="true" /> {t('low')}
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: 'totalStock', header: t('onShelf'), width: '7rem', kind: 'value', className: 'font-medium text-gray-900',
-      skeleton: { kind: 'text', share: 'w-1/4' }, cell: (item) => item.totalStock,
-    },
-    {
-      // Samples left at shops (§4): off the shelf, not sold, still ours.
-      key: 'atShops', header: t('atShops'), headerTitle: t('atShopsHint'), width: '7rem', kind: 'value',
-      className: (item) => (Number(item.atShopsStock ?? 0) > 0 ? 'font-medium text-accent-700' : 'text-muted-foreground'),
-      skeleton: { kind: 'text', share: 'w-1/4' },
-      cell: (item) => <span data-testid="at-shops">{item.atShopsStock ?? 0}</span>,
-    },
-    {
-      key: 'allStock', header: t('allStock'), width: '6rem', kind: 'value', className: 'font-medium text-gray-900',
-      skeleton: { kind: 'text', share: 'w-1/4' },
-      cell: (item) => <span data-testid="all-stock">{item.allStock ?? item.totalStock}</span>,
-    },
-    {
-      key: 'available', header: t('available'), width: '7rem', kind: 'value',
-      className: (item) => `font-medium ${isBelowMinStock(item) ? 'text-red-600' : 'text-green-600'}`,
-      skeleton: { kind: 'text', share: 'w-1/4' }, cell: (item) => item.availableStock,
-    },
-    {
-      key: 'batches', header: t('batches'), width: '7rem', kind: 'value', className: 'text-gray-600',
-      skeleton: { kind: 'text', share: 'w-1/5' }, cell: (item) => item.batches?.length ?? 0,
-    },
-  ];
-
-  // A product's batches, opened under its row: batch, cycle, arrived,
-  // received, remaining, landed cost, verification, actions. The cycle takes
-  // what is left.
-  const batchColumns: Column<InventorySummary['batches'][number]>[] = [
-    {
-      key: 'batch', header: t('batch'), width: '6.5rem', kind: 'value', className: 'font-mono text-xs text-gray-600',
-      cell: (batch) => <BatchRef id={batch.id} />,
-    },
-    {
-      key: 'cycle', header: t('cycle'), width: 'auto', kind: 'label', className: 'text-gray-600',
-      title: (batch) => batch.cycle?.code, cell: (batch) => batch.cycle?.code ?? '—',
-    },
-    {
-      // Dated from the shipping leg, so it is empty until the leg is dated —
-      // said plainly rather than shown as a dash, which reads as "no data"
-      // when it means "nobody entered it yet".
-      key: 'arrived', header: t('arrived'), headerTitle: t('arrivedHint'), width: '7.5rem', kind: 'value', className: 'text-gray-600',
-      cell: (batch) => (batch.arrivedOn ? formatDate(batch.arrivedOn) : <span className="text-gray-400">{t('notArrivedYet')}</span>),
-    },
-    {
-      key: 'received', header: t('received'), headerTitle: t('receivedHint'), width: '8rem', kind: 'value', className: 'text-gray-600',
-      cell: (batch) => formatDate(batch.receivedAt),
-    },
-    {
-      key: 'remaining', header: t('remaining'), width: '6rem', kind: 'value', className: 'font-medium text-gray-900',
-      cell: (batch) => batch.remainingQty,
-    },
-    {
-      key: 'landedCost', header: t('landedCost'), width: '8.5rem', kind: 'value', className: 'text-gray-600',
-      cell: (batch) => <Money value={batch.landedUnitCostEgp} />,
-    },
-    {
-      key: 'verification', header: t('verificationStatus'), width: '7rem',
-      cell: (batch) => <VerificationBadge status={batch.verificationStatus} />,
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '7.5rem',
-      cell: (batch) => (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedBatchId(selectedBatchId === batch.id ? null : batch.id);
-          }}
-          className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary-600 hover:text-primary-700 font-medium"
-        >
-          <ArrowUpDown className="h-3.5 w-3.5" /> {t('movements')}
-        </button>
-      ),
-    },
-  ];
-
-  /** The row under an opened product: its batches, and a batch's movements. */
-  const batchesRow = (item: InventorySummary) =>
-    expandedProduct === item.productId && (
-      <tr>
-        <td colSpan={columns.length} className="px-4 py-4 bg-gray-50">
-          {(item.batches ?? []).length === 0 ? (
-            <EmptyState size="compact" icon={null} title={t('noBatchesTitle')} />
-          ) : (
-            <div className="space-y-3">
-              <DataTable
-                frame="none"
-                density="compact"
-                autoMin="8rem"
-                columns={batchColumns}
-                rows={item.batches ?? []}
-                rowKey={(batch) => batch.id}
-                rowClassName={() => 'hover:bg-white'}
-              />
-
-              {/* Movements */}
-              {selectedBatchId && (
-                <div className="bg-white rounded-lg border border-gray-200 p-4">
-                  <h4 className="text-sm font-semibold text-gray-900 mb-3">{t('movements')}</h4>
-                  <BatchMovementList
-                    movements={movementList}
-                    loading={loadingMovements}
-                    remaining={(item.batches ?? []).find((batch) => batch.id === selectedBatchId)?.remainingQty}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </td>
-      </tr>
-    );
-
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
         {canReceive && (
-        <button
-          type="button"
-          data-testid="receive-stock-toggle"
-          aria-expanded={showReceive}
-          onClick={() => setShowReceive((v) => !v)}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <PackageCheck className="h-4 w-4" aria-hidden="true" />
-          {t('receiveStock')}
-        </button>
+          <button
+            type="button"
+            data-testid="receive-stock-toggle"
+            aria-expanded={showReceive}
+            onClick={() => setShowReceive((v) => !v)}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <PackageCheck className="h-4 w-4" aria-hidden="true" />
+            {t('receiveStock')}
+          </button>
         )}
       </div>
 
@@ -318,149 +331,363 @@ function InventoryPageContent() {
         </div>
       )}
 
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
+      {/* Group-by toggle + FIFO hint */}
+      <div
+        data-testid="inventory-group-bar"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-sm font-semibold text-foreground">{t('groupBy')}</span>
+          <div
+            role="tablist"
+            aria-label={t('groupBy')}
+            className="inline-flex rounded-lg border border-border bg-card p-0.5 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={groupBy === 'product'}
+              data-testid="group-by-product"
+              onClick={() => setGroupBy('product')}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+                groupBy === 'product'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {t('byProduct')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={groupBy === 'cycle'}
+              data-testid="group-by-cycle"
+              onClick={() => setGroupBy('cycle')}
+              className={cn(
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+                groupBy === 'cycle'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {t('byCycle')}
+            </button>
+          </div>
+        </div>
+        <span className="text-xs text-muted-foreground">{t('fifoHint')}</span>
+      </div>
 
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      {/* From xl: the batches and movements a row opens need ~944px, so at 768
-          and 1024 beside the sidebar they scrolled sideways (UI re-check 2, N3). */}
-      <DataTable
-        className="hidden xl:block"
-        columns={columns}
-        rows={inventory}
-        rowKey={(item) => item.productId}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-        onRowClick={(item) => setExpandedProduct(expandedProduct === item.productId ? null : item.productId)}
-        rowClassName={(item) => (isBelowMinStock(item) ? 'bg-red-50/50' : undefined)}
-        rowProps={(item) => ({
-          'data-testid': 'inventory-row',
-          'data-product': item.productName,
-          'data-low': isBelowMinStock(item) ? 'true' : 'false',
-        })}
-        afterRow={batchesRow}
-      />
-
-      {/* Mobile Cards */}
+      {/* Loading */}
       {isLoading && (
-        <SkeletonGroup className="xl:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <InventoryCardSkeleton key={i} />)}
-        </SkeletonGroup>
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="space-y-4">
+            {repeat(Math.min(2, PAGE_SIZE), (i) => (
+              <InventoryGroupSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
       )}
-      {!isLoading && (
-        <div className="xl:hidden space-y-3">
-          {inventory.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
-          ) : (
-            inventory.map((item) => {
-              const isExpanded = expandedProduct === item.productId;
-              const isLow = isBelowMinStock(item);
-              return (
-                <div key={item.productId} className={`bg-white rounded-xl border border-gray-200 overflow-hidden ${isLow ? 'border-red-200' : ''}`}>
-                  <div
-                    onClick={() => setExpandedProduct(isExpanded ? null : item.productId)}
-                    className="p-4 cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between">
-                       <div>
-                        <p className="font-medium text-gray-900">
-                          <ProductLink id={item.productId} name={localName({ name: item.productName, nameAr: item.productNameAr }, locale)} />
-                        </p>
-                      </div>
-                      {isLow && (
-                        <span data-testid="low-stock-badge" className="inline-flex items-center gap-1 text-xs text-red-600 bg-red-100 rounded-full px-2 py-0.5">
-                          <AlertTriangle className="h-3 w-3" aria-hidden="true" /> {t('low')}
-                        </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-4 gap-3 mt-3 text-sm">
-                      <div>
-                        <span className="text-gray-500 text-xs">{t('onShelf')}</span>
-                        <p className="font-medium">{item.totalStock}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground text-xs">{t('atShops')}</span>
-                        <p
-                          data-testid="at-shops-card"
-                          className={`font-medium ${Number(item.atShopsStock ?? 0) > 0 ? 'text-accent-700' : 'text-muted-foreground'}`}
+
+      {/* Empty */}
+      {!isLoading && inventory.length === 0 && (
+        <div className="rounded-xl border border-border bg-card">{emptyList}</div>
+      )}
+
+      {/* Option C: Grouped Batch Cards */}
+      {!isLoading && inventory.length > 0 && (
+        <div aria-busy={reloading} className="space-y-4">
+          {groups.map((group) => {
+            const productItem = group.item;
+            const productLow = productItem ? isBelowMinStock(productItem) : false;
+            const productSamples = productItem ? num(productItem.atShopsStock) : 0;
+
+            return (
+              <section
+                key={group.key}
+                data-testid="inventory-group"
+                className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-primary bg-card"
+              >
+                {/* Group Header */}
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/35 px-4 py-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                    {groupBy === 'cycle' ? (
+                      group.cycleCode && group.cycleId ? (
+                        <Link
+                          href={`/cycles/${group.cycleId}/details`}
+                          className="inline-flex items-center rounded-md bg-primary/10 px-2.5 py-0.5 font-mono text-xs font-bold text-primary transition-colors hover:bg-primary/15"
                         >
-                          {item.atShopsStock ?? 0}
-                        </p>
-                      </div>
-                       <div>
-                        <span className="text-gray-500 text-xs">{t('available')}</span>
-                        <p className={`font-medium ${isLow ? 'text-red-600' : 'text-green-600'}`}>{item.availableStock}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground text-xs">{t('allStock')}</span>
-                        <p className="font-medium" data-testid="all-stock-card">{item.allStock ?? item.totalStock}</p>
-                      </div>
-                    </div>
+                          <bdi dir="ltr">{group.cycleCode}</bdi>
+                        </Link>
+                      ) : (
+                        <span className="inline-flex items-center rounded-md bg-muted px-2.5 py-0.5 font-mono text-xs font-bold text-foreground">
+                          {group.cycleCode ? <bdi dir="ltr">{group.cycleCode}</bdi> : t('noCycle')}
+                        </span>
+                      )
+                    ) : productItem ? (
+                      <>
+                        <span className="text-sm font-bold text-foreground">
+                          <ProductLink
+                            id={productItem.productId}
+                            name={localName(
+                              { name: productItem.productName, nameAr: productItem.productNameAr },
+                              locale,
+                            )}
+                          />
+                        </span>
+                        {productLow && (
+                          <span
+                            data-testid="low-stock-badge"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-destructive/12 px-2 py-0.5 text-xs font-semibold text-destructive"
+                          >
+                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                            {t('low')}
+                          </span>
+                        )}
+                        {productSamples > 0 && (
+                          <span className="inline-flex shrink-0 items-center rounded-full bg-info/12 px-2 py-0.5 text-xs font-semibold text-info">
+                            {t('samplesShort', { count: fmt(productSamples) })}
+                          </span>
+                        )}
+                      </>
+                    ) : null}
+                    <span className="text-xs text-muted-foreground">
+                      {batchCountLabel(group.entries.length)}
+                    </span>
                   </div>
 
-                  {isExpanded && (item.batches ?? []).length > 0 && (
-                    <div className="border-t border-gray-200 bg-gray-50 p-4 space-y-2">
-                      {(item.batches ?? []).map((batch: any) => (
-                        <div key={batch.id} className="bg-white rounded-lg p-3 text-sm">
-                          <div className="flex items-center justify-between">
-                            <BatchRef id={batch.id} className="font-mono text-xs text-gray-500" />
-                            <VerificationBadge status={batch.verificationStatus} />
-                          </div>
-                          <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
-                            <div>
-                              <span className="text-gray-500">{t('cycle')}:</span>{' '}
-                              <span className="font-medium">{batch.cycle?.code ?? '—'}</span>
-                            </div>
-                             <div>
-                              <span className="text-gray-500">{t('remaining')}:</span>{' '}
-                              <span className="font-medium">{batch.remainingQty}</span>
-                            </div>
-                            <div>
-                              <span className="text-gray-500">{t('landedCost')}:</span>{' '}
-                              <span className="font-medium"><Money value={batch.landedUnitCostEgp} /></span>
-                            </div>
-                            {/* Same two dates as the desktop table — the phone
-                                view is the one used on a warehouse floor, which
-                                is exactly where "how long has this been here"
-                                gets asked. */}
-                            <div>
-                              <span className="text-gray-500">{t('arrived')}:</span>{' '}
-                              <span className="font-medium">
-                                {batch.arrivedOn ? formatDate(batch.arrivedOn) : t('notArrivedYet')}
-                              </span>
-                            </div>
-                            <div>
-                              <span className="text-gray-500">{t('received')}:</span>{' '}
-                              <span className="font-medium">{formatDate(batch.receivedAt)}</span>
-                            </div>
-                          </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedBatchId(selectedBatchId === batch.id ? null : batch.id);
-                            }}
-                            className="mt-2 inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 font-medium"
-                          >
-                            <ArrowUpDown className="h-3.5 w-3.5" /> {t('movements')}
-                          </button>
-
-                          {selectedBatchId === batch.id && (
-                            <div className="mt-2 border-t border-gray-100 pt-2">
-                              <BatchMovementList
-                                movements={movementList}
-                                loading={loadingMovements}
-                                remaining={batch.remainingQty}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {/* Group Big-Number Totals */}
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="font-display text-xl font-extrabold tabular-nums text-foreground">
+                      <bdi dir="ltr">{fmt(group.units)}</bdi>
+                    </span>
+                    <span className="text-xs text-muted-foreground">{`${t('unitsWord')} ·`}</span>
+                    <span className="font-display text-xl font-extrabold tabular-nums text-foreground">
+                      <Money
+                        value={group.value}
+                        currencyClassName="font-sans text-xs font-bold text-muted-foreground"
+                      />
+                    </span>
+                    <span className="text-xs text-muted-foreground">{t('atLandedCost')}</span>
+                  </div>
                 </div>
-              );
-            })
+
+                {group.entries.length === 0 ? (
+                  <div className="p-4">
+                    <EmptyState size="compact" icon={null} title={t('noBatchesTitle')} />
+                  </div>
+                ) : (
+                  <>
+                    {/* Desktop Table */}
+                    <div className="scrollbar-clean hidden overflow-x-auto md:block">
+                      <table className="w-full border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
+                            <th scope="col" className="w-10 py-2.5 ps-4 pe-2" aria-label={t('movements')} />
+                            <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+                              {groupBy === 'cycle' ? t('product') : t('cycle')}
+                            </th>
+                            <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+                              {t('age')}
+                            </th>
+                            <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+                              {t('remaining')}
+                            </th>
+                            <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
+                              {t('landedCost')}
+                            </th>
+                            <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
+                              {t('value')}
+                            </th>
+                            <th scope="col" className="py-2.5 ps-3 pe-4 text-start whitespace-nowrap">
+                              {t('verificationStatus')}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {group.entries.map(({ item, batch }) => {
+                            const open = selectedBatchId === batch.id;
+                            const isLow = isBelowMinStock(item);
+                            const name = localName(
+                              { name: item.productName, nameAr: item.productNameAr },
+                              locale,
+                            );
+                            const age = ageDaysOf(batch);
+                            const rem = num(batch.remainingQty);
+                            const rec = num(batch.receivedQty ?? batch.remainingQty);
+                            const pct = rec > 0 ? Math.min(100, Math.round((rem / rec) * 100)) : 0;
+                            const unitCost = num(batch.landedUnitCostEgp);
+                            const batchSamples = num(batch.atShopsQty);
+                            const dateTooltip = [
+                              batch.arrivedOn
+                                ? `${t('arrived')}: ${formatDate(batch.arrivedOn)}`
+                                : `${t('arrived')}: ${t('notArrivedYet')}`,
+                              batch.receivedAt ?? batch.createdAt
+                                ? `${t('received')}: ${formatDate((batch.receivedAt ?? batch.createdAt)!)}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ');
+
+                            return (
+                              <BatchTableRow
+                                key={batch.id}
+                                item={item}
+                                batch={batch}
+                                groupBy={groupBy}
+                                open={open}
+                                isLow={isLow}
+                                name={name}
+                                age={age}
+                                rem={rem}
+                                rec={rec}
+                                pct={pct}
+                                unitCost={unitCost}
+                                batchSamples={batchSamples}
+                                dateTooltip={dateTooltip}
+                                movements={movementList}
+                                loadingMovements={loadingMovements}
+                                fmt={fmt}
+                                onToggle={() => toggleBatch(batch.id)}
+                              />
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Mobile Stacked Rows */}
+                    <div className="divide-y divide-border md:hidden">
+                      {group.entries.map(({ item, batch }) => {
+                        const open = selectedBatchId === batch.id;
+                        const isLow = isBelowMinStock(item);
+                        const name = localName(
+                          { name: item.productName, nameAr: item.productNameAr },
+                          locale,
+                        );
+                        const age = ageDaysOf(batch);
+                        const rem = num(batch.remainingQty);
+                        const rec = num(batch.receivedQty ?? batch.remainingQty);
+                        const unitCost = num(batch.landedUnitCostEgp);
+                        const batchSamples = num(batch.atShopsQty);
+
+                        return (
+                          <div key={batch.id} className={cn(isLow && groupBy === 'cycle' && 'bg-destructive/5')}>
+                            <button
+                              type="button"
+                              onClick={() => toggleBatch(batch.id)}
+                              aria-expanded={open}
+                              className="flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/40"
+                            >
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-semibold text-foreground break-words">
+                                    {groupBy === 'cycle' ? name : (batch.cycle?.code ?? '—')}
+                                  </span>
+                                  {groupBy === 'cycle' && isLow && (
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/12 px-2 py-0.5 text-[11px] font-semibold text-destructive">
+                                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                                      {t('low')}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                                  <BatchRef id={batch.id} className="font-mono text-xs text-muted-foreground" />
+                                  <span>{'·'}</span>
+                                  <span>{age === null ? t('pending') : t('days', { n: formatNumber(age) })}</span>
+                                  <span>{'·'}</span>
+                                  <Money value={unitCost} />
+                                  {batchSamples > 0 && (
+                                    <>
+                                      <span>{'·'}</span>
+                                      <span className="font-semibold text-foreground">
+                                        {t('samplesShort', { count: fmt(batchSamples) })}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                                <span dir="ltr" className="whitespace-nowrap text-sm font-bold tabular-nums text-foreground">
+                                  {fmt(rem)}
+                                  <span className="text-xs font-normal text-muted-foreground">{`/${fmt(rec)}`}</span>
+                                </span>
+                                <ChevronDown
+                                  className={cn(
+                                    'size-4 text-muted-foreground transition-transform',
+                                    open && 'rotate-180',
+                                  )}
+                                  aria-hidden="true"
+                                />
+                              </div>
+                            </button>
+                            {open && (
+                              <div className="border-t border-border bg-background/60 p-3">
+                                <BatchMovementList
+                                  movements={movementList}
+                                  loading={loadingMovements}
+                                  remaining={batch.remainingQty}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </section>
+            );
+          })}
+
+          {/* Products with no active batches (so filter results never vanish in cycle view) */}
+          {noBatchItems.length > 0 && (
+            <section className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="border-b border-border bg-muted/35 px-4 py-3">
+                <h2 className="text-sm font-bold text-foreground">{t('noBatchesGroup')}</h2>
+              </div>
+              <ul className="divide-y divide-border">
+                {noBatchItems.map((item) => {
+                  const name = localName(
+                    { name: item.productName, nameAr: item.productNameAr },
+                    locale,
+                  );
+                  const isLow = isBelowMinStock(item);
+                  const samples = num(item.atShopsStock);
+                  return (
+                    <li
+                      key={item.productId}
+                      data-testid="inventory-row"
+                      data-product={item.productName}
+                      data-low={isLow ? 'true' : 'false'}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <ProductLink id={item.productId} name={name} />
+                        {isLow && (
+                          <span
+                            data-testid="low-stock-badge"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/12 px-2 py-0.5 text-xs font-semibold text-destructive"
+                          >
+                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                            {t('low')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        {samples > 0 && (
+                          <span data-testid="at-shops" className="font-semibold text-foreground">
+                            {t('samplesShort', { count: fmt(samples) })}
+                          </span>
+                        )}
+                        <span>{t('noBatchesTitle')}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           )}
         </div>
       )}
@@ -475,28 +702,187 @@ function InventoryPageContent() {
           pageSize={list.pageSize}
         />
       )}
-
     </div>
   );
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────
+// ─── Subcomponents ────────────────────────────────────────────────────
+function BatchTableRow({
+  item,
+  batch,
+  groupBy,
+  open,
+  isLow,
+  name,
+  age,
+  rem,
+  rec,
+  pct,
+  unitCost,
+  batchSamples,
+  dateTooltip,
+  movements,
+  loadingMovements,
+  fmt,
+  onToggle,
+}: {
+  item: InventorySummary;
+  batch: InventoryBatch;
+  groupBy: GroupMode;
+  open: boolean;
+  isLow: boolean;
+  name: string;
+  age: number | null;
+  rem: number;
+  rec: number;
+  pct: number;
+  unitCost: number;
+  batchSamples: number;
+  dateTooltip: string;
+  movements: BatchMovement[];
+  loadingMovements: boolean;
+  fmt: (v: number | string | null | undefined) => string;
+  onToggle: () => void;
+}) {
+  const t = useTranslations('inventory');
+  const { formatNumber } = useNumberFormat();
+  const cycleId = batch.cycle?.id ?? batch.cycleId ?? null;
+  const cycleCode = batch.cycle?.code ?? null;
 
-import { useDateFormat } from '../../../lib/dates';
-import { INVENTORY_FILTERS, InventoryToolbar } from '@/components/inventory/inventory-toolbar';
-import { StockSummary } from '@/components/summary/tab-summaries';
+  return (
+    <>
+      <tr
+        data-testid="inventory-row"
+        data-product={item.productName}
+        data-low={isLow ? 'true' : 'false'}
+        onClick={onToggle}
+        className={cn(
+          'cursor-pointer transition-colors hover:bg-muted/45',
+          isLow && groupBy === 'cycle' && 'bg-destructive/5',
+          open && 'bg-muted/30',
+        )}
+      >
+        <td className="py-3 ps-4 pe-2">
+          <ChevronDown
+            className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')}
+            aria-hidden="true"
+          />
+        </td>
+        <td className="px-3 py-3">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {groupBy === 'cycle' ? (
+                <span onClick={(e) => e.stopPropagation()} className="min-w-0 font-semibold text-foreground">
+                  <ProductLink id={item.productId} name={name} />
+                </span>
+              ) : cycleCode && cycleId ? (
+                <Link
+                  href={`/cycles/${cycleId}/details`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-mono text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                >
+                  <bdi dir="ltr">{cycleCode}</bdi>
+                </Link>
+              ) : (
+                <span className="font-mono text-sm font-semibold text-muted-foreground">{'—'}</span>
+              )}
+              {groupBy === 'cycle' && isLow && (
+                <span
+                  data-testid="low-stock-badge"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-destructive/12 px-2 py-0.5 text-xs font-semibold text-destructive"
+                >
+                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                  {t('low')}
+                </span>
+              )}
+              {batchSamples > 0 && (
+                <span
+                  data-testid="at-shops"
+                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-info/12 px-2 py-0.5 text-xs font-semibold text-info"
+                >
+                  {t('samplesShort', { count: fmt(batchSamples) })}
+                </span>
+              )}
+            </div>
+            <div className="font-mono text-xs text-muted-foreground">
+              <BatchRef id={batch.id} />
+            </div>
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-3 py-3" title={dateTooltip}>
+          {age === null ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              {t('pending')}
+            </span>
+          ) : (
+            <span
+              data-testid="batch-age"
+              className={cn(
+                'inline-block rounded-md px-2 py-0.5 text-xs font-bold tabular-nums',
+                age > 120 ? 'bg-warning/15 text-warning' : 'bg-muted text-foreground',
+              )}
+            >
+              {t('days', { n: formatNumber(age) })}
+            </span>
+          )}
+        </td>
+        <td className="px-3 py-3">
+          <div className="flex items-center gap-2">
+            <span dir="ltr" className="whitespace-nowrap font-bold tabular-nums text-foreground">
+              {fmt(rem)}
+              <span className="text-xs font-normal text-muted-foreground">{` / ${fmt(rec)}`}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="inline-block h-1.5 w-[70px] shrink-0 overflow-hidden rounded-full bg-border"
+            >
+              <span
+                className="block h-full rounded-full bg-stock"
+                style={{ width: `${rem > 0 ? Math.max(5, pct) : 0}%` }}
+              />
+            </span>
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-3 py-3 text-end tabular-nums text-muted-foreground">
+          <Money value={unitCost} />
+        </td>
+        <td className="whitespace-nowrap px-3 py-3 text-end font-semibold tabular-nums text-foreground">
+          <Money value={rem * unitCost} />
+        </td>
+        <td className="whitespace-nowrap py-3 ps-3 pe-4">
+          <VerificationBadge status={batch.verificationStatus ?? 'PENDING'} />
+        </td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={7} className="bg-background/60 p-4">
+            <BatchMovementList
+              movements={movements}
+              loading={loadingMovements}
+              remaining={batch.remainingQty}
+            />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 function VerificationBadge({ status }: { status: string }) {
   const t = useTranslations('inventory');
   if (status === 'VERIFIED') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
-        <CheckCircle2 className="h-3 w-3" /> {t('verified')}
+      <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold text-success">
+        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+        {t('verified')}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">
-      <Clock className="h-3 w-3" /> {t('pending')}
+    <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">
+      <Clock className="h-3 w-3" aria-hidden="true" />
+      {t('pending')}
     </span>
   );
 }

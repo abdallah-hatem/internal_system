@@ -24,14 +24,18 @@ import { Money } from './money';
 
 type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
-export function CheckoutForm({ config }: { config: CheckoutConfig }) {
+export function CheckoutForm({ config, initial, sid }: {
+  config: CheckoutConfig;
+  initial?: Partial<CheckoutInput>;
+  sid?: string;
+}) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const router = useRouter();
   const errorText = useErrorText();
   const clearCart = useCart((s) => s.clear);
   const { lines, priced, subtotal, soldOut, loading, failed, refresh } = useCartProducts();
-  const [input, setInput] = useState<CheckoutInput>(EMPTY_CHECKOUT);
+  const [input, setInput] = useState<CheckoutInput>(() => ({ ...EMPTY_CHECKOUT, ...initial }));
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -45,11 +49,12 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
   const gap = freeDeliveryGap(config, subtotal);
   const govName = config.deliveryFees.find((f) => f.governorate === input.governorate);
 
-  const set = (k: keyof CheckoutInput) => (e: { target: { value: string } }) => {
-    const value = e.target.value;
+  const update = (k: keyof CheckoutInput, value: string) => {
     setInput((s) => ({ ...s, [k]: k === 'phone' ? nextPhoneValue(s.phone, value) : value }));
     if (errors[k as CheckoutField]) setErrors((er) => ({ ...er, [k]: undefined }));
   };
+
+  const set = (k: keyof CheckoutInput) => (e: { target: { value: string } }) => update(k, e.target.value);
 
   const blocked = !config.ordersOpen || loading || failed || lines.length === 0 || soldOut.length > 0 || methods.every((m) => !m.available);
 
@@ -70,7 +75,7 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const order = await api.placeOrder(built.order);
+      const order = await (sid ? api.placeOrder(built.order, sid) : api.placeOrder(built.order));
       rememberOrderPhone(order.number, built.order.buyer.phone);
       clearCheckoutKey();
       clearCart();
@@ -140,7 +145,7 @@ export function CheckoutForm({ config }: { config: CheckoutConfig }) {
           </Field>
           <div className="row2">
             <Field id="co-governorate" label={t('checkout.governorate')} required error={err('governorate')}>
-              <Select id="co-governorate" name="governorate" required value={input.governorate} onChange={set('governorate')} placeholder={t('checkout.governoratePick')} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'))} />
+              <Select id="co-governorate" name="governorate" required value={input.governorate} onValueChange={(value) => update('governorate', value)} placeholder={t('checkout.governoratePick')} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'))} />
             </Field>
             <Field id="co-city" label={t('checkout.city')} required error={err('city')}>
               <div className={err('city') ? 'in bad' : 'in'}>

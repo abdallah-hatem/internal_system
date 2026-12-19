@@ -26,7 +26,7 @@ export function CartLines({ items }: { items: PricedLine[] }) {
         return (
           <div className="line" key={line.productId} data-testid="cart-line">
             <div className="pc-art">
-              <ProductVisual product={product} label={name} sizes="60px" />
+              <ProductVisual src={product.images[0]} label={name} sizes="60px" />
             </div>
             <div className="min-w-0">
               <h3>

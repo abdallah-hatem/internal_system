@@ -294,6 +294,21 @@ const PARAM_WORDS: Record<
     MOBILE_WALLET: { en: 'Mobile wallet', ar: 'محفظة إلكترونية' },
     INSTAPAY: { en: 'InstaPay', ar: 'إنستاباي' },
   },
+  toStatus: {
+    PLANNING: { en: 'Planning', ar: 'التخطيط' },
+    FUNDING: { en: 'Funding', ar: 'التمويل' },
+    PURCHASING: { en: 'Purchasing', ar: 'الشراء' },
+    PREPARING: { en: 'Preparing', ar: 'قيد التجهيز' },
+    IN_TRANSIT: { en: 'In transit', ar: 'في الطريق' },
+    ARRIVED_UAE: { en: 'Arrived UAE', ar: 'وصلت الإمارات' },
+    IN_TRANSIT_TO_EGYPT: { en: 'In transit to Egypt', ar: 'في الطريق إلى مصر' },
+    ARRIVED_EGYPT: { en: 'Arrived Egypt', ar: 'وصلت مصر' },
+    VERIFICATION: { en: 'Verification', ar: 'التحقق' },
+    SELLING: { en: 'Selling', ar: 'البيع' },
+    SETTLEMENT: { en: 'Settlement', ar: 'التسوية' },
+    CLOSED: { en: 'Closed', ar: 'مغلقة' },
+    CANCELLED: { en: 'Cancelled', ar: 'ملغاة' },
+  },
 };
 
 export function renderNotification(

@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Boxes, DollarSign, HandCoins, Package, ShoppingCart, TrendingUp, Users, Wallet } from '@/components/ui/icons';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Money } from '@/components/ui/money';
 import { SummaryStrip, SUMMARY_MAX, type SummaryCard } from '@/components/ui/summary-strip';
@@ -168,9 +168,8 @@ export interface ProductsSummaryData {
  *
  * `filters` are the API parameters the table sends, without its page
  * (`list.exportParams`), so both ask for the same products. The cards are
- * keyed by them alone: another page keeps them, another filter shows
- * skeletons until its own figures arrive — never the last filter's figures
- * under the new filter. A change to any product (the `products` key)
+ * keyed by them alone. Keep the card frames mounted while a filter loads,
+ * masking only the previous counts. A change to any product (the `products` key)
  * refreshes them with the table.
  */
 export function ProductsSummary({
@@ -182,8 +181,9 @@ export function ProductsSummary({
 }) {
   const t = useTranslations('tabSummary');
   const { formatNumber } = useNumberFormat();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isPlaceholderData } = useQuery({
     queryKey: ['products', 'summary', filters],
+    placeholderData: keepPreviousData,
     queryFn: () => api.get('/products/summary', { params: filters }).then(rows<ProductsSummaryData>),
     // Read again on every visit, as the table is (useServerList).
     staleTime: 0,
@@ -199,7 +199,7 @@ export function ProductsSummary({
     : [];
   return (
     <SummaryStrip
-      cards={cards}
+      cards={isPlaceholderData ? cards.map((card) => ({ ...card, value: '—' })) : cards}
       isLoading={isLoading}
       label={t('stockLabel')}
       testId={testId}

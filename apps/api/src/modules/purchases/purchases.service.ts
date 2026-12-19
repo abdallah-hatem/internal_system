@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 import {
@@ -135,6 +135,8 @@ const PURCHASE_SORTS = {
 
 @Injectable()
 export class PurchasesService {
+  private readonly logger = new Logger(PurchasesService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -392,17 +394,23 @@ export class PurchasesService {
       .flat()
       .filter(Boolean) as string[];
     if (userIds.length > 0) {
-      await this.notifications.createForMultipleUsers(userIds, {
-        eventType: 'PURCHASE_ORDER_CREATED',
-        code: 'PURCHASE_ORDER_CREATED',
-        params: { reference: order.reference, cycleCode: cycle.code },
-        payload: {
-          purchaseOrderId: order.id,
-          cycleId: cycle.id,
-          cycleCode: cycle.code,
-          supplierName: supplier.name,
-        },
-      });
+      try {
+        await this.notifications.createForMultipleUsers(userIds, {
+          eventType: 'PURCHASE_ORDER_CREATED',
+          code: 'PURCHASE_ORDER_CREATED',
+          params: { reference: order.reference, cycleCode: cycle.code },
+          payload: {
+            purchaseOrderId: order.id,
+            cycleId: cycle.id,
+            cycleCode: cycle.code,
+            supplierName: supplier.name,
+          },
+        });
+      } catch (err) {
+        this.logger.warn(
+          `PURCHASE_ORDER_CREATED notification failed for ${order.reference}: ${(err as Error).message}`,
+        );
+      }
     }
   }
 

@@ -3,6 +3,10 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { CheckoutForm } from '@/components/shop/checkout-form';
 import { TripMeter } from '@/components/shop/trip-meter';
 import type { Locale } from '@/i18n/routing';
+import { currentShopper, historyFor } from '@/lib/shop-auth';
+import { Link } from '@/i18n/navigation';
+import { SignOut } from '@/components/shop/account-actions';
+import { Icon } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 
 type Props = { params: Promise<{ locale: Locale }> };
@@ -20,12 +24,28 @@ export default async function CheckoutPage({ params }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations('checkout');
   // Fresh every time: whether orders are open and which methods exist must not come from a cached page.
-  const config = await api.config();
+  const a = await getTranslations('account');
+  const [config, shopper] = await Promise.all([api.config(), currentShopper()]);
+  const history = shopper && await historyFor(shopper);
+  const initial = shopper ? history?.delivery ?? { name: shopper.name, email: shopper.email } : undefined;
   return (
     <div className="wrap">
       <TripMeter label={t('progress')} steps={[t('stepCart'), t('stepPay'), t('stepReceive')]} current={0} />
       <h1 className="disp page-h">{t('title')}</h1>
-      <CheckoutForm config={config} />
+      <aside className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 rounded-card border border-line bg-panel px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Icon name="user" className="shrink-0 text-3xl text-red-tx" />
+          <div className="min-w-0">
+            <strong className="break-all">{shopper ? shopper.email || a('title') : a('checkout')}</strong>
+            <p className="text-sm text-mut">{!shopper ? a('checkoutLead') : history?.delivery ? a('saved') :
+              a('signed', { provider: shopper.provider === 'apple' ? 'Apple' : 'Google' })}</p>
+          </div>
+        </div>
+        {shopper ? <SignOut checkout /> : (
+          <Link href="/account?next=checkout" className="btn btn-ghost">{a('signIn')}</Link>
+        )}
+      </aside>
+      <CheckoutForm config={config} initial={initial} sid={shopper?.sid} />
     </div>
   );
 }

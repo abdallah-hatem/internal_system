@@ -181,13 +181,13 @@ export default function SettingsPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => switchLocale('en')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 hover:bg-gray-50 transition-colors"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-card hover:bg-gray-50 transition-colors"
               >
                 🇬🇧 {t('english')}
               </button>
               <button
                 onClick={() => switchLocale('ar')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 hover:bg-gray-50 transition-colors"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-card hover:bg-gray-50 transition-colors"
               >
                 🇪🇬 {t('arabic')}
               </button>

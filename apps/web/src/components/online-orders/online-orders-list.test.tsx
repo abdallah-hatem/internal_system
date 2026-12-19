@@ -62,10 +62,11 @@ beforeAll(() => {
 beforeEach(() => {
   search = '';
   replace.mockClear();
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => replace(String(url)));
   get.mockReset();
   needsAction = 0;
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function wrap(children: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -90,7 +91,9 @@ describe('the Online orders list', () => {
       makeOrder({ id: id(4), number: 'SHOP-4', status: 'DELIVERED' }),
     ];
     render(wrap(<OnlineOrdersList />));
+    expect(screen.getByTestId('online-order-cards-skeleton').children).toHaveLength(10);
     const shown = await screen.findAllByTestId('online-order-row');
+    expect(screen.queryByTestId('online-order-cards-skeleton')).toBeNull();
     expect(shown.map((r) => r.textContent?.match(/SHOP-\d/)?.[0])).toEqual(['SHOP-1', 'SHOP-2', 'SHOP-3', 'SHOP-4']);
     expect(shown.map((r) => r.getAttribute('data-needs-action'))).toEqual(['true', 'true', null, null]);
     const listCall = get.mock.calls.find(([u, p]) => u === '/shop/orders' && p.pageSize !== 1)!;
@@ -101,7 +104,7 @@ describe('the Online orders list', () => {
     rows = [];
     const { rerender } = render(wrap(<OnlineOrdersList />));
     fireEvent.click(await screen.findByRole('button', { name: en.onlineOrders.filter.toShip, pressed: false }));
-    expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=toShip', { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=toShip');
     rerender(wrap(<OnlineOrdersList />));
     await waitFor(() =>
       expect(get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.status === 'PAID,CONFIRMED' && p.pageSize !== 1)).toBe(true),

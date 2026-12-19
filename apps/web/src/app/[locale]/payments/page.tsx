@@ -392,7 +392,7 @@ function PaymentsPageContent() {
             data-testid="payments-export"
             onClick={() => void exportCsv().catch((e) => toast(apiError(e, tc('error')), 'error'))}
             disabled={list.total === 0}
-            className="bg-background inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
             {tc('export')}
@@ -458,7 +458,7 @@ function PaymentsPageContent() {
         </SkeletonGroup>
       )}
       {!isLoading && (
-        <div data-testid="payments-cards" aria-busy={reloading} className={`md:hidden space-y-3 transition-opacity ${reloading ? 'opacity-60' : ''}`}>
+        <div data-testid="payments-cards" aria-busy={reloading} className="md:hidden space-y-3">
           {payments.length === 0 ? (
             <div className="bg-white rounded-xl border border-gray-200">
               {search || dated ? (

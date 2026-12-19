@@ -32,8 +32,7 @@ export function notificationHref(
       return requestsEnabled ? requestsPath('imports') : null;
 
     case 'SHOP_SIGNED_UP':
-      // Straight to the tab they are waiting in, not the whole customer list.
-      return '/customers?verification=UNVERIFIED';
+      return '/customers';
 
     case 'CYCLE_CREATED':
     case 'CYCLE_STATUS_CHANGED':
@@ -46,6 +45,9 @@ export function notificationHref(
     case 'SHIPMENT_CREATED':
     case 'SHIPMENT_STATUS_CHANGED':
       return viewPath('shipments');
+
+    case 'SHIPPING_LEG_ARRIVED':
+      return payload.cycleId ? `/cycles/${payload.cycleId}/details` : viewPath('shipments');
 
     case 'STOCK_RECEIVED':
     case 'LOW_STOCK':
@@ -85,6 +87,12 @@ export function notificationHref(
     case 'PAYMENT_PLAN_OVERDUE':
     case 'PAYMENT_PLAN_CREATED':
       return '/payments?view=contracts';
+
+    case 'LENDER_OVERDUE':
+      return '/lenders';
+
+    case 'WEBSITE_INQUIRY_RECEIVED':
+      return '/website';
 
     case 'SETTLEMENT_CREATED':
     case 'SETTLEMENT_APPROVED':

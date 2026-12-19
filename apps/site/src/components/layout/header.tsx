@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { pick } from '@/lib/localise';
+import { Icon } from '@/components/ui/icons';
 import { CartButton } from './cart-button';
 import { HeaderNav } from './header-nav';
 import { SearchBox } from './header-search';
@@ -20,7 +21,8 @@ export async function Header({ categories, brand, minimal = false }: { categorie
     .slice(0, 4)
     .map((c) => ({ href: `/c/${c.slug}`, label: pick(locale, c.name, c.nameAr) }));
   const nav: NavItem[] = [...cats, { href: '/track', label: t('track') }];
-  const menu: NavItem[] = [{ href: '/', label: t('home') }, { href: '/products', label: t('products') }, ...nav];
+  const account = await getTranslations('account');
+  const menu: NavItem[] = [{ href: '/account', label: account('title') }, { href: '/', label: t('home') }, { href: '/products', label: t('products') }, ...nav];
   return (
     <>
       <a href="#main" className="skip">
@@ -45,6 +47,11 @@ export async function Header({ categories, brand, minimal = false }: { categorie
               <LangSwitch />
             </Suspense>
             <ThemeSwitch />
+            {!minimal && (
+              <Link href="/account" className="ib only-desk" aria-label={account('title')} title={account('title')}>
+                <Icon name="user" />
+              </Link>
+            )}
             {!minimal && <CartButton />}
             {!minimal && <MobileMenu items={menu} />}
           </div>

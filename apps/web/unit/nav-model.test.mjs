@@ -37,9 +37,10 @@ test('every phone-bar key is a real menu entry — a renamed key cannot vanish s
 test('"More" holds the whole menu, grouped as the sidebar is, bar entries included', () => {
   const groups = navForRole('CORE_PARTNER', NAV_GROUPS, ['requests']);
   assert.deepEqual(groups.map((g) => g.key), NAV_GROUPS.map((g) => g.key));
-  // 15 with Website and Online orders (§24, 2026-12-17).
-  assert.equal(allKeys(groups).length, 15 - SYSTEM_ITEMS.length);
-  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 15);
+  assert.ok(!allKeys(groups).includes('suppliers'));
+  assert.ok(!allKeys(groups).includes('lenders'));
+  assert.equal(allKeys(groups).length, 12 - SYSTEM_ITEMS.length);
+  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 12);
 });
 
 const restricted = [
@@ -90,9 +91,8 @@ test('"More" is lit only on a page the bar does not reach', () => {
   assert.ok(isMoreActive('/settings', bar));
 });
 
-// Instalment plans are the second tab of Payments (owner, 2026-10-16), not an
-// entry of their own: no role's menu lists them, and no entry links to the old page.
-test('no menu lists Payment Plans; Payments is still there for the roles that read the books', () => {
+test('Payments and Payment Plans are hidden from all navigation menus', () => {
+  assert.ok(!allKeys(NAV_GROUPS).includes('payments'));
   const everything = [...allKeys(NAV_GROUPS), ...keys(SYSTEM_ITEMS)];
   assert.ok(!everything.includes('paymentPlans'));
   const hrefs = [...NAV_GROUPS.flatMap((g) => g.items), ...SYSTEM_ITEMS].map((i) => i.href);
@@ -100,7 +100,7 @@ test('no menu lists Payment Plans; Payments is still there for the roles that re
   for (const role of ['CORE_PARTNER', 'ADMIN_SUPPORT', 'TEMP_INVESTOR']) {
     assert.ok(!allKeys(navForRole(role)).includes('paymentPlans'), role);
   }
-  assert.ok(allKeys(navForRole('CORE_PARTNER')).includes('payments'));
+  assert.ok(!hrefs.some((h) => h.startsWith('/payments')), hrefs.join(' '));
 });
 
 // v2 has no Requests entry in the menu (owner, v2 redesign, 2026-12): the

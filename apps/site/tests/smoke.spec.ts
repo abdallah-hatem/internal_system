@@ -57,7 +57,8 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await page.getByLabel('الاسم بالكامل').fill('أحمد مصطفى');
   await page.getByLabel('رقم الهاتف المحمول').fill('+20 101 234 5678');
   await expect(page.getByLabel('رقم الهاتف المحمول')).toHaveValue('01012345678');
-  await page.getByLabel('المحافظة').selectOption('CAI');
+  await page.getByRole('combobox', { name: 'المحافظة' }).click();
+  await page.getByRole('option', { name: 'القاهرة', exact: true }).click();
   await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
   // 3,000 of goods reaches the free-delivery threshold: total is the goods alone.

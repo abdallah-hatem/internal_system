@@ -33,6 +33,8 @@ describe('a push opens the page the bell opens', () => {
     ['CYCLE_STATUS_CHANGED', { cycleId: 'c-7', toStatus: 'SELLING' }],
     ['PURCHASE_ORDER_CREATED', { purchaseOrderId: 'po-1', cycleId: 'c-9' }],
     ['PAYMENT_OVERDUE', { planId: 'pl', instalmentId: 'i' }],
+    ['SHOP_ORDER_PLACED', { shopOrderId: 'order-1' }],
+    ['SHOP_PAYMENT_PROOF_SENT', { shopOrderId: 'order-2' }],
     ['SHOP_SIGNED_UP', { customerId: 'cu', shopName: 'Nile Motors' }],
     ['SETTLEMENT_APPROVED', {}],
     // A partner's news (§10, 2026-10-25).

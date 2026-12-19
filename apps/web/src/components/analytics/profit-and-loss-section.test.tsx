@@ -166,6 +166,7 @@ const closeBreakdown = () =>
 beforeEach(() => {
   nav.query = '';
   nav.push.mockReset();
+  vi.spyOn(window.history, 'pushState').mockImplementation((_state, _title, url) => nav.push(String(url)));
   get.mockReset();
   reply = () => Promise.resolve(PNL);
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] });
@@ -173,6 +174,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   cleanup();
 });
 
@@ -680,7 +682,7 @@ describe('the section in its place', () => {
     const { again } = renderIn();
     await screen.findByTestId('pnl-net');
     fireEvent.click(within(screen.getByTestId('pnl-period')).getByRole('button', { name: 'All time' }));
-    expect(nav.push).toHaveBeenCalledWith('/en/analytics?period=all', { scroll: false });
+    expect(nav.push).toHaveBeenCalledWith('/en/analytics?period=all');
 
     // The router changed the address: the section reads it back.
     nav.query = 'period=all';
@@ -695,9 +697,9 @@ describe('the section in its place', () => {
     await screen.findByTestId('pnl-net');
     expect(get).toHaveBeenCalledWith('/analytics/profit-and-loss', { from: '2026-01-01', to: '2026-12-31' });
     fireEvent.click(screen.getByRole('button', { name: 'This month' }));
-    expect(nav.push).toHaveBeenLastCalledWith('/en/analytics', { scroll: false });
+    expect(nav.push).toHaveBeenLastCalledWith('/en/analytics');
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
-    expect(nav.push).toHaveBeenLastCalledWith('/en/analytics?period=custom&from=2026-10-01&to=2026-10-18', { scroll: false });
+    expect(nav.push).toHaveBeenLastCalledWith('/en/analytics?period=custom&from=2026-10-01&to=2026-10-18');
   });
 
   it('a custom range from the address: asks for its days and shows the two date pickers', async () => {

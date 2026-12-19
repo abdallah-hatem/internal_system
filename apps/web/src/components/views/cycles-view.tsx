@@ -153,7 +153,14 @@ function CycleCardSkeleton() {
           <Skeleton className="h-5 w-20 rounded-full" />
         </div>
         <SkeletonText size="xs" className="w-36" />
-        <Skeleton className="h-12 w-full rounded-lg" />
+        <div className="grid grid-cols-4 gap-1.5 rounded-lg border border-border/70 bg-background px-3 py-2.5">
+          {repeat(4, (i) => (
+            <div key={i} className="space-y-1">
+              <Skeleton className="h-1 rounded-full" />
+              <SkeletonText size="xs" className="w-3/4" />
+            </div>
+          ))}
+        </div>
         <div className="flex items-end justify-between pt-1">
           <div className="space-y-1.5">
             <SkeletonText size="xs" className="w-12" />
@@ -315,9 +322,8 @@ export default function CyclesPage() {
           ) : (
             <div
               data-testid="cycles-card-grid"
-              className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
-                reloading ? 'opacity-60' : ''
-              }`}
+              aria-busy={reloading}
+              className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
             >
               {cycles.map((cycle) => {
                 const figure = profitByCode.get(cycle.code);

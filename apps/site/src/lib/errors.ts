@@ -7,6 +7,7 @@ import { ApiError } from './api';
  * English message, nor on the HTTP status.
  */
 export const KNOWN_ERROR_CODES = [
+  'SHOP_SESSION_EXPIRED',
   'SHOP_CLOSED',
   'MAINTENANCE',
   'COD_LIMIT',

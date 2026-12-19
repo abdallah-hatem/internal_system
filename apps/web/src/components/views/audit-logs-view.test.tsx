@@ -166,11 +166,15 @@ async function pickType(label: string) {
 const allLoaded = () => waitFor(() => expect(records()).toHaveLength(ROWS.length));
 
 beforeEach(() => {
+  vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
+    nav.replace(String(url));
+    nav.set(String(url).split('?')[1] ?? '');
+  });
   nav.set('view=audit-logs');
   nav.replace.mockReset();
   gets.length = 0;
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('the audit log’s Who filter', () => {
   it('lists Everyone, then the office’s people by name — never by email, and not shops or investors', async () => {

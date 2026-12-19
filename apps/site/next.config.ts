@@ -30,12 +30,20 @@ function imageHosts(): { protocol: 'http' | 'https'; hostname: string }[] {
   return out;
 }
 
+const hosts = imageHosts();
+const allowsLocal = hosts.some(
+  (h) => h.hostname === 'localhost' || h.hostname === '127.0.0.1' || h.hostname === '::1',
+);
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // @sf/shared lives two folders up (packages/shared), linked by npm.
   turbopack: { root: path.join(__dirname, '../..') },
   outputFileTracingRoot: path.join(__dirname, '../..'),
-  images: { remotePatterns: imageHosts() },
+  images: {
+    remotePatterns: hosts,
+    ...(allowsLocal ? { dangerouslyAllowLocalIP: true } : {}),
+  },
   poweredByHeader: false,
   devIndicators: false,
 };

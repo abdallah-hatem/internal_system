@@ -2127,6 +2127,7 @@ model PushSubscription {
   p256dh        String
   auth          String
   userAgent     String?   @map("user_agent")
+  locale        String?   @db.VarChar(8)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz()
   failureCount  Int       @default(0) @map("failure_count")
@@ -2307,12 +2308,20 @@ enum ShopPaymentMethod {
   COD
 }
 
-/// A rider's order from the public shop, before and after it is a sale.
-/// Deliberately not an `OrderRequest`: that is a portal shop owner's request, tied to a
-/// verified B2B customer and a login. A rider has neither until the office takes the money
-/// (InstaPay) or confirms by phone (COD) — only then is a B2C customer found or made and the
-/// sale created, through `SalesService`, so the sale is like any other.
+/// Storefront identity is the hash of the provider and subject, independent of office users.
+model ShopOrderOwner {
+  orderId String    @id @map("order_id") @db.Uuid
+  shopper String
+  order   ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([shopper])
+  @@map("shop_order_owners")
+}
+
+/// A rider's order from the public shop. Optional sign-in is separate from
+/// the B2C customer and sale found or created when the office confirms payment or COD.
 model ShopOrder {
+  owner          ShopOrderOwner?
   id             String            @id @default(uuid()) @db.Uuid
   /// `SF-` and seven random digits. Never enough on its own: reading needs the phone too.
   number         String            @unique

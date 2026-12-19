@@ -16,7 +16,7 @@ import { api } from '../../../lib/api';
 import { useDateFormat } from '../../../lib/dates';
 import { Suspense, useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
+import { Pagination } from '../../../components/ui/pagination';
 import { useToast } from '../../../components/ui/toast';
 import { TextareaField } from '../../../components/ui/textarea-field';
 import { EmptyState } from '../../../components/ui/empty-state';
@@ -31,8 +31,8 @@ import {
   type SaleFormStockRow,
 } from '../../../components/sales/SaleOrderForm';
 import {
-  Plus, Loader2,
-  ChevronRight, CheckCircle, Ban, Package,
+  Plus, Loader2, Clock, X,
+  CheckCircle, Ban, Package,
   Undo2, ShoppingCart, Wallet, FileText, PackageOpen, PackageX, PackageCheck,
 } from '@/components/ui/icons';
 import Link from 'next/link';
@@ -61,7 +61,8 @@ import { TabBar } from '@/components/ui/tab-bar';
 import { isSamplesStatus, samplesUnits } from '@/lib/samples';
 import { useCan } from '@/lib/can';
 import { isolateCodes } from '@/components/layout/isolate-codes';
-import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
+import { ListToolbar } from '@/components/ui/list-toolbar';
+import { Select } from '@/components/ui/select';
 import { SalesSummary } from '@/components/summary/tab-summaries';
 // ─── Types ────────────────────────────────────────────────────────────
 interface SaleOrder {
@@ -150,59 +151,90 @@ interface PaymentRecord {
   receivedOn: string;
 }
 
+const SALES_PAGE_SIZE = 9;
+
 const STATUS_COLORS: Record<string, string> = {
-  DRAFT: 'bg-gray-100 text-gray-600',
-  CONFIRMED: 'bg-blue-100 text-blue-700',
-  PARTIALLY_PAID: 'bg-orange-100 text-orange-700',
-  PAID: 'bg-green-100 text-green-700',
-  CANCELLED: 'bg-red-100 text-red-700',
-  RETURNED: 'bg-purple-100 text-purple-700',
+  DRAFT: 'bg-muted text-muted-foreground',
+  CONFIRMED: 'bg-info/12 text-info',
+  PARTIALLY_PAID: 'bg-warning/15 text-warning',
+  PAID: 'bg-success/12 text-success',
+  CANCELLED: 'bg-destructive/12 text-destructive',
+  RETURNED: 'bg-stock/14 text-stock',
   // Samples at a shop (§4): amber, "not a sale yet".
-  SAMPLES: 'bg-accent-100 text-accent-800',
+  SAMPLES: 'bg-warning/15 text-warning',
   SAMPLES_RETURNED: 'bg-muted text-muted-foreground',
-  SAMPLES_WRITTEN_OFF: 'bg-destructive/10 text-destructive',
+  SAMPLES_WRITTEN_OFF: 'bg-destructive/12 text-destructive',
   // Every unit went into other sales (§4, owner 2026-10-27).
   SAMPLES_BOUGHT: 'bg-muted text-muted-foreground',
+};
+
+const STATUS_TOP_RULE: Record<string, string> = {
+  DRAFT: 'border-t-border',
+  CONFIRMED: 'border-t-chip-info',
+  PARTIALLY_PAID: 'border-t-chip-warning',
+  PAID: 'border-t-chip-success',
+  CANCELLED: 'border-t-chip-destructive',
+  RETURNED: 'border-t-chip-stock',
+  SAMPLES: 'border-t-chip-stock',
+  SAMPLES_RETURNED: 'border-t-border',
+  SAMPLES_WRITTEN_OFF: 'border-t-chip-destructive',
+  SAMPLES_BOUGHT: 'border-t-border',
 };
 
 const FILTER_TABS = ['all', 'owing', 'draft', 'confirmed', 'partiallyPaid', 'paid', 'cancelled', 'samplesFilter'] as const;
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand: order number,
-// customer, two badges, the amount, the date. Change one, change the other.
-
 function SaleCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <SkeletonText className="w-28" />
-        <Skeleton className="h-5 w-20 rounded-full" />
+    <div
+      data-testid="skeleton-row"
+      className="flex flex-col overflow-hidden rounded-xl border border-t-[3px] border-border border-t-border bg-card"
+    >
+      <div className="flex items-start justify-between gap-2.5 p-4 pb-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <SkeletonText className="w-36" />
+          <SkeletonText size="xs" className="w-24" />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Skeleton className="h-5 w-10 rounded" />
+          <Skeleton className="h-5 w-20 rounded-full" />
+        </div>
       </div>
-      <SkeletonText className="w-40" />
-      <div className="flex items-center gap-3 mt-2">
-        <Skeleton className="h-5 w-10 rounded-full" />
-        <SkeletonText className="w-20" />
+      <div className="grid grid-cols-2 divide-x divide-border border-y border-border bg-background/55">
+        <div className="space-y-1 px-4 py-2.5">
+          <SkeletonText size="xs" className="w-12" />
+          <SkeletonText className="w-24" />
+        </div>
+        <div className="space-y-1 px-4 py-2.5">
+          <SkeletonText size="xs" className="w-16" />
+          <SkeletonText className="w-20" />
+        </div>
       </div>
-      <div className="flex items-center justify-between mt-2">
+      <div className="space-y-1.5 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <SkeletonText size="xs" className="w-24" />
+          <SkeletonText size="xs" className="w-8" />
+        </div>
+        <Skeleton className="h-1.5 w-full rounded-full" />
+      </div>
+      <div className="mt-auto flex items-center justify-between border-t border-border bg-muted/30 px-4 py-2.5">
         <SkeletonText size="xs" className="w-20" />
-        <SkeletonText size="xs" className="w-28" />
+        <Skeleton className="h-7 w-24 rounded-lg" />
       </div>
     </div>
   );
 }
 
-/** A status pill and the order status it narrows the list to (sent to the API). */
 /**
- * What Sales opens on with no `?status=` (owner 2026-10-28: "make the default
- * filter confirmed and partially paid") — the orders still being paid for.
- * `?status=ALL` is every order, kept in the address so it holds on the second visit.
+ * What Sales opens on with no `?status=` (owner 2026-12-19: "default should
+ * be partially paid status"). `?status=ALL` is every order, kept in the
+ * address so it holds on the second visit.
  */
-export const SALES_DEFAULT_STATUS = 'CONFIRMED,PARTIALLY_PAID';
+export const SALES_DEFAULT_STATUS = 'PARTIALLY_PAID';
 
 const STATUS_FILTER: Record<string, string> = {
   all: 'ALL',
-  owing: SALES_DEFAULT_STATUS,
+  owing: 'CONFIRMED,PARTIALLY_PAID',
   draft: 'DRAFT',
   confirmed: 'CONFIRMED',
   partiallyPaid: 'PARTIALLY_PAID',
@@ -261,9 +293,11 @@ function SalesPageContent() {
   // `?customer=<id>` (or `walk-in`), `?branch=<id>` (or `none`), `?status=`,
   // `?from=`/`?to=` — and a new one keeps the rows on screen, dimmed, until it
   // arrives (I2).
+  const gridTopRef = useRef<HTMLDivElement>(null);
   const list = useServerList<SaleOrder>({
     queryKey: 'sales',
     path: '/sales/orders',
+    pageSize: SALES_PAGE_SIZE,
     filters: {
       status: { param: 'status', toApi: (v) => (v === 'ALL' ? '' : v) },
       customer: 'customerId',
@@ -281,11 +315,12 @@ function SalesPageContent() {
   const statusFilter =
     Object.keys(STATUS_FILTER).find((k) => STATUS_FILTER[k] === list.get('status')) ?? 'all';
   const setStatusFilter = (key: string) => list.set('status', STATUS_FILTER[key]);
-  /** The status the API is asked for — the cards above answer for the same orders. */
-  const statusParam = list.get('status') === 'ALL' ? '' : list.get('status');
   const customerFilter = list.get('customer');
   /** Any filter beyond the search: the empty state offers to clear them too. */
-  const narrowed = statusFilter !== 'all' || dated || Boolean(customerFilter) || Boolean(list.get('branch'));
+  const narrowed =
+    statusFilter !== 'all' || dated || Boolean(customerFilter) || Boolean(list.get('branch')) || Boolean(list.search.trim());
+  const hasActiveFilter =
+    statusFilter !== 'partiallyPaid' || dated || Boolean(customerFilter) || Boolean(list.get('branch')) || Boolean(list.search.trim());
 
   // `?order=<id>` — a notification's link (the samples reminder, §4) — opens
   // that order as soon as its row is on the list. Read once, and forgotten the
@@ -584,7 +619,7 @@ function SalesPageContent() {
     return (
       <span
         data-testid="outstanding"
-        className={`font-medium ${Number(order.outstanding) > 0 ? 'text-red-600' : 'text-green-600'}`}
+        className={`font-medium ${Number(order.outstanding) > 0 ? 'text-destructive' : 'text-success'}`}
       >
         {withLabel && `${t('outstanding')}: `}
         <Money value={order.outstanding} currency={order.currency} />
@@ -610,103 +645,6 @@ function SalesPageContent() {
       </span>
     );
 
-
-  // ── Columns ───────────────────────────────────────────────────────
-  // Order #, customer, channel, status, total, outstanding, date, actions
-  // (components/ui/data-table.tsx). Each fixed column fits its title in
-  // English and Arabic; the amounts fit "-123,456.00 EGP" and are
-  // end-aligned so the digits line up; the customer takes what is left.
-  //
-  // The whole table fits a 1280px screen (2026-11-02): at 68.5rem it was 1096px
-  // in a 974px card there, so it scrolled sideways and the last column — Date,
-  // at the left edge in Arabic — was cut off. It now uses the `tight` padding
-  // the other eight-column lists use (Cycles, Shipments), each width taking
-  // off what the padding gave back so every column keeps the same room for its
-  // content, and Customer may narrow to 6.5rem: 60.75rem, 972px.
-  //
-  // That fitted the Mac's card (974px) and not Windows' or Linux's (964px):
-  // there `main`'s scrollbar takes 10px of the page's width, where a Mac's
-  // floats over it (CI, 2026-11-02). Order # 8rem (its number is 98px; 102
-  // inside the padding), Actions 5rem ("View" and its arrow are 52px; 54) and
-  // Customer down to 6rem: 59.75rem, 956px, so it fits with 8px to spare.
-  const columns: Column<SaleOrder>[] = [
-    {
-      key: 'orderNo', header: t('orderNo'), width: '8rem', skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (order) => (
-        // The whole row opens the order. The order number is a real button,
-        // so a keyboard reaches the same place.
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setViewingOrder(order);
-          }}
-          aria-label={t('openOrder', { orderNo: order.orderNo })}
-          title={order.orderNo}
-          className="block max-w-full truncate font-mono text-xs font-medium text-primary-600 hover:underline"
-        >
-          {order.orderNo}
-        </button>
-      ),
-    },
-    {
-      key: 'customer', header: t('customer'), width: 'auto', kind: 'name', className: 'text-gray-900',
-      title: (order) => (order.customer?.isWalkIn ? t('walkInCustomer') : order.customer?.displayName),
-      // Only the name itself leaves for the customer's page (its link stops the
-      // click); the rest of the cell opens the order like the rest of the row.
-      cell: (order) => customerCell(order),
-    },
-    {
-      key: 'channel', header: t('channel'), width: '4.75rem', skeleton: { kind: 'pill', share: 'w-1/2' },
-      cell: (order) => channelBadge(order.channel),
-    },
-    {
-      // Wide enough for its longest pill, "Samples written off" (128px; "Samples · 12 units"
-      // is 122px) in either language. It was 12.5rem, which squeezed Customer to its
-      // minimum at 1440 and wrapped a plain shop name onto two lines (2026-10-21).
-      // 136px inside the tight padding.
-      key: 'status', header: tc('status'), width: '9.75rem', skeleton: { kind: 'pill', share: 'w-3/4' },
-      cell: (order) => statusBadge(order.status, order),
-    },
-    {
-      // Wide enough for "sold at -123,456.00 EGP" under the value now (§4,
-      // 2026-10-22): 134px at text-xs; 136px inside the tight padding.
-      key: 'total', header: t('total'), width: '9.75rem', kind: 'value', align: 'end',
-      className: 'text-gray-900 font-medium', skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (order) => totalCell(order),
-    },
-    {
-      // An eight-digit order still owed, "19,685,158.93 EGP", is 125px
-      // (2026-11-02; it spilled 5px out of the 120 this column had): 128px.
-      key: 'outstanding', header: t('outstanding'), width: '9.25rem', kind: 'value', align: 'end',
-      skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (order) => outstandingCell(order),
-    },
-    {
-      // The longest Arabic date in Plex Arabic is "28 أغسطس 2026", 91px at
-      // text-xs (December 81; 2026-11-02): 96px.
-      key: 'date', header: t('date'), width: '7.25rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', share: 'w-3/4' },
-      // The day it was sold, which a back-dated sale has before the day it was typed in (§4).
-      cell: (order) => formatDate(order.orderedAt ?? order.createdAt),
-    },
-    {
-      // The real badges sit on the text's baseline, which makes the line 21px, not 20.
-      key: 'actions', header: tc('actions'), width: '5rem', skeleton: { kind: 'text', share: 'w-2/3', line: 'h-5.25' },
-      cell: (order) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setViewingOrder(order);
-          }}
-          className="inline-flex items-center gap-1 whitespace-nowrap text-primary-600 hover:text-primary-700 text-sm font-medium"
-        >
-          {tc('view')} <ChevronRight className="h-4 w-4 rtl:rotate-180" />
-        </button>
-      ),
-    },
-  ];
 
   // An order's lines: product, quantity, unit price, discount, line total.
   // On a phone the product takes the room: quantity, price and discount move
@@ -788,7 +726,7 @@ function SalesPageContent() {
     <span
       data-testid={status === 'SAMPLES' ? 'samples-badge' : undefined}
       title={status === 'SAMPLES' && order ? tsm('badge', { units: samplesUnits(order) }) : undefined}
-      className={`inline-flex max-w-full items-center truncate whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-600'}`}
+      className={`inline-flex max-w-full items-center truncate whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[status] ?? 'bg-muted text-muted-foreground'}`}
     >
       {status === 'SAMPLES' && order
         ? tsm('badge', { units: samplesUnits(order) })
@@ -804,8 +742,8 @@ function SalesPageContent() {
     );
   const channelBadge = (channel: string) => (
     <span
-      className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${
-        channel === 'B2B' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'
+      className={`inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold tracking-wide ${
+        channel === 'B2B' ? 'bg-info/12 text-info' : 'bg-success/12 text-success'
       }`}
     >
       {channel === 'B2B' ? t('b2b') : t('b2c')}
@@ -849,7 +787,7 @@ function SalesPageContent() {
           data-testid="sales-export"
           onClick={() => void exportCsv().catch((e) => addToast(apiError(e, tc('error')), 'error'))}
           disabled={list.total === 0}
-          className="bg-background inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
         >
           <Download className="h-4 w-4" />
           {tc('export')}
@@ -868,7 +806,7 @@ function SalesPageContent() {
       {/* The sale that brought in the most and the largest one (owner 2026-10-18). */}
       <SalesSummary onOpen={(id) => void openOrderById(id).catch((e) => addToast(apiError(e, tc('error')), 'error'))} />
 
-      {/* Search + Filter Tabs */}
+      {/* Search + Buyer + Status Dropdown + Dates */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
         after={
@@ -879,29 +817,55 @@ function SalesPageContent() {
           )
         }
       >
-        {/* One shop's orders, or the walk-in buyer's; a branch of a shop with branches (owner 2026-10-25). */}
         <SalesBuyerFilter
           customers={customerList}
           customer={customerFilter}
           branch={list.get('branch')}
           onChange={list.setMany}
         />
+        <div data-testid="sales-status-filter" className="w-full sm:w-52">
+          <Select
+            id="sales-status-filter"
+            placeholder={t('all')}
+            className="w-full"
+            listMinWidth="15rem"
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v || 'all')}
+            options={FILTER_TABS.map((tab) => ({ value: tab, label: t(tab) }))}
+          />
+        </div>
         <DateRangeFilter idPrefix="sales" value={dates} onChange={setDates} busy={reloading} />
-        <FilterPills
-          label={t('statusFilter')}
-          testId="sales-status-filter"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={FILTER_TABS.map((tab) => ({ value: tab, label: t(tab) }))}
-        />
+        {hasActiveFilter && (
+          <button
+            type="button"
+            data-testid="sales-clear-all"
+            onClick={clearFilters}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('clearAll')}
+          </button>
+        )}
       </ListToolbar>
 
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
+      {/* Scroll anchor for card-grid pagination */}
+      <div ref={gridTopRef} />
+
+      {/* Loading: Option 1 telemetry card skeletons */}
+      {isLoading && (
+        <>
+          <LoadingStatus />
+          <SkeletonGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {repeat(SALES_PAGE_SIZE, (i) => (
+              <SaleCardSkeleton key={i} />
+            ))}
+          </SkeletonGroup>
+        </>
+      )}
 
       {/* Nothing sold yet: say what goes here, and offer the way to start. */}
       {noOrdersYet && (
-        <div className="bg-white rounded-xl border border-gray-200">
+        <div className="rounded-xl border border-border bg-card">
           <EmptyState
             icon={ShoppingCart}
             title={t('noSales')}
@@ -911,69 +875,155 @@ function SalesPageContent() {
         </div>
       )}
 
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      {!noOrdersYet && (
-        <DataTable
-          testId="sales-table"
-          // The status column grew for "Samples · N units" (§4); the
-          // customer gives up the room, so the table still fits a laptop —
-          // at 1280 too, beside a scrollbar that takes room (2026-11-02, see
-          // the columns above).
-          autoMin="6rem"
-          density="tight"
-          className="hidden md:block"
-          columns={columns}
-          rows={orders}
-          rowKey={(o) => o.id}
-          isLoading={isLoading}
-          stale={reloading}
-          onRowClick={(order) => setViewingOrder(order)}
-          rowProps={() => ({ 'data-testid': 'sale-row' })}
-          empty={<NoMatch filtered={narrowed} onClear={clearFilters} />}
-        />
-      )}
-
-      {/* Mobile Cards */}
-      {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <SaleCardSkeleton key={i} />)}
-        </SkeletonGroup>
-      )}
+      {/* Option 1: 3-Column Order Cards Grid */}
       {!isLoading && !noOrdersYet && (
-        <div data-testid="sales-cards" aria-busy={reloading} className={`md:hidden space-y-3 transition-opacity ${reloading ? 'opacity-60' : ''}`}>
-          {orders.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200"><NoMatch filtered={narrowed} onClear={clearFilters} /></div>
-          ) : (
-            orders.map((order) => (
-              <div
-                key={order.id}
-                role="button"
-                tabIndex={0}
-                data-testid="sale-card"
-                aria-label={t('openOrder', { orderNo: order.orderNo })}
-                onClick={() => setViewingOrder(order)}
-                onKeyDown={openOnKey(order)}
-                className="bg-white rounded-xl border border-gray-200 p-4 cursor-pointer select-none hover:shadow-md active:bg-gray-50 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-mono text-sm font-bold text-primary-600">{order.orderNo}</span>
-                  {statusBadge(order.status, order)}
-                </div>
-                <p className="text-sm text-gray-700">
-                  {customerCell(order)}
-                </p>
-                <div className="flex items-center gap-3 mt-2 text-sm">
-                  {channelBadge(order.channel)}
-                  <span className="font-medium text-gray-900">{totalCell(order)}</span>
-                </div>
-                <div className="flex items-center justify-between mt-2 text-xs text-gray-500">
-                  <span>{formatDate(order.orderedAt ?? order.createdAt)}</span>
-                  {outstandingCell(order, true)}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        orders.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card">
+            <NoMatch
+              filtered={narrowed}
+              onClear={() =>
+                list.setMany({
+                  status: 'ALL',
+                  customer: null,
+                  branch: null,
+                  from: null,
+                  to: null,
+                  search: null,
+                })
+              }
+            />
+          </div>
+        ) : (
+          <div
+            data-testid="sales-table"
+            aria-busy={reloading}
+            className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
+          >
+            {orders.map((order) => {
+              const showBar =
+                ['CONFIRMED', 'PARTIALLY_PAID', 'PAID'].includes(order.status) && !order.customer?.isWalkIn;
+              const base = Number(order.valueNowEgp ?? order.total);
+              const out = Math.max(0, Number(order.outstanding));
+              const pct = base > 0 ? Math.min(100, Math.max(0, Math.round(((base - out) / base) * 100))) : 0;
+              const topRule = STATUS_TOP_RULE[order.status] ?? 'border-t-border';
+
+              return (
+                <article
+                  key={order.id}
+                  role="button"
+                  tabIndex={0}
+                  data-testid="sale-row"
+                  data-order-no={order.orderNo}
+                  aria-label={t('openOrder', { orderNo: order.orderNo })}
+                  onClick={() => setViewingOrder(order)}
+                  onKeyDown={openOnKey(order)}
+                  className={`flex cursor-pointer select-none flex-col overflow-hidden rounded-xl border border-t-[3px] border-border bg-card transition-all hover:border-primary/45 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${topRule}`}
+                >
+                  {/* Top: buyer name (+ branch), channel, status */}
+                  <div className="flex items-start justify-between gap-2.5 p-4 pb-3">
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="min-w-0 flex-1 text-sm font-bold leading-snug text-foreground"
+                    >
+                      {customerCell(order)}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {channelBadge(order.channel)}
+                      {statusBadge(order.status, order)}
+                    </div>
+                  </div>
+
+                  {/* Recessed 2-col Total / Outstanding band */}
+                  <div className="grid grid-cols-2 divide-x divide-border border-y border-border bg-background/55">
+                    <div className="min-w-0 px-4 py-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {t('total')}
+                      </p>
+                      <div className="mt-0.5 text-sm font-bold text-foreground">{totalCell(order)}</div>
+                    </div>
+                    <div className="min-w-0 px-4 py-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {t('outstanding')}
+                      </p>
+                      <div className="mt-0.5 text-sm font-bold">{outstandingCell(order)}</div>
+                    </div>
+                  </div>
+
+                  {/* Middle: payment progress / samples age / status note */}
+                  <div className="flex min-h-11 flex-col justify-center gap-1.5 px-4 py-2.5">
+                    {showBar ? (
+                      <>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">{t('paymentProgress')}</span>
+                          <span className={`font-bold tabular-nums ${pct === 100 ? 'text-success' : 'text-warning'}`}>
+                            {`${pct}%`}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+                          <div
+                            className={`h-full rounded-full transition-all ${pct === 100 ? 'bg-success' : 'bg-warning'}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </>
+                    ) : order.status === 'SAMPLES' && order.samples ? (
+                      <div className="flex items-center gap-1.5 rounded-lg bg-info/10 px-2.5 py-1.5 text-xs font-medium text-info">
+                        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{tsm('leftAgo', { days: order.samples.daysAtShop })}</span>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {order.status === 'CANCELLED' || order.status === 'RETURNED'
+                          ? t('closedNoBalance')
+                          : codeLabel('orderStatus', order.status)}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Footer: date + quick action */}
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
+                    <span className="text-xs text-muted-foreground">
+                      {formatDate(order.orderedAt ?? order.createdAt)}
+                    </span>
+                    {canTakePayment(order) ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPayingOrder(order);
+                        }}
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                      >
+                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tp('recordPayment')}
+                      </button>
+                    ) : order.status === 'PAID' ? (
+                      <Link
+                        href={`/${locale}/sales/${order.id}/invoice`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground shadow-xs hover:bg-muted"
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('invoice.open')}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setViewingOrder(order);
+                        }}
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground shadow-xs hover:bg-muted"
+                      >
+                        {tc('view')}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )
       )}
 
       {/* Pagination */}
@@ -981,7 +1031,10 @@ function SalesPageContent() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={list.setPage}
+          onPageChange={(p) => {
+            list.setPage(p);
+            gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
@@ -1016,7 +1069,7 @@ function SalesPageContent() {
                     type="button"
                     data-testid="samples-write-off"
                     onClick={() => setWritingOffSamples(detail)}
-                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-destructive/40 px-4 py-2 text-sm text-destructive hover:bg-destructive/10 sm:min-h-0"
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-destructive/40 bg-card px-4 py-2 text-sm text-destructive hover:bg-destructive/10 sm:min-h-0"
                   >
                     <PackageX className="h-4 w-4" />
                     {tsm('writeOff')}
@@ -1026,7 +1079,7 @@ function SalesPageContent() {
                   type="button"
                   data-testid="samples-returned"
                   onClick={() => setReturningSamples(detail)}
-                  className={`bg-background inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-muted sm:min-h-0 ${canWriteOff ? '' : 'col-span-2'}`}
+                  className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted sm:min-h-0 ${canWriteOff ? '' : 'col-span-2'}`}
                 >
                   <Undo2 className="h-4 w-4" />
                   {tsm('returned')}
@@ -1057,7 +1110,7 @@ function SalesPageContent() {
                 <Link
                   href={`/${locale}/sales/${detail.id}/invoice`}
                   data-testid="order-invoice"
-                  className="bg-background inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-sm border border-border text-foreground rounded-lg hover:bg-muted"
+                  className="inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-sm border border-border bg-card text-foreground rounded-lg hover:bg-muted"
                 >
                   <FileText className="h-4 w-4" />
                   {t('invoice.open')}
@@ -1086,7 +1139,7 @@ function SalesPageContent() {
                 <>
                   <button
                     onClick={() => setCancellingOrder(detail)}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-red-200 text-red-600 rounded-lg hover:bg-red-50"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-red-200 bg-card text-red-600 rounded-lg hover:bg-red-50"
                   >
                     <Ban className="h-4 w-4" />
                     {t('cancel')}
@@ -1124,7 +1177,7 @@ function SalesPageContent() {
               {['CONFIRMED', 'PARTIALLY_PAID', 'PAID'].includes(detail.status) && (
                 <button
                   onClick={() => setReturningOrder(detail)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-gray-200 bg-card text-gray-700 rounded-lg hover:bg-gray-50"
                 >
                   <Undo2 className="h-4 w-4" />
                   {t('recordReturn')}
@@ -1138,7 +1191,7 @@ function SalesPageContent() {
               {detail.status === 'CONFIRMED' && (
                 <button
                   onClick={() => setCancellingOrder(detail)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-red-200 text-red-600 rounded-lg hover:bg-red-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-red-200 bg-card text-red-600 rounded-lg hover:bg-red-50"
                 >
                   <Ban className="h-4 w-4" />
                   {t('cancel')}

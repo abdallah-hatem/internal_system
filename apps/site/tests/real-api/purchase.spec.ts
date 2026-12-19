@@ -10,6 +10,8 @@ import { body, office, PNG, product, SLUG } from './support';
 
 async function shot(page: Page, name: string, project: string) {
   if (!process.env.SHOTS) return;
+  // Keep the sticky shop header above the form in full-page captures.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({ path: `${process.env.SHOTS}/real-${project}-${name}.png`, fullPage: true, caret: 'initial' });
 }
 
@@ -33,11 +35,18 @@ async function toCheckout(page: Page, phone: string, project: string, prefix: st
   await expect(page).toHaveURL(/\/ar\/checkout$/);
   await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
   await page.getByLabel('رقم الهاتف المحمول').pressSequentially(phone);
-  await page.getByLabel('المحافظة').selectOption('CAI');
+  await page.getByRole('combobox', { name: 'المحافظة' }).click();
+  await page.getByRole('option', { name: 'القاهرة', exact: true }).click();
   await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
   // Cairo's seeded fee is 75; nothing is free below the (unset) threshold.
   await expect(page.locator('.sum .tot .money')).toContainText('1,575.00');
+}
+
+// Check the partner's actual inbox, including the id the bell uses to open the order.
+async function orderAlerts(o: Awaited<ReturnType<typeof office>>, id: string) {
+  const alerts = await o.get<{ eventType: string; payloadJson: { shopOrderId?: string } | null }[]>('/notifications');
+  return alerts.filter((alert) => alert.payloadJson?.shopOrderId === id).map((alert) => alert.eventType).sort();
 }
 
 const placed: string[] = [];
@@ -75,6 +84,7 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
   const submitted = await o.orderByNumber(number);
   expect(submitted.status).toBe('PAYMENT_SUBMITTED');
   expect(submitted.proofs).toHaveLength(1);
+  expect(await orderAlerts(o, submitted.id)).toEqual(['SHOP_ORDER_PLACED', 'SHOP_PAYMENT_PROOF_SENT']);
   // A hold takes nothing off the shelf; only the sale does.
   expect(await o.stock(y30.id)).toBe(shelfBefore);
 
@@ -117,6 +127,7 @@ test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash 
 
   const { order: confirmed } = await o.act(number, 'confirm');
   expect(confirmed.status).toBe('CONFIRMED');
+  expect(await orderAlerts(o, confirmed.id)).toEqual(['SHOP_ORDER_PLACED']);
   const unpaid = await o.get<{ total: string; outstanding: string }>(`/sales/orders/${confirmed.saleOrderId}`);
   expect([Number(unpaid.total), Number(unpaid.outstanding)]).toEqual([1500, 1500]);
   expect(await o.stock(y30.id)).toBe(shelfBefore - 1);

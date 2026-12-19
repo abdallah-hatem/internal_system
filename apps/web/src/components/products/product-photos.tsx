@@ -3,8 +3,9 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, Loader2, Trash2, Check, Package } from '@/components/ui/icons';
+import { ImagePlus, Loader2, Trash2, Check } from '@/components/ui/icons';
 
+import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from './product-image';
 import { api } from '../../lib/api';
 import { useApiError } from '../../lib/api-error';
 import { useToast } from '../ui/toast';
@@ -18,7 +19,7 @@ interface Asset {
   derivatives: { variant: string; objectKey: string }[];
 }
 
-export function ProductPhotos({ productId }: { productId: string }) {
+export function ProductPhotos({ productId, galleryUrls }: { productId: string; galleryUrls?: unknown }) {
   const t = useTranslations('products');
   const tc = useTranslations('common');
   const toast = useToast();
@@ -29,7 +30,8 @@ export function ProductPhotos({ productId }: { productId: string }) {
   const mayAdd = useCan('product.addPhoto');
   const mayDelete = useCan('product.deletePhoto');
 
-  const { data: photos = [] } = useQuery<Asset[]>({
+  const galleryPhoto = firstGalleryPhoto(galleryUrls);
+  const { data: photos = [], isPending, isError } = useQuery<Asset[]>({
     queryKey: ['product-photos', productId],
     queryFn: () => api.get(`/files/products/${productId}`).then((r) => r.data.data ?? r.data),
     enabled: !!productId,
@@ -122,20 +124,17 @@ export function ProductPhotos({ productId }: { productId: string }) {
         )}
       </div>
 
-      {photos.length === 0 ? (
-        <div
-          className="flex aspect-[16/7] w-full flex-col items-center justify-center gap-2 rounded-[8px] border border-border/70 bg-background px-4 text-center"
-          style={{
-            backgroundImage:
-              'radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px)',
-            backgroundSize: '14px 14px',
-          }}
-        >
-          <div className="relative inline-flex size-11 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground">
-            <span aria-hidden="true" className="absolute inset-x-2 -top-px h-[3px] rounded-b bg-primary/75" />
-            <Package className="size-5" />
-          </div>
-          <p className="text-xs font-bold text-muted-foreground">{t('noPhotos')}</p>
+      {isPending ? (
+        <div aria-label={tc('loading')} className="aspect-[16/7] animate-pulse rounded-lg bg-muted" />
+      ) : isError ? (
+        <p role="alert">{tc('error')}</p>
+      ) : photos.length === 0 ? (
+        <div className="aspect-[16/7] overflow-hidden rounded-lg border border-border/70">
+          {galleryPhoto ? (
+            <ExternalProductImage src={galleryPhoto} alt={t('mainPhoto')} fallback={<ProductEmptyImage />} />
+          ) : (
+            <ProductEmptyImage />
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -145,6 +144,7 @@ export function ProductPhotos({ productId }: { productId: string }) {
               <AuthedImage
                 key={spotlightKey}
                 objectKey={spotlightKey}
+                fallback={<ProductEmptyImage />}
                 className="h-full w-full object-cover"
               />
               <span

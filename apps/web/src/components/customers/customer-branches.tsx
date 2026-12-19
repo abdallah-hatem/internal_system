@@ -106,11 +106,11 @@ export function BranchesCard({
 
   const hasNoBranchOrders = Number(data.noBranchOwed) !== 0 || data.branches.length === 0;
   const rowClass = (filter: BranchFilter) =>
-    `cursor-pointer ${selected === filter ? 'bg-primary-50' : 'hover:bg-muted'}`;
+    `cursor-pointer transition-colors ${selected === filter ? 'bg-primary/6' : 'hover:bg-muted/50'}`;
 
   return (
     <div data-testid="customer-branches" className="rounded-xl border border-border bg-card p-5 print:hidden">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Store className="h-4 w-4 text-muted-foreground" />
           {t('title')}
@@ -120,7 +120,7 @@ export function BranchesCard({
             type="button"
             data-testid="branch-add"
             onClick={() => setEditing('new')}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 sm:min-h-0"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:min-h-0"
           >
             <Plus className="h-3.5 w-3.5" /> {t('add')}
           </button>
@@ -134,17 +134,17 @@ export function BranchesCard({
         </div>
       ) : (
         <>
-          <div className="scrollbar-clean overflow-x-auto">
+          <div className="scrollbar-clean overflow-x-auto rounded-lg border border-border">
             <table className="w-full min-w-[34rem] text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs font-medium text-muted-foreground">
-                  <th className="py-2 pe-2 text-start">{t('column')}</th>
-                  <th className="px-2 py-2 text-start">
+              <thead className="bg-muted/50">
+                <tr className="border-b border-border text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <th className="py-2.5 pe-2 ps-3 text-start">{t('column')}</th>
+                  <th className="px-2 py-2.5 text-start">
                     {t('address')} · {t('phone')}
                   </th>
-                  <th className="px-2 py-2 text-end">{t('orders')}</th>
-                  <th className="px-2 py-2 text-end">{t('owes')}</th>
-                  {canEdit && <th className="py-2 ps-2" />}
+                  <th className="px-2 py-2.5 text-end">{t('orders')}</th>
+                  <th className="px-2 py-2.5 text-end">{t('owes')}</th>
+                  {canEdit && <th className="py-2.5 pe-3 ps-2" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -155,34 +155,34 @@ export function BranchesCard({
                     className={rowClass(b.id)}
                     onClick={() => onSelect(selected === b.id ? null : b.id)}
                   >
-                    <td className="py-2 pe-2 font-medium">
+                    <td className="py-3 pe-2 ps-3 font-medium text-foreground">
                       <LatinText>{b.name}</LatinText>
                       {b.isDefault && (
                         <span
                           data-testid="branch-default"
-                          className="ms-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                          className="ms-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
                         >
                           {t('defaultTag')}
                         </span>
                       )}
                       {b.archivedAt && (
-                        <span className="ms-1.5 rounded-full bg-accent-50 px-1.5 py-0.5 text-[10px] font-medium text-accent-800">
+                        <span className="ms-1.5 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">
                           {t('archivedTag')}
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-2 text-xs text-muted-foreground">
+                    <td className="px-2 py-3 text-xs text-muted-foreground">
                       {b.address || '—'} · {b.phone ? <LatinText dir="ltr">{b.phone}</LatinText> : '—'}
                     </td>
-                    <td className="px-2 py-2 text-end tabular-nums">{b.orderCount}</td>
+                    <td className="px-2 py-3 text-end tabular-nums text-foreground">{b.orderCount}</td>
                     <td
                       data-testid="branch-owed"
-                      className={`px-2 py-2 text-end font-medium tabular-nums ${Number(b.owed) > 0 ? 'text-destructive' : 'text-success'}`}
+                      className={`px-2 py-3 text-end font-semibold tabular-nums ${Number(b.owed) > 0 ? 'text-info' : 'text-success'}`}
                     >
                       <Money value={b.owed} />
                     </td>
                     {canEdit && (
-                      <td className="py-2 ps-2 text-end" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3 pe-3 ps-2 text-end" onClick={(e) => e.stopPropagation()}>
                         <span className="inline-flex flex-wrap justify-end gap-x-3 gap-y-1 text-xs">
                           {!b.isDefault && !b.archivedAt && (
                             <button
@@ -190,7 +190,7 @@ export function BranchesCard({
                               data-testid="branch-make-default"
                               disabled={action.isPending}
                               onClick={() => action.mutate({ branch: b, verb: 'default' })}
-                              className="cursor-pointer text-primary-600 hover:text-primary-700 disabled:opacity-50"
+                              className="cursor-pointer font-semibold text-primary hover:underline disabled:opacity-50"
                             >
                               {t('makeDefault')}
                             </button>
@@ -231,22 +231,22 @@ export function BranchesCard({
                     className={rowClass(NO_BRANCH)}
                     onClick={() => onSelect(selected === NO_BRANCH ? null : NO_BRANCH)}
                   >
-                    <td className="py-2 pe-2 text-muted-foreground">{t('noBranch')}</td>
-                    <td className="px-2 py-2 text-xs text-muted-foreground">{t('noBranchHint')}</td>
-                    <td className="px-2 py-2" />
-                    <td className="px-2 py-2 text-end font-medium tabular-nums">
+                    <td className="py-3 pe-2 ps-3 font-medium text-muted-foreground">{t('noBranch')}</td>
+                    <td className="px-2 py-3 text-xs text-muted-foreground">{t('noBranchHint')}</td>
+                    <td className="px-2 py-3" />
+                    <td className="px-2 py-3 text-end font-semibold tabular-nums text-foreground">
                       <Money value={data.noBranchOwed} />
                     </td>
                     {canEdit && <td />}
                   </tr>
                 )}
               </tbody>
-              <tfoot>
-                <tr className="border-t border-border font-semibold">
-                  <td className="py-2 pe-2" colSpan={3}>
+              <tfoot className="bg-muted/40">
+                <tr className="border-t border-border font-semibold text-foreground">
+                  <td className="py-2.5 pe-2 ps-3" colSpan={3}>
                     {t('total')}
                   </td>
-                  <td data-testid="branches-total" className="px-2 py-2 text-end tabular-nums">
+                  <td data-testid="branches-total" className="px-2 py-2.5 text-end font-bold tabular-nums text-info">
                     <Money value={data.totalOwed} />
                   </td>
                   {canEdit && <td />}
@@ -254,7 +254,7 @@ export function BranchesCard({
               </tfoot>
             </table>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">{t('hint')}</p>
+          <p className="mt-2.5 text-xs text-muted-foreground">{t('hint')}</p>
         </>
       )}
 
@@ -386,7 +386,7 @@ function BranchDialog({
             aria-checked={isDefault}
             data-testid="branch-default-switch"
             onClick={() => setIsDefault(!isDefault)}
-            className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span
               className={`relative mt-0.5 inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${

@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/toast';
 import { CustomerLink } from '@/components/ui/entity-link';
 import { Money } from '@/components/ui/money';
 import { EmptyState } from '@/components/ui/empty-state';
-import { SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
 
 type InstalmentState = 'PAID' | 'DUE' | 'OVERDUE' | 'UPCOMING';
@@ -61,7 +61,13 @@ const SKELETON_ROWS = 4;
  * existed has no sale and so no contract page: it is still listed — it is money
  * owed — and says it has no contract (§7, 2026-10-17).
  */
-export function ContractsList({ customerId }: { customerId?: string }) {
+export function ContractsList({
+  customerId,
+  variant = 'table',
+}: {
+  customerId?: string;
+  variant?: 'table' | 'cards';
+}) {
   const t = useTranslations('contracts');
   const tc = useTranslations('common');
   const { formatDate } = useDateFormat();
@@ -226,9 +232,93 @@ export function ContractsList({ customerId }: { customerId?: string }) {
       <ListCapNotice capped={capped} count={items.length} />
 
       {!isLoading && rows.length === 0 ? (
-        <div className={scoped ? '' : 'rounded-xl border border-dashed border-border bg-card'} data-testid="contracts-empty">
+        <div className={scoped && variant !== 'cards' ? '' : 'rounded-xl border border-dashed border-border bg-card'} data-testid="contracts-empty">
           {empty}
         </div>
+      ) : variant === 'cards' ? (
+        isLoading ? (
+          <SkeletonRegion className="space-y-3">
+            {repeat(SKELETON_ROWS, (i) => (
+              <div key={i} data-testid="skeleton-row" className="rounded-xl border border-s-[3px] border-border border-s-border bg-card p-4">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="space-y-1.5">
+                    <SkeletonText className="w-32" />
+                    <SkeletonText size="xs" className="w-40" />
+                  </div>
+                  <div className="w-full max-w-xs space-y-1.5">
+                    <SkeletonText size="xs" className="w-44" />
+                    <Skeleton className="h-2 w-full rounded-full" />
+                  </div>
+                  <SkeletonText className="w-24" />
+                </div>
+              </div>
+            ))}
+          </SkeletonRegion>
+        ) : (
+          <ul className="space-y-3">
+            {rows.map((p) => {
+              const standing = contractStanding(p);
+              const total = Number(p.totalEgp);
+              const paidVal = Number(p.paidEgp);
+              const pct = total > 0 ? Math.min(100, Math.max(0, Math.round((paidVal / total) * 100))) : 0;
+              const sideRule =
+                standing === 'overdue'
+                  ? 'border-s-chip-destructive'
+                  : standing === 'paid'
+                    ? 'border-s-chip-success'
+                    : 'border-s-chip-info';
+              return (
+                <li
+                  key={p.id}
+                  data-testid="contract-card"
+                  data-standing={standing}
+                  onClick={() => open(p)}
+                  className={`rounded-xl border border-s-[3px] border-border bg-card p-4 transition-all ${sideRule} ${
+                    p.saleOrder ? 'cursor-pointer hover:border-primary/45 hover:shadow-sm' : ''
+                  }`}
+                >
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <bdi dir="ltr" className="font-mono text-sm font-bold text-foreground">
+                          {p.reference}
+                        </bdi>
+                        <span className="text-muted-foreground">·</span>
+                        {contractCell(p)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {t('total')}: <Money value={p.totalEgp} className="font-semibold text-foreground" />
+                      </p>
+                    </div>
+
+                    <div className="w-full lg:max-w-xs">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">
+                          {t('paid')} <Money value={p.paidEgp} className="font-semibold text-foreground" /> {t('of')}{' '}
+                          <Money value={p.totalEgp} className="font-semibold text-foreground" />
+                        </span>
+                        <span className="font-semibold tabular-nums text-foreground">{pct}%</span>
+                      </div>
+                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            standing === 'overdue' ? 'bg-destructive' : standing === 'paid' ? 'bg-success' : 'bg-info'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 lg:justify-end">
+                      <div className="text-end">{nextCell(p)}</div>
+                      {actionsCell(p)}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )
       ) : (
         <>
           <DataTable

@@ -24,6 +24,7 @@ import {
   RateLimitGuard,
 } from '../../common/guards/rate-limit.guard';
 import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
+import { shopperFor } from './shop-identity';
 import { apiBase } from './api-base';
 import { ProofSizeInterceptor } from './proof-size.interceptor';
 import { ShopCatalogueService } from './shop-catalogue.service';
@@ -34,7 +35,7 @@ const TEN_MINUTES = 10 * 60 * 1000;
 
 /**
  * The public shop (BUSINESS_LOGIC §24; contract: plan §10 and
- * packages/shared/src/shop.ts). No login. Writes are rate-limited per address.
+ * packages/shared/src/shop.ts). Guest checkout or a verified shopper. Writes are rate-limited per address.
  */
 @ApiTags('Public Shop')
 @Surface('public')
@@ -85,6 +86,17 @@ export class ShopPublicController {
     };
   }
 
+  @Get('account')
+  @Header('Cache-Control', 'private, no-store')
+  async account(@Req() req: Request) {
+    const shopper = shopperFor(
+      req.get('x-shop-ticket'),
+      'history',
+      this.config.get('SHOP_TICKET_SECRET'),
+    );
+    return { data: await this.orders.history(shopper) };
+  }
+
   /** 201 for a new order; 200 with the same order when the idempotency key already placed one. */
   @Post('orders')
   @RateLimit(10, TEN_MINUTES)
@@ -97,9 +109,20 @@ export class ShopPublicController {
     // eslint-disable-next-line no-restricted-syntax
     @Res({ passthrough: true }) res: Response,
   ) {
+    const ticket = req.get('x-shop-ticket');
+    const key = (body as { idempotencyKey?: unknown } | null)?.idempotencyKey;
+    const shopper =
+      ticket === undefined
+        ? undefined
+        : shopperFor(
+            ticket,
+            'checkout:' + (typeof key === 'string' ? key : ''),
+            this.config.get('SHOP_TICKET_SECRET'),
+          );
     const { order, created } = await this.orders.place(
       body,
       apiBase(this.config, req),
+      shopper,
     );
     // eslint-disable-next-line no-restricted-syntax -- see the parameter above
     res.status(created ? 201 : 200);

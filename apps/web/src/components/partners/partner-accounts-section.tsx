@@ -9,15 +9,16 @@ import { useCan } from '@/lib/can';
 import { useAllRecords } from '@/lib/list-all';
 import { cycleChoices, useRemainderLabel, type CycleListRow } from '@/lib/cycle-options';
 import { useDateFormat } from '@/lib/dates';
+import { cn } from '@/lib/utils';
+import { STAT_CURRENCY } from '@/components/ui/stat-head';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
-import { ArrowDownRight, Plus, RotateCcw } from '@/components/ui/icons';
+import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronUp, Landmark, Plus, RotateCcw } from '@/components/ui/icons';
 import { SkeletonGroup, SkeletonText, Skeleton, repeat } from '@/components/ui/skeleton';
 import {
   RecordAdvanceDialog,
   ReverseMovementDialog,
   WithdrawDialog,
-  type AccountMovement,
   type PartnerAccount,
 } from './account-dialogs';
 
@@ -34,23 +35,20 @@ export const CLOSED_FOR_ACCOUNTS = ['SETTLEMENT', 'CLOSED', 'CANCELLED'];
 /** Entries a card shows before "All N entries". */
 const FIRST_ENTRIES = 5;
 
-const KIND_STYLE: Record<AccountMovement['kind'], string> = {
-  ADVANCE: 'bg-success/10 text-success',
-  CONTRIBUTION: 'bg-primary-100 text-primary-700',
-  WITHDRAWAL: 'bg-accent-100 text-accent-800',
-  PAYOUT_LEFT_IN: 'bg-secondary text-secondary-foreground',
-  EXPENSE_PAID: 'bg-success/10 text-success',
-};
-
-export function PartnerAccountsSection() {
-  const t = useTranslations('accounts');
+export function usePartnerAccounts() {
   const canRead = useCan('partnerAccount.read');
-  const canAdvance = useCan('partnerAccount.advance');
-  const { data, isLoading } = useQuery<PartnerAccount[]>({
+  const query = useQuery<PartnerAccount[]>({
     queryKey: ['partner-accounts'],
     queryFn: () => api.get('/partner-accounts').then((r) => r.data.data ?? r.data),
     enabled: canRead,
   });
+  return { ...query, data: canRead ? query.data : undefined, canRead };
+}
+
+export function PartnerAccountsSection({ partnerId }: { partnerId?: string }) {
+  const t = useTranslations('accounts');
+  const canAdvance = useCan('partnerAccount.advance');
+  const { data, isLoading, canRead, isError, refetch } = usePartnerAccounts();
   const { items: cycles } = useAllRecords(['cycles'], '/cycles', undefined, { enabled: canAdvance });
   // A cycle's open remainder takes a partner's still-owed capital share from
   // his account (§8, 2026-12-01): its own option, "<code> · Remainder".
@@ -64,33 +62,58 @@ export function PartnerAccountsSection() {
 
   if (!canRead) return null;
   const accounts = data ?? [];
+  const visible = partnerId ? accounts.filter((a) => a.partnerUserId === partnerId) : accounts;
+  if (isError)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t('loadFailed')}{' '}
+        <button type="button" onClick={() => void refetch()} className="underline">
+          {t('reloadAccount')}
+        </button>
+      </p>
+    );
 
   return (
     <section data-testid="partner-accounts" className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">{t('title')}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('hint')}</p>
-      </div>
+      {!partnerId && (
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">{t('title')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t('hint')}</p>
+        </div>
+      )}
       {isLoading ? (
-        <SkeletonGroup className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {repeat(3, (i) => (
-            <div key={i} data-testid="skeleton-row" className="rounded-xl border border-border bg-card p-5">
-              <div className="mb-4 flex items-start justify-between">
-                <SkeletonText size="base" className="w-28" />
-                <SkeletonText size="xl" className="w-32" />
+        <SkeletonGroup className={partnerId ? 'grid' : 'grid grid-cols-1 lg:grid-cols-2 gap-4'}>
+          {repeat(partnerId ? 1 : 3, (i) => (
+            <div key={i} data-testid="skeleton-row" className={accountFrame}>
+              <div className="space-y-4 p-4 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-9 rounded-lg" />
+                  <SkeletonText size="base" className="w-28" />
+                </div>
+                <div className="rounded-xl border border-border bg-background/60 p-4">
+                  <SkeletonText size="xs" className="w-24" />
+                  <SkeletonText size="3xl" className="w-36" lineClassName="mt-1" />
+                </div>
+                <div className="flex gap-2"><Skeleton className="h-10 flex-1" /><Skeleton className="h-10 flex-1" /></div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-4 @2xl:grid-cols-4">
+                  {repeat(4, (j) => (
+                    <div key={j}><SkeletonText size="xs" className="w-16" /><SkeletonText className="w-20" /></div>
+                  ))}
+                </div>
               </div>
-              <Skeleton className="h-16 w-full rounded-lg" />
+              <div className="border-t border-border bg-muted/40 px-4 py-3 sm:px-5"><SkeletonText className="w-32" /></div>
             </div>
           ))}
         </SkeletonGroup>
-      ) : accounts.length === 0 ? (
+      ) : visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('noAccounts')}</p>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {accounts.map((a) => (
+        <div className={partnerId ? undefined : 'grid grid-cols-1 lg:grid-cols-2 gap-4'}>
+          {visible.map((a) => (
             <AccountCard
               key={a.partnerUserId}
               account={a}
+              profile={!!partnerId}
               onAdvance={() => setAdvanceFor(a.partnerUserId)}
               onWithdraw={() => setWithdrawFrom(a)}
               onReverse={(movementId) => setReversing({ partnerUserId: a.partnerUserId, movementId })}
@@ -119,13 +142,17 @@ export function PartnerAccountsSection() {
   );
 }
 
+const accountFrame = '@container min-w-0 overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-info bg-card';
+
 function AccountCard({
   account: a,
+  profile,
   onAdvance,
   onWithdraw,
   onReverse,
 }: {
   account: PartnerAccount;
+  profile: boolean;
   onAdvance: () => void;
   onWithdraw: () => void;
   onReverse: (movementId: string) => void;
@@ -140,144 +167,201 @@ function AccountCard({
   const shown = all ? a.movements : a.movements.slice(0, FIRST_ENTRIES);
   const balance = Number(a.balanceEgp);
 
+  const pots = a.byCycle ?? [];
+  const metrics = [
+    [t('advanced'), a.advancedEgp],
+    [t('leftIn'), a.leftInEgp],
+    [t('contributedTotal'), a.contributedEgp],
+    [t('withdrawn'), a.withdrawnEgp],
+  ];
+  if (Number(a.expensesPaidEgp) > 0) metrics.push([t('expensesPaid'), a.expensesPaidEgp!]);
+
   return (
-    <div data-testid="partner-account" data-email={a.email} className="rounded-xl border border-border bg-card p-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="h-10 w-10 shrink-0 bg-primary-100 text-primary-700 rounded-full flex items-center justify-center text-sm font-bold">
-            {a.name?.[0] ?? '?'}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-medium text-foreground">{a.name}</p>
-            {/* Left to right even on /ar, so a cut email loses its end and keeps
-                the name that tells the cards apart (UI audit M10, 2026-11-06:
-                "…@motoparts.com" on every card). */}
-            <LatinText truncate dir="ltr" className="text-xs text-muted-foreground">{a.email}</LatinText>
-          </div>
-        </div>
-        <div className="text-end">
-          <p className="text-[11px] text-muted-foreground">{t('balance')}</p>
-          <p data-testid="account-balance" className={`text-xl font-bold whitespace-nowrap tabular-nums ${balance > 0 ? 'text-success' : 'text-muted-foreground'}`}>
-            <Money value={a.balanceEgp} />
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <Figure label={t('advanced')} value={a.advancedEgp} tone="text-foreground" />
-        <Figure label={t('leftIn')} value={a.leftInEgp} tone="text-primary-700" />
-        <Figure label={t('contributedTotal')} value={a.contributedEgp} tone="text-primary-600" />
-        <Figure label={t('withdrawn')} value={a.withdrawnEgp} tone="text-accent-700" />
-        {Number(a.expensesPaidEgp ?? 0) > 0 && (
-          <Figure label={t('expensesPaid')} value={a.expensesPaidEgp!} tone="text-foreground" />
-        )}
-      </div>
-
-      {/* The balance by pot (owner 2026-10-26, "each cycle has its own
-          funding"): what any cycle can draw, and what only one cycle can. */}
-      {(a.byCycle ?? []).length > 0 && (
-        <p data-testid="account-pots" className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            {t('untiedPot')}: <span className="tabular-nums text-foreground"><Money value={a.untiedEgp} /></span>
+    <section
+      data-testid="partner-account"
+      data-email={a.email}
+      className={accountFrame}
+    >
+      <div className="space-y-4 p-4 sm:p-5">
+        <header className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-info/10 text-info">
+            <Landmark className="size-5" aria-hidden="true" />
           </span>
-          {a.byCycle.map((c) => (
-            <span key={c.cycleId} data-testid="account-pot">
-              {t('cyclePot', { cycle: c.cycleCode })}:{' '}
-              <span className="tabular-nums text-foreground"><Money value={c.amountEgp} /></span>
-            </span>
+          <div className="min-w-0">
+            <h2 className="truncate font-bold">{profile ? t('singleTitle') : a.name}</h2>
+            {!profile && (
+              <LatinText truncate dir="ltr" className="text-xs text-muted-foreground">
+                {a.email}
+              </LatinText>
+            )}
+          </div>
+        </header>
+        <div className="rounded-xl border border-border bg-background/60 p-4">
+          <p className="text-xs font-semibold text-muted-foreground">{t('currentBalance')}</p>
+          <p
+            data-testid="account-balance"
+            className="mt-1 font-display text-3xl font-extrabold leading-tight tabular-nums"
+          >
+            <Money value={a.balanceEgp} currencyClassName={STAT_CURRENCY} />
+          </p>
+          {pots.length > 0 && (
+            <div data-testid="account-pots" className="mt-3 space-y-2 border-t border-border pt-3 text-xs">
+              <div className="flex flex-wrap justify-between gap-1">
+                <span className="text-muted-foreground">{t('untiedPot')}: </span>
+                <Money className="font-semibold tabular-nums" value={a.untiedEgp} />
+              </div>
+              {pots.map((c) => (
+                <div key={c.cycleId} data-testid="account-pot" className="flex flex-wrap justify-between gap-1">
+                  <Link
+                    className="font-semibold text-info hover:underline"
+                    href={`/${locale}/cycles/${c.cycleId}/details`}
+                  >
+                    {t('cyclePot', { cycle: c.cycleCode })}:{' '}
+                  </Link>
+                  <Money className="font-semibold tabular-nums" value={c.amountEgp} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {((canAdvance && a.active) || canWithdraw) && (
+          <div className="flex flex-wrap gap-2">
+            {canAdvance && a.active && (
+              <button
+                type="button"
+                data-testid="record-advance"
+                onClick={onAdvance}
+                className="inline-flex min-h-10 flex-auto cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                <Plus className="size-4" />
+                {t('recordPayment')}
+              </button>
+            )}
+            {canWithdraw && (
+              <button
+                type="button"
+                data-testid="withdraw"
+                onClick={onWithdraw}
+                disabled={balance <= 0}
+                className="inline-flex min-h-10 flex-auto cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ArrowUpRight className="size-4 rtl:-scale-x-100" />
+                {t('takeOut')}
+              </button>
+            )}
+          </div>
+        )}
+        <dl aria-label={t('accountTotals')} className="grid grid-cols-2 gap-x-3 gap-y-4 @2xl:grid-cols-4">
+          {metrics.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd
+                className={cn(
+                  'mt-1 break-words text-sm font-semibold tabular-nums',
+                  !Number(value) && 'text-muted-foreground',
+                )}
+              >
+                <Money value={value} />
+              </dd>
+            </div>
           ))}
-        </p>
-      )}
-
-      {a.movements.length === 0 ? (
-        <p className="border-t border-border pt-3 text-xs text-muted-foreground">{t('noMovements')}</p>
-      ) : (
-        <ul className="border-t border-border pt-3 space-y-1.5">
+        </dl>
+      </div>
+      <div className="border-t border-border">
+        <h3 className="flex items-center gap-2 bg-muted/40 px-4 py-3 text-sm font-bold sm:px-5">
+          {all || a.movements.length <= FIRST_ENTRIES ? t('accountActivity') : t('recentActivity')}
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+            {a.movements.length}
+          </span>
+        </h3>
+        {!shown.length && <p className="p-5 text-sm text-muted-foreground">{t('noMovements')}</p>}
+        <ul className="divide-y divide-border px-4 sm:px-5">
           {shown.map((m) => {
             const reversed = !!m.reversedAt;
-            const signed = Number(m.signedEgp);
+            const incoming = Number(m.signedEgp) > 0;
+            const Icon = reversed ? RotateCcw : incoming ? ArrowDownRight : ArrowUpRight;
             return (
-              <li key={m.id} data-testid="account-movement" data-kind={m.kind} className="flex items-center justify-between gap-3 text-xs">
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="whitespace-nowrap text-muted-foreground">{formatDate(m.occurredOn)}</span>
-                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${KIND_STYLE[m.kind]}`}>
-                    {t(`kind.${m.kind}`)}
-                  </span>
-                  {m.cycleId && m.cycleCode && (
-                    <Link href={`/${locale}/cycles/${m.cycleId}/details`} className="font-mono whitespace-nowrap text-primary-600 hover:underline">
-                      {m.cycleCode}
-                    </Link>
+              <li key={m.id} data-testid="account-movement" data-kind={m.kind} className="flex items-start gap-3 py-3">
+                <span
+                  className={cn(
+                    'mt-0.5 hidden size-8 shrink-0 place-items-center rounded-full @xs:grid',
+                    reversed
+                      ? 'bg-muted text-muted-foreground'
+                      : incoming
+                        ? 'bg-success/10 text-success'
+                        : 'bg-info/10 text-info',
                   )}
-                  {m.currency !== 'EGP' && (
-                    <span className="whitespace-nowrap text-muted-foreground">
-                      <Money value={m.amount} currency={m.currency} /> <bdi dir="ltr">@ {Number(m.fxRateToEgp)}</bdi>
-                    </span>
-                  )}
-                  {m.note && <bdi className="truncate text-muted-foreground">{m.note}</bdi>}
-                  {reversed && (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground" title={m.reversalReason ?? undefined}>
-                      {t('reversedTag')}
-                    </span>
-                  )}
+                >
+                  <Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className={`tabular-nums ${reversed ? 'text-muted-foreground line-through' : signed > 0 ? 'text-success' : 'text-foreground'}`}>
-                    <Money value={m.signedEgp} />
-                  </span>
-                  {canReverse && !reversed && m.kind !== 'PAYOUT_LEFT_IN' && m.kind !== 'EXPENSE_PAID' && (
-                    <button
-                      type="button"
-                      onClick={() => onReverse(m.id)}
-                      title={t('reverse')}
-                      aria-label={t('reverse')}
-                      data-testid="reverse-movement"
-                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm font-semibold">
+                    <span>{t(`kind.${m.kind}`)}</span>
+                    <span
+                      dir="ltr"
+                      className={cn(
+                        'tabular-nums',
+                        reversed ? 'text-muted-foreground line-through' : incoming ? 'text-success' : 'text-foreground',
+                      )}
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </span>
+                      {incoming && !reversed && '+'}
+                      <Money value={m.signedEgp} />
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span>{formatDate(m.occurredOn)}</span>
+                    {m.cycleId && m.cycleCode && (
+                      <Link
+                        className="font-mono font-medium text-info hover:underline"
+                        href={`/${locale}/cycles/${m.cycleId}/details`}
+                      >
+                        <bdi dir="ltr">{m.cycleCode}</bdi>
+                      </Link>
+                    )}
+                    {m.currency !== 'EGP' && (
+                      <bdi dir="ltr">
+                        <Money value={m.amount} currency={m.currency} /> @ {Number(m.fxRateToEgp)}
+                      </bdi>
+                    )}
+                    {reversed && (
+                      <span
+                        title={m.reversalReason ?? undefined}
+                        className="rounded-full bg-muted px-2 py-0.5 font-medium"
+                      >
+                        {t('reversedTag')}
+                      </span>
+                    )}
+                    {canReverse && !reversed && m.kind !== 'PAYOUT_LEFT_IN' && m.kind !== 'EXPENSE_PAID' && (
+                      <button
+                        type="button"
+                        data-testid="reverse-movement"
+                        title={t('reverse')}
+                        aria-label={t('reverse')}
+                        onClick={() => onReverse(m.id)}
+                        className="ms-auto inline-grid size-7 cursor-pointer place-items-center rounded-md hover:bg-muted hover:text-foreground"
+                      >
+                        <RotateCcw className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {m.note && <bdi className="mt-1 block break-words text-xs text-muted-foreground">{m.note}</bdi>}
+                </div>
               </li>
             );
           })}
         </ul>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-border pt-3">
-        {canAdvance && a.active && (
-          <button type="button" onClick={onAdvance} data-testid="record-advance" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
-            <Plus className="h-4 w-4" /> {t('recordPayment')}
-          </button>
-        )}
-        {canWithdraw && (
+        {a.movements.length > FIRST_ENTRIES && (
           <button
             type="button"
-            onClick={onWithdraw}
-            disabled={balance <= 0}
-            data-testid="withdraw"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+            aria-expanded={all}
+            onClick={() => setAll((v) => !v)}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 border-t border-border bg-card text-sm font-semibold text-primary hover:bg-muted"
           >
-            <ArrowDownRight className="h-4 w-4" /> {t('takeOut')}
-          </button>
-        )}
-        {a.movements.length > FIRST_ENTRIES && (
-          <button type="button" onClick={() => setAll((v) => !v)} className="ms-auto text-sm font-medium text-muted-foreground hover:text-foreground">
             {all ? t('showFewer') : t('showAll', { count: a.movements.length })}
+            {all ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
           </button>
         )}
       </div>
-    </div>
-  );
-}
-
-function Figure({ label, value, tone }: { label: string; value: string; tone: string }) {
-  const zero = Number(value) === 0;
-  return (
-    <div>
-      <p className="text-[11px] text-muted-foreground mb-0.5">{label}</p>
-      <p className={`text-sm font-semibold whitespace-nowrap ${zero ? 'text-muted-foreground' : tone}`}>
-        <Money value={value} />
-      </p>
-    </div>
+    </section>
   );
 }

@@ -50,7 +50,8 @@ test('a double tap on Place order makes exactly one order, and so do two request
   await page.getByRole('link', { name: 'متابعة الطلب' }).click();
   await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
   await page.getByLabel('رقم الهاتف المحمول').pressSequentially(uiPhone);
-  await page.getByLabel('المحافظة').selectOption('GIZ');
+  await page.getByRole('combobox', { name: 'المحافظة' }).click();
+  await page.getByRole('option', { name: 'الجيزة', exact: true }).click();
   await page.getByLabel('المدينة / المنطقة').fill('الدقي');
   await page.getByLabel('العنوان بالتفصيل').fill('5 شارع التحرير، الدور 2');
   // Two taps landing before the screen updates (a slow phone): Playwright's dblclick is too polite — its second

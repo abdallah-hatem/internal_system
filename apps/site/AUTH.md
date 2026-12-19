@@ -1,0 +1,18 @@
+# Storefront sign-in
+
+Guest checkout and phone-based order tracking work without any provider settings. The account page is at `/en/account` or `/ar/account`. A missing provider is disabled.
+
+## Apple registration status
+
+The Apple Developer team has registered **SF Store Web** as `com.abdallahhatem.sfstore.web`. Reuse this Services ID. The Services ID alone does not enable login. [Apple requires a related App Store app using Sign in with Apple](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple). S&F still needs that app and a stable HTTPS storefront domain. Once both exist, associate this Services ID with the primary App ID, register the domain and callback, and create a dedicated sign-in key for that app.
+
+## Configure the servers
+
+1. Apply the API migrations, including `20261219200000_shop_identity`, and regenerate the Prisma client. Deploy the updated API before enabling the storefront providers.
+2. Set the storefront variables in `.env.local` for development or in the server environment for deployment. See [.env.example](.env.example). Generate two independent secrets with `openssl rand -hex 32`. Use the same `SHOP_TICKET_SECRET` on the API and storefront. Keep `SHOP_SESSION_SECRET` on the storefront only. Never use public variables for secrets.
+3. Set `SHOP_ORIGIN` to the exact browser origin. Set the API's `STORE_ORIGIN` to match and the shop's `NEXT_PUBLIC_API_URL` to the API base ending in `/api/v1`. Use HTTPS in production.
+4. For [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), register a web client and the exact redirect URI `http://localhost:3002/api/account/google` for development, or `https://YOUR_DOMAIN/api/account/google` for deployment. Set the Google client ID and secret.
+5. For [Sign in with Apple](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/), associate a Services ID with the primary App ID, register the HTTPS domain and return URL `https://YOUR_DOMAIN/api/account/apple`, and provide the team ID, key ID and private key. Use a registered HTTPS development domain for Apple testing. Allow the form POST to this callback.
+6. Restart both servers. Test each login from checkout and account, cancellation, logout, and checkout as a guest. Clear saved credentials by signing out before changing users on a shared device.
+
+Sessions expire after seven days. Each provider subject has separate order history, including when email addresses match. The account shows the newest 50 orders and fills in the most recent delivery details. Orders placed as a guest stay accessible through the existing order number and phone lookup.

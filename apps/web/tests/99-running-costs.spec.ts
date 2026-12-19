@@ -209,7 +209,8 @@ test.describe('Screens, line by line, in both languages (§8, 2026-11-08)', () =
         await rc.scrollIntoViewIfNeeded();
         await shot(page, `partners-running-costs-${tag}`, rc);
 
-        const partnerA = page.locator('[data-testid="partner-card"][data-email="abdallah@motoparts.com"]');
+        await page.locator('[data-testid="partner-card"][data-email="abdallah@motoparts.com"]').click();
+        const partnerA = page.getByTestId('partner-profile');
         await partnerA.getByTestId('payout-history').getByRole('button').filter({ hasText: w.cycle.code }).click();
         await expect(partnerA.getByTestId('payout-breakdown')).toContainText(m.settlementsPage.capitalBack);
         await noSidewaysScroll(page);

@@ -1,5 +1,5 @@
 // ESLint 9 flat config — the house config, mirrored from apps/web (the public shop has no shadcn kit:
-// its own primitives live in src/components/ui, where native controls are styled once).
+// its own primitives live in src/components/ui, where form controls are composed once).
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -235,11 +235,13 @@ const NATIVE_INPUT_TYPES = {
   range: "<Slider> (@/components/ui/slider)",
   color: "a colour picker built on shadcn <Popover> (@/components/ui/popover)",
 };
+const dropdownSelectors = ["select", "datalist"].map((tag) => ({
+  selector: `JSXOpeningElement[name.name='${tag}']`,
+  message: `Native <${tag}> is banned, including in the UI kit. Use the shared Radix Select.`,
+}));
+
 const nativeControlSelectors = [
-  {
-    selector: "JSXOpeningElement[name.name='select']",
-    message: "Native <select> is banned. Use shadcn <Select> (@/components/ui/select).",
-  },
+  ...dropdownSelectors,
   {
     selector: "JSXOpeningElement[name.name='progress']",
     message: "Native <progress> is banned. Use shadcn <Progress> (@/components/ui/progress).",
@@ -308,6 +310,12 @@ export default defineConfig([
     files: SOURCE,
     ignores: UI_KIT,
     rules: { "no-restricted-syntax": ["error", ...nativeControlSelectors] },
+  },
+
+  // A styled trigger must never open a browser picker, even in shared primitives.
+  {
+    files: UI_KIT,
+    rules: { "no-restricted-syntax": ["error", ...dropdownSelectors] },
   },
 
   // 7. fetch() only in the API layer (src/lib/)

@@ -74,7 +74,7 @@ export function QuickCreate({
         title={title ?? t(config.titleKey)}
         aria-label={title ?? t(config.titleKey)}
         data-quick-create={entity}
-        className="shrink-0 inline-flex h-(--field-h) w-(--field-h) items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className="shrink-0 inline-flex h-(--field-h) w-(--field-h) items-center justify-center rounded-lg border border-gray-200 bg-card text-gray-500 hover:bg-gray-50 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
       >
         <Plus className="h-4 w-4" />
       </button>

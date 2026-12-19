@@ -68,9 +68,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // Purchases and shipments are tabs of Cycles: every one belongs to a
       // cycle (owner, 2026-10-18; lib/page-views.ts).
       { key: 'cycles', href: '/cycles' },
-      // Suppliers, who the goods are bought from, with the shipping providers
-      // who move them as a second tab.
-      { key: 'suppliers', href: '/suppliers' },
     ],
   },
   {
@@ -98,12 +95,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: 'money',
     items: [
-      // GET /payments — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller
-      { key: 'payments', href: '/payments', roles: BOOKS_READERS },
-      // Contracts are a tab of Payments (`/payments?view=contracts`, owner
-      // 2026-10-16, renamed from Instalment plans 2026-10-17), not an entry of their own.
-      // GET /lenders — @Roles(CORE_PARTNER, ADMIN_SUPPORT) (§18)
-      { key: 'lenders', href: '/lenders', roles: BOOKS_READERS },
       // GET /ledger — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller
       { key: 'ledger', href: '/ledger', roles: BOOKS_READERS },
     ],

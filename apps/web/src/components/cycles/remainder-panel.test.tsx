@@ -172,6 +172,14 @@ describe('the pills and the list’s tag (S1, S7, S18)', () => {
 });
 
 describe('the remainder page (spec 12)', () => {
+  it.each(['overview', 'money', 'stock'])('keeps the %s layout during initial loading', async (tab) => {
+    state.search = 'tab=' + tab;
+    wrap(<RemainderPanel parentId="c-1" onUndone={vi.fn()} />);
+    expect(screen.getByTestId('remainder-' + tab + '-skeleton')).toBeTruthy();
+    await screen.findByTestId('remainder-panel');
+    expect(screen.queryByTestId('remainder-' + tab + '-skeleton')).toBeNull();
+  });
+
   const panel = async (locale: 'en' | 'ar' = 'en') => {
     const onUndone = vi.fn();
     wrap(<RemainderPanel parentId="c-1" onUndone={onUndone} />, locale);

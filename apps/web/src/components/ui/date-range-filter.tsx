@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Loader2 } from '@/components/ui/icons';
 import { DatePicker } from '@/components/ui/date-picker';
 
 export interface DayRange {
@@ -44,7 +43,7 @@ export function DateRangeFilter({
   return (
     // Side by side on a phone too: two full-width rows of date for one filter
     // pushed the list a screen down.
-    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" data-testid={`${idPrefix}-date-range`}>
+    <div className="relative grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" data-testid={`${idPrefix}-date-range`}>
       <DatePicker
         className="min-w-0 sm:w-44"
         name={`${idPrefix}From`}
@@ -75,10 +74,10 @@ export function DateRangeFilter({
         <span
           role="status"
           data-testid={`${idPrefix}-reloading`}
-          className="col-span-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+          className="skeleton-appear pointer-events-none absolute inset-x-0 -bottom-1 h-0.5 overflow-hidden rounded-full bg-primary/15"
         >
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          {t('loading')}
+          <span className="block h-full w-full bg-primary/60 motion-safe:animate-pulse" />
+          <span className="sr-only">{t('loading')}</span>
         </span>
       )}
     </div>

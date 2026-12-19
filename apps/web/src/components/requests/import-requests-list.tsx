@@ -309,7 +309,7 @@ function RequestCard({
               type="button"
               disabled={busy}
               onClick={() => setLinking(true)}
-              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-card px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
               {t('linkProduct')}
             </button>
@@ -319,7 +319,7 @@ function RequestCard({
             type="button"
             disabled={busy}
             onClick={() => send('DECLINED')}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-card px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
           >
             <X className="h-4 w-4" />
             {t('cannotSource')}

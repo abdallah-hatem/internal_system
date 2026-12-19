@@ -221,7 +221,7 @@ export function RecordRepaymentDialog({
               disabled={!quote}
               onClick={() => quote && setAmount(quote.settlingEgp)}
               data-testid="pay-all"
-              className="shrink-0 rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
+              className="shrink-0 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
             >
               {t('payAll')}
             </button>

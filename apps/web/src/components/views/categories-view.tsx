@@ -241,9 +241,8 @@ export default function CategoriesPage() {
         ) : (
           <div
             data-testid="categories-card-grid"
-            className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
-              reloading ? 'opacity-60' : ''
-            }`}
+            aria-busy={reloading}
+            className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
           >
             {groups.map(({ root, children }) => {
               const rootOther = otherName(root, locale);
@@ -359,7 +358,7 @@ export default function CategoriesPage() {
                           type="button"
                           data-testid="edit-action"
                           onClick={() => setEditingCategory(root)}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-border bg-background px-2.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-border bg-card px-2.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
                           title={tc('edit')}
                         >
                           <Edit className="size-3.5" />

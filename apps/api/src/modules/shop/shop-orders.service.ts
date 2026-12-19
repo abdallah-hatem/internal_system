@@ -148,7 +148,7 @@ export class ShopOrdersService {
    * double tap or a retry gets that order back, never a second one, and the
    * unique index on the key settles two requests that arrive together.
    */
-  async place(body: unknown, imageBase: string) {
+  async place(body: unknown, imageBase: string, shopper?: string) {
     // The honeypot: a field no person sees. Anything in it is a bot.
     if (
       body &&
@@ -226,7 +226,13 @@ export class ShopOrdersService {
 
     for (let attempt = 1; ; attempt++) {
       try {
-        const placed = await this.placeOnce(input, s, D(fee.feeEgp), wanted);
+        const placed = await this.placeOnce(
+          input,
+          s,
+          D(fee.feeEgp),
+          wanted,
+          shopper,
+        );
         await this.afterPlaced(placed.id);
         const order = await this.load(placed.id);
         return { order: this.presentPublic(order, imageBase), created: true };
@@ -253,6 +259,7 @@ export class ShopOrdersService {
     s: ReturnType<typeof toSettings>,
     feeEgp: Prisma.Decimal,
     wanted: Map<string, Prisma.Decimal>,
+    shopper?: string,
   ) {
     const ids = [...wanted.keys()];
     return this.prisma.$transaction(async (tx) => {
@@ -338,6 +345,7 @@ export class ShopOrdersService {
         data: {
           number: `SF-${crypto.randomInt(1_000_000, 10_000_000)}`,
           idempotencyKey: input.idempotencyKey,
+          ...(shopper && { owner: { create: { shopper } } }),
           locale: input.locale,
           status,
           paymentMethod: input.paymentMethod,
@@ -396,6 +404,49 @@ export class ShopOrdersService {
   }
 
   // ── Reading ─────────────────────────────────────────────────────────
+
+  // Never infer ownership from phone or email. A retry cannot claim a guest order.
+  async history(shopper: string) {
+    const orders = await this.prisma.shopOrder.findMany({
+      where: { owner: { shopper } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+      select: {
+        number: true,
+        createdAt: true,
+        total: true,
+        status: true,
+        buyerName: true,
+        buyerPhone: true,
+        buyerEmail: true,
+        governorate: true,
+        city: true,
+        addressLine: true,
+        addressNotes: true,
+      },
+    });
+    const last = orders[0];
+    return {
+      delivery: last
+        ? {
+            name: last.buyerName,
+            phone: last.buyerPhone,
+            email: last.buyerEmail ?? '',
+            governorate: last.governorate,
+            city: last.city,
+            line: last.addressLine,
+            notes: last.addressNotes ?? '',
+          }
+        : null,
+      orders: orders.map((o) => ({
+        number: o.number,
+        phone: o.buyerPhone,
+        status: o.status,
+        createdAt: o.createdAt.toISOString(),
+        total: o.total.toFixed(2),
+      })),
+    };
+  }
 
   /** Number AND phone, or not found — the same answer for either one wrong. */
   async readPublic(number: string, phone: unknown, imageBase: string) {

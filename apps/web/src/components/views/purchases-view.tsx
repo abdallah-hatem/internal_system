@@ -30,7 +30,8 @@ import { useCodeLabel } from '@/lib/labels';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { CellBadge, DataTable, type Column } from '@/components/ui/data-table';
+import { DataTable, type Column } from '@/components/ui/data-table';
+import { PurchaseStatus } from '@/components/cycles/purchase-status';
 import { useCan } from '@/lib/can';
 import { useAllRecords } from '@/lib/list-all';
 import { offeredOnly } from '@/lib/product-status';
@@ -72,16 +73,6 @@ const PO_STATUS_ORDER = [
   'RECEIVED',
   'CANCELLED',
 ] as const;
-
-const STATUS_COLORS: Record<string, string> = {
-  DRAFT: 'bg-short-soft text-short',
-  SUBMITTED: 'bg-info/15 text-info',
-  CONFIRMED: 'bg-info/15 text-info',
-  SHIPPED: 'bg-info/15 text-info',
-  PARTIAL: 'bg-short-soft text-short',
-  RECEIVED: 'bg-success/15 text-success',
-  CANCELLED: 'bg-destructive/15 text-destructive',
-};
 
 function railClassFor(status: string): string {
   if (status === 'DRAFT' || status === 'PARTIAL') return 'border-s-short';
@@ -372,9 +363,8 @@ export default function PurchasesPage() {
           ) : (
             <div
               data-testid="purchases-card-grid"
-              className={`grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3 ${
-                reloading ? 'opacity-60' : ''
-              }`}
+              aria-busy={reloading}
+              className="grid grid-cols-1 gap-4  md:grid-cols-2 xl:grid-cols-3"
             >
               {purchases.map((po) => {
                 const total = poTotal(po);
@@ -392,9 +382,7 @@ export default function PurchasesPage() {
                         <span className="inline-block rounded-md border border-border bg-background px-2 py-1 font-mono text-xs font-semibold text-foreground">
                           <bdi dir="ltr">{po.reference}</bdi>
                         </span>
-                        <CellBadge className={STATUS_COLORS[po.status] ?? 'bg-muted text-muted-foreground'}>
-                          {codeLabel('poStatus', po.status)}
-                        </CellBadge>
+                        <PurchaseStatus status={po.status} />
                       </div>
 
                       <div className="min-w-0">
