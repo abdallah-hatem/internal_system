@@ -1,5 +1,7 @@
 import type { IconProps } from '@phosphor-icons/react';
 import {
+  HouseIcon,
+  SquaresFourIcon,
   AppleLogoIcon,
   GoogleLogoIcon,
   UserCircleIcon,
@@ -50,6 +52,8 @@ import type { ComponentType } from 'react';
  * person sees comes through here, at 1em so it follows the text around it.
  */
 const SET = {
+  home: HouseIcon,
+  grid: SquaresFourIcon,
   apple: AppleLogoIcon,
   google: GoogleLogoIcon,
   user: UserCircleIcon,

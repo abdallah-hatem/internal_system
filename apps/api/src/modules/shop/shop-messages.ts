@@ -43,11 +43,11 @@ function money(value: string, locale: ShopLocale): string {
   return locale === 'ar' ? `${text} جنيه` : `${text} EGP`;
 }
 
-/** The body for this status. Statuses the buyer is not told about return null. */
+/** Every order status must have a buyer notification. */
 export function buyerMessage(
   order: MessageOrder,
   ctx: MessageContext,
-): { subject: string; text: string } | null {
+): { subject: string; text: string } {
   const l = localeOf(order);
   const total = money(order.total, l);
   const n = order.number;
@@ -56,7 +56,7 @@ export function buyerMessage(
     l === 'ar' ? `مرحبًا ${order.buyerName}،` : `Hi ${order.buyerName},`;
   const reason = order.reason ?? '';
 
-  const lines = ((): [string, string] | null => {
+  const lines = ((): [string, string] => {
     switch (order.status) {
       case 'AWAITING_PAYMENT': {
         const pay = ctx.instapay
@@ -67,17 +67,17 @@ export function buyerMessage(
         // Sent again after "payment not found", with the office's reason.
         const again = reason
           ? l === 'ar'
-            ? `لم نجد تحويلك: ${reason}. `
-            : `We could not find your transfer: ${reason}. `
+            ? `لم نجد تحويلك: ${reason}. راجع التحويل وارفع الإيصال الصحيح. لا تدفع مرة أخرى إذا تم التحويل.`
+            : `We could not find your transfer: ${reason}. Check your transfer and upload the correct receipt. If you already paid, do not pay again.`
           : '';
         return l === 'ar'
           ? [
               `طلبك ${n} في انتظار الدفع`,
-              `${again}${pay}`.trim() || `طلبك ${n} في انتظار الدفع.`,
+              again || pay || `طلبك ${n} في انتظار الدفع.`,
             ]
           : [
               `Your order ${n} — awaiting payment`,
-              `${again}${pay}`.trim() || `Your order ${n} is awaiting payment.`,
+              again || pay || `Your order ${n} is awaiting payment.`,
             ];
       }
       case 'AWAITING_CONFIRMATION':
@@ -161,12 +161,9 @@ export function buyerMessage(
               `Your order ${n} expired`,
               `Your order ${n} expired before it was paid or confirmed, so it was cancelled. You can order again any time.`,
             ];
-      default:
-        return null;
     }
   })();
-  if (!lines) return null;
-  const sign = l === 'ar' ? `— ${brand}` : `— ${brand}`;
+  const sign = `— ${brand}`;
   return { subject: lines[0], text: `${hi}\n${lines[1]}\n${sign}` };
 }
 

@@ -16,3 +16,11 @@ The Apple Developer team has registered **SF Store Web** as `com.abdallahhatem.s
 6. Restart both servers. Test each login from checkout and account, cancellation, logout, and checkout as a guest. Clear saved credentials by signing out before changing users on a shared device.
 
 Sessions expire after seven days. Each provider subject has separate order history, including when email addresses match. The account shows the newest 50 orders and fills in the most recent delivery details. Orders placed as a guest stay accessible through the existing order number and phone lookup.
+
+## Order emails
+
+Checkout starts with the verified Google or Apple email, falling back to the previous delivery email if the provider supplies none. A signed-in buyer must confirm a valid address by completing the email field. Guests can leave it empty. Editing the delivery email never changes which account owns the order.
+
+On the API server set `SHOP_EMAIL_API_KEY` to a Resend sending key and `SHOP_EMAIL_FROM` to an address on the verified sending domain. For Apple Hide My Email, [register the sender with Apple and configure SPF or DKIM](https://developer.apple.com/help/account/capabilities/configure-private-email-relay-service/). Test a relay address and a regular inbox before launch.
+
+Every status change triggers an email attempt in the checkout language when the order has a recipient and sending is configured. A failed send leaves the order intact. The office can still contact the buyer manually and buyers can always track with order number and phone.

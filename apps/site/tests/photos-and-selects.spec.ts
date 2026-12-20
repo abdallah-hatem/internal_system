@@ -44,7 +44,7 @@ test('product cards align text, stock, price and actions across rows', async ({ 
       const box = card.getBoundingClientRect();
       return ['.pc-art', 'h3', 'p', '.stock', '.money', '.add'].map((selector) => {
         const rect = card.querySelector(selector)?.getBoundingClientRect();
-        return rect && [Math.round(rect.top - box.top), Math.round(rect.height)];
+        return rect?.height ? [Math.round(rect.top - box.top), Math.round(rect.height)] : null;
       });
     }));
     expect(layouts.length).toBeGreaterThan(1);

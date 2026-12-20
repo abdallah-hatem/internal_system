@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../styles/tokens.css";
 @import "../styles/night-ride.css" layer(components);
+@import "../styles/mobile.css" layer(components);
 
 /* Theme is a data attribute on <html>, set before paint by the inline init script. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

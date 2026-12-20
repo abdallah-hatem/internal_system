@@ -35,6 +35,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
             <h2 id="cats-h" className="disp">
               {t('categories')}
             </h2>
+            <Link href="/products" className="only-ph">{t('seeAll')}<Forward /></Link>
           </div>
           <div className="cats">
             {categories.map((c) => (

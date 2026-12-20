@@ -9,6 +9,14 @@ dark and light with a switch. Push to `origin v2` only; never a PR into dev/mast
 Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
+### 2026-12-20 — Night Ride order emails and mobile storefront
+
+- Implemented Option A for all 10 order statuses in English and Arabic. Rejected InstaPay proof has its own message that tells buyers how to resubmit without paying twice. The 11 scenarios include HTML and plain text, with itemized totals, delivery charges and the payment method in the HTML receipt.
+- Signed-in buyers must provide an email at checkout. Guests can leave it blank. Changing the notification address leaves account ownership unchanged. Tracking links include the order number only, and lookup still requires the buyer’s phone.
+- Below 900 px, the storefront now has a fixed bottom bar for Home, Shop, Cart, Orders and Account. The compact homepage includes search and horizontally scrolling categories. Product rows show stock, price and Add. The cart keeps checkout within reach, and the order page shows progress and a vertical timeline. Desktop keeps its header navigation.
+- Passed 41 API tests, 134 storefront tests and 8 Playwright runs across phone and desktop. Browser coverage included tab switching, cart persistence and removal, card alignment and Arabic InstaPay checkout against the mock API. Reviewed the local store alongside 22 email samples. Local delivery was captured without contacting customers.
+- Before live delivery, configure a verified Resend sender with `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`, set `STORE_ORIGIN` to the HTTPS storefront for order links, and test regular and Apple relay inboxes.
+
 ### 2026-12-20 — Storefront, guest purchases and office updates on `v2`
 
 - Catalog cards reserve two lines each for the title and description. Stock, prices and Add buttons line up across products. The store and office show “No photo” or “لا توجد صورة” when a product has no saved image. Removed the illustrations inferred from product names. The homepage banner remains separate.

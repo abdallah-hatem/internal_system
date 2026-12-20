@@ -165,6 +165,14 @@ export class ShopOrdersService {
     if (again)
       return { order: this.presentPublic(again, imageBase), created: false };
 
+    if (shopper && !input.buyer.email) {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'Signed-in orders need an email for order updates.',
+        { fields: 'buyer.email' },
+      );
+    }
+
     // The clock, read when stock is about to be checked: an order whose hold
     // ran out is marked expired here as well as by the job.
     await this.expireLapsed();
@@ -698,9 +706,13 @@ export class ShopOrdersService {
         brandAr: row.brandNameAr,
       },
     );
-    const text = message?.text ?? order.number;
-    const emailSent = message
-      ? await this.email.send(order.buyerEmail, message.subject, message.text)
+    const text = message.text;
+    const emailSent = order.buyerEmail
+      ? await this.email.send(order.buyerEmail, message.subject, message.text, {
+          ...this.presentPublic(order, ''),
+          supportPhone: row.whatsappNumber,
+          locale: order.locale,
+        })
       : false;
     return {
       whatsappText: text,

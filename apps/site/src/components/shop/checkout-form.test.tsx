@@ -37,16 +37,24 @@ beforeEach(() => {
 describe('checkout', () => {
   it('starts with saved details, respects edits, and sends the active session on checkout', async () => {
     const user = userEvent.setup();
-    const initial = { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' };
+    const initial = { email: 'shopper@privaterelay.appleid.com', name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' };
     vi.mocked(api.placeOrder).mockResolvedValue(placed);
     renderIntl(<CheckoutForm config={config} initial={initial} sid="signed" />);
     await screen.findAllByRole('link', { name: 'سماعة Y30' });
     const name = screen.getByLabelText(ar.checkout.name, { exact: false });
     expect(name).toHaveValue('Ahmed');
+    const email = screen.getByRole('textbox', { name: ar.checkout.email });
+    expect(email).toBeRequired();
+    expect(email).toHaveValue(initial.email);
+    await user.clear(email);
+    await user.click(placeButton());
+    expect(email).toHaveFocus();
+    expect(api.placeOrder).not.toHaveBeenCalled();
+    await user.type(email, initial.email);
     await user.type(name, ' Ali');
     await user.click(placeButton());
     await waitFor(() => expect(api.placeOrder).toHaveBeenCalledWith(expect.objectContaining({
-      buyer: expect.objectContaining({ name: 'Ahmed Ali', phone: initial.phone }),
+      buyer: expect.objectContaining({ name: 'Ahmed Ali', phone: initial.phone, email: initial.email }),
     }), 'signed'));
   });
 
@@ -75,6 +83,7 @@ describe('checkout', () => {
     expect(phone).toHaveValue('01112345678');
     await user.click(placeButton());
     await waitFor(() => expect(api.placeOrder).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.placeOrder).mock.calls[0]![0].buyer.email).toBeUndefined();
     expect(vi.mocked(api.placeOrder).mock.calls[0]![0].buyer.phone).toBe('01112345678');
     await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
     expect(useCart.getState().lines).toEqual([]);

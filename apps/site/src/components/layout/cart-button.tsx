@@ -7,7 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { cartCount, useCart } from '@/lib/cart';
 import { useMounted } from '@/lib/use-mounted';
 
-export function CartButton() {
+export function CartButton({ current }: { current?: 'page' }) {
   const t = useTranslations('nav');
   const mounted = useMounted();
   const count = useCart((s) => cartCount(s.lines));
@@ -19,8 +19,9 @@ export function CartButton() {
     last.current = shown;
   }, [shown, mounted]);
   return (
-    <Link href="/cart" className="ib" aria-label={t('cart', { count: shown })} data-testid="cart-link">
+    <Link href="/cart" aria-current={current} className="ib" aria-label={t('cart', { count: shown })} data-testid="cart-link">
       <Icon name="cart" />
+      <span className="only-ph">{t('bag')}</span>
       {shown > 0 && (
         <span key={bump} className={bump ? 'badge bump' : 'badge'} data-testid="cart-count">
           {shown}

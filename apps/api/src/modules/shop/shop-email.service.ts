@@ -1,3 +1,4 @@
+import { orderHtml, type Receipt } from './order-html';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -33,7 +34,12 @@ export class ShopEmailService {
     return this.config.get<string>('SHOP_EMAIL_FROM')?.trim() || undefined;
   }
 
-  async send(to: string | null, subject: string, text: string) {
+  async send(
+    to: string | null,
+    subject: string,
+    text: string,
+    receipt?: Receipt,
+  ) {
     if (!to) return false;
     if (!this.enabled) {
       this.log.log(`shop email skipped (not configured): "${subject}"`);
@@ -46,7 +52,15 @@ export class ShopEmailService {
           Authorization: `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ from: this.from, to: [to], subject, text }),
+        body: JSON.stringify({
+          from: this.from,
+          to: [to],
+          subject,
+          text,
+          html: receipt
+            ? orderHtml(receipt, text, this.config.get<string>('STORE_ORIGIN'))
+            : undefined,
+        }),
         signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) {

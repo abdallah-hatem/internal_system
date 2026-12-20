@@ -132,13 +132,17 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 - **Office (§10):** every active core partner gets `SHOP_ORDER_PLACED` and `SHOP_PAYMENT_PROOF_SENT` (the one that needs
   action), in the bell and pushed, after the commit; a failure is logged and never fails the order.
-- **Buyer (GUESS):** one message per status change, in the order's language (Arabic or English, from checkout):
+- **Buyer (decided 2026-12-20)** — one email per status change for orders with an email address, in the order's language (Arabic or English, from checkout):
   placed (with the InstaPay details), proof received, paid, payment not found (with the reason), confirmed, shipped,
   delivered, returned, cancelled (with the reason), expired.
-  - **Email** when they gave one, through Resend's HTTP API — on only when `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`
+  - **Google and Apple** are the storefront sign-in options. Signed-in checkout requires a valid order email and prefills the verified provider address when available. Guest checkout keeps email optional. Only the signed-in identity links orders to an account.
+  - **Email** goes to the address saved at checkout through Resend's HTTP API when `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`
     are set (it needs the shop's domain); otherwise skipped and logged. An email failure never fails the action.
+    Each update includes Night Ride HTML and plain text in the checkout language. The order button uses
+    `STORE_ORIGIN` (HTTPS or local development) and the order number alone. If the origin is missing
+    or invalid the button is omitted. The buyer still needs their phone number to look up the order.
   - **WhatsApp:** every office action returns the message already written and a `https://wa.me/20…` link to the buyer;
-    the partner presses send. OPEN: the automatic WhatsApp Business API.
+    the partner presses send. WhatsApp login and automatic WhatsApp updates are out of scope.
   - The order page always shows the live status (number + phone).
 
 ### Today's online sales (the office card)

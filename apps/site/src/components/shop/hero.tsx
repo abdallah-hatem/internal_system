@@ -32,6 +32,7 @@ export async function Hero({ title, lead }: { title: string; lead: string }) {
           {'S&F'}
         </div>
         <div className="h-txt">
+          <span className="moto-label only-ph" dir="ltr">{'S&F MOTO'}</span>
           <h1 id="hero-title" className="disp">
             {title}
           </h1>
@@ -48,10 +49,11 @@ export async function Hero({ title, lead }: { title: string; lead: string }) {
         </div>
         <div className="h-buy">
           <Link href="/products" className="btn btn-red">
-            {t('home.browseCta')}
+            <span className="only-desk">{t('home.browseCta')}</span>
+            <span className="only-ph">{t('nav.shopNow')}</span>
             <Forward />
           </Link>
-          <Link href="/track" className="btn btn-ghost">
+          <Link href="/track" className="btn btn-ghost only-desk">
             {t('nav.track')}
           </Link>
         </div>

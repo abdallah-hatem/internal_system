@@ -1,5 +1,6 @@
 import { shopProductSortSchema, type ShopCategory, type ShopProductSort } from '@sf/shared';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { SearchBox } from '@/components/layout/header-search';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
@@ -56,6 +57,7 @@ export async function Catalogue({
     <div className="wrap pb-16">
       {/* The buyer's own words keep their case and direction: only the frame around them is display type. */}
       <h1 className="disp page-h pt-4">{search ? t.rich('searchTitle', { q: search, query: (c) => <bdi className="query">{c}</bdi> }) : title}</h1>
+      <div className="only-ph"><SearchBox variant="catalogue" /></div>
       <div className="tools">
         <nav className="chips scrollbar-clean" aria-label={t('categoryLabel')}>
           <Link href={{ pathname: '/products', query: query({}) }} className="chip" aria-current={!category ? 'page' : undefined}>

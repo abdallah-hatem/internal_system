@@ -6,11 +6,11 @@ import { Icon } from '@/components/ui/icons';
 import { useRouter } from '@/i18n/navigation';
 
 /** Search box: the header's on a desktop, the hero's big one on a phone. Both go to the catalogue. */
-export function SearchBox({ variant }: { variant: 'header' | 'hero' }) {
+export function SearchBox({ variant }: { variant: 'header' | 'hero' | 'catalogue' }) {
   const t = useTranslations('nav');
   const router = useRouter();
   const params = useSearchParams();
-  const paramSearch = variant === 'header' ? (params.get('search') ?? '') : '';
+  const paramSearch = variant !== 'hero' ? (params.get('search') ?? '') : '';
 
   return (
     <form
@@ -29,7 +29,7 @@ export function SearchBox({ variant }: { variant: 'header' | 'hero' }) {
         {t('search')}
       </label>
       <input
-        key={variant === 'header' ? paramSearch : 'hero'}
+        key={variant !== 'hero' ? paramSearch : 'hero'}
         id={`search-${variant}`}
         name="search"
         type="search"

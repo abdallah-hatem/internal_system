@@ -11,6 +11,7 @@ import type { ShopOrderStatus, ShopPaymentMethod } from '@prisma/client';
 
 import {
   SHOP_HOLD_MINUTES,
+  shopOrderStatusSchema,
   createShopOrderSchema,
 } from '../../shared-contract/shop';
 import { RateLimitGuard, clientIp } from '../../common/guards/rate-limit.guard';
@@ -249,14 +250,14 @@ describe('buyer messages', () => {
     const en = buyerMessage(
       { ...base, locale: 'en', status: 'AWAITING_PAYMENT' },
       ctx,
-    )!;
+    );
     expect(en.text).toContain('SF-1234567');
     expect(en.text).toContain('1,575.00 EGP');
     expect(en.text).toContain('sf@instapay');
     const ar = buyerMessage(
       { ...base, locale: 'ar', status: 'AWAITING_PAYMENT' },
       ctx,
-    )!;
+    );
     expect(ar.text).toContain('جنيه');
     expect(ar.text).not.toContain('EGP');
   });
@@ -265,7 +266,7 @@ describe('buyer messages', () => {
     const ar = buyerMessage(
       { ...base, locale: 'ar', status: 'AWAITING_PAYMENT' },
       ctx,
-    )!;
+    );
     expect(ar.text).toContain('عبر إنستاباي');
     expect(ar.text).not.toContain('InstaPay');
     expect(ar.text.startsWith('مرحبًا Ali،')).toBe(true);
@@ -274,7 +275,7 @@ describe('buyer messages', () => {
 
   it('an expired order is cancelled — the buyer is never told its items were held and went back', () => {
     for (const locale of ['ar', 'en']) {
-      const m = buyerMessage({ ...base, locale, status: 'EXPIRED' }, ctx)!;
+      const m = buyerMessage({ ...base, locale, status: 'EXPIRED' }, ctx);
       expect(m.text).not.toMatch(
         /back on sale|held|reserved|stock|المخزون|محجوز|حجز/i,
       );
@@ -287,28 +288,21 @@ describe('buyer messages', () => {
       const m = buyerMessage(
         { ...base, locale: 'en', status, reason: 'Nothing arrived' },
         ctx,
-      )!;
+      );
       expect(m.text).toContain('Nothing arrived');
+      if (status === 'AWAITING_PAYMENT') {
+        expect(m.text).toContain('do not pay again');
+        expect(m.text).not.toContain('Pay 1,');
+      }
     }
   });
 
   it('has a message for every status the buyer can reach, in both languages', () => {
-    const all: ShopOrderStatus[] = [
-      'AWAITING_PAYMENT',
-      'PAYMENT_SUBMITTED',
-      'PAID',
-      'AWAITING_CONFIRMATION',
-      'CONFIRMED',
-      'SHIPPED',
-      'DELIVERED',
-      'RETURNED',
-      'CANCELLED',
-      'EXPIRED',
-    ];
-    for (const status of all) {
+    for (const status of shopOrderStatusSchema.options) {
       for (const locale of ['ar', 'en']) {
         const m = buyerMessage({ ...base, locale, status }, ctx);
-        expect(m?.text.length).toBeGreaterThan(20);
+        expect(m.subject).toContain(base.number);
+        expect(m.text).toContain(base.number);
       }
     }
   });

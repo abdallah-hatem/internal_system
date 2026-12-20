@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test';
+
+test('phone navigation stays in view and keeps the cart when switching tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 750 });
+  await page.goto('/en');
+  const tabs = page.locator('.app-tabs');
+  await expect(tabs.locator('a:visible')).toHaveCount(5);
+  await page.locator('.pc .add:enabled').first().click();
+  await expect(tabs.getByTestId('cart-count')).toHaveText('1');
+  for (const [index, path] of [[1, 'products'], [3, 'track'], [4, 'account'], [2, 'cart']] as const) {
+    await tabs.locator('a').nth(index).click();
+    await expect(page).toHaveURL(new RegExp('/en/' + path + '$'));
+    await expect(tabs.locator('a[aria-current=page]')).toHaveCount(1);
+    await expect(tabs.locator('a').nth(index)).toHaveAttribute('aria-current', 'page');
+    await expect(tabs).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.locator('.cart-view .place')).toBeInViewport();
+  await page.locator('.cart-view .rm').click();
+  await expect(tabs.getByTestId('cart-count')).toHaveCount(0);
+  await expect(page.locator('.cart-view .place')).toHaveCount(0);
+  await page.setViewportSize({ width: 1200, height: 750 });
+  await expect(tabs.locator('a:visible')).toHaveCount(1);
+  await expect(tabs.getByTestId('cart-link')).toBeVisible();
+});

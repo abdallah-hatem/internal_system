@@ -63,7 +63,7 @@ export function CheckoutForm({ config, initial, sid }: {
     if (inFlight.current || blocked) return;
     setApiError(null);
     const key = checkoutKey();
-    const built = buildOrder({ ...input, paymentMethod: method }, lines, key, locale);
+    const built = buildOrder({ ...input, paymentMethod: method }, lines, key, locale, Boolean(sid));
     if (!built.ok) {
       const shown: Partial<Record<CheckoutField, string>> = {};
       for (const [f, m] of Object.entries(built.errors)) shown[f as CheckoutField] = t(`field.${m}`);
@@ -163,9 +163,9 @@ export function CheckoutForm({ config, initial, sid }: {
               <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />
             </div>
           </Field>
-          <Field id="co-email" label={t('checkout.email')} optionalNote={t('checkout.emailHint')} error={err('email')} className="mb-0">
+          <Field id="co-email" label={t('checkout.email')} required={!!sid} optionalNote={sid ? undefined : t('common.optional')} hint={t('checkout.emailHint')} error={err('email')} className="mb-0">
             <div className={err('email') ? 'in ltr bad' : 'in ltr'}>
-              <input id="co-email" dir="ltr" name="email" type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'))} />
+              <input id="co-email" dir="ltr" name="email" required={!!sid} type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'), t('checkout.emailHint'))} />
             </div>
           </Field>
           <div className="hp" aria-hidden="true">

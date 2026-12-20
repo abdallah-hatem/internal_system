@@ -38,18 +38,21 @@ export type CheckoutResult = { ok: true; order: CreateShopOrder } | { ok: false;
  * (createShopOrderSchema), so the form and the API apply the same rules. The
  * phone is normalised by that schema: "+20 101 234 5678" is sent as 01012345678.
  */
-export function buildOrder(input: CheckoutInput, lines: CartLine[], idempotencyKey: string, locale: 'ar' | 'en'): CheckoutResult {
+export function buildOrder(input: CheckoutInput, lines: CartLine[], idempotencyKey: string, locale: 'ar' | 'en', signedIn = false): CheckoutResult {
   const candidate = {
     idempotencyKey,
     locale,
-    buyer: { name: input.name, phone: input.phone, email: input.email },
+    buyer: { name: input.name, phone: input.phone, email: input.email.trim() },
     address: { governorate: input.governorate, city: input.city, line: input.line, notes: input.notes.trim() ? input.notes : undefined },
     paymentMethod: input.paymentMethod ?? undefined,
     lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
     website: input.website,
   };
   const parsed = createShopOrderSchema.safeParse(candidate);
-  if (parsed.success) return { ok: true, order: parsed.data };
+  if (parsed.success) {
+    if (signedIn && !parsed.data.buyer.email) return { ok: false, errors: { email: 'required' } };
+    return { ok: true, order: parsed.data };
+  }
 
   const errors: Partial<Record<CheckoutField, FieldMessage>> = {};
   for (const issue of parsed.error.issues) {
@@ -59,6 +62,7 @@ export function buildOrder(input: CheckoutInput, lines: CartLine[], idempotencyK
     if (!field || errors[field]) continue;
     errors[field] = messageFor(field, issue.code, input);
   }
+  if (signedIn && !input.email.trim()) errors.email = 'required';
   return { ok: false, errors };
 }
 

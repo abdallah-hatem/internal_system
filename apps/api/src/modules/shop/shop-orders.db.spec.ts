@@ -46,6 +46,7 @@ suite('shop orders (Postgres)', () => {
   let returns: ReturnsService;
   let partner: string;
   let productId: string;
+  const send = jest.fn().mockResolvedValue(true);
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url } } });
@@ -60,7 +61,7 @@ suite('shop orders (Postgres)', () => {
       db,
       new ShopSettingsService(db, audit),
       {} as NotificationsService,
-      { send: () => Promise.resolve(false) } as unknown as ShopEmailService,
+      { send } as unknown as ShopEmailService,
     );
     office = new ShopOfficeService(db, orders, sales, payments, returns, audit);
 
@@ -384,12 +385,32 @@ suite('shop orders (Postgres)', () => {
         lines: [{ productId: product, qty: 1 }],
       };
       const shopper = randomUUID();
+      send.mockClear();
       const guest = await orders.place(input, '');
+      expect(send).not.toHaveBeenCalled();
       expect((await orders.place(input, '', shopper)).created).toBe(false);
       expect((await orders.history(shopper)).orders).toEqual([]);
       const signed = { ...input, idempotencyKey: randomUUID() };
-      const placed = await orders.place(signed, '', shopper);
-      expect((await orders.place(signed, '', shopper)).created).toBe(false);
+      await expect(orders.place(signed, '', shopper)).rejects.toMatchObject({
+        response: { code: 'VALIDATION_FAILED' },
+      });
+      const email = 'rider@example.invalid';
+      const addressed = { ...signed, buyer: { ...input.buyer, email } };
+      const placed = await orders.place(addressed, '', shopper);
+      expect((await orders.place(addressed, '', shopper)).created).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+      const saved = await prisma.shopOrder.findUniqueOrThrow({
+        where: { number: placed.order.number },
+      });
+      for (const action of ['confirm', 'ship', 'deliver'] as const) {
+        await act(saved.id, action);
+      }
+      expect(send).toHaveBeenCalledTimes(4);
+      for (const [to, subject, text] of send.mock.calls) {
+        expect(to).toBe(email);
+        expect(subject).toContain(saved.number);
+        expect(text).toContain(saved.number);
+      }
       expect(placed.order.number).not.toBe(guest.order.number);
       const history = await orders.history(shopper);
       expect(history.orders.map((o) => o.number)).toEqual([

@@ -1,60 +1,28 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/icons';
 import { Link, usePathname } from '@/i18n/navigation';
+import { CartButton } from './cart-button';
 
 export interface NavItem {
   href: string;
   label: string;
 }
 
-/** The phone's menu: a sheet from the reading edge, closed by its button, Escape, the backdrop or a link. */
-export function MobileMenu({ items }: { items: NavItem[] }) {
+/** The same cart link stays in the header on desktop and joins the phone tabs below 900px. */
+export function MobileMenu() {
   const t = useTranslations('nav');
-  const [open, setOpen] = useState(false);
-  const pathname = usePathname();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const openRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const opener = openRef.current;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('keydown', onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
-      opener?.focus();
-    };
-  }, [open]);
-
+  const path = usePathname();
+  const tab = path.split('/')[1];
+  const active = (routes: string[]) => routes.includes(tab) ? 'page' : undefined;
   return (
-    <>
-      <button ref={openRef} type="button" className="ib only-ph" aria-label={t('menu')} aria-expanded={open} onClick={() => setOpen(true)}>
-        <Icon name="menu" />
-      </button>
-      {open &&
-        createPortal(
-          <div className="menu-panel" onClick={() => setOpen(false)}>
-            <nav className="menu-sheet scrollbar-clean" aria-label={t('menu')} onClick={(e) => e.stopPropagation()}>
-              <button ref={closeRef} type="button" className="ib self-end" aria-label={t('closeMenu')} onClick={() => setOpen(false)}>
-                <Icon name="close" />
-              </button>
-              {items.map((item) => (
-                <Link key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined} onClick={() => setOpen(false)}>
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          </div>,
-          document.body,
-        )}
-    </>
+    <nav className="app-tabs" aria-label={t('navigation')}>
+      <Link href="/" aria-current={active([''])}><Icon name="home" />{t('home')}</Link>
+      <Link href="/products" aria-current={active(['products','p','c'])}><Icon name="grid" />{t('shop')}</Link>
+      <CartButton current={active(['cart','checkout'])} />
+      <Link href="/track" aria-current={active(['track','order'])}><Icon name="box" />{t('orders')}</Link>
+      <Link href="/account" aria-current={active(['account'])}><Icon name="user" />{t('profile')}</Link>
+    </nav>
   );
 }

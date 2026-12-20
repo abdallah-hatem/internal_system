@@ -352,8 +352,14 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
         : t(`status.${order.status}Body`);
   return (
     <div className="pb-4">
-      {!ended && <Trip order={order} />}
-      <h1 className="disp page-h pt-2">{t('order.statusTitle', { number: order.number })}</h1>
+      <div className="tracking-banner">
+        {!ended && <Trip order={order} />}
+        <h1 className="disp page-h pt-2">{t('order.statusTitle', { number: order.number })}</h1>
+        <div className="only-ph tracking-title disp">
+          {t(`status.${order.status}`)}
+          <Icon name={ended ? 'warning' : order.status === 'SHIPPED' ? 'truck' : 'box'} />
+        </div>
+      </div>
       <p className="lead">
         {t('order.statusLead', { date: formatDateTime(order.createdAt, locale) })}{' '}
         {t('order.paidWith', { method: t(`checkout.${order.paymentMethod}`) })}
@@ -361,7 +367,7 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
       <div className="pay">
         <div className="pay-main">
           <div className="card grid gap-3" data-testid="order-status">
-            <p className="flex items-center gap-2 text-lg font-extrabold">
+            <p className="only-desk flex items-center gap-2 text-lg font-extrabold">
               <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
               {t(`status.${order.status}`)}
             </p>
