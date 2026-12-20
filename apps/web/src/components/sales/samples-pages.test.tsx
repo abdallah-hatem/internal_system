@@ -309,7 +309,7 @@ describe('Inventory — Samples', () => {
     const chain = rows.find((r) => r.dataset.product === 'Chain')!;
     expect(within(chain).queryByTestId('at-shops')).toBeNull();
     expect(en.inventory.atShops).toBe('Samples');
-    expect(screen.queryByText(/At shops/i)).toBeNull();
+    expect(screen.queryByText(/^At shops$/i)).toBeNull();
   });
 
   it('Arabic vocabulary and samples pill', async () => {

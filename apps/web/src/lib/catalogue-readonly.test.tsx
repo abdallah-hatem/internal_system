@@ -150,13 +150,13 @@ describe('a purchase order, opened', () => {
   it('offers a partner "Record refund", and an investor not', async () => {
     state.role = 'CORE_PARTNER';
     wrap(<PurchasesPage />);
-    fireEvent.click((await screen.findAllByRole('button', { name: new RegExp(en.common.view) }))[0]);
+    fireEvent.click(await screen.findByTestId('purchase-card'));
     expect(await screen.findByTestId('record-refund-action')).toBeTruthy();
     cleanup();
 
     state.role = 'TEMP_INVESTOR';
     wrap(<PurchasesPage />);
-    fireEvent.click((await screen.findAllByRole('button', { name: new RegExp(en.common.view) }))[0]);
+    fireEvent.click(await screen.findByTestId('purchase-card'));
     await screen.findByText(en.purchases.refunds);
     expect(screen.queryByTestId('record-refund-action')).toBeNull();
     expect(screen.queryByRole('button', { name: new RegExp(en.purchases.recordRefund) })).toBeNull();

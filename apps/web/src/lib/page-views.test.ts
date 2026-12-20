@@ -41,10 +41,11 @@ describe('page views (owner, 2026-10-18)', () => {
     expect(new Set(slugs).size).toBe(slugs.length);
   });
 
-  it('keeps the merged tabs out of the menu, and every page that holds them in it', () => {
+  it('keeps merged tabs and the hidden suppliers page out of the menu', () => {
     const hrefs = [...NAV_GROUPS.flatMap((g) => g.items), ...SYSTEM_ITEMS].map((i) => i.href);
     for (const [page, views] of Object.entries(PAGE_VIEWS)) {
-      expect(hrefs).toContain(`/${page}`);
+      if (page === 'suppliers') expect(hrefs).not.toContain('/suppliers');
+      else expect(hrefs).toContain(`/${page}`);
       for (const v of views.slice(1)) expect(hrefs).not.toContain(`/${v.slug}`);
     }
     expect(hrefs).not.toContain('/notifications');

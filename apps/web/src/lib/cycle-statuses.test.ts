@@ -57,8 +57,8 @@ describe('every cycle status in the office app', () => {
     if (status !== 'PLANNING') expect(Object.values(VALID_TRANSITIONS).flat()).toContain(status);
   });
 
-  it('Preparing badges differently from its neighbours', () => {
-    expect(STATUS_COLORS.PREPARING).not.toBe(STATUS_COLORS.PURCHASING);
+  it('Preparing shares the setup colour until the cycle is in transit', () => {
+    expect(STATUS_COLORS.PREPARING).toBe(STATUS_COLORS.PURCHASING);
     expect(STATUS_COLORS.PREPARING).not.toBe(STATUS_COLORS.IN_TRANSIT);
   });
 
