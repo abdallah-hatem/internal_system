@@ -1,3 +1,4 @@
+import { advancePhone } from '../checkout-steps';
 import { expect, test } from '@playwright/test';
 import type { PublicShopOrder } from '@sf/shared';
 import { API, body, newPhone, office, orderBody, pastDeadline, placeViaApi, PNG, product, SLUG } from './support';
@@ -54,6 +55,8 @@ test('a double tap on Place order makes exactly one order, and so do two request
   await page.getByRole('option', { name: 'الجيزة', exact: true }).click();
   await page.getByLabel('المدينة / المنطقة').fill('الدقي');
   await page.getByLabel('العنوان بالتفصيل').fill('5 شارع التحرير، الدور 2');
+  await advancePhone(page, 0);
+  await advancePhone(page, 1);
   // Two taps landing before the screen updates (a slow phone): Playwright's dblclick is too polite — its second
   // click finds the button already disabled — so both submits are sent in the same tick, as such taps arrive.
   await expect(page.getByRole('button', { name: 'تأكيد الطلب' })).toBeEnabled();
@@ -133,7 +136,7 @@ test('a sold-out product cannot be bought: not from its page, not from an old ca
   await page.evaluate((id) => localStorage.setItem('sf-cart', JSON.stringify({ state: { lines: [{ productId: id, slug: 'hard-waist-bag', qty: 1 }] }, version: 1 })), bag.id);
   await page.goto('/ar/checkout');
   await expect(page.getByRole('link', { name: 'حقيبة خصر صلبة' }).filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'تأكيد الطلب' })).toBeDisabled();
+  await expect(page.locator('.checkout-action button:visible')).toBeDisabled();
 
   const phone = newPhone();
   const res = await placeViaApi(request, orderBody({ productId: bag.id, phone }));

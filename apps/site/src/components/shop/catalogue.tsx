@@ -60,7 +60,7 @@ export async function Catalogue({
       <div className="only-ph"><SearchBox variant="catalogue" /></div>
       <div className="tools">
         <nav className="chips scrollbar-clean" aria-label={t('categoryLabel')}>
-          <Link href={{ pathname: '/products', query: query({}) }} className="chip" aria-current={!category ? 'page' : undefined}>
+          <Link scroll={false} href={{ pathname: '/products', query: query({}) }} className="chip" aria-current={!category ? 'page' : undefined}>
             {t('allCategories')}
           </Link>
           {categories.map((c) => (
@@ -69,7 +69,7 @@ export async function Catalogue({
             </Link>
           ))}
           {search && list.data.length > 0 && (
-            <Link href={basePath} className="chip">
+            <Link scroll={false} href={basePath} className="chip">
               {t('clear')}
             </Link>
           )}
@@ -80,7 +80,7 @@ export async function Catalogue({
         <div className="card flex flex-col items-start gap-3">
           <p className="lead">{search ? t('emptySearch', { q: search }) : t('empty')}</p>
           {filtered && (
-            <Link href={basePath} className="btn btn-ghost">
+            <Link scroll={false} href={basePath} className="btn btn-ghost">
               {t('clear')}
             </Link>
           )}

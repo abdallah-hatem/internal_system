@@ -1,8 +1,6 @@
 import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 import type { CSSProperties } from 'react';
-import { Suspense } from 'react';
-import { SearchBox } from '@/components/layout/header-search';
 import { Forward } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import { HeroMotion } from './hero-motion';
@@ -57,9 +55,6 @@ export async function Hero({ title, lead }: { title: string; lead: string }) {
             {t('nav.track')}
           </Link>
         </div>
-        <Suspense fallback={null}>
-          <SearchBox variant="hero" />
-        </Suspense>
       </HeroMotion>
     </section>
   );

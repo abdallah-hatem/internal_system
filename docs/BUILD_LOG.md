@@ -9,9 +9,18 @@ dark and light with a switch. Push to `origin v2` only; never a PR into dev/mast
 Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
-### 2026-12-20 — Mobile store design selected
+### 2026-12-20 — Homepage product suggestions and catalogue search (local)
 
-The owner chose **Option B · Performance** for product details, checkout and account. The [interactive comparison](design/shop/mobile-performance.html) marks B as selected. Open the file locally and switch pages, languages or themes. The screens use sample data. Implementation is queued below.
+- The homepage has one visible search field. Desktop uses the header and phones show the field above the hero. Typing or pressing Enter opens a dropdown with up to six matches. The hero stays in place. Selecting a row opens the product directly.
+- The server searches English names, Arabic names and SKUs after a 300 ms pause. Catalogue searches preserve category and sort, reset the page number and keep the viewport in place. The custom sort control is smaller and retains a 44 px minimum height on touch screens.
+- Passed all 138 storefront tests and eight [search browser checks](../apps/site/tests/search.spec.ts) against the local store. Checks covered English and Arabic on phone and desktop, including one request per typing burst, keyboard dismissal, outside clicks, direct product links and sorting during a search. TypeScript and lint checks passed.
+
+### 2026-12-20 — Performance mobile store implemented locally
+
+- Applied [Performance (B)](design/shop/mobile-performance.html) below 900 px. Product pages show available specifications from catalog descriptions, a SKU fallback, overview, fit and delivery tabs, and a fixed subtotal and purchase action. Products still use their saved photos or the shared empty state.
+- Mobile checkout now goes through Delivery → Payment → Review. Back and Edit preserve form values. The existing server totals, payment limits, email rules and duplicate-order protection still apply. Desktop keeps the single-page form.
+- The account page prioritizes the newest active order before the profile, recent orders and last delivery address. Tested the signed-in layout with fictional order history. Live Google and Apple sign-in still require provider setup.
+- Passed 138 storefront tests, 10 browser runs against the mock API and 2 phone runs against the isolated local API (guest COD and a lost InstaPay response with an idempotent retry). Checked English and Arabic, both themes, narrow widths, signed-out and empty account states. No live messages or payments.
 
 ### 2026-12-20 — Night Ride order emails and mobile storefront
 
@@ -381,12 +390,6 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
-- **Mobile store — implement [Performance (B)](design/shop/mobile-performance.html) on all three pages.** Selected 2026-12-20 for a later release.
-  - **Product details** — lead with product-specific specs, then show the photo or existing empty state, price and quantity. Use tabs for overview, fit and delivery, with a sticky subtotal and Add to cart.
-  - **Checkout** — guide buyers through Delivery → Payment → Review. Keep entered details when moving back, show the running total and allow edits before submission. Keep guest email optional and require it for signed-in orders.
-  - **Account** — put active order tracking first, followed by profile, recent orders and delivery details. Cover signed-out users and accounts without active orders.
-  - Keep the existing mobile bottom bar and desktop layouts. Verify English and Arabic RTL, both themes, and COD and InstaPay checkout against real store data.
-
 - **v2 CI: fonts break the builds on GitHub runners (2026-12-17).** `next/font/google` cannot download on the runner,
   so `site` (run 50127613466) and earlier the office `web` build failed even after the 60s retry. Site: being moved to
   self-hosted fonts in shop/integrate. Office (`apps/web`): same change after shop/office merges (it is editing

@@ -11,6 +11,13 @@ notification in dashboard then we can approve that money is received and changed
 message or email"; "and a cash on delivery of course"; and "go" — every GUESS in the plan stands). Everything else is
 **GUESS**: the agent's pick, standing until the owner says otherwise.
 
+### Finding products
+
+- The homepage has one search field, in the desktop header or above the mobile hero. After 300 ms without typing, the shop asks the server for up to six matches. Enter runs the search immediately. The page stays in place.
+- Each dropdown row shows the saved photo or “No photo”, the product name and retail price. Tap or click a row to open its details. Keyboard users can move through rows with the arrow keys and press Enter to open a product. Escape or a click outside closes the dropdown.
+- The server matches English names, Arabic names and SKUs. It applies the same listing rules as the catalogue and handles filtering, sorting and pagination.
+- On catalogue and category pages, typing updates the grid and returns to page one while keeping the chosen category and sort. The compact sort menu offers featured, newest, lowest price first and highest price first.
+
 ### What can be bought
 
 - **DECIDED:** a product is on the shop when it is **active**, **published** on the website, and has a **current B2C

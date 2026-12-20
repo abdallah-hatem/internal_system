@@ -33,7 +33,7 @@ export function Select({ id, name, value, onValueChange, options, placeholder, c
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
-        <SelectPrimitive.Content className="shop-options" position="popper" align="start" sideOffset={6} collisionPadding={12}>
+        <SelectPrimitive.Content data-trigger={id} className="shop-options" position="popper" align="start" sideOffset={6} collisionPadding={12}>
           <SelectPrimitive.Viewport className="shop-options-list scrollbar-clean">
             {options.map((option) => (
               <SelectPrimitive.Item className="shop-option" key={option.value} value={option.value}>

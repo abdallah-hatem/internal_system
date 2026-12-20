@@ -6,20 +6,28 @@ import { useState } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useCart } from '@/lib/cart';
 import { useNotice } from '@/lib/notice';
+import { fromPiastres, toPiastres } from '@/lib/money';
+import { Money } from './money';
 import { AddToCartButton } from './add-to-cart';
 import { QtyStepper } from './qty-stepper';
 
 /** Quantity, Add to cart, Buy now. Sold out: only the disabled "Sold out" button — nothing that offers to buy. */
-export function BuyBox({ product, soldOut }: { product: { id: string; slug: string }; soldOut: boolean }) {
+export function BuyBox({ product, soldOut, price }: { price?: string; product: { id: string; slug: string }; soldOut: boolean }) {
   const t = useTranslations();
   const [qty, setQty] = useState(1);
   const add = useCart((s) => s.add);
   const show = useNotice((s) => s.show);
   const router = useRouter();
+  const action = (
+    <div className="buy-action">
+      {price && <div className="only-ph"><small>{t('performance.subtotal')}</small><Money amount={fromPiastres(toPiastres(price) * qty)} /></div>}
+      <AddToCartButton product={product} soldOut={soldOut} variant="page" qty={qty} />
+    </div>
+  );
   if (soldOut) {
     return (
       <div className="p-buy sold">
-        <AddToCartButton product={product} soldOut variant="page" />
+        {action}
       </div>
     );
   }
@@ -27,7 +35,7 @@ export function BuyBox({ product, soldOut }: { product: { id: string; slug: stri
     <>
       <div className="p-buy">
         <QtyStepper value={qty} onChange={setQty} label={t('product.qty')} />
-        <AddToCartButton product={product} soldOut={false} variant="page" qty={qty} />
+        {action}
         <button
           type="button"
           className="btn btn-ghost"

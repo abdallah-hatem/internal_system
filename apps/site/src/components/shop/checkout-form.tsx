@@ -4,7 +4,7 @@ import { SHOP_HOLD_MINUTES, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
-import { Icon } from '@/components/ui/icons';
+import { Forward, Icon } from '@/components/ui/icons';
 import { RadioCard } from '@/components/ui/radio-card';
 import { Select } from '@/components/ui/select';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -39,6 +39,16 @@ export function CheckoutForm({ config, initial, sid }: {
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [step, setStep] = useState(0);
+  const stepTitle = useRef<HTMLHeadingElement>(null);
+  const steps = ['delivery', 'payment', 'review'];
+  function move(to: number) {
+    setStep(to);
+    requestAnimationFrame(() => {
+      stepTitle.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
+  }
   const inFlight = useRef(false);
   const cur = currencyLabel(locale);
 
@@ -56,12 +66,14 @@ export function CheckoutForm({ config, initial, sid }: {
 
   const set = (k: keyof CheckoutInput) => (e: { target: { value: string } }) => update(k, e.target.value);
 
-  const blocked = !config.ordersOpen || loading || failed || lines.length === 0 || soldOut.length > 0 || methods.every((m) => !m.available);
+  const governoratesAvailable = config.deliveryFees.length > 0;
+  const blocked = !governoratesAvailable || (!!input.governorate && !govName) || !config.ordersOpen || loading || failed || lines.length === 0 || soldOut.length > 0 || methods.every((m) => !m.available);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (inFlight.current || blocked) return;
     setApiError(null);
+    const mobile = window.matchMedia?.('(max-width: 899.98px)').matches;
     const key = checkoutKey();
     const built = buildOrder({ ...input, paymentMethod: method }, lines, key, locale, Boolean(sid));
     if (!built.ok) {
@@ -69,7 +81,14 @@ export function CheckoutForm({ config, initial, sid }: {
       for (const [f, m] of Object.entries(built.errors)) shown[f as CheckoutField] = t(`field.${m}`);
       setErrors(shown);
       const first = Object.keys(built.errors)[0];
-      document.getElementById(`co-${first}`)?.focus();
+      if (mobile && step > 0 && first !== 'paymentMethod') move(0);
+      const focus = () => document.getElementById(`co-${first}`)?.focus();
+      if (mobile && step > 0) requestAnimationFrame(focus);
+      else focus();
+      return;
+    }
+    if (mobile && step < 2) {
+      move(step + 1);
       return;
     }
     inFlight.current = true;
@@ -97,7 +116,7 @@ export function CheckoutForm({ config, initial, sid }: {
     }
   }
 
-  const err = (f: CheckoutField) => errors[f];
+  const err = (f: CheckoutField) => f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
   const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
 
   if (!loading && lines.length === 0) {
@@ -122,10 +141,32 @@ export function CheckoutForm({ config, initial, sid }: {
   );
 
   return (
-    <form className="co" onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : undefined}>
+    <form className="co performance-checkout" data-step={step} onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : undefined}>
+      <section className="only-ph perf-panel checkout-steps">
+        <div className="perf-label"><bdi>{`0${step + 1} / 03`}</bdi></div>
+        <h2 className="disp" tabIndex={-1} ref={stepTitle} aria-live="polite">{t('performance.' + steps[step])}</h2>
+        <div className="perf-progress" aria-hidden="true">{steps.map((s, i) => <i key={s} data-on={i <= step} />)}</div>
+        {step > 0 && <button type="button" className="step-back" disabled={submitting} onClick={() => move(step - 1)}><Icon name="caretLeft" className="flip" />{t('performance.back')}</button>}
+      </section>
       <div className="co-main grid gap-3.5">
-        <div className="card only-ph">{linesCard}</div>
-        <fieldset className="card m-0 min-w-0">
+        {step === 2 && (
+          <section className="card only-ph review-details">
+            <div><Icon name="pin" /><h3>{t('performance.recipient')}</h3><button type="button" disabled={submitting} onClick={() => move(0)}>{t('performance.edit')}</button></div>
+            <strong dir="auto">{input.name}</strong>
+            <p><bdi>{input.phone}</bdi> {input.email && <bdi> · {input.email}</bdi>}</p>
+            <p>{[input.line, input.city, govName && pick(locale, govName.nameEn, govName.nameAr)].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')}</p>
+            {input.notes && <p dir="auto">{input.notes}</p>}
+            <div><Icon name="money" /><h3>{t('performance.method')}</h3><button type="button" disabled={submitting} onClick={() => move(1)}>{t('performance.edit')}</button></div>
+            <strong>{method && t(`checkout.${method}`)}</strong>
+          </section>
+        )}
+        <div className="card only-ph checkout-items">{step === 2 && !soldOut.length ? <>
+          <h3>{t('performance.summary')}</h3>
+          {priced.map(({ product, line, lineTotal }) => (
+            <div key={product.id} className="fee-row"><span>{productName(locale, product)} × {line.qty}</span><Money amount={fromPiastres(lineTotal)} /></div>
+          ))}
+        </> : linesCard}</div>
+        <fieldset className="delivery-fields card m-0 min-w-0">
           <legend className="card-h float-start w-full">
             <Icon name="pin" />
             {t('checkout.deliverTo')}
@@ -173,7 +214,7 @@ export function CheckoutForm({ config, initial, sid }: {
             <input id="co-website" name="website" tabIndex={-1} autoComplete="off" value={input.website} onChange={set('website')} />
           </div>
         </fieldset>
-        <fieldset className="card m-0 min-w-0">
+        <fieldset className="payment-fields card m-0 min-w-0" data-available={!!method}>
           <legend className="card-h float-start w-full">
             <Icon name="money" />
             {t('checkout.howPay')}
@@ -238,10 +279,18 @@ export function CheckoutForm({ config, initial, sid }: {
               {apiError}
             </p>
           )}
-          <button type="submit" className="btn btn-red place" disabled={blocked || submitting} aria-busy={submitting}>
+          {!governoratesAvailable && <p className="notice warn">{t('performance.noFees')}</p>}
+          {failed && <button type="button" className="btn btn-ghost" onClick={refresh}>{t('cart.loadFailed')}<Icon name="refresh" /></button>}
+          <div className="checkout-action">
+            <div className="only-ph"><small>{t(fee ? 'performance.total' : 'performance.subtotal')}</small><Money amount={fromPiastres(total)} /></div>
+            {step < 2 && <button type="submit" className="btn btn-red only-ph advance" disabled={blocked || submitting}>
+              {t('performance.next')}<Forward />
+            </button>}
+            <button type="submit" className={step === 2 ? 'btn btn-red place' : 'btn btn-red place only-desk'} disabled={blocked || submitting} aria-busy={submitting}>
             {submitting ? <span className="spin" aria-hidden="true" /> : <Icon name="check" weight="bold" />}
             {submitting ? t('checkout.placing') : t('checkout.place')}
           </button>
+          </div>
           {config.ordersOpen && (
             <p className="hint">
               <Icon name="info" />

@@ -1,7 +1,8 @@
+import { advancePhone } from '../checkout-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { API, newPhone, office, PNG, SLUG } from './support';
 
-const place = (page: Page) => page.getByRole('button', { name: 'Place order' });
+const place = (page: Page) => page.locator('.checkout-action button:visible');
 
 async function checkout(page: Page) {
   await page.goto('/en/p/' + SLUG.y30);
@@ -61,7 +62,9 @@ test('guest returns from sign-in with cart intact, fixes invalid details and tra
   await page.locator('#co-email').clear();
   await page.locator('#co-phone').clear();
   await page.locator('#co-phone').pressSequentially(phone);
+  await advancePhone(page, 0);
   await page.getByRole('radio', { name: /Cash on delivery/ }).check();
+  await advancePhone(page, 1);
   await place(page).click();
   const number = await orderNumber(page);
   expect(posts).toEqual(['guest']);
@@ -78,6 +81,8 @@ test('a lost response after the API commits can be retried without a second orde
   const o = await office(request);
   await checkout(page);
   await fill(page, phone);
+  await advancePhone(page, 0);
+  await advancePhone(page, 1);
   const keys: string[] = [];
   await page.route(API + '/public/shop/orders', async (route) => {
     keys.push(route.request().postDataJSON().idempotencyKey);
@@ -106,6 +111,8 @@ test('guest corrects a bad proof, resubmits after rejection and tracks InstaPay 
   const o = await office(request);
   await checkout(page);
   await fill(page, phone);
+  await advancePhone(page, 0);
+  await advancePhone(page, 1);
   await place(page).click();
   const number = await orderNumber(page);
   const file = page.locator('#proof-file');
@@ -147,6 +154,7 @@ test('two products persist across reload, free shipping and the COD limit apply 
     await page.reload();
     await expect(page.getByTestId('cart-count')).toHaveText('2');
     await fill(page, phone);
+    await advancePhone(page, 0);
     const cod = page.getByRole('radio', { name: /Cash on delivery/ });
     const screws = page.getByTestId('cart-line').filter({ visible: true, hasText: /screws/i });
     const total = page.locator('.sum .tot .money');
@@ -160,6 +168,7 @@ test('two products persist across reload, free shipping and the COD limit apply 
     await screws.getByRole('button', { name: 'One less' }).click();
     await expect(cod).toBeEnabled();
     await cod.check();
+    await advancePhone(page, 1);
     await place(page).click();
     const number = await orderNumber(page);
     const order = await o.orderByNumber(number);

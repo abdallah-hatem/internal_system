@@ -6,7 +6,7 @@ import { useCart } from '@/lib/cart';
 import { useMounted } from '@/lib/use-mounted';
 import { clearShopSession, rememberOrderPhone } from '@/lib/session';
 import type { History } from '@/lib/shop-auth';
-import { Forward } from '@/components/ui/icons';
+import { Forward, Icon } from '@/components/ui/icons';
 import { Money } from './money';
 
 export function GuestLink({ checkout }: { checkout: boolean }) {
@@ -55,5 +55,30 @@ export function OrderList({ orders }: Pick<History, 'orders'>) {
         </li>
       ))}
     </ul>
+  );
+}
+
+
+const stages: Record<string, number> = {
+  AWAITING_PAYMENT: 1, AWAITING_CONFIRMATION: 1, PAYMENT_SUBMITTED: 1,
+  CONFIRMED: 2, PAID: 2, SHIPPED: 3,
+};
+
+export function ActiveOrder({ orders }: Pick<History, 'orders'>) {
+  const t = useTranslations();
+  const active = orders.find(order => stages[order.status] > 0);
+  if (!active) return null;
+  return (
+    <section className="only-ph perf-panel active-order">
+      <div className="perf-label">{t('performance.current')} · <bdi>{active.number}</bdi></div>
+      <h2 className="disp">{t('status.' + active.status)}</h2>
+      <Money amount={active.total} />
+      <div className="perf-progress" aria-hidden="true">
+        {[1, 2, 3, 4].map(n => <i key={n} data-on={n <= stages[active.status]} />)}
+      </div>
+      <Link href={'/order/' + active.number} onClick={() => rememberOrderPhone(active.number, active.phone)} className="btn btn-ghost">
+        <Icon name="truck" />{t('performance.track')}<Forward />
+      </Link>
+    </section>
   );
 }

@@ -1,3 +1,5 @@
+import { ProductDetails } from '@/components/shop/product-details';
+import { productSpecs } from '@/lib/product-specs';
 import type { ShopConfig, ShopProduct } from '@sf/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -88,7 +90,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <div className="wrap">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p, locale)).replace(/</g, '\\u003c') }} />
-      <nav className="crumbs" aria-label={t('nav.breadcrumbs')}>
+      <nav className="crumbs only-desk" aria-label={t('nav.breadcrumbs')}>
         <Link href="/">{t('product.home')}</Link>
         <Forward />
         {p.category ? (
@@ -99,19 +101,31 @@ export default async function ProductPage({ params }: Props) {
         ) : null}
         <span aria-current="page">{name}</span>
       </nav>
-      <div className="pdp">
+      <div className="pdp performance-product">
+        <div className="only-ph perf-panel">
+          <div className="perf-label">{p.category ? pick(locale, p.category.name, p.category.nameAr) : p.sku}</div>
+          <h1 className="disp"><bdi>{name}</bdi></h1>
+          <StockBand band={p.stockBand} />
+          <div className="perf-specs">
+            {productSpecs(p.description ?? '', p.sku).map(spec => (
+              <div key={spec.label}><Icon name={spec.icon} /><bdi>{spec.value}</bdi><small>{t('performance.' + spec.label)}</small></div>
+            ))}
+          </div>
+        </div>
         <Gallery name={name} images={p.images} tag={tag} />
         <div className="pdp-info">
-          <h1 className="disp p-name">{name}</h1>
-          {lead ? <p className="p-sub">{lead}</p> : null}
+          <h1 className="disp p-name only-desk">{name}</h1>
+          {lead ? <p className="p-sub only-desk">{lead}</p> : null}
           <div className="p-price">
             <div>
+              <small className="only-ph">{t('performance.unit')}</small>
               <Money amount={p.priceEgp} />
               <p className="p-note">{t('product.priceNote')}</p>
             </div>
             <StockBand band={p.stockBand} />
           </div>
-          <BuyBox product={{ id: p.id, slug: p.slug }} soldOut={soldOut} />
+          <ProductDetails key={p.slug} overview={lead ?? ''} details={rest.join('\n').trim()} sku={p.sku} fees={config.deliveryFees} freeFrom={config.freeDeliveryFromEgp} />
+          <BuyBox key={p.id} price={p.priceEgp} product={{ id: p.id, slug: p.slug }} soldOut={soldOut} />
           {wa && (
             <a className="wa-q" href={wa} target="_blank" rel="noopener noreferrer">
               <Icon name="whatsapp" />
@@ -124,7 +138,7 @@ export default async function ProductPage({ params }: Props) {
               </span>
             </a>
           )}
-          <div className="gauges">
+          <div className="gauges only-desk">
             <div className="gg">
               <div className={`bars ${bandClass}`} aria-hidden="true">
                 {Array.from({ length: 12 }, (_, i) => (
@@ -170,7 +184,7 @@ export default async function ProductPage({ params }: Props) {
               <div className="lbl">{t('product.gaugePayTime')}</div>
             </div>
           </div>
-          {rest.length > 0 && <p className="p-desc">{rest.join('\n').trim()}</p>}
+          {rest.length > 0 && <p className="p-desc only-desk">{rest.join('\n').trim()}</p>}
         </div>
       </div>
     </div>

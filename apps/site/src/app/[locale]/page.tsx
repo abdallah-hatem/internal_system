@@ -1,5 +1,7 @@
 import type { ShopProduct } from '@sf/shared';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { SearchBox } from '@/components/layout/header-search';
+import { Suspense } from 'react';
 import { Lamp, Lamps } from '@/components/shop/lamps';
 import { CategoryTile } from '@/components/shop/category-tile';
 import { Hero } from '@/components/shop/hero';
@@ -28,6 +30,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
 
   return (
     <>
+      <div className="wrap only-ph home-search">
+        <Suspense fallback={null}><SearchBox variant="hero" /></Suspense>
+      </div>
       <Hero title={title} lead={lead} />
       {categories.length > 0 && (
         <section className="sec wrap" aria-labelledby="cats-h">

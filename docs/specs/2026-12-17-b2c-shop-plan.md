@@ -19,8 +19,8 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 
 | Page | URL (ar) | Holds |
 |---|---|---|
-| Home | `/ar` | Hero, featured products, categories, and "why buy from us" (original imports, delivery across Egypt, pay by InstaPay or cash on delivery) |
-| Catalogue / category | `/ar/products`, `/ar/c/<slug>` | Grid with price and stock band; filter, search, and sort (newest, price) |
+| Home | `/ar` | [Product suggestions](../business/24-public-shop.md#finding-products) open product details directly. Hero, featured products, categories, and "why buy from us" (original imports, delivery across Egypt, pay by InstaPay or cash on delivery) |
+| Catalogue / category | `/ar/products`, `/ar/c/<slug>` | Grid with price and stock band. Server-side search, category filters, pagination and compact sorting by featured, newest or price |
 | Product | `/ar/p/<slug>` | Gallery, name, retail price, stock band (In stock / Only a few left / Out, never the count), description, quantity, **Add to cart**, **Buy now**, and a WhatsApp link for questions |
 | Cart | `/ar/cart` | Lines, quantities (capped at what can be sold), subtotal, delivery estimate. Kept in the browser |
 | Checkout | `/ar/checkout` | Name, phone, governorate, city/area, address, notes → delivery fee → total → payment method → **Place order** |

@@ -2,17 +2,14 @@
 
 import type { ShopProductSort } from '@sf/shared';
 import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
-import { usePathname, useRouter } from '@/i18n/navigation';
+import { useCatalogueSearch } from '@/components/layout/header-search';
 import { Select } from '@/components/ui/select';
 
 const SORTS: ShopProductSort[] = ['featured', 'newest', 'price_asc', 'price_desc'];
 
 export function SortSelect({ value }: { value: ShopProductSort }) {
   const t = useTranslations('products');
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { value: search, navigate } = useCatalogueSearch();
   return (
     <div className="flex items-center gap-2">
       <label htmlFor="sort" className="text-sm font-bold whitespace-nowrap text-mut">
@@ -20,16 +17,9 @@ export function SortSelect({ value }: { value: ShopProductSort }) {
       </label>
       <Select
         id="sort"
-        className="min-w-[190px]"
+        className="catalogue-sort"
         value={value}
-        onValueChange={(sort) => {
-          const q = new URLSearchParams(params.toString());
-          q.delete('page');
-          if (sort === 'featured') q.delete('sort');
-          else q.set('sort', sort);
-          const s = q.toString();
-          router.push(s ? `${pathname}?${s}` : pathname, { scroll: false });
-        }}
+        onValueChange={(sort) => navigate(search, sort)}
         options={SORTS.map((s) => ({ value: s, label: t(`sort_${s}`) }))}
       />
     </div>

@@ -1,3 +1,4 @@
+import { advancePhone } from '../checkout-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { body, office, PNG, product, SLUG } from './support';
 
@@ -63,8 +64,10 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
   const shelfBefore = await o.stock(y30.id);
 
   await toCheckout(page, phone, p, 'instapay');
+  await advancePhone(page, 0);
   await expect(page.getByRole('radio', { name: /إنستاباي/ })).toBeChecked();
   await shot(page, 'instapay-4-checkout', p);
+  await advancePhone(page, 1);
   await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
 
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
@@ -116,8 +119,10 @@ test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash 
   const shelfBefore = await o.stock(y30.id);
 
   await toCheckout(page, phone, p, 'cod');
+  await advancePhone(page, 0);
   await page.getByRole('radio', { name: /الدفع عند الاستلام/ }).check();
   await shot(page, 'cod-4-checkout', p);
+  await advancePhone(page, 1);
   await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
   const number = decodeURIComponent(page.url().split('/').pop()!);

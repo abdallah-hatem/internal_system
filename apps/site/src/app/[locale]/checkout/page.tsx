@@ -33,10 +33,10 @@ export default async function CheckoutPage({ params }: Props) {
     email: shopper.email || history?.delivery?.email || '',
   } : undefined;
   return (
-    <div className="wrap">
+    <div className="wrap checkout-page">
       <TripMeter label={t('progress')} steps={[t('stepCart'), t('stepPay'), t('stepReceive')]} current={0} />
       <h1 className="disp page-h">{t('title')}</h1>
-      <aside className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 rounded-card border border-line bg-panel px-5 py-3">
+      <aside className="checkout-identity rounded-card border border-line bg-panel">
         <div className="flex min-w-0 items-center gap-3">
           <Icon name="user" className="shrink-0 text-3xl text-red-tx" />
           <div className="min-w-0">

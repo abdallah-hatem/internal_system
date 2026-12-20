@@ -1,3 +1,4 @@
+import { advancePhone } from './checkout-steps';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -63,9 +64,11 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
   // 3,000 of goods reaches the free-delivery threshold: total is the goods alone.
   await expect(page.locator('.sum .tot .money')).toContainText('3,000.00');
+  await advancePhone(page, 0);
   await expect(page.getByRole('radio', { name: /إنستاباي/ })).toBeChecked();
   await noOverflow(page);
   await shot(page, '4-checkout', p);
+  await advancePhone(page, 1);
   await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
 
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d+$/);

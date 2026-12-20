@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { BootScript } from '@/components/layout/boot-script';
 import { Footer } from '@/components/layout/footer';
+import { SearchProvider } from '@/components/layout/header-search';
 import { Header } from '@/components/layout/header';
 import { MaintenanceGate } from '@/components/layout/maintenance-gate';
 import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
@@ -83,13 +84,13 @@ export default async function LocaleLayout({ children, params }: { children: Rea
               </MaintenanceGate>
             </>
           ) : (
-            <>
+            <SearchProvider>
               <Header categories={shell.categories} brand={brand} />
               {!shell.config.ordersOpen && <ClosedBand />}
               <main id="main">{children}</main>
               <Footer address={shell.config.addressEn} addressAr={shell.config.addressAr} whatsapp={shell.config.whatsappNumber} />
               <NoticeToast />
-            </>
+            </SearchProvider>
           )}
         </NextIntlClientProvider>
       </body>
