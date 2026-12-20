@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { useCart } from '@/lib/cart';
@@ -49,17 +50,31 @@ export function CartLines({ items }: { items: PricedLine[] }) {
   );
 }
 
+export function EmptyCart() {
+  const t = useTranslations('cart');
+  return (
+    <div className="card shop-empty mt-4">
+      <Icon name="cart" />
+      <h2>{t('empty')}</h2>
+      <Link href="/products" className="btn btn-red">{t('emptyCta')}</Link>
+    </div>
+  );
+}
+
 export function LinesSkeleton({ count }: { count: number }) {
   return (
-    <div aria-hidden="true">
+    <div className="shop-loading" aria-hidden="true">
       {Array.from({ length: Math.max(1, count) }, (_, i) => (
         <div className="line" key={i}>
-          <div className="pc-art animate-pulse" />
+          <div className="pc-art placeholder" />
           <div className="grid gap-2">
-            <span className="h-4 w-3/4 animate-pulse rounded bg-line" />
-            <span className="h-3 w-1/3 animate-pulse rounded bg-line" />
+            <span className="h-4 w-3/4 placeholder" />
+            <span className="h-3 w-1/3 placeholder" />
           </div>
-          <span className="h-6 w-20 animate-pulse rounded bg-line" />
+          <div className="end">
+            <span className="h-6 w-20 placeholder" />
+            <span className="h-9 w-24 placeholder" />
+          </div>
         </div>
       ))}
     </div>

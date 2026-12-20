@@ -16,6 +16,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useMounted } from '@/lib/use-mounted';
 import { CopyButton } from './copy-button';
 import { Money } from './money';
+import { OrderSkeleton } from './shop-skeletons';
 import { OrderLookup } from './order-lookup';
 import { ProofUpload } from './proof-upload';
 import { TripMeter } from './trip-meter';
@@ -88,18 +89,17 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, [mounted, number]);
 
-  if (!mounted || (busy && !order)) return <OrderSkeleton />;
+  // Don't flash the phone prompt while restoring an order from this tab.
+  if (!mounted || (!order && (busy || (!error && orderPhone(number))))) return <OrderSkeleton />;
 
   if (!order || !phone) {
     return (
-      <div className="pb-16">
-        <h1 className="disp page-h pt-4">{t('order.lookupTitle')}</h1>
-        <p className="lead mb-4">{t('order.lookupIntro')}</p>
-        <p className="mb-4 font-bold">
-          {t('order.number')}
-          {': '}
-          <bdi className="latin">{number}</bdi>
-        </p>
+      <div className="pb-16 lookup-page">
+        <header className="perf-panel">
+          <span className="only-ph perf-label"><Icon name="shield" />{t('nav.orders')}</span>
+          <h1 className="disp page-h pt-4">{t('order.lookupTitle')}</h1>
+          <p className="lead mb-4">{t('order.lookupIntro')}</p>
+        </header>
         <OrderLookup number={number} onSubmit={(_n, p) => void load(p)} busy={busy} error={error} submitLabel={t('order.lookupSubmit')} />
       </div>
     );
@@ -109,20 +109,6 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
     return <PayView order={order} phone={phone} config={config} onChange={setOrder} />;
   }
   return <StatusView order={order} config={config} onRefresh={() => void load(phone)} busy={busy} />;
-}
-
-function OrderSkeleton() {
-  return (
-    <div className="pay" aria-hidden="true">
-      <div className="pay-main">
-        <div className="card h-40 animate-pulse" />
-        <div className="card h-72 animate-pulse" />
-      </div>
-      <div className="pay-side">
-        <div className="card h-28 animate-pulse" />
-      </div>
-    </div>
-  );
 }
 
 function useNow(active: boolean) {
@@ -263,9 +249,12 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
   const ip = config.instapay!;
   const timer = order.holdExpiresAt ? <HoldTimer until={order.holdExpiresAt} /> : null;
   return (
-    <div className="pb-4">
-      <Trip order={order} />
-      <h1 className="disp page-h">{t('order.placedTitle')}</h1>
+    <div className="pb-4 order-page">
+      <header className="tracking-banner perf-panel">
+        <Trip order={order} />
+        <span className="only-ph perf-label"><Icon name="receipt" /><bdi>{order.number}</bdi></span>
+        <h1 className="disp page-h">{t('order.placedTitle')}</h1>
+      </header>
       <p className="lead">{t.rich('order.placedIntro', { number: order.number, b: (c) => <b className="latin text-fg">{c}</b> })}</p>
       {order.reason && order.proofsSent > 0 && (
         <p className="notice warn mt-3" role="status">
@@ -351,23 +340,30 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
           : t('status.SHIPPEDBodyInstapay')
         : t(`status.${order.status}Body`);
   return (
-    <div className="pb-4">
-      <div className="tracking-banner">
+    <div className="pb-4 order-page">
+      <header className="tracking-banner perf-panel" data-ended={ended}>
         {!ended && <Trip order={order} />}
-        <h1 className="disp page-h pt-2">{t('order.statusTitle', { number: order.number })}</h1>
-        <div className="only-ph tracking-title disp">
-          {t(`status.${order.status}`)}
-          <Icon name={ended ? 'warning' : order.status === 'SHIPPED' ? 'truck' : 'box'} />
+        <div className="order-reference">
+          <h1 className="disp page-h pt-2">{t('order.statusTitle', { number: order.number })}</h1>
+          <div className="only-ph"><CopyButton value={order.number} /></div>
         </div>
-      </div>
+        <div className="only-ph tracking-title disp" aria-live="polite">
+          {order.status === 'AWAITING_CONFIRMATION' ? t('performance.received') : t(`status.${order.status}`)}
+          <Icon name={ended ? 'warning' : order.status === 'SHIPPED' ? 'truck' : order.status === 'DELIVERED' || order.status === 'AWAITING_CONFIRMATION' ? 'checkCircle' : 'box'} />
+        </div>
+        <div className="only-ph order-balance">
+          <span>{t(`checkout.${order.paymentMethod}`)}</span>
+          <Money amount={order.totalEgp} />
+        </div>
+      </header>
       <p className="lead">
         {t('order.statusLead', { date: formatDateTime(order.createdAt, locale) })}{' '}
-        {t('order.paidWith', { method: t(`checkout.${order.paymentMethod}`) })}
+        <span className="only-desk">{t('order.paidWith', { method: t(`checkout.${order.paymentMethod}`) })}</span>
       </p>
       <div className="pay">
         <div className="pay-main">
-          <div className="card grid gap-3" data-testid="order-status">
-            <p className="only-desk flex items-center gap-2 text-lg font-extrabold">
+          <div className="card grid gap-3 status-card" data-testid="order-status">
+            <p className={`flex items-center gap-2 text-lg font-extrabold ${order.status === 'AWAITING_CONFIRMATION' ? 'status-heading' : 'only-desk'}`}>
               <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
               {t(`status.${order.status}`)}
             </p>
@@ -395,7 +391,7 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
               </div>
             )}
           </div>
-          <div className="card">
+          <div className="card history-card">
             <h2 className="card-h">
               <Icon name="clock" />
               {t('order.timeline')}

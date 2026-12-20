@@ -38,7 +38,8 @@ export function OrderLookup({
   };
 
   return (
-    <form className="card max-w-xl" onSubmit={submit} noValidate>
+    <form className="card max-w-xl lookup-form" onSubmit={submit} noValidate>
+      {fixedNumber && <div className="lookup-ref"><Icon name="receipt" />{t('order.number')} <bdi>{fixedNumber}</bdi></div>}
       {!fixedNumber && (
         <Field id="lk-number" label={t('order.number')} required error={errs.number}>
           <div className={errs.number ? 'in ltr bad' : 'in ltr'}>

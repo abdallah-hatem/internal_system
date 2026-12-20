@@ -1,5 +1,12 @@
 {
   "performance": {
+    "productCount": "{count, plural, one {# product} other {# products}}",
+    "noMatches": "No matches",
+    "noProducts": "No products yet",
+    "trySearch": "Try another search or clear your filters.",
+    "browseInstead": "Browse the full range while we stock this category.",
+    "received": "Order received",
+    "numberHint": "Find your order number on the confirmation screen or in your order email.",
     "overview": "Overview",
     "fit": "Fit & details",
     "delivery": "Delivery",

@@ -7,7 +7,7 @@ import { describedBy, Field } from '@/components/ui/field';
 import { Forward, Icon } from '@/components/ui/icons';
 import { RadioCard } from '@/components/ui/radio-card';
 import { Select } from '@/components/ui/select';
-import { Link, useRouter } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, ApiError } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -19,7 +19,7 @@ import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session
 import { useCartProducts } from '@/lib/use-cart-products';
 import { useErrorText } from '@/lib/use-error-text';
 import { pick, productName } from '@/lib/localise';
-import { CartLines, LinesSkeleton } from './cart-lines';
+import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { Money } from './money';
 
 type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
@@ -119,16 +119,8 @@ export function CheckoutForm({ config, initial, sid }: {
   const err = (f: CheckoutField) => f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
   const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
 
-  if (!loading && lines.length === 0) {
-    return (
-      <div className="card mt-4 flex flex-col items-start gap-4">
-        <p className="lead">{t('cart.empty')}</p>
-        <Link href="/products" className="btn btn-red">
-          {t('cart.emptyCta')}
-        </Link>
-      </div>
-    );
-  }
+  if (!loading && lines.length === 0) return <EmptyCart />;
+
 
   const linesCard = (
     <>

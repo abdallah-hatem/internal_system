@@ -18,6 +18,12 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - The server matches English names, Arabic names and SKUs. It applies the same listing rules as the catalogue and handles filtering, sorting and pagination.
 - On catalogue and category pages, typing updates the grid and returns to page one while keeping the chosen category and sort. The compact sort menu offers featured, newest, lowest price first and highest price first.
 
+### Mobile catalogue and order tracking
+
+- On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.
+- The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
+- The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
+
 ### What can be bought
 
 - **DECIDED:** a product is on the shop when it is **active**, **published** on the website, and has a **current B2C

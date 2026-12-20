@@ -8,7 +8,7 @@ import type { Locale } from '@/i18n/routing';
 import { freeDeliveryGap } from '@/lib/checkout-rules';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { useCartProducts } from '@/lib/use-cart-products';
-import { CartLines, LinesSkeleton } from './cart-lines';
+import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { Money } from './money';
 
 export function CartView({ config }: { config: Pick<ShopConfig, 'freeDeliveryFromEgp'> }) {
@@ -17,18 +17,8 @@ export function CartView({ config }: { config: Pick<ShopConfig, 'freeDeliveryFro
   const { lines, priced, subtotal, soldOut, loading, failed, refresh } = useCartProducts();
   const gap = freeDeliveryGap(config, subtotal);
 
-  if (!loading && lines.length === 0) {
-    return (
-      <div className="card mt-4 flex flex-col items-start gap-4">
-        <p className="lead flex items-center gap-2">
-          <Icon name="cart" /> {t('empty')}
-        </p>
-        <Link href="/products" className="btn btn-red">
-          {t('emptyCta')}
-        </Link>
-      </div>
-    );
-  }
+  if (!loading && lines.length === 0) return <EmptyCart />;
+
   return (
     <div className="co cart-view">
       <div className="card">

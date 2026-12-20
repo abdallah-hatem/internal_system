@@ -24,8 +24,8 @@ the office and becomes a real sale against stock. It is a **shop**, priced at th
 | Product | `/ar/p/<slug>` | Gallery, name, retail price, stock band (In stock / Only a few left / Out, never the count), description, quantity, **Add to cart**, **Buy now**, and a WhatsApp link for questions |
 | Cart | `/ar/cart` | Lines, quantities (capped at what can be sold), subtotal, delivery estimate. Kept in the browser |
 | Checkout | `/ar/checkout` | Name, phone, governorate, city/area, address, notes → delivery fee → total → payment method → **Place order** |
-| Order placed | `/ar/order/<number>` | Order number, summary, and what happens next. Can be opened later with the number and phone |
-| Track order | `/ar/track` | Number + phone → status |
+| Order placed | `/ar/order/<number>` | Receipt with order number, total, payment instructions when needed, progress and history |
+| Track order | `/ar/track` | [Order number and checkout phone](../business/24-public-shop.md#mobile-catalogue-and-order-tracking) open the current receipt |
 | About, delivery & returns, contact, privacy, terms | static, from the CMS | Needed for a shop people trust |
 | 404 / maintenance | — | `maintenanceMode` closes ordering while browsing stays open |
 

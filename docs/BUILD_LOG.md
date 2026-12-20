@@ -9,13 +9,21 @@ dark and light with a switch. Push to `origin v2` only; never a PR into dev/mast
 Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
-### 2026-12-20 — Homepage product suggestions and catalogue search (local)
+### 2026-12-20 — Performance catalogue, tracking and confirmation
+
+- Extended the [Performance](design/shop/mobile-performance.html) mobile layout to the full catalogue, categories, order lookup and order status. The earlier [Night Ride](design/shop/night-ride.html) mockup covers the InstaPay step. Neither file included a complete tracking or catalogue design.
+- The catalogue shows server totals alongside compact sorting, search and category tabs. Empty results offer a way back. The cart and checkout share one empty state. Added loading placeholders for product lists, order lookup and receipts, and aligned the cart placeholders with the quantity controls.
+- The confirmation shows the order number, payment method, amount and current progress. Cash on delivery starts with the confirmation call pending. The InstaPay screen keeps the timer, transfer instructions and proof upload. The order number and phone are still required to retrieve an order.
+- The production build, typecheck, lint and 138 storefront tests passed locally. All 24 phone and desktop browser checks passed with the mock API, including [catalogue, tracking and empty cart checks](../apps/site/tests/performance-store.spec.ts). Two guest flows passed against the isolated local API. Checked 320 px Arabic light mode and 390 px English dark mode.
+- The storefront and office now use local fonts. GitHub run 50558859656 failed four office checks following the redesign. Updated the purchase card, setup phase colour, hidden supplier navigation and sample label checks. All 86 tests across those four suites passed locally.
+
+### 2026-12-20 — Homepage product suggestions and catalogue search on `v2`
 
 - The homepage has one visible search field. Desktop uses the header and phones show the field above the hero. Typing or pressing Enter opens a dropdown with up to six matches. The hero stays in place. Selecting a row opens the product directly.
 - The server searches English names, Arabic names and SKUs after a 300 ms pause. Catalogue searches preserve category and sort, reset the page number and keep the viewport in place. The custom sort control is smaller and retains a 44 px minimum height on touch screens.
 - Passed all 138 storefront tests and eight [search browser checks](../apps/site/tests/search.spec.ts) against the local store. Checks covered English and Arabic on phone and desktop, including one request per typing burst, keyboard dismissal, outside clicks, direct product links and sorting during a search. TypeScript and lint checks passed.
 
-### 2026-12-20 — Performance mobile store implemented locally
+### 2026-12-20 — Performance mobile product, checkout and account on `v2`
 
 - Applied [Performance (B)](design/shop/mobile-performance.html) below 900 px. Product pages show available specifications from catalog descriptions, a SKU fallback, overview, fit and delivery tabs, and a fixed subtotal and purchase action. Products still use their saved photos or the shared empty state.
 - Mobile checkout now goes through Delivery → Payment → Review. Back and Edit preserve form values. The existing server totals, payment limits, email rules and duplicate-order protection still apply. Desktop keeps the single-page form.
@@ -390,10 +398,7 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
-- **v2 CI: fonts break the builds on GitHub runners (2026-12-17).** `next/font/google` cannot download on the runner,
-  so `site` (run 50127613466) and earlier the office `web` build failed even after the 60s retry. Site: being moved to
-  self-hosted fonts in shop/integrate. Office (`apps/web`): same change after shop/office merges (it is editing
-  apps/web now). Then one quiet push so a full e2e run completes.
+- **Store launch.** Set up the public HTTPS domain, Google and Apple credentials and verified email sender. Check sign-in, order updates and the Apple relay inbox before going live. Add the real product photos in the office.
 In priority order. Everything the earlier lists asked for and the owner shipped is under "Live in production" in build-log/history/2026-10.md.
 - **On `dev` 2026-11-08, not shipped (owner: "fetch and implement next", then "push dev") — capital back early, beside profit draws.** Migration `20261108400000_capital_back_early` (enum value `CAPITAL` on `ProfitDrawKind`, shape CHECK widened; additive). `GET/POST /cycles/:id/capital-back`, undo via `POST /profit-draws/:id/reverse`; ledger `capital_back_early`; settlement `CAPITAL_TAKEN_EARLY` line; investors can owe (CARRIED); contribution may not drop below what was taken back. Rules §8 "Capital taken back before a cycle is settled". Tests: unit 9 + breakdown 2, Postgres 21, web card 9 + settlement table 3. The original TODO, kept for the record: Owner: "why am i allowed to
   take from profit only i have money as well, the money i put to purchase goods … so that money + profit − expenses,

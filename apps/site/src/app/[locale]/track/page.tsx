@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { Icon } from '@/components/ui/icons';
+import { Link } from '@/i18n/navigation';
 import { TrackForm } from '@/components/shop/track-form';
 import type { Locale } from '@/i18n/routing';
 import { alternates } from '@/lib/seo';
@@ -15,12 +17,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TrackPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations('track');
+  const t = await getTranslations();
   return (
-    <div className="wrap pb-16">
-      <h1 className="disp page-h pt-4">{t('title')}</h1>
-      <p className="lead mb-5">{t('intro')}</p>
+    <div className="wrap pb-16 lookup-page">
+      <header className="perf-panel">
+        <span className="only-ph perf-label"><Icon name="truck" />{t('nav.orders')}</span>
+        <h1 className="disp page-h pt-4">{t('track.title')}</h1>
+        <p className="lead">{t('track.intro')}</p>
+      </header>
       <TrackForm />
+      <div className="only-ph lookup-help">
+        <Icon name="receipt" /><p>{t('performance.numberHint')}</p>
+      </div>
+      <Link className="only-ph lookup-account" href="/account"><Icon name="user" />{t('account.title')}</Link>
     </div>
   );
 }

@@ -37,7 +37,8 @@ test('missing photos and catalog sorting', async ({ page }, info) => {
 test('product cards align text, stock, price and actions across rows', async ({ page }) => {
   for (const locale of ['en', 'ar']) {
     await page.goto('/' + locale + '/products');
-    const cards = page.locator('.board .pc');
+    // The loading placeholders reuse the card grid. Measure the loaded products.
+    const cards = page.locator('.board article.pc');
     await expect(cards.first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const layouts = await cards.evaluateAll((items) => items.map((card) => {

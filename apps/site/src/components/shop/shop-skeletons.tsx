@@ -1,0 +1,78 @@
+/** Reuse the page containers so the placeholders follow the same breakpoints. */
+function PanelSkeleton({ search = false, progress = false }) {
+  return (
+    <div className="perf-panel skeleton-panel">
+      <span className="placeholder only-ph h-3 w-20" />
+      <span className="placeholder h-9 w-2/3" />
+      {search ? <span className="placeholder only-ph h-12" /> : <span className="placeholder h-4 w-4/5" />}
+      {progress && <span className="placeholder h-6" />}
+    </div>
+  );
+}
+
+export function CatalogueSkeleton() {
+  return (
+    <div className="wrap catalogue shop-loading" aria-hidden="true">
+      <PanelSkeleton search />
+      <div className="tools">
+        <div className="chips skeleton-chips">
+          {[1, 2, 3, 4].map(n => <span key={n} className="placeholder h-11 w-24 shrink-0" />)}
+        </div>
+        <div className="catalogue-bar">
+          <span className="placeholder only-ph h-4 w-20" />
+          <span className="placeholder h-11 w-32" />
+        </div>
+      </div>
+      <div className="board four">
+        {[1, 2, 3, 4].map(n => (
+          <div key={n} className="pc">
+            <div className="pc-art placeholder" />
+            <div className="pc-info">
+              <span className="placeholder h-10 w-4/5" />
+              <span className="placeholder only-desk h-9" />
+              <span className="placeholder h-4 w-1/2" />
+            </div>
+            <div className="pc-buy">
+              <span className="money placeholder h-6 w-20" />
+              <span className="add placeholder" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TrackSkeleton() {
+  return (
+    <div className="wrap lookup-page shop-loading" aria-hidden="true">
+      <PanelSkeleton />
+      <div className="card max-w-xl skeleton-stack">
+        <span className="placeholder h-4 w-28" /><span className="placeholder h-14" />
+        <span className="placeholder h-4 w-24" /><span className="placeholder h-14" />
+        <span className="placeholder h-12" />
+      </div>
+    </div>
+  );
+}
+
+export function OrderSkeleton() {
+  return (
+    <div className="shop-loading" aria-hidden="true">
+      <PanelSkeleton progress />
+      <div className="pay">
+        <div className="pay-main">
+          <div className="card skeleton-stack">
+            <span className="placeholder h-5 w-1/2" />
+            <span className="placeholder h-12" />
+            <span className="placeholder h-11" />
+          </div>
+          <div className="card skeleton-stack">
+            {[1, 2, 3].map(n => <span key={n} className="placeholder h-10 w-2/3" />)}
+          </div>
+        </div>
+        <div className="pay-side"><div className="card placeholder h-52" /></div>
+      </div>
+    </div>
+  );
+}

@@ -199,3 +199,77 @@
   .buy-action,.checkout-action { padding-inline: 12px; }
   .buy-action .btn,.checkout-action .btn { font-size: 14px; padding-inline: 10px; }
 }
+
+/* Catalogue, tracking and receipt */
+.shop-empty { display: grid; justify-items: center; text-align: center; gap: 10px; padding-block: 36px; }
+.shop-empty > .ic { font-size: 32px; color: var(--redtx); }
+.shop-empty h2 { font-size: 20px; font-weight: 800; }
+.shop-empty p { max-width: 34ch; color: var(--mut); }
+.shop-empty a { margin-top: 8px; }
+.lookup-page > header { margin-bottom: 16px; }
+.lookup-ref { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 18px; }
+.lookup-ref bdi { margin-inline-start: auto; font-weight: 850; overflow-wrap: anywhere; }
+.shop-loading .placeholder { display: block; border: 0; border-radius: 9px; background: var(--line); box-shadow: none; }
+.skeleton-panel,.skeleton-stack { display: grid; gap: 13px; }
+.skeleton-panel { margin-top: 14px; margin-bottom: 14px; }
+.skeleton-chips .placeholder { border-radius: 30px; }
+@media (prefers-reduced-motion: no-preference) {
+  .shop-loading .placeholder,.match-loading { animation: shop-wait 1.4s ease-in-out infinite alternate; }
+  @keyframes shop-wait { to { opacity: .45; } }
+}
+@media (max-width: 899.98px) {
+  .catalogue,.lookup-page,.order-page { padding-top: 10px; }
+  .catalogue .perf-label,.lookup-page .perf-label,.tracking-banner .perf-label {
+    display: flex; align-items: center; gap: 7px;
+  }
+  .perf-label > .ic { font-size: 17px; }
+  .catalogue .perf-panel,.lookup-page .perf-panel { padding: 15px; }
+  html[lang] :is(.catalogue,.lookup-page,.order-page) .perf-panel .page-h {
+    padding: 0; margin: 8px 0 12px; font-size: 26px; line-height: 1.18; overflow-wrap: anywhere;
+  }
+  html[lang=en] :is(.catalogue,.lookup-page,.order-page) .perf-panel .page-h {
+    font: 800 36px/1 var(--fig); letter-spacing: -.025em;
+  }
+  .catalogue-head .h-srch { height: 46px; background: var(--field); border-color: var(--line2); padding-inline: 12px; }
+  .catalogue .tools { gap: 4px; margin-block: 12px 10px; grid-template-columns: minmax(0,1fr); }
+  .catalogue .chip { border-radius: 12px; font-size: 13px; padding-inline: 15px; }
+  .catalogue-bar,.catalogue-count { display: flex; align-items: center; gap: 8px; }
+  .catalogue-bar { justify-content: space-between; }
+  .catalogue-bar label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .catalogue-count { flex-wrap: wrap; gap: 0 12px; font-weight: 800; font-size: 14px; }
+  .catalogue-count a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--redtx); }
+  .catalogue .pc { border-radius: 16px; }
+  .catalogue .pc-art { background: var(--stage); }
+  .catalogue .pc-info h3 { align-items: center; }
+  .catalogue .pager:has(.sumtxt:only-child) { display: none; }
+  .lookup-page .lead,.order-page > .lead { font-size: 14px; line-height: 1.55; margin: 0; }
+  .lookup-page .lookup-form { margin-top: 14px; max-width: none; border-radius: 18px; }
+  .lookup-form .place,.status-card .btn { min-height: 48px; width: 100%; }
+  .lookup-form .in { min-height: 50px; }
+  .lookup-help,.lookup-account { display: flex; gap: 10px; font-size: 14px; align-items: center; }
+  .lookup-help { margin: 16px 4px; color: var(--mut); align-items: start; }
+  .lookup-account { justify-content: center; min-height: 46px; font-weight: 800; color: var(--redtx); border-top: 1px solid var(--line); }
+  .lookup-help .ic,.lookup-account .ic,.lookup-ref .ic { font-size: 20px; flex: none; color: var(--redtx); }
+  .order-page .tracking-banner::before { top: -65px; opacity: .28; }
+  .order-page .tracking-banner { margin: 0 0 10px; padding: 15px; }
+  .order-reference,.order-balance { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+  html[lang] .order-page .perf-panel .order-reference .page-h { margin: 0; font: 800 14px/1.4 var(--ui); letter-spacing: 0; }
+  .order-reference .copy { min-height: 44px; }
+  .order-page .perf-panel .tracking-title { font-size: 26px; line-height: 1.18; max-width: none; }
+  html[lang=en] .order-page .tracking-title { font-size: clamp(28px,8vw,38px); }
+  .tracking-title .ic { flex: none; }
+  .order-balance { font-size: 13px; font-weight: 700; color: var(--fg2); }
+  .order-balance .money { font-size: 24px; color: var(--fg); }
+  .tracking-banner[data-ended=true] { border-top-color: var(--amb); }
+  .tracking-banner[data-ended=true] .tracking-title .ic { color: var(--amb); }
+  .order-page .trip { margin-top: 10px; }
+  .order-page .trip li { padding-inline: 0; padding-top: 17px; }
+  .order-page .trip .now { color: var(--fg); }
+  .order-page .pay { margin-top: 12px; }
+  .order-page .status-heading { font-size: 16px; }
+  .order-page .status-card .notice { background: none; border: none; padding: 0; color: var(--fg2); font-size: 15px; }
+  .order-page .history-card .hist li:last-child { padding-bottom: 0; }
+  .shop-loading .skeleton-panel { margin-top: 0; }
+  .shop-loading .pc-info { gap: 3px; }
+  .shop-loading .pc-buy .add { width: 44px; }
+}

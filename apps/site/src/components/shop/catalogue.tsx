@@ -1,6 +1,7 @@
 import { shopProductSortSchema, type ShopCategory, type ShopProductSort } from '@sf/shared';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { SearchBox } from '@/components/layout/header-search';
+import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
@@ -43,6 +44,8 @@ export async function Catalogue({
   title: string;
 }) {
   const t = await getTranslations('products');
+  const perf = await getTranslations('performance');
+  const nav = await getTranslations('nav');
   const locale = (await getLocale()) as Locale;
   const list = await api.products({ category: category?.slug, search, sort, page, pageSize: CATALOGUE_PAGE_SIZE }, { revalidate: CATALOGUE_REVALIDATE });
   const query = (over: Record<string, string | number | undefined>) => {
@@ -52,36 +55,53 @@ export async function Catalogue({
     return q;
   };
   const filtered = Boolean(search) || sort !== 'featured';
+  const pastLast = list.meta.total > 0 && !list.data.length;
+
+  const recovery = pastLast
+    ? { pathname: basePath, query: query({}) }
+    : filtered || page > 1 ? basePath : '/products';
+  const recoveryLabel = pastLast || (page > 1 && !filtered) ? t('first') : filtered ? t('clear') : t('title');
 
   return (
-    <div className="wrap pb-16">
+    <div className="wrap pb-16 catalogue">
       {/* The buyer's own words keep their case and direction: only the frame around them is display type. */}
-      <h1 className="disp page-h pt-4">{search ? t.rich('searchTitle', { q: search, query: (c) => <bdi className="query">{c}</bdi> }) : title}</h1>
-      <div className="only-ph"><SearchBox variant="catalogue" /></div>
+      <header className="perf-panel catalogue-head">
+        <span className="only-ph perf-label"><Icon name="grid" />{nav('shop')}</span>
+        <h1 className="disp page-h pt-4">{search ? t.rich('searchTitle', { q: search, query: (c) => <bdi className="query">{c}</bdi> }) : title}</h1>
+        <div className="only-ph"><SearchBox variant="catalogue" /></div>
+      </header>
       <div className="tools">
         <nav className="chips scrollbar-clean" aria-label={t('categoryLabel')}>
           <Link scroll={false} href={{ pathname: '/products', query: query({}) }} className="chip" aria-current={!category ? 'page' : undefined}>
             {t('allCategories')}
           </Link>
           {categories.map((c) => (
-            <Link key={c.id} href={{ pathname: `/c/${c.slug}`, query: query({}) }} className="chip" aria-current={category?.id === c.id ? 'page' : undefined}>
+            <Link scroll={false} key={c.id} href={{ pathname: `/c/${c.slug}`, query: query({}) }} className="chip" aria-current={category?.id === c.id ? 'page' : undefined}>
               {pick(locale, c.name, c.nameAr)}
             </Link>
           ))}
-          {search && list.data.length > 0 && (
-            <Link scroll={false} href={basePath} className="chip">
+          {filtered && list.data.length > 0 && (
+            <Link scroll={false} href={basePath} className="chip only-desk">
               {t('clear')}
             </Link>
           )}
         </nav>
-        <SortSelect value={sort} />
+        <div className="catalogue-bar">
+          <div className="only-ph catalogue-count" aria-live="polite">
+            {perf('productCount', { count: list.meta.total })}
+            {filtered && list.data.length > 0 && <Link scroll={false} href={basePath}>{t('clear')}</Link>}
+          </div>
+          <SortSelect value={sort} />
+        </div>
       </div>
       {list.data.length === 0 ? (
-        <div className="card flex flex-col items-start gap-3">
-          <p className="lead">{search ? t('emptySearch', { q: search }) : t('empty')}</p>
-          {filtered && (
-            <Link scroll={false} href={basePath} className="btn btn-ghost">
-              {t('clear')}
+        <div className="card shop-empty" role="status">
+          <Icon name={search ? 'search' : 'box'} />
+          <h2>{pastLast ? t('page', { n: page }) : perf(search ? 'noMatches' : 'noProducts')}</h2>
+          <p>{pastLast ? t('empty') : search ? perf('trySearch') : category ? perf('browseInstead') : t('empty')}</p>
+          {(filtered || category || page > 1) && (
+            <Link scroll={false} href={recovery} className="btn btn-ghost">
+              {recoveryLabel}
             </Link>
           )}
         </div>
@@ -92,7 +112,7 @@ export async function Catalogue({
           ))}
         </div>
       )}
-      <Pagination meta={list.meta} basePath={basePath} query={query} />
+      {!!list.data.length && <Pagination meta={list.meta} basePath={basePath} query={query} />}
     </div>
   );
 }
