@@ -9,6 +9,10 @@ dark and light with a switch. Push to `origin v2` only; never a PR into dev/mast
 Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
+### 2026-12-20 — Mobile store design selected
+
+The owner chose **Option B · Performance** for product details, checkout and account. The [interactive comparison](design/shop/mobile-performance.html) marks B as selected. Open the file locally and switch pages, languages or themes. The screens use sample data. Implementation is queued below.
+
 ### 2026-12-20 — Night Ride order emails and mobile storefront
 
 - Implemented Option A for all 10 order statuses in English and Arabic. Rejected InstaPay proof has its own message that tells buyers how to resubmit without paying twice. The 11 scenarios include HTML and plain text, with itemized totals, delivery charges and the payment method in the HTML receipt.
@@ -377,6 +381,12 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
+- **Mobile store — implement [Performance (B)](design/shop/mobile-performance.html) on all three pages.** Selected 2026-12-20 for a later release.
+  - **Product details** — lead with product-specific specs, then show the photo or existing empty state, price and quantity. Use tabs for overview, fit and delivery, with a sticky subtotal and Add to cart.
+  - **Checkout** — guide buyers through Delivery → Payment → Review. Keep entered details when moving back, show the running total and allow edits before submission. Keep guest email optional and require it for signed-in orders.
+  - **Account** — put active order tracking first, followed by profile, recent orders and delivery details. Cover signed-out users and accounts without active orders.
+  - Keep the existing mobile bottom bar and desktop layouts. Verify English and Arabic RTL, both themes, and COD and InstaPay checkout against real store data.
+
 - **v2 CI: fonts break the builds on GitHub runners (2026-12-17).** `next/font/google` cannot download on the runner,
   so `site` (run 50127613466) and earlier the office `web` build failed even after the 60s retry. Site: being moved to
   self-hosted fonts in shop/integrate. Office (`apps/web`): same change after shop/office merges (it is editing
