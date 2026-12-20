@@ -99,3 +99,29 @@ describe('shop sign-in with simulated identity providers', () => {
     expect(signed.payload.aud).toBe('checkout:' + key);
   });
 });
+
+describe('local Google sign-in', () => {
+  it.each([
+    ['http://localhost:3142', 'development', true],
+    ['http://localhost:3002', 'development', true],
+    ['http://localhost:3142', 'production', false],
+    ['http://localhost.example.org:3142', 'development', false],
+  ] as const)('checks %s in %s', async (site, mode, enabled) => {
+    vi.resetModules();
+    vi.stubEnv('SHOP_ORIGIN', site);
+    vi.stubEnv('NODE_ENV', mode);
+    try {
+      const { available, begin } = await import('./shop-auth');
+      expect(available('google')).toBe(enabled);
+      expect(available('apple')).toBe(false);
+      if (enabled) {
+        const { url } = begin('google', 'en', false);
+        expect(new URL(url).searchParams.get('redirect_uri')).toBe(site + '/api/account/google');
+      }
+    } finally {
+      vi.stubEnv('SHOP_ORIGIN', host);
+      vi.stubEnv('NODE_ENV', 'test');
+      vi.resetModules();
+    }
+  });
+});

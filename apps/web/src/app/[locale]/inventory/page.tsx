@@ -383,7 +383,7 @@ function InventoryPageContent() {
         <>
           <LoadingStatus />
           <SkeletonGroup className="space-y-4">
-            {repeat(Math.min(2, PAGE_SIZE), (i) => (
+            {repeat(list.isPaging ? PAGE_SIZE : Math.min(2, PAGE_SIZE), (i) => (
               <InventoryGroupSkeleton key={i} />
             ))}
           </SkeletonGroup>

@@ -23,22 +23,28 @@ export function CatalogueSkeleton() {
           <span className="placeholder h-11 w-32" />
         </div>
       </div>
-      <div className="board four">
-        {[1, 2, 3, 4].map(n => (
-          <div key={n} className="pc">
-            <div className="pc-art placeholder" />
-            <div className="pc-info">
-              <span className="placeholder h-10 w-4/5" />
-              <span className="placeholder only-desk h-9" />
-              <span className="placeholder h-4 w-1/2" />
-            </div>
-            <div className="pc-buy">
-              <span className="money placeholder h-6 w-20" />
-              <span className="add placeholder" />
-            </div>
+      <ProductGridSkeleton count={4} />
+    </div>
+  );
+}
+
+export function ProductGridSkeleton({ count }: { count: number }) {
+  return (
+    <div className="board four shop-loading" aria-hidden="true">
+      {Array.from({ length: count }, (_, n) => (
+        <div key={n} className="pc">
+          <div className="pc-art placeholder" />
+          <div className="pc-info">
+            <span className="placeholder skeleton-title w-4/5" />
+            <span className="placeholder only-desk h-9" />
+            <span className="placeholder stock h-[1lh] w-1/2" />
           </div>
-        ))}
-      </div>
+          <div className="pc-buy">
+            <span className="money placeholder h-[1lh] w-20" />
+            <span className="add placeholder" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

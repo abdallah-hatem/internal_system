@@ -27,7 +27,8 @@ const keys = {
 
 export function available(provider: Provider): boolean {
   const e = process.env;
-  if (!secure && (e.NODE_ENV === 'production' || origin !== 'http://localhost:3002')) return false;
+  const localDev = e.NODE_ENV !== 'production' && /^http:\/\/localhost:(3002|3142)$/.test(origin);
+  if (!secure && !localDev) return false;
   if ((e.SHOP_SESSION_SECRET?.length ?? 0) < 32 || (e.SHOP_TICKET_SECRET?.length ?? 0) < 32 ||
       e.SHOP_SESSION_SECRET === e.SHOP_TICKET_SECRET) return false;
   return provider === 'google'

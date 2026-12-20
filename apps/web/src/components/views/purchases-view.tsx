@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { localName, otherName } from '@/lib/localized-name';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { viewPath } from '@/lib/page-views';
 import { Pagination } from '@/components/ui/pagination';
@@ -136,7 +136,6 @@ export default function PurchasesPage() {
   const [openedPO, setOpenedPO] = useState<PurchaseOrder | null>(null);
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [lineItems, setLineItems] = useState<Array<{ productId: string; orderedQty: number; unitPrice: number; discount: number }>>([]);
-  const listTopRef = useRef<HTMLDivElement>(null);
 
   // ── Queries ───────────────────────────────────────────────────────
   // One page, searched (reference, supplier, cycle code), filtered, and paged by the API.
@@ -356,7 +355,7 @@ export default function PurchasesPage() {
       )}
 
       {/* 3-Column Motorsport Telemetry Purchase Order Cards */}
-      <div ref={listTopRef} className="scroll-mt-24">
+      <div>
         {!isLoading &&
           (purchases.length === 0 ? (
             <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
@@ -440,10 +439,7 @@ export default function PurchasesPage() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={(nextPage) => {
-            list.setPage(nextPage);
-            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

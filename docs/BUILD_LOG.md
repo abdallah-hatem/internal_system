@@ -9,6 +9,13 @@ dark and light with a switch. Push to `origin v2` only; never a PR into dev/mast
 Stops only for: money, missing access, irreversible data loss.
 
 ## Current stage
+### 2026-12-20 — Store and office pagination, navigation and local sign-in
+
+- The storefront catalogue and all 16 office lists now show their own skeletons as soon as a buyer or staff member changes pages. Scrolling and the server request start together. The list keeps its height until both finish, including when the last page is shorter. Remainder expenses scroll to their section. The [design guide](DESIGN.md#pagination) covers controls, reduced motion and refresh behavior.
+- The desktop store header now links to Shop, Delivery & Returns, Track Order and Contact Us. Contact Us opens the configured WhatsApp number. Categories stay in the catalogue. The EN / عربي switch keeps the current route and search parameters. Mobile tabs are unchanged.
+- Verified Google sign-in on the [local demo](../apps/site/AUTH.md) with a cash-on-delivery purchase, order history and office status changes. Resend reported delivery of all four test emails to the account inbox for order receipt, confirmation, shipping and delivery. The temporary sending key was deleted. The local demo still captures messages by default. The [S&F avatar](../apps/site/public/images/sf-email-avatar.png) is ready for a future sender account.
+- Passed 145 storefront tests, 111 targeted office tests and both TypeScript checks. Browser checks covered English and Arabic, mobile and desktop, delayed responses and reduced motion. Tested paging in Products, Ledger, Inventory, Online Orders, Customers, Notifications and Audit Logs. Other office lists use the same pager and server-list hook.
+
 ### 2026-12-20 — Performance catalogue, tracking and confirmation
 
 - Extended the [Performance](design/shop/mobile-performance.html) mobile layout to the full catalogue, categories, order lookup and order status. The earlier [Night Ride](design/shop/night-ride.html) mockup covers the InstaPay step. Neither file included a complete tracking or catalogue design.
@@ -398,7 +405,7 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
-- **Store launch.** Set up the public HTTPS domain, Google and Apple credentials and verified email sender. Check sign-in, order updates and the Apple relay inbox before going live. Add the real product photos in the office.
+- **Store launch.** Register the public HTTPS domain and production Google callback. Complete Apple setup and verify the Resend sender domain. Configure production order links and the sender avatar. Check both sign-ins, order updates and Apple relay delivery before going live. Add the real product photos in the office.
 In priority order. Everything the earlier lists asked for and the owner shipped is under "Live in production" in build-log/history/2026-10.md.
 - **On `dev` 2026-11-08, not shipped (owner: "fetch and implement next", then "push dev") — capital back early, beside profit draws.** Migration `20261108400000_capital_back_early` (enum value `CAPITAL` on `ProfitDrawKind`, shape CHECK widened; additive). `GET/POST /cycles/:id/capital-back`, undo via `POST /profit-draws/:id/reverse`; ledger `capital_back_early`; settlement `CAPITAL_TAKEN_EARLY` line; investors can owe (CARRIED); contribution may not drop below what was taken back. Rules §8 "Capital taken back before a cycle is settled". Tests: unit 9 + breakdown 2, Postgres 21, web card 9 + settlement table 3. The original TODO, kept for the record: Owner: "why am i allowed to
   take from profit only i have money as well, the money i put to purchase goods … so that money + profit − expenses,

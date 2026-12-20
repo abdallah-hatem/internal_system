@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -188,7 +188,6 @@ export default function CyclesPage() {
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
-  const listTopRef = useRef<HTMLDivElement>(null);
 
   const canCreate = useCan('cycle.create');
 
@@ -315,7 +314,7 @@ export default function CyclesPage() {
       )}
 
       {/* 3-Column Motorsport Telemetry Cards */}
-      <div ref={listTopRef} className="scroll-mt-24">
+      <div>
         {!isLoading &&
           (cycles.length === 0 ? (
             <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
@@ -442,10 +441,7 @@ export default function CyclesPage() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={(nextPage) => {
-            list.setPage(nextPage);
-            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

@@ -596,6 +596,7 @@ function RemainderExpenses({ remainderId, remainderLabel }: { remainderId: strin
   ];
   return (
     <section
+      data-pagination-section
       data-testid="remainder-expenses"
       className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-warning bg-card py-4 sm:py-5"
     >
@@ -607,7 +608,7 @@ function RemainderExpenses({ remainderId, remainderLabel }: { remainderId: strin
           <Receipt className="size-4" />
         </span>
         {t('expensesTitle')}
-        {!list.isLoading && list.total > 0 && (
+        {list.total > 0 && (
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
             {list.total}
           </span>
@@ -621,7 +622,7 @@ function RemainderExpenses({ remainderId, remainderLabel }: { remainderId: strin
         rows={list.rows}
         rowKey={(e) => e.id}
         isLoading={list.isLoading}
-        skeletonRows={2}
+        skeletonRows={list.isPaging ? list.pageSize : 2}
         stale={list.reloading}
         rowProps={() => ({ 'data-testid': 'remainder-expense' })}
         empty={

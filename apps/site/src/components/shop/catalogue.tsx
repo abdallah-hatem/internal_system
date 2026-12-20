@@ -6,6 +6,7 @@ import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { pick } from '@/lib/localise';
+import { PagedResults } from './page-link';
 import { Pagination } from './pagination';
 import { ProductCard } from './product-card';
 import { SortSelect } from './sort-select';
@@ -94,25 +95,27 @@ export async function Catalogue({
           <SortSelect value={sort} />
         </div>
       </div>
-      {list.data.length === 0 ? (
-        <div className="card shop-empty" role="status">
-          <Icon name={search ? 'search' : 'box'} />
-          <h2>{pastLast ? t('page', { n: page }) : perf(search ? 'noMatches' : 'noProducts')}</h2>
-          <p>{pastLast ? t('empty') : search ? perf('trySearch') : category ? perf('browseInstead') : t('empty')}</p>
-          {(filtered || category || page > 1) && (
-            <Link scroll={false} href={recovery} className="btn btn-ghost">
-              {recoveryLabel}
-            </Link>
-          )}
-        </div>
-      ) : (
-        <div className="board four">
-          {list.data.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
-      )}
-      {!!list.data.length && <Pagination meta={list.meta} basePath={basePath} query={query} />}
+      <PagedResults count={list.data.length} key={JSON.stringify([basePath, search, sort])}>
+        {list.data.length === 0 ? (
+          <div className="card shop-empty" role="status">
+            <Icon name={search ? 'search' : 'box'} />
+            <h2>{pastLast ? t('page', { n: page }) : perf(search ? 'noMatches' : 'noProducts')}</h2>
+            <p>{pastLast ? t('empty') : search ? perf('trySearch') : category ? perf('browseInstead') : t('empty')}</p>
+            {(filtered || category || page > 1) && (
+              <Link scroll={false} href={recovery} className="btn btn-ghost">
+                {recoveryLabel}
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="board four">
+            {list.data.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        )}
+        {!!list.data.length && <Pagination meta={list.meta} basePath={basePath} query={query} />}
+      </PagedResults>
     </div>
   );
 }

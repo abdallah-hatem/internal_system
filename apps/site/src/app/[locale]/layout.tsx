@@ -1,4 +1,3 @@
-import type { ShopCategory, ShopConfig } from '@sf/shared';
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
@@ -12,7 +11,7 @@ import { MaintenanceGate } from '@/components/layout/maintenance-gate';
 import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
-import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
+import { api } from '@/lib/api';
 import { fontVariables } from '@/lib/fonts';
 import { pick, siteUrl } from '@/lib/localise';
 
@@ -46,24 +45,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   };
 }
 
-async function loadShell(): Promise<{ config: ShopConfig; categories: ShopCategory[] } | null> {
-  try {
-    const [config, categories] = await Promise.all([
-      api.config({ revalidate: 60 }),
-      api.categories({ revalidate: CATALOGUE_REVALIDATE }).catch(() => [] as ShopCategory[]),
-    ]);
-    return { config, categories };
-  } catch {
-    return null;
-  }
-}
-
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
-  const shell = await loadShell();
-  const brand = shell ? pick(locale, shell.config.brandNameEn, shell.config.brandNameAr) : 'S&F';
+  const config = await api.config({ revalidate: 60 }).catch(() => null);
+  const brand = config ? pick(locale, config.brandNameEn, config.brandNameAr) : 'S&F';
 
   return (
     <html {...htmlAttrs(locale)} className={fontVariables} data-theme="dark" suppressHydrationWarning>
@@ -72,12 +59,12 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       </head>
       <body>
         <NextIntlClientProvider>
-          {!shell ? (
+          {!config ? (
             <ShopDown />
-          ) : shell.config.maintenanceMode ? (
+          ) : config.maintenanceMode ? (
             <>
-              <Header categories={[]} brand={brand} minimal />
-              <MaintenanceGate closed={<MaintenancePage whatsapp={shell.config.whatsappNumber} />}>
+              <Header brand={brand} minimal />
+              <MaintenanceGate closed={<MaintenancePage whatsapp={config.whatsappNumber} />}>
                 <ClosedBand maintenance />
                 <main id="main">{children}</main>
                 <NoticeToast />
@@ -85,10 +72,10 @@ export default async function LocaleLayout({ children, params }: { children: Rea
             </>
           ) : (
             <SearchProvider>
-              <Header categories={shell.categories} brand={brand} />
-              {!shell.config.ordersOpen && <ClosedBand />}
+              <Header whatsapp={config.whatsappNumber} brand={brand} />
+              {!config.ordersOpen && <ClosedBand />}
               <main id="main">{children}</main>
-              <Footer address={shell.config.addressEn} addressAr={shell.config.addressAr} whatsapp={shell.config.whatsappNumber} />
+              <Footer address={config.addressEn} addressAr={config.addressAr} whatsapp={config.whatsappNumber} />
               <NoticeToast />
             </SearchProvider>
           )}

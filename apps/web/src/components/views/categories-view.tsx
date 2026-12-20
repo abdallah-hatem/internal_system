@@ -7,7 +7,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
 import { Tag, Plus, Edit, Loader2, Trash2 } from '@/components/ui/icons';
@@ -120,7 +120,6 @@ export default function CategoriesPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
-  const listTopRef = useRef<HTMLDivElement>(null);
 
   const list = useServerList<CategoryRow>({
     queryKey: 'categories',
@@ -234,7 +233,7 @@ export default function CategoriesPage() {
       )}
 
       {/* Category Cards Grid */}
-      <div ref={listTopRef} className="scroll-mt-24">
+      <div>
       {!isLoading &&
         (groups.length === 0 ? (
           <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
@@ -392,10 +391,7 @@ export default function CategoriesPage() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={(nextPage) => {
-            list.setPage(nextPage);
-            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

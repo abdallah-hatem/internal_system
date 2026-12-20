@@ -29,6 +29,14 @@
 - Full RTL mirroring for Arabic (`dir="rtl"`), including sidebar position, route progress tracks, and directional icons.
 - Desktop (`≥ 1160px`): persistent 228px dark sidebar + 69px header. Tablet/Mobile (`< 1160px`): compact top bar with drawer trigger, brand mark, language toggle, and theme toggle; 2×2 KPI grid on phones (`390px`).
 
+## Pagination
+
+- Use Previous, numbered pages and Next. Mirror the arrows in Arabic. Disable unavailable directions and mark the current page with `aria-current="page"`. Selecting the current page leaves the view in place.
+- On a page change, show the list’s own card or table skeleton immediately. Start the server request and scroll together. Preserve the scroll range so a short last page cannot pull the viewport down again. Reveal the requested rows once the response and scroll are complete.
+- Scroll the storefront window or the office main panel to the top. Embedded lists such as remainder expenses scroll to their section heading. Respect reduced motion by scrolling instantly.
+- Keep the toolbar and filters available. Preserve search and sort parameters when paging. Search, filter changes and background refreshes must not trigger the pagination scroll.
+- Office lists use [Pagination](../apps/web/src/components/ui/pagination.tsx) with [useServerList](../apps/web/src/lib/server-list.ts). The catalogue uses [PagedResults and PageLink](../apps/site/src/components/shop/page-link.tsx). Check both directions with a short last page and a slow response.
+
 ## What to Avoid
 - Generic blue-on-white SaaS defaults or purple/indigo gradients.
 - Transparent form inputs or unstyled native selects/checkboxes.
@@ -78,5 +86,7 @@ editable source is `night-ride.src.html`).
 - **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية
   not موتوسيكل, نتصل بك not هنكلّمك. A label that grows in MSA is shortened rather than left to wrap a button
   («أضف للسلة»). Guarded by `apps/site/src/lib/msa-words.test.ts`.
-- **To replace before launch:** drawn wireframe product art (real photos get a dark stage with a red glow), the
-  "6 riders / waterproof" callouts, the account name, the "Most popular" tag, the placeholder QR.
+- **Navigation.** At 900 px and above, show Shop, Delivery & Returns, Track Order and Contact Us. The contact link uses the shop’s WhatsApp number and disappears when no number is configured. Keep categories in the catalogue. Below 900 px, retain the five bottom tabs.
+- **Language switch.** Keep EN and عربي in a fixed order, highlight the current language and retain the page and query parameters when switching.
+- **Product photos.** The office and store use the same saved product photos. Show the localized “No photo” state for missing images. The homepage hero artwork is separate.
+- **Before launch**, check the hero callouts, account name, featured badges and payment QR against the shop settings.

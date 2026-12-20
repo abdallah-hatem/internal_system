@@ -656,3 +656,12 @@ form [aria-invalid="true"][data-validated] {
 .skeleton-appear {
   animation: skeleton-appear 150ms ease-out 200ms both;
 }
+
+/* A deliberate page change has immediate feedback, including on cached visits. */
+[data-paging] {
+  min-height: var(--paging-height);
+  overflow-anchor: none;
+}
+[data-paging] .skeleton-appear {
+  animation: none;
+}

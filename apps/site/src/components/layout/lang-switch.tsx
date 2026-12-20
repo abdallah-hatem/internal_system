@@ -2,19 +2,37 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
 
-/** The same page in the other language. */
-export function LangSwitch() {
+function LanguageLink({ locale, label }: { locale: Locale; label: string }) {
   const t = useTranslations('nav');
-  const locale = useLocale();
   const pathname = usePathname();
   const params = useSearchParams();
-  const other = locale === 'ar' ? 'en' : 'ar';
-  const query = Object.fromEntries(params.entries());
+  const query = Object.fromEntries(Array.from(params.keys(), key => [key, params.getAll(key)]));
   return (
-    <Link href={{ pathname, query }} locale={other} className="lang" hrefLang={other} lang={other} aria-label={t('otherLanguageLabel')}>
-      {t('otherLanguage')}
+    <Link href={{ pathname, query }} locale={locale} hrefLang={locale} lang={locale} aria-label={t('otherLanguageLabel')}>
+      {label}
     </Link>
+  );
+}
+
+/** Keep the languages in a fixed order as the surrounding header mirrors. */
+export function LangSwitch() {
+  const current = useLocale();
+  return (
+    <div className="lang" dir="ltr">
+      {(['en', 'ar'] as const).map(locale => {
+        const label = locale === 'en' ? 'EN' : 'عربي';
+        return current === locale ? (
+          <span key={locale} lang={locale} aria-current="true">{label}</span>
+        ) : (
+          <Suspense key={locale} fallback={<span lang={locale}>{label}</span>}>
+            <LanguageLink locale={locale} label={label} />
+          </Suspense>
+        );
+      })}
+    </div>
   );
 }

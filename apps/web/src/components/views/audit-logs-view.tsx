@@ -261,7 +261,7 @@ export default function AuditLogsPage() {
       )}
 
       {/* Pagination */}
-      {list.total > 0 && (
+      {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}

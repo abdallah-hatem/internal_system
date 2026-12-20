@@ -433,3 +433,52 @@ describe('useServerList — the cache, the empty list and refusals', () => {
     expect(result.current.exportParams).toEqual({ status: 'PAID', search: 'paid' });
   });
 });
+
+describe('admin page transitions', () => {
+  it('shows skeletons immediately, through a deferred URL and fast response, until scrolling finishes', async () => {
+    const { result } = renderHook(useSales, { wrapper });
+    await waitFor(() => expect(result.current.total).toBe(25));
+    let finish!: () => void;
+    const release = vi.fn();
+    const scrolled = new Promise<void>(resolve => { finish = resolve; });
+    nav.deferred = true;
+    act(() => result.current.setPage(2, { scrolled, release }));
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.page).toBe(1);
+    act(() => nav.flush());
+    await waitFor(() => expect(result.current.rows[0]?.id).toBe('r11'));
+    expect(result.current.isLoading).toBe(true);
+    expect(release).not.toHaveBeenCalled();
+    await act(async () => { finish(); await scrolled; });
+    expect(result.current.isLoading).toBe(false);
+    expect(release).toHaveBeenCalledTimes(1);
+    nav.deferred = false;
+    act(() => result.current.set('status', 'PAID'));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.reloading).toBe(true);
+    await waitFor(() => expect(result.current.total).toBe(15));
+  });
+
+  it('waits for the new URL when the scroll finishes first, and releases on a failed request', async () => {
+    const { result } = renderHook(useSales, { wrapper });
+    await waitFor(() => expect(result.current.total).toBe(25));
+    const release = vi.fn();
+    nav.deferred = true;
+    server.failWith = 502;
+    await act(async () => result.current.setPage(2, { scrolled: Promise.resolve(), release }));
+    expect(result.current.isPaging).toBe(true);
+    act(() => nav.flush());
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('cleans up an interrupted scroll on leaving the list', async () => {
+    const { result, unmount } = renderHook(useSales, { wrapper });
+    await waitFor(() => expect(result.current.total).toBe(25));
+    const release = vi.fn();
+    act(() => result.current.setPage(2, { scrolled: new Promise<void>(() => {}), release }));
+    unmount();
+    expect(release).toHaveBeenCalledOnce();
+  });
+});

@@ -9,7 +9,7 @@
   /* A filter on the sticky header would anchor the fixed bar to the header. */
   .hd { backdrop-filter: none; background: var(--carbon); }
   .redline { display: none; }
-  .hd-tools > .ib, .hd-tools .lang { border: 1px solid var(--line); background: var(--panel); border-radius: 22px; }
+  .hd-tools > .ib { border: 1px solid var(--line); background: var(--panel); border-radius: 22px; }
   .app-tabs {
     position: fixed; inset: auto 0 0; height: var(--tab-space); padding-bottom: env(safe-area-inset-bottom);
     display: flex; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px #0001;
@@ -210,6 +210,7 @@
 .lookup-ref { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 18px; }
 .lookup-ref bdi { margin-inline-start: auto; font-weight: 850; overflow-wrap: anywhere; }
 .shop-loading .placeholder { display: block; border: 0; border-radius: 9px; background: var(--line); box-shadow: none; }
+.shop-loading .skeleton-title { font-size: 20px; line-height: 1.35; height: 2lh; }
 .skeleton-panel,.skeleton-stack { display: grid; gap: 13px; }
 .skeleton-panel { margin-top: 14px; margin-bottom: 14px; }
 .skeleton-chips .placeholder { border-radius: 30px; }
@@ -270,6 +271,7 @@
   .order-page .status-card .notice { background: none; border: none; padding: 0; color: var(--fg2); font-size: 15px; }
   .order-page .history-card .hist li:last-child { padding-bottom: 0; }
   .shop-loading .skeleton-panel { margin-top: 0; }
+  .shop-loading .skeleton-title { font-size: 15px; }
   .shop-loading .pc-info { gap: 3px; }
   .shop-loading .pc-buy .add { width: 44px; }
 }

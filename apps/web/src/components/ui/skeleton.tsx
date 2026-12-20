@@ -14,8 +14,8 @@ import { cn } from '@/lib/utils';
  * lands. Each list keeps its row skeleton next to its row, so the two change
  * together. These are only the bricks.
  *
- * Only for the first paint of absent data. A refetch of rows already on screen
- * keeps them (react-query's `isLoading`, not `isFetching`), and a button that
+ * Used for initial loads and explicit page changes. Background refetches
+ * keep the existing rows on screen, and a button that
  * is saving keeps its own spinner — that is an action, not content.
  */
 
@@ -95,7 +95,7 @@ export function LoadingStatus() {
 /**
  * The container of a group of skeletons: hidden from assistive technology
  * (`LoadingStatus` speaks for it), and invisible for its first 200ms so a
- * fast answer never flashes placeholders (`.skeleton-appear`, globals.css).
+ * fast answer never flashes placeholders. Explicit pagination skips this delay.
  * It still takes its space while invisible, so nothing moves when it shows.
  *
  * `as="tbody"` puts the skeleton rows inside the real table, under the real

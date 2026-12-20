@@ -97,7 +97,7 @@ function NotificationsPageContent() {
           )}
         </div>
         {/* On a phone the button sits under the title; hold its place until we know. */}
-        {isLoading && <Skeleton aria-hidden="true" className="h-10 w-40 rounded-lg sm:hidden" />}
+        {isLoading && !list.isPaging && <Skeleton aria-hidden="true" className="h-10 w-40 rounded-lg sm:hidden" />}
         {unreadCount > 0 && (
           <button
             onClick={() => markAllReadMutation.mutate()}
@@ -165,7 +165,7 @@ function NotificationsPageContent() {
       )}
 
       {/* Pagination */}
-      {list.total > 0 && (
+      {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
           totalPages={list.totalPages}

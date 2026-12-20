@@ -12,7 +12,7 @@ import { ProductsSummary } from '@/components/summary/tab-summaries';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
@@ -189,7 +189,6 @@ export default function ProductsPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const listTopRef = useRef<HTMLDivElement>(null);
 
   const openCreate = () => setShowCreateModal(true);
   const closeCreate = () => setShowCreateModal(false);
@@ -390,7 +389,7 @@ export default function ProductsPage() {
       )}
 
       {/* Product Cards Grid */}
-      <div ref={listTopRef} className="scroll-mt-24">
+      <div>
       {!isLoading &&
         (productList.length === 0 ? (
           <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
@@ -501,10 +500,7 @@ export default function ProductsPage() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={(nextPage) => {
-            list.setPage(nextPage);
-            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

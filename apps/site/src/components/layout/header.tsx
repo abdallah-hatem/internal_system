@@ -1,25 +1,16 @@
-import type { ShopCategory } from '@sf/shared';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Link } from '@/i18n/navigation';
-import type { Locale } from '@/i18n/routing';
-import { pick } from '@/lib/localise';
 import { Icon } from '@/components/ui/icons';
 import { HeaderNav } from './header-nav';
 import { SearchBox } from './header-search';
 import { LangSwitch } from './lang-switch';
-import { MobileMenu, type NavItem } from './mobile-menu';
+import { MobileMenu } from './mobile-menu';
 import { ThemeSwitch } from './theme-switch';
 
 /** The shop's header. `minimal` (maintenance): the brand, language and theme only — nothing that leads to a closed page. */
-export async function Header({ categories, brand, minimal = false }: { categories: ShopCategory[]; brand: string; minimal?: boolean }) {
+export async function Header({ whatsapp = '', brand, minimal = false }: { whatsapp?: string; brand: string; minimal?: boolean }) {
   const t = await getTranslations('nav');
-  const locale = (await getLocale()) as Locale;
-  const cats: NavItem[] = categories
-    .filter((c) => c.productCount > 0)
-    .slice(0, 4)
-    .map((c) => ({ href: `/c/${c.slug}`, label: pick(locale, c.name, c.nameAr) }));
-  const nav: NavItem[] = [...cats, { href: '/track', label: t('track') }];
   const account = await getTranslations('account');
   return (
     <>
@@ -34,16 +25,14 @@ export async function Header({ categories, brand, minimal = false }: { categorie
               {'S&F'}
             </span>
           </Link>
-          {!minimal && <HeaderNav items={nav} />}
+          {!minimal && <HeaderNav whatsapp={whatsapp} />}
           <div className="hd-tools">
             {!minimal && (
               <Suspense fallback={null}>
                 <SearchBox variant="header" />
               </Suspense>
             )}
-            <Suspense fallback={<span className="lang">{t('otherLanguage')}</span>}>
-              <LangSwitch />
-            </Suspense>
+            <LangSwitch />
             <ThemeSwitch />
             {!minimal && (
               <Link href="/account" className="ib only-desk" aria-label={account('title')} title={account('title')}>

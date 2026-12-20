@@ -5,11 +5,6 @@ import { Icon } from '@/components/ui/icons';
 import { Link, usePathname } from '@/i18n/navigation';
 import { CartButton } from './cart-button';
 
-export interface NavItem {
-  href: string;
-  label: string;
-}
-
 /** The same cart link stays in the header on desktop and joins the phone tabs below 900px. */
 export function MobileMenu() {
   const t = useTranslations('nav');

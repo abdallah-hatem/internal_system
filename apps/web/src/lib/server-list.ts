@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { api } from './api';
-import { PAGE_SIZE } from '@/components/ui/pagination';
+import { PAGE_SIZE, type PageTransition } from '@/components/ui/pagination';
 
 /**
  * An office list whose search, filters, sorting and pages run on the server
@@ -150,6 +150,19 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
     latest.current = urlKey;
   }, [urlKey]);
 
+  // Explicit paging waits for the requested URL, fresh rows and the scroll.
+  // Filter changes and background refreshes keep their existing rows visible.
+  const [paging, setPaging] = useState<PageTransition | null>(null);
+  useEffect(() => paging?.release, [paging]);
+  useEffect(() => {
+    if (!paging || urlKey !== latest.current || query.isFetching) return;
+    let active = true;
+    void paging.scrolled.then(() => {
+      if (active) setPaging(null);
+    });
+    return () => { active = false; };
+  }, [paging, urlKey, query.isFetching]);
+
   /** Write some parameters to the URL; '' or null removes one. */
   const write = useCallback(
     (changes: Record<string, string | number | null>, keepPage = false) => {
@@ -240,10 +253,10 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
     totalPages,
     page,
     pageSize,
-    /** The rows came back for this URL and there are none. */
-    isLoading: query.isLoading,
+    isPaging: paging !== null,
+    isLoading: query.isLoading || paging !== null,
     /** The rows on screen are the previous parameters' while new ones load. */
-    reloading: query.isFetching && query.isPlaceholderData,
+    reloading: !paging && query.isFetching && query.isPlaceholderData,
     error: query.error,
     refetch: query.refetch,
     /** Any search or filter set: an empty answer means "nothing matches", not "nothing yet". */
@@ -255,7 +268,10 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
     get: (name: string) => filterValues[name] ?? '',
     set: (name: string, value: string | null) => write({ [name]: value }),
     setMany: (changes: Record<string, string | null>) => write(changes),
-    setPage: (n: number) => write({ page: n }, true),
+    setPage: (n: number, transition?: PageTransition) => {
+      write({ page: n }, true);
+      setPaging(transition ?? null);
+    },
     /** Clear the search and every filter (the sort stays: it is not a filter). */
     clear: () => clearWith([]),
     /**

@@ -71,6 +71,7 @@
     "orderTitle": "Order {number}"
   },
   "nav": {
+    "contact": "Contact us",
     "navigation": "Navigation",
     "shop": "Shop",
     "bag": "Cart",
@@ -167,7 +168,6 @@
     "first": "First page",
     "prev": "Previous page",
     "next": "Next page",
-    "last": "Last page",
     "page": "Page {n}",
     "searchSubmit": "Search"
   },

@@ -293,7 +293,6 @@ function SalesPageContent() {
   // `?customer=<id>` (or `walk-in`), `?branch=<id>` (or `none`), `?status=`,
   // `?from=`/`?to=` — and a new one keeps the rows on screen, dimmed, until it
   // arrives (I2).
-  const gridTopRef = useRef<HTMLDivElement>(null);
   const list = useServerList<SaleOrder>({
     queryKey: 'sales',
     path: '/sales/orders',
@@ -848,9 +847,6 @@ function SalesPageContent() {
         )}
       </ListToolbar>
 
-      {/* Scroll anchor for card-grid pagination */}
-      <div ref={gridTopRef} />
-
       {/* Loading: Option 1 telemetry card skeletons */}
       {isLoading && (
         <>
@@ -1031,10 +1027,7 @@ function SalesPageContent() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={(p) => {
-            list.setPage(p);
-            gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

@@ -42,8 +42,27 @@ test.describe('Products cards follow the filters', () => {
     await openView(page, 'products');
     await page.goto(page.url().replace(/\?.*$/, '') + `?category=${category.id}`);
     await cardsSay(page, 12, 78);
-    await page.getByRole('button', { name: en.pagination.next }).click();
-    await expect(page.getByRole('main').getByTestId('product-on-hand')).toHaveCount(3, { timeout: 15000 });
+    const main = page.getByRole('main');
+    const next = main.getByRole('button', { name: en.pagination.next });
+    await next.scrollIntoViewIfNeeded();
+    // Hold page two until the scroll finishes. Only the cards should be loading.
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    await page.route(url => url.pathname.endsWith('/products') && url.searchParams.get('page') === '2', async route => {
+      await ready;
+      await route.continue();
+    }, { times: 1 });
+    try {
+      await next.click();
+      await expect(main.locator('[data-paging] [data-skeleton]:visible').first()).toBeVisible();
+      await expect(main.getByTestId('products-card-grid')).toHaveCount(0);
+      await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
+      await cardsSay(page, 12, 78);
+    } finally {
+      release();
+    }
+    await expect(main.getByTestId('product-on-hand')).toHaveCount(3, { timeout: 15000 });
+    await expect(main.locator('[data-paging]')).toHaveCount(0);
     await cardsSay(page, 12, 78);
   });
 

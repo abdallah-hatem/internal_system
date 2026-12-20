@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAllRecords } from '@/lib/list-all';
 import { useServerList } from '@/lib/server-list';
@@ -100,7 +100,6 @@ export default function ShipmentsPage() {
   const tph = useTranslations('placeholders');
   // An investor reads their cycles' legs; adding and editing one are a partner's (R1c).
   const may = { create: useCan('shippingLeg.create'), edit: useCan('shippingLeg.edit') };
-  const listTopRef = useRef<HTMLDivElement>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingShipment, setEditingShipment] = useState<Shipment | null>(null);
@@ -193,7 +192,7 @@ export default function ShipmentsPage() {
       )}
 
       {/* 3-Column Motorsport Telemetry Shipment Cards */}
-      <div ref={listTopRef} className="scroll-mt-24">
+      <div>
         {!isLoading &&
           (shipments.length === 0 ? (
             <div className="rounded-[10px] border border-border bg-card">{emptyList}</div>
@@ -294,10 +293,7 @@ export default function ShipmentsPage() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={(nextPage) => {
-            list.setPage(nextPage);
-            listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />

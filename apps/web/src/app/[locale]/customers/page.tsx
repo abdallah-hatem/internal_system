@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
 import {
@@ -146,7 +146,6 @@ function CustomersPageContent() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const gridTopRef = useRef<HTMLDivElement>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [payingCustomer, setPayingCustomer] = useState<Customer | null>(null);
@@ -217,11 +216,6 @@ function CustomersPageContent() {
       phone: fd.get('phone') || undefined,
       email: fd.get('email') || undefined,
     });
-  };
-
-  const handlePageChange = (nextPage: number) => {
-    list.setPage(nextPage);
-    gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const openOnKey = (customerId: string) => (e: React.KeyboardEvent<HTMLElement>) => {
@@ -295,9 +289,6 @@ function CustomersPageContent() {
           </button>
         )}
       </ListToolbar>
-
-      {/* Scroll anchor for card-grid pagination */}
-      <div ref={gridTopRef} />
 
       {/* Loading: Option B Account card skeletons */}
       {isLoading && (
@@ -445,7 +436,7 @@ function CustomersPageContent() {
         <Pagination
           page={list.page}
           totalPages={list.totalPages}
-          onPageChange={handlePageChange}
+          onPageChange={list.setPage}
           totalItems={list.total}
           pageSize={list.pageSize}
         />
