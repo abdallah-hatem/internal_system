@@ -35,7 +35,12 @@ describe('WebsiteService validation & abuse cases', () => {
       create: jest.fn(),
       upsert: jest.fn(),
     },
-    product: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    product: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
     websiteInquiry: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -54,6 +59,25 @@ describe('WebsiteService validation & abuse cases', () => {
   );
 
   beforeEach(() => jest.clearAllMocks());
+
+  it('returns the primary card image, original or empty state for CMS products', async () => {
+    prisma.siteSettings.findUnique.mockResolvedValueOnce({
+      showPricesGlobally: false,
+    });
+    prisma.product.findMany.mockResolvedValueOnce(
+      [
+        [{ objectKey: 'large', derivatives: [{ objectKey: 'small' }] }],
+        [{ objectKey: 'original', derivatives: [] }],
+        [],
+      ].map((fileAssets) => ({ fileAssets, prices: [], inventoryBatches: [] })),
+    );
+    const { data } = await svc.listProductsForCms();
+    expect(data.map((p) => p.primaryImageKey)).toEqual([
+      'small',
+      'original',
+      null,
+    ]);
+  });
 
   it('refuses settings update with missing titles or short WhatsApp number', async () => {
     await expect(

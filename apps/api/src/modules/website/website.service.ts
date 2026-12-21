@@ -193,6 +193,18 @@ export class WebsiteService {
         ],
         include: {
           category: { select: { id: true, name: true, nameAr: true } },
+          fileAssets: {
+            where: { variant: 'ORIGINAL' },
+            orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+            take: 1,
+            select: {
+              objectKey: true,
+              derivatives: {
+                where: { variant: 'CARD' },
+                select: { objectKey: true },
+              },
+            },
+          },
           prices: {
             where: { channel: 'B2B' },
             orderBy: { effectiveFrom: 'desc' },
@@ -214,6 +226,7 @@ export class WebsiteService {
           sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
         0,
       );
+      const photo = p.fileAssets[0];
       const b2b = p.prices[0]?.amount ?? null;
       return {
         id: p.id,
@@ -224,6 +237,8 @@ export class WebsiteService {
         categoryId: p.categoryId,
         categoryName: p.category?.name ?? null,
         categoryNameAr: p.category?.nameAr ?? null,
+        primaryImageKey:
+          photo?.derivatives[0]?.objectKey ?? photo?.objectKey ?? null,
         publishedOnWebsite: p.publishedOnWebsite,
         websiteFeatured: p.websiteFeatured,
         websiteSortOrder: p.websiteSortOrder,

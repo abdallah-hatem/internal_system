@@ -11,7 +11,8 @@ import { Money } from '@/components/ui/money';
 import { Skeleton, SkeletonText, SkeletonRegion, repeat } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { Link } from '@/i18n/navigation';
-import { Mail, MapPin, Phone } from '@/components/ui/icons';
+import { ExternalProductImage } from '@/components/products/product-image';
+import { Mail, MapPin, Phone, User, Package, Wallet, Receipt, History, ImagePlus, type IconComponent } from '@/components/ui/icons';
 import { localName } from '@/lib/localized-name';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
@@ -41,10 +42,21 @@ export function governorateName(code: string, locale: string): string {
 /** A tel: link keeps digits and a leading +. */
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
-function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
+function LinePhoto({ image }: { image: string | null }) {
+  const t = useTranslations('products');
+  const empty = <span role="img" aria-label={t('noPhoto')} title={t('noPhoto')}><ImagePlus className="size-5 text-muted-foreground" /></span>;
   return (
-    <section data-testid={testId} className="space-y-2">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground rtl:normal-case rtl:tracking-normal">
+    <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-background [&_img]:object-contain">
+      {image ? <ExternalProductImage src={image} alt="" fallback={empty} /> : empty}
+    </span>
+  );
+}
+
+function Section({ title, children, testId, icon: Icon }: { icon: IconComponent; title: string; children: ReactNode; testId?: string }) {
+  return (
+    <section data-testid={testId} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4">
+      <h3 className="flex items-center gap-2 text-sm font-bold text-card-foreground">
+        <Icon className="size-5 text-primary" />
         {title}
       </h3>
       {children}
@@ -115,39 +127,30 @@ export function OnlineOrderDetail({
 
   if (!order) {
     return (
-      <Dialog title={t('title')} onClose={onClose} size="lg">
+      <Dialog title={t('title')} onClose={onClose} size="xl">
         {query.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {apiError(query.error, td('loadFailed'))}
           </p>
         ) : (
-          <SkeletonRegion testId="online-order-skeleton" className="space-y-6">
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-              <Skeleton className="h-5 w-24 rounded-full" /><SkeletonText className="w-36" /><SkeletonText className="w-44" />
-            </div>
-            <div className="space-y-2">
-              <SkeletonText size="xs" className="w-20" />
-              <div className="flex gap-2"><Skeleton className="h-11 w-32" /><Skeleton className="h-11 w-28" /></div>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2">
+          <SkeletonRegion testId="online-order-skeleton" className="space-y-4">
+            <Skeleton className="h-20 rounded-xl" />
+            <div className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
               {repeat(2, (i) => (
-                <div key={i} className="space-y-2">
-                  <SkeletonText size="xs" className="w-24" />
-                  <SkeletonText className="w-36" />
-                  <Skeleton className={i ? 'h-5 w-3/4' : 'h-11 w-36 sm:h-9'} />
+                <div key={i} className="space-y-4">
+                  {repeat(2, (j) => (
+                    <div key={j} className="space-y-4 rounded-xl border border-border p-4">
+                      <SkeletonText className="w-28" />
+                      {repeat(i || j ? 2 : 3, (k) => (
+                        <div key={k} className="flex items-center gap-3">
+                          {!i && !j && <Skeleton className="size-11 rounded-lg" />}
+                          <SkeletonText className="w-2/3" />
+                        </div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
               ))}
-            </div>
-            <div className="space-y-2">
-              <SkeletonText size="xs" className="w-28" />
-              <div className="divide-y divide-border rounded-[10px] border border-border">
-                {repeat(3, (i) => (
-                  <div key={i} className="grid grid-cols-2 gap-1 px-3 py-2.5 md:grid-cols-[2fr_1fr_1fr]">
-                    <SkeletonText className="w-3/4" lineClassName="col-span-2 md:col-span-1" />
-                    <SkeletonText className="w-16" /><SkeletonText className="w-20" lineClassName="justify-end" />
-                  </div>
-                ))}
-              </div>
             </div>
           </SkeletonRegion>
         )}
@@ -168,22 +171,52 @@ export function OnlineOrderDetail({
   return (
     <>
       <Dialog
-        title={<LatinText>{order.number}</LatinText>}
-        onClose={onClose}
-        size="lg"
-        cardProps={{ 'data-testid': 'online-order-detail' }}
-      >
-        <div className="space-y-6">
-          {/* Where it stands, and the next step. */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <LatinText className="font-mono font-bold">{order.number}</LatinText>
             <ShopStatusPill status={order.status} />
-            <span className="text-muted-foreground">
-              {td('method')}: <span className="font-semibold text-foreground">{codeLabel('shopPaymentMethod', order.paymentMethod)}</span>
-            </span>
-            <span className="text-muted-foreground">
-              {td('placedAt')}: <span className="text-foreground">{formatDate(order.createdAt, { includeTime: true })}</span>
-            </span>
-            <HoldLeft order={order} withLabel />
+          </span>
+        }
+        onClose={onClose}
+        size="xl"
+        bodyClassName="mx-0 bg-background p-3 sm:p-5"
+        cardProps={{ 'data-testid': 'online-order-detail', className: 'overflow-hidden' }}
+        footer={actions.length ? (
+          <div className="flex w-full flex-wrap items-center justify-end gap-2" data-testid="online-order-actions">
+            <span className="me-auto hidden text-sm font-bold text-muted-foreground sm:block">{td('actions')}</span>
+            {actions.map((a) => {
+              const ending = a === 'cancel' || a === 'returned' || a === 'payment-not-found';
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  data-action={a}
+                  onClick={() => setPending(a)}
+                  className={cn(
+                    'inline-flex min-h-11 grow justify-center sm:grow-0 cursor-pointer items-center rounded-lg px-3 py-2 text-sm font-semibold sm:min-h-9',
+                    ending
+                      ? 'border border-destructive/40 bg-card text-destructive hover:bg-destructive/10'
+                      : 'bg-primary text-primary-foreground hover:bg-primary/90',
+                  )}
+                >
+                  {t(`action.${actionLabelKey(a, order)}`)}
+                </button>
+              );
+            })}
+          </div>
+        ) : undefined}
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+            <div>
+              <div className="text-xs font-semibold text-muted-foreground">{td('total')}</div>
+              <Money value={order.totalEgp} className="font-display text-3xl font-extrabold leading-tight tabular-nums" currencyClassName="font-sans text-sm text-muted-foreground" />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-sm">
+              <div><p className="text-xs text-muted-foreground">{td('method')}</p><p className="font-semibold">{codeLabel('shopPaymentMethod', order.paymentMethod)}</p></div>
+              <div><p className="text-xs text-muted-foreground">{td('placedAt')}</p><p className="font-semibold">{formatDate(order.createdAt, { includeTime: true })}</p></div>
+              <HoldLeft order={order} withLabel />
+            </div>
           </div>
 
           {order.reason && (
@@ -201,239 +234,217 @@ export function OnlineOrderDetail({
             />
           )}
 
-          <Section title={td('actions')} testId="online-order-actions">
-            {actions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{td('noActions')}</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {actions.map((a) => {
-                  const ending = a === 'cancel' || a === 'returned' || a === 'payment-not-found';
-                  return (
-                    <button
-                      key={a}
-                      type="button"
-                      data-action={a}
-                      onClick={() => setPending(a)}
-                      className={cn(
-                        'inline-flex min-h-11 cursor-pointer items-center rounded-lg px-4 py-2 text-sm font-semibold sm:min-h-9',
-                        ending
-                          ? 'border border-destructive/40 bg-card text-destructive hover:bg-destructive/10'
-                          : 'bg-primary text-primary-foreground hover:bg-primary/90',
-                      )}
-                    >
-                      {t(`action.${actionLabelKey(a, order)}`)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </Section>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <Section title={td('buyer')}>
-              <div className="space-y-1.5 text-sm">
-                <p className="font-bold text-foreground">
-                  <bdi>{order.buyerName}</bdi>
-                </p>
-                <a
-                  href={telHref(order.buyerPhone)}
-                  aria-label={td('call', { phone: order.buyerPhone })}
-                  data-testid="call-buyer"
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 font-mono text-sm font-semibold text-info hover:bg-muted sm:min-h-9"
-                >
-                  <Phone className="size-4" />
-                  <LatinText>{order.buyerPhone}</LatinText>
-                </a>
-                {order.buyerEmail && (
-                  <p className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                    <Mail className="size-4 shrink-0" />
-                    <LatinText truncate>{order.buyerEmail}</LatinText>
-                  </p>
-                )}
-              </div>
-            </Section>
-            <Section title={td('address')}>
-              <div className="flex gap-2 text-sm text-foreground">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 space-y-0.5 [overflow-wrap:anywhere]">
-                  <p className="font-semibold">
-                    {governorateName(order.governorate, locale)} · <bdi>{order.city}</bdi>
-                  </p>
-                  <p>
-                    <bdi>{order.addressLine}</bdi>
-                  </p>
-                  {order.deliveryPin && (
-                    <div className="my-2 rounded-lg border border-border bg-muted/30 p-3">
-                      <p className="font-semibold">{tp('title')}</p>
-                      <bdi dir="ltr">{order.deliveryPin.lat}, {order.deliveryPin.lng}</bdi>
-                      <a className="mt-2 block font-semibold text-primary underline underline-offset-4"
-                        href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin.lat},${order.deliveryPin.lng}`}
-                        target="_blank" rel="noopener noreferrer">{tp('maps')} ↗</a>
-                    </div>
-                  )}
-                  {order.addressNotes && (
-                    <p className="text-muted-foreground">
-                      {td('notes')}: <bdi>{order.addressNotes}</bdi>
-                    </p>
-                  )}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-4">
+              <Section icon={Package} title={td('lines')} testId="order-lines">
+                {/* On a phone, one block per line and the totals under them: the
+                    four-column table needed 30rem in a 308px drawer and hid its
+                    prices and totals behind a sideways scroll (UI audit
+                    2026-12-17, 4). The office's lists do the same: a table from
+                    md up, cards below it. */}
+                <div data-testid="order-lines-stacked" className="divide-y divide-border rounded-[10px] border border-border md:hidden">
+                  <ul className="divide-y divide-border">
+                    {order.lines.map((l) => (
+                      <li key={l.productId} data-testid="order-line" className="space-y-1 px-3 py-2.5 text-sm">
+                        <div className="flex items-center gap-2 font-semibold text-foreground [overflow-wrap:anywhere]">
+                          <LinePhoto image={l.image} />{localName(l, locale)}
+                        </div>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                          <span className="text-muted-foreground">
+                            <span className="sr-only">{td('qty')} </span>
+                            <span className="tabular-nums text-foreground">{formatNumber(l.qty)}</span>
+                            <span aria-hidden="true"> × </span>
+                            <span className="sr-only">{td('unitPrice')} </span>
+                            <Money value={l.unitPriceEgp} />
+                          </span>
+                          <Money value={l.lineTotalEgp} className="ms-auto font-semibold text-foreground" />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <dl className="space-y-1 bg-muted/30 px-3 py-2.5 text-sm">
+                    {totals.map((row) => (
+                      <div key={row.key} className="flex items-baseline justify-between gap-3">
+                        <dt className={row.strong ? 'font-bold text-foreground' : 'text-muted-foreground'}>{row.label}</dt>
+                        <dd
+                          data-testid={row.strong ? 'order-total-stacked' : undefined}
+                          className={cn('whitespace-nowrap', row.strong && 'font-bold text-foreground')}
+                        >
+                          {row.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
-              </div>
-            </Section>
-          </div>
 
-          <Section title={td('lines')} testId="order-lines">
-            {/* On a phone, one block per line and the totals under them: the
-                four-column table needed 30rem in a 308px drawer and hid its
-                prices and totals behind a sideways scroll (UI audit
-                2026-12-17, 4). The office's lists do the same: a table from
-                md up, cards below it. */}
-            <div data-testid="order-lines-stacked" className="divide-y divide-border rounded-[10px] border border-border md:hidden">
-              <ul className="divide-y divide-border">
-                {order.lines.map((l) => (
-                  <li key={l.productId} data-testid="order-line" className="space-y-1 px-3 py-2.5 text-sm">
-                    <p className="font-medium text-foreground [overflow-wrap:anywhere]">{localName(l, locale)}</p>
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <span className="text-muted-foreground">
-                        <span className="sr-only">{td('qty')} </span>
-                        <span className="tabular-nums text-foreground">{formatNumber(l.qty)}</span>
-                        <span aria-hidden="true"> × </span>
-                        <span className="sr-only">{td('unitPrice')} </span>
-                        <Money value={l.unitPriceEgp} />
-                      </span>
-                      <Money value={l.lineTotalEgp} className="ms-auto font-semibold text-foreground" />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <dl className="space-y-1 px-3 py-2.5 text-sm">
-                {totals.map((row) => (
-                  <div key={row.key} className="flex items-baseline justify-between gap-3">
-                    <dt className={row.strong ? 'font-bold text-foreground' : 'text-muted-foreground'}>{row.label}</dt>
-                    <dd
-                      data-testid={row.strong ? 'order-total-stacked' : undefined}
-                      className={cn('whitespace-nowrap', row.strong && 'font-bold text-foreground')}
-                    >
-                      {row.value}
-                    </dd>
+                <div className="hidden overflow-hidden rounded-[10px] border border-border md:block">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50 text-xs text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-start font-medium">{td('product')}</th>
+                        <th className="px-3 py-2 text-end font-medium">{td('qty')}</th>
+                        <th className="px-3 py-2 text-end font-medium">{td('unitPrice')}</th>
+                        <th className="px-3 py-2 text-end font-medium">{td('lineTotal')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {order.lines.map((l) => (
+                        <tr key={l.productId}>
+                          <td className="px-3 py-3 font-semibold text-foreground">
+                              <div className="flex items-center gap-2 [overflow-wrap:anywhere]"><LinePhoto image={l.image} />{localName(l, locale)}</div>
+                            </td>
+                          <td className="px-3 py-2 text-end tabular-nums">{formatNumber(l.qty)}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-end">
+                            <Money value={l.unitPriceEgp} />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 text-end font-semibold">
+                            <Money value={l.lineTotalEgp} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="border-t border-border bg-muted/30 text-sm">
+                      {totals.map((row, i) => (
+                        <tr key={row.key}>
+                          <td
+                            colSpan={3}
+                            className={cn(
+                              'px-3 text-end',
+                              i === 0 && 'pt-2',
+                              i === totals.length - 1 && 'pb-2',
+                              row.strong ? 'font-bold text-foreground' : 'text-muted-foreground',
+                            )}
+                          >
+                            {row.label}
+                          </td>
+                          <td
+                            data-testid={row.strong ? 'order-total' : undefined}
+                            className={cn(
+                              'whitespace-nowrap px-3 text-end',
+                              i === 0 && 'pt-2',
+                              i === totals.length - 1 && 'pb-2',
+                              row.strong && 'font-bold text-foreground',
+                            )}
+                          >
+                            {row.value}
+                          </td>
+                        </tr>
+                      ))}
+                    </tfoot>
+                  </table>
+                </div>
+              </Section>
+              {instapay && (
+                <Section icon={Wallet} title={td('proofs')} testId="payment-proofs">
+                  <div className="flex flex-wrap items-baseline gap-2 text-sm">
+                    <span className="text-muted-foreground">{td('amountDue')}:</span>
+                    <Money value={order.totalEgp} className="font-display text-2xl font-extrabold text-foreground" />
                   </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="hidden overflow-hidden rounded-[10px] border border-border md:block">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 text-start font-medium">{td('product')}</th>
-                    <th className="px-3 py-2 text-end font-medium">{td('qty')}</th>
-                    <th className="px-3 py-2 text-end font-medium">{td('unitPrice')}</th>
-                    <th className="px-3 py-2 text-end font-medium">{td('lineTotal')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {order.lines.map((l) => (
-                    <tr key={l.productId}>
-                      <td className="px-3 py-2 font-medium text-foreground">{localName(l, locale)}</td>
-                      <td className="px-3 py-2 text-end tabular-nums">{formatNumber(l.qty)}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-end">
-                        <Money value={l.unitPriceEgp} />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-end font-semibold">
-                        <Money value={l.lineTotalEgp} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t border-border text-sm">
-                  {totals.map((row, i) => (
-                    <tr key={row.key}>
-                      <td
-                        colSpan={3}
-                        className={cn(
-                          'px-3 text-end',
-                          i === 0 && 'pt-2',
-                          i === totals.length - 1 && 'pb-2',
-                          row.strong ? 'font-bold text-foreground' : 'text-muted-foreground',
-                        )}
-                      >
-                        {row.label}
-                      </td>
-                      <td
-                        data-testid={row.strong ? 'order-total' : undefined}
-                        className={cn(
-                          'whitespace-nowrap px-3 text-end',
-                          i === 0 && 'pt-2',
-                          i === totals.length - 1 && 'pb-2',
-                          row.strong && 'font-bold text-foreground',
-                        )}
-                      >
-                        {row.value}
-                      </td>
-                    </tr>
-                  ))}
-                </tfoot>
-              </table>
-            </div>
-          </Section>
-
-          {instapay && (
-            <Section title={td('proofs')} testId="payment-proofs">
-              <div className="flex flex-wrap items-baseline gap-2 text-sm">
-                <span className="text-muted-foreground">{td('amountDue')}:</span>
-                <Money value={order.totalEgp} className="font-display text-2xl font-extrabold text-foreground" />
-              </div>
-              {order.proofs.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{td('noProofs')}</p>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {order.proofs.map((p) => (
-                    <PaymentProof key={p.id} proof={p} />
-                  ))}
-                </div>
+                  {order.proofs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{td('noProofs')}</p>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {order.proofs.map((p) => (
+                        <PaymentProof key={p.id} proof={p} />
+                      ))}
+                    </div>
+                  )}
+                </Section>
               )}
-            </Section>
-          )}
-
-          <Section title={td('sale')}>
-            {order.saleOrderId ? (
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
-                <Link
-                  href={`/sales?order=${order.saleOrderId}`}
-                  data-testid="linked-sale"
-                  className="cursor-pointer font-mono font-semibold text-primary hover:underline"
-                >
-                  {order.saleOrderNo ?? order.saleOrderId}
-                </Link>
-                <span className="text-muted-foreground">
-                  {td('customer')}: <CustomerLink id={order.customerId} name={order.buyerName} />
-                </span>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{td('noSale')}</p>
-            )}
-          </Section>
-
-          <Section title={td('history')}>
-            <ol className="space-y-2 border-s border-border ps-4">
-              {[...order.history].reverse().map((h, i) => (
-                <li key={`${h.status}-${h.at}-${i}`} className="relative text-sm">
-                  <span aria-hidden="true" className="absolute -start-[1.3rem] top-1.5 size-2 rounded-full bg-border" />
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <ShopStatusPill status={h.status} />
-                    <span className="text-xs text-muted-foreground">{formatDate(h.at, { includeTime: true })}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {h.by ? td('historyBy', { name: h.by }) : td('byShop')}
+              <Section icon={Receipt} title={td('sale')}>
+                {order.saleOrderId ? (
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+                    <Link
+                      href={`/sales?order=${order.saleOrderId}`}
+                      data-testid="linked-sale"
+                      className="cursor-pointer font-mono font-semibold text-primary hover:underline"
+                    >
+                      {order.saleOrderNo ?? order.saleOrderId}
+                    </Link>
+                    <span className="text-muted-foreground">
+                      {td('customer')}: <CustomerLink id={order.customerId} name={order.buyerName} />
                     </span>
                   </div>
-                  {h.note && (
-                    <p className="mt-1 text-xs text-foreground">
-                      <bdi>{h.note}</bdi>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {td(['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'AWAITING_CONFIRMATION'].includes(order.status) ? 'noSale' : 'noLinkedSale')}
+                  </p>
+                )}
+              </Section>
+            </div>
+            <div className="min-w-0 space-y-4">
+              <Section icon={User} title={td('buyer')}>
+                <div className="space-y-1.5 text-sm">
+                  <p className="font-bold text-foreground">
+                    <bdi>{order.buyerName}</bdi>
+                  </p>
+                  <a
+                    href={telHref(order.buyerPhone)}
+                    aria-label={td('call', { phone: order.buyerPhone })}
+                    data-testid="call-buyer"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 font-mono text-sm font-semibold text-info hover:bg-muted sm:min-h-9"
+                  >
+                    <Phone className="size-4" />
+                    <LatinText>{order.buyerPhone}</LatinText>
+                  </a>
+                  {order.buyerEmail && (
+                    <p className="flex min-w-0 items-center gap-2 text-muted-foreground">
+                      <Mail className="size-4 shrink-0" />
+                      <LatinText truncate>{order.buyerEmail}</LatinText>
                     </p>
                   )}
-                </li>
-              ))}
-            </ol>
-          </Section>
+                </div>
+              </Section>
+              <Section icon={MapPin} title={td('address')}>
+                <div className="flex gap-2 text-sm text-foreground">
+                  <div className="min-w-0 flex-1 space-y-0.5 [overflow-wrap:anywhere]">
+                    <p className="font-semibold">
+                      {governorateName(order.governorate, locale)} · <bdi>{order.city}</bdi>
+                    </p>
+                    <p>
+                      <bdi>{order.addressLine}</bdi>
+                    </p>
+                    {order.deliveryPin && (
+                      <div className="my-3 rounded-lg bg-muted/60 p-3 text-xs">
+                        <p className="font-semibold">{tp('title')}</p>
+                        <bdi dir="ltr">{order.deliveryPin.lat}, {order.deliveryPin.lng}</bdi>
+                        <a className="mt-2 flex min-h-9 items-center justify-center rounded-lg border border-border bg-card px-2 text-sm font-semibold text-primary hover:bg-background"
+                          href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin.lat},${order.deliveryPin.lng}`}
+                          target="_blank" rel="noopener noreferrer">{tp('maps')} ↗</a>
+                      </div>
+                    )}
+                    {order.addressNotes && (
+                      <p className="text-muted-foreground">
+                        {td('notes')}: <bdi>{order.addressNotes}</bdi>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </Section>
+              <Section icon={History} title={td('history')}>
+                <ol className="ms-1 space-y-4 border-s border-border ps-4">
+                  {[...order.history].reverse().map((h, i) => (
+                    <li key={`${h.status}-${h.at}-${i}`} className="relative text-sm">
+                      <span aria-hidden="true" className={cn('absolute -start-[1.35rem] top-1.5 size-2.5 rounded-full ring-4 ring-card', i === 0 ? 'bg-primary' : 'bg-border')} />
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <ShopStatusPill status={h.status} />
+                        <span className="text-xs text-muted-foreground">{formatDate(h.at, { includeTime: true })}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {h.by ? td('historyBy', { name: h.by }) : td('byShop')}
+                        </span>
+                      </div>
+                      {h.note && (
+                        <p className="mt-1 text-xs text-foreground">
+                          <bdi>{h.note}</bdi>
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </Section>
+            </div>
+          </div>
+          {actions.length === 0 && <p data-testid="online-order-actions" className="text-center text-xs text-muted-foreground">{td('noActions')}</p>}
         </div>
       </Dialog>
 

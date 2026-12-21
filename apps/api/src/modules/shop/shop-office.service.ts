@@ -4,7 +4,11 @@ import { Prisma, RefundMethod } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { badRequest, notFound } from '../../common/api-error';
-import { BUSINESS_TIMEZONE, businessToday } from '../../common/dates';
+import {
+  BUSINESS_TIMEZONE,
+  businessToday,
+  instantRange,
+} from '../../common/dates';
 import { isUuid } from '../../common/uuid';
 import { lockBatchesOf } from '../../common/batch-stock';
 import { AuditService } from '../audit/audit.service';
@@ -14,6 +18,7 @@ import { ReturnsService } from '../returns/returns.service';
 import {
   shopCancelSchema,
   shopOrderStatusSchema,
+  shopPaymentMethodSchema,
   shopReasonSchema,
   shopVersionSchema,
   SHOP_HOLD_MINUTES,
@@ -72,6 +77,7 @@ export class ShopOfficeService {
       Math.max(1, Math.floor(Number(query.pageSize) || 20)),
     );
     const where: Prisma.ShopOrderWhereInput = {};
+    let selected: ShopOrderStatus[] | undefined;
     if (query.status !== undefined && query.status !== '') {
       const statuses = (
         typeof query.status === 'string' ? query.status : ''
@@ -82,7 +88,32 @@ export class ShopOfficeService {
           fields: 'status',
         });
       }
-      where.status = { in: statuses as ShopOrderStatus[] };
+      selected = statuses as ShopOrderStatus[];
+    }
+    if (query.payment !== undefined && query.payment !== '') {
+      const payment = shopPaymentMethodSchema.safeParse(query.payment);
+      if (!payment.success) {
+        throw badRequest('VALIDATION_FAILED', 'Unknown payment method.', {
+          fields: 'payment',
+        });
+      }
+      where.paymentMethod = payment.data;
+    }
+    const period = query.period;
+    if (period !== undefined && period !== '') {
+      if (period !== 'today' && period !== 'yesterday' && period !== 'week') {
+        throw badRequest('VALIDATION_FAILED', 'Unknown order period.', {
+          fields: 'period',
+        });
+      }
+      const today = businessToday();
+      // Shift calendar dates first, then convert both boundaries to Cairo time.
+      const daysAgo = (days: number) =>
+        new Date(Date.parse(today + 'T00:00:00Z') - days * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+      const end = period === 'yesterday' ? daysAgo(1) : today;
+      where.createdAt = instantRange(period === 'week' ? daysAgo(6) : end, end);
     }
     const term = typeof query.search === 'string' ? query.search.trim() : '';
     if (term) {
@@ -92,13 +123,36 @@ export class ShopOfficeService {
         { buyerName: { contains: term, mode: 'insensitive' } },
       ];
     }
-    const total = await this.prisma.shopOrder.count({ where });
+    // The cards switch status, so only the shared search, payment and date
+    // filters scope their counts. The current page also respects status.
+    const groups = await this.prisma.shopOrder.groupBy({
+      by: ['status'],
+      where: { ...where },
+      _count: { _all: true },
+    });
+    const count = (statuses?: readonly ShopOrderStatus[]) =>
+      groups.reduce(
+        (sum, group) =>
+          sum +
+          (!statuses || statuses.includes(group.status)
+            ? group._count._all
+            : 0),
+        0,
+      );
+    const counts = {
+      all: count(),
+      toCheck: count(['PAYMENT_SUBMITTED']),
+      toConfirm: count(['AWAITING_CONFIRMATION']),
+      toShip: count(['PAID', 'CONFIRMED']),
+    };
+    const total = count(selected);
+    const urgentCount = count(
+      NEEDS_ACTION.filter((s) => !selected || selected.includes(s)),
+    );
+    if (selected) where.status = { in: selected };
     // Needing action first (a proof to check, a cash order to call), then
     // newest. Two queries rather than a CASE the ORM cannot write.
     const urgentWhere = { AND: [where, { status: { in: [...NEEDS_ACTION] } }] };
-    const urgentCount = await this.prisma.shopOrder.count({
-      where: urgentWhere,
-    });
     const skip = (page - 1) * pageSize;
     const ids: string[] = [];
     if (skip < urgentCount) {
@@ -130,6 +184,7 @@ export class ShopOfficeService {
         total,
         totalPages: Math.ceil(total / pageSize),
         needsAction: urgentCount,
+        counts,
       },
     };
   }

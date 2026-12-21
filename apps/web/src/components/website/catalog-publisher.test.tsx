@@ -5,12 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import { CatalogPublisher, type CmsProduct } from './catalog-publisher';
 
-/**
- * Website → Products (UI audit 2026-12-17): on a phone the five-column table
- * hid Featured and the address off the side (5), and the published filter was
- * a native-looking picker where every other office list has pills (25).
- */
-
 const get = vi.fn();
 const put = vi.fn();
 vi.mock('@/lib/api', () => ({
@@ -58,34 +52,56 @@ function show() {
   );
 }
 
-describe('Website → Products on a phone', () => {
-  it('each product is a card with everything the table has — the table is md and up only', async () => {
+describe('Website catalog', () => {
+  it('uses one responsive grid with matching loading cards and direct editor links', async () => {
     show();
     expect(screen.getByTestId('catalog-cards-skeleton').children).toHaveLength(10);
-    expect(screen.getByTestId('catalog-table-skeleton').querySelectorAll('tr:first-child td')).toHaveLength(5);
     const card = await screen.findByTestId('cms-product-card');
     expect(screen.queryByTestId('catalog-cards-skeleton')).toBeNull();
-    expect(screen.queryByTestId('catalog-table-skeleton')).toBeNull();
-    expect(screen.getByTestId('cms-product-cards').className).toMatch(/(^|\s)md:hidden(\s|$)/);
-    const table = screen.getByRole('table').parentElement!;
-    expect(table.className).toMatch(/(^|\s)hidden(\s|$)/);
-    expect(table.className).toMatch(/(^|\s)md:block(\s|$)/);
-
+    expect(within(card).getByRole('link').getAttribute('href')).toContain('/products/' + product().id + '/edit?from=website');
+    expect(within(card).getByTestId('product-empty-image')).toBeTruthy();
     expect(within(card).getByText('Q58 Max Headset')).toBeTruthy();
     expect(within(card).getByText('PRD-000029')).toBeTruthy();
     expect(within(card).getByText(en.website.stock.LOW_STOCK)).toBeTruthy();
-    // Published, Featured and the address — the three the table pushed off the side.
-    expect((within(card).getByRole('checkbox', { name: 'Publish Q58 Max Headset' }) as HTMLInputElement).checked).toBe(true);
-    expect((within(card).getByRole('checkbox', { name: 'Feature Q58 Max Headset' }) as HTMLInputElement).checked).toBe(false);
-    expect(within(card).getByText(en.website.catalog.feature)).toBeTruthy();
-    expect(within(card).getByText(en.website.catalog.slug)).toBeTruthy();
-    expect((within(card).getByLabelText('Shop address of Q58 Max Headset') as HTMLInputElement).value).toBe('q58-max-headset');
+    expect(within(card).getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(within(card).getByRole('button', { name: 'Feature Q58 Max Headset' }).getAttribute('aria-pressed')).toBe('false');
+    expect(within(card).getByText('/p/q58-max-headset')).toBeTruthy();
+    expect(within(card).queryByRole('textbox')).toBeNull();
+  });
+
+  it('edits an address only on request, validates and saves the normalized slug', async () => {
+    show();
+    const card = await screen.findByTestId('cms-product-card');
+    fireEvent.click(within(card).getByText('/p/q58-max-headset'));
+    const input = within(card).getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'bad slug' } });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(input, { target: { value: 'Q58-Max' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save address' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/website/products/' + product().id, expect.objectContaining({ slug: 'q58-max' })));
+  });
+
+  it('publishes independently of featured status', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('switch'));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/website/products/' + product().id, expect.objectContaining({ publishedOnWebsite: false, websiteFeatured: false })));
+  });
+
+  it('debounces typed search and sends the final term to the API', async () => {
+    show();
+    await screen.findByTestId('cms-product-card');
+    const input = screen.getByPlaceholderText(en.website.catalog.search);
+    fireEvent.change(input, { target: { value: 'q' } });
+    fireEvent.change(input, { target: { value: 'q58' } });
+    expect(get).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { search: 'q58' } }));
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it('featuring from the card sends that one change and keeps everything else as it was', async () => {
     show();
     const card = await screen.findByTestId('cms-product-card');
-    fireEvent.click(within(card).getByRole('checkbox', { name: 'Feature Q58 Max Headset' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Feature Q58 Max Headset' }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     const [url, body] = put.mock.calls[0];
     expect(url).toBe('/website/products/44444444-4444-4444-8444-444444444444');

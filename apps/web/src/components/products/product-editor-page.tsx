@@ -90,7 +90,9 @@ function EditorScreen({ productId }: Props) {
   const params = useSearchParams();
   const query = params.toString();
   const destination =
-    productId && params.get('from') === 'details'
+    productId && params.get('from') === 'website'
+      ? '/website'
+      : productId && params.get('from') === 'details'
       ? `/products/${productId}`
       : `/products${query ? '?' + query : ''}`;
   const { toast } = useToast();
@@ -121,6 +123,7 @@ function EditorScreen({ productId }: Props) {
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['products'] }),
+        client.invalidateQueries({ queryKey: ['website', 'products'] }),
         client.invalidateQueries({ queryKey: ['product', productId] }),
       ]);
       toast(t(productId ? 'updateSuccess' : 'createSuccess'), 'success');

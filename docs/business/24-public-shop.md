@@ -164,7 +164,14 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     the partner presses send. WhatsApp login and automatic WhatsApp updates are out of scope.
   - The order page always shows the live status (number + phone).
 
-### Today's online sales (the office card)
+### Office catalog and order filters (2026-12-21)
+
+- The Website CMS Products tab lets core partners change publication, featured placement and the shop address independently. Its cover uses the primary upload's card image, then the original, with the first gallery photo as a fallback when there is no upload. Missing images show the empty state. Publishing a product does not open the store or checkout.
+- `GET /shop/orders` applies search, payment method (`COD` or `INSTAPAY`) and the date the order was placed. The periods `today`, `yesterday` and `week` use Cairo calendar days. Last 7 days includes today and the six preceding days.
+- The four counts in `meta.counts` cover all matching orders across pages before applying status. Payments to check counts submitted proofs, Calls to confirm counts cash orders awaiting confirmation, and To ship combines paid and confirmed orders. Status narrows the rows, pagination total and needs-action count. Clearing one filter preserves the others. Changing filters returns to page one.
+- Today's online sales is a separate shop-wide figure and stays unchanged when the list is filtered.
+
+### Today's online sales (office heading)
 
 - **GUESS 2026-12-17:** `GET /shop/orders/summary` (core partners) answers `todaySalesEgp` and `todaySalesCount`: the
   shop orders that **became a sale today** — payment received (`PAID`) or cash confirmed (`CONFIRMED`), the day read

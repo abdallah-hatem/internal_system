@@ -57,7 +57,7 @@ export function HoldLeft({
       title={compact ? full : undefined}
       className={cn(
         'items-center gap-1 tabular-nums',
-        compact ? 'block truncate' : 'inline-flex',
+        compact ? 'flex max-w-full truncate' : 'inline-flex',
         // The sentence may wrap where it has room (a phone's card); nothing else does.
         (compact || hold.kind !== 'released') && 'whitespace-nowrap',
         hold.kind === 'released' && 'text-warning',

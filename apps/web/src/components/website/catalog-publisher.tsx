@@ -1,15 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { PAGE_SIZE } from '@/components/ui/pagination';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Link } from '@/i18n/navigation';
+import { AuthedImage } from '@/components/ui/authed-image';
+import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from '../products/product-image';
+import { EmptyState } from '@/components/ui/empty-state';
 import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
 import { NoMatch } from '@/components/ui/no-match';
 import { toast } from '@/components/ui/toast';
-import { Check, Loader2 } from '@/components/ui/icons';
+import { Check, Loader2, Edit, Globe, Star, X } from '@/components/ui/icons';
 import { LatinText } from '@/components/ui/latin-text';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
@@ -34,6 +37,7 @@ export interface CmsProduct {
   /** B2B: whether the wholesale price shows. Hidden from the UI (§24, the shop shows its retail price); sent back unchanged. */
   websitePriceVisibility: 'INHERIT' | 'SHOW' | 'HIDE';
   websiteGalleryUrls: string[];
+  primaryImageKey?: string | null;
   stockBand: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 }
 
@@ -70,21 +74,44 @@ function SlugEditor({
 }) {
   const t = useTranslations('website.catalog');
   const [value, setValue] = useState(product.slug ?? '');
-  const name = product.name;
+  const locale = useLocale();
+  const name = localName(product, locale);
+  const [editing, setEditing] = useState(false);
+  const cancel = t('cancelAddress');
+  const close = () => {
+    setValue(product.slug ?? '');
+    setEditing(false);
+  };
+  if (!editing) return (
+    <button
+      type="button"
+      aria-label={t('slugFor', { name })}
+      title={product.slug || t('slug')}
+      onClick={() => setEditing(true)}
+      className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg bg-muted/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <Globe className="size-4 shrink-0" />
+      <span className="flex-1 truncate text-start font-mono" dir="ltr">{product.slug ? `/p/${product.slug}` : t('slug')}</span>
+      <Edit className="size-4 shrink-0" />
+    </button>
+  );
   const cleaned = value.trim().toLowerCase();
   const changed = cleaned !== (product.slug ?? '');
   const invalid = cleaned !== '' && !validSlug(cleaned);
   return (
     <form
       noValidate
+      onKeyDown={(e) => { if (e.key === 'Escape' && !pending) close(); }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (changed && !invalid && cleaned) onSave(cleaned);
+        if (!pending && changed && !invalid && cleaned) onSave(cleaned);
       }}
       className="flex min-w-0 items-start gap-1.5"
     >
       <div className="min-w-0 flex-1">
         <input
+          autoFocus
+          disabled={pending}
           value={value}
           dir="ltr"
           onChange={(e) => setValue(e.target.value)}
@@ -95,6 +122,9 @@ function SlugEditor({
         />
         {invalid && <p className="mt-1 text-xs text-destructive">{t('slugInvalid')}</p>}
       </div>
+      <button type="button" aria-label={cancel} disabled={pending} onClick={close} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted">
+        <X className="size-4" />
+      </button>
       <button
         type="submit"
         disabled={!changed || invalid || !cleaned || pending}
@@ -116,44 +146,24 @@ function SlugEditor({
  */
 export function CatalogPublisher() {
   const t = useTranslations('website');
-  const locale = useLocale();
-  const qc = useQueryClient();
-  const apiError = useApiError();
   const [search, setSearch] = useState('');
   const [published, setPublished] = useState<'all' | 'true' | 'false'>('all');
 
+  const [term, setTerm] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim()), search.trim() ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const products = useQuery({
-    queryKey: ['website', 'products', search, published],
-    placeholderData: keepPreviousData,
+    queryKey: ['website', 'products', term, published],
     queryFn: async () => {
       const params: Record<string, string> = {};
-      if (search.trim()) params.search = search.trim();
+      if (term) params.search = term;
       if (published !== 'all') params.published = published;
       return (await api.get('/website/products', { params })).data.data as CmsProduct[];
     },
   });
-
-  const update = useMutation({
-    mutationFn: async ({ p, change }: { p: CmsProduct; change: Change }) =>
-      (
-        await api.put(`/website/products/${p.id}`, {
-          publishedOnWebsite: p.publishedOnWebsite,
-          websiteFeatured: p.websiteFeatured,
-          websiteSortOrder: p.websiteSortOrder,
-          websiteBadgeEn: p.websiteBadgeEn,
-          websiteBadgeAr: p.websiteBadgeAr,
-          websitePriceVisibility: p.websitePriceVisibility,
-          websiteGalleryUrls: p.websiteGalleryUrls,
-          ...change,
-        })
-      ).data.data,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['website', 'products'] });
-      toast.success(t('catalog.saved'));
-    },
-    onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
-  });
-  const pendingId = update.isPending ? update.variables?.p.id : undefined;
 
   const rows = products.data ?? [];
   const empty =
@@ -166,7 +176,7 @@ export function CatalogPublisher() {
         }}
       />
     ) : (
-      t('catalog.noProducts')
+      <EmptyState title={t('catalog.noProducts')} />
     );
   return (
     <div className="space-y-4">
@@ -185,151 +195,132 @@ export function CatalogPublisher() {
         />
       </ListToolbar>
 
-      {/* On a phone, a card per product: the five-column table needed 44rem
-          and hid Featured and the address off the side (UI audit 2026-12-17,
-          5). A table from md up, cards below it, as the office's lists do. */}
-      {products.isLoading && <LoadingStatus />}
-      <div data-testid="cms-product-cards" className="space-y-3 md:hidden">
-        {products.isLoading && (
-          <SkeletonGroup className="space-y-3" testId="catalog-cards-skeleton">
-            {repeat(PAGE_SIZE, (i) => (
-              <div key={i} className="space-y-3 rounded-[10px] border border-border bg-card p-4">
-                <div className="flex justify-between">
-                  <div><SkeletonText size="base" className="w-36" /><SkeletonText size="xs" className="w-24" /></div>
-                  <Skeleton className="h-5 w-16 rounded-full" />
-                </div>
-                <div className="flex gap-6"><SkeletonText className="w-20" /><SkeletonText className="w-20" /></div>
-                <div className="space-y-1"><SkeletonText size="xs" className="w-12" /><Skeleton className="h-9" /></div>
-              </div>
-            ))}
-          </SkeletonGroup>
-        )}
-        {rows.map((p) => {
-          const name = localName(p, locale);
-          const category = locale === 'ar' && p.categoryNameAr ? p.categoryNameAr : p.categoryName;
-          return (
-            <article key={p.id} data-testid="cms-product-card" className="space-y-3 rounded-[10px] border border-border bg-card p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-bold text-foreground [overflow-wrap:anywhere]">{name}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    <LatinText className="font-mono">{p.sku}</LatinText>
-                    {category ? <> · {category}</> : null}
-                  </p>
-                </div>
-                <StockPill band={p.stockBand} />
-              </div>
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                <Checkbox
-                  label={t('catalog.publish')}
-                  checked={p.publishedOnWebsite}
-                  disabled={pendingId === p.id}
-                  onChange={(e) => update.mutate({ p, change: { publishedOnWebsite: e.target.checked } })}
-                  aria-label={t('catalog.publishOne', { name })}
-                />
-                <Checkbox
-                  label={t('catalog.feature')}
-                  checked={p.websiteFeatured}
-                  disabled={pendingId === p.id}
-                  onChange={(e) => update.mutate({ p, change: { websiteFeatured: e.target.checked } })}
-                  aria-label={t('catalog.featureOne', { name })}
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">{t('catalog.slug')}</p>
-                <SlugEditor
-                  key={p.slug ?? ''}
-                  product={p}
-                  pending={pendingId === p.id}
-                  onSave={(slug) => update.mutate({ p, change: { slug } })}
-                />
-              </div>
-            </article>
-          );
-        })}
-        {!products.isLoading && rows.length === 0 && (
-          <div className="rounded-[10px] border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{empty}</div>
-        )}
-      </div>
 
-      <div className="scrollbar-clean hidden overflow-x-auto rounded-[10px] border border-border bg-card md:block">
-        <table className="w-full min-w-[44rem] text-sm">
-          <thead className="border-b border-border bg-muted/50 text-xs text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 text-start font-medium">{t('catalog.product')}</th>
-              <th className="px-3 py-3 text-start font-medium">{t('catalog.stock')}</th>
-              <th className="w-24 px-3 py-3 text-start font-medium">{t('catalog.publish')}</th>
-              <th className="w-24 px-3 py-3 text-start font-medium">{t('catalog.feature')}</th>
-              <th className="w-72 px-3 py-3 text-start font-medium">{t('catalog.slug')}</th>
-            </tr>
-          </thead>
-          {products.isLoading && (
-            <SkeletonGroup as="tbody" testId="catalog-table-skeleton" className="divide-y divide-border">
+      <div data-testid="cms-product-cards">
+        {products.isLoading ? (
+          <>
+            <LoadingStatus />
+            <SkeletonGroup className={GRID} testId="catalog-cards-skeleton">
               {repeat(PAGE_SIZE, (i) => (
-                <tr key={i}>
-                  <td className="px-4 py-3"><SkeletonText className="w-32" /><SkeletonText size="xs" className="w-20" /></td>
-                  <td className="px-3 py-3"><Skeleton className="h-5 w-16 rounded-full" /></td>
-                  {repeat(2, (j) => <td key={j} className="px-3 py-3"><Skeleton className="size-5" /></td>)}
-                  <td className="px-3 py-2"><Skeleton className="h-9" /></td>
-                </tr>
+                <div key={i} className={CARD}>
+                  <div className="flex gap-3 p-4">
+                    <Skeleton className="size-24 shrink-0 rounded-lg" />
+                    <div className="min-w-0 flex-1">
+                      <SkeletonText size="xs" className="w-2/3" />
+                      <SkeletonText size="base" className="w-4/5" />
+                      <SkeletonText size="xs" className="w-1/2" />
+                      <Skeleton className="mt-2 h-5 w-20 rounded-full" />
+                    </div>
+                  </div>
+                  <div className="mx-4 mb-4"><Skeleton className="h-10 rounded-lg" /></div>
+                  <div className="flex justify-between border-t border-border px-4 py-4">
+                    <Skeleton className="h-5 w-24" /><Skeleton className="h-5 w-20" />
+                  </div>
+                </div>
               ))}
             </SkeletonGroup>
-          )}
-          <tbody className="divide-y divide-border">
-            {rows.map((p) => {
-              const name = localName(p, locale);
-              const category = locale === 'ar' && p.categoryNameAr ? p.categoryNameAr : p.categoryName;
-              return (
-                <tr key={p.id} data-testid="cms-product-row" className="hover:bg-muted/30">
-                  <td className="px-4 py-3">
-                    <div className="font-bold text-foreground">{name}</div>
-                    <div className="font-mono text-xs text-muted-foreground">
-                      {p.sku}
-                      {category ? ` · ${category}` : ''}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <StockPill band={p.stockBand} />
-                  </td>
-                  <td className="px-3 py-3">
-                    <Checkbox
-                      label={null}
-                      checked={p.publishedOnWebsite}
-                      disabled={pendingId === p.id}
-                      onChange={(e) => update.mutate({ p, change: { publishedOnWebsite: e.target.checked } })}
-                      aria-label={t('catalog.publishOne', { name })}
-                    />
-                  </td>
-                  <td className="px-3 py-3">
-                    <Checkbox
-                      label={null}
-                      checked={p.websiteFeatured}
-                      disabled={pendingId === p.id}
-                      onChange={(e) => update.mutate({ p, change: { websiteFeatured: e.target.checked } })}
-                      aria-label={t('catalog.featureOne', { name })}
-                    />
-                  </td>
-                  <td className="px-3 py-2">
-                    <SlugEditor
-                      key={p.slug ?? ''}
-                      product={p}
-                      pending={pendingId === p.id}
-                      onSave={(slug) => update.mutate({ p, change: { slug } })}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-            {!products.isLoading && rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                  {empty}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+          </>
+        ) : products.isError ? (
+          <div role="alert" className="rounded-lg border border-border bg-card p-6 text-center text-sm">
+            {t('catalog.loadError')}
+            <button className="ms-3 cursor-pointer font-bold text-primary" onClick={() => void products.refetch()}>{t('catalog.retry')}</button>
+          </div>
+        ) : rows.length ? (
+          <div className={GRID}>
+            {rows.map((p) => <Listing key={p.id} p={p} />)}
+          </div>
+        ) : (
+          <div className="rounded-[10px] border border-border bg-card p-5">{empty}</div>
+        )}
       </div>
     </div>
+  );
+}
+
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] items-start gap-4';
+const CARD = 'min-w-0 overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
+
+function Listing({ p }: { p: CmsProduct }) {
+  const t = useTranslations('website');
+  const locale = useLocale();
+  const name = localName(p, locale);
+  const category = locale === 'ar' && p.categoryNameAr ? p.categoryNameAr : p.categoryName;
+  const gallery = firstGalleryPhoto(p.websiteGalleryUrls);
+  const empty = <ProductEmptyImage />;
+  const qc = useQueryClient();
+  const apiError = useApiError();
+  const update = useMutation({
+    mutationFn: async ({ p, change }: { p: CmsProduct; change: Change }) =>
+      (
+        await api.put(`/website/products/${p.id}`, {
+          publishedOnWebsite: p.publishedOnWebsite,
+          websiteFeatured: p.websiteFeatured,
+          websiteSortOrder: p.websiteSortOrder,
+          websiteBadgeEn: p.websiteBadgeEn,
+          websiteBadgeAr: p.websiteBadgeAr,
+          websitePriceVisibility: p.websitePriceVisibility,
+          websiteGalleryUrls: p.websiteGalleryUrls,
+          ...change,
+        })
+      ).data.data,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['website', 'products'] });
+      toast.success(t('catalog.saved'));
+    },
+    onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
+  });
+
+  const pending = update.isPending;
+  const change = (fields: Change) => update.mutate({ p, change: fields });
+  return (
+    <article data-testid="cms-product-card" className={CARD} aria-busy={pending}>
+      <Link
+        href={`/products/${p.id}/edit?from=website`}
+        aria-label={t('catalog.editProduct', { name })}
+        className="group flex items-start gap-3 p-4 hover:bg-muted/30"
+      >
+        <div className="size-24 shrink-0 overflow-hidden rounded-lg border border-border bg-background [&_img]:object-contain">
+          {p.primaryImageKey ? (
+            <AuthedImage objectKey={p.primaryImageKey} alt="" className="size-full object-contain" fallback={empty} />
+          ) : gallery ? <ExternalProductImage src={gallery} alt="" fallback={empty} /> : empty}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <LatinText className="font-mono">{p.sku}</LatinText>
+            <Edit className="size-4 group-hover:text-primary" />
+          </div>
+          <h3 title={name} className="mt-1 line-clamp-2 min-h-10 text-base font-bold leading-5 text-card-foreground group-hover:text-primary [overflow-wrap:anywhere]">{name}</h3>
+          <div className="mt-2 flex items-center gap-2">
+            <StockPill band={p.stockBand} />
+            {category && <span className="truncate text-xs text-muted-foreground" title={category}>{category}</span>}
+          </div>
+        </div>
+      </Link>
+      <div className="mx-4 mb-4">
+        <SlugEditor key={p.slug ?? ''} product={p} pending={pending} onSave={(slug) => change({ slug })} />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-border px-4 py-1">
+        <button
+          type="button" role="switch" aria-checked={p.publishedOnWebsite}
+          aria-label={t('catalog.publishOne', { name })} disabled={pending}
+          onClick={() => change({ publishedOnWebsite: !p.publishedOnWebsite })}
+          className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold disabled:cursor-wait"
+        >
+          <span className={cn('flex h-5 w-9 rounded-full p-0.5', p.publishedOnWebsite ? 'justify-end bg-success' : 'bg-muted-foreground')}>
+            <span className="size-4 rounded-full bg-primary-foreground shadow-sm" />
+          </span>
+          {t(p.publishedOnWebsite ? 'catalog.published' : 'catalog.hidden')}
+        </button>
+        <button
+          type="button" aria-pressed={p.websiteFeatured} disabled={pending}
+          aria-label={t('catalog.featureOne', { name })}
+          onClick={() => change({ websiteFeatured: !p.websiteFeatured })}
+          className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:cursor-wait aria-pressed:text-warning"
+        >
+          <Star className={cn('size-5', p.websiteFeatured && '[&_path]:opacity-100')} />
+          {t('catalog.feature')}
+        </button>
+      </div>
+    </article>
   );
 }

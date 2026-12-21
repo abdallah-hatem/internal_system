@@ -2,92 +2,97 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Banknote, Phone, Truck, Wallet } from '@/components/ui/icons';
+import { ShoppingBag, Wallet, Truck, Phone, CheckCircle } from '@/components/ui/icons';
 import { Money } from '@/components/ui/money';
-import { STAT_CURRENCY } from '@/components/ui/stat-head';
-import { SummaryStrip, type SummaryCard } from '@/components/ui/summary-strip';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
+import { shopCountsKey } from '@/lib/shop-orders';
 import { useNumberFormat } from '@/lib/numbers';
-import { countShopOrders, shopCountsKey } from '@/lib/shop-orders';
 import type { ShopTodaySummary } from '@/shared-contract/shop';
-import { STATUS_FILTERS, type StatusFilter } from './status-filters';
+import type { StatusFilter } from './status-filters';
 
+export type OrderCounts = Record<'all' | 'toCheck' | 'toConfirm' | 'toShip', number>;
 
-/**
- * The four cards on top of Online orders: what waits on the office (a proof to
- * check, a call to make, a parcel to send) and what the shop sold today. Each
- * count is the list's own total for that filter, counted by the API, and a
- * card opens the list on that filter.
- */
-export function OnlineOrdersSummary({ onFilter }: { onFilter: (filter: StatusFilter) => void }) {
-  const t = useTranslations('onlineOrders.summary');
-  const { formatNumber, formatAmount } = useNumberFormat();
-  const count = (filter: StatusFilter) => ({
-    queryKey: [...shopCountsKey, filter],
-    queryFn: () => countShopOrders(STATUS_FILTERS[filter]).then((c) => c.total),
-  });
-  const toCheck = useQuery(count('toCheck'));
-  const toConfirm = useQuery(count('toConfirm'));
-  const toShip = useQuery(count('toShip'));
+/** Counts follow search, payment and placement date. Today's sales always cover the whole shop. */
+export function OnlineOrdersSummary({
+  status,
+  counts,
+  onFilter,
+  loading,
+}: {
+  status: StatusFilter;
+  counts?: OrderCounts;
+  onFilter: (status: StatusFilter) => void;
+  loading: boolean;
+}) {
+  const t = useTranslations('onlineOrders');
+  const { formatNumber } = useNumberFormat();
   const today = useQuery({
     queryKey: [...shopCountsKey, 'today'],
-    queryFn: () => api.get('/shop/orders/summary').then((r) => r.data.data as ShopTodaySummary),
     retry: false,
+    queryFn: async () => (await api.get('/shop/orders/summary')).data.data as ShopTodaySummary,
   });
-
-  const isLoading = toCheck.isLoading || toConfirm.isLoading || toShip.isLoading;
-  const cards: SummaryCard[] = [
-    {
-      key: 'to-check',
-      label: t('toCheck'),
-      value: formatNumber(toCheck.data ?? 0),
-      sub: t('toCheckSub'),
-      icon: Wallet,
-      tone: 'warning',
-      onClick: () => onFilter('toCheck'),
-    },
-    {
-      key: 'to-confirm',
-      label: t('toConfirm'),
-      value: formatNumber(toConfirm.data ?? 0),
-      sub: t('toConfirmSub'),
-      icon: Phone,
-      tone: 'warning',
-      onClick: () => onFilter('toConfirm'),
-    },
-    {
-      key: 'to-ship',
-      label: t('toShip'),
-      value: formatNumber(toShip.data ?? 0),
-      sub: t('toShipSub'),
-      icon: Truck,
-      tone: 'owed',
-      onClick: () => onFilter('toShip'),
-    },
-    {
-      key: 'today',
-      label: t('today'),
-      value: today.data ? (
-        <Money value={today.data.todaySalesEgp} className="text-success" currencyClassName={STAT_CURRENCY} />
-      ) : (
-        '—'
-      ),
-      // In a phone's 2×2 the money steps its type down to fit its half.
-      fit: today.data ? { text: formatAmount(today.data.todaySalesEgp), currency: true } : undefined,
-      sub: today.data ? t('todayOrders', { count: today.data.todaySalesCount }) : t('todayUnavailable'),
-      icon: Banknote,
-      tone: 'money',
-    },
-  ];
+  const cards = [
+    { key: 'all', label: t('filter.all'), icon: ShoppingBag, tone: 'text-primary bg-primary/10' },
+    { key: 'toCheck', label: t('summary.toCheck'), icon: Wallet, tone: 'text-warning bg-warning/10' },
+    { key: 'toConfirm', label: t('summary.toConfirm'), icon: Phone, tone: 'text-info bg-info/10' },
+    { key: 'toShip', label: t('summary.toShip'), icon: Truck, tone: 'text-success bg-success/10' },
+  ] as const;
   return (
-    <SummaryStrip
-      cards={cards}
-      isLoading={isLoading}
-      label={t('label')}
-      testId="online-orders-summary"
-      max={4}
-      skeletonCount={4}
-      skeletonSubject={false}
-    />
+    <section data-testid="online-orders-summary" className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          {t('title')}
+        </h1>
+        <div className="flex flex-wrap items-baseline gap-2 text-sm font-medium text-muted-foreground">
+          {t('summary.today')}
+          {today.isLoading ? (
+            <Skeleton className="h-6 w-24" />
+          ) : today.data ? (
+            <>
+              <Money
+                className="text-lg font-bold tabular-nums text-foreground"
+                value={today.data.todaySalesEgp}
+                currencyClassName="text-xs text-muted-foreground"
+              />
+              <span className="sr-only">{t('summary.todayOrders', { count: today.data.todaySalesCount })}</span>
+            </>
+          ) : (
+            t('summary.todayUnavailable')
+          )}
+        </div>
+      </div>
+      <div role="group" className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t('summary.label')}>
+        {cards.map(({ key, label, icon: Icon, tone }) => {
+          const active = status === key;
+          return (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={active}
+              onClick={() => onFilter(active ? 'all' : key)}
+              className={cn(
+                'relative flex min-w-0 cursor-pointer flex-col items-start gap-2 rounded-xl border bg-card p-4 text-start shadow-sm transition-colors sm:flex-row sm:items-center sm:gap-4 sm:py-5 sm:pe-6',
+                active
+                  ? 'border-primary ring-1 ring-primary'
+                  : 'border-border hover:border-primary/50 hover:bg-muted/30',
+              )}
+            >
+              <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl sm:size-11', tone)}>
+                <Icon className="size-5 sm:size-6" />
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-sm font-semibold leading-5 text-muted-foreground">{label}</span>
+                <div className="font-display text-3xl font-extrabold leading-none text-card-foreground">
+                  {loading ? <Skeleton className="h-7 w-10" /> : counts ? formatNumber(counts[key]) : '—'}
+                </div>
+              </div>
+              {active && <CheckCircle className="absolute end-2.5 top-2.5 size-4 text-primary" />}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

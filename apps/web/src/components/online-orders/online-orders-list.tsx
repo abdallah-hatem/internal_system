@@ -1,18 +1,26 @@
 'use client';
 
-import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { OfficeShopOrder } from '@/shared-contract/shop';
-import { DataTable, type Column } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LatinText } from '@/components/ui/latin-text';
-import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
+import { SearchField } from '@/components/ui/list-toolbar';
 import { Money } from '@/components/ui/money';
 import { NoMatch } from '@/components/ui/no-match';
 import { Pagination } from '@/components/ui/pagination';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { ShoppingBag } from '@/components/ui/icons';
+import {
+  ShoppingBag,
+  CheckCircle,
+  CalendarDays,
+  CreditCard,
+  ChevronRight,
+  MapPin,
+  Package,
+  Clock,
+} from '@/components/ui/icons';
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
@@ -21,7 +29,8 @@ import { SHOP_ORDERS_KEY, needsAction } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail, governorateName } from './online-order-detail';
-import { OnlineOrdersSummary } from './online-orders-summary';
+import { OrderFilterMenu } from './order-filter-menu';
+import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
 import { ShopStatusPill } from './shop-status-pill';
 import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter } from './status-filters';
 
@@ -31,6 +40,8 @@ import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter }
  * waiting on the office first — a transfer to check against the account, a
  * cash order to call — so the top of the list is the day's work.
  */
+const rowLayout =
+  'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-3 px-4 @min-[55rem]:grid-cols-[1.1fr_1.3fr_1fr_1.25fr_1fr_1rem] @min-[55rem]:gap-x-4 @min-[55rem]:px-5';
 const noSubscribe = () => () => {};
 
 export function OnlineOrdersList() {
@@ -48,6 +59,8 @@ export function OnlineOrdersList() {
     queryKey: SHOP_ORDERS_KEY,
     path: '/shop/orders',
     filters: {
+      payment: 'payment',
+      period: 'period',
       status: { param: 'status', toApi: (v) => (isStatusFilter(v) && STATUS_FILTERS[v] ? STATUS_FILTERS[v] : null) },
     },
     defaults: { status: 'all' },
@@ -72,127 +85,71 @@ export function OnlineOrdersList() {
     () => true,
     () => false,
   );
-  const onKey = (o: OfficeShopOrder) => (e: KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      open(o.id);
-    }
-  };
-
-  const columns: Column<OfficeShopOrder>[] = [
-    {
-      key: 'number',
-      header: t('col.number'),
-      // "SF-8981452" in the mono face is about 75px; what this gives up goes
-      // to Status and Hold left, whose words were cut (UI audit 2026-12-17, 21).
-      width: '7rem',
-      skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (o) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            open(o.id);
-          }}
-          aria-label={t('openOrder', { number: o.number })}
-          className="block max-w-full cursor-pointer truncate font-mono text-xs font-semibold text-primary hover:underline"
-        >
-          {o.number}
-        </button>
-      ),
-    },
-    {
-      key: 'buyer',
-      header: t('col.buyer'),
-      width: 'auto',
-      kind: 'name',
-      title: (o) => o.buyerName,
-      cell: (o) => (
-        <div className="min-w-0">
-          {/* <bdi>: an Arabic name keeps its own order without turning the cell right-aligned. */}
-          <p className="truncate font-medium text-foreground">
-            <bdi>{o.buyerName}</bdi>
-          </p>
-          <LatinText className="font-mono text-xs text-muted-foreground">{o.buyerPhone}</LatinText>
-        </div>
-      ),
-    },
-    {
-      key: 'governorate',
-      header: t('col.governorate'),
-      width: '7.5rem',
-      hiddenBelow: 'md',
-      cell: (o) => <span className="truncate">{governorateName(o.governorate, locale)}</span>,
-    },
-    {
-      key: 'method',
-      header: t('col.method'),
-      width: '8.5rem',
-      skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (o) => <span className="whitespace-nowrap">{codeLabel('shopPaymentMethod', o.paymentMethod)}</span>,
-    },
-    {
-      key: 'total',
-      header: t('col.total'),
-      width: '8.5rem',
-      kind: 'value',
-      align: 'end',
-      cell: (o) => <Money value={o.totalEgp} className="font-semibold text-foreground" />,
-    },
-    {
-      key: 'status',
-      header: t('col.status'),
-      // Fits the longest status whole: "Confirmed — preparing".
-      width: '11.5rem',
-      skeleton: { kind: 'pill', share: 'w-3/4' },
-      cell: (o) => <ShopStatusPill status={o.status} />,
-    },
-    {
-      key: 'placed',
-      header: t('col.placedAt'),
-      width: '11.5rem',
-      kind: 'value',
-      cell: (o) => <span className="whitespace-nowrap">{formatDate(o.createdAt, { includeTime: true })}</span>,
-    },
-    {
-      key: 'hold',
-      header: t('col.holdLeft'),
-      width: '8rem',
-      kind: 'value',
-      cell: (o) => <HoldLeft order={o} compact />,
-    },
-  ];
-
   const nothingYet = !list.isLoading && !list.error && list.total === 0 && !list.filtered;
 
+  const payment = list.get('payment');
+  const period = list.get('period');
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <div>
-        <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">{t('title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
-      </div>
-
-      <OnlineOrdersSummary onFilter={(f) => list.set('status', f)} />
-
-      <ListToolbar
-        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        after={
-          list.error ? (
-            <p role="alert" className="text-sm text-destructive">
-              {apiError(list.error, tc('error'))}
-            </p>
-          ) : null
-        }
-      >
-        <FilterPills
-          label={t('statusFilter')}
-          testId="online-orders-status"
-          value={status}
-          onChange={(v) => list.set('status', v)}
-          options={STATUS_FILTER_KEYS.map((k) => ({ value: k, label: t(`filter.${k}`) }))}
+    <div className="mx-auto max-w-7xl space-y-5">
+      <OnlineOrdersSummary
+        status={status}
+        counts={list.meta?.counts as OrderCounts | undefined}
+        onFilter={(value) => list.set('status', value)}
+        loading={list.isLoading && !list.meta}
+      />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SearchField
+          value={list.search}
+          onChange={list.setSearch}
+          placeholder={t('search')}
+          className="min-w-0 flex-[1_1_17rem] [&_input]:h-[42px] [&_input]:bg-card"
         />
-      </ListToolbar>
-
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <OrderFilterMenu
+            icon={CheckCircle}
+            label={t('statusFilter')}
+            value={status === 'all' ? '' : status}
+            options={STATUS_FILTER_KEYS.map((k) => ({ value: k === 'all' ? '' : k, label: t(`filter.${k}`) }))}
+            onChange={(v) => list.set('status', v || 'all')}
+          />
+          <OrderFilterMenu
+            icon={CreditCard}
+            label={t('col.method')}
+            value={payment}
+            options={[
+              { value: '', label: t('filterMenu.allPayment') },
+              { value: 'COD', label: codeLabel('shopPaymentMethod', 'COD') },
+              { value: 'INSTAPAY', label: codeLabel('shopPaymentMethod', 'INSTAPAY') },
+            ]}
+            onChange={(v) => list.set('payment', v)}
+          />
+          <OrderFilterMenu
+            icon={CalendarDays}
+            label={t('filterMenu.date')}
+            value={period}
+            options={[
+              { value: '', label: t('filterMenu.allDates') },
+              { value: 'today', label: t('filterMenu.today') },
+              { value: 'yesterday', label: t('filterMenu.yesterday') },
+              { value: 'week', label: t('filterMenu.week') },
+            ]}
+            onChange={(v) => list.set('period', v)}
+          />
+        </div>
+        {list.filtered && (
+          <button
+            onClick={list.clear}
+            className="min-h-10 cursor-pointer px-1 text-sm font-bold text-primary hover:underline"
+          >
+            {tc('clearAll')}
+          </button>
+        )}
+      </div>
+      {list.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {apiError(list.error, tc('error'))}
+        </p>
+      )}
       {list.isLoading && <LoadingStatus />}
 
       {nothingYet ? (
@@ -200,87 +157,141 @@ export function OnlineOrdersList() {
           <EmptyState icon={ShoppingBag} title={t('noOrders')} description={t('noOrdersHint')} />
         </div>
       ) : (
-        <>
-          <DataTable
-            testId="online-orders-table"
-            className="hidden md:block"
-            density="tight"
-            autoMin="9rem"
-            columns={columns}
-            rows={list.rows}
-            rowKey={(o) => o.id}
-            isLoading={list.isLoading}
-            stale={list.reloading}
-            onRowClick={(o) => open(o.id)}
-            rowClassName={(o) => (needsAction(o.status) ? 'bg-warning/5' : undefined)}
-            rowProps={(o) => ({ 'data-testid': 'online-order-row', 'data-needs-action': needsAction(o.status) ? 'true' : undefined })}
-            empty={<NoMatch filtered={list.filtered} onClear={list.clear} />}
-          />
-
-          {list.isLoading ? (
-            <SkeletonGroup testId="online-order-cards-skeleton" className="space-y-3 md:hidden">
-              {repeat(list.pageSize, (i) => (
-                <div key={i} className="rounded-[10px] border border-border bg-card p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <SkeletonText className="w-24" /><Skeleton className="h-5 w-28 rounded-full" />
-                  </div>
-                  <SkeletonText className="w-32" />
-                  <SkeletonText size="xs" className="w-44" lineClassName="mt-0.5" />
-                  <div className="mt-2 flex justify-between"><SkeletonText className="w-20" /><SkeletonText className="w-24" /></div>
-                  <SkeletonText size="xs" className="w-32" lineClassName="mt-1" />
-                </div>
-              ))}
-            </SkeletonGroup>
-          ) : (
+        <div className="@container" data-testid="online-orders-table" aria-busy={list.isLoading || list.reloading}>
+          <div className="space-y-3 @min-[55rem]:space-y-0 @min-[55rem]:overflow-hidden @min-[55rem]:rounded-xl @min-[55rem]:border @min-[55rem]:border-border @min-[55rem]:bg-card">
             <div
-              data-testid="online-order-cards"
-              aria-busy={list.reloading}
-              className="space-y-3 md:hidden"
+              aria-hidden="true"
+              className={cn(
+                rowLayout,
+                'hidden bg-muted/60 py-3 text-xs font-bold text-muted-foreground @min-[55rem]:grid',
+              )}
             >
-              {list.rows.length === 0 ? (
-                <div className="rounded-[10px] border border-border bg-card">
-                  <NoMatch filtered={list.filtered} onClear={list.clear} />
-                </div>
-              ) : (
-                list.rows.map((o) => (
+              <span>{t('col.number')}</span>
+              <span>{t('col.buyer')}</span>
+              <span>{t('detail.address')}</span>
+              <span>{t('col.status')}</span>
+              <span className="text-end">{t('col.total')}</span>
+            </div>
+            {list.isLoading ? (
+              <SkeletonGroup testId="online-order-cards-skeleton" className="space-y-3 @min-[55rem]:space-y-0">
+                {repeat(list.pageSize, (i) => (
                   <div
-                    key={o.id}
-                    role="button"
-                    tabIndex={0}
-                    data-testid="online-order-card"
-                    aria-label={t('openOrder', { number: o.number })}
-                    onClick={() => open(o.id)}
-                    onKeyDown={onKey(o)}
+                    key={i}
                     className={cn(
-                      'cursor-pointer select-none rounded-[10px] border bg-card p-4 transition-colors hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      needsAction(o.status) ? 'border-warning/50' : 'border-border',
+                      rowLayout,
+                      'rounded-xl border border-border bg-card py-4 @min-[55rem]:rounded-none @min-[55rem]:border-0 @min-[55rem]:border-t',
                     )}
                   >
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="truncate font-mono text-sm font-bold text-primary">{o.number}</span>
-                      <ShopStatusPill status={o.status} className="shrink-0" />
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="hidden size-10 shrink-0 rounded-lg @min-[55rem]:block" />
+                      <div>
+                        <SkeletonText className="w-20" />
+                        <SkeletonText size="xs" className="w-24" />
+                      </div>
                     </div>
-                    <p className="truncate text-sm font-medium text-foreground">
-                      <bdi>{o.buyerName}</bdi>
-                    </p>
-                    <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                      <LatinText className="font-mono">{o.buyerPhone}</LatinText>
-                      <span>· {governorateName(o.governorate, locale)}</span>
-                    </p>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-sm">
-                      <span className="text-muted-foreground">{codeLabel('shopPaymentMethod', o.paymentMethod)}</span>
-                      <Money value={o.totalEgp} className="font-semibold text-foreground" />
+                    <div className="col-start-1 row-start-2 @min-[55rem]:col-auto @min-[55rem]:row-auto">
+                      <SkeletonText className="w-28" />
+                      <SkeletonText size="xs" className="w-20" />
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>{formatDate(o.createdAt, { includeTime: true })}</span>
-                      <HoldLeft order={o} />
+                    <div className="col-span-2 border-t border-border pt-2 @min-[55rem]:col-auto @min-[55rem]:border-0 @min-[55rem]:pt-0">
+                      <SkeletonText className="w-20" />
+                      <div className="hidden @min-[55rem]:block">
+                        <SkeletonText size="xs" className="w-16" />
+                      </div>
+                    </div>
+                    <Skeleton className="col-start-2 row-start-1 h-6 w-28 max-w-full justify-self-end @min-[55rem]:justify-self-start rounded-full @min-[55rem]:col-auto @min-[55rem]:row-auto" />
+                    <div className="col-start-2 row-start-2 justify-self-end @min-[55rem]:col-auto @min-[55rem]:row-auto">
+                      <SkeletonText className="w-24" />
+                      <SkeletonText size="xs" className="w-16" />
                     </div>
                   </div>
-                ))
-              )}
-            </div>
-          )}
-        </>
+                ))}
+              </SkeletonGroup>
+            ) : list.rows.length === 0 ? (
+              !list.error && <NoMatch filtered={list.filtered} onClear={list.clear} />
+            ) : (
+              list.rows.map((o) => {
+                const urgent = needsAction(o.status);
+                const Icon = urgent ? Clock : Package;
+                const area = governorateName(o.governorate, locale);
+                return (
+                  <button
+                    type="button"
+                    key={o.id}
+                    data-testid="online-order-row"
+                    data-needs-action={urgent || undefined}
+                    aria-label={t('openOrder', { number: o.number })}
+                    aria-describedby={`order-summary-${o.id}`}
+                    onClick={() => open(o.id)}
+                    className={cn(
+                      rowLayout,
+                      'relative w-full cursor-pointer rounded-xl border border-border bg-card py-4 text-start text-sm text-card-foreground transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring @min-[55rem]:rounded-none @min-[55rem]:border-0 @min-[55rem]:border-t',
+                      urgent &&
+                        'before:absolute before:inset-y-4 before:start-0 before:w-1 before:rounded-full before:bg-warning',
+                    )}
+                  >
+                    <span id={`order-summary-${o.id}`} className="sr-only">
+                      {o.buyerName} · {codeLabel('shopOrderStatus', o.status)} · <Money value={o.totalEgp} />
+                    </span>
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          'hidden size-10 shrink-0 place-items-center rounded-lg @min-[55rem]:grid',
+                          urgent ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <LatinText className="block w-fit font-mono text-xs font-bold sm:text-sm">{o.number}</LatinText>
+                        <span className="block text-xs text-muted-foreground">
+                          {formatDate(o.createdAt, { includeTime: true })}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="col-start-1 row-start-2 min-w-0 @min-[55rem]:col-auto @min-[55rem]:row-auto">
+                      <LatinText truncate className="font-bold">
+                        {o.buyerName}
+                      </LatinText>
+                      <LatinText dir="ltr" className="block w-fit text-xs tabular-nums text-muted-foreground">
+                        {o.buyerPhone}
+                      </LatinText>
+                    </span>
+                    <span className="col-span-2 flex min-w-0 items-center gap-1 border-t border-border pt-2 text-xs text-muted-foreground @min-[55rem]:col-auto @min-[55rem]:block @min-[55rem]:border-0 @min-[55rem]:pt-0">
+                      <MapPin className="size-4 shrink-0 @min-[55rem]:hidden" />
+                      <span className="font-semibold @min-[55rem]:block @min-[55rem]:text-sm @min-[55rem]:text-foreground">
+                        {area}
+                      </span>
+                      {area !== o.city && (
+                        <>
+                          <span aria-hidden="true" className="@min-[55rem]:hidden">
+                            ·
+                          </span>
+                          <LatinText truncate>{o.city}</LatinText>
+                        </>
+                      )}
+                    </span>
+                    <span className="col-start-2 row-start-1 flex min-w-0 flex-col items-end gap-1 text-xs @min-[55rem]:col-auto @min-[55rem]:row-auto @min-[55rem]:max-w-none @min-[55rem]:items-start">
+                      <ShopStatusPill status={o.status} className="whitespace-normal text-start" />
+                      <HoldLeft order={o} compact withLabel />
+                    </span>
+                    <span className="col-start-2 row-start-2 text-end @min-[55rem]:col-auto @min-[55rem]:row-auto">
+                      <Money
+                        value={o.totalEgp}
+                        className="block font-bold tabular-nums"
+                        currencyClassName="text-xs text-muted-foreground"
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {codeLabel('shopPaymentMethod', o.paymentMethod)}
+                      </span>
+                    </span>
+                    <ChevronRight className="hidden size-4 text-muted-foreground @min-[55rem]:block rtl:rotate-180" />
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
       )}
 
       {!list.isLoading && list.total > 0 && (
@@ -295,7 +306,9 @@ export function OnlineOrdersList() {
 
       {/* Only once mounted: the server never draws a dialog, so opening one from
           ?order= on the first paint would not match what it sent (hydration). */}
-      {openId && hydrated && <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} />}
+      {openId && hydrated && (
+        <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} />
+      )}
     </div>
   );
 }

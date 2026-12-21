@@ -40,7 +40,8 @@ export class ShopOfficeController {
 
   @Get()
   @ApiOperation({
-    summary: 'Online orders, needing action first (?status, ?search, ?page)',
+    summary:
+      'Online orders, needing action first (?status, ?payment, ?period, ?search, ?page)',
   })
   list(@Query() query: Record<string, unknown>, @Req() req: Request) {
     return this.office.list(query, apiBase(this.config, req));

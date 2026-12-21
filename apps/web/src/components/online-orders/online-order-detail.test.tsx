@@ -270,6 +270,7 @@ describe('the drawer on a phone (UI audit 2026-12-17)', () => {
   it('the items stack, one block per line, with every price and the totals in it — no sideways table', () => {
     renderDetail(THREE);
     const stacked = screen.getByTestId('order-lines-stacked');
+    expect(within(stacked).getAllByTitle(en.products.noPhoto)).toHaveLength(2);
     // Below md only; the four-column table is md and up only.
     expect(stacked.className).toMatch(/(^|\s)md:hidden(\s|$)/);
     const table = screen.getByTestId('order-lines').querySelector('table')!.parentElement!;
@@ -327,7 +328,7 @@ describe('the payment proof', () => {
       makeOrder({ proofs: [{ id: '99999999-9999-4999-8999-999999999999', url, reference: 'IPN123', sentAt: '2026-12-17T09:30:00.000Z' }] }),
     );
     await waitFor(() => expect(get).toHaveBeenCalledWith(url, { responseType: 'blob' }));
-    const img = await screen.findByRole('img');
+    const img = await within(screen.getByTestId('payment-proof')).findByRole('img');
     expect(img.getAttribute('src')).not.toBe(url);
     expect(screen.getByTestId('payment-proof').textContent).toContain('IPN123');
   });

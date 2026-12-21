@@ -39,14 +39,29 @@ vi.mock('@/lib/api', () => ({
       get(url, opts?.params);
       if (url === '/shop/orders') {
         return Promise.resolve({
-          data: { data: opts?.params?.pageSize === 1 ? rows.slice(0, 1) : rows, meta: { total: rows.length, totalPages: 1, page: 1, pageSize: 10, needsAction } },
+          data: {
+            data: opts?.params?.pageSize === 1 ? rows.slice(0, 1) : rows,
+            meta: {
+              total: rows.length,
+              totalPages: 1,
+              page: 1,
+              pageSize: 10,
+              counts: { all: 24, toShip: 4, toCheck: 2, toConfirm: 3 },
+              needsAction,
+            },
+          },
         });
       }
       if (url === '/shop/orders/summary') {
-        return today ? Promise.resolve({ data: { data: today } }) : Promise.reject({ response: { status: 500, data: {} } });
+        return today
+          ? Promise.resolve({ data: { data: today } })
+          : Promise.reject({ response: { status: 500, data: {} } });
       }
-      if (url.startsWith('/shop/orders/')) return Promise.resolve({ data: { data: rows.find((r) => url.endsWith(r.id)) } });
-      return Promise.reject({ response: { status: 404, data: { error: { code: 'NOT_FOUND', params: { entity: 'route' } } } } });
+      if (url.startsWith('/shop/orders/'))
+        return Promise.resolve({ data: { data: rows.find((r) => url.endsWith(r.id)) } });
+      return Promise.reject({
+        response: { status: 404, data: { error: { code: 'NOT_FOUND', params: { entity: 'route' } } } },
+      });
     },
     post: vi.fn(),
   },
@@ -66,7 +81,10 @@ beforeEach(() => {
   get.mockReset();
   needsAction = 0;
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function wrap(children: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -100,23 +118,54 @@ describe('the Online orders list', () => {
     expect(listCall[1]).not.toHaveProperty('status');
   });
 
-  it('a status chip sends that status to the API, To ship both of its statuses', async () => {
+  it('the To ship card requests both preparing statuses', async () => {
     rows = [];
     const { rerender } = render(wrap(<OnlineOrdersList />));
-    fireEvent.click(await screen.findByRole('button', { name: en.onlineOrders.filter.toShip, pressed: false }));
+    fireEvent.click(await screen.findByRole('button', { name: /^To ship/, pressed: false }));
     expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=toShip');
     rerender(wrap(<OnlineOrdersList />));
     await waitFor(() =>
-      expect(get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.status === 'PAID,CONFIRMED' && p.pageSize !== 1)).toBe(true),
+      expect(
+        get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.status === 'PAID,CONFIRMED' && p.pageSize !== 1),
+      ).toBe(true),
     );
   });
 
-  it('the summary counts come from the API per filter', async () => {
+  it('takes counts for every card from the list response without extra page requests', async () => {
     rows = [makeOrder()];
     render(wrap(<OnlineOrdersList />));
-    await screen.findByTestId('online-orders-summary');
-    const counted = get.mock.calls.filter(([u, p]) => u === '/shop/orders' && p.pageSize === 1).map(([, p]) => p.status);
-    expect(counted).toEqual(expect.arrayContaining(['PAYMENT_SUBMITTED', 'AWAITING_CONFIRMATION', 'PAID,CONFIRMED']));
+    expect(await screen.findByRole('button', { name: 'All orders 24', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Calls to confirm 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Payments to check 2' })).toBeTruthy();
+    expect(get.mock.calls.filter(([u]) => u === '/shop/orders')).toHaveLength(1);
+  });
+
+  it('combines payment, date and status on the server and clears all on page one', async () => {
+    rows = [makeOrder()];
+    search = 'page=2&status=toShip&period=yesterday&payment=COD&q=Ahmed';
+    render(wrap(<OnlineOrdersList />));
+    await screen.findByTestId('online-order-row');
+    expect(get).toHaveBeenCalledWith(
+      '/shop/orders',
+      expect.objectContaining({
+        page: 2,
+        search: 'Ahmed',
+        payment: 'COD',
+        period: 'yesterday',
+        status: 'PAID,CONFIRMED',
+      }),
+    );
+    expect(document.querySelector('select')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders');
+  });
+
+  it('clears just the payment filter without losing date or status', async () => {
+    rows = [makeOrder()];
+    search = 'status=toShip&period=today&payment=COD&page=2';
+    render(wrap(<OnlineOrdersList />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear Payment' }));
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=toShip&period=today');
   });
 
   it("today's online sales are the API's figure and count, and a dash when it cannot be read", async () => {

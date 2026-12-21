@@ -77,6 +77,7 @@ import {
   Robot,
   Scales,
   SealCheck,
+  Star as PhStar,
   ShareNetwork,
   ShieldCheck as PhShieldCheck,
   ShieldWarning,
@@ -165,6 +166,7 @@ export const CalendarDays = icon(CalendarBlank, 'calendar-days');
 export const Check = icon(PhCheck, 'check', 'bold');
 export const CheckCheck = icon(Checks, 'check-check');
 export const CheckCircle = icon(PhCheckCircle, 'check-circle');
+export const Star = icon(PhStar, 'star');
 export const CheckCircle2 = icon(SealCheck, 'check-circle2');
 export const ChevronDown = icon(CaretDown, 'chevron-down');
 export const ChevronLeft = icon(CaretLeft, 'chevron-left');

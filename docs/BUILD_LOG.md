@@ -3,6 +3,14 @@
 The Contabo release branch is `prod`, created from `v2`. Keep the existing Vercel office on `master` until the owner approves cutover. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
+
+- **Website CMS → Products** uses a responsive grid with the primary photo, SKU, category and stock status. Each card opens the product editor, has separate Published and Featured controls and shows the shop address until a partner chooses to edit it. Search waits 300 ms before querying the server. The CMS uses the same photo fallback as Products and displays a matching card skeleton while loading.
+- **Online orders** replaces the status chips with four clickable cards and custom Status, Payment and Date menus. Counts come from the orders API and follow search, payment and placement date. Selecting a status changes the results. Today's sales stays beside the heading. The list groups buyer, delivery, payment and hold details and switches to cards in narrow layouts.
+- **Order details** groups items, thumbnails, totals, payment proofs and the linked sale alongside buyer contact, the delivery pin and status history. Available actions stay in the footer while the order scrolls. Existing confirmation dialogs still apply.
+- **Verification** passed 78 admin tests, 45 API tests and both TypeScript checks. In local Edge, To ship showed four orders, Cash on delivery narrowed that to two and Today to one. English and Arabic returned the same order. Clear all restored 24. The sample orders and preview files stay local.
+- **Private review** remains behind the Contabo preview gates. The pre-push check confirmed Coming Soon, restricted public catalog and admin access, and `ordersOpen=false`. The earlier product content migration was applied on Contabo review and all 19 bilingual listings were verified there. These redesigns require no additional migration. Deployment still depends on CI. This release does not open checkout.
+
 ### 2026-12-21 — Performance product editor and storefront preview on `prod`
 
 - **Private review only.** Before the push, `deploy/contabo/check.py` confirmed public Coming Soon, restricted catalog and admin access, and `ordersOpen=false`. Keep both preview gates and the checkout block in place.
