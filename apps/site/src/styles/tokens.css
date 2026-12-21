@@ -5,48 +5,49 @@
  */
 :root,
 [data-theme="dark"] {
-  --void: #05060a;
-  --carbon: #0a0c11;
-  --panel: #11141b;
-  --panel2: #171b24;
-  --field: #0a0c11;
-  --stage: #07090d;
-  --line: #262c38;
-  --line2: #363e4d;
+  --void: #191c22;
+  --carbon: #1e2127;
+  --panel: #272b33;
+  --panel2: #2f343d;
+  --field: #1e2127;
+  --stage: #23272e;
+  --line: #3b414b;
+  --line2: #4b5462;
   --fg: #f4f6fa;
   --fg2: #c5cdd8;
   --fg3: #d5dbe4;
-  --mut: #a6b0bf;
-  --dim: #6e7889;
+  --mut: #b4bdca;
+  --dim: #9ba6b6;
   --red: #f62e39;
   --red-hi: #ff4d57;
-  --redtx: #ff6b73;
+  --redtx: #ff7e85;
   --on-red: #ffffff;
   --glow: rgba(246, 46, 57, 0.55);
   --glow-soft: rgba(246, 46, 57, 0.22);
   --ok: #43e3a3;
   --amb: #ffb547;
-  --off: #343b48;
+  --off: #49515f;
   --wa: #2bd46c;
   --info: #7fb2ff;
-  --ghost-ring: #5a6372;
-  --sold: #232833;
+  --ghost-ring: #737e90;
+  --sold: #343a44;
   --done: #0f7a4c;
-  --hd-bg: rgba(5, 6, 10, 0.92);
+  --hd-bg: rgba(25, 28, 34, 0.94);
   --shadow-card: none;
   /* hero layers */
   --sky:
     radial-gradient(70% 45% at 50% 62%, rgba(246, 46, 57, 0.3), transparent 70%),
     radial-gradient(120% 60% at 50% 115%, rgba(246, 46, 57, 0.35), transparent 60%),
     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 6px),
-    linear-gradient(#05060a, #0b0d13 55%, #120709);
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.13) 0 2px, transparent 2px 6px),
+    linear-gradient(#191c22, #252931 55%, #2f2328);
   --road-a: rgba(246, 46, 57, 0.55);
   --road-b: rgba(246, 46, 57, 0.4);
   --streak: rgba(255, 255, 255, 0.55);
   --ghost-stroke: rgba(255, 255, 255, 0.08);
   /* tachometer */
-  --seg: #2a303c;
+  --dial-bg: var(--void);
+  --seg: #414855;
   --seg-lit: #eef2f7;
   --seg-red: #5a1a20;
   --sweep: #ffffff;
@@ -59,12 +60,13 @@
   --lamp-2: #ffb547;
   --lamp-3: #7fb2ff;
   --lamp-4: #2bd46c;
-  --tt-bg: #0d1016;
+  --tt-bg: #2b3039;
   color-scheme: dark;
 }
 
 [data-theme="light"] {
   --void: #e6e9ee;
+  --dial-bg: #05060a;
   --carbon: #f2f4f7;
   --panel: #ffffff;
   --panel2: #fafbfc;

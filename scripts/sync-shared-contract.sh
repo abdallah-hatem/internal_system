@@ -10,3 +10,5 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cp "$root/packages/shared/src/shop.ts" "$root/apps/api/src/shared-contract/shop.ts"
 echo "apps/api/src/shared-contract/shop.ts updated"
+cp "$root/packages/shared/src/shop.ts" "$root/apps/web/src/shared-contract/shop.ts"
+echo "apps/web/src/shared-contract/shop.ts updated"

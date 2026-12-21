@@ -13,11 +13,13 @@ export function AddToCartButton({
   soldOut,
   variant = 'card',
   qty = 1,
+  preview = false,
 }: {
   product: { id: string; slug: string };
   soldOut: boolean;
   variant?: 'card' | 'hero' | 'page';
   qty?: number;
+  preview?: boolean;
 }) {
   const t = useTranslations('common');
   const add = useCart((s) => s.add);
@@ -29,6 +31,7 @@ export function AddToCartButton({
   }, []);
 
   const onClick = () => {
+    if (preview) return;
     const result = add(product, qty);
     if (result === 'full') {
       show('cart.full', 'warn', { max: SHOP_MAX_LINES });
@@ -53,7 +56,7 @@ export function AddToCartButton({
     );
   }
   return (
-    <button type="button" className={done ? 'btn btn-red done' : 'btn btn-red'} onClick={onClick} disabled={soldOut}>
+    <button type="button" className={done ? 'btn btn-red done' : 'btn btn-red'} onClick={onClick} disabled={soldOut} aria-disabled={preview || undefined}>
       <Icon name={done ? 'check' : 'cart'} />
       <span>{soldOut ? t('soldOut') : done ? t('added') : t('addToCart')}</span>
     </button>

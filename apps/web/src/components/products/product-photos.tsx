@@ -19,6 +19,14 @@ interface Asset {
   derivatives: { variant: string; objectKey: string }[];
 }
 
+export function useProductPhotos(productId?: string) {
+  return useQuery<Asset[]>({
+    queryKey: ['product-photos', productId],
+    queryFn: () => api.get(`/files/products/${productId}`).then((r) => r.data.data ?? r.data),
+    enabled: !!productId,
+  });
+}
+
 export function ProductPhotos({ productId, galleryUrls }: { productId: string; galleryUrls?: unknown }) {
   const t = useTranslations('products');
   const tc = useTranslations('common');
@@ -31,11 +39,7 @@ export function ProductPhotos({ productId, galleryUrls }: { productId: string; g
   const mayDelete = useCan('product.deletePhoto');
 
   const galleryPhoto = firstGalleryPhoto(galleryUrls);
-  const { data: photos = [], isPending, isError } = useQuery<Asset[]>({
-    queryKey: ['product-photos', productId],
-    queryFn: () => api.get(`/files/products/${productId}`).then((r) => r.data.data ?? r.data),
-    enabled: !!productId,
-  });
+  const { data: photos = [], isPending, isError } = useProductPhotos(productId);
 
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -145,7 +149,7 @@ export function ProductPhotos({ productId, galleryUrls }: { productId: string; g
                 key={spotlightKey}
                 objectKey={spotlightKey}
                 fallback={<ProductEmptyImage />}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
               <span
                 data-testid="main-photo-badge"
@@ -172,7 +176,7 @@ export function ProductPhotos({ productId, galleryUrls }: { productId: string; g
                 >
                   <AuthedImage
                     objectKey={card}
-                    className="aspect-[4/3] w-full object-cover"
+                    className="aspect-[4/3] w-full object-contain"
                   />
                   {!isMain && mayAdd && (
                     <button
@@ -180,7 +184,7 @@ export function ProductPhotos({ productId, galleryUrls }: { productId: string; g
                       data-testid="set-main-photo-action"
                       disabled={setPrimary.isPending}
                       onClick={() => setPrimary.mutate(photo.id)}
-                      className="absolute inset-x-1.5 bottom-1.5 cursor-pointer rounded-[5px] border border-border bg-card/92 px-2 py-1 text-center text-[10.5px] font-extrabold text-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity hover:border-primary hover:text-primary focus:opacity-100 group-hover:opacity-100 disabled:opacity-50"
+                      className="absolute inset-x-1.5 bottom-1.5 cursor-pointer rounded-[5px] border border-border bg-card/92 px-2 py-1 text-center text-[10.5px] font-extrabold text-foreground opacity-0 [@media(hover:none)]:opacity-100 shadow-sm backdrop-blur-sm transition-opacity hover:border-primary hover:text-primary focus:opacity-100 group-hover:opacity-100 disabled:opacity-50"
                     >
                       {t('setAsMain')}
                     </button>
@@ -191,7 +195,7 @@ export function ProductPhotos({ productId, galleryUrls }: { productId: string; g
                       data-testid="delete-photo-action"
                       onClick={() => remove.mutate(photo.id)}
                       aria-label={tc('delete')}
-                      className="absolute end-1.5 top-1.5 cursor-pointer rounded-md border border-border bg-card/90 p-1 text-muted-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity hover:text-destructive focus:opacity-100 group-hover:opacity-100"
+                      className="absolute end-1.5 top-1.5 cursor-pointer rounded-md border border-border bg-card/90 p-1 text-muted-foreground opacity-0 [@media(hover:none)]:opacity-100 shadow-sm backdrop-blur-sm transition-opacity hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

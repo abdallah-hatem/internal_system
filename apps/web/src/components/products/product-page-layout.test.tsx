@@ -261,6 +261,7 @@ describe('the header and the small wraps', () => {
     renderPage();
     const title = await screen.findByTestId('product-title');
     const sku = screen.getByTestId('product-sku');
+    expect(screen.getByRole('link', { name: en.products.edit }).getAttribute('href')).toBe('/products/prod-1/edit?from=details');
     const action = screen.getByRole('button', { name: en.products.deactivate });
     expect(before(title, sku)).toBe(true);
     expect(before(sku, action)).toBe(true);

@@ -16,6 +16,16 @@ beforeEach(() => {
 });
 
 describe('product page buy box', () => {
+  it('allows quantity changes in a preview without shopping or navigating', async () => {
+    const user = userEvent.setup();
+    renderIntl(<BuyBox product={product} soldOut={false} preview />);
+    await user.click(screen.getByRole('button', { name: ar.product.qtyMore }));
+    await user.click(screen.getByRole('button', { name: ar.common.addToCart }));
+    await user.click(screen.getByRole('button', { name: ar.common.buyNow }));
+    expect(useCart.getState().lines).toEqual([]);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('sold out: nothing offers to buy — no quantity, no Buy now, no per-order limit, and the one button is disabled', async () => {
     const user = userEvent.setup();
     renderIntl(<BuyBox product={product} soldOut />);

@@ -155,6 +155,7 @@ model Product {
   categoryId             String?  @map("category_id") @db.Uuid
   description            String?
   descriptionAr          String?  @map("description_ar")
+  content                Json?    @map("shop_content")
   barcode                String?
   status                 String   @default("ACTIVE")
   minStock               Decimal? @map("min_stock") @db.Decimal(18, 3)

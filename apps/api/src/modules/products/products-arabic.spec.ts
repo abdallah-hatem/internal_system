@@ -373,3 +373,40 @@ describe("a category's Arabic name", () => {
     ).toBe('NAME_AR_TOO_LONG');
   });
 });
+
+describe('product listing content', () => {
+  const row = { label: 'Range', labelAr: 'المدى', value: '1 km', valueAr: '' };
+  const content = {
+    full: 'Details',
+    fullAr: '',
+    features: ['One'],
+    featuresAr: [],
+    fit: '',
+    fitAr: '',
+    box: '',
+    boxAr: '',
+    specs: [row],
+  };
+
+  it('preserves saved specs when an older editor changes other fields', async () => {
+    const { service } = setup();
+    const { data } = await service.create({ name: 'Kit', content }, ACTOR);
+    const updated = await service.update(data.id, { minStock: 2 }, ACTOR);
+    expect(updated.data.content).toEqual(content);
+  });
+
+  it('refuses incomplete and duplicate rows before writing', async () => {
+    const { service } = setup();
+    const { data } = await service.create({ name: 'Kit', content }, ACTOR);
+    for (const specs of [
+      [{ ...row, value: ' ' }],
+      [row, { ...row, label: ' range ' }],
+    ]) {
+      await expect(
+        service.update(data.id, { content: { ...content, specs } }, ACTOR),
+      ).rejects.toThrow();
+    }
+    const updated = await service.update(data.id, { minStock: 2 }, ACTOR);
+    expect(updated.data.content).toEqual(content);
+  });
+});

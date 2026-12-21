@@ -204,14 +204,6 @@
       "count": 6
     }
   },
-  "src/components/views/products-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/components/views/providers-view.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5

@@ -7,6 +7,7 @@ import { notFound } from '../../common/api-error';
 import { availableByProduct } from '../../common/available-stock';
 import { resolveStockBand } from '../website/website.service';
 import {
+  productContentSchema,
   shopProductQuerySchema,
   type ShopCategory,
   type ShopProduct,
@@ -137,7 +138,10 @@ export class ShopCatalogueService {
       include: PRODUCT_INCLUDE,
     });
     if (!row) throw notFound('product');
-    return (await this.present([row], imageBase))[0];
+    const [product] = await this.present([row], imageBase);
+    // Keep the long copy off cards, search suggestions and carts.
+    const content = productContentSchema.safeParse(row.content);
+    return { ...product, content: content.success ? content.data : null };
   }
 
   private async present(rows: Row[], imageBase: string) {

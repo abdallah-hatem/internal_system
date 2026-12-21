@@ -145,7 +145,7 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
 .tach-glow { filter: drop-shadow(0 0 5px rgba(246, 46, 57, 0.8)); }
 [data-theme="light"] .tach-glow { filter: drop-shadow(0 0 4px rgba(246, 46, 57, 0.6)); }
 .lit-glow { filter: var(--lit-glow); }
-.h-art { position: absolute; inset: 21%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #05060a; box-shadow: 0 0 0 1px rgba(246, 46, 57, 0.35), 0 18px 36px -14px rgba(0, 0, 0, 0.65), inset 0 0 28px rgba(246, 46, 57, 0.18); }
+.h-art { position: absolute; inset: 21%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--dial-bg); box-shadow: 0 0 0 1px rgba(246, 46, 57, 0.35), 0 18px 36px -14px rgba(0, 0, 0, 0.65), inset 0 0 28px rgba(246, 46, 57, 0.18); }
 [data-theme="light"] .h-art { box-shadow: 0 0 0 2px rgba(246, 46, 57, 0.35), 0 16px 32px -12px rgba(16, 19, 26, 0.45), inset 0 0 24px rgba(246, 46, 57, 0.16); }
 .h-art img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.05); }
 .anim .h-art img { animation: hover 7s ease-in-out infinite; }
@@ -370,7 +370,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 [dir="rtl"] .gg .pips { justify-content: flex-end; }
 .p-desc { color: var(--fg2); margin-top: 18px; line-height: 1.8; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
-  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; padding-block: 10px 70px; align-items: start; }
+  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; padding-block: 10px 32px; align-items: start; }
   .stage { aspect-ratio: 1.15; }
   .thumbs { gap: 12px; margin-top: 12px; }
   .p-name { font-size: 50px; }
@@ -616,3 +616,32 @@ html[lang="en"] .p-name { font-size: 46px; }
 .provider.apple { background: black; color: white; }
 .provider:disabled { cursor: not-allowed; opacity: .72; }
 .provider:enabled:hover { box-shadow: 0 0 0 3px var(--glow-soft); }
+
+/* Product facts and details share one reading order in both languages. */
+.product-facts { display:flex; margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
+.product-facts > div { flex:1; min-width:0; display:flex; flex-direction:column-reverse; justify-content:end; padding-inline:10px; text-align:center; overflow-wrap:anywhere; }
+.product-facts > div + div { border-inline-start:1px solid var(--line); }
+.product-facts dt { font-size:13px; color:var(--mut); }
+.product-facts dd { font:800 20px/1.35 var(--ui); }
+.product-details { min-width:0; padding-bottom:40px; }
+.product-details .info-tabs { display:flex; border-bottom:1px solid var(--line); overflow-x:auto; gap:clamp(14px,3vw,40px); }
+.product-details .info-tabs button { flex:none; min-height:48px; color:var(--mut); font-weight:750; white-space:nowrap; border-block-end:3px solid transparent; }
+.product-details .info-tabs button[aria-pressed=true] { color:var(--fg); border-color:var(--red); }
+.product-details .detail-body { padding-block:18px; line-height:1.65; overflow-wrap:anywhere; white-space:pre-line; }
+.product-details p { max-width:75ch; }
+.product-details ul { margin-top:14px; }
+.product-details li { display:flex; align-items:baseline; gap:10px; margin-block:8px; }
+.product-details li .ic { flex:none; color:var(--redtx); }
+.product-details dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:0 42px; }
+.product-details dl > div,.product-details .fee-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-block:12px; border-bottom:1px solid var(--line); }
+.product-details dd { font-weight:750; text-align:end; }
+.product-details .fee-row { max-width:640px; }
+.product-details .fee-row .money { margin-inline-start:auto; }
+.product-details dt,.product-details .part-code { color:var(--mut); }
+.product-details .part-code { font-size:13px; margin-top:18px; }
+@media(max-width:899.98px) {
+  .product-facts dd { font-size:17px; }
+  .product-facts > div { padding-inline:4px; }
+  .product-facts dt { font-size:12px; }
+  .product-details .info-tabs { flex-wrap:wrap; row-gap:0; }
+}

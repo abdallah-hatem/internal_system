@@ -1,3 +1,5 @@
+import { productContentSchema } from '../../shared-contract/shop';
+import { parseOrRefuse } from '../shop/zod-refusal';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -237,6 +239,7 @@ export class ProductsService {
       categoryId?: string;
       description?: string;
       descriptionAr?: string | null;
+      content?: unknown;
       barcode?: string;
       status?: string;
       minStock?: number;
@@ -248,6 +251,10 @@ export class ProductsService {
     // Checked before anything is read or numbered: an Arabic name that is too
     // long is refused whatever else is wrong.
     const nameAr = arabicText(data.nameAr, 'nameAr', NAME_AR_MAX);
+    const content =
+      data.content === undefined
+        ? undefined
+        : parseOrRefuse(productContentSchema, data.content);
     const descriptionAr = arabicText(
       data.descriptionAr,
       'descriptionAr',
@@ -290,6 +297,7 @@ export class ProductsService {
         nameArSearch: nameArSearchFor(nameAr ?? null),
         categoryId: data.categoryId,
         description: data.description,
+        content,
         descriptionAr: descriptionAr ?? null,
         barcode: data.barcode,
         status,
@@ -320,6 +328,7 @@ export class ProductsService {
       categoryId?: string;
       description?: string;
       descriptionAr?: string | null;
+      content?: unknown;
       barcode?: string;
       status?: string;
       minStock?: number;
@@ -331,6 +340,10 @@ export class ProductsService {
     if (data.status !== undefined) parseProductStatus(data.status);
     // Not sent leaves the stored Arabic alone; sent empty clears it.
     const nameAr = arabicText(data.nameAr, 'nameAr', NAME_AR_MAX);
+    const content =
+      data.content === undefined
+        ? undefined
+        : parseOrRefuse(productContentSchema, data.content);
     const descriptionAr = arabicText(
       data.descriptionAr,
       'descriptionAr',
@@ -348,6 +361,7 @@ export class ProductsService {
         nameArSearch: nameArSearchFor(nameAr),
         categoryId: data.categoryId,
         description: data.description,
+        content,
         descriptionAr,
         barcode: data.barcode,
         status: data.status,

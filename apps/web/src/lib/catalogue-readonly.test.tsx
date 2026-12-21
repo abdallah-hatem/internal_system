@@ -1,10 +1,11 @@
 import type { ComponentType, ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
+import { ProductEditorPage } from '@/components/products/product-editor-page';
 import ProductsPage from '@/components/views/products-view';
 import ProductDetailPage from '@/app/[locale]/products/[id]/page';
 import CategoriesPage from '@/components/views/categories-view';
@@ -21,7 +22,7 @@ import ShipmentsPage from '@/components/views/shipments-view';
  * (rule 12). e2e: apps/web/tests/90-catalogue-readonly.spec.ts.
  */
 
-const state = vi.hoisted(() => ({ role: 'TEMP_INVESTOR' as string, empty: false }));
+const state = vi.hoisted(() => ({ role: 'TEMP_INVESTOR' as string, empty: false, query: '', replace: vi.fn(), put: vi.fn() }));
 
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'x@y.z', role: state.role }, isLoading: false }),
@@ -30,10 +31,11 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'prod-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/en/products',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(state.query),
 }));
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+  useRouter: () => ({ replace: state.replace }),
+  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 
 const product = {
@@ -75,7 +77,7 @@ vi.mock('@/lib/api', () => ({
       return Promise.resolve({ data: { data: [] } });
     },
     post: () => new Promise(() => {}),
-    put: () => new Promise(() => {}),
+    put: state.put,
     delete: () => new Promise(() => {}),
   },
 }));
@@ -92,6 +94,9 @@ beforeAll(() => {
 });
 beforeEach(() => {
   state.empty = false;
+  state.query = '';
+  state.replace.mockClear();
+  state.put.mockReset().mockResolvedValue({});
 });
 afterEach(() => cleanup());
 
@@ -116,13 +121,14 @@ const PAGES: { name: string; Page: ComponentType; row: string; writes: string[];
   { name: 'shipments', Page: ShipmentsPage, row: 'Dubai', writes: ['create-action', 'edit-action'], create: en.shipments.create, empty: en.shipments.emptyTitle },
 ];
 
-describe.each(PAGES)('$name page', ({ Page, row, writes, create, empty }) => {
+describe.each(PAGES)('$name page', ({ name, Page, row, writes, create, empty }) => {
+  const createRole = name === 'products' ? 'link' : 'button';
   it('an investor reads the rows and is offered no write', async () => {
     state.role = 'TEMP_INVESTOR';
     wrap(<Page />);
     expect((await screen.findAllByText(row)).length).toBeGreaterThan(0);
     for (const id of writes) expect(screen.queryAllByTestId(id), id).toHaveLength(0);
-    expect(screen.queryAllByRole('button', { name: create })).toHaveLength(0);
+    expect(screen.queryAllByRole(createRole, { name: create })).toHaveLength(0);
   });
 
   it('a core partner, on the same rows, is offered every one', async () => {
@@ -130,6 +136,10 @@ describe.each(PAGES)('$name page', ({ Page, row, writes, create, empty }) => {
     wrap(<Page />);
     expect((await screen.findAllByText(row)).length).toBeGreaterThan(0);
     for (const id of writes) expect(screen.queryAllByTestId(id).length, id).toBeGreaterThan(0);
+    if (name === 'products') {
+      expect(screen.getByTestId('create-action').getAttribute('href')).toBe('/products/new');
+      expect(screen.getByTestId('edit-action').getAttribute('href')).toBe('/products/prod-1/edit');
+    }
   });
 
   it('an empty list tells an investor what goes there, without the button to add one', async () => {
@@ -137,12 +147,12 @@ describe.each(PAGES)('$name page', ({ Page, row, writes, create, empty }) => {
     state.role = 'TEMP_INVESTOR';
     wrap(<Page />);
     await screen.findAllByText(empty);
-    expect(screen.queryAllByRole('button', { name: create })).toHaveLength(0);
+    expect(screen.queryAllByRole(createRole, { name: create })).toHaveLength(0);
     cleanup();
 
     state.role = 'CORE_PARTNER';
     wrap(<Page />);
-    expect((await screen.findAllByRole('button', { name: create })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole(createRole, { name: create })).length).toBeGreaterThan(0);
   });
 });
 
@@ -170,6 +180,7 @@ describe('a product, opened', () => {
     state.role = 'TEMP_INVESTOR';
     wrap(<ProductDetailPage />);
     expect(await screen.findAllByTestId('price-readonly')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: en.products.edit })).toBeNull();
     expect(screen.getAllByText(/150\.00/).length).toBeGreaterThan(0);
     for (const id of WRITES) expect(screen.queryAllByTestId(id), id).toHaveLength(0);
   });
@@ -181,5 +192,69 @@ describe('a product, opened', () => {
     expect(await screen.findAllByTestId('delete-photo-action')).toHaveLength(1);
     expect(screen.getByTestId('add-photo-action')).toBeTruthy();
     expect(screen.queryAllByTestId('price-readonly')).toHaveLength(0);
+  });
+});
+
+describe('the standalone product editor', () => {
+  it('does not expose the form to a read-only investor on a direct visit', () => {
+    state.role = 'TEMP_INVESTOR';
+    wrap(<ProductEditorPage productId="prod-1" />);
+    expect(screen.getByText(en.productEditor.denied)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: en.common.save })).toBeNull();
+  });
+
+  it('cancels to the filtered list without writing', async () => {
+    state.role = 'CORE_PARTNER';
+    state.query = 'q=Brake&page=2';
+    wrap(<ProductEditorPage productId="prod-1" />);
+    await screen.findByDisplayValue(product.name);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const header = screen.getByRole('banner');
+    expect(header.classList.contains('sticky')).toBe(false);
+    const bar = screen.getByRole('contentinfo');
+    expect(bar.classList.contains('fixed')).toBe(true);
+    for (const name of [en.common.cancel, en.common.save]) {
+      expect(screen.getByRole('button', { name })).toBe(within(bar).getByRole('button', { name }));
+    }
+    fireEvent.click(within(bar).getByRole('button', { name: en.common.cancel }));
+    expect(state.replace).toHaveBeenCalledWith('/products?q=Brake&page=2');
+    expect(state.put).not.toHaveBeenCalled();
+  });
+
+  it('previews unsaved content and keeps the draft when returning to edit', async () => {
+    state.role = 'CORE_PARTNER';
+    wrap(<ProductEditorPage productId="prod-1" />);
+    await screen.findByDisplayValue(product.name);
+    const full = screen.getByRole('textbox', { name: en.productEditor.full });
+    fireEvent.change(full, { target: { value: 'Draft copy' } });
+    fireEvent.click(screen.getByRole('button', { name: en.productEditor.preview }));
+    const frame = screen.getByTitle(en.productEditor.preview) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const ready = { data: { type: 'sf:preview-ready' }, source: frame.contentWindow };
+    fireEvent(window, new MessageEvent('message', { ...ready, origin: 'https://other.example' }));
+    expect(post).not.toHaveBeenCalled();
+    fireEvent(window, new MessageEvent('message', { ...ready, origin: 'http://localhost:3002' }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    const [message, origin] = post.mock.calls[0];
+    expect(origin).toBe('http://localhost:3002');
+    expect(message.product.content.full).toBe('Draft copy');
+    expect(message.product).not.toHaveProperty('listPrices');
+    expect(message.product).not.toHaveProperty('barcode');
+    fireEvent.click(screen.getByRole('button', { name: en.productEditor.backToEdit }));
+    expect(screen.getByDisplayValue('Draft copy')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: en.productEditor.expand }));
+    fireEvent.click(screen.getByRole('button', { name: /Missing In the box/ }));
+    expect(screen.getByRole('textbox', { name: en.productEditor.box })).toBeTruthy();
+    expect(state.put).not.toHaveBeenCalled();
+  });
+
+  it('saves to the opened product and returns to its details', async () => {
+    state.role = 'CORE_PARTNER';
+    state.query = 'from=details';
+    wrap(<ProductEditorPage productId="prod-1" />);
+    fireEvent.change(await screen.findByDisplayValue(product.name), { target: { value: 'New brake pad' } });
+    fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('button', { name: en.common.save }));
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith('/products/prod-1'));
+    expect(state.put).toHaveBeenCalledWith('/products/prod-1', expect.objectContaining({ name: 'New brake pad' }));
   });
 });

@@ -12,7 +12,7 @@ import { AddToCartButton } from './add-to-cart';
 import { QtyStepper } from './qty-stepper';
 
 /** Quantity, Add to cart, Buy now. Sold out: only the disabled "Sold out" button — nothing that offers to buy. */
-export function BuyBox({ product, soldOut, price }: { price?: string; product: { id: string; slug: string }; soldOut: boolean }) {
+export function BuyBox({ product, soldOut, price, preview = false }: { preview?: boolean; price?: string; product: { id: string; slug: string }; soldOut: boolean }) {
   const t = useTranslations();
   const [qty, setQty] = useState(1);
   const add = useCart((s) => s.add);
@@ -21,7 +21,7 @@ export function BuyBox({ product, soldOut, price }: { price?: string; product: {
   const action = (
     <div className="buy-action">
       {price && <div className="only-ph"><small>{t('performance.subtotal')}</small><Money amount={fromPiastres(toPiastres(price) * qty)} /></div>}
-      <AddToCartButton product={product} soldOut={soldOut} variant="page" qty={qty} />
+      <AddToCartButton preview={preview} product={product} soldOut={soldOut} variant="page" qty={qty} />
     </div>
   );
   if (soldOut) {
@@ -39,7 +39,9 @@ export function BuyBox({ product, soldOut, price }: { price?: string; product: {
         <button
           type="button"
           className="btn btn-ghost"
+          aria-disabled={preview || undefined}
           onClick={() => {
+            if (preview) return;
             const r = add(product, qty);
             if (r === 'full') {
               show('cart.full', 'warn', { max: 20 });

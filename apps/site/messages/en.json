@@ -23,6 +23,8 @@
     "browse": "Shop collection"
   },
   "performance": {
+    "specifications": "Specifications",
+    "boxContents": "In the box",
     "productCount": "{count, plural, one {# product} other {# products}}",
     "noMatches": "No matches",
     "noProducts": "No products yet",

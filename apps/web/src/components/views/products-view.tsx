@@ -9,20 +9,14 @@ import { Link } from '@/i18n/navigation';
 
 import { useTranslations } from 'next-intl';
 import { ProductsSummary } from '@/components/summary/tab-summaries';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useToast } from '@/components/ui/toast';
-import { useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
 import { Plus, Edit } from '@/components/ui/icons';
 
-import { useApiError } from '@/lib/api-error';
-import { ENTITY_FORMS, namedOption } from '@/components/entities/entity-forms';
-import { ValidatedForm } from '@/components/ui/validated-form';
-import { Dialog } from '@/components/ui/dialog';
-import { FormActions } from '@/components/ui/fields';
+import { namedOption } from '@/components/entities/entity-forms';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useCan } from '@/lib/can';
 import { localName, otherName } from '@/lib/localized-name';
@@ -45,14 +39,13 @@ interface ProductRaw {
   name: string;
   nameAr?: string | null;
   descriptionAr?: string | null;
-  category?: any;
+  category?: { name: string; nameAr?: string | null } | string | null;
   categoryId?: string;
   description?: string;
   barcode?: string;
   minStock?: number | string;
   onHand?: number;
   status?: string;
-  prices?: any[];
   listPrices?: ListPrices | null;
   primaryImageKey?: string | null;
   websiteGalleryUrls?: unknown;
@@ -174,26 +167,19 @@ function ProductCardSkeleton() {
 
 // ─── Main Page ────────────────────────────────────────────────────────
 export default function ProductsPage() {
-  const apiError = useApiError();
   const t = useTranslations('products');
   const { formatNumber } = useNumberFormat();
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
   const may = {
     create: useCan('product.create'),
     edit: useCan('product.edit'),
   };
   const { locale } = useParams();
 
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-
-  const openCreate = () => setShowCreateModal(true);
-  const closeCreate = () => setShowCreateModal(false);
-  const openEditProduct = (product: Product) => setEditingProduct(product);
-  const closeEditProduct = () => setEditingProduct(null);
+  const filters = useSearchParams().toString();
+  const suffix = filters ? `?${filters}` : '';
+  const createHref = `/products/new${suffix}`;
 
   const list = useServerList<ProductRaw>({
     queryKey: 'products',
@@ -219,34 +205,9 @@ export default function ProductsPage() {
     Object.entries(list.exportParams).filter(([name]) => name !== 'sort'),
   );
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [] } = useQuery<{ id: string; name?: string; label?: string; nameAr?: string | null }[]>({
     queryKey: ['categories'],
     queryFn: () => api.get('/categories').then((r) => r.data.data ?? r.data),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (data: Partial<Product>) => api.post('/products', data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      closeCreate();
-      toast(t('createSuccess'), 'success');
-    },
-    onError: (error: any) => {
-      toast(apiError(error, t('createFailed')), 'error');
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: Partial<Product> & { id: string }) =>
-      api.put(`/products/${id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      closeEditProduct();
-      toast(t('updateSuccess'), 'success');
-    },
-    onError: (error: any) => {
-      toast(apiError(error, t('updateFailed')), 'error');
-    },
   });
 
   const mapProduct = (raw: ProductRaw): Product => {
@@ -277,7 +238,7 @@ export default function ProductsPage() {
 
   const productList: Product[] = products.map(mapProduct);
   const categoryList: { id: string; name: string; nameAr?: string | null }[] = Array.isArray(categories)
-    ? categories.map((c: any) => ({ id: c.id, name: c.name ?? c.label ?? '', nameAr: c.nameAr ?? null }))
+    ? categories.map((c) => ({ id: c.id, name: c.name ?? c.label ?? '', nameAr: c.nameAr ?? null }))
     : [];
 
   const emptyList =
@@ -285,7 +246,7 @@ export default function ProductsPage() {
       <EmptyState
         title={t('emptyTitle')}
         description={t('emptyHint')}
-        action={may.create ? { label: t('create'), onClick: openCreate } : undefined}
+        action={may.create ? { label: t('create'), href: createHref } : undefined}
       />
     ) : (
       <NoMatch
@@ -294,42 +255,20 @@ export default function ProductsPage() {
       />
     );
 
-  const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    createMutation.mutate(ENTITY_FORMS.product.toPayload(fd) as any);
-  };
-
-  const handleUpdate = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!editingProduct) return;
-    const fd = new FormData(e.currentTarget);
-    updateMutation.mutate({
-      ...(ENTITY_FORMS.product.toPayload(fd) as Partial<Product>),
-      id: editingProduct.id,
-      name: fd.get('name') as string,
-      categoryId: (fd.get('category') as string) || undefined,
-      description: fd.get('description') as string,
-      barcode: fd.get('barcode') as string,
-      minStock: Number(fd.get('minStock') || 0),
-    });
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
         {may.create && (
-          <button
-            type="button"
+          <Link
+            href={createHref}
             data-testid="create-action"
-            onClick={() => openCreate()}
             className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
             {t('create')}
-          </button>
+          </Link>
         )}
       </div>
 
@@ -477,15 +416,14 @@ export default function ProductsPage() {
                     </div>
 
                     {may.edit && (
-                      <button
-                        type="button"
+                      <Link
+                        href={`/products/${product.id}/edit${suffix}`}
                         data-testid="edit-action"
-                        onClick={() => openEditProduct(product)}
                         className="relative z-20 inline-flex size-7 cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-foreground transition-colors hover:border-primary/50 hover:text-primary"
                         title={tc('edit')}
                       >
                         <Edit className="size-3.5" />
-                      </button>
+                      </Link>
                     )}
                   </div>
                 </article>
@@ -504,50 +442,6 @@ export default function ProductsPage() {
           totalItems={list.total}
           pageSize={list.pageSize}
         />
-      )}
-
-      {/* Create Modal */}
-      {showCreateModal && (
-        <Dialog
-          title={t('create')}
-          onClose={() => closeCreate()}
-          busy={createMutation.isPending}
-          footer={
-            <FormActions
-              form="product-create-form"
-              onCancel={() => closeCreate()}
-              cancelLabel={tc('cancel')}
-              submitLabel={tc('create')}
-              busy={createMutation.isPending}
-            />
-          }
-        >
-          <ValidatedForm id="product-create-form" onSubmit={handleCreate} className="space-y-4">
-            <ENTITY_FORMS.product.Fields />
-          </ValidatedForm>
-        </Dialog>
-      )}
-
-      {/* Edit Modal */}
-      {editingProduct && (
-        <Dialog
-          title={t('edit')}
-          onClose={() => closeEditProduct()}
-          busy={updateMutation.isPending}
-          footer={
-            <FormActions
-              form="product-edit-form"
-              onCancel={() => closeEditProduct()}
-              cancelLabel={tc('cancel')}
-              submitLabel={tc('save')}
-              busy={updateMutation.isPending}
-            />
-          }
-        >
-          <ValidatedForm id="product-edit-form" onSubmit={handleUpdate} className="space-y-4">
-            <ENTITY_FORMS.product.Fields record={editingProduct} />
-          </ValidatedForm>
-        </Dialog>
       )}
     </div>
   );

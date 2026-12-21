@@ -88,6 +88,27 @@ export const shopCategorySchema = z.object({
 });
 export type ShopCategory = z.infer<typeof shopCategorySchema>;
 
+/** Ordered rows. Only populated facts are saved. The first three are highlights. */
+export const productContentSchema = z.object({
+  full: z.string().trim().max(5000),
+  fullAr: z.string().trim().max(5000),
+  features: z.array(z.string().trim().min(1).max(240)).max(12),
+  featuresAr: z.array(z.string().trim().min(1).max(240)).max(12),
+  fit: z.string().trim().max(2000),
+  fitAr: z.string().trim().max(2000),
+  box: z.string().trim().max(1500),
+  boxAr: z.string().trim().max(1500),
+  specs: z.array(z.object({
+    label: z.string().trim().min(1).max(64),
+    labelAr: z.string().trim().max(64),
+    value: z.string().trim().min(1).max(160),
+    valueAr: z.string().trim().max(160),
+  }).strict()).max(32).refine(rows =>
+    new Set(rows.map(row => row.label.toLowerCase())).size === rows.length,
+    'Repeated specification'),
+}).strict();
+export type ProductContent = z.infer<typeof productContentSchema>;
+
 export const shopProductSchema = z.object({
   id: z.string().uuid(),
   slug: z.string(),
@@ -96,6 +117,7 @@ export const shopProductSchema = z.object({
   nameAr: z.string().nullable(),
   description: z.string().nullable(),
   descriptionAr: z.string().nullable(),
+  content: productContentSchema.nullable().optional(),
   category: z
     .object({ id: z.string().uuid(), slug: z.string(), name: z.string(), nameAr: z.string().nullable() })
     .nullable(),
@@ -110,6 +132,12 @@ export const shopProductSchema = z.object({
   createdAt: z.string(),
 });
 export type ShopProduct = z.infer<typeof shopProductSchema>;
+
+// Explicit allowlist for the browser-only listing preview. Never send the office record.
+export type ShopProductDraft = Pick<ShopProduct,
+  'id' | 'slug' | 'sku' | 'name' | 'nameAr' | 'description' | 'descriptionAr' |
+  'content' | 'category' | 'badgeEn' | 'badgeAr' | 'images'
+> & { priceEgp?: string };
 
 export const shopProductSortSchema = z.enum(['featured', 'newest', 'price_asc', 'price_desc']);
 export type ShopProductSort = z.infer<typeof shopProductSortSchema>;

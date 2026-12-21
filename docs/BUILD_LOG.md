@@ -3,10 +3,26 @@
 The Contabo release branch is `prod`, created from `v2`. Keep the existing Vercel office on `master` until the owner approves cutover. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-21 — Performance product editor and storefront preview on `prod`
+
+- **Private review only.** Before the push, `deploy/contabo/check.py` confirmed public Coming Soon, restricted catalog and admin access, and `ordersOpen=false`. Keep both preview gates and the checkout block in place.
+- **Deployment pending.** Contabo requires passing CI and a separate database review. The release script stops if `20261221133000_product_content` is missing from the applied migrations. The Git push carries code and schema only. Local Y30 edits and test images stay local.
+- **Local verification.** 69 targeted admin tests, 148 store tests and 101 API tests passed. The API run skipped 40 tests. Checked both language layouts in Edge, the four-image gallery, stock state and delivery tab. Tests cover draft preview, returning to the editor, and preventing cart and checkout actions.
+- The editor has a single bottom action bar with equal-width buttons above the mobile navigation. Store preview stays in the header and supports full width and phone width.
+
+#### Implementation and local review
+
+- Implemented [Option A](http://localhost:8417/#A/Admin/desktop) in [Products](http://localhost:3000/en/products). Create and Edit now include bilingual descriptions, feature lists, ordered specifications, fit and installation, box contents, a live preview and a readiness checklist. Readiness is advisory. Save a new product before uploading images. Gallery changes save immediately and independently of the form.
+- The [English](http://localhost:3002/en/p/y30-headset) and [Arabic](http://localhost:3002/ar/p/y30-headset) product pages show up to three saved highlights, a full specification table and populated detail sections. Products without structured details keep their existing copy. The store no longer infers measurements from English text. Catalog reads may be cached for 120 seconds.
+- The [new product page](http://localhost:3000/en/products/new) and [Y30 editor](http://localhost:3000/en/products/b0902f05-4c05-492c-bc1d-1dd8e778e71e/edit) are standalone pages. Open Edit from a product card or the product details header. Save and Cancel return to the filtered list or the originating details page. Quick creation in other workflows stays in place.
+- Store preview uses the storefront’s own ProductView in a paired frame at `/{locale}/product-preview`. The preview requires the store and office to be running and accessible in the same browser. Local ports are 3002 and 3000 respectively. On Contabo both private gates still apply. Public catalog data supplies the current stock band, price and gallery for listed products. Unsaved listing copy stays in the browser. Unlisted products omit unavailable stock and buying controls. Phone view and full width share the storefront theme, language controls and delivery information. Cart and checkout actions are disabled in preview. The readiness ring expands into shortcuts for each field. The local store uses a slightly lighter charcoal palette and the admin tab uses the store icon.
+- Apply migration `20261221133000_product_content` before deploying the API. It adds nullable `products.shop_content` JSONB. Omitted content stays unchanged. After editing the shared schema, run `scripts/sync-shared-contract.sh` for both the API and office copies.
+- In Edge, saved Y30 locally from the existing bilingual catalog description. Left unverified fit and box contents blank. Replaced a local test screenshot with the approved cover and three additional photos. Original files remain on local disk and prior asset metadata is in the ignored `.agent-servers/y30-original-local-assets.json`. Verified Arabic specs and gallery selection at narrow width. No deployment or change to public access.
+
 ### 2026-12-21 — prod release and gallery review
 
 - The prod branch includes the private sign-in return flow, nightly backup tooling, checkout map fix, media runtime settings, and photo-free receipts. Keep public Coming Soon and the checkout block in place. A push starts CI and does not authorize launch.
-- Next up is a local review of additional gallery images. Keep the approved transparent covers, leave the white kit blank until a match is confirmed, and wait for owner approval before uploading any additional images. Verify model, color, supplier claims and image permissions before publication.
+- Added 50 approved secondary photos on Contabo review. All 18 existing covers stayed first. The white kit remains blank until a match is confirmed. Verify model, color, supplier claims and image permissions before publication.
 
 ### 2026-12-21 — Checkout retest, email placement and transparent photos
 
@@ -460,7 +476,8 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
-- **Store launch.** Review Google audience settings. Complete Apple setup and verify the Resend sender domain. Configure production order links and the sender avatar. Check both sign-ins, order updates and Apple relay delivery before going live. Add the real product photos in the office.
+- **Catalog review** — Verify the descriptions, specs, compatibility, installation and box contents for all 19 products against supplier sources and actual stock before publication. Leave unconfirmed values blank. Review the new product pages on the locked Contabo site after deployment.
+- **Store launch.** Review Google audience settings. Complete Apple setup and verify the Resend sender domain. Configure production order links and the sender avatar. Check both sign-ins, order updates and Apple relay delivery before going live.
 In priority order. Everything the earlier lists asked for and the owner shipped is under "Live in production" in build-log/history/2026-10.md.
 - **On `dev` 2026-11-08, not shipped (owner: "fetch and implement next", then "push dev") — capital back early, beside profit draws.** Migration `20261108400000_capital_back_early` (enum value `CAPITAL` on `ProfitDrawKind`, shape CHECK widened; additive). `GET/POST /cycles/:id/capital-back`, undo via `POST /profit-draws/:id/reverse`; ledger `capital_back_early`; settlement `CAPITAL_TAKEN_EARLY` line; investors can owe (CARRIED); contribution may not drop below what was taken back. Rules §8 "Capital taken back before a cycle is settled". Tests: unit 9 + breakdown 2, Postgres 21, web card 9 + settlement table 3. The original TODO, kept for the record: Owner: "why am i allowed to
   take from profit only i have money as well, the money i put to purchase goods … so that money + profit − expenses,

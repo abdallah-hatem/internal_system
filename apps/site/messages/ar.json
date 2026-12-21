@@ -23,6 +23,8 @@
     "browse": "تصفح المجموعة"
   },
   "performance": {
+    "specifications": "المواصفات",
+    "boxContents": "محتويات العلبة",
     "productCount": "{count, plural, zero {لا منتجات} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}}",
     "noMatches": "لا توجد نتائج",
     "noProducts": "لا توجد منتجات حاليًا",

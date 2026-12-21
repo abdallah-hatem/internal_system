@@ -10,13 +10,14 @@ import { MoneyInput } from '../../../../components/ui/money-input';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
-  Package, DollarSign, TrendingUp, Boxes, ShoppingCart, Truck, Store, Loader2,
+  Edit, Package, DollarSign, TrendingUp, Boxes, ShoppingCart, Truck, Store, Loader2,
   History, Check, PackageOpen, ShoppingBag, type IconComponent,
 } from '@/components/ui/icons';
 import { ProductSamplesCard, useProductSamples } from '@/components/products/product-samples';
 
 import { useApiError } from '../../../../lib/api-error';
 import { ProductPhotos } from '../../../../components/products/product-photos';
+import { Link } from '@/i18n/navigation';
 import { BackLink } from '../../../../components/ui/back-link';
 import { useCodeLabel } from '@/lib/labels';
 import { useCan } from '@/lib/can';
@@ -99,17 +100,6 @@ interface StockSummary {
 const GRID = 'grid grid-cols-1 gap-6 xl:grid-cols-3 xl:items-start';
 const SIDE = 'space-y-6 xl:col-start-3 xl:row-start-1';
 const MAIN = 'space-y-6 xl:col-span-2 xl:col-start-1 xl:row-start-1';
-
-/**
- * Icon above the figure where a tile is narrow — a phone's two columns, and
- * from md up, where five tiles share the row — beside it only between sm and
- * md. With five across at 1440 a tile is 214px, and the icon beside the
- * figure pushed "157,449.46 EGP" into the tile's edge (2026-10-26).
- */
-const STAT_LAYOUT =
-  'flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3 md:flex-col md:items-start md:gap-2';
-/** The tile that takes a phone's whole row: room for the icon beside the figure there too. */
-const STAT_LAYOUT_WIDE = 'flex flex-row items-center gap-3 md:flex-col md:items-start md:gap-2';
 
 /**
  * The five stat tiles (owner 2026-10-26 added Units sold), with no tile left
@@ -222,7 +212,10 @@ function ProductDetailSkeleton() {
           </div>
           <SkeletonText className="w-24" />
         </div>
-        <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
+        <div className="flex gap-2">
+          <Skeleton className="h-11 w-24 rounded-lg sm:h-9" />
+          <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
+        </div>
       </div>
 
       <div className={STAT_GRID}>
@@ -281,6 +274,7 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const params = useParams();
   const productId = params.id as string;
+  const canEdit = useCan('product.edit');
   const locale = String(params.locale ?? 'en');
 
   // ── Queries ───────────────────────────────────────────────────────
@@ -388,7 +382,16 @@ export default function ProductDetailPage() {
               )}
             </div>
           </div>
-          <div className="shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {canEdit && (
+              <Link
+                href={`/products/${productId}/edit?from=details`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 sm:min-h-9"
+              >
+                <Edit className="size-4" />
+                {t('edit')}
+              </Link>
+            )}
             <ProductStatusAction product={productData} look="button" />
           </div>
         </div>
@@ -723,14 +726,15 @@ function PriceRow({
   const apiError = useApiError();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
-  const [value, setValue] = useState(current ? String(current.amount) : '');
+  const currentValue = current ? String(current.amount) : '';
+  const [value, setValue] = useState(currentValue);
   // Setting a price is a partner's (R1c); anyone else reads it.
   const maySet = useCan('product.setPrice');
 
   // A price saved elsewhere, or the first load finishing, should show here.
   useEffect(() => {
-    setValue(current ? String(current.amount) : '');
-  }, [current?.amount]);
+    setValue(currentValue);
+  }, [currentValue]);
 
   const save = useMutation({
     mutationFn: () =>

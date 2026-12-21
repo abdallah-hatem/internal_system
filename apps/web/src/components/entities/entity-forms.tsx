@@ -162,7 +162,7 @@ function CustomerFields({ record }: { record?: any }) {
 }
 
 // ─── Product ──────────────────────────────────────────────────────────
-function ProductFields({ record }: { record?: any }) {
+export function ProductFields({ record, onCategory }: { record?: any; onCategory?: (category: {id: string; name: string; nameAr: string | null; slug: string} | null) => void }) {
   const t = useTranslations('products');
   const tph = useTranslations('placeholders');
   const locale = useLocale();
@@ -176,6 +176,10 @@ function ProductFields({ record }: { record?: any }) {
   // moment it exists. `defaultValue` cannot: React ignores it after the first
   // render, so the new category would save and the field stay empty.
   const [categoryId, setCategoryId] = useState<string>(record?.categoryId ?? '');
+  function chooseCategory(id: string, category = list.find(c => c.id === id)) {
+    setCategoryId(id);
+    onCategory?.(category ? { id, name: category.name, nameAr: category.nameAr ?? null, slug: category.slug ?? '' } : null);
+  }
 
   return (
     <>
@@ -194,11 +198,11 @@ function ProductFields({ record }: { record?: any }) {
             modals, and it recreated the dead end one level down: someone adding
             a product from a purchase line, with no categories yet, had to throw
             the purchase order away to make one. */}
-        <FieldWithQuickCreate entity="category" onCreated={(c) => setCategoryId(c.id)}>
+        <FieldWithQuickCreate entity="category" onCreated={(c) => chooseCategory(c.id, c)}>
           <Select
             name="category"
             value={categoryId}
-            onChange={setCategoryId}
+            onChange={(id) => chooseCategory(id)}
             placeholder={tph('chooseCategory')}
             searchPlaceholder={tph('searchCategories')}
             options={list.map((c) => namedOption(c, locale))}
@@ -356,6 +360,7 @@ export const ENTITY_FORMS = {
       name: fd.get('name'),
       nameAr: arabic(fd, 'nameAr'),
       categoryId: str(fd, 'category'),
+      ...(fd.has('content') ? { content: JSON.parse(String(fd.get('content'))) } : {}),
       description: str(fd, 'description'),
       descriptionAr: arabic(fd, 'descriptionAr'),
       barcode: str(fd, 'barcode'),

@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { ProductDetails } from './product-details';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderIntl } from '@/test/render';
 import { productSpecs } from '@/lib/product-specs';
@@ -7,15 +8,28 @@ import { ActiveOrder } from './account-actions';
 vi.mock('@/i18n/navigation', async () => (await import('@/test/navigation-mock')).navigationMock);
 
 describe('Performance product facts', () => {
-  it('keeps the two explicit headset measurements and mounting choices', () => {
-    const specs = productSpecs('Bluetooth 5.3, 1,000 m range. Fits with a clip or the adhesive mount.', 'X');
-    expect(specs.map(s => s.value)).toEqual(['5.3', '1,000 m', '2']);
+  const content = {
+    full: 'Road audio', fullAr: 'صوت الطريق', features: ['Voice control'], featuresAr: [],
+    fit: 'Clip', fitAr: '', box: '', boxAr: '',
+    specs: [{ label: 'Range', labelAr: 'المدى', value: '1 km', valueAr: '' }],
+  };
+  it('uses only saved specs, with a fallback for each translation', () => {
+    expect(productSpecs(null, 'en')).toEqual([]);
+    expect(productSpecs(content, 'ar')).toEqual([{label:'المدى',value:'1 km'}]);
   });
-
-  it('does not infer measurements from a model number or empty copy', () => {
-    for (const text of ['', 'Y30', '177 screws', 'Bluetooth headset']) {
-      expect(productSpecs(text, 'ABC').map(s => s.value)).toEqual(['ABC']);
-    }
+  it('shows localized content and only populated sections', () => {
+    renderIntl(<ProductDetails content={content} description="" sku="X" fees={[]} freeFrom={null} />);
+    expect(screen.getByText('صوت الطريق')).toBeVisible();
+    expect(screen.getByText('Voice control')).toBeVisible();
+    expect(screen.getAllByRole('button')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'المواصفات' }));
+    expect(screen.getByText('المدى')).toBeVisible();
+    expect(screen.getByText('1 km')).toBeVisible();
+  });
+  it('keeps legacy copy without making up facts', () => {
+    renderIntl(<ProductDetails content={null} description="Bluetooth 5.3" sku="X" fees={[]} freeFrom={null} />, 'en');
+    expect(screen.getByText('Bluetooth 5.3')).toBeVisible();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 });
 

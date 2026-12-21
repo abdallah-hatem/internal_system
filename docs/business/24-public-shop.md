@@ -18,6 +18,12 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - The server matches English names, Arabic names and SKUs. It applies the same listing rules as the catalogue and handles filtering, sorting and pagination.
 - On catalogue and category pages, typing updates the grid and returns to page one while keeping the chosen category and sort. The compact sort menu offers featured, newest, lowest price first and highest price first.
 
+### Product details and preview
+
+- Core partners edit bilingual summaries, full descriptions, features, ordered specifications, compatibility, installation and box contents. The readiness checklist guides editing and does not control publication.
+- The first three saved specifications are highlights. The full table uses the saved order. Omit unverified specifications and hide empty sections. Existing products retain their descriptions. Missing Arabic details fall back to English.
+- Store preview uses the same product layout as the shop. Draft text stays in the browser until Save. Gallery changes take effect immediately. Preview cannot add to cart or start checkout. The normal listing and ordering rules still apply.
+
 ### Mobile catalogue and order tracking
 
 - On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.

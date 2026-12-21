@@ -112,15 +112,10 @@
   .perf-progress { display: flex; gap: 5px; margin-top: 16px; }
   .perf-progress i { height: 5px; border-radius: 3px; background: var(--line2); flex: 1; }
   .perf-progress i[data-on=true] { background: var(--red); }
-  .perf-specs { display: flex; border-top: 1px solid var(--line2); padding-top: 14px; margin-top: 15px; }
-  .perf-specs > div { flex: 1; min-width: 0; display: grid; justify-items: center; align-content: start; gap: 4px; padding-inline: 5px; }
-  .perf-specs > div + div { border-inline-start: 1px solid var(--line); }
-  .perf-specs .ic { color: var(--redtx); font-size: 22px; }
-  .perf-specs bdi { font: 800 22px/1.2 var(--fig); text-align: center; overflow-wrap: anywhere; max-width: 100%; }
-  .perf-specs small,.p-price small,.buy-action small,.checkout-action small { color: var(--mut); font-size: 12px; display: block; }
+  .p-price small,.buy-action small,.checkout-action small { color: var(--mut); font-size: 12px; display: block; }
   .performance-product { grid-template-columns: 76px minmax(0,1fr) auto; gap: 12px 10px; align-items: center; margin-top: 6px; }
   .performance-product .pdp-info,.performance-product .p-buy { display: contents; }
-  .performance-product .perf-panel,.performance-product .product-details,.performance-product .wa-q,
+  .performance-product .perf-panel,.performance-product .wa-q,
   .performance-product .p-max,.performance-product .btn-ghost { grid-column: 1 / -1; }
   .performance-product .pdp-gal { grid-column: 1; grid-row: 2; }
   .performance-product .stage { aspect-ratio: 1; border-radius: 12px; }

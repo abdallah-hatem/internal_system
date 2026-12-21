@@ -10,7 +10,7 @@ export function HeaderNav({ whatsapp }: { whatsapp: string }) {
   const contact = whatsappLink(whatsapp, '');
   return (
     <nav className="hd-nav" aria-label={t('nav.navigation')}>
-      <Link href="/products" aria-current={['products', 'c', 'p'].includes(section) ? 'page' : undefined}>
+      <Link href="/products" aria-current={['products', 'c', 'p', 'product-preview'].includes(section) ? 'page' : undefined}>
         {t('nav.shop')}
       </Link>
       <Link href="/delivery-returns" aria-current={section === 'delivery-returns' ? 'page' : undefined}>
