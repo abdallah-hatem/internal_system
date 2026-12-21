@@ -67,7 +67,7 @@ describe('a picker opening', () => {
     await open();
     expect(search()).toBeTruthy();
     expect(document.activeElement).not.toBe(search());
-    expect(document.activeElement?.hasAttribute('cmdk-root')).toBe(true);
+    expect(document.activeElement).toBe(search()!.closest('[data-slot="popover-content"]'));
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
   });
 
