@@ -9,7 +9,7 @@ How they were made: `BRIEF.md`.
 |---|---|---|---|---|
 | Overview | [shell](overview/shell.html) | 72px icon rail, breadcrumb + jump search; phone: raised + (moves Customers/Cycles to More) | group rail + section panel; phone: page chips, More grid | |
 | Overview | [login](overview/login.html) | split screen with brand half, language/theme before sign-in | two steps (email, then password), big fields | |
-| Overview | [dashboard](overview/dashboard.html) | briefing: 3 headline figures, "Needs attention", rest as rows | timing board: every figure a row on two boards | |
+| Overview | [dashboard](overview/dashboard.html) | briefing: 3 headline figures, "Needs attention", rest as rows | timing board: every figure a row on two boards | B (Briefing) |
 | Overview | [analytics](overview/analytics.html) | a tab per report, P&L periods side by side | chart first: bars, waterfall, ranked bars | |
 | Overview | [notifications](overview/notifications.html) | inbox with filters and day groups | list + detail; sheet on phone | |
 | Importing | [cycles](importing/cycles.html) | pipeline board: stage lanes, legs by status | list with preview beside it | |
