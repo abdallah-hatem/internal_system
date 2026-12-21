@@ -1,4 +1,8 @@
-# Deploying to Vercel
+# Deployment environments
+
+The Vercel office and its database remain live. The [Contabo review stack](CONTABO_REVIEW.md) runs independently. The VPS follows the prod branch after CI passes. See [store operations](STORE_OPERATIONS.md) for domain, mail and launch checks.
+
+## Vercel deployment reference
 
 Three Vercel projects from one repository, the same shape as the car service
 system: the API and each frontend deploy separately from their own directory.

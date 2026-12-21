@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, EncryptJWT, importPKCS8, jwtDecrypt, jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { cookies } from 'next/headers';
 import type { Locale } from '@/i18n/routing';
-import { API_URL } from './api';
+import { requestBase } from './api';
 import type { CheckoutInput } from './checkout';
 
 export type Provider = 'apple' | 'google';
@@ -126,7 +126,7 @@ export async function ticket(shopper: Shopper, audience: string) {
 
 export async function historyFor(shopper: Shopper): Promise<History | null> {
   try {
-    const response = await fetch(API_URL + '/public/shop/account', {
+    const response = await fetch(requestBase() + '/public/shop/account', {
       headers: { 'x-shop-ticket': await ticket(shopper, 'history') },
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
     });

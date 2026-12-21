@@ -1,0 +1,28 @@
+.promos { padding-block-end: clamp(22px, 4vw, 62px); }
+.promos.promos-first { padding-block: clamp(16px, 3vw, 42px) 0; }
+.promo-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 740px) {
+  .promo-grid { grid-template-columns: repeat(2,minmax(0, 1fr)); gap: 20px; }
+  .promo:only-child { grid-column: 1 / -1; max-height: 380px; }
+}
+.promo { position: relative; display: flex; overflow: hidden; align-items: center; isolation: isolate; border-radius: 15px; color: white; background: #07080a; container-type: inline-size; }
+.promo img { inset-inline-start: 29% !important; width: 71% !important; object-fit: cover; object-position: center 46%; z-index: -2; }
+.promo::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#07080a 29%,rgba(7,8,10,.8) 42%,transparent 78%); }
+.promo:dir(rtl)::before { transform: scaleX(-1); }
+.promo:dir(rtl) img { left: auto !important; right: 29% !important; }
+.promo[data-tone="red"] { background: #bf1022; }
+.promo[data-tone="red"] img { mix-blend-mode: luminosity; }
+.promo[data-tone="red"]::before { background: linear-gradient(90deg,#bf1022 29%,#bf1022bc 49%,transparent 96%); }
+.promo-content { width: 74%; min-height: clamp(184px,49cqw,370px); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: min(5cqw,32px) 0; padding-inline-start: 6cqw; gap: clamp(6px,1.7cqw,12px); }
+.promo-content small,.promo-action { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: clamp(12px,2.5cqw,17px); }
+.promo-content small::before { content: ""; width: 15px; height: 13px; transform: skew(-15deg); background: repeating-linear-gradient(90deg,#ff3947 0 3px,transparent 3px 6px); }
+.promo[data-tone="red"] small::before { filter: brightness(6); }
+.promo-content strong { font-size: min(10.5cqw,76px); text-shadow: 0 2px 12px #0005; overflow-wrap: anywhere; }
+.promo-content strong[data-long="true"],html[lang="ar"] .promo-content strong { font-size: min(7.5cqw,56px); line-height: 1.24; }
+.promo-content .money,.promo-content .money :is(.num,.cur) { color: white; font: inherit; font-weight: 750; }
+.promo-action { margin-top: min(2cqw,14px); padding: 0 min(3cqw,24px); min-height: clamp(36px,7.5cqw,50px); border-radius: 8px; background: white; color: #11151d; }
+.promo:has(.money) .promo-action { background: #d61729; color: white; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .promo img { transition: transform .35s; }
+  .promo:hover img { transform: scale(1.04); }
+}

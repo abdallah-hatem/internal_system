@@ -25,6 +25,11 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:300
 /** Seconds a server-rendered catalogue read may be reused before it is fetched again (ISR). */
 export const CATALOGUE_REVALIDATE = 120;
 
+// Server-side requests can use the private Docker network. Keep rendered image URLs public.
+export function requestBase() {
+  return (typeof window === 'undefined' && process.env.INTERNAL_API_URL) || API_URL;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -51,7 +56,7 @@ async function checkoutTicket(sid: string, key: string): Promise<string> {
 async function request<T>(path: string, init: RequestInit & { next?: { revalidate?: number | false } } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${requestBase()}${path}`, {
       ...init,
       headers: { Accept: 'application/json', ...(init.headers ?? {}) },
     });

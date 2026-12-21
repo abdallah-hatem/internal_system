@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* The preview follows the store artwork in either office theme. */
+@theme {
+  --color-banner-copy: #fff;
+  --color-banner-red: #bf1022;
+  --color-banner-dark: #07080a;
+}
+
 /* Inside the off-screen sheet a PDF is drawn from (components/ui/document-
    actions.tsx). A document gives its printed layout to `print:` and `sheet:`
    alike, so a PDF made on a phone has the desk's columns, not the phone's. */

@@ -1,14 +1,23 @@
 # Build log
 
-Run mode: **autonomous, feature mode, on `v2`** — chosen 2026-12-17 by the owner: "start the backend, move autonomously
-dont ask me for anything ok until you have the full functioning website with the admin panel integration thats your goal".
-Goal: the B2C shop (`apps/site`) working end to end with the office (Online orders, shop settings), per
-`docs/specs/2026-12-17-b2c-shop-plan.md` (contract §10, `packages/shared/src/shop.ts`) and the "Night ride" design,
-dark and light with a switch. Push to `origin v2` only; never a PR into dev/master. Branch work lives in worktrees under
-`../sf-shop-wt/<task>` on `shop/<task>` branches cut from `v2`, merged into `v2` by the main thread.
-Stops only for: money, missing access, irreversible data loss.
+The Contabo release branch is `prod`, created from `v2`. Keep the existing Vercel office on `master` until the owner approves cutover. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-21 — Contabo review and ledger reconciliation
+
+- Set up isolated S&F Coolify and signed in through a local SSH tunnel. See [review operations and rollback](CONTABO_REVIEW.md). Credential locations and SSH instructions are in the ignored CONTABO.local.md.
+- Moved only the three authorized web names to Contabo and verified HTTPS. The public root serves Coming Soon with a red and white racing favicon verified in Edge. The office and API require separate staff preview access. Existing production and EGOH remain unchanged.
+- Copied the office public schema without active sessions, push subscriptions or OAuth credentials, migrated only the copy, and confirmed shop_orders_open=false. No orders or customer notifications were sent.
+- Coolify reported sf-review Running. Verified the store and login page through separate signed sessions and the API over TLS. Removed the temporary gateway and revoked setup API access.
+- Fixed the admin root redirect to the staff preview form. Verified sign-in to the new dashboard in Edge after a review-only password reset. The public store remains on Coming Soon.
+- Reconciled one missing server expense on Contabo, including the partner credit, two allocations and audit event. The review ledger went from 139 to 140 entries. Production was read-only. Verified the review password after the import.
+- Deployment is manual. A push to v2 does not redeploy the Contabo service. The review database does not automatically sync with production.
+
+### 2026-12-20 — Domain, order email and business inbox
+
+- [Store operations](STORE_OPERATIONS.md) records the Spaceship registration, Cloudflare DNSSEC and mail routing, Resend sender, account access references and Contabo launch checks.
+- Verified four order updates from the store domain and an incoming message in the business inbox. The first forwarded test was missing in Gmail. The second arrived. The business Google profile has the logo and verified orders alias, but the last receipt still showed the default Gmail avatar.
+
 ### 2026-12-20 — Store and office pagination, navigation and local sign-in
 
 - The storefront catalogue and all 16 office lists now show their own skeletons as soon as a buyer or staff member changes pages. Scrolling and the server request start together. The list keeps its height until both finish, including when the last page is shorter. Remainder expenses scroll to their section. The [design guide](DESIGN.md#pagination) covers controls, reduced motion and refresh behavior.

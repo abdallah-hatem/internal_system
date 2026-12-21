@@ -1,3 +1,4 @@
+import { mediaUrl } from '../files/r2';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
@@ -169,10 +170,10 @@ export class ShopCatalogueService {
       ),
       priceEgp: r.prices[0].amount.toFixed(2),
       images: [
-        ...r.fileAssets.map(
-          (a) =>
-            `${imageBase}/portal/images/${a.derivatives[0]?.objectKey ?? a.objectKey}`,
-        ),
+        ...r.fileAssets.map((a) => {
+          const key = a.derivatives[0]?.objectKey ?? a.objectKey;
+          return mediaUrl(key, `${imageBase}/portal/images/${key}`);
+        }),
         ...(Array.isArray(r.websiteGalleryUrls)
           ? (r.websiteGalleryUrls as string[])
           : []),

@@ -1,4 +1,27 @@
 {
+  "deliveryMap": {
+    "title": "Delivery pin",
+    "open": "Pin on map",
+    "hint": "Tap the map or drag the pin to your entrance.",
+    "gps": "Use my location",
+    "busy": "Locating…",
+    "confirm": "Confirm pin",
+    "confirmed": "Pin confirmed",
+    "remove": "Remove pin",
+    "error": "Location unavailable. Tap the map instead.",
+    "offline": "Map unavailable. You can use your written address.",
+    "pending": "Confirm or remove the pin to continue.",
+    "loading": "Loading map…",
+    "cancel": "Close map"
+  },
+  "promos": {
+    "heading": "Rider picks",
+    "all": "Shop all",
+    "product": "Featured product",
+    "category": "Collection",
+    "view": "View product",
+    "browse": "Shop collection"
+  },
   "performance": {
     "productCount": "{count, plural, one {# product} other {# products}}",
     "noMatches": "No matches",

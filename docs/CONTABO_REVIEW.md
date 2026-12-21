@@ -1,0 +1,67 @@
+# S&F Moto review environment • 21 December 2026
+
+## Scope
+
+The current office and its production database remain authoritative. This is an isolated point-in-time review copy. Changes here do not flow back. Never promote the review database or run its migrations against the current office. EGOH was a local documentation and source reference only. It has no infrastructure, secrets or DNS shared with S&F.
+
+| Address | Without a preview key | Intended reviewer |
+| --- | --- | --- |
+| https://sfmotostore.com | Bilingual Coming Soon page | Store key |
+| https://admin.sfmotostore.com | Redirect to /__preview | Staff key, then ordinary office sign-in |
+| https://api.sfmotostore.com | HTTP 403 | Staff key and normal endpoint authorization |
+| http://127.0.0.1:18000 | Requires local SSH tunnel | Coolify owner |
+
+Cloudflare holds three DNS-only A records pointing at the S&F Contabo VPS. The previous proxied apex addresses were 54.149.79.189 and 34.216.117.25. No changes to mail, DNSSEC, or existing office routing. Traefik terminates HTTPS for each name with Let's Encrypt HTTP validation. Keep ports 80 and 443 available for renewal.
+
+## Access and isolation
+
+The admin root redirects locked browsers to the key form. Protected paths still return 403. Open /__preview on the desired HTTPS hostname and enter its key. The form issues a signed host-only Secure, HttpOnly, SameSite=Strict cookie for 24 hours. For automated checks use X-SF-Preview on each request. Never use keys in URLs, screenshots or shared logs. Clear site data to end access early. Rotate the relevant key in gate.env and recreate the gateway to invalidate existing cookies. Keep the staff key private even when sharing storefront access.
+
+The local, ignored CONTABO.local.md records the tunnel command and credential locations. The Coolify owner signed in through Edge. Registration and management ports are private. The dedicated SSH key is pinned to the Contabo host. Password SSH is disabled in /etc/ssh/sshd_config.d/00-sf.conf. The sf-ingress systemd unit loads /etc/sf-ingress.nft before Docker. It permits inbound TCP 22/80/443 and UDP 443 plus address configuration and established traffic. Preserve console recovery before changing network or SSH rules.
+
+Coolify 4.7.13 and Docker run on Ubuntu 24.04. Coolify project SF Moto contains sf-review. Its default environment label is production, but this stack uses only the private review database. The separate sf-review-db PostgreSQL 18 container uses sf-review-postgres mounted at /var/lib/postgresql on the sf-review network with no published port. Restart policy is unless-stopped. Preserve this volume independently of the app service.
+
+The public schema was copied with pg_dump custom format and restored in a transaction with ownership and ACLs omitted. OAuth clients, OAuth refresh tokens, session refresh tokens, used nonces and push subscriptions were excluded from the data. Baseline counts were 19 products and 139 financial transactions. The copy contains confidential business records and password hashes. The private dump on the VPS is not an off-site backup. No production blob credentials, email, push, AI or social sign-in keys were provisioned. Migrations through 20261220204000_home_banners_delivery_pin succeeded on the copy. The file_assets table had zero rows. The default shop_orders_open flag was verified false. Checkout stays closed during review.
+
+## Git and deployments
+
+The VPS checks the public GitHub repository every three minutes with `sf-release.timer`. Only a successful CI push run for the current `prod` commit can trigger a release. GitHub holds no VPS key. Keep write access to this branch limited to trusted maintainers. The service uses the Coolify-generated Compose project. PostgreSQL and the uploads volume persist across releases.
+
+Install the reviewed release.sh and check.py from deploy/contabo in /opt/sf, and both sf-release unit files in /etc/systemd/system. Run systemctl daemon-reload and systemctl enable --now sf-release.timer. Changes to these installed scripts and Compose infrastructure need separate review and installation. Run bash /opt/sf/release.sh --check for CI status. Inspect journalctl -u sf-release and /opt/sf/deployed.sha for results. Pause with /opt/sf/paused and remove that file to resume.
+
+The script compares migration names with the review database before building. Resolve migration changes manually against the copy. Builds use per-commit tags and update the existing local Compose tags only after rechecking the branch. Failed HTTP checks trigger an attempt to restore the previous images and gateway files. Inspect failed-<commit> before retrying. Service restarts can briefly interrupt previews. Switch the review-specific checks and database guard deliberately at launch.
+
+## Image storage
+
+Only generated product and banner WebP files go to sfmoto-media. Both interfaces use https://media.sfmotostore.com. Public image links work even during preview, so keep proofs and customer requests on private storage. New uploads get unique names. Cache lifetimes are one day in browsers and seven days on Cloudflare. Purge deleted objects separately when immediate removal is required. Set NEXT_PUBLIC_MEDIA_URL in both frontend builds and supply the five R2 settings only to the API. Keep uploads backed up separately. The media bucket must never contain database backups.
+
+## Redeployment
+
+1. Use the S&F host guard in the local notes. Keep /opt/sf private. db.env belongs to PostgreSQL. api.env, site.env and gate.env are read-only container mounts. Keep the ticket secret identical only between API and site. Use independent signing keys for all other purposes.
+2. Sync only the allowlisted source under /opt/sf/build. Include the site mock/data.ts file for fixture type checking. The Dockerfile ignore list excludes environment files, private notes and keys. Build from the repository root with deploy/contabo/Dockerfile. Use target api, and target ui with APP=site or APP=web. Set NEXT_PUBLIC_SITE_URL=https://sfmotostore.com and NEXT_PUBLIC_API_URL to the corresponding frontend origin plus /api/v1 at build time. SSR uses the internal API hostname. Do not publish these images.
+3. Use a new immutable local tag per release. Tag completed images as localhost/sf-api, localhost/sf-site and localhost/sf-web with matching versions in deploy/contabo/compose.yaml. Keep pull_policy set to never. Review build logs in /opt/sf. The following manual procedure is for recovery.
+4. Back up the review DB first. Run Prisma migrate deploy only in an API container on sf-review with /opt/sf/api.env. Verify the default site_settings row exists with shop_orders_open=false before switching routes. Never run seed or reset.
+5. Mount deploy/contabo/gate.mjs and soon.html under /opt/sf/preview with apps/site/public/images/hero-headset.png copied as hero.png. Copy apps/site/public/sf-moto.svg and apps/site/public/images/sf-email-avatar.png into that directory too. The gateway serves the tab and touch icons even when the store is closed. Use the Coolify service compose definition and the external networks in deploy/contabo/compose.yaml. Keep all app ports unpublished. Apply deploy/contabo/routes.yaml under /data/coolify/proxy/dynamic/sf-review.yaml only after verifying the gateway.
+6. Check HTTP redirects, trusted HTTPS, the public page, a deep link, missing and invalid keys, preview access, office login page, catalog data and checkout closure. Review logs without printing secrets or customer data.
+
+## Rollback and launch
+
+To suspend previews, route traffic to an isolated Coming Soon gateway without the app network. For a release rollback restore the prior image tags and compatible review snapshot. To undo the approved DNS change restore the two original proxied apex records and remove only the newly added admin and api records. Preserve all mail records.
+
+Before launch obtain owner approval, take a fresh backup and test restore, plan a final data sync with a write freeze, reconcile totals and media, configure production integrations and backups, test orders and notifications, and prepare a separate public routing policy. Never simply remove the preview gate from this copy.
+
+## Verification record
+
+Coolify showed Running in Edge for sf-review. The four containers sf-gate, sf-site, sf-web and sf-api ran with no published host ports. The database remains outside the Coolify lifecycle. The temporary Coming Soon container was removed after switching Traefik to sf-gate. The temporary Coolify setup token was revoked and deleted, and the management API was disabled again. Use the dashboard for future service operations.
+
+The review images carry the 20261221 tag. Run python3 deploy/contabo/check.py on the owner's Mac after DNS resolves. Verified the three TLS certificates at the intended IP, HTTP redirect, public Coming Soon and tab logo, hidden catalog and staff endpoints, invalid keys, cross-role rejection, header access and signed cookie access to /en and /en/login. The first cold request during startup failed before Nest was ready. It succeeded before switching public traffic. Coolify reports process state only. Check the HTTP responses after each deployment.
+
+During initial DNS propagation the Mac's router resolver returned no A answers for the two new subdomains, including after a cache flush. Edge showed DNS_PROBE_FINISHED_NXDOMAIN. Cloudflare and Google public DNS both returned the correct addresses. HTTPS checks used the VPS IP with the original hostnames and certificate validation. No system DNS overrides were installed.
+
+The snapshot has 19 products with slugs, zero published and two otherwise eligible at current B2C prices. The catalog correctly returns an empty list. No publishing flags were changed. The admin hostname later resolved on the Mac. The root now redirects locked visitors to `/__preview`, while protected routes still return 403 without staff access. After resetting only the review owner’s password, Edge reached the authenticated dashboard. No real checkout was attempted.
+
+## Ledger reconciliation on 21 December 2026
+
+The initial snapshot had 139 ledger entries. A read-only comparison of transaction IDs against the live office found one subsequent server expense and no review-only entries. A single transaction on `sf-review-db` copied the expense, one partner credit, two cycle allocations and one audit event with their original IDs. The review ledger reached 140 entries. Both the credit and the combined allocations matched the expense. The review password was verified unchanged. Private reconciliation details are in the ignored local Contabo notes.
+
+This was a one-time transfer. Later live entries need a new comparison by ID. Check linked records and totals before importing anything. Restoring the original snapshot would lose the reconciliation and the review password reset.

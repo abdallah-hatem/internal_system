@@ -1,4 +1,31 @@
 {
+  "bannerEditor": {
+    "title": "Homepage banners",
+    "hint": "Upload a photo with the subject on the right. Leave titles blank to use catalogue names. Visible banners appear in pairs after the hero, categories, best sellers and store benefits, in that order.",
+    "product": "Product",
+    "category": "Category",
+    "visible": "Visible",
+    "add": "Add banner",
+    "up": "Move earlier",
+    "down": "Move later",
+    "remove": "Remove",
+    "destination": "Link to",
+    "choose": "Choose a destination",
+    "hidden": "Unavailable in the store. This banner is hidden.",
+    "image": "Upload image",
+    "replace": "Replace image",
+    "uploading": "Uploading…",
+    "failed": "Upload failed. Choose a JPG, PNG or WebP up to 8 MB.",
+    "titleEn": "English title",
+    "titleAr": "Arabic title",
+    "red": "Red tint",
+    "missing": "Choose both an image and a destination.",
+    "retry": "Reload destinations"
+  },
+  "deliveryPin": {
+    "title": "Delivery pin",
+    "maps": "Open in Google Maps"
+  },
   "common": {
     "appName": "S&F System",
     "loading": "Loading...",

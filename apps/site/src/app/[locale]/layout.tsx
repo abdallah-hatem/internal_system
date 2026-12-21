@@ -37,6 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   if (!isLocale(locale)) return {};
   const t = await getTranslations({ locale, namespace: 'meta' });
   return {
+    icons: { icon: '/sf-moto.svg', apple: '/images/sf-email-avatar.png' },
     metadataBase: new URL(siteUrl()),
     title: { default: t('title'), template: `%s · ${t('siteName')}` },
     description: t('description'),

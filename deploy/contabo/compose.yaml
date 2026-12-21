@@ -1,0 +1,42 @@
+services:
+  sf-gate:
+    image: node:22-alpine
+    pull_policy: never
+    user: "1000:1000"
+    command: ["node", "--env-file=/run/keys", "/preview/gate.mjs"]
+    volumes:
+      - /opt/sf/preview:/preview:ro
+      - /opt/sf/gate.env:/run/keys:ro
+    networks: [sf-review, coolify]
+    restart: unless-stopped
+  sf-api:
+    image: localhost/sf-api:20261221
+    pull_policy: never
+    command: ["node", "--env-file=/run/keys", "dist/src/main.js"]
+    volumes:
+      - /opt/sf/api.env:/run/keys:ro
+      - sf-uploads:/srv/apps/api/uploads
+    networks: [sf-review]
+    restart: unless-stopped
+  sf-site:
+    image: localhost/sf-site:20261221
+    pull_policy: never
+    command: ["node", "--env-file=/run/keys", "node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+    volumes:
+      - /opt/sf/site.env:/run/keys:ro
+    networks: [sf-review]
+    restart: unless-stopped
+  sf-web:
+    image: localhost/sf-web:20261221
+    pull_policy: never
+    environment:
+      NEXT_PUBLIC_API_URL: https://admin.sfmotostore.com/api/v1
+    networks: [sf-review]
+    restart: unless-stopped
+networks:
+  sf-review:
+    external: true
+  coolify:
+    external: true
+volumes:
+  sf-uploads:

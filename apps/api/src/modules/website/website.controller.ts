@@ -1,5 +1,5 @@
 import {
-  Body,
+  Body, Post, UploadedFile, UseInterceptors,
   Controller,
   Get,
   Param,
@@ -8,6 +8,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { MAX_UPLOAD_BYTES } from '../files/image-pipeline';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -25,6 +27,17 @@ export class WebsiteController {
     private website: WebsiteService,
     private shopSettings: ShopSettingsService,
   ) {}
+
+  @Get('banner-targets')
+  async bannerTargets() {
+    return { data: await this.shopSettings.bannerTargets() };
+  }
+
+  @Post('banner-images')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  async bannerImage(@UploadedFile() file?: { buffer: Buffer }) {
+    return { data: await this.shopSettings.uploadBanner(file?.buffer) };
+  }
 
   @Get('shop-settings')
   @ApiOperation({

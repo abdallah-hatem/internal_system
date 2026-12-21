@@ -395,13 +395,16 @@ suite('shop orders (Postgres)', () => {
         response: { code: 'VALIDATION_FAILED' },
       });
       const email = 'rider@example.invalid';
-      const addressed = { ...signed, buyer: { ...input.buyer, email } };
+      const pin = { lat: 30.043432, lng: 31.235123 };
+      const addressed = { ...signed, buyer: { ...input.buyer, email }, address: { ...input.address, pin } };
       const placed = await orders.place(addressed, '', shopper);
       expect((await orders.place(addressed, '', shopper)).created).toBe(false);
       expect(send).toHaveBeenCalledTimes(1);
       const saved = await prisma.shopOrder.findUniqueOrThrow({
         where: { number: placed.order.number },
       });
+      expect(orders.presentOffice(await orders.load(saved.id), '').deliveryPin).toEqual(pin);
+      expect(placed.order).not.toHaveProperty('deliveryPin');
       for (const action of ['confirm', 'ship', 'deliver'] as const) {
         await act(saved.id, action);
       }

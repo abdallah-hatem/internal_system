@@ -1,0 +1,77 @@
+import http from 'node:http';
+import { timingSafeEqual, createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const store = 'sfmotostore.com';
+const admin = 'admin.' + store;
+const api = 'api.' + store;
+const {STORE_KEY, STAFF_KEY} = process.env;
+if (![STORE_KEY, STAFF_KEY].every(k => /^[a-f0-9]{64}$/.test(k))) throw Error('Missing preview keys');
+const soon = readFileSync('/preview/soon.html');
+const icon = readFileSync('/preview/sf-moto.svg');
+const apple = readFileSync('/preview/sf-email-avatar.png');
+const hero = readFileSync('/preview/hero.png');
+const equal = (a,b) => typeof a === 'string' && Buffer.byteLength(a) === b.length &&
+  timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+http.createServer(async (req,res) => {
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('X-Robots-Tag','noindex, nofollow');
+  res.setHeader('Referrer-Policy','no-referrer');
+  function send(status, body='', type='text/plain') {
+    res.writeHead(status, {'Content-Type':type});
+    res.end(body);
+  }
+  const host = req.headers.host;
+  if (![store,admin,api].includes(host) || !req.url.startsWith('/')) return send(404);
+  if (host === store && ['/sf-moto.svg','/favicon.ico'].includes(req.url)) return send(200, icon, 'image/svg+xml');
+  if (host === store && req.url === '/images/sf-email-avatar.png') return send(200, apple, 'image/png');
+  const key = host === store ? STORE_KEY : STAFF_KEY;
+  const sign = exp => createHmac('sha256',key).update(host+'|'+exp).digest('hex');
+  const cookies = (req.headers.cookie || '').split(/;\s*/);
+  const name = '__Host-sf_preview=';
+  const [exp,sig] = (cookies.find(c=>c.startsWith(name)) || '').slice(name.length).split('.');
+  const now = Math.floor(Date.now()/1000);
+  const valid = equal(req.headers['x-sf-preview'],key);
+  if (req.url === '/__preview') {
+    // Preserve Origin for the same-site form POST while keeping external referrals private.
+    res.setHeader('Referrer-Policy','same-origin');
+    if (req.method === 'GET') return send(200,'<!doctype html><meta name="viewport" content="width=device-width"><title>S&amp;F private preview</title><style>body{background:#101218;color:white;font:18px system-ui;margin:12% auto;max-width:360px;padding:20px}input,button{box-sizing:border-box;width:100%;padding:14px;border-radius:8px;border:0;font:inherit;margin-top:12px}button{background:#ed2637;color:white;font-weight:bold}</style><h1>S&amp;F Moto</h1><form method="post"><label>Private preview key<input required type="password" name="key" autocomplete="off"></label><button>Open preview →</button></form>','text/html; charset=utf-8');
+    if (req.method !== 'POST' || req.headers.origin !== 'https://'+host) return send(403);
+    let body = '';
+    try { for await (const part of req) {body += part; if (body.length > 256) return send(413);} }
+    catch {return send(400);}
+    if (!valid && !equal(new URLSearchParams(body).get('key'),key)) return send(403,'Invalid key');
+    const expiry = now+86400;
+    res.setHeader('Set-Cookie', name+expiry+'.'+sign(expiry)+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400');
+    res.setHeader('Location','/');
+    return send(303);
+  }
+  if (!valid && !(Number(exp)>now && equal(sig,sign(exp)))) {
+    if (host === admin && req.url.split('?')[0] === '/' && ['GET','HEAD'].includes(req.method)) {
+      res.setHeader('Location','/__preview');
+      return send(302);
+    }
+    if (host !== store || !['GET','HEAD'].includes(req.method) || req.url.startsWith('/api/')) return send(403);
+    if (req.url === '/coming-soon.png') return send(200,hero,'image/png');
+    return send(200,soon,'text/html; charset=utf-8');
+  }
+  const backend = host===api || req.url.startsWith('/api/v1/') || req.url.startsWith('/uploads/');
+  if (backend && host===store && !/^\/api\/v1\/public\/shop\/(config|categories|products)([/?]|$)/.test(req.url)) return send(403);
+  if (backend && !['GET','HEAD','OPTIONS'].includes(req.method) &&
+      (host===store || /\/public\/shop/i.test(req.url))) return send(403);
+  const headers = {...req.headers};
+  for (const h of Object.keys(headers)) if (/^(x-sf-preview|forwarded|x-forwarded-.*|x-real-ip|connection|proxy-authorization)$/i.test(h)) delete headers[h];
+  headers.cookie = cookies.filter(c=>!c.startsWith(name)).join('; ');
+  headers['x-forwarded-proto']='https';
+  headers['x-forwarded-host']=host;
+  const proxy = http.request({hostname:backend?'sf-api':host===store?'sf-site':'sf-web',
+    port:backend?3001:3000,method:req.method,path:req.url,headers},up=>{
+    delete up.headers['cache-control'];
+    delete up.headers['x-robots-tag'];
+    res.writeHead(up.statusCode,up.headers);
+    up.pipe(res);
+  });
+  proxy.on('error',()=>res.headersSent?res.destroy():send(503,'Preview temporarily unavailable'));
+  req.pipe(proxy);
+}).listen(8080);

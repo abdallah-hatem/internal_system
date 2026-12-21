@@ -49,6 +49,13 @@ export class ShopPublicController {
     private orders: ShopOrdersService,
   ) {}
 
+  @Get('banners/:id')
+  @Header('Content-Type', 'image/webp')
+  @Header('Cache-Control', 'public, max-age=86400')
+  async banner(@Param('id') id: string, @Res() res: Response) {
+    res.send(await this.settings.bannerImage(id));
+  }
+
   @Get('config')
   @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120')
   @ApiOperation({

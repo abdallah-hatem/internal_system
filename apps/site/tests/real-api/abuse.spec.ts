@@ -162,9 +162,9 @@ test('a governorate switched off in the CMS cannot be chosen at checkout, and th
     await page.getByRole('button', { name: 'أضف للسلة' }).click();
     await page.getByTestId('cart-link').click();
     await page.getByRole('link', { name: 'متابعة الطلب' }).click();
-    const select = page.getByLabel('المحافظة');
-    await expect(select.locator('option[value="CAI"]')).toHaveCount(1);
-    await expect(select.locator('option[value="ALX"]')).toHaveCount(0);
+    await page.locator('#co-governorate').click();
+    await expect(page.getByRole('option', { name: 'القاهرة', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'الإسكندرية', exact: true })).toHaveCount(0);
 
     const phone = newPhone();
     const res = await placeViaApi(request, orderBody({ productId: y30.id, phone, governorate: 'ALX' }));

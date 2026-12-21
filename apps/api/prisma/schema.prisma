@@ -2255,6 +2255,7 @@ model SiteSettings {
   /// `DeliveryFee[]`: a fee per governorate, and whether it is delivered to at all.
   shopDeliveryFees        Json     @default("[]") @map("shop_delivery_fees")
   /// `ShopPages`: about, delivery & returns, privacy and terms, in both languages.
+  shopBanners             Json     @default("[]") @map("shop_banners")
   shopPages               Json     @default("{}") @map("shop_pages")
   updatedByUserId         String?  @map("updated_by_user_id") @db.Uuid
   updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz()
@@ -2338,6 +2339,8 @@ model ShopOrder {
   /// An EGYPT_GOVERNORATES code.
   governorate    String
   city           String
+  deliveryLatitude  Float? @map("delivery_latitude")
+  deliveryLongitude Float? @map("delivery_longitude")
   addressLine    String            @map("address_line")
   addressNotes   String?           @map("address_notes")
   /// The goods, at the server's B2C prices when it was placed.

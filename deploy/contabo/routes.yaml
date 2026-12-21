@@ -1,0 +1,35 @@
+http:
+  routers:
+    sf-http:
+      entryPoints: [http]
+      rule: Host(`sfmotostore.com`) || Host(`admin.sfmotostore.com`) || Host(`api.sfmotostore.com`)
+      middlewares: [sf-tls]
+      service: sf-preview
+    sf-https-0:
+      entryPoints: [https]
+      rule: Host(`sfmotostore.com`)
+      tls:
+        certResolver: letsencrypt
+      service: sf-preview
+    sf-https-1:
+      entryPoints: [https]
+      rule: Host(`admin.sfmotostore.com`)
+      tls:
+        certResolver: letsencrypt
+      service: sf-preview
+    sf-https-2:
+      entryPoints: [https]
+      rule: Host(`api.sfmotostore.com`)
+      tls:
+        certResolver: letsencrypt
+      service: sf-preview
+  middlewares:
+    sf-tls:
+      redirectScheme:
+        scheme: https
+        permanent: true
+  services:
+    sf-preview:
+      loadBalancer:
+        servers:
+          - url: http://sf-gate:8080

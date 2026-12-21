@@ -326,6 +326,15 @@ describe('parseOrRefuse', () => {
     paymentMethod: 'COD',
     lines: [{ productId: '9b2f1c1e-1111-4111-8111-111111111111', qty: 1 }],
   };
+  it('accepts complete coordinates and rejects partial or out-of-range pins', () => {
+    const valid = (pin: unknown) => createShopOrderSchema.safeParse({
+      ...good, address: { ...good.address, pin },
+    }).success;
+    expect(valid({ lat: 30.04, lng: 31.23 })).toBe(true);
+    expect(valid({ lat: 30 })).toBe(false);
+    expect(valid({ lat: 95, lng: 10 })).toBe(false);
+    expect(valid({ lat: 3, lng: -185 })).toBe(false);
+  });
   it('normalises an Egyptian mobile however it was typed', () => {
     expect(parseOrRefuse(createShopOrderSchema, good).buyer.phone).toBe(
       '01012345678',

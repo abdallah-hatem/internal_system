@@ -5,7 +5,7 @@ on:
     # `dev` is where work lands (CLAUDE.md §14). Running here means the full
     # suite runs on GitHub after every merge, instead of an agent re-running
     # it locally; a red run is what brings an agent in.
-    branches: [master, main, dev, v2]
+    branches: [master, main, dev, v2, prod]
   pull_request:
 
 # A newer push to the same branch makes the older run worthless.

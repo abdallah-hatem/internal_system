@@ -26,6 +26,7 @@ function imageHosts(): { protocol: 'http' | 'https'; hostname: string }[] {
     }
   };
   add(API_URL);
+  if (process.env.NEXT_PUBLIC_MEDIA_URL) add(process.env.NEXT_PUBLIC_MEDIA_URL);
   for (const h of (process.env.IMAGE_HOSTS ?? '').split(',').map((s) => s.trim()).filter(Boolean)) add(h);
   return out;
 }

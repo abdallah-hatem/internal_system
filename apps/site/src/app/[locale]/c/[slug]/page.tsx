@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { CatalogueSkeleton } from '@/components/shop/shop-skeletons';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
@@ -28,14 +30,16 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!category) notFound();
   const { search, sort, page } = readCatalogueParams(await searchParams);
   return (
-    <Catalogue
-      categories={categories}
-      category={category}
-      search={search}
-      sort={sort}
-      page={page}
-      basePath={`/c/${category.slug}`}
-      title={pick(locale, category.name, category.nameAr)}
-    />
+    <Suspense fallback={<CatalogueSkeleton />}>
+      <Catalogue
+        categories={categories}
+        category={category}
+        search={search}
+        sort={sort}
+        page={page}
+        basePath={`/c/${category.slug}`}
+        title={pick(locale, category.name, category.nameAr)}
+      />
+    </Suspense>
   );
 }

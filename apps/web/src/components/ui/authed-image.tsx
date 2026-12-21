@@ -67,17 +67,33 @@ export function useAuthedObjectUrl(path: string) {
   };
 }
 
-export function AuthedImage({
-  objectKey,
-  alt = '',
-  className,
-  fallback,
-}: {
+type PhotoProps = {
   objectKey: string;
   alt?: string;
   className?: string;
   fallback?: React.ReactNode;
-}) {
+};
+
+export function AuthedImage(props: PhotoProps) {
+  const origin = process.env.NEXT_PUBLIC_MEDIA_URL;
+  if (origin && /^products\/[a-f0-9-]{36}\/[a-f0-9-]{36}-(original|card|thumb)\.webp$/.test(props.objectKey)) {
+    return <PublicPhoto key={props.objectKey} {...props} src={origin + '/' + props.objectKey} />;
+  }
+  return <PrivatePhoto {...props} />;
+}
+
+function PublicPhoto({ src, alt = '', className, fallback }: PhotoProps & { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <>{fallback}</>;
+  return <img src={src} alt={alt} className={className} onError={() => setFailed(true)} />;
+}
+
+function PrivatePhoto({
+  objectKey,
+  alt = '',
+  className,
+  fallback,
+}: PhotoProps) {
   const { src, failed, markFailed } = useAuthedObjectUrl(`/files/download/${objectKey}`);
 
   if (failed && fallback !== undefined) return <>{fallback}</>;

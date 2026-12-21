@@ -21,6 +21,6 @@ Sessions expire after seven days. Each provider subject has separate order histo
 
 Checkout starts with the verified Google or Apple email, falling back to the previous delivery email if the provider supplies none. A signed-in buyer must confirm a valid address by completing the email field. Guests can leave it empty. Editing the delivery email never changes which account owns the order.
 
-On the API server set `SHOP_EMAIL_API_KEY` to a Resend sending key and `SHOP_EMAIL_FROM` to an address on the verified sending domain. For Apple Hide My Email, [register the sender with Apple and configure SPF or DKIM](https://developer.apple.com/help/account/capabilities/configure-private-email-relay-service/). Test a relay address and a regular inbox before launch.
+On the API server set `SHOP_EMAIL_API_KEY` to a sending-only Resend key restricted to `sfmotostore.com` and `SHOP_EMAIL_FROM` to `S&F Moto <orders@sfmotostore.com>`. Use a separate key for production. Set `STORE_ORIGIN` to the storefront URL that recipients can open. For Apple Hide My Email, [register the sender with Apple and configure SPF or DKIM](https://developer.apple.com/help/account/capabilities/configure-private-email-relay-service/). Test a relay address and a regular inbox before launch.
 
 Every status change triggers an email attempt in the checkout language when the order has a recipient and sending is configured. A failed send leaves the order intact. The office can still contact the buyer manually and buyers can always track with order number and phone.

@@ -1,15 +1,22 @@
+import { randomUUID } from 'node:crypto';
+import { isUuid } from '../../common/uuid';
+import { processImage } from '../files/image-pipeline';
+import { storageForEnvironment } from '../files/storage';
+import { LISTABLE, CURRENT_B2C_PRICE } from './shop-catalogue.service';
 import { Injectable } from '@nestjs/common';
 import type { SiteSettings } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { SITE_SETTINGS_AUDIT_ID } from '../website/site-settings-audit';
-import { badRequest } from '../../common/api-error';
+import { badRequest, notFound } from '../../common/api-error';
 import {
   EGYPT_GOVERNORATES,
   SHOP_HOLD_MINUTES,
   deliveryFeeSchema,
   shopPagesSchema,
+  shopBannersSchema,
+  type ShopBanner,
   shopSettingsSchema,
   type DeliveryFee,
   type ShopConfig,
@@ -101,6 +108,7 @@ export class ShopSettingsService {
         shopFreeDeliveryFromEgp: s.freeDeliveryFromEgp,
         shopDeliveryFees: s.deliveryFees,
         shopPages: s.pages,
+        shopBanners: s.banners,
         updatedByUserId: actorId,
       },
     });
@@ -115,11 +123,63 @@ export class ShopSettingsService {
     return toSettings(updated);
   }
 
+  async uploadBanner(file?: Buffer) {
+    if (!file) throw badRequest('IMAGE_REQUIRED', 'Choose an image.');
+    const [image] = await processImage(file);
+    const imageId = randomUUID();
+    await storageForEnvironment().put(`banners/${imageId}.webp`, image.bytes);
+    return { imageId };
+  }
+
+  async bannerImage(id: string) {
+    if (isUuid(id)) {
+      try {
+        return await storageForEnvironment().get(`banners/${id}.webp`);
+      } catch {
+        // Missing artwork should not break the store.
+      }
+    }
+    throw notFound('Banner image');
+  }
+
+  async bannerTargets(ids?: string[]) {
+    const [products, categories] = await Promise.all([
+      this.prisma.product.findMany({
+        where: { ...LISTABLE, ...(ids && { id: { in: ids } }) },
+        select: { id: true, name: true, nameAr: true, slug: true, prices: CURRENT_B2C_PRICE },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.category.findMany({
+        where: { slug: { not: null }, products: { some: LISTABLE }, ...(ids && { id: { in: ids } }) },
+        select: { id: true, name: true, nameAr: true, slug: true },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
+    return [
+      ...products.map(({prices, ...p}) => ({ ...p, kind: 'product', priceEgp: prices[0].amount.toFixed(2) })),
+      ...categories.map(c => ({ ...c, kind: 'category', priceEgp: null })),
+    ];
+  }
+
+  private async resolveBanners(rows: ShopBanner[]) {
+    const active = rows.filter(row => row.visible);
+    if (!active.length) return [];
+    const targets = await this.bannerTargets(active.map(row => row.targetId));
+    return active.flatMap(row => {
+      const target = targets.find(t => t.kind === row.kind && t.id === row.targetId);
+      if (!target?.slug) return [];
+      return [{ ...row, slug: target.slug, priceEgp: target.priceEgp,
+        titleEn: row.titleEn || target.name,
+        titleAr: row.titleAr || target.nameAr || row.titleEn || target.name }];
+    });
+  }
+
   async publicConfig(): Promise<ShopConfig> {
     const row = await this.row();
     const s = toSettings(row);
     const names = new Map(EGYPT_GOVERNORATES.map((g) => [g.code, g]));
     return {
+      banners: await this.resolveBanners(s.banners ?? []),
       brandNameEn: row.brandNameEn,
       brandNameAr: row.brandNameAr,
       taglineEn: row.taglineEn,
@@ -177,6 +237,7 @@ export function toSettings(row: SiteSettings): ShopSettings {
     row.shopPages && typeof row.shopPages === 'object' ? row.shopPages : {};
   const pages = shopPagesSchema.safeParse({ ...EMPTY_PAGES, ...stored });
   return {
+    banners: shopBannersSchema.catch([]).parse(row.shopBanners),
     ordersOpen: row.shopOrdersOpen,
     instapayAddress: row.shopInstapayAddress,
     instapayAccountName: row.shopInstapayAccountName,

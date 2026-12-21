@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy the tested S&F prod commit
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/sf
+Environment=SF_CHECK_KEYS=/opt/sf/gate.env
+ExecStart=/bin/bash /opt/sf/release.sh
+TimeoutStartSec=90min
+UMask=0077

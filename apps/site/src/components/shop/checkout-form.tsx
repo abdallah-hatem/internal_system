@@ -20,6 +20,7 @@ import { useCartProducts } from '@/lib/use-cart-products';
 import { useErrorText } from '@/lib/use-error-text';
 import { pick, productName } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
+import { DeliveryMap, type PinChoice } from './delivery-map';
 import { Money } from './money';
 
 type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
@@ -39,6 +40,7 @@ export function CheckoutForm({ config, initial, sid }: {
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pin, setPin] = useState<PinChoice | null>(null);
   const [step, setStep] = useState(0);
   const stepTitle = useRef<HTMLHeadingElement>(null);
   const steps = ['delivery', 'payment', 'review'];
@@ -60,6 +62,7 @@ export function CheckoutForm({ config, initial, sid }: {
   const govName = config.deliveryFees.find((f) => f.governorate === input.governorate);
 
   const update = (k: keyof CheckoutInput, value: string) => {
+    if (k === 'governorate' && value !== input.governorate) setPin(null);
     setInput((s) => ({ ...s, [k]: k === 'phone' ? nextPhoneValue(s.phone, value) : value }));
     if (errors[k as CheckoutField]) setErrors((er) => ({ ...er, [k]: undefined }));
   };
@@ -87,6 +90,11 @@ export function CheckoutForm({ config, initial, sid }: {
       else focus();
       return;
     }
+    if (pin && !pin.confirmed) {
+      document.getElementById('confirm-pin')?.focus();
+      return;
+    }
+    if (pin) built.order.address.pin = pin.point;
     if (mobile && step < 2) {
       move(step + 1);
       return;
@@ -147,6 +155,7 @@ export function CheckoutForm({ config, initial, sid }: {
             <strong dir="auto">{input.name}</strong>
             <p><bdi>{input.phone}</bdi> {input.email && <bdi> · {input.email}</bdi>}</p>
             <p>{[input.line, input.city, govName && pick(locale, govName.nameEn, govName.nameAr)].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')}</p>
+            {pin?.confirmed && <p>{t('deliveryMap.confirmed')} · <bdi dir="ltr">{pin.point.lat}, {pin.point.lng}</bdi></p>}
             {input.notes && <p dir="auto">{input.notes}</p>}
             <div><Icon name="money" /><h3>{t('performance.method')}</h3><button type="button" disabled={submitting} onClick={() => move(1)}>{t('performance.edit')}</button></div>
             <strong>{method && t(`checkout.${method}`)}</strong>
@@ -191,6 +200,7 @@ export function CheckoutForm({ config, initial, sid }: {
               <textarea id="co-line" dir="auto" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
             </div>
           </Field>
+          <DeliveryMap key={input.governorate} value={pin} onChange={setPin} />
           <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')}>
             <div className="in">
               <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />

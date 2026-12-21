@@ -26,6 +26,7 @@ import {
   type ShopSettingsDraft,
 } from '@/lib/shop-settings-form';
 import { CMS_INPUT, CmsField } from './cms-field';
+import { BannerEditor } from './banner-editor';
 import { GovernorateFees } from './governorate-fees';
 
 export const SHOP_SETTINGS_KEY = ['website', 'shop-settings'] as const;
@@ -63,6 +64,8 @@ export function ShopSettingsForm({
   onDraft: (draft: ShopSettingsDraft | null) => void;
 }) {
   const t = useTranslations('shopSettings');
+  const tb = useTranslations('bannerEditor');
+  const [uploading, setUploading] = useState(false);
   const qc = useQueryClient();
   const apiError = useApiError();
   const [tried, setTried] = useState(false);
@@ -98,6 +101,7 @@ export function ShopSettingsForm({
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (uploading) return;
     setTried(true);
     if (Object.keys(validateDraft(form)).length > 0) {
       setRefusal(t('invalid'));
@@ -167,7 +171,10 @@ export function ShopSettingsForm({
   const qrOk = /^https?:\/\/\S+$/i.test(form.instapayQrUrl.trim());
 
   return (
-    <form noValidate onSubmit={submit} data-testid="shop-settings-form" className="space-y-6 pb-24">
+    <form inert={uploading || save.isPending} noValidate onSubmit={submit} data-testid="shop-settings-form" className="space-y-6 pb-24">
+      <Panel title={tb('title')} hint={tb('hint')}>
+        <BannerEditor rows={form.banners ?? []} onChange={banners => edit({ banners })} invalid={!!errors.banners} onBusy={setUploading} />
+      </Panel>
       <Panel title={t('orders')}>
         <Checkbox
           name="ordersOpen"
@@ -278,7 +285,7 @@ export function ShopSettingsForm({
         {dirty && (
           <button
             type="button"
-            disabled={save.isPending}
+            disabled={uploading || save.isPending}
             onClick={() => {
               onDraft(null);
               setTried(false);
@@ -291,7 +298,7 @@ export function ShopSettingsForm({
         )}
         <button
           type="submit"
-          disabled={!dirty || save.isPending}
+          disabled={!dirty || uploading || save.isPending}
           className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
         >
           {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

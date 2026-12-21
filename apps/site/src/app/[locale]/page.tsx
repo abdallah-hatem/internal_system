@@ -4,6 +4,7 @@ import { SearchBox } from '@/components/layout/header-search';
 import { Suspense } from 'react';
 import { Lamp, Lamps } from '@/components/shop/lamps';
 import { CategoryTile } from '@/components/shop/category-tile';
+import { HomeBanners } from '@/components/shop/home-banners';
 import { Hero } from '@/components/shop/hero';
 import { ProductCard } from '@/components/shop/product-card';
 import { Forward, Icon } from '@/components/ui/icons';
@@ -24,6 +25,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
     api.categories(opts).catch(() => []),
     api.products({ sort: 'featured', pageSize: 6 }, opts).catch(() => null),
   ]);
+  const banners = config.banners ?? [];
   const board: ShopProduct[] = best?.data ?? [];
   const title = pick(locale, config.heroTitleEn, config.heroTitleAr).trim() || t('h1');
   const lead = pick(locale, config.heroSubtitleEn, config.heroSubtitleAr).trim() || t('lead');
@@ -34,6 +36,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
         <Suspense fallback={null}><SearchBox variant="hero" /></Suspense>
       </div>
       <Hero title={title} lead={lead} />
+      <HomeBanners banners={banners.slice(0, 2)} first />
       {categories.length > 0 && (
         <section className="sec wrap" aria-labelledby="cats-h">
           <div className="sec-h">
@@ -49,6 +52,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
           </div>
         </section>
       )}
+      <HomeBanners banners={banners.slice(2, 4)} />
       <section className="sec wrap pt-0" aria-labelledby="best-h">
         <div className="sec-h">
           <h2 id="best-h" className="disp">
@@ -69,6 +73,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
           </div>
         )}
       </section>
+      <HomeBanners banners={banners.slice(4, 6)} />
       <section className="sec wrap pt-0" aria-label={t('reasons')}>
         <Lamps label={t('reasons')}>
           <Lamp index={0} icon={<Icon name="truck" />} title={t('reasonDeliveryTitle')} body={t('reasonDeliveryBody')} />
@@ -77,6 +82,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
           <Lamp index={3} icon={<Icon name="whatsapp" />} title={t('reasonWhatsappTitle')} body={t('reasonWhatsappBody')} />
         </Lamps>
       </section>
+      <HomeBanners banners={banners.slice(6, 8)} />
     </>
   );
 }

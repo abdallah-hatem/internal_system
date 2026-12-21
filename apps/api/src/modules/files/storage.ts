@@ -1,3 +1,4 @@
+import { mediaStorage } from './r2';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
@@ -134,18 +135,9 @@ export class VercelBlobStorage implements StorageAdapter {
   }
 }
 
-/**
- * Which one to use, decided once.
- *
- * By the token rather than by NODE_ENV: `BLOB_READ_WRITE_TOKEN` is what Vercel
- * injects when a blob store is attached, so the app follows what it has been
- * given instead of guessing from the environment name. Running production
- * locally against a disk still works, and a Vercel deploy with no store
- * attached fails loudly on first upload rather than writing into a directory
- * that is about to disappear.
- */
+// Public catalogue images can use R2 independently of protected attachments.
 export function storageForEnvironment(): StorageAdapter {
-  return process.env.BLOB_READ_WRITE_TOKEN
+  return mediaStorage(process.env.BLOB_READ_WRITE_TOKEN
     ? new VercelBlobStorage()
-    : new LocalDiskStorage();
+    : new LocalDiskStorage());
 }

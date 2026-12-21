@@ -21,6 +21,21 @@ function FormSkeleton({ shop = false }: { shop?: boolean }) {
   const panel = 'rounded-[10px] border border-border bg-card p-4 sm:p-6';
   return shop ? (
     <SkeletonRegion testId="website-form-skeleton" className="space-y-6">
+      <div className={panel + ' space-y-4'}>
+        <SkeletonText size="lg" className="w-44" />
+        <SkeletonText className="w-3/4" />
+        <div className="grid gap-4 lg:grid-cols-2">
+          {repeat(2, (i) => (
+            <div key={i} className="space-y-3 rounded-xl border border-border p-3">
+              <SkeletonText className="w-24" />
+              <Skeleton className="aspect-[2.1] w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-1/2" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
       {repeat(4, (i) => (
         <div key={i} className={panel + ' space-y-4'}>
           <SkeletonText size="lg" className="w-36" />

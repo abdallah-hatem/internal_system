@@ -24,6 +24,7 @@ export interface FeeRow {
 }
 
 export interface ShopSettingsDraft {
+  banners?: ShopSettings['banners'];
   ordersOpen: boolean;
   instapayAddress: string;
   instapayAccountName: string;
@@ -48,6 +49,7 @@ const asTyped = (money: string | null) => (money === null ? '' : money.replace(/
 export function toDraft(s: ShopSettings): ShopSettingsDraft {
   const stored = new Map(s.deliveryFees.map((f) => [f.governorate, f]));
   return {
+    banners: s.banners,
     ordersOpen: s.ordersOpen,
     instapayAddress: s.instapayAddress,
     instapayAccountName: s.instapayAccountName,
@@ -69,6 +71,7 @@ const orNull = (v: string) => (v.trim() === '' ? null : v.trim());
 
 export function toPayload(d: ShopSettingsDraft): ShopSettings {
   return {
+    banners: d.banners,
     ordersOpen: d.ordersOpen,
     instapayAddress: d.instapayAddress.trim(),
     instapayAccountName: d.instapayAccountName.trim(),

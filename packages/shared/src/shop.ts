@@ -146,7 +146,28 @@ export const shopPagesSchema = z.object({
 });
 export type ShopPages = z.infer<typeof shopPagesSchema>;
 
+export const deliveryPinSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+export type DeliveryPin = z.infer<typeof deliveryPinSchema>;
+
+export const shopBannerSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(['product', 'category']),
+  targetId: z.string().uuid(),
+  imageId: z.string().uuid(),
+  titleEn: z.string().trim().max(36),
+  titleAr: z.string().trim().max(36),
+  tone: z.enum(['dark', 'red']),
+  visible: z.boolean(),
+});
+export type ShopBanner = z.infer<typeof shopBannerSchema>;
+export const shopBannersSchema = z.array(shopBannerSchema).max(8)
+  .refine(rows => new Set(rows.map(row => row.id)).size === rows.length);
+
 export const shopSettingsSchema = z.object({
+  banners: shopBannersSchema.optional(),
   /** Off: the site shows products but refuses new orders (SHOP_CLOSED). */
   ordersOpen: z.boolean(),
   instapayAddress: z.string().trim().max(80),
@@ -166,6 +187,10 @@ export type ShopSettings = z.infer<typeof shopSettingsSchema>;
 
 /** GET /public/shop/config — brand and hero come from the existing website settings. */
 export const shopConfigSchema = z.object({
+  banners: z.array(shopBannerSchema.extend({
+    slug: z.string(),
+    priceEgp: moneyStringSchema.nullable(),
+  })).optional(),
   brandNameEn: z.string(),
   brandNameAr: z.string(),
   taglineEn: z.string(),
@@ -240,6 +265,7 @@ export const createShopOrderSchema = z.object({
     email: z.string().trim().email().max(120).optional().or(z.literal('').transform(() => undefined)),
   }),
   address: z.object({
+    pin: deliveryPinSchema.optional(),
     governorate: governorateCodeSchema,
     city: z.string().trim().min(2).max(80),
     line: z.string().trim().min(5).max(240),
@@ -308,6 +334,7 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   version: z.number().int(),
   buyerPhone: z.string(),
   buyerEmail: z.string().nullable(),
+  deliveryPin: deliveryPinSchema.nullable().optional(),
   addressLine: z.string(),
   addressNotes: z.string().nullable(),
   customerId: z.string().uuid().nullable(),

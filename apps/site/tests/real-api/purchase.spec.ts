@@ -75,7 +75,7 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
   placed.push(number);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('حوّل عبر إنستاباي');
   await expect(page.locator('.amt .money')).toContainText('1,575.00');
-  await expect(page.getByText(number).first()).toBeVisible();
+  await expect(page.getByText(number).filter({ visible: true }).first()).toBeVisible();
   expect((await o.orderByNumber(number)).status).toBe('AWAITING_PAYMENT');
   await shot(page, 'instapay-5-pay', p);
 

@@ -1,0 +1,7 @@
+.delivery-map { clear: both; padding: 14px; border-radius: 14px; border: 1px solid var(--line2); margin-block: 16px; background: var(--panel2); font-size: 15px; }
+.delivery-map .pin-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.delivery-map button:not(.btn) { min-height: 42px; color: var(--redtx); font-weight: 750; }
+.delivery-map strong { display: inline-flex; gap: 6px; align-items: center; }
+.delivery-map .btn { margin-top: 8px; width: 100%; }
+.delivery-map .pin-map { height: clamp(245px,34vh,355px); border-radius: 10px; margin-block: 10px; isolation: isolate; }
+.delivery-map .delivery-marker::before { content: ""; display: block; width: 32px; height: 32px; background: radial-gradient(circle,white 25%,#de1125 26%); border: 3px solid white; border-radius: 50% 50% 50% 0; box-shadow: 0 3px 9px #0005; transform: rotate(-45deg); }

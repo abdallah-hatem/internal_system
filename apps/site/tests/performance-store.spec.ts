@@ -42,7 +42,7 @@ test('phone lookup protects the receipt, then shows COD confirmation, shipping a
   await page.fill('#lk-number', number);
   await page.fill('#lk-phone', '01012345677');
   await page.locator('.lookup-form button').click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('.lookup-form').getByRole('alert')).toBeVisible();
   await page.fill('#lk-phone', phone);
   await page.locator('.lookup-form button').click();
   await expect(page).toHaveURL(/\/en\/order\/SF-90871$/);

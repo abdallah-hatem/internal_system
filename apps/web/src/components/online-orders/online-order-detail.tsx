@@ -69,6 +69,7 @@ export function OnlineOrderDetail({
   onClose: () => void;
 }) {
   const t = useTranslations('onlineOrders');
+  const tp = useTranslations('deliveryPin');
   const td = useTranslations('onlineOrders.detail');
   const locale = useLocale();
   const qc = useQueryClient();
@@ -261,6 +262,15 @@ export function OnlineOrderDetail({
                   <p>
                     <bdi>{order.addressLine}</bdi>
                   </p>
+                  {order.deliveryPin && (
+                    <div className="my-2 rounded-lg border border-border bg-muted/30 p-3">
+                      <p className="font-semibold">{tp('title')}</p>
+                      <bdi dir="ltr">{order.deliveryPin.lat}, {order.deliveryPin.lng}</bdi>
+                      <a className="mt-2 block font-semibold text-primary underline underline-offset-4"
+                        href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryPin.lat},${order.deliveryPin.lng}`}
+                        target="_blank" rel="noopener noreferrer">{tp('maps')} ↗</a>
+                    </div>
+                  )}
                   {order.addressNotes && (
                     <p className="text-muted-foreground">
                       {td('notes')}: <bdi>{order.addressNotes}</bdi>

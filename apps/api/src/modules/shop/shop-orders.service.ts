@@ -362,6 +362,8 @@ export class ShopOrdersService {
           buyerEmail: input.buyer.email ?? null,
           governorate: input.address.governorate,
           city: input.address.city,
+          deliveryLatitude: input.address.pin?.lat,
+          deliveryLongitude: input.address.pin?.lng,
           addressLine: input.address.line,
           addressNotes: input.address.notes || null,
           subtotal,
@@ -777,6 +779,8 @@ export class ShopOrdersService {
       version: o.version,
       buyerPhone: o.buyerPhone,
       buyerEmail: o.buyerEmail,
+      deliveryPin: o.deliveryLatitude != null && o.deliveryLongitude != null
+        ? { lat: o.deliveryLatitude, lng: o.deliveryLongitude } : null,
       addressLine: o.addressLine,
       addressNotes: o.addressNotes,
       customerId: o.customerId,

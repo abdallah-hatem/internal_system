@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>S&amp;F Moto</title>
+  <rect width="32" height="32" rx="7" fill="#0a0d12"/>
+  <path fill="#ff3345" d="M8 8h5L7 24H2zm8 0h5l-6 16h-5z"/>
+  <path fill="#fff" d="M24 8h6l-6 16h-6z"/>
+</svg>
