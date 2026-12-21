@@ -137,7 +137,9 @@ export class VercelBlobStorage implements StorageAdapter {
 
 // Public catalogue images can use R2 independently of protected attachments.
 export function storageForEnvironment(): StorageAdapter {
-  return mediaStorage(process.env.BLOB_READ_WRITE_TOKEN
-    ? new VercelBlobStorage()
-    : new LocalDiskStorage());
+  return mediaStorage(
+    process.env.BLOB_READ_WRITE_TOKEN
+      ? new VercelBlobStorage()
+      : new LocalDiskStorage(),
+  );
 }

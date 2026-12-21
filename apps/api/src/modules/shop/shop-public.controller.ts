@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -52,8 +53,10 @@ export class ShopPublicController {
   @Get('banners/:id')
   @Header('Content-Type', 'image/webp')
   @Header('Cache-Control', 'public, max-age=86400')
-  async banner(@Param('id') id: string, @Res() res: Response) {
-    res.send(await this.settings.bannerImage(id));
+  async banner(@Param('id') id: string) {
+    return new StreamableFile(await this.settings.bannerImage(id), {
+      type: 'image/webp',
+    });
   }
 
   @Get('config')

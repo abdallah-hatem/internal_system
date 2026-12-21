@@ -779,8 +779,10 @@ export class ShopOrdersService {
       version: o.version,
       buyerPhone: o.buyerPhone,
       buyerEmail: o.buyerEmail,
-      deliveryPin: o.deliveryLatitude != null && o.deliveryLongitude != null
-        ? { lat: o.deliveryLatitude, lng: o.deliveryLongitude } : null,
+      deliveryPin:
+        o.deliveryLatitude != null && o.deliveryLongitude != null
+          ? { lat: o.deliveryLatitude, lng: o.deliveryLongitude }
+          : null,
       addressLine: o.addressLine,
       addressNotes: o.addressNotes,
       customerId: o.customerId,

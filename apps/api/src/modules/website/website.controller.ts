@@ -1,5 +1,8 @@
 import {
-  Body, Post, UploadedFile, UseInterceptors,
+  Body,
+  Post,
+  UploadedFile,
+  UseInterceptors,
   Controller,
   Get,
   Param,
@@ -34,7 +37,9 @@ export class WebsiteController {
   }
 
   @Post('banner-images')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }),
+  )
   async bannerImage(@UploadedFile() file?: { buffer: Buffer }) {
     return { data: await this.shopSettings.uploadBanner(file?.buffer) };
   }

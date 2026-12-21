@@ -327,9 +327,11 @@ describe('parseOrRefuse', () => {
     lines: [{ productId: '9b2f1c1e-1111-4111-8111-111111111111', qty: 1 }],
   };
   it('accepts complete coordinates and rejects partial or out-of-range pins', () => {
-    const valid = (pin: unknown) => createShopOrderSchema.safeParse({
-      ...good, address: { ...good.address, pin },
-    }).success;
+    const valid = (pin: unknown) =>
+      createShopOrderSchema.safeParse({
+        ...good,
+        address: { ...good.address, pin },
+      }).success;
     expect(valid({ lat: 30.04, lng: 31.23 })).toBe(true);
     expect(valid({ lat: 30 })).toBe(false);
     expect(valid({ lat: 95, lng: 10 })).toBe(false);

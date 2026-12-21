@@ -146,31 +146,53 @@ export class ShopSettingsService {
     const [products, categories] = await Promise.all([
       this.prisma.product.findMany({
         where: { ...LISTABLE, ...(ids && { id: { in: ids } }) },
-        select: { id: true, name: true, nameAr: true, slug: true, prices: CURRENT_B2C_PRICE },
+        select: {
+          id: true,
+          name: true,
+          nameAr: true,
+          slug: true,
+          prices: CURRENT_B2C_PRICE,
+        },
         orderBy: { name: 'asc' },
       }),
       this.prisma.category.findMany({
-        where: { slug: { not: null }, products: { some: LISTABLE }, ...(ids && { id: { in: ids } }) },
+        where: {
+          slug: { not: null },
+          products: { some: LISTABLE },
+          ...(ids && { id: { in: ids } }),
+        },
         select: { id: true, name: true, nameAr: true, slug: true },
         orderBy: { name: 'asc' },
       }),
     ]);
     return [
-      ...products.map(({prices, ...p}) => ({ ...p, kind: 'product', priceEgp: prices[0].amount.toFixed(2) })),
-      ...categories.map(c => ({ ...c, kind: 'category', priceEgp: null })),
+      ...products.map(({ prices, ...p }) => ({
+        ...p,
+        kind: 'product',
+        priceEgp: prices[0].amount.toFixed(2),
+      })),
+      ...categories.map((c) => ({ ...c, kind: 'category', priceEgp: null })),
     ];
   }
 
   private async resolveBanners(rows: ShopBanner[]) {
-    const active = rows.filter(row => row.visible);
+    const active = rows.filter((row) => row.visible);
     if (!active.length) return [];
-    const targets = await this.bannerTargets(active.map(row => row.targetId));
-    return active.flatMap(row => {
-      const target = targets.find(t => t.kind === row.kind && t.id === row.targetId);
+    const targets = await this.bannerTargets(active.map((row) => row.targetId));
+    return active.flatMap((row) => {
+      const target = targets.find(
+        (t) => t.kind === row.kind && t.id === row.targetId,
+      );
       if (!target?.slug) return [];
-      return [{ ...row, slug: target.slug, priceEgp: target.priceEgp,
-        titleEn: row.titleEn || target.name,
-        titleAr: row.titleAr || target.nameAr || row.titleEn || target.name }];
+      return [
+        {
+          ...row,
+          slug: target.slug,
+          priceEgp: target.priceEgp,
+          titleEn: row.titleEn || target.name,
+          titleAr: row.titleAr || target.nameAr || row.titleEn || target.name,
+        },
+      ];
     });
   }
 

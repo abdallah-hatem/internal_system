@@ -7,16 +7,22 @@ describe('Public image storage', () => {
       expect(publicMediaKey(`products/${id}/${id}-${variant}.webp`)).toBe(true);
     }
     expect(publicMediaKey(`banners/${id}.webp`)).toBe(true);
-    for (const key of ['../banners/' + id + '.webp', 'orders/a.pdf', 'products/a.png',
-      `product-requests/${id}/${id}-card.webp`, 'payment-proofs/' + id + '.webp']) {
+    for (const key of [
+      '../banners/' + id + '.webp',
+      'orders/a.pdf',
+      'products/a.png',
+      `product-requests/${id}/${id}-card.webp`,
+      'payment-proofs/' + id + '.webp',
+    ]) {
       expect(publicMediaKey(key)).toBe(false);
     }
   });
   it('rejects partial configuration', () => {
-    const old = process.env;
-    try {
-      process.env = { R2_BUCKET: 'test' };
-      expect(() => mediaStorage({put: jest.fn(), get: jest.fn(), delete: jest.fn()})).toThrow('Incomplete');
-    } finally { process.env = old; }
+    expect(() =>
+      mediaStorage(
+        { put: jest.fn(), get: jest.fn(), delete: jest.fn() },
+        { R2_BUCKET: 'test' },
+      ),
+    ).toThrow('Incomplete');
   });
 });
