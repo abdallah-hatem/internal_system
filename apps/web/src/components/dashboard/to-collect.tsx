@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote } from '@/components/ui/icons';
+import { Banknote, Check, Receipt } from '@/components/ui/icons';
 import { Link, useRouter } from '@/i18n/navigation';
 import { api } from '@/lib/api';
 import { useNumberFormat } from '@/lib/numbers';
@@ -75,6 +75,7 @@ export function ToCollect() {
       api.get('/customers/to-collect', { params: { limit: TO_COLLECT_ROWS } }).then((r) => r.data.data ?? r.data),
   });
   const rows = data?.rows ?? [];
+  const isSettled = !isLoading && !isError && data && rows.length === 0 && Number(data.totalOwed) === 0;
   const open = (r: ToCollectRow) => router.push(`/customers/${r.customerId}`);
 
   const amount = (r: ToCollectRow) => (
@@ -125,12 +126,22 @@ export function ToCollect() {
   ];
 
   return (
-    <section className="rounded-[10px] border border-border bg-card p-5 sm:p-6" data-testid="to-collect">
+    <section
+      className={`rounded-[10px] border border-border bg-card p-5 sm:p-6${isSettled ? ' flex flex-col' : ''}`}
+      data-testid="to-collect"
+    >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h3 className="apex-heading flex items-center gap-2 text-lg font-extrabold text-card-foreground">
           <Banknote aria-hidden="true" className="size-5 text-primary" />
           {t('toCollect')}
         </h3>
+        {isSettled && (
+          <Money
+            value={data.totalOwed}
+            className="text-base font-bold tabular-nums text-card-foreground"
+            currencyClassName="text-xs text-muted-foreground"
+          />
+        )}
         {rows.length > 0 && (
           <Link
             href="/customers?sort=balance"
@@ -142,10 +153,24 @@ export function ToCollect() {
         )}
       </div>
 
-      {isError ? (
+      {isError || (!isLoading && !isSettled && rows.length === 0) ? (
         <p role="alert" className="text-sm text-destructive">{t('toCollectError')}</p>
-      ) : !isLoading && rows.length === 0 ? (
-        <EmptyState icon={Banknote} title={t('toCollectEmpty')} description={t('toCollectEmptyHint')} className="py-6" />
+      ) : isSettled ? (
+        <EmptyState
+          className="flex-1 border-t border-border px-0 pt-8 pb-5"
+          icon={
+            <span className="relative flex size-14 shrink-0 items-center justify-center rounded-full bg-card ring-4 ring-success/5">
+              <span className="flex size-full items-center justify-center rounded-full bg-success/10 text-success">
+                <Receipt className="size-8" />
+              </span>
+              <span className="absolute end-0 bottom-0 grid size-5 place-items-center rounded-full bg-success text-card ring-2 ring-card">
+                <Check className="size-3.5" />
+              </span>
+            </span>
+          }
+          title={t('toCollectEmpty')}
+          description={t('toCollectEmptyHint')}
+        />
       ) : (
         <>
           {isLoading ? (

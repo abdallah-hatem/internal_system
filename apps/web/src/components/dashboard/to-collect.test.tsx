@@ -92,8 +92,22 @@ describe('To collect card (owner, 2026-10-15)', () => {
   it('nobody owing is an empty state with its hint — no table, no View all', async () => {
     show({ totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] });
     expect(await screen.findByText(en.dashboard.toCollectEmpty)).toBeTruthy();
+    expect(screen.getByText(en.dashboard.toCollectEmptyHint)).toBeTruthy();
+    expect(screen.getByTestId('to-collect').textContent).toContain('0.00 EGP');
     expect(screen.queryByTestId('to-collect-row')).toBeNull();
     expect(screen.queryByTestId('to-collect-all')).toBeNull();
+  });
+
+  it('shows the settled state in Arabic', async () => {
+    show({ totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] }, 'ar');
+    expect(await screen.findByText(ar.dashboard.toCollectEmpty)).toBeTruthy();
+    expect(screen.getByText(ar.dashboard.toCollectEmptyHint)).toBeTruthy();
+  });
+
+  it('never claims balances are clear when the API reports money owed without rows', async () => {
+    show({ ...DATA, rows: [] });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(en.dashboard.toCollectEmpty)).toBeNull();
   });
 
   it('a failed request says so and ends the loading state', async () => {
