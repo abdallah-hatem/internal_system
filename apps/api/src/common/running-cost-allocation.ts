@@ -303,11 +303,10 @@ async function writeParts(
   for (const [i, cycleId] of to.entries()) {
     // A cost of a piastre over two cycles: the empty part is no part.
     if (parts[i].lte(0)) continue;
-    await tx.runningCostAllocation.create({
-      data: { costEntryId, cycleId, amountEgp: parts[i] },
-    });
     out.push({ costEntryId, cycleId, amountEgp: parts[i] });
   }
+  // Keep the allocation lock and transaction short even with many open cycles.
+  if (out.length) await tx.runningCostAllocation.createMany({ data: out });
   return out;
 }
 

@@ -115,6 +115,7 @@ export function Select({
   };
   const [invalid, setInvalid] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const commandRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>();
 
@@ -214,6 +215,8 @@ export function Select({
         </PopoverTrigger>
 
         <PopoverContent
+          ref={panelRef}
+          tabIndex={-1}
           align="start"
           sideOffset={4}
           style={
@@ -237,7 +240,9 @@ export function Select({
             // waits to be tapped: focusing it raised the keyboard over the list
             // it was opened to show (owner 2026-10-23/24, the installed app too).
             e.preventDefault();
-            commandRef.current?.focus();
+            // cmdk forwards root focus to its input. Keep touch focus on
+            // the panel until the user explicitly taps the search field.
+            (showSearch ? panelRef : commandRef).current?.focus();
           }}
         >
           <Command

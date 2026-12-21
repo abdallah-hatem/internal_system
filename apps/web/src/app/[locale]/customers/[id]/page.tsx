@@ -801,8 +801,8 @@ function CustomerHeaderSkeleton() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <Skeleton className="size-12 shrink-0 rounded-xl" />
-          <div className="space-y-2">
-            <SkeletonText size="2xl" className="w-56" />
+          <div className="space-y-1.5">
+            <SkeletonText size="base" lineClassName="sm:h-7" className="w-56" />
             <SkeletonText className="w-44" />
           </div>
         </div>
@@ -815,7 +815,8 @@ function CustomerHeaderSkeleton() {
         {repeat(3, (i) => (
           <div key={i} className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-4">
             <SkeletonText size="xs" className="w-24" />
-            <Skeleton className="mt-2 h-7 w-32 rounded" />
+            <Skeleton className="mt-2 h-8 w-32 rounded" />
+            {i === 1 && <SkeletonText size="xs" className="w-24" lineClassName="mt-1" />}
           </div>
         ))}
       </div>

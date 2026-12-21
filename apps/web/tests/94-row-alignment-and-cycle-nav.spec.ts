@@ -150,14 +150,17 @@ test.describe('Field rows stay level when one shows its error', () => {
 
   test('TC-ROW-02: the category + over a half-filled product form: its own empty save shows "Required", cancel leaves the product form as typed', async ({ page }) => {
     await login(page);
-    await page.locator('aside a[href="/en/products"]').click();
-    await page.getByRole('button', { name: en.products.create }).first().click();
-    const name = page.locator('input[name="name"]').first();
+    await page.goto(`${BASE}/en/cycles?view=purchases`);
+    await page.getByRole('button', { name: en.purchases.create }).first().click();
+    await page.getByRole('button', { name: en.purchases.addItem }).first().click();
+    await page.locator('[data-quick-create="product"]').first().click();
+    const product = page.locator('[data-quick-create-dialog="product"]');
+    const name = product.locator('input[name="name"]');
     await expect(name).toBeVisible();
 
-    await page.locator('[role="dialog"] button[type="submit"]:visible').last().click();
+    await product.locator('button[type="submit"]').click();
     await expect(page.locator('[role="alert"]:visible').first()).toBeVisible();
-    let w = worst(await measureFieldRows(page));
+    let w = worst(await measureFieldRows(page, '[data-quick-create-dialog="product"]'));
     expect(w.lines).toBeGreaterThan(0);
     expect(Math.max(w.topDelta, w.heightDelta, w.actionDelta)).toBeLessThanOrEqual(1);
 

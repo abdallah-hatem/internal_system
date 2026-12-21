@@ -319,7 +319,7 @@
   },
   "tests/16-settlements.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 7
     }
   },
   "tests/17-shipping-costing.spec.ts": {

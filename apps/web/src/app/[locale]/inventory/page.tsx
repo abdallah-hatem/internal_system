@@ -221,7 +221,7 @@ function InventoryGroupSkeleton({ groupBy }: { groupBy: GroupMode }) {
   return (
     <section className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-primary bg-card">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/35 px-4 py-3">
-        <SkeletonText size="base" className="w-36" />
+        <SkeletonText className="w-36" />
         <div className="flex items-center gap-2">
           <SkeletonText size="xl" className="w-16" /><SkeletonText size="xl" className="w-32" />
         </div>

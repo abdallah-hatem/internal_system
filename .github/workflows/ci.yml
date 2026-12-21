@@ -131,13 +131,13 @@ jobs:
         # The *.db.spec.ts suites run only when INTEGRATION_DATABASE_URL is set; without
         # it CI skipped every one of them. They get a database of their own: they leave
         # core partners and running costs behind, and on the e2e database every new cycle
-        # then had six partners. One file at a time: they share running costs.
+        # then had six partners. Each file gets a fresh clone so running costs cannot leak across suites.
         env:
-          INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motorcycle_parts_jest
+          INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motorcycle_parts_jest_template
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE motorcycle_parts_jest"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE motorcycle_parts_jest_template"
           DATABASE_URL="$INTEGRATION_DATABASE_URL" npx prisma migrate deploy
-          npx jest --ci --runInBand
+          npx jest --ci --runInBand --env="$PWD/test/isolated-postgres.cjs"
 
       - name: Build API
         working-directory: apps/api
@@ -155,7 +155,10 @@ jobs:
       - name: Start API
         working-directory: apps/api
         run: |
-          AI_PROVIDER=stub AI_API_KEY=stub AI_BASE_URL=http://localhost:3199 node dist/src/main &
+          # Ephemeral Web Push keys let the subscription checks run without live credentials.
+          read -r VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY <<< "$(node -e 'const keys = require("web-push").generateVAPIDKeys(); console.log(keys.publicKey, keys.privateKey)')"
+          export VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY
+          AI_PROVIDER=stub AI_MODEL=stub AI_API_KEY=stub AI_BASE_URL=http://localhost:3199 node dist/src/main &
           echo $! > "$RUNNER_TEMP/api.pid"
           for i in $(seq 1 30); do
             curl -fsS http://localhost:3001/api/docs >/dev/null && break
@@ -183,6 +186,11 @@ jobs:
 
       - name: End-to-end tests
         id: e2e
+        env:
+          I3_SHOTS: "1"
+          L5_SHOTS: "1"
+          L6_SHOTS: "1"
+          L8_SHOTS: "1"
         working-directory: apps/web
         run: npx playwright test
 

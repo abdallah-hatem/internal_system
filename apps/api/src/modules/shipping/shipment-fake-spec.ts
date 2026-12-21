@@ -995,7 +995,7 @@ export function fakePrisma(db: Store) {
     // Running costs shared to selling cycles (§8, 2026-11-08): none here.
     runningCostAllocation: {
       findMany: () => after([]),
-      create: ({ data }: Row) => after(data),
+      createMany: ({ data }: Row) => after({ count: data.length }),
       deleteMany: () => after({ count: 0 }),
     },
     // Profit taken before settlement (§8, 2026-11-08): none in these worlds.

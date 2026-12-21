@@ -128,6 +128,8 @@ async function openOrder(page: Page, orderNo: string) {
     .getByRole("main")
     .getByPlaceholder(messages("en").sales.search)
     .fill(orderNo);
+  await expect(page).toHaveURL(new RegExp(`[?&]q=${orderNo}(&|$)`));
+  await expect(page.getByTestId("sale-row")).toHaveCount(1);
   await page
     .getByRole("button", {
       name: messages("en").sales.openOrder.replace("{orderNo}", orderNo),
@@ -421,7 +423,7 @@ test.describe("Selling below cost — the confirm step, approval and price list 
     const req = (await made.json()).data;
 
     await login(page);
-    await openNav(page, messages("en").nav.requests);
+    await page.goto("/en/requests");
     const card = page
       .getByTestId("order-request-card")
       .filter({ hasText: req.requestNo });

@@ -115,6 +115,7 @@ for (const locale of ['en', 'ar'] as Locale[]) {
       await main.getByPlaceholder(m.customers.search).fill(shop.displayName);
       await main.getByRole('link', { name: shop.displayName, exact: true }).filter({ visible: true }).first().click();
       await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/, { timeout: 15000 });
+      await page.getByTestId('customer-tab-statement').click();
       await expect(page.getByTestId('customer-statement')).toBeVisible();
       await page.getByTestId('customer-statement').scrollIntoViewIfNeeded();
       await shot(page, `statement-${tag}`);

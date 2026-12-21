@@ -78,12 +78,12 @@ function CategoryCardSkeleton() {
   return (
     <div
       data-testid="skeleton-row"
-      className="flex flex-col gap-3 rounded-[10px] border border-border border-t-[3px] border-t-primary/40 bg-card p-5"
+      className="flex flex-col gap-4 rounded-[10px] border border-border border-t-[3px] border-t-primary/40 bg-card p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <Skeleton className="size-9 shrink-0 rounded-[8px]" />
-          <div className="space-y-1.5">
+          <div className="space-y-0.5">
             <SkeletonText size="base" className="w-28" />
             <SkeletonText size="xs" className="w-20" />
           </div>
@@ -91,12 +91,12 @@ function CategoryCardSkeleton() {
         <Skeleton className="h-5 w-16 rounded-full" />
       </div>
       <div className="space-y-2">
-        <Skeleton className="h-11 w-full rounded-[7px]" />
-        <Skeleton className="h-11 w-full rounded-[7px]" />
+        <Skeleton className="h-[46px] w-full rounded-[7px]" />
+        <Skeleton className="h-[46px] w-full rounded-[7px]" />
       </div>
       <div className="flex items-center justify-between border-t border-border/70 pt-3">
-        <Skeleton className="h-7 w-16 rounded-[6px]" />
-        <Skeleton className="size-7 rounded-[6px]" />
+        <Skeleton className="h-[30px] w-16 rounded-[6px]" />
+        <Skeleton className="size-8 rounded-[6px]" />
       </div>
     </div>
   );
@@ -242,7 +242,7 @@ export default function CategoriesPage() {
       >
         {!searching && parents.length > 0 && (
           <button type="button" data-testid="toggle-all"
-            className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold"
             onClick={() => setCollapsed(allClosed ? [] : parents)}>
             {t(allClosed ? 'expandAll' : 'collapseAll')}
           </button>

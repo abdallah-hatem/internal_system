@@ -346,7 +346,7 @@ function fakePrisma() {
     },
     // No running cost waits in these worlds (§8, 2026-11-08).
     runningCostAllocation: {
-      create: ({ data }: Row) => Promise.resolve(data),
+      createMany: ({ data }: Row) => Promise.resolve({ count: data.length }),
     },
     financialTransaction: {
       findMany: () => Promise.resolve([]),

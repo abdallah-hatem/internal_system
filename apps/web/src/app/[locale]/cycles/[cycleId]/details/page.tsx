@@ -403,8 +403,8 @@ function CycleDetailSkeleton({
           <div key={i} className={cn(statFrame(), 'flex min-w-0 flex-col')}>
             <div className="flex flex-col gap-1 px-4 pb-3.5 pt-4">
               <StatHeadSkeleton label="w-20" />
-              <Skeleton className="h-7 w-28" />
-              <Skeleton className="mt-1 h-3 w-36 max-w-full" />
+              <Skeleton className="h-8 w-28" />
+              <Skeleton className={cn('mt-1 h-4 w-36 max-w-full', i === 0 && 'max-sm:h-8')} />
             </div>
           </div>
         ))}
@@ -416,7 +416,7 @@ function CycleDetailSkeleton({
           {repeat(stepCount, (i) => (
             <div key={i} className="flex flex-1 flex-col gap-1.5">
               <Skeleton className="h-1.5 w-full rounded-[3px]" />
-              <Skeleton className="h-3 w-10" />
+              <Skeleton className="h-4 w-10" />
             </div>
           ))}
         </div>
@@ -425,7 +425,7 @@ function CycleDetailSkeleton({
       {/* Underline tabs bar */}
       <div className="scrollbar-clean flex gap-1 overflow-x-auto border-b border-border">
         {tabLabels.map((label) => (
-          <span key={label} className="px-4 py-2.5 text-sm font-semibold text-muted-foreground">
+          <span key={label} className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-muted-foreground">
             {label}
           </span>
         ))}

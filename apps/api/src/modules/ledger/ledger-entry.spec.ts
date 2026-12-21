@@ -59,7 +59,7 @@ function setup() {
     runningCostAllocation: {
       findMany: jest.fn().mockResolvedValue([]),
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-      create: jest.fn(),
+      createMany: jest.fn(),
     },
     $executeRaw: jest.fn().mockResolvedValue(0),
     financialTransaction: {

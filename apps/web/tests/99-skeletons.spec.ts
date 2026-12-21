@@ -100,7 +100,7 @@ test.beforeAll(async ({ request }) => {
   }
 });
 
-const skeletons = (page: Page) => page.getByTestId('skeleton').filter({ visible: true });
+const skeletons = (page: Page) => page.locator('[data-skeleton]').filter({ visible: true });
 const skeletonRows = (page: Page) => page.getByTestId('skeleton-row').filter({ visible: true });
 
 /** The skeleton is up, "Loading..." is not content, and it has `rows` rows. Returns the first row's box. */
@@ -148,7 +148,7 @@ function realHeightAt(page: Page, box: { x: number; y: number; width: number; he
 }
 
 async function expectSameHeight(page: Page, box: { x: number; y: number; width: number; height: number }) {
-  await expect(page.getByTestId('skeleton')).toHaveCount(0);
+  await expect(page.locator('[data-skeleton]')).toHaveCount(0);
   await expect
     .poll(async () => Math.abs((await realHeightAt(page, box)) - box.height), {
       message: `skeleton row ${box.height}px tall; the real row that landed in its place differs (or nothing landed there)`,
@@ -303,7 +303,7 @@ for (const viewport of [
       await expectSkeleton(page, CARD_PAGE_SIZE);
       gate.release();
       const main = page.getByRole('main');
-      await expect(page.getByTestId('skeleton')).toHaveCount(0);
+      await expect(page.locator('[data-skeleton]')).toHaveCount(0);
       // The list opens oldest first (owner 2026-11-06), so the part made above is
       // not on page one: what must stay is whatever row is on screen now.
       // A product's card carries its name (v2: Products is a card grid).
@@ -313,9 +313,9 @@ for (const viewport of [
 
       // Typing in the search while anything it asks for is held.
       gate.hold();
-      await main.getByPlaceholder(m.products.search).pressSequentially('Skeleton', { delay: 30 });
+      await main.getByPlaceholder(m.products.search).pressSequentially(`Skeleton ${stamp}`, { delay: 30 });
       await page.waitForTimeout(800);
-      await expect(page.getByTestId('skeleton')).toHaveCount(0);
+      await expect(page.locator('[data-skeleton]')).toHaveCount(0);
       await expect(main.getByText(firstRow, { exact: true }).filter({ visible: true }).first()).toBeVisible();
       gate.release();
       // Let through, the search lands and finds the part.
@@ -323,12 +323,12 @@ for (const viewport of [
 
       // Away and back: the cached list is shown at once while it refreshes.
       await go(page, m.nav.inventory);
-      await expect(page.getByTestId('skeleton')).toHaveCount(0);
+      await expect(page.locator('[data-skeleton]')).toHaveCount(0);
       gate.hold();
       await go(page, m.nav.products);
       await expect(main.getByPlaceholder(m.products.search)).toBeVisible();
       await page.waitForTimeout(800);
-      await expect(page.getByTestId('skeleton')).toHaveCount(0);
+      await expect(page.locator('[data-skeleton]')).toHaveCount(0);
       gate.release();
     });
   });

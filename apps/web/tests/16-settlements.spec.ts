@@ -7,7 +7,7 @@
  */
 import { test, expect, Page } from '@playwright/test';
 import { WEB as BASE, API } from './support/env';
-import { allPages, cycleByCode, settleableCycle } from './support/fixtures';
+import { aCorePartnerUser, apiCtx, investorSession, owedOrder, stockedProduct, allPages, cycleByCode, settleableCycle } from './support/fixtures';
 
 const EMAIL = 'abdallah@motoparts.com';
 const PASSWORD = 'password123';
@@ -170,28 +170,26 @@ test.describe('Settlements', () => {
   });
 
   test('TC-SET-08: API — an investor fee never touches capital', async ({ request }) => {
-    const auth = await request.post(`${API}/auth/login`, {
-      data: { email: EMAIL, password: PASSWORD },
-    });
-    const token = (await auth.json()).data.accessToken;
-    const headers = { Authorization: `Bearer ${token}` };
-
-    const list = await request.get(`${API}/settlements?limit=200`, { headers });
-    const settlements = (await list.json()).data;
-    const withInvestor = settlements.find((s: any) =>
-      s.lines?.some((l: any) => l.component === 'INVESTOR_FEE'),
-    );
-    test.skip(!withInvestor, 'No settlement with a temporary investor');
-
-    const lines = withInvestor.lines;
+    const { headers, mk } = await apiCtx(request);
+    const partner = await aCorePartnerUser(request, headers);
+    const investor = await investorSession(request, 'fee');
+    const label = `Fee ${Date.now()}`;
+    const { cycle, product } = await stockedProduct(request, headers, mk, label, 1, undefined, 1000, [
+      { participantType: 'CORE_PARTNER', partnerUserId: partner.id, contributionAmount: 600 },
+      { participantType: 'TEMP_INVESTOR', investorUserId: investor.user.id, contributionAmount: 400, investorFeePct: 10 },
+    ]);
+    const shop = await mk('customers', { displayName: label, type: 'B2B' });
+    await owedOrder(mk, shop.id, product.id, 3000);
+    const { lines } = await mk(`settlements/calculate/${cycle.id}`, {});
     const feeLine = lines.find((l: any) => l.component === 'INVESTOR_FEE');
-    const investorId = feeLine.participant.id;
+    expect(feeLine).toBeDefined();
+    const investorId = feeLine.participantId;
 
     const capital = lines.find(
-      (l: any) => l.participant.id === investorId && l.component === 'CAPITAL_RETURN',
+      (l: any) => l.participantId === investorId && l.component === 'CAPITAL_RETURN',
     );
     // The investor gets every unit of capital back; the fee comes off profit.
-    expect(Number(capital.amount)).toBeGreaterThan(0);
+    expect(Number(capital.amount)).toBe(400);
 
     const fee = Math.abs(Number(feeLine.amount));
     const received = lines

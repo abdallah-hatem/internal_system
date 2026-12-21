@@ -102,7 +102,6 @@ async function openCyclePhone(page: Page, code: string, id: string, locale: Loca
   await main.getByPlaceholder(messages(locale).cycles.search).fill(code);
   await main.getByTestId('cycle-card').filter({ hasText: code }).first().click();
   await expect(page).toHaveURL(new RegExp(`/cycles/${id}/details$`), { timeout: 15000 });
-  await page.locator('#cycle-tab-shipment').click();
   await expect(page.getByTestId('cycle-status')).toBeVisible();
 }
 
@@ -139,7 +138,9 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
 
+    await page.locator('#cycle-tab-overview').click();
     expect(await cards(page)).toEqual({ inChina: '50', toUae: '0', inUae: '0', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    await page.locator('#cycle-tab-shipment').click();
     // One place for the legs: each listed once, in the Shipment panel, and no
     // second Shipping card repeating them with its own Record delivery.
     await expect(page.getByTestId('shipment-leg')).toHaveCount(2);
@@ -162,8 +163,10 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
     // Exactly one Record delivery on the whole page: leg 1's, in its header.
     await expect(page.getByTestId('record-delivery')).toHaveCount(1);
     await expect(leg(page, legs[0].id).getByTestId('record-delivery')).toHaveCount(1);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toEqual({ inChina: '0', toUae: '50', inUae: '0', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
 
+    await page.locator('#cycle-tab-shipment').click();
     await leg(page, legs[0].id).getByTestId('record-delivery').click();
     const d = dialog(page, 'record-delivery');
     const pads = d.getByTestId('delivery-qty').first();
@@ -175,6 +178,7 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
     await expect(d).toHaveCount(0);
 
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.PARTLY_ARRIVED);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toEqual({ inChina: '0', toUae: '35', inUae: '15', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
     // Per product, too.
     const padRow = page.getByTestId('location-row').filter({ hasText: 'Brake pad' });
@@ -282,6 +286,7 @@ test.describe('Change status offers the fix for the leg it names', () => {
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.ARRIVED_UAE);
     expect(await statusOf(request, headers, cycle.id)).toBe('ARRIVED_UAE');
     // All of it reached Dubai; leg 2 has not left.
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toEqual({ inChina: '0', toUae: '0', inUae: '50', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
     expect(legs).toHaveLength(2);
   });
@@ -319,7 +324,9 @@ test.describe('Where the goods are', () => {
     const { cycle, legs } = await cycleWithLegs(request, 'UAE_DIRECT');
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
+    await page.locator('#cycle-tab-overview').click();
     expect(await cards(page)).toEqual({ inUae: '50', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    await page.locator('#cycle-tab-shipment').click();
     await expect(leg(page, legs[0].id).getByTestId('record-departure')).toHaveCount(0);
     await leg(page, legs[0].id).getByTestId('hand-over').click();
     const h = dialog(page, 'hand-over');
@@ -328,6 +335,7 @@ test.describe('Where the goods are', () => {
     await h.locator('#handover-pieces').fill('50');
     await h.getByRole('button', { name: en.common.save, exact: true }).click();
     await expect(h).toHaveCount(0);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toEqual({ inUae: '0', toEgypt: '50', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
   });
 
@@ -356,6 +364,7 @@ test.describe('Where the goods are', () => {
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
     // Pads: 40 = 6 on the way + 4 lost + 30 delivered (25 in: 6 sold, 19 left; 5 waiting). Chains: 10 in.
+    await page.locator('#cycle-tab-overview').click();
     expect(await cards(page)).toEqual({ inUae: '0', toEgypt: '6', inEgypt: '34', atShops: '0', sold: '6', lost: '4' });
     await expect(page.getByTestId('location-not-checked-in')).toHaveText('5 not checked in yet');
     const padRow = page.getByTestId('location-row').filter({ hasText: 'Brake pad' });
@@ -440,17 +449,13 @@ test.describe('I3 review screenshots', () => {
   for (const locale of ['en', 'ar'] as const) {
     test(`TC-I3-SHOT (${locale}): the cards, the shipping card actions, both dialogs, the refusal fix — desktop and phone`, async ({ page, request }) => {
       const m = messages(locale);
-      const { mk, cycle, legs, padItem, chainItem } = await cycleWithLegs(request, 'CHINA', {
-        departed: [1], status: ['FUNDING', 'PURCHASING', 'PREPARING', 'IN_TRANSIT'],
+      const { cycle, legs } = await cycleWithLegs(request, 'CHINA', {
+        status: ['FUNDING', 'PURCHASING', 'PREPARING'],
       });
-      await mk(`shipping/legs/${legs[0].id}/deliveries`, {
-        arrivedOn: daysAgo(8),
-        lines: [{ purchaseOrderItemId: padItem.id, qty: 30 }, { purchaseOrderItemId: chainItem.id, qty: 10 }],
-      });
-      await mk(`cycles/${cycle.id}/transition`, { status: 'ARRIVED_UAE' });
       await page.setViewportSize({ width: 1440, height: 900 });
       await login(page, locale);
       await openCycle(page, cycle.code, cycle.id, locale);
+      await page.locator('#cycle-tab-overview').click();
       await expect(page.getByTestId('goods-location')).toBeVisible();
       // The app's main column scrolls on its own, so a tall window shows the whole page.
       await page.setViewportSize({ width: 1440, height: 2600 });
@@ -458,28 +463,28 @@ test.describe('I3 review screenshots', () => {
       await page.setViewportSize({ width: 1024, height: 1400 });
       await page.screenshot({ path: `${SHOT_DIR}/cycle-details-cards-${locale}-1024.png` });
       await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator('#cycle-tab-shipment').click();
       await page.getByTestId('shipment-panel').scrollIntoViewIfNeeded();
       await page.getByTestId('shipment-panel').screenshot({ path: `${SHOT_DIR}/shipment-leg-actions-${locale}.png` });
 
-      await leg(page, legs[1].id).getByTestId('record-departure').click();
+      await leg(page, legs[0].id).getByTestId('record-departure').click();
       await expect(dialog(page, 'record-departure')).toBeVisible();
       await page.screenshot({ path: `${SHOT_DIR}/record-departure-dialog-${locale}.png` });
       await page.keyboard.press('Escape');
 
       await page.getByTestId('change-status').click();
       const status = page.getByTestId('change-status-dialog');
-      await status.locator('[data-status="IN_TRANSIT_TO_EGYPT"]').click();
+      await status.locator('[data-status="IN_TRANSIT"]').click();
       await expect(status.getByTestId('status-fix')).toBeVisible();
       await page.screenshot({ path: `${SHOT_DIR}/status-refusal-fix-departed-${locale}.png` });
       await status.getByTestId('status-fix').click();
       await dialog(page, 'record-departure').getByRole('button', { name: m.shipment.recordDeparture, exact: true }).click();
-      await expect(status.getByTestId('status-fix-saved')).toBeVisible();
+      await expect(status).toBeHidden();
+      await expect(page.getByTestId('cycle-status')).toHaveText(m.codes.cycleStatus.IN_TRANSIT);
       await page.screenshot({ path: `${SHOT_DIR}/status-fix-saved-${locale}.png` });
-      await status.locator('[data-status="IN_TRANSIT_TO_EGYPT"]').click();
-      await expect(page.getByTestId('cycle-status')).toHaveText(m.codes.cycleStatus.IN_TRANSIT_TO_EGYPT);
 
       await page.getByTestId('change-status').click();
-      await status.locator('[data-status="ARRIVED_EGYPT"]').click();
+      await status.locator('[data-status="ARRIVED_UAE"]').click();
       await expect(status.getByTestId('status-fix')).toBeVisible();
       await page.screenshot({ path: `${SHOT_DIR}/status-refusal-fix-arrived-${locale}.png` });
       await status.getByTestId('status-fix').click();
@@ -490,6 +495,7 @@ test.describe('I3 review screenshots', () => {
 
       await page.setViewportSize({ width: 375, height: 812 });
       await page.reload();
+      await page.locator('#cycle-tab-overview').click();
       await expect(page.getByTestId('goods-location')).toBeVisible();
       await page.screenshot({ path: `${SHOT_DIR}/cycle-details-cards-${locale}-phone-top.png` });
       await page.setViewportSize({ width: 375, height: 3000 });

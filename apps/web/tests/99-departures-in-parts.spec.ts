@@ -133,8 +133,10 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     const { headers, cycle, legs, padItem, chainItem } = await cycleWithLegs(request, 'CHINA');
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toMatchObject({ inChina: '50', toUae: '0' });
 
+    await page.locator('#cycle-tab-shipment').click();
     // The dialog starts every product at everything waiting.
     await leg(page, legs[0].id).getByTestId('record-departure').click();
     await expect(qty(page, padItem.id)).toHaveValue('40');
@@ -146,12 +148,14 @@ test.describe('Goods leave in parts, from the cycle page', () => {
 
     // Partly departed; 25 on the way, 25 still in China (15 pads, 10 chains).
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.PARTLY_DEPARTED);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toMatchObject({ inChina: '25', toUae: '25' });
     await expect(page.getByTestId('location-row').filter({ hasText: 'Brake pad' }).locator('[data-place="inChina"]')).toHaveText('15 in China');
     // The first departure moved the cycle on (L3).
     expect(await statusOf(request, headers, cycle.id)).toBe('IN_TRANSIT');
     await shot(page, 'cycle-partly-departed-en-1440');
 
+    await page.locator('#cycle-tab-shipment').click();
     // The second visit: what is left starts at what is left, and leaves.
     await leg(page, legs[0].id).getByTestId('record-departure').click();
     await expect(qty(page, padItem.id)).toHaveValue('15');
@@ -159,7 +163,9 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     await dialog(page, 'record-departure').getByRole('button', { name: en.shipment.recordDeparture, exact: true }).click();
     await expect(dialog(page, 'record-departure')).toHaveCount(0);
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.IN_TRANSIT);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toMatchObject({ inChina: '0', toUae: '50' });
+    await page.locator('#cycle-tab-shipment').click();
     await expect(leg(page, legs[0].id).getByTestId('record-departure')).toHaveCount(0);
     await expect(leg(page, legs[0].id).getByTestId('shipment-departure')).toHaveCount(2);
 
@@ -167,11 +173,13 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     await leg(page, legs[0].id).getByTestId('shipment-departure').nth(1).getByTestId('undo-departure').click();
     await dialog(page, 'undo-departure').getByRole('button', { name: en.shipment.undoDeparture, exact: true }).click();
     await expect(leg(page, legs[0].id).getByTestId('shipment-departure')).toHaveCount(1);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toMatchObject({ inChina: '25', toUae: '25' });
 
     // 20 pads reach Dubai: partly arrived AND partly departed, both said.
     expect((await deliver(request, headers, legs[0].id, padItem, 20, today())).status).toBeLessThan(300);
     await page.reload();
+    await page.locator('#cycle-tab-shipment').click();
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.PARTLY_ARRIVED, { timeout: 15000 });
     await expect(leg(page, legs[0].id).getByTestId('leg-partly-departed')).toHaveText(en.shipment.partlyDeparted);
     // The departure those pads came off is in use: no Undo now.
@@ -199,6 +207,7 @@ test.describe('Goods leave in parts, from the cycle page', () => {
 
     expect((await deliver(request, headers, legs[0].id, padItem, 30, daysAgo(10))).status).toBeLessThan(300);
     await page.reload();
+    await page.locator('#cycle-tab-shipment').click();
     await expect(leg(page, legs[1].id).getByTestId('record-departure')).toHaveCount(0);
     await leg(page, legs[1].id).getByTestId('hand-over').click({ timeout: 15000 });
     const h = dialog(page, 'hand-over');
@@ -208,6 +217,7 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     await h.locator('#handover-pieces').fill('18');
     await h.getByRole('button', { name: en.common.save, exact: true }).click();
     await expect(h).toHaveCount(0);
+    await page.locator('#cycle-tab-overview').click();
     await expect.poll(() => cards(page)).toMatchObject({ toUae: '20', inUae: '12', toEgypt: '18' });
     expect(await statusOf(request, headers, cycle.id)).toBe('IN_TRANSIT_TO_EGYPT');
   });
@@ -410,6 +420,7 @@ test.describe('Screens', () => {
         await depart(request, one.headers, one.legs[0].id, daysAgo(20));
         // Straight to its page: the list was loaded before this cycle existed.
         await page.goto(`${BASE}/${locale}/cycles/${one.cycle.id}/details`);
+        await page.locator('#cycle-tab-shipment').click();
         await expect(page.getByTestId('shipment-leg').first()).toBeVisible({ timeout: 15000 });
         await page.getByTestId('add-next-leg').click();
         await expect(page.locator('[data-leg-form="add-leg"]')).toBeVisible();

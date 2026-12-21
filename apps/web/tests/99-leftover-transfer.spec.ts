@@ -425,14 +425,8 @@ test.describe('Screenshots', () => {
         // The settlement fix, on A with its last 10 still there.
         const draft = await mk(`settlements/calculate/${a.id}`, {});
         await mk(`settlements/${draft.id}/approve`, {});
-        if (width < 768) {
-          await hideDevBadge(page);
-          await page.getByTestId('open-menu').filter({ visible: true }).first().click();
-          await page.locator(`a[href="/${locale}/settlements"]`).filter({ visible: true }).first().click();
-        } else {
-          await page.locator(`aside a[href="/${locale}/settlements"]`).filter({ visible: true }).first().click();
-        }
-        await expect(page).toHaveURL(new RegExp(`/${locale}/settlements$`));
+        if (width < 768) await page.getByTestId('open-menu').filter({ visible: true }).first().click();
+        await openView(page, 'settlements', locale);
         await page.locator(`[data-testid="settlement-card"][data-cycle="${a.code}"]`).getByRole('button', { name: m.settlementsPage.markPaid }).click();
         await expect(dialog(page, 'unsold-stock').getByTestId('unsold-move')).toBeVisible();
         await shot(page, `settlement-fix-${tag}`);

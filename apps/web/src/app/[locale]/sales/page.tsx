@@ -191,26 +191,25 @@ function SaleCardSkeleton() {
       className="flex flex-col overflow-hidden rounded-xl border border-t-[3px] border-border border-t-border bg-card"
     >
       <div className="flex items-start justify-between gap-2.5 p-4 pb-3">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1">
           <SkeletonText className="w-36" />
-          <SkeletonText size="xs" className="w-24" />
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Skeleton className="h-5 w-10 rounded" />
+          <Skeleton className="h-[21px] w-10 rounded" />
           <Skeleton className="h-5 w-20 rounded-full" />
         </div>
       </div>
       <div className="grid grid-cols-2 divide-x divide-border border-y border-border bg-background/55">
-        <div className="space-y-1 px-4 py-2.5">
+        <div className="space-y-0.5 px-4 py-2.5">
           <SkeletonText size="xs" className="w-12" />
           <SkeletonText className="w-24" />
         </div>
-        <div className="space-y-1 px-4 py-2.5">
+        <div className="space-y-0.5 px-4 py-2.5">
           <SkeletonText size="xs" className="w-16" />
           <SkeletonText className="w-20" />
         </div>
       </div>
-      <div className="space-y-1.5 px-4 py-3">
+      <div className="space-y-1.5 px-4 py-2.5">
         <div className="flex items-center justify-between">
           <SkeletonText size="xs" className="w-24" />
           <SkeletonText size="xs" className="w-8" />
@@ -219,7 +218,7 @@ function SaleCardSkeleton() {
       </div>
       <div className="mt-auto flex items-center justify-between border-t border-border bg-muted/30 px-4 py-2.5">
         <SkeletonText size="xs" className="w-20" />
-        <Skeleton className="h-7 w-24 rounded-lg" />
+        <Skeleton className="h-8 w-24 rounded-lg" />
       </div>
     </div>
   );
@@ -884,7 +883,7 @@ function SalesPageContent() {
                   branch: null,
                   from: null,
                   to: null,
-                  search: null,
+                  q: null,
                 })
               }
             />

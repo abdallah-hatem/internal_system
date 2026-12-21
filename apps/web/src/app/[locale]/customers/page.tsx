@@ -96,8 +96,8 @@ function CustomerCardSkeleton() {
       <div className="flex-1 p-4">
         <div className="flex items-start gap-3">
           <Skeleton className="size-10 shrink-0 rounded-lg" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <SkeletonText size="base" className="w-3/4" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <SkeletonText className="w-3/4" />
             <div className="flex items-center gap-1.5">
               <Skeleton className="h-5 w-12 rounded-full" />
               <Skeleton className="h-5 w-16 rounded-full" />
@@ -108,14 +108,14 @@ function CustomerCardSkeleton() {
           <SkeletonText size="xs" className="w-16" />
           <Skeleton className="h-7 w-32 rounded" />
         </div>
-        <div className="mt-3 space-y-1.5">
+        <div className="mt-3 space-y-1">
           <SkeletonText size="xs" className="w-28" />
           <SkeletonText size="xs" className="w-40" />
           <SkeletonText size="xs" className="w-32" />
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-border bg-muted/30 px-3 py-2">
-        <Skeleton className="h-7 w-20 rounded-lg" />
+        <Skeleton className="h-[30px] w-20 rounded-lg" />
         <Skeleton className="h-7 w-14 rounded-lg" />
         <Skeleton className="ms-auto h-5 w-12 rounded" />
       </div>

@@ -205,6 +205,8 @@ test.describe('Screens, line by line, in both languages (§8, 2026-11-08)', () =
         const rc = page.getByTestId('running-costs');
         await expect(rc).toContainText(m.partners.runningCostsTitle);
         await expect(rc.getByTestId('running-costs-shared')).toBeVisible();
+        await expect(rc).toContainText(m.partners.sharedToCycles);
+        if (locale === 'ar') await expect(rc).not.toContainText('Shared to cycles');
         await noSidewaysScroll(page);
         await rc.scrollIntoViewIfNeeded();
         await shot(page, `partners-running-costs-${tag}`, rc);
@@ -219,7 +221,6 @@ test.describe('Screens, line by line, in both languages (§8, 2026-11-08)', () =
         if (locale === 'ar') {
           await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
           await expect(partnerA.getByTestId('payout-breakdown')).not.toContainText('Capital back');
-          await expect(rc).not.toContainText('Shared to cycles');
         }
       });
     }

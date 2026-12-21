@@ -9,7 +9,7 @@
  *  The model is a stand-in served here (an OpenAI-style chat endpoint on
  *  STUB_PORT), so the real tools, preview, token and database run without a
  *  paid provider. Run the API with
- *    AI_PROVIDER=stub AI_API_KEY=stub AI_BASE_URL=http://localhost:3199
+ *    AI_PROVIDER=stub AI_MODEL=stub AI_API_KEY=stub AI_BASE_URL=http://localhost:3199
  *  — otherwise this suite skips itself.
  *
  *  The stub: "dashboard" → get_dashboard; "PAY|<shop>|<amount>" →

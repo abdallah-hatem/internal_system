@@ -74,13 +74,17 @@ async function clickCreate(page: Page, label: string) {
 
 const OPENERS: Opener[] = [
   {
-    name: 'new product',
+    name: 'new product from a purchase',
     slug: 'new-product',
     async open(page, locale) {
       const m = messages(locale);
-      await go(page, m.nav.products, locale);
-      await clickCreate(page, m.products.create);
-      return card(page);
+      // The standalone editor is a page. Purchases still opens the product dialog.
+      await go(page, m.nav.cycles, locale);
+      await page.getByRole('tab', { name: m.nav.purchases, exact: true }).click();
+      await clickCreate(page, m.purchases.create);
+      await page.getByRole('button', { name: m.purchases.addItem }).first().click();
+      await page.locator('[data-quick-create="product"]').first().click();
+      return cardIn(page.locator('[data-quick-create-dialog="product"]'));
     },
     primary: (l) => messages(l).common.create,
   },
@@ -90,7 +94,7 @@ const OPENERS: Opener[] = [
     async open(page, locale) {
       const m = messages(locale);
       await go(page, m.nav.products, locale);
-      await clickCreate(page, m.products.create);
+      await page.getByRole('main').getByTestId('create-action').click();
       await page.locator('[data-quick-create="category"]').first().click();
       const inner = cardIn(page.locator('[data-quick-create-dialog="category"]'));
       await expect(inner).toBeVisible();
@@ -114,7 +118,7 @@ const OPENERS: Opener[] = [
     slug: 'record-payment',
     async open(page, locale) {
       const m = messages(locale);
-      await go(page, m.nav.payments, locale);
+      await page.goto(`${BASE}/${locale}/payments`);
       await clickCreate(page, m.payments.create);
       return cardIn(page.locator('[data-record-payment-dialog]'));
     },
