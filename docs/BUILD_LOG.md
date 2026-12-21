@@ -3,6 +3,13 @@
 The Contabo release branch is `prod`, created from `v2`. Keep the existing Vercel office on `master` until the owner approves cutover. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-21 — R2 review release and CI follow-up
+
+- Verified the locked store, office and API on Contabo at `3fda2ef2`. The normal release timer still requires green CI. See [review results and media checks](CONTABO_REVIEW.md).
+- Verified temporary secondary uploads against the candidate and deployed admin APIs. The API stored three WebP sizes per upload in R2, Cloudflare served cached copies, and removal preserved the original primary. Added a local browser regression test for photo upload, reload and deletion.
+- Fixed both shipment form links to open Shipment directly. Updated cycle, delivery, refund and profit checks for the card layout and tab navigation. Verified the dashboard profit badge at four mobile widths in English and Arabic.
+- Full CI remains a launch blocker. Keep the visual comparisons enabled and inspect the changes before accepting replacement baselines.
+
 ### 2026-12-21 — Contabo review and ledger reconciliation
 
 - Set up isolated S&F Coolify and signed in through a local SSH tunnel. See [review operations and rollback](CONTABO_REVIEW.md). Credential locations and SSH instructions are in the ignored CONTABO.local.md.

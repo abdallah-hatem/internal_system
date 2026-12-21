@@ -245,7 +245,7 @@ test.describe('Skeletons: the profit pill on a phone', () => {
           const box = await expectSkeleton(page, DASHBOARD_ROWS(width));
           gate.release();
           // The pill landed, with the figure asked for.
-          const pill = page.getByTestId('stat-badge-phone').filter({ visible: true }).first();
+          const pill = page.getByTestId('tile-cashFromSales').getByTestId('stat-badge');
           await expect(pill).toContainText(Math.abs(p).toLocaleString('en-US'));
           await expectSameHeight(page, box);
         }

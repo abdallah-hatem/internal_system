@@ -4,7 +4,7 @@
  * ═══════════════════════════════════════════════════════════════════════
  *  Tests: create cycle, view details, status transitions, participants
  */
-import { pickCard } from './support/ui';
+import { openCycleByCode, pickCard } from './support/ui';
 import { test, expect } from '@playwright/test';
 import { apiCtx } from './support/fixtures';
 import { WEB as BASE, API } from './support/env';
@@ -141,8 +141,7 @@ test.describe('Import Cycles Flow', () => {
     const { mk } = await apiCtx(request);
     const cycle = await mk('cycles', { originType: 'UAE_DIRECT', currency: 'EGP' });
     await login(page);
-    await page.goto(`${BASE}/en/cycles`);
-    await page.locator('tr', { hasText: cycle.code }).getByTestId('cycle-details').click();
+    await openCycleByCode(page, cycle.code);
     await expect(page).toHaveURL(new RegExp(`/cycles/${cycle.id}/details$`), { timeout: 15000 });
     await expect(page.getByTestId('change-status')).toBeVisible();
   });

@@ -138,3 +138,34 @@ test.describe('R1c — the catalogue offers a partner every write, on rows an in
     await expect(page.getByTestId('price-readonly')).toHaveCount(0);
   });
 });
+
+test('TC-CAT-07: a partner can add, reload and remove a product photo', async ({ page, request }) => {
+  const { mk } = await apiCtx(request);
+  const name = `Photo check ${Date.now()}`;
+  const category = await mk('categories', { name });
+  await mk('products', { name, categoryId: category.id, minStock: 0 });
+  await login(page, EMAIL);
+  await openList(page, '/products', name);
+  await page.getByRole('link', { name }).first().click();
+
+  const add = page.getByTestId('add-photo-action');
+  const photos = page.locator('section').filter({ has: add }).last();
+  await expect(photos.getByTestId('product-empty-image')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await add.click();
+  await (await chooser).setFiles({
+    name: 'sample.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
+  });
+  await expect(photos.getByTestId('main-photo-badge')).toBeVisible();
+  await page.reload();
+  await expect(photos.getByTestId('main-photo-badge')).toBeVisible();
+  await expect(photos.locator('li img')).toHaveJSProperty('naturalWidth', 1);
+  await photos.locator('li').hover();
+  await photos.getByTestId('delete-photo-action').click();
+  await expect(photos.getByTestId('product-empty-image')).toBeVisible();
+  await page.reload();
+  await expect(photos.getByTestId('product-empty-image')).toBeVisible();
+  await expect(photos.getByTestId('main-photo-badge')).toHaveCount(0);
+});

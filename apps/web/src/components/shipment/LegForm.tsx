@@ -437,7 +437,7 @@ export function LegEditForm({
         {!onCyclePage && (
           <p className="text-xs text-muted-foreground">
             {t('arrivalsAreDeliveries')}{' '}
-            <Link href={`/cycles/${leg.cycleId}/details`} data-testid="leg-open-cycle" className="cursor-pointer font-medium text-primary hover:underline">
+            <Link href={`/cycles/${leg.cycleId}/details?tab=shipment`} data-testid="leg-open-cycle" className="cursor-pointer font-medium text-primary hover:underline">
               {t('openShipmentPanel')}
             </Link>
           </p>

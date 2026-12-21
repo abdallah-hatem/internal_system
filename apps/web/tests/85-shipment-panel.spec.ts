@@ -16,7 +16,7 @@
  */
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { API, EMAIL, PASSWORD, apiCtx, daysAgo } from './support/fixtures';
-import { openView } from './support/ui';
+import { openCycleByCode, openView } from './support/ui';
 import en from '../src/i18n/locales/en.json';
 import ar from '../src/i18n/locales/ar.json';
 import { WEB as BASE } from './support/env';
@@ -43,11 +43,10 @@ async function openNav(page: Page, name: string) {
 
 /** Cycles → search by code → Details. */
 async function openCycle(page: Page, code: string, m: Messages = en) {
-  await openNav(page, m.nav.cycles);
-  await page.getByPlaceholder(m.cycles.search).fill(code);
-  await page.locator('tr', { hasText: code }).getByRole('button', { name: m.common.details }).click();
+  await openCycleByCode(page, code, m === ar ? 'ar' : 'en');
   await expect(page.getByRole('heading', { name: code })).toBeVisible();
-  await expect(panel(page)).toBeVisible();
+  await page.locator('#cycle-tab-shipment').click();
+  await expect(page.getByTestId('shipment-panel')).toBeVisible();
 }
 
 const panel = (page: Page) => page.getByTestId('shipment-panel');
@@ -405,7 +404,8 @@ test.describe('Shipment panel (F1a)', () => {
 
     await page.getByRole('button', { name: en.dashboard.showAll }).click();
     await expect(rows).toHaveCount(2);
-    await expect(rows.filter({ hasText: noMin.name })).toHaveAttribute('data-low', 'false');
+    await expect(page.getByText(noMin.name, { exact: true }).first()).toBeVisible();
+    await expect(page.locator(`[data-testid="inventory-row"][data-product="${noMin.name}"]`)).toHaveAttribute('data-low', 'false');
   });
 
   test('TC-SHP-12: the shipments edit form sends no status and no arrival, and points at the panel', async ({ page, request }) => {
@@ -414,7 +414,7 @@ test.describe('Shipment panel (F1a)', () => {
     // Shipments is a tab of Cycles (2026-10-18).
     await openView(page, 'shipments');
     await page.getByPlaceholder(en.shipments.search).fill(cycle.code);
-    await page.locator('tr', { hasText: cycle.code }).filter({ visible: true }).getByRole('button', { name: en.common.edit }).click();
+    await page.getByTestId('shipment-card').filter({ hasText: cycle.code }).getByTestId('edit-action').click();
     await expect(page.getByTestId('leg-arrival')).toContainText(en.codes.legStatus.IN_TRANSIT);
     const sent = page.waitForRequest((r) => r.method() === 'PUT' && /\/shipping\/legs\//.test(r.url()));
     await page.getByRole('button', { name: en.common.save }).click();
@@ -423,7 +423,7 @@ test.describe('Shipment panel (F1a)', () => {
     expect(body).not.toHaveProperty('arrivedOn');
 
     // And the link reaches the cycle's panel by clicking.
-    await page.locator('tr', { hasText: cycle.code }).filter({ visible: true }).getByRole('button', { name: en.common.edit }).click();
+    await page.getByTestId('shipment-card').filter({ hasText: cycle.code }).getByTestId('edit-action').click();
     await page.getByTestId('leg-open-cycle').click();
     await expect(panel(page)).toBeVisible();
   });
@@ -447,11 +447,12 @@ test.describe('Shipment panel (F1a)', () => {
     const figures = await (await request.get(`${API}/analytics/cycle-profitability`, { headers })).json();
     const mine = (figures.data ?? figures).find((r: any) => r.cycleCode === cycle.code);
     expect(mine.lossesEgp).toBe(220);
+    await page.locator('#cycle-tab-overview').click();
     await expect(page.getByTestId('cycle-profit-losses')).toContainText('220.00');
     await expect(page.getByTestId('cycle-profit-value')).toContainText(
       Number(mine.profit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     );
-    // The Shipment panel shows the leg's status.
+    await page.locator('#cycle-tab-shipment').click();
     await expect(page.getByTestId('leg-status').first()).toHaveText(en.codes.legStatus.ARRIVED);
   });
 

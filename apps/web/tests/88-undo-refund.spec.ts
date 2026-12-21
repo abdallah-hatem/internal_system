@@ -18,6 +18,7 @@
  */
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { API, EMAIL, PASSWORD, apiCtx, daysAgo, today, refusedCallers } from './support/fixtures';
+import { openCycleByCode } from './support/ui';
 import en from '../src/i18n/locales/en.json';
 import { WEB as BASE } from './support/env';
 
@@ -236,14 +237,10 @@ async function login(page: Page) {
 }
 
 async function openCycle(page: Page, code: string) {
-  const link = () => page.getByRole('link', { name: en.nav.cycles, exact: true }).filter({ visible: true }).first();
-  if ((await link().count()) === 0) {
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
-  }
-  await link().click();
-  await page.getByPlaceholder(en.cycles.search).fill(code);
-  await page.locator('tr', { hasText: code }).getByRole('button', { name: en.common.details }).click();
+  await openCycleByCode(page, code);
   await expect(page.getByRole('heading', { name: code })).toBeVisible();
+  await page.locator('#cycle-tab-shipment').click();
+  await expect(page.getByTestId('shipment-panel')).toBeVisible();
 }
 
 const shipmentDialog = (page: Page, name: string) => page.locator(`[data-shipment-dialog="${name}"]`);

@@ -92,7 +92,7 @@ export function LegDepartureFields({
         <p className="text-xs text-muted-foreground">
           {t('departuresOnCyclePage')}{' '}
           {cycleId && linkToCycle && (
-            <Link href={`/cycles/${cycleId}/details`} className="cursor-pointer font-medium text-primary hover:underline">
+            <Link href={`/cycles/${cycleId}/details?tab=shipment`} className="cursor-pointer font-medium text-primary hover:underline">
               {t('openShipmentPanel')}
             </Link>
           )}
