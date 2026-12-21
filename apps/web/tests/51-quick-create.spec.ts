@@ -72,7 +72,7 @@ test.describe('Quick create', () => {
     // The case as reported.
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
 
     const productName = `QC Product ${Date.now()}`;
     await page.locator('input[name="name"]').first().fill(productName);
@@ -95,7 +95,7 @@ test.describe('Quick create', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
     const category = await quickCreate(page, 'category', 'QC Pick');
 
     const chosen = await page
@@ -121,7 +121,7 @@ test.describe('Quick create', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
     await page.locator('input[name="name"]').first().fill(`Untouched ${Date.now()}`);
 
     await plus(page, 'category').first().click();
@@ -141,7 +141,7 @@ test.describe('Quick create', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
     const productName = `Cancel ${Date.now()}`;
     await page.locator('input[name="name"]').first().fill(productName);
 
@@ -171,7 +171,7 @@ test.describe('Quick create', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
 
     await plus(page, 'category').first().click();
     const dialog = dialogFor(page, 'category');
@@ -195,7 +195,7 @@ test.describe('Quick create', () => {
     await login(page);
     await page.goto(`${BASE}/en/products`);
 
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
     await page.locator('input[name="name"]').first().fill(`First ${Date.now()}`);
     await quickCreate(page, 'category', 'QC Leak');
     await expect(page.locator('input[type="hidden"][name="category"]')).not.toHaveValue('');
@@ -203,7 +203,7 @@ test.describe('Quick create', () => {
     // Close without saving, and open a fresh one.
     await page.getByRole('button', { name: /^cancel$/i }).last().click();
     await page.waitForTimeout(500);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
 
     await expect(page.locator('input[type="hidden"][name="category"]')).toHaveValue('');
   });
@@ -226,7 +226,7 @@ test.describe('Quick create', () => {
     const missing: string[] = [];
     for (const [slug, openBtn, entity] of cases) {
       await page.goto(`${BASE}/en/${slug}`);
-      await page.getByRole('button', { name: openBtn }).first().click();
+      await page.getByRole(slug === 'products' ? 'link' : 'button', { name: openBtn }).first().click();
       await page.waitForTimeout(700);
       if ((await plus(page, entity).count()) === 0) missing.push(`${slug}/${entity}`);
       await page.keyboard.press('Escape').catch(() => {});
@@ -292,13 +292,19 @@ test.describe('Quick create', () => {
 
     for (const c of cases) {
       await page.goto(`${BASE}/en/${c.tab}`);
-      await page.getByRole('button', { name: c.tabOpen }).first().click();
+      await page.getByRole(c.tab === 'products' ? 'link' : 'button', { name: c.tabOpen }).first().click();
       await expect(page.locator('form').first()).toBeVisible({ timeout: 10000 });
-      const onTab = await shape(page.locator('form').first());
+      const editor = page.locator('form').first();
+      // The full editor additionally saves store content. Compare every shared
+      // field and label in ProductFields, with no publishing fields in quick create.
+      const onTab = await shape(c.entity === 'product'
+        ? editor.locator('input[name="name"]').locator('xpath=ancestor::div[.//input[@name="minStock"]][1]')
+        : editor);
+      if (c.entity === 'product') await expect(editor.locator('input[name="content"]')).toHaveCount(1);
       expect(onTab.names.length, `${c.entity} tab form has no fields`).toBeGreaterThan(0);
 
       await page.goto(`${BASE}/en/${c.host}`);
-      await page.getByRole('button', { name: c.hostOpen }).first().click();
+      await page.getByRole(c.host === 'products' ? 'link' : 'button', { name: c.hostOpen }).first().click();
       if (c.prep) await page.getByRole('button', { name: c.prep }).first().click();
       await plus(page, c.entity).first().click();
       const dialog = dialogFor(page, c.entity);
@@ -480,7 +486,7 @@ test.describe('Quick create', () => {
     await login(page);
     await page.locator('aside a[href="/en/products"]').click();
     await expect(page).toHaveURL(/\/en\/products$/);
-    await page.getByRole('button', { name: /new product|create/i }).first().click();
+    await page.getByRole('link', { name: /new product|create/i }).first().click();
     const productName = `Esc ${Date.now()}`;
     await page.locator('input[name="name"]').first().fill(productName);
 

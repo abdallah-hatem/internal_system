@@ -27,7 +27,7 @@ const PARTNER_HREFS = [
   '/cycles',
   '/products', '/inventory',
   '/website', '/sales', '/online-orders', '/customers',
-  '/payments', '/ledger',
+  '/ledger',
   '/partners',
   '/settings',
 ];
@@ -103,12 +103,12 @@ test.describe('The menu', () => {
     }
   });
 
-  test('TC-MENU-07: a core partner sees the 13 v2 entries and nothing that became a tab', async ({ page }) => {
+  test('TC-MENU-07: a core partner sees the 12 v2 entries and nothing that became a tab', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await login(page, EMAIL);
     const hrefs = await sidebarHrefs(page);
     expect(hrefs.sort()).toEqual([...PARTNER_HREFS].sort());
-    for (const gone of ['/suppliers', '/lenders', '/requests', '/purchases', '/shipments', '/providers', '/categories', '/settlements', '/fx-rates', '/audit-logs', '/notifications', '/payment-plans']) {
+    for (const gone of ['/payments', '/suppliers', '/lenders', '/requests', '/purchases', '/shipments', '/providers', '/categories', '/settlements', '/fx-rates', '/audit-logs', '/notifications', '/payment-plans']) {
       expect(hrefs, gone).not.toContain(gone);
     }
   });
@@ -120,7 +120,7 @@ test.describe('The menu', () => {
     const refusals = watchRefusals(page);
     const nav = en.nav as unknown as Record<string, string>;
     for (const href of PARTNER_HREFS) {
-      await page.locator(`aside a[href="/en${href}"]`).click();
+      await page.locator(`aside nav a[href="/en${href}"]`).click();
       await expect(page).toHaveURL(new RegExp(`/en${href}$`));
       const views = (PAGE_VIEWS as Record<string, readonly { slug: string; navKey: string }[]>)[href.slice(1)];
       for (const v of views?.slice(1) ?? []) {

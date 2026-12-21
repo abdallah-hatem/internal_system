@@ -147,7 +147,7 @@ test.describe('the assistant and categories', () => {
     // it, so the new one is looked for within its parent's card.
     const card = page
       .getByTestId('categories-card-grid')
-      .locator(':scope > [data-testid="category-row"]')
+      .locator(':scope > [data-testid="category-card"]')
       .filter({ has: page.getByText(parent.name, { exact: true }) });
     await expect(card).toBeVisible();
     await expect(card.getByTestId('category-row').filter({ has: page.getByText(args.name, { exact: true }) })).toBeVisible();

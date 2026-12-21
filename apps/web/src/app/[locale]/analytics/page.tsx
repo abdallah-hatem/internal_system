@@ -152,7 +152,9 @@ export default function AnalyticsPage() {
   // Sized to fit its half of the page at 1280 (2026-11-02): it was 28.5rem,
   // 456px in a 426px card, so it scrolled sideways and Margin was cut off at
   // the right edge. The figures keep their room; the name gives up the rest
-  // (two lines, then cut, the whole of it on hover), 26.25rem in all.
+  // (two lines, then cut, the whole of it on hover), 26.25rem in all. Margin is
+  // 4.5rem since v2's Arabic face, Cairo: "هامش الربح" is 61px, 4rem held 56
+  // and the title ran out of the table (2026-12-17).
   const topProductColumns: Column<TopProduct>[] = [
     {
       key: 'product', header: t('product'), width: 'auto', title: (p) => localName(p, locale),
@@ -173,7 +175,7 @@ export default function AnalyticsPage() {
       skeleton: { kind: 'text', share: 'w-2/3' }, cell: (p) => <Money value={p.revenueEgp} />,
     },
     {
-      key: 'margin', header: t('margin'), width: '4rem', kind: 'value', align: 'end',
+      key: 'margin', header: t('margin'), width: '4.5rem', kind: 'value', align: 'end',
       skeleton: { kind: 'text', share: 'w-1/2' },
       cell: margin,
     },

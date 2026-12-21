@@ -199,10 +199,11 @@ test.describe('Accrued profit', () => {
   }) => {
     const people = await participation(request);
     const earner = people.find((p: any) => p.accruedProfitEgp !== 0);
-    test.skip(!earner, 'nothing accrued in this database');
+    expect(earner).toBeDefined();
 
     await login(page);
     await page.goto(`${BASE}/en/partners`);
+    await page.locator(`[data-testid="partner-card"][data-email="${earner.email}"]`).click();
     await expect(page.getByText('Earned so far').first()).toBeVisible({ timeout: 15000 });
 
     const text = await page.locator('main').innerText();

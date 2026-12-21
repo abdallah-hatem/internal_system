@@ -285,6 +285,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
+            data-testid="open-menu"
             aria-label={t('openMenu')}
             className="hidden md:flex lg:hidden -ms-2 h-10 w-10 cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-muted-foreground hover:text-foreground"
           >

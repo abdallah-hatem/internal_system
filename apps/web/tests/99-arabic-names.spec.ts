@@ -33,9 +33,9 @@ async function searchProducts(page: Page, term: string, locale: Locale = 'en') {
   await page.getByRole('main').getByPlaceholder(messages(locale).products.search).fill(term);
 }
 
-/** The names on the visible product rows. */
+/** The names on the product cards on screen (v2: Products is a card grid, 2026-12-17). */
 const rowNames = (page: Page) =>
-  page.getByRole('main').locator('table tbody tr td:nth-child(2)').filter({ visible: true });
+  page.getByRole('main').getByTestId('product-card-name').filter({ visible: true });
 
 async function productOf(request: APIRequestContext, headers: Record<string, string>, id: string) {
   return (await (await request.get(`${API}/products/${id}`, { headers })).json()).data;
@@ -97,7 +97,7 @@ test.describe('Arabic names — the office app', () => {
       await searchProducts(page, label, locale);
       const shown = locale === 'ar' ? arName : product.name;
       await expect(rowNames(page)).toHaveText([shown]);
-      await expect(page.getByRole('main').locator('table tbody tr').filter({ visible: true }).first())
+      await expect(page.getByRole('main').getByTestId('product-card').filter({ visible: true }).first())
         .toContainText(locale === 'ar' ? catAr : category.name);
 
       await page.getByRole('main').getByRole('link', { name: shown }).filter({ visible: true }).first().click();
@@ -220,7 +220,7 @@ test.describe('Arabic names — the office app', () => {
       await login(page, locale);
       await openNav(page, m.nav.sales);
       await page.getByPlaceholder(m.sales.search).fill(order.orderNo);
-      await page.getByTestId('sale-row').filter({ hasText: order.orderNo }).locator('td').nth(6).click();
+      await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
       await expect(page.getByRole('heading', { name: order.orderNo })).toBeVisible();
       await page.getByTestId('order-invoice').click();
       await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}\/invoice$/, { timeout: 15000 });

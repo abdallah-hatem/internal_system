@@ -85,11 +85,11 @@ test.describe('Dashboard tiles open their lists', () => {
     await login(page);
     await tile(page, 'receivables').click();
     await expect(page).toHaveURL(/\/en\/customers\?sort=balance/);
-    await expect(page.getByTestId('balance-sort-chip')).toBeVisible();
+    await expect(page.getByTestId('balance-sort')).toHaveAttribute('aria-pressed', 'true');
 
     // Narrowed to this test's two shops: the bigger debt is above the smaller.
     await page.getByPlaceholder(/search/i).fill(`${stamp}`);
-    const rows = page.locator('table tbody tr');
+    const rows = page.getByTestId('customer-card');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText(big.displayName);
     await expect(rows.nth(1)).toContainText(small.displayName);

@@ -233,8 +233,16 @@ function useMovementParts() {
   const who = (mov: BatchMovement) => {
     const name = customerText(mov);
     if (!name) return <span className="text-muted-foreground">—</span>;
+    // One line, cut at 14rem with the whole of it on hover: a long shop name
+    // ("Al-Mansoura Motorcycle Spare Parts Trading and Distribution Company")
+    // otherwise widened the table past its card at 1440 and pushed Date out of
+    // sight (TC-COL-04.10).
     return (
-      <span data-testid="movement-customer">
+      <span
+        data-testid="movement-customer"
+        title={mov.branchName ? `${name} · ${mov.branchName}` : name}
+        className="inline-block max-w-[14rem] truncate align-bottom"
+      >
         {mov.walkIn ? (
           <span data-testid="movement-customer-name" className="font-semibold text-foreground">
             {name}

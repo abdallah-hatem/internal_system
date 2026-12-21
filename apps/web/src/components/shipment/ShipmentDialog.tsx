@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 /*
  * What every shipment dialog shares besides the dialog itself — that is the
@@ -23,13 +23,29 @@ export const SHIPMENT_QUERY_KEYS = [
   'shipments',
 ];
 
+/**
+ * Re-reads everything a shipment write changed. A read still on its first
+ * load was asked before the write, and invalidating it only waits for that
+ * answer: react-query joins a first load in flight rather than restart it.
+ * The cycle page's profit card kept "No profit yet" after a receive and a loss
+ * that way whenever Analytics took longer than the two writes (CI, 2s with
+ * 300 cycles; TC-SHP-13). Such a read is cancelled first, then asked again.
+ */
+export async function refreshAfterShipmentWrite(queryClient: QueryClient) {
+  await Promise.all(
+    SHIPMENT_QUERY_KEYS.map(async (key) => {
+      await queryClient.cancelQueries({
+        queryKey: [key],
+        predicate: (q) => q.state.data === undefined && q.state.fetchStatus === 'fetching',
+      });
+      await queryClient.invalidateQueries({ queryKey: [key] });
+    }),
+  );
+}
+
 export function useRefreshShipment() {
   const queryClient = useQueryClient();
-  return () => {
-    for (const key of SHIPMENT_QUERY_KEYS) {
-      void queryClient.invalidateQueries({ queryKey: [key] });
-    }
-  };
+  return () => void refreshAfterShipmentWrite(queryClient);
 }
 
 /** The input every quantity field uses: 16px on phones, no spinner, no wheel. */

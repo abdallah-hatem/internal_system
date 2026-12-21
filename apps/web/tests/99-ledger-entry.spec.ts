@@ -37,7 +37,7 @@ async function openLedger(page: Page, locale: Locale = 'en') {
   const phone = (page.viewportSize()?.width ?? 1440) < 768;
   if (phone) {
     await hideDevBadge(page);
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
     await page.locator(`a[href="/${locale}/ledger"]`).filter({ visible: true }).first().click();
   } else {
     await page.locator(`aside a[href="/${locale}/ledger"]`).filter({ visible: true }).first().click();
@@ -149,7 +149,7 @@ test.describe('Record money in or out (L6)', () => {
     // Menu → Cycles → its page: 1,000 of profit less 300.
     await page.locator('aside a[href="/en/cycles"]').filter({ visible: true }).first().click();
     await page.getByRole('main').getByPlaceholder(en.cycles.search).fill(a.code);
-    await page.getByRole('main').getByTestId('cycle-row').filter({ hasText: a.code }).locator('td').first().click();
+    await page.getByRole('main').getByTestId('cycle-card').filter({ hasText: a.code }).getByTestId('cycle-details').click();
     await expect(page).toHaveURL(new RegExp(`/cycles/${a.id}/details$`), { timeout: 15000 });
     await expect(page.getByTestId('cycle-profit-expenses')).toHaveText(/300\.00/);
     await expect(page.getByTestId('cycle-profit-value')).toHaveText(/700\.00/);

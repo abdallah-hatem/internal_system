@@ -204,11 +204,14 @@ test.describe('Partner capital', () => {
     const partner = (summary.data ?? []).find(
       (p: any) => p.email === EMAIL && p.cycleCount > 0,
     );
-    test.skip(!partner, 'no partner is on a cycle in this database');
+    expect(partner).toBeDefined();
 
     await login(page);
     await page.goto(`${BASE}/en/partners`);
 
+    await page.locator(`[data-testid="partner-card"][data-email="${EMAIL}"]`).click();
+    const count = partner.cycleCount + (partner.cycleCount === 1 ? ' cycle' : ' cycles');
+    await expect(page.getByTestId('partner-profile').getByRole('heading', { name: new RegExp('^' + count) })).toBeVisible();
     // Wait for the cycle code itself, not for a container — the page renders
     // its heading while still loading, so reading innerText too early caught
     // "Loading..." and reported it as a missing cycle.

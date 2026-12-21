@@ -20,6 +20,7 @@ const stamp = () => `${Date.now()}${Math.floor(performance.now() % 1000)}`;
 async function openCycle(page: any, code: string) {
   await login(page);
   await openCycleByCode(page, code);
+  await page.locator('#cycle-tab-money').click();
   return page.getByTestId('funding-card');
 }
 

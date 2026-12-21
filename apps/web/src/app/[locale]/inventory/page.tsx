@@ -177,8 +177,47 @@ function buildProductGroups(inventory: InventorySummary[]): InventoryGroup[] {
 }
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-function InventoryGroupSkeleton() {
-  const columns = 'grid grid-cols-[1rem_2fr_1fr_2fr_1fr_1fr_1fr] items-center gap-6 px-4';
+function BatchHeader({ groupBy }: { groupBy: GroupMode }) {
+  const t = useTranslations('inventory');
+  return (
+    <>
+      <colgroup>
+        <col className="w-10" />
+        <col />
+        <col className="w-24" />
+        <col className="w-[15%]" />
+        <col className="w-36" />
+        <col className="w-40" />
+        <col className="w-36" />
+      </colgroup>
+      <thead>
+        <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
+          <th scope="col" className="w-10 py-2.5 ps-4 pe-2" aria-label={t('movements')} />
+          <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+            {groupBy === 'cycle' ? t('product') : t('cycle')}
+          </th>
+          <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+            {t('age')}
+          </th>
+          <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
+            {t('remaining')}
+          </th>
+          <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
+            {t('landedCost')}
+          </th>
+          <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
+            {t('value')}
+          </th>
+          <th scope="col" className="py-2.5 ps-3 pe-4 text-start whitespace-nowrap">
+            {t('verificationStatus')}
+          </th>
+        </tr>
+      </thead>
+    </>
+  );
+}
+
+function InventoryGroupSkeleton({ groupBy }: { groupBy: GroupMode }) {
   return (
     <section className="overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-primary bg-card">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/35 px-4 py-3">
@@ -187,11 +226,25 @@ function InventoryGroupSkeleton() {
           <SkeletonText size="xl" className="w-16" /><SkeletonText size="xl" className="w-32" />
         </div>
       </div>
-      <div className={cn(columns, 'hidden border-b border-border bg-muted/40 py-2.5 md:grid')}>
-        <span />
-        {repeat(6, (i) => <SkeletonText key={i} size="xs" className="w-2/3" />)}
+      <div className="hidden overflow-hidden md:block">
+        <table className="w-full min-w-[55rem] table-fixed border-collapse text-sm">
+          <BatchHeader groupBy={groupBy} />
+          <tbody className="divide-y divide-border">
+            {repeat(3, (i) => (
+              <tr key={i} data-testid="skeleton-row">
+                <td className="py-3 ps-4 pe-2"><Skeleton className="size-4" /></td>
+                <td className="space-y-0.5 px-3 py-3">
+                  <SkeletonText className="w-3/4" /><SkeletonText size="xs" className="w-1/2" />
+                </td>
+                {repeat(5, (j) => (
+                  <td key={j} className="px-3 py-3"><Skeleton className="h-5 rounded-full" /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border md:hidden">
         {repeat(3, (i) => (
           <div key={i} data-testid="skeleton-row" className="py-3">
             <div className="flex items-start justify-between gap-3 px-4 md:hidden">
@@ -199,17 +252,6 @@ function InventoryGroupSkeleton() {
                 <SkeletonText className="w-1/2" /><SkeletonText size="xs" className="w-5/6" />
               </div>
               <div className="flex items-center gap-2 pt-0.5"><SkeletonText className="w-14" /><Skeleton className="size-4" /></div>
-            </div>
-            <div className={cn(columns, 'hidden md:grid')}>
-              <Skeleton className="size-4" />
-              <div className="space-y-0.5">
-                <SkeletonText className="w-3/4" /><SkeletonText size="xs" className="w-1/2" />
-              </div>
-              <Skeleton className="h-5 rounded-full" />
-              <div className="flex items-center gap-2"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-1.5 flex-1" /></div>
-              <SkeletonText className="w-3/4" lineClassName="justify-end" />
-              <SkeletonText className="w-3/4" lineClassName="justify-end" />
-              <Skeleton className="h-5 rounded-full" />
             </div>
           </div>
         ))}
@@ -384,7 +426,7 @@ function InventoryPageContent() {
           <LoadingStatus />
           <SkeletonGroup className="space-y-4">
             {repeat(list.isPaging ? PAGE_SIZE : Math.min(2, PAGE_SIZE), (i) => (
-              <InventoryGroupSkeleton key={i} />
+              <InventoryGroupSkeleton key={i} groupBy={groupBy} />
             ))}
           </SkeletonGroup>
         </>
@@ -481,30 +523,8 @@ function InventoryPageContent() {
                   <>
                     {/* Desktop Table */}
                     <div className="scrollbar-clean hidden overflow-x-auto md:block">
-                      <table className="w-full border-collapse text-sm">
-                        <thead>
-                          <tr className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
-                            <th scope="col" className="w-10 py-2.5 ps-4 pe-2" aria-label={t('movements')} />
-                            <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                              {groupBy === 'cycle' ? t('product') : t('cycle')}
-                            </th>
-                            <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                              {t('age')}
-                            </th>
-                            <th scope="col" className="px-3 py-2.5 text-start whitespace-nowrap">
-                              {t('remaining')}
-                            </th>
-                            <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
-                              {t('landedCost')}
-                            </th>
-                            <th scope="col" className="px-3 py-2.5 text-end whitespace-nowrap">
-                              {t('value')}
-                            </th>
-                            <th scope="col" className="py-2.5 ps-3 pe-4 text-start whitespace-nowrap">
-                              {t('verificationStatus')}
-                            </th>
-                          </tr>
-                        </thead>
+                      <table className="w-full min-w-[55rem] table-fixed border-collapse text-sm">
+                        <BatchHeader groupBy={groupBy} />
                         <tbody className="divide-y divide-border">
                           {group.entries.map(({ item, batch }) => {
                             const open = selectedBatchId === batch.id;

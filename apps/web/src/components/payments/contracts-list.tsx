@@ -192,8 +192,9 @@ export function ContractsList({
     { key: 'total', header: t('total'), width: '10.5rem', kind: 'value', align: 'end', className: 'text-foreground', cell: (p) => <Money value={p.totalEgp} /> },
     { key: 'paid', header: t('paid'), width: '10.5rem', kind: 'value', align: 'end', className: 'text-muted-foreground', cell: (p) => <Money value={p.paidEgp} /> },
     {
-      // The due date is text-sm: "10 أغسطس 2026" is 105px in Plex Arabic, and 8.5rem held 104 (2026-11-04).
-      key: 'next', header: t('nextDue'), width: '8.75rem', kind: 'plain', align: 'end',
+      // The due date is text-sm: "10 أغسطس 2026" is 105px in Plex Arabic, and 8.5rem held 104 (2026-11-04);
+      // 112px in Cairo, v2's Arabic face (2026-12-17), so 9.25rem.
+      key: 'next', header: t('nextDue'), width: '9.25rem', kind: 'plain', align: 'end',
       skeleton: { kind: 'text', share: 'w-3/4' },
       cell: nextCell,
     },

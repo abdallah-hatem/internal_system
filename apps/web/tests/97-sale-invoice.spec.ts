@@ -44,7 +44,7 @@ async function openInvoice(page: Page, orderNo: string, locale: Locale = 'en') {
   // Sales opens on Confirmed + Partially paid (owner 2026-10-28); All finds an order in any status.
   await showAllSales(page, locale);
   await page.getByPlaceholder(m.sales.search).fill(orderNo);
-  await page.getByTestId('sale-row').filter({ hasText: orderNo }).locator('td').nth(6).click();
+  await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).press('Enter');
   await expect(page.getByRole('heading', { name: orderNo })).toBeVisible();
   await page.getByTestId('order-invoice').click();
   await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}\/invoice$/, { timeout: 15000 });
@@ -96,7 +96,7 @@ test.describe('Sale invoice / delivery note (§4, 2026-10-11)', () => {
     await showAllSales(page);
     for (const o of [draft, cancelled]) {
       await page.getByPlaceholder(messages('en').sales.search).fill(o.orderNo);
-      await page.getByTestId('sale-row').filter({ hasText: o.orderNo }).locator('td').nth(6).click();
+      await page.locator(`[data-testid="sale-row"][data-order-no="${o.orderNo}"]`).press('Enter');
       await expect(page.getByRole('heading', { name: o.orderNo })).toBeVisible();
       await expect(page.getByTestId('order-invoice')).toHaveCount(0);
       await page.getByRole('button', { name: messages('en').common.close }).click();

@@ -39,7 +39,7 @@ const cards = (page: Page, testId: string) =>
   page.getByRole('main').getByTestId(testId).getByTestId('summary-card');
 
 test.describe('Tab summaries', () => {
-  test('TC-TABSUM-01: Cycles shows the most profitable cycles, in the API order, linked', async ({ page, request }) => {
+  test('TC-TABSUM-01: Cycles links each of the three most profitable cycles with its API profit', async ({ page, request }) => {
     const { headers } = await apiCtx(request);
     const rows = (await read(request, headers, 'analytics/cycle-profitability')) as CycleRow[];
     const expected = rows
@@ -50,19 +50,23 @@ test.describe('Tab summaries', () => {
     await login(page);
     await openView(page, 'cycles');
     // Wait for the list itself, so an absent strip means "nothing earned", not "not yet".
-    await expect(page.getByRole('main').getByTestId('cycle-row').first().or(page.getByRole('main').getByText(en.cycles.emptyTitle))).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('main').getByTestId('cycle-card').first().or(page.getByRole('main').getByText(en.cycles.emptyTitle))).toBeVisible({ timeout: 15000 });
 
     if (expected.length === 0) {
       await expect(page.getByRole('main').getByTestId('cycles-summary')).toHaveCount(0);
       return;
     }
-    const shown = cards(page, 'cycles-summary');
-    await expect(shown).toHaveCount(expected.length);
-    for (const [i, c] of expected.entries()) {
-      await expect(shown.nth(i)).toContainText(c.cycleCode);
+    for (const c of expected) {
+      await page.getByPlaceholder(en.cycles.search).fill(c.cycleCode);
+      await expect(page).toHaveURL(new RegExp('[?&]q=' + encodeURIComponent(c.cycleCode) + '(&|$)'));
+      const card = page.getByTestId('cycle-card').filter({ hasText: c.cycleCode });
+      await expect(card.getByTestId('cycle-profit')).toContainText(
+        Number(c.profit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      );
+      await expect(card.getByTestId('cycle-details')).toHaveAttribute('href', new RegExp('/cycles/' + c.cycleId + '/details$'));
     }
-    await shown.first().click();
-    await expect(page).toHaveURL(new RegExp(`/cycles/${expected[0].cycleId}/details$`), { timeout: 15000 });
+    await page.getByTestId('cycle-card').filter({ hasText: expected[expected.length - 1].cycleCode }).getByTestId('cycle-details').click();
+    await expect(page).toHaveURL(new RegExp('/cycles/' + expected[expected.length - 1].cycleId + '/details$'));
   });
 
   for (const view of ['products', 'inventory'] as const) {
@@ -191,7 +195,7 @@ test.describe('Tab summaries', () => {
     expect(after.largest.customer.displayName).toBe(`Big payer ${stamp}`);
 
     await login(page);
-    await openNav(page, en.nav.payments);
+    await page.goto('/en/payments');
     const shown = cards(page, 'payments-summary');
     await expect(shown).toHaveCount(1, { timeout: 15000 });
     await expect(shown.first()).toContainText(`Big payer ${stamp}`);

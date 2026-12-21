@@ -494,6 +494,18 @@ export class ProductsService {
       }
     };
     walk(null, 0, false);
+    // Root pagination must include every visible generation in each card.
+    // Link visible rows so a collapsed branch stays hidden and normal flat
+    // responses still include just their immediate children.
+    if (query.roots === 'true') {
+      const visible = new Map(flat.map((row) => [row.id, row]));
+      for (const row of flat) {
+        row.children = row.children.flatMap(({ id }) => {
+          const child = visible.get(id);
+          return child ? [child] : [];
+        });
+      }
+    }
     const paginateList =
       query.roots === 'true' ? flat.filter((r) => r.depth === 0) : flat;
     const rows = new Map(paginateList.map((r) => [r.id, r]));

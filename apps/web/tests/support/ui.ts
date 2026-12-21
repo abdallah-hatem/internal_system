@@ -29,7 +29,7 @@ export async function login(page: Page, locale: Locale = 'en') {
 export async function openNav(page: Page, name: string) {
   const link = () => page.getByRole('link', { name, exact: true }).filter({ visible: true }).first();
   if ((await link().count()) === 0) {
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
   }
   const href = await link().getAttribute('href');
   await link().click();
@@ -57,14 +57,16 @@ export async function openView(page: Page, slug: string, locale: Locale = 'en') 
 }
 
 /**
- * Sales opens on Confirmed + Partially paid (owner 2026-10-28, BUSINESS_LOGIC
+ * Sales opens on Partially paid (owner 2026-10-28, BUSINESS_LOGIC
  * §3). A person looking for a draft, a paid, a cancelled or a samples order
  * clicks All first, which writes `?status=ALL` to the address.
  */
 export async function showAllSales(page: Page, locale: Locale = 'en') {
-  const all = page.getByRole('main').getByRole('button', { name: messages(locale).sales.all, exact: true });
-  await all.click();
-  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  const picker = page.getByTestId('sales-status-filter').getByRole('combobox');
+  const label = messages(locale).sales.all;
+  await picker.click();
+  await page.getByRole('option', { name: label, exact: true }).click();
+  await expect(picker).toContainText(label);
   await expect(page).toHaveURL(/[?&]status=ALL(&|$)/, { timeout: 15000 });
 }
 

@@ -33,6 +33,12 @@ import { PHONE_FIRST_TILES, RIGHT_NOW_TILES, THIS_MONTH_TILES } from '../src/com
 const m = messages('en');
 const PAGE_SIZE = 10;
 /**
+ * Products and Categories are card grids on v2 (owner, 2026-12-17: "Motorsport
+ * Telemetry cards 9/page", "Category cards 9/page by root"): a page, and so
+ * its skeleton, is nine cards — products-view and categories-view's pageSize.
+ */
+const CARD_PAGE_SIZE = 9;
+/**
  * The skeleton rows a detail screen or the dashboard holds: the sum of its
  * sections' `repeat(n, …RowSkeleton)` — the tiles, lists and tables each
  * section normally shows. A list screen holds a page, PAGE_SIZE.
@@ -40,17 +46,8 @@ const PAGE_SIZE = 10;
  *   until See more, 2026-10-23), five top products and five shops to collect from
  *   (dashboard/page.tsx, components/dashboard/*) — recent activity's ten rows
  *   went with the panel (owner, 2026-10-17);
- * - a customer: three rows each in Sales Orders and Payments, four contracts
- *   (they replaced the two plan rows, 2026-10-17) and the statement's four lines
- *   (customers/[id], contracts-list, customer-statement);
- * - a cycle: the stage tiles of Where the goods are (six: the fixture is a
- *   UAE-direct cycle, which the list it is opened from knows — In UAE to Lost,
- *   every stage shown since option C, owner 2026-12-01), the Shipment
- *   panel's two product lines, the Timeline card's six steps (2026-11-10), the
- *   Funding card's three partner rows and three
- *   contribution rows (it replaced the Participants list, owner 2026-10-26), and
- *   three rows each in Purchases and Inventory (cycles/[cycleId]/details,
- *   ShipmentPanel, FundingCardSkeleton).
+ * - a customer opens on Orders, with four rows;
+ * - a direct cycle opens on Overview, with six stock stages and five timeline rows.
  */
 // The tiles are read from the dashboard's own lists (CLAUDE.md §11): since the two
 // groups (owner 2026-10-23) there are 6 Right now (since 2026-11-06) and 4 This month tiles, and a phone
@@ -58,8 +55,8 @@ const PAGE_SIZE = 10;
 // stale on the next regrouping, which is how this line fell behind.
 const DASHBOARD_ROWS = (width: number) =>
   (width < 640 ? PHONE_FIRST_TILES.length : RIGHT_NOW_TILES.length + THIS_MONTH_TILES.length) + 5 + 5;
-const CUSTOMER_ROWS = 3 + 3 + 4 + 4;
-const CYCLE_ROWS = 6 + 2 + 6 + 3 + 3 + 3 + 3;
+const CUSTOMER_ROWS = 4;
+const CYCLE_ROWS = 6 + 5;
 const stamp = Date.now().toString(36).toUpperCase();
 // Short enough to sit on one line in Sales' customer column whatever the stamp:
 // "Skeleton Shop <stamp>" was within a few pixels of the column's width, so it
@@ -89,6 +86,18 @@ test.beforeAll(async ({ request }) => {
     expect(put.ok(), await put.text()).toBeTruthy();
   }
   cycleCode = cycle.code;
+  // Categories' first row of cards, as its skeleton traces one (categories-view
+  // CategoryCardSkeleton): a root with its Arabic name and two subcategories.
+  // A card is as tall as what it holds and a row as tall as its tallest card,
+  // so the page's whole first row (three cards at the widest) is made here
+  // rather than left to whatever the run before created — in a full run a
+  // three-deep branch from 99-categories-collapse sat beside the first card and
+  // the row came out 48px taller. "00…" sorts ahead of every other category
+  // (99-categories-collapse's start "07…").
+  for (const card of [1, 2, 3]) {
+    const root = await mk('categories', { name: `00 Skeleton ${stamp} ${card}`, nameAr: `هيكل ${stamp} ${card}` });
+    for (const n of ['a', 'b']) await mk('categories', { name: `00 Skeleton ${stamp} ${card}${n}`, parentId: root.id });
+  }
 });
 
 const skeletons = (page: Page) => page.getByTestId('skeleton').filter({ visible: true });
@@ -161,13 +170,13 @@ const viaNav = (label: string): Screen['open'] => async (page, gate) => {
 };
 
 const SCREENS: Screen[] = [
-  { name: 'Products', rows: PAGE_SIZE, open: viaNav(m.nav.products) },
+  { name: 'Products', rows: CARD_PAGE_SIZE, open: viaNav(m.nav.products) },
   {
     // A tab of Products since 2026-10-18, opened while Products is still
     // loading: the products page reads the categories for its filter, so once
     // it has landed the tab opens from the cache with no skeleton at all.
     name: 'Categories',
-    rows: PAGE_SIZE,
+    rows: CARD_PAGE_SIZE,
     open: async (page, gate) => {
       gate.hold();
       await go(page, m.nav.products);
@@ -175,9 +184,9 @@ const SCREENS: Screen[] = [
       await expect(page).toHaveURL(/\?view=categories$/);
     },
   },
-  { name: 'Inventory', rows: PAGE_SIZE, open: viaNav(m.nav.inventory) },
-  { name: 'Sales', rows: PAGE_SIZE, open: viaNav(m.nav.sales) },
-  { name: 'Customers', rows: PAGE_SIZE, open: viaNav(m.nav.customers) },
+  { name: 'Inventory', rows: 6, open: viaNav(m.nav.inventory) },
+  { name: 'Sales', rows: CARD_PAGE_SIZE, open: viaNav(m.nav.sales) },
+  { name: 'Customers', rows: CARD_PAGE_SIZE, open: viaNav(m.nav.customers) },
   { name: 'Ledger', rows: PAGE_SIZE, open: viaNav(m.nav.ledger) },
   {
     name: 'a customer',
@@ -200,7 +209,7 @@ const SCREENS: Screen[] = [
       await go(page, m.nav.cycles);
       const main = page.getByRole('main');
       await main.getByPlaceholder(m.cycles.search).fill(cycleCode);
-      const desktop = main.locator('tr', { hasText: cycleCode }).getByTestId('cycle-details');
+      const desktop = main.getByTestId('cycle-card').filter({ hasText: cycleCode }).getByTestId('cycle-details');
       const target = (await desktop.isVisible()) ? desktop : main.getByText(cycleCode, { exact: true }).filter({ visible: true }).first();
       await expect(target).toBeVisible();
       gate.hold();
@@ -291,14 +300,14 @@ for (const viewport of [
       await login(page);
       gate.hold();
       await go(page, m.nav.products);
-      await expectSkeleton(page, PAGE_SIZE);
+      await expectSkeleton(page, CARD_PAGE_SIZE);
       gate.release();
       const main = page.getByRole('main');
       await expect(page.getByTestId('skeleton')).toHaveCount(0);
       // The list opens oldest first (owner 2026-11-06), so the part made above is
       // not on page one: what must stay is whatever row is on screen now.
-      // A product's name links to its page, in the table and in a phone's cards alike.
-      const rowName = main.locator('a[href*="/products/"]').filter({ visible: true }).first();
+      // A product's card carries its name (v2: Products is a card grid).
+      const rowName = main.getByTestId('product-card-name').filter({ visible: true }).first();
       await expect(rowName).toBeVisible();
       const firstRow = (await rowName.innerText()).trim();
 

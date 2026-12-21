@@ -207,51 +207,16 @@ test.describe('When stock arrived', () => {
   });
 
   test('TC-ARR-04: the inventory screen shows both dates, formatted', async ({ page }) => {
-    // Deliberately not about one fixture's product.
-    //
-    // Two earlier versions hunted for a product this test had just created and
-    // failed at test 456 while passing alone. I guessed twice — page-one, then
-    // hydration — fixed both, and it still failed, which means the guess was
-    // wrong both times and the list simply does not contain it by then.
-    //
-    // The data is already proven: TC-ARR-01 through 03 assert arrival and
-    // receipt against the API, which is where correctness lives. What is left
-    // for a browser to prove is that the screen renders those two columns and
-    // formats them — and any stocked product answers that. Chasing a specific
-    // row was scope this test never needed.
     await login(page);
     await page.goto(`${BASE}/en/inventory`);
-    await page
-      .locator('main .animate-spin')
-      .waitFor({ state: 'detached', timeout: 30_000 })
-      .catch(() => {});
-
-    // Something with stock has to be on screen, or this proves nothing.
-    const firstRow = page.getByRole('row').nth(1);
-    await expect(firstRow, 'the inventory list rendered nothing').toBeVisible({
-      timeout: 30_000,
-    });
-    await firstRow.click();
-
-    const main = page.locator('main');
-    await expect(main.getByText('Arrived', { exact: true }).first()).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(main.getByText('Received', { exact: true }).first()).toBeVisible();
-
-    const body = await main.innerText();
-
-    // Formatted, not raw. A leaked ISO string is what happens when formatDate
-    // is not applied, and it looks enough like data to survive review.
-    expect(body, 'a raw timestamp reached the screen').not.toMatch(
-      /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/,
-    );
-
-    // And an actual date is rendered under those headers — the columns being
-    // present but empty is the other way this can be wrong.
-    expect(body, 'the columns are there but carry no date').toMatch(
-      /[A-Z][a-z]{2} \d{1,2}, \d{4}/,
-    );
+    // The age cell exposes both dates in its tooltip in the grouped inventory.
+    const age = page.getByTestId('batch-age').first();
+    await expect(age).toBeVisible();
+    const cell = age.locator('..');
+    await cell.hover();
+    await expect(cell).toHaveAttribute('title',
+      /^Arrived: [A-Z][a-z]{2} \d{1,2}, \d{4} · Received: [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+    await expect(page.getByRole('main')).not.toContainText(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
   });
 
   test('TC-ARR-05: the product page agrees with the inventory page', async ({ page, request }) => {
@@ -270,14 +235,25 @@ test.describe('When stock arrived', () => {
     // Waiting for the word "Arrived" alone once matched before the skeleton
     // was even replaced, and the read below found "Loading...".
     await expect(page.getByRole('main').getByText(product.name).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('main')).toContainText('Arrived', { timeout: 15_000 });
 
-    const body = await page.locator('main').innerText();
-    expect(body).toContain('Arrived');
-    expect(body).toContain('Received');
-    expect(body, 'a raw timestamp reached the product page').not.toMatch(
+    // v2's batch card (product-batches.tsx) heads the two dates "Arrived" and
+    // "Checked in" — "Received" is the received quantity on the same card — in
+    // small capitals, so the words are read as written (textContent), not as
+    // drawn (innerText gives "ARRIVED").
+    const card = page.getByTestId('batch-card').first();
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const text = (await card.textContent()) ?? '';
+    expect(text).toContain('Arrived');
+    expect(text).toContain('Checked in');
+    expect(text, 'a raw timestamp reached the product page').not.toMatch(
       /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/,
     );
-    expect(body).toContain(new Date(batch.arrivedOn).getDate().toString());
+    // The very dates the inventory reads for this batch, formatted as the app
+    // formats a date (lib/dates formatDate, en): landing and booking both.
+    const shown = (iso: string) =>
+      new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    expect(batch.arrivedOn, 'the batch has no arrival date to compare').toBeTruthy();
+    expect(text).toContain(`Arrived${shown(batch.arrivedOn)}`);
+    expect(text).toContain(`Checked in${shown(batch.receivedAt)}`);
   });
 });

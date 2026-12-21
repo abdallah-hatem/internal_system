@@ -43,20 +43,18 @@ test.describe('Sales Orders Flow', () => {
     await expect(page.locator('body')).toContainText(/New Order|Create Order|Customer|Channel/i);
   });
 
-  test('TC-SALE-04: Status filter tabs work', async ({ page }) => {
+  test('TC-SALE-04: Status filter options work', async ({ page }) => {
     await login(page);
     await page.goto(`${BASE}/en/sales`);
     await page.waitForTimeout(2000);
 
-    // The status filter's own buttons. By name, "all" also matched the summary
-    // card "Most revenue, all time" (2026-10-20), which opens an order instead.
-    const allTab = page.locator('button[data-value="all"]').first();
-    await allTab.click();
-    await expect(allTab).toHaveAttribute('aria-pressed', 'true');
-
-    const draftTab = page.locator('button[data-value="draft"]').first();
-    await draftTab.click();
-    await expect(draftTab).toHaveAttribute('aria-pressed', 'true');
+    const status = page.getByTestId('sales-status-filter').getByRole('combobox');
+    for (const label of ['All', 'Draft']) {
+      await status.click();
+      await page.getByRole('option', { name: label, exact: true }).click();
+      await expect(status).toContainText(label);
+      await expect(page).toHaveURL(new RegExp('[?&]status=' + label.toUpperCase() + '(&|$)'));
+    }
   });
 
   test('TC-SALE-05: Sales status badges show correct statuses', async ({ page }) => {

@@ -16,7 +16,7 @@ import { ValidatedForm } from '@/components/ui/validated-form';
 import { Dialog } from '@/components/ui/dialog';
 import { ShippingCostFields, readShippingCostFields, type ShippingCostDefaults } from '@/components/shipping/ShippingCostFields';
 import { Link } from '@/i18n/navigation';
-import { SHIPMENT_QUERY_KEYS } from './ShipmentDialog';
+import { refreshAfterShipmentWrite } from './ShipmentDialog';
 import { useAnnounceStatusMove } from './status-move';
 import { LegDepartureFields, useLegDeparture } from './LegDepartureFields';
 import { useShipment } from './ShipmentPanel';
@@ -204,7 +204,7 @@ export function LegCreateForm({
       api.post(`/cycles/${id}/shipping-legs`, body),
     onSuccess: (res) => {
       // A leg created departed or arrived moves its cycle on (L3).
-      for (const key of SHIPMENT_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
+      void refreshAfterShipmentWrite(queryClient);
       onDone();
       announce(t('createSuccess'), res);
     },
@@ -376,7 +376,7 @@ export function LegEditForm({
     onSuccess: (res) => {
       // A departure moves the cycle's shipment, its leg statuses and, since
       // L3, the cycle's status too.
-      for (const key of SHIPMENT_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
+      void refreshAfterShipmentWrite(queryClient);
       onDone();
       announce(t('legUpdated'), res);
     },

@@ -36,6 +36,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop, first, second } = await shopWithHistory(request, 'ST01');
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
 
     const st = page.getByTestId('customer-statement');
     await expect(st.getByTestId('statement-row')).toHaveCount(3);
@@ -54,6 +55,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop } = await shopWithHistory(request, 'ST02');
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
     const st = page.getByTestId('customer-statement');
     await expect(st.getByTestId('statement-row')).toHaveCount(3);
 
@@ -74,6 +76,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop } = await shopWithHistory(request, 'ST03');
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
     const st = page.getByTestId('customer-statement');
     await expect(st.getByTestId('statement-row')).toHaveCount(3);
 
@@ -96,6 +99,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop, first } = await shopWithHistory(request, 'ST04');
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
     await expect(page.getByTestId('statement-row')).toHaveCount(3);
 
     const rows = await exportCsv(page, 'statement-export');
@@ -114,6 +118,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop } = await shopWithHistory(request, 'ST05');
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
     await expect(page.getByTestId('statement-row')).toHaveCount(3);
 
     await page.emulateMedia({ media: 'print' });
@@ -131,6 +136,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop } = await shopWithHistory(request, 'ST06');
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
     await expect(page.getByTestId('statement-row')).toHaveCount(3);
 
     await page.getByRole('main').getByRole('button', { name: en.payments.create }).first().click();
@@ -148,6 +154,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const { shop } = await shopWithHistory(request, 'ST07');
     await login(page, 'ar');
     await openCustomer(page, shop.displayName, 'ar');
+    await page.getByTestId('customer-tab-statement').click();
     const st = page.getByTestId('customer-statement');
     await expect(st.getByRole('heading', { name: messages('ar').customers.statement.title })).toBeVisible();
     expect(await st.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
@@ -165,6 +172,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
 
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-statement').click();
     const st = page.getByTestId('customer-statement');
     await expect(st.getByTestId('statement-row')).toHaveCount(3);
     const money = (v: string) => `${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v))} EGP`;

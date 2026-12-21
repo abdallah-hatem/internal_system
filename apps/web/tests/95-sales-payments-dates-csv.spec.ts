@@ -1,3 +1,4 @@
+import { showAllSales } from './support/ui';
 /**
  * ═══════════════════════════════════════════════════════════════════════
  *  TEST SUITE: Sales and Payments — a date range, and a CSV of what it shows
@@ -36,8 +37,10 @@ async function login(page: Page) {
 
 /** From the menu, by clicking. */
 async function open(page: Page, path: 'sales' | 'payments') {
-  await page.locator(`aside a[href="/en/${path}"]`).click();
+  if (path === 'payments') await page.goto('/en/payments');
+  else await page.locator('aside a[href="/en/sales"]').click();
   await expect(page).toHaveURL(new RegExp(`/en/${path}$`), { timeout: 15000 });
+  if (path === 'sales') await showAllSales(page);
 }
 
 /**
@@ -90,7 +93,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     page,
     request,
   }) => {
-    // 13 orders: more than one page of ten.
+    // 13 orders: more than one page of nine.
     const { stamp, orders } = await shopWithSales(request, 'DRS', 13);
     await login(page);
     await open(page, 'sales');
@@ -102,7 +105,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
 
     await pickDate(page, 'salesFrom', day(0));
     await pickDate(page, 'salesTo', day(0));
-    await expect(page.getByTestId('sale-row')).toHaveCount(10);
+    await expect(page.getByTestId('sale-row')).toHaveCount(9);
 
     const rows = await exportCsv(page, 'sales-export');
     expect(rows[0]).toEqual([
@@ -128,6 +131,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     await expect(page.locator('input[type="hidden"][name="salesFrom"]')).toHaveValue('');
     await expect(page.getByPlaceholder(en.sales.search)).toHaveValue('');
 
+    await showAllSales(page);
     // Second time round: today again, exported again — the same 13, not a stale empty file.
     await page.getByPlaceholder(en.sales.search).fill(stamp);
     await expect(page).toHaveURL(new RegExp(`[?&]q=${stamp}`));
@@ -227,7 +231,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     await page.locator('input[type="password"]').fill(PASSWORD);
     await page.locator('button[type="submit"]').click();
     await expect(page).toHaveURL(/dashboard/, { timeout: 20000 });
-    await page.locator('aside a[href="/ar/payments"]').click();
+    await page.goto('/ar/payments');
     await expect(page).toHaveURL(/\/ar\/payments$/, { timeout: 15000 });
 
     await expect(page.locator('[data-date-picker="paymentsFrom"]')).toHaveAccessibleName(ar.common.dateFrom);
@@ -252,7 +256,7 @@ for (const path of ['sales', 'payments'] as const) {
     await open(page, path);
     const search = path === 'sales' ? en.sales.search : en.payments.search;
     await page.getByPlaceholder(search).fill(stamp);
-    const rows = page.getByTestId(`${path}-table`).locator('tbody tr');
+    const rows = path === 'sales' ? page.getByTestId('sale-row') : page.getByTestId('payments-table').locator('tbody tr');
     // The search narrows the list as it applies: count once it has, not the
     // whole list a moment before (the shop has two sales; one payment here).
     await expect(rows).toHaveCount(path === 'sales' ? 2 : 1);

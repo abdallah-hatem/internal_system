@@ -61,7 +61,7 @@ export class CustomersService {
    * filtered, sorted, counted and paged here (`common/list-query.ts`).
    *
    *   search        name, phone or email, Arabic-forgiving
-   *   verification  VERIFIED | UNVERIFIED | ALL (omitted hides unverified)
+   *   verification  VERIFIED | UNVERIFIED | ALL (omitted includes both)
    *   type          B2B | B2C
    *   sort          newest (default) | balance — whoever owes the most first
    */

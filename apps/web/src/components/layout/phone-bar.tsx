@@ -69,6 +69,7 @@ export function PhoneBar({
           <button
             type="button"
             onClick={onMore}
+            data-testid="open-menu"
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
             className={`${cell} w-full ${tone(moreActive)}`}

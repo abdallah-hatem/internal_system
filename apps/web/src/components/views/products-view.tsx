@@ -139,25 +139,34 @@ function ProductImageStage({ product }: { product: Product }) {
 }
 
 // ─── Skeletons ────────────────────────────────────────────────────────
+/**
+ * A product card that has not arrived, traced box for box from the card below
+ * (TC-SKEL-02): the 2:1 image stage with its hairline, the eyebrow (11px
+ * text, a 16.5px line), the name (15.5px, leading-snug), the price line under
+ * its 4px, and the telemetry strip. It traces a card whose product has no
+ * name in the other language; one that has grows by that line.
+ */
 function ProductCardSkeleton() {
   return (
     <div
       data-testid="skeleton-row"
-      className="overflow-hidden rounded-[10px] border border-border border-s-4 border-s-muted bg-card"
+      className="flex flex-col overflow-hidden rounded-[10px] border border-border border-s-4 border-s-muted bg-card"
     >
-      <Skeleton className="aspect-[2/1] w-full rounded-none" />
-      <div className="space-y-2.5 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <Skeleton className="h-3.5 w-24 rounded" />
-          <Skeleton className="h-3.5 w-16 rounded" />
+      <Skeleton className="aspect-[2/1] w-full rounded-none border-b border-border/70" />
+      <div className="flex flex-1 flex-col gap-2 px-4 pb-3.5 pt-3.5">
+        <div className="flex h-[16.5px] items-center justify-between gap-2">
+          <Skeleton className="h-3 w-24 rounded" />
+          <Skeleton className="h-3 w-16 rounded" />
         </div>
-        <SkeletonText size="base" className="w-3/4" />
-        <div className="flex items-center gap-3 pt-1">
-          <SkeletonText className="w-24" />
-          <SkeletonText size="xs" className="w-20" />
+        <div className="flex items-center" style={{ height: 'calc(15.5px * 1.375)' }}>
+          <Skeleton className="h-3.5 w-3/4 rounded" />
+        </div>
+        <div className="mt-1 flex h-6 items-center gap-3.5">
+          <Skeleton className="h-4 w-24 rounded" />
+          <Skeleton className="h-3 w-20 rounded" />
         </div>
       </div>
-      <div className="flex items-center justify-between border-t border-border/70 bg-background px-4 py-2.5">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
         <Skeleton className="h-4 w-20 rounded" />
         <Skeleton className="size-7 rounded-[6px]" />
       </div>
@@ -377,7 +386,10 @@ export default function ProductsPage() {
 
                     {/* Title + Secondary language name */}
                     <div>
-                      <h3 className="text-[15.5px] font-extrabold leading-snug text-card-foreground transition-colors group-hover:text-primary">
+                      <h3
+                        data-testid="product-card-name"
+                        className="text-[15.5px] font-extrabold leading-snug text-card-foreground transition-colors group-hover:text-primary"
+                      >
                         {product.displayName}
                       </h3>
                       {product.secondaryName && (

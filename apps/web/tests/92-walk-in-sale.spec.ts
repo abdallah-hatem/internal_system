@@ -215,7 +215,7 @@ test('TC-WI-11: the Customers screen does not list the walk-in record', async ({
   await login(page);
   const link = () => page.getByRole('link', { name: en.nav.customers, exact: true }).filter({ visible: true }).first();
   if ((await link().count()) === 0) {
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
   }
   await link().click();
   await expect(page.getByRole('heading', { name: en.customers.title })).toBeVisible();
@@ -373,11 +373,11 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     // A paid order is under All (Sales opens on Confirmed + Partially paid, 2026-10-28).
     await showAllSales(page);
     await page.getByPlaceholder(en.sales.search).fill(orders[0].orderNo);
-    const row = page.getByTestId('sale-row').filter({ hasText: orders[0].orderNo });
+    const row = page.locator(`[data-testid="sale-row"][data-order-no="${orders[0].orderNo}"]`);
     await expect(row.getByTestId('walk-in-customer')).toHaveText(en.sales.walkInCustomer);
     await expect(row.getByTestId('outstanding')).toContainText(en.sales.walkInNoBalance);
     // And the detail says the same.
-    await row.locator('td').nth(6).click();
+    await row.press('Enter');
     const dialog = page.getByRole('heading', { name: orders[0].orderNo }).locator('xpath=ancestor::div[contains(@class,"rounded-2xl")]');
     await expect(dialog.getByText(en.sales.walkInCustomer, { exact: true })).toBeVisible();
     await expect(dialog.getByTestId('outstanding')).toContainText(en.sales.walkInNoBalance);
@@ -412,7 +412,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await openSales(page);
     await showAllSales(page);
     await page.getByPlaceholder(en.sales.search).fill(sold.body.data.orderNo);
-    await page.getByTestId('sale-row').filter({ hasText: sold.body.data.orderNo }).locator('td').nth(6).click();
+    await page.locator(`[data-testid="sale-row"][data-order-no="${sold.body.data.orderNo}"]`).press('Enter');
     await page.getByRole('button', { name: en.sales.recordReturn }).click();
     const refund = page.getByRole('combobox').filter({ hasText: en.sales.cashRefund });
     await expect(refund).toBeVisible();

@@ -68,11 +68,30 @@ test.describe('No flash on refresh', () => {
   test('TC-FLASH-03: the server\'s paint has the same sidebar menu as after the scripts run', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await login(page, PARTNER);
-    const before = await page.getByRole('navigation').first().getByRole('link').allTextContents();
+    // Each entry's name and where it sits. A count waiting on the office (the
+    // Online orders badge, 2026-12-17) is data the scripts fetch, like any
+    // figure on the page, so it is left out of the name; that it arriving
+    // moves nothing is checked by the boxes.
+    const entries = () =>
+      page.getByRole('navigation').first().getByRole('link').evaluateAll((links) =>
+        links.map((a) => {
+          const copy = a.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll('[data-testid^="nav-badge-"]').forEach((b) => b.remove());
+          const r = a.getBoundingClientRect();
+          return { name: copy.textContent!.trim(), y: Math.round(r.y), height: Math.round(r.height) };
+        }),
+      );
+    await page.waitForLoadState('networkidle');
+    const before = await entries();
     expect(before.length).toBeGreaterThan(5);
 
     await reloadFrozen(page);
-    expect(await page.getByRole('navigation').first().getByRole('link').allTextContents()).toEqual(before);
+    const after = await entries();
+    expect(after.map((e) => e.name)).toEqual(before.map((e) => e.name));
+    after.forEach((e, i) => {
+      expect(Math.abs(e.y - before[i].y), `${e.name} moved`).toBeLessThanOrEqual(1);
+      expect(Math.abs(e.height - before[i].height), `${e.name} changed height`).toBeLessThanOrEqual(1);
+    });
   });
 
   // TC-FLASH-04 (an investor's paint is the investor's screen) removed (owner 2026-10-19):

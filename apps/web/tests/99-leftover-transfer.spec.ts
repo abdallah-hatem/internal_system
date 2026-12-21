@@ -43,7 +43,7 @@ async function openCycle(page: Page, code: string, id: string, locale: Locale = 
   const phone = (page.viewportSize()?.width ?? 1440) < 768;
   if (phone) {
     await hideDevBadge(page);
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
     await page.locator(`a[href="/${locale}/cycles"]`).filter({ visible: true }).first().click();
   } else {
     await page.locator(`aside a[href="/${locale}/cycles"]`).filter({ visible: true }).first().click();
@@ -52,7 +52,7 @@ async function openCycle(page: Page, code: string, id: string, locale: Locale = 
   const main = page.getByRole('main');
   await main.getByPlaceholder(messages(locale).cycles.search).fill(code);
   if (phone) await main.getByTestId('cycle-card').filter({ hasText: code }).first().click();
-  else await main.getByTestId('cycle-row').filter({ hasText: code }).locator('td').first().click();
+  else await main.getByTestId('cycle-card').filter({ hasText: code }).getByTestId('cycle-details').click();
   await expect(page).toHaveURL(new RegExp(`/cycles/${id}/details$`), { timeout: 15000 });
   await expect(page.getByTestId('cycle-status')).toBeVisible();
 }
@@ -427,7 +427,7 @@ test.describe('Screenshots', () => {
         await mk(`settlements/${draft.id}/approve`, {});
         if (width < 768) {
           await hideDevBadge(page);
-          await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+          await page.getByTestId('open-menu').filter({ visible: true }).first().click();
           await page.locator(`a[href="/${locale}/settlements"]`).filter({ visible: true }).first().click();
         } else {
           await page.locator(`aside a[href="/${locale}/settlements"]`).filter({ visible: true }).first().click();

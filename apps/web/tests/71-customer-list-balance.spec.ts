@@ -58,9 +58,9 @@ async function openCustomers(page: Page) {
 
 /** The balance cell of the row for this shop — the fifth column, "Owes us". */
 async function listBalance(page: Page, name: string) {
-  const row = page.locator('tbody tr').filter({ hasText: name });
+  const row = page.getByTestId('customer-card').filter({ hasText: name });
   await expect(row).toHaveCount(1);
-  return row.locator('td').nth(4);
+  return row.getByTestId('customer-balance');
 }
 
 /** The "Owes us" tile on the customer's own page. */

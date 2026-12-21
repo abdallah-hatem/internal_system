@@ -1801,6 +1801,8 @@
     "cancelFailed": "تعذر إلغاء خطة التقسيط"
   },
   "errors": {
+    "IMAGE_REQUIRED": "اختر صورة لرفعها.",
+    "SHOP_SESSION_EXPIRED": "انتهت صلاحية جلستك في المتجر. سجّل الدخول مرة أخرى.",
     "PROFIT_DRAW_NOT_ON_CYCLE": "{partner} ليس شريكًا أساسيًا في الدورة {cycle}، فليس له نصيب من أرباحها ليسحبه.",
     "PROFIT_DRAW_OVER_AVAILABLE": "أقصى ما يمكن لـ {partner} سحبه من الدورة {cycle} الآن {available} جنيه: نصيبه من الأرباح المحصّلة {share} جنيه، وسحب منها {drawn} جنيه، وعليه {owed} جنيه.",
     "PROFIT_DRAW_CYCLE_LOCKED": "لم يعد ممكنًا تغيير الأرباح المسحوبة من الدورة {cycle}: {status}.",

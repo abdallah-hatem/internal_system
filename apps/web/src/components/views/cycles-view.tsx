@@ -421,12 +421,19 @@ export default function CyclesPage() {
                           status={cycle.status}
                           className="inline-flex min-h-8 cursor-pointer items-center gap-0.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-bold whitespace-nowrap text-primary transition-colors hover:bg-primary/15 touch-manipulation"
                         />
-                        <span title={tc('details')} className="inline-flex">
+                        <Link
+                          href={`/${locale}/cycles/${cycle.id}/details`}
+                          data-testid="cycle-details"
+                          onClick={(event) => event.stopPropagation()}
+                          aria-label={`${tc('details')} ${cycle.code}`}
+                          title={tc('details')}
+                          className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted"
+                        >
                           <ChevronRight
                             aria-hidden="true"
                             className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary rtl:rotate-180"
                           />
-                        </span>
+                        </Link>
                       </div>
                     </div>
                   </article>

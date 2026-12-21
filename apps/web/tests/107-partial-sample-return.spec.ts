@@ -58,9 +58,10 @@ async function order(request: APIRequestContext, headers: Record<string, string>
 async function openReturned(page: Page, shop: string, orderNo: string) {
   await openNav(page, en.nav.sales);
   await expect(page.getByRole('heading', { name: en.sales.title })).toBeVisible();
-  await page.getByTestId('sales-status-filter').getByRole('button', { name: en.sales.samplesFilter }).click();
+  await page.getByTestId('sales-status-filter').getByRole('combobox').click();
+  await page.getByRole('option', { name: en.sales.samplesFilter }).click();
   await page.getByPlaceholder(en.sales.search).fill(shop);
-  await page.getByTestId('sale-row').filter({ hasText: orderNo }).first().click();
+  await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).first().click();
   await expect(page.getByTestId('samples-panel')).toBeVisible();
   await page.getByTestId('samples-returned').click();
   const dialog = page.getByTestId('samples-return-dialog');

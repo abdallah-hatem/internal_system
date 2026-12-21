@@ -215,6 +215,7 @@ test.describe('Sales: filter by customer (owner 2026-10-25)', () => {
     const f = await salesFixture(request);
     await login(page);
     await openNav(page, en.nav.sales);
+    await showAllSales(page);
 
     const sent = page.waitForRequest(
       (r) => r.url().includes('/sales/orders?') && new URL(r.url()).searchParams.get('customerId') === f.many.id,
@@ -224,27 +225,26 @@ test.describe('Sales: filter by customer (owner 2026-10-25)', () => {
     await sent;
 
     const table = page.getByTestId('sales-table');
-    await expect(table.getByTestId('sale-row')).toHaveCount(10);
+    await expect(table.getByTestId('sale-row')).toHaveCount(9);
     await expect(table.getByText(f.other.displayName)).toHaveCount(0);
     // The total is the shop's 12, not what one page holds.
-    await expect(page.getByText(/Showing 1 – 10 of 12/)).toBeVisible();
+    await expect(page.getByText(/Showing 1 – 9 of 12/)).toBeVisible();
     await page.getByRole('button', { name: en.pagination.next }).click();
-    await expect(table.getByTestId('sale-row')).toHaveCount(2);
+    await expect(table.getByTestId('sale-row')).toHaveCount(3);
     await expect(page).toHaveURL(/[?&]page=2(&|$)/);
 
     // The second visit: a refresh keeps the shop chosen, and the picker says so.
     await page.reload();
     // In main: a reload streams the page, and its hidden copy holds a second picker for a moment.
     await expect(page.getByRole('main').getByTestId('sales-customer-filter')).toContainText(f.many.displayName);
-    await expect(table.getByTestId('sale-row')).toHaveCount(2);
+    await expect(table.getByTestId('sale-row')).toHaveCount(3);
 
     // Walk-in is a choice of its own.
     await pickCustomer(page, en.sales.walkInCustomer);
     await expect(page).toHaveURL(/[?&]customer=walk-in(&|$)/);
     await expect(page).not.toHaveURL(/[?&]page=/);
     await expect(table.getByText(f.many.displayName)).toHaveCount(0);
-    // A walk-in sale is paid on the spot, and Sales opens on Confirmed + Partially paid (2026-10-28).
-    await showAllSales(page);
+    // All includes walk-in orders paid on the spot.
     await expect(table.getByTestId('sale-row').first()).toContainText(en.sales.walkInCustomer);
 
     // Clear: every shop again.
@@ -303,14 +303,15 @@ test.describe('Sales: filter by branch, for a customer with branches (§7, owner
     // The screen: the branch picker appears for this owner only.
     await login(page);
     await openNav(page, en.nav.sales);
+    await showAllSales(page);
     await expect(page.getByTestId('sales-branch-filter')).toHaveCount(0);
     await pickCustomer(page, shop.displayName);
     await page.getByTestId('sales-branch-filter').getByRole('combobox').click();
     await page.getByRole('option', { name: 'Master' }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]branch=${master.id}(&|$)`));
     const table = page.getByTestId('sales-table');
-    await expect(table.getByTestId('sale-row')).toHaveCount(10);
-    await expect(page.getByText(/Showing 1 – 10 of 11/)).toBeVisible();
+    await expect(table.getByTestId('sale-row')).toHaveCount(9);
+    await expect(page.getByText(/Showing 1 – 9 of 11/)).toBeVisible();
     await expect(table.getByTestId('sale-branch-cell').filter({ hasText: 'Mokattam' })).toHaveCount(0);
 
     // "On the owner": the two from before the branches.

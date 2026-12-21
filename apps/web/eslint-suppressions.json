@@ -474,7 +474,7 @@
   },
   "tests/57-customer-verification.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 2
     }
   },
   "tests/57-stock-dates.spec.ts": {

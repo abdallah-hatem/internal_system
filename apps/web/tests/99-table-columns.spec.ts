@@ -1,3 +1,4 @@
+import { showAllSales } from './support/ui';
 /**
  * ═══════════════════════════════════════════════════════════════════════
  *  TEST SUITE: a table's columns hold still, and its words fit them
@@ -360,8 +361,39 @@ const shot = async (page: Page, name: string) => {
 // ─── The lists ──────────────────────────────────────────────────────────
 
 type NavKey = keyof ReturnType<typeof messages>['nav'];
+// Products left this list on v2: it is a card grid (owner, 2026-12-17, "Motorsport
+// Telemetry cards 9/page"), with no table to hold columns; its cards' skeleton is
+// 99-skeletons' TC-SKEL-02.
+const cardIds: Partial<Record<NavKey, string>> = {
+  sales: 'sale-row', customers: 'customer-card', cycles: 'cycle-card',
+  purchases: 'purchase-card', shipments: 'shipment-card',
+};
+
+async function cardLayout(page: Page, id: string) {
+  const cards = page.getByRole('main').getByTestId(id).filter({ visible: true });
+  await expect(cards.first()).toBeVisible();
+  return cards.evaluateAll((nodes) => nodes.map((node) => {
+    const bounds = node.getBoundingClientRect();
+    const overflow = [node, ...node.querySelectorAll('div, span, p, bdi, button, a')]
+      .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible')
+      .map((el) => el.textContent?.slice(0, 45));
+    return { x: Math.round(bounds.left), width: Math.round(bounds.width), overflow,
+      inView: bounds.left >= -1 && bounds.right <= window.innerWidth + 1 };
+  }));
+}
+
+async function checkCards(page: Page, id: string) {
+  await expect(page.getByRole('main').getByTestId('skeleton-row')).toHaveCount(0);
+  const layout = await cardLayout(page, id);
+  for (const card of layout) {
+    expect(card.inView).toBe(true);
+    expect(card.overflow).toEqual([]);
+    expect(Math.abs(card.width - layout[0].width)).toBeLessThanOrEqual(1);
+  }
+  return layout;
+}
+
 const LISTS: { name: string; nav: NavKey; columns: number }[] = [
-  { name: 'Products', nav: 'products', columns: 8 },
   // On the shelf, At shops and All since samples (2026-10-18), with the expander and the product.
   // Seven since the always-zero Reserved column went (2026-10-19).
   { name: 'Inventory', nav: 'inventory', columns: 7 },
@@ -390,7 +422,8 @@ for (const locale of ['en', 'ar'] as const) {
     test.use({ viewport: { width: 1440, height: 900 } });
 
     for (const [i, list] of LISTS.entries()) {
-      const id = String(i + 1).padStart(2, '0');
+      // Numbered as before Products left the list (it was TC-COL-01.01), so each id still names its screen.
+      const id = String(i + 2).padStart(2, '0');
       test(`TC-COL-01.${id} ${list.name}: no column moves when the rows land, and every title and cell fits (${locale})`, async ({ page }) => {
         const m = messages(locale);
         const gate = await gateApi(page);
@@ -400,9 +433,23 @@ for (const locale of ['en', 'ar'] as const) {
         // 2026-10-18: their page from the menu, then the tab.
         const view = Object.values(PAGE_VIEWS).flatMap((v) => v.slice(1) as readonly { slug: string; navKey: string }[]).find((v) => v.navKey === list.nav);
         if (list.nav === 'suppliers') await openView(page, 'suppliers', locale);
-        else if (list.nav === 'lenders') await page.goto(`${BASE}/${locale}/lenders`);
+        else if (list.nav === 'lenders' || list.nav === 'payments') await page.goto(`${BASE}/${locale}/${list.nav}`);
         else if (view) await openView(page, view.slug, locale);
         else await openNav(page, m.nav[list.nav] as string);
+        const cardId = cardIds[list.nav];
+        if (cardId) {
+          const loading = await cardLayout(page, 'skeleton-row');
+          expect(loading).toHaveLength(9);
+          await shot(page, `${list.nav}-${locale}-1440-loading`);
+          gate.release();
+          const loaded = await checkCards(page, cardId);
+          for (const [index, card] of loaded.entries()) {
+            expect(card.x).toBe(loading[index].x);
+            expect(card.width).toBe(loading[index].width);
+          }
+          await shot(page, `${list.nav}-${locale}-1440-loaded`);
+          return;
+        }
         await expect(page.locator('main table tr[data-testid="skeleton-row"]').filter({ visible: true }).first()).toBeVisible();
         const index = await skeletonTableIndex(page);
         expect(index).toBeGreaterThanOrEqual(0);
@@ -453,6 +500,12 @@ for (const locale of ['en', 'ar'] as const) {
       test(`TC-COL-06.${String(i + 1).padStart(2, '0')} ${list.name}: every column in sight at 1280 (${locale})`, async ({ page }) => {
         await login(page, locale);
         await openNav(page, messages(locale).nav[list.nav] as string);
+        const cardId = cardIds[list.nav];
+        if (cardId) {
+          await checkCards(page, cardId);
+          await shot(page, `${list.nav}-${locale}-1280-loaded`);
+          return;
+        }
         await expect(page.locator('main table tbody tr:not([data-testid="skeleton-row"])').filter({ visible: true }).first()).toBeVisible();
         await expect(page.locator('main tr[data-testid="skeleton-row"]').filter({ visible: true })).toHaveCount(0);
         expect(await scrollProblems(page), 'TC-COL-06: the whole table in sight at 1280').toEqual([]);
@@ -496,17 +549,19 @@ for (const locale of ['en', 'ar'] as const) {
           await login(page, locale);
           await openNav(page, m.nav[row.nav] as string);
           await page.getByPlaceholder(row.placeholder(m)).fill(row.find());
-          const rows = page.locator('main table tbody tr:not([data-testid="skeleton-row"])').filter({ visible: true });
+          const cardId = cardIds[row.nav];
+          const rows = cardId ? page.getByTestId(cardId) : page.locator('main table tbody tr:not([data-testid="skeleton-row"])').filter({ visible: true });
           let match = rows;
           for (const text of row.shows(locale)) match = match.filter({ hasText: text });
           await expect(match).toHaveCount(1);
+          if (cardId) await checkCards(page, cardId);
           await expect(page.locator('main tr[data-testid="skeleton-row"]').filter({ visible: true })).toHaveCount(0);
           expect(await headerProblems(page), 'TC-COL-02').toEqual([]);
           expect(await cellProblems(page), 'TC-COL-03').toEqual([]);
           expect(await dateProblems(page), 'TC-COL-03: every month\'s date fits').toEqual([]);
           expect(await scrollProblems(page), `TC-COL-07: the whole table in sight at ${width}`).toEqual([]);
           await shot(page, `biggest-${i + 1}-${locale}-${width}`);
-          if (SHOTS) await page.locator('main table').filter({ visible: true }).first().locator('xpath=..').screenshot({ path: `${SHOT_DIR}/biggest-${i + 1}-${locale}-${width}-table.png` });
+          if (SHOTS) await (cardId ? rows : page.locator('main table')).filter({ visible: true }).first().locator('xpath=..').screenshot({ path: `${SHOT_DIR}/biggest-${i + 1}-${locale}-${width}-table.png` });
         });
       }
     });
@@ -515,14 +570,25 @@ for (const locale of ['en', 'ar'] as const) {
 
 // ─── The tables that are not lists ──────────────────────────────────────
 
-const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<void> }[] = [
+const DETAILS: {
+  name: string;
+  open: (page: Page, locale: Locale) => Promise<void>;
+  /**
+   * The table sizes its columns to what they hold (table-layout auto, no cell
+   * wraps), so a longer date widens its column instead of spilling: the
+   * every-month check, which is for fixed columns, becomes a check that the
+   * table is still built that way.
+   */
+  contentSized?: true;
+}[] = [
   {
     name: "an order's lines",
     open: async (page, locale) => {
       const m = messages(locale);
       await openNav(page, m.nav.sales);
+      await showAllSales(page, locale);
       await page.getByPlaceholder(m.sales.search).fill(orderNo);
-      await page.getByTestId('sale-row').filter({ hasText: orderNo }).locator('td').nth(6).click();
+      await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).press('Enter');
       await expect(page.getByRole('heading', { name: orderNo })).toBeVisible();
     },
   },
@@ -531,8 +597,9 @@ const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<voi
     open: async (page, locale) => {
       const m = messages(locale);
       await openNav(page, m.nav.sales);
+      await showAllSales(page, locale);
       await page.getByPlaceholder(m.sales.search).fill(orderNo);
-      await page.getByTestId('sale-row').filter({ hasText: orderNo }).locator('td').nth(6).click();
+      await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).press('Enter');
       await page.getByTestId('order-invoice').click();
       await expect(page.getByTestId('invoice-line').first()).toBeVisible();
     },
@@ -541,6 +608,7 @@ const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<voi
     name: "a shop's statement",
     open: async (page, locale) => {
       await openCustomer(page, SHOP, locale);
+      await page.getByTestId('customer-tab-statement').click();
       await expect(page.getByTestId('statement-row').first()).toBeVisible();
     },
   },
@@ -550,7 +618,7 @@ const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<voi
       const m = messages(locale);
       await openView(page, 'purchases', locale);
       await page.getByPlaceholder(m.purchases.search).fill(cycleCode);
-      await page.getByRole('main').locator('tr', { hasText: cycleCode }).getByRole('button', { name: m.common.view }).click();
+      await page.getByRole('main').getByTestId('purchase-card').filter({ hasText: cycleCode }).first().click();
       await expect(page.getByRole('dialog').locator('table')).toBeVisible();
     },
   },
@@ -570,8 +638,9 @@ const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<voi
       const m = messages(locale);
       await openNav(page, m.nav.cycles);
       await page.getByPlaceholder(m.cycles.search).fill(cycleCode);
-      await page.getByTestId('cycle-row').filter({ hasText: cycleCode }).locator('td').first().click();
+      await page.getByTestId('cycle-card').filter({ hasText: cycleCode }).getByTestId('cycle-details').click();
       await expect(page.getByTestId('location-products')).toBeVisible();
+      await page.locator('#cycle-tab-shipment').click();
       // A finished leg starts folded (2026-10-18): open each, as a person would to see its lines.
       await expect(page.getByTestId('leg-toggle').first()).toBeVisible();
       for (const toggle of await page.locator('[data-testid="leg-toggle"][aria-expanded="false"]').all()) await toggle.click();
@@ -604,18 +673,23 @@ const DETAILS: { name: string; open: (page: Page, locale: Locale) => Promise<voi
     name: 'the contracts',
     open: async (page, locale) => {
       // Contracts are the second tab of Payments (2026-10-16; Instalment plans until 2026-10-17).
-      await openNav(page, messages(locale).nav.payments);
+      await page.goto(`/${locale}/payments`);
       await page.getByTestId('tab-contracts').click();
       await expect(page.getByTestId('contract-row').filter({ hasText: orderNo }).first()).toBeVisible();
     },
   },
   {
-    // Arrived and Checked in are text-sm dates: "10 أغسطس 2026" is 105px, and 7.5rem held 96 (2026-11-04).
-    name: "a product's page: its batches",
+    // v2 (owner 2026-12-17, DESIGN.md "A Batch's Movements"): the product's
+    // batches are cards, and the table is what opens inside one — the ledger of
+    // its movements, every cell on one line. It scrolls sideways in its own
+    // frame on a narrow screen; at 1440 every column is in sight.
+    name: "a product's page: a batch's movements",
     open: async (page, locale) => {
       await page.goto(`${BASE}/${locale}/products/${productId}`);
-      await expect(page.getByTestId('batch-row').first()).toBeVisible();
+      await page.getByTestId('batch-toggle').first().click();
+      await expect(page.getByTestId('batch-movement').first()).toBeVisible();
     },
+    contentSized: true,
   },
 ];
 
@@ -628,7 +702,17 @@ for (const locale of ['en', 'ar'] as const) {
         await detail.open(page, locale);
         expect(await headerProblems(page), 'TC-COL-02').toEqual([]);
         expect(await cellProblems(page), 'TC-COL-03').toEqual([]);
-        expect(await dateProblems(page), 'TC-COL-03: every month\'s date fits').toEqual([]);
+        if (detail.contentSized) {
+          const built = await page.locator('main table').filter({ visible: true }).evaluateAll((tables) =>
+            tables.map((t) => ({
+              layout: getComputedStyle(t).tableLayout,
+              wraps: [...t.querySelectorAll(':scope > tbody > tr > td')].filter((td) => getComputedStyle(td).whiteSpace !== 'nowrap').length,
+            })),
+          );
+          expect(built, 'TC-COL-03: a content-sized table, no cell wrapping').toEqual(built.map(() => ({ layout: 'auto', wraps: 0 })));
+        } else {
+          expect(await dateProblems(page), 'TC-COL-03: every month\'s date fits').toEqual([]);
+        }
         expect(await scrollProblems(page), 'TC-COL-03: the whole table in sight at 1440').toEqual([]);
         await shot(page, `detail-${i + 1}-${locale}-1440`);
       });

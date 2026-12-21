@@ -78,8 +78,9 @@ async function openCycle(page: Page, code: string, id: string) {
   await expect(page).toHaveURL(/\/en\/cycles$/, { timeout: 15000 });
   const main = page.getByRole('main');
   await main.getByPlaceholder(en.cycles.search).fill(code);
-  await main.getByTestId('cycle-row').filter({ hasText: code }).locator('td').first().click();
+  await main.getByTestId('cycle-card').filter({ hasText: code }).getByTestId('cycle-details').click();
   await expect(page).toHaveURL(new RegExp(`/cycles/${id}/details$`), { timeout: 15000 });
+  await page.locator('#cycle-tab-shipment').click();
   await expect(page.getByTestId('cycle-status')).toBeVisible();
 }
 
@@ -140,7 +141,7 @@ test.describe('L3 — the Shipments page', () => {
     await openView(page, 'shipments');
     const main = page.getByRole('main');
     await main.getByPlaceholder(en.shipments.search).fill(cycle.code);
-    await main.locator('tr', { hasText: cycle.code }).getByTestId('edit-action').click();
+    await main.getByTestId('shipment-card').filter({ hasText: cycle.code }).getByTestId('edit-action').click();
     await pickDate(page, 'departedOn', day(-2));
     await page.getByRole('button', { name: en.common.save, exact: true }).click();
     await expect(page.getByText(moved(en.shipments.legUpdated, 'IN_TRANSIT_TO_EGYPT'))).toBeVisible();

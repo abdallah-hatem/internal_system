@@ -72,7 +72,8 @@ async function openCycleList(page: Page) {
 async function openCycleFromList(page: Page, code: string) {
   await openCycleList(page);
   await page.getByPlaceholder(/search/i).fill(code);
-  const row = page.locator('tr', { hasText: code });
+  await expect(page).toHaveURL(new RegExp('[?&]q=' + encodeURIComponent(code) + '(&|$)'));
+  const row = page.getByTestId('cycle-card').filter({ hasText: code });
   await expect(row).toBeVisible({ timeout: 15000 });
   await row.getByTestId('continue-setup').click();
   await expect(page).toHaveURL(/\/cycles\/[0-9a-f-]+$/, { timeout: 15000 });
@@ -169,7 +170,7 @@ test.describe('The wizard ends at ordered / in transit', () => {
     // And the list says so without a reload.
     await openCycleList(page);
     await page.getByPlaceholder(/search/i).fill(saved.code);
-    await expect(page.locator('tr', { hasText: saved.code })).toContainText('Purchasing');
+    await expect(page.getByTestId('cycle-card').filter({ hasText: saved.code })).toContainText('Purchasing');
   });
 
   test('TC-F1B-02: a departure date → In transit, and the order is confirmed', async ({
@@ -320,7 +321,7 @@ test.describe('The cycle list', () => {
     await login(page);
     await openCycleList(page);
     await page.getByPlaceholder(/search/i).fill(cycle.code);
-    const row = page.locator('tr', { hasText: cycle.code });
+    const row = page.getByTestId('cycle-card').filter({ hasText: cycle.code });
     const money = Number(figure.profit).toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -337,7 +338,7 @@ test.describe('The cycle list', () => {
     await login(page);
     await openCycleList(page);
     await page.getByPlaceholder(/search/i).fill(cycle.code);
-    const row = page.locator('tr', { hasText: cycle.code });
+    const row = page.getByTestId('cycle-card').filter({ hasText: cycle.code });
     // Profit and ROI share one column since 2026-11-04: one dash, and no ROI line under it.
     await expect(row.getByTestId('cycle-profit')).toHaveText('—');
     await expect(row.getByTestId('cycle-roi')).toHaveCount(0);
@@ -349,7 +350,7 @@ test.describe('The cycle list', () => {
     await login(page, 'ar');
     await page.getByRole('link', { name: 'دورات الاستيراد', exact: true }).first().click();
     await expect(page).toHaveURL(/\/ar\/cycles$/, { timeout: 15000 });
-    await expect(page.getByRole('button', { name: /^الكل/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('#cycle-status-filter')).toBeVisible({ timeout: 15000 });
 
     const body = await page.locator('main').innerText();
     expect(body).not.toContain('Click to resume');

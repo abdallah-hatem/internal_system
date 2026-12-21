@@ -1,3 +1,4 @@
+import { showAllSales } from './support/ui';
 /**
  * ═══════════════════════════════════════════════════════════════════════
  *  TEST SUITE: Cancelling an order
@@ -111,11 +112,9 @@ test.describe('Cancelling an order', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/sales`);
-    await page
-      .locator('tr', { hasText: order.orderNo })
-      .first()
-      .getByRole('button', { name: /view/i })
-      .click();
+    await showAllSales(page);
+    await page.getByRole('main').getByPlaceholder(/search sales/i).fill(order.orderNo);
+    await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
 
     await page.getByRole('button', { name: /cancel order/i }).first().click();
     await expect(page.getByText(/cannot be undone/i)).toBeVisible({ timeout: 10000 });
@@ -140,11 +139,9 @@ test.describe('Cancelling an order', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/sales`);
-    await page
-      .locator('tr', { hasText: order.orderNo })
-      .first()
-      .getByRole('button', { name: /view/i })
-      .click();
+    await showAllSales(page);
+    await page.getByRole('main').getByPlaceholder(/search sales/i).fill(order.orderNo);
+    await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
 
     // The return route is offered instead.
     await expect(page.getByRole('button', { name: /record return/i })).toBeVisible({

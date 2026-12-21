@@ -36,7 +36,7 @@ async function login(page: Page, locale: 'en' | 'ar' = 'en') {
 async function openNav(page: Page, name: string) {
   const link = () => page.getByRole('link', { name, exact: true }).filter({ visible: true }).first();
   if ((await link().count()) === 0) {
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
   }
   await link().click();
 }
@@ -430,6 +430,21 @@ test.describe('Shipment panel (F1a)', () => {
 
   test('TC-SHP-13: the cycle page profit card is the analytics figure, losses included', async ({ page, request }) => {
     const { headers, cycle, product } = await cycleWithDelivery(request, 'SHP13', 40);
+    // The figure must follow the writes even when its first load is still in
+    // flight when they happen. In CI Analytics took 2s (300 cycles by then),
+    // longer than the receive and the loss together, and the card kept the
+    // answer from before them. The page's first answer is held until both are
+    // done, so the run does not depend on how fast the API is.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let firstLoad = true;
+    await page.route('**/analytics/cycle-profitability', async (route) => {
+      if (!firstLoad) return route.continue();
+      firstLoad = false;
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response }).catch(() => {});
+    });
     await login(page);
     await openCycle(page, cycle.code);
     await panel(page).getByTestId('receive-delivery').click();
@@ -443,6 +458,7 @@ test.describe('Shipment panel (F1a)', () => {
     await lost.getByRole('button', { name: en.shipment.continue }).click();
     await lost.getByRole('button', { name: en.shipment.confirmLoss }).click();
     await lost.getByRole('button', { name: en.shipment.done }).click();
+    release();
 
     const figures = await (await request.get(`${API}/analytics/cycle-profitability`, { headers })).json();
     const mine = (figures.data ?? figures).find((r: any) => r.cycleCode === cycle.code);

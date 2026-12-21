@@ -56,7 +56,7 @@ async function openCycle(page: Page, code: string, id: string) {
   await expect(page).toHaveURL(/\/en\/cycles$/, { timeout: 15000 });
   const main = page.getByRole('main');
   await main.getByPlaceholder(en.cycles.search).fill(code);
-  await main.getByTestId('cycle-row').filter({ hasText: code }).locator('td').first().click();
+  await main.getByTestId('cycle-card').filter({ hasText: code }).getByTestId('cycle-details').click();
   await expect(page).toHaveURL(new RegExp(`/cycles/${id}/details$`), { timeout: 15000 });
 }
 
@@ -93,6 +93,7 @@ test.describe('Preparing — the cycle page', () => {
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
 
+    await page.locator('#cycle-tab-shipment').click();
     await legOf(page, legs[0].id).getByTestId('record-departure').click();
     await dialog(page, 'record-departure').getByRole('button', { name: en.shipment.recordDeparture, exact: true }).click();
     await expect(page.getByText(`${en.shipment.departureRecorded} — cycle is now ${en.codes.cycleStatus.IN_TRANSIT}`)).toBeVisible();
@@ -115,9 +116,10 @@ test.describe('Preparing — the cycles list', () => {
       await login(page, locale);
       await page.locator(`aside a[href="/${locale}/cycles"]`).filter({ visible: true }).first().click();
       const main = page.getByRole('main');
-      await main.getByRole('button', { name: new RegExp(`^${m.codes.cycleStatus.PREPARING} \\(`) }).click();
+      await main.locator('#cycle-status-filter').click();
+      await page.getByRole('option', { name: new RegExp(`^${m.codes.cycleStatus.PREPARING} \\(`) }).click();
       await main.getByPlaceholder(m.cycles.search).fill(cycle.code);
-      await expect(main.getByTestId('cycle-row').filter({ hasText: cycle.code })).toContainText(m.codes.cycleStatus.PREPARING);
+      await expect(main.getByTestId('cycle-card').filter({ hasText: cycle.code })).toContainText(m.codes.cycleStatus.PREPARING);
     }
   });
 });

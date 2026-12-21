@@ -124,9 +124,10 @@ function watchRefusals(page: Page) {
 async function openCycle(page: Page, code: string) {
   await page.locator('aside a[href="/en/cycles"]').click();
   await expect(page).toHaveURL(/\/en\/cycles$/);
-  const row = page.locator('tr', { hasText: code });
-  await row.getByRole('button', { name: en.common.details }).click();
+  const row = page.getByTestId('cycle-card').filter({ hasText: code });
+  await row.getByTestId('cycle-details').click();
   await expect(page).toHaveURL(/\/details$/);
+  await page.locator('#cycle-tab-shipment').click();
   await expect(page.getByTestId('shipment-panel')).toBeVisible();
   await page.waitForLoadState('networkidle');
 }
@@ -147,6 +148,7 @@ test.describe('R1b — an investor reads and does not act', () => {
     await openCycle(page, moving.code);
     await expect(page.getByTestId('record-delivery')).toBeVisible();
     await expect(page.getByTestId('mark-lost')).toBeVisible();
+    await page.locator('#cycle-tab-money').click();
     await expect(page.getByRole('button', { name: en.fundingCard.addInvestor })).toBeVisible();
     expect(refusals).toEqual([]);
   });
@@ -156,7 +158,7 @@ test.describe('R1b — an investor reads and does not act', () => {
     await login(page, EMAIL);
     await openSettlements(page, settled.code);
     await expect(page.getByRole('button', { name: en.settlementsPage.calculate })).toBeVisible();
-    const card = page.locator('div.rounded-xl', { hasText: settled.code }).first();
+    const card = page.getByTestId('settlement-card').filter({ hasText: settled.code });
     await expect(card.getByRole('button', { name: en.settlementsPage.approve })).toBeVisible();
     await expect(card.getByRole('button', { name: en.settlementsPage.reverse })).toBeVisible();
   });

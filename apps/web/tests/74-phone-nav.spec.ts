@@ -61,14 +61,14 @@ test.describe('Phone navigation', () => {
   test('More opens the full grouped menu, and a link in it navigates and closes it', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page);
-    const payments = page.locator('aside').getByRole('link', { name: 'Payments' });
-    await expect(payments).not.toBeInViewport();
+    const ledger = page.locator('aside').getByRole('link', { name: 'Ledger' });
+    await expect(ledger).not.toBeInViewport();
     await bar(page).getByRole('button', { name: 'More' }).click();
-    await expect(payments).toBeInViewport();
+    await expect(ledger).toBeInViewport();
     await expect(page.locator('aside').getByText('Money', { exact: true })).toBeInViewport();
-    await payments.click();
-    await expect(page).toHaveURL(/\/en\/payments$/);
-    await expect(payments).not.toBeInViewport();
+    await ledger.click();
+    await expect(page).toHaveURL(/\/en\/ledger$/);
+    await expect(ledger).not.toBeInViewport();
   });
 
   test('More the second time: closed from the menu, it opens again', async ({ page }) => {

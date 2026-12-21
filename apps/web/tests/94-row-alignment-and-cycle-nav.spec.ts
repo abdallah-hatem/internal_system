@@ -48,10 +48,10 @@ async function statusOf(request: APIRequestContext, headers: Record<string, stri
 async function openCycles(page: Page, locale: 'en' | 'ar' = 'en') {
   await page.locator(`aside a[href="/${locale}/cycles"]`).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/cycles$`), { timeout: 15000 });
-  await expect(page.getByTestId('cycle-row').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('cycle-card').first()).toBeVisible({ timeout: 15000 });
 }
 
-const rowOf = (page: Page, code: string) => page.getByTestId('cycle-row').filter({ hasText: code });
+const rowOf = (page: Page, code: string) => page.getByTestId('cycle-card').filter({ hasText: code });
 
 /** The top and height of a locator's box, as drawn. */
 async function box(l: Locator) {
@@ -187,7 +187,7 @@ test.describe('A cycle opens its page; Continue setup resumes the wizard', () =>
     await login(page);
     for (const visit of [1, 2]) {
       await openCycles(page);
-      await rowOf(page, planning.code).locator('td').first().click();
+      await rowOf(page, planning.code).getByTestId('cycle-details').click();
       await expect(page, `visit ${visit}`).toHaveURL(new RegExp(`/cycles/${planning.id}/details$`), { timeout: 15000 });
       await expect(page.getByRole('heading', { name: planning.code })).toBeVisible();
     }
@@ -227,20 +227,19 @@ test.describe('A cycle opens its page; Continue setup resumes the wizard', () =>
       await login(page, locale);
       await openCycles(page, locale);
 
-      const withSetup = await box(rowOf(page, planning.code).getByTestId('cycle-details'));
-      const without = await box(rowOf(page, cancelled.code).getByTestId('cycle-details'));
       await expect(rowOf(page, planning.code).getByTestId('continue-setup')).toBeVisible();
-      // The column's end: right in English, left in Arabic. Both edges are
-      // checked, so a Details that moved by its own width still fails.
-      expect(Math.abs(withSetup.x - without.x), `${locale}: Details x`).toBeLessThanOrEqual(1);
-      expect(Math.abs(withSetup.x + withSetup.width - (without.x + without.width))).toBeLessThanOrEqual(1);
-
-      // And every Details on the page agrees with them.
-      const all = page.getByTestId('cycle-details');
-      for (let i = 0; i < (await all.count()); i++) {
-        const b = await box(all.nth(i));
-        expect(Math.abs(b.x - without.x), `${locale}: row ${i}`).toBeLessThanOrEqual(1);
+      await expect(rowOf(page, cancelled.code).getByTestId('continue-setup')).toHaveCount(0);
+      // Compare from the trailing edge of each card, across columns and in RTL.
+      const cards = page.getByTestId('cycle-card');
+      const offsets = [];
+      for (const card of await cards.all()) {
+        const outer = await box(card);
+        const link = await box(card.getByTestId('cycle-details'));
+        offsets.push(locale === 'ar' ? link.x - outer.x : outer.x + outer.width - link.x - link.width);
+        expect(link.width).toBe(32);
+        expect(outer.y + outer.height - link.y - link.height).toBeCloseTo(11, 0);
       }
+      expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThanOrEqual(1);
     });
   }
 
@@ -277,7 +276,7 @@ test.describe('The wizard stops when the goods leave (owner, 2026-10-12)', () =>
     const row = rowOf(page, planning.code);
     await expect(row).toBeVisible();
     await expect(row.getByTestId('continue-setup')).toHaveCount(0);
-    await row.locator('td').first().click();
+    await row.getByTestId('cycle-details').click();
     await expect(page).toHaveURL(new RegExp(`/cycles/${planning.id}/details$`), { timeout: 15000 });
     await expect(page.getByTestId('cycle-status')).toBeVisible();
     await expect(page.getByTestId('continue-setup')).toHaveCount(0);
@@ -296,7 +295,7 @@ test.describe('Change status lives on the cycle\'s page', () => {
     const { headers, planning } = await cycles(request);
     await login(page);
     await openCycles(page);
-    await rowOf(page, planning.code).locator('td').first().click();
+    await rowOf(page, planning.code).getByTestId('cycle-details').click();
     await expect(page).toHaveURL(new RegExp(`/cycles/${planning.id}/details$`), { timeout: 15000 });
 
     const posts: string[] = [];

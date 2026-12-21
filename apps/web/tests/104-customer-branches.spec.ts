@@ -112,6 +112,7 @@ test.describe('Customer branches (§7, 2026-10-25)', () => {
 
     await login(page);
     await openCustomer(page, shop.displayName);
+    await page.getByTestId('customer-tab-branches').click();
     await expect(page.getByTestId('owner-tag')).toBeVisible();
     await expect(page.getByTestId('customer-balance')).toContainText('450.00');
     const card = page.getByTestId('customer-branches');
@@ -123,10 +124,13 @@ test.describe('Customer branches (§7, 2026-10-25)', () => {
     await expect(card.getByTestId('branches-total')).toContainText('450.00');
 
     // The owner's statement names the branch on each row; LS2's closes at 150.
+    await page.getByTestId('customer-tab-statement').click();
     const st = page.getByTestId('customer-statement');
     await expect(st.getByTestId('statement-closing-balance')).toContainText('450.00');
     await expect(st.getByTestId('statement-branch').first()).toContainText(/Mokattam|LS2/);
+    await page.getByTestId('customer-tab-branches').click();
     await card.getByTestId('branch-row').nth(2).click();
+    await page.getByTestId('customer-tab-statement').click();
     await expect(st.getByTestId('statement-closing-balance')).toContainText('150.00');
     await expect(st.getByTestId('statement-row')).toHaveCount(1);
   });

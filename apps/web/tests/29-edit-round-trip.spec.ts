@@ -235,6 +235,7 @@ test.describe('Editing a saved record round-trips', () => {
     // back in the leg's header.
     await page.goto(`${BASE}/en/cycles/${cycleId}`);
     await expect(page).toHaveURL(new RegExp(`/cycles/${cycleId}/details$`), { timeout: 15000 });
+    await page.locator('#cycle-tab-shipment').click();
     await expect(page.getByTestId('leg-departure')).toHaveText(/Aug 11, 2026/, { timeout: 15000 });
   });
 
@@ -427,7 +428,7 @@ test.describe('FX rates reach the forms', () => {
     // wipes it, so a test that navigates by URL can never see a stale list no
     // matter what the code does.
     await page.goto(`${BASE}/en/cycles`);
-    const listRow = page.locator('tr', { hasText: code });
+    const listRow = page.getByTestId('cycle-card').filter({ hasText: code });
     await expect(listRow).toContainText(/arrived/i, { timeout: 15000 });
     // A row opens the details page; the wizard is its "Continue setup".
     await listRow.getByTestId('continue-setup').click();
@@ -447,7 +448,7 @@ test.describe('FX rates reach the forms', () => {
     // Arrived Egypt; receiving is the cycle page's.
     await page.getByRole('link', { name: 'Import Cycles', exact: true }).first().click();
     await expect(page).toHaveURL(/\/cycles$/, { timeout: 15000 });
-    const row = page.locator('tr', { hasText: code });
+    const row = page.getByTestId('cycle-card').filter({ hasText: code });
     await expect(row).toContainText(/arrived/i, { timeout: 15000 });
 
     // The server agrees, and no second batch was created for the same item.

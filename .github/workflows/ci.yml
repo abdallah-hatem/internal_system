@@ -155,7 +155,7 @@ jobs:
       - name: Start API
         working-directory: apps/api
         run: |
-          node dist/src/main &
+          AI_PROVIDER=stub AI_API_KEY=stub AI_BASE_URL=http://localhost:3199 node dist/src/main &
           echo $! > "$RUNNER_TEMP/api.pid"
           for i in $(seq 1 30); do
             curl -fsS http://localhost:3001/api/docs >/dev/null && break

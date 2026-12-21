@@ -128,13 +128,13 @@ test.describe('Products Management Flow', () => {
     }
   });
 
-  test('TC-PROD-09: Create product modal opens', async ({ page }) => {
+  test('TC-PROD-09: Create product page opens', async ({ page }) => {
     await login(page);
     await page.goto(`${BASE}/en/products`);
     await page.waitForTimeout(1000);
-    await page.getByRole('button', { name: /New Product/i }).click();
+    await page.getByRole('link', { name: /New Product/i }).click();
     await page.waitForTimeout(500);
-    // Modal should appear
+    await expect(page).toHaveURL(/\/products\/new/);
     await expect(page.getByRole('heading', { name: /New Product|Create Product/i })).toBeVisible({ timeout: 5000 });
   });
 
@@ -142,9 +142,9 @@ test.describe('Products Management Flow', () => {
     await login(page);
     await page.goto(`${BASE}/en/products`);
     await page.waitForTimeout(2000);
-    const editButtons = page.getByRole('button', { name: /Edit/i });
-    const count = await editButtons.count();
-    expect(count).toBeGreaterThan(0);
+    const cards = page.getByTestId('product-card');
+    await expect(cards.first()).toBeVisible();
+    await expect(cards.getByTestId('edit-action')).toHaveCount(await cards.count());
   });
 });
 

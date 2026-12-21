@@ -42,9 +42,9 @@ async function openProducts(page: Page) {
 const searchProducts = (page: Page, term: string) =>
   page.getByRole('main').getByPlaceholder(m.products.search).fill(term);
 
-/** The names on the visible product rows. */
+/** The names on the product cards on screen (v2: Products is a card grid, 2026-12-17). */
 const rowNames = (page: Page) =>
-  page.getByRole('main').locator('table tbody tr td:nth-child(2)').filter({ visible: true });
+  page.getByRole('main').getByTestId('product-card-name').filter({ visible: true });
 
 /** One SQL string literal: Postgres doubles a quote inside one. */
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;

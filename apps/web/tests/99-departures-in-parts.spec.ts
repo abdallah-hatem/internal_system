@@ -102,9 +102,10 @@ async function openCycle(page: Page, code: string, id: string, locale: Locale = 
   await expect(page).toHaveURL(new RegExp(`/${locale}/cycles$`), { timeout: 15000 });
   const main = page.getByRole('main');
   await main.getByPlaceholder(messages(locale).cycles.search).fill(code);
-  const row = phone ? main.getByTestId('cycle-card').filter({ hasText: code }).first() : main.getByTestId('cycle-row').filter({ hasText: code }).locator('td').first();
+  const row = phone ? main.getByTestId('cycle-card').filter({ hasText: code }).first() : main.getByTestId('cycle-card').filter({ hasText: code }).getByTestId('cycle-details');
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/cycles/${id}/details$`), { timeout: 15000 });
+  await page.locator('#cycle-tab-shipment').click();
   await expect(page.getByTestId('shipment-panel')).toBeVisible();
   await expect(page.getByTestId('shipment-leg').first()).toBeVisible({ timeout: 15000 });
 }
@@ -221,7 +222,7 @@ test.describe('The leg forms record the first departure, and add the next leg', 
     // Shipments is a tab of Cycles (2026-10-18).
     await openView(page, 'shipments');
     await page.getByPlaceholder(en.shipments.search).fill(cycle.code);
-    await page.getByRole('main').locator('tr', { hasText: cycle.code }).getByTestId('edit-action').click();
+    await page.getByRole('main').getByTestId('shipment-card').filter({ hasText: cycle.code }).getByTestId('edit-action').click();
     const fields = page.getByTestId('leg-departure-fields');
     await fields.getByRole('button', { name: en.common.pickDate }).click();
     await page.getByTestId('date-picker-today').click();
@@ -419,7 +420,7 @@ test.describe('Screens', () => {
         const fresh = await cycleWithLegs(request, 'UAE_DIRECT');
         await page.goto(`${BASE}/${locale}/shipments`);
         await page.getByPlaceholder(m.shipments.search).fill(fresh.cycle.code);
-        const row = w < 768 ? page.getByRole('main') : page.getByRole('main').locator('tr', { hasText: fresh.cycle.code });
+        const row = w < 768 ? page.getByRole('main') : page.getByRole('main').getByTestId('shipment-card').filter({ hasText: fresh.cycle.code });
         await row.getByTestId('edit-action').filter({ visible: true }).first().click();
         const fields = page.getByTestId('leg-departure-fields');
         await fields.getByRole('button', { name: m.common.pickDate }).click();

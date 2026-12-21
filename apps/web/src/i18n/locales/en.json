@@ -1801,6 +1801,8 @@
     "cancelFailed": "Could not cancel the instalment plan"
   },
   "errors": {
+    "IMAGE_REQUIRED": "Choose an image to upload.",
+    "SHOP_SESSION_EXPIRED": "Your store session has expired. Sign in again.",
     "PROFIT_DRAW_NOT_ON_CYCLE": "{partner} is not a core partner on {cycle}, so he has no share of its profit to take.",
     "PROFIT_DRAW_OVER_AVAILABLE": "{partner} can take at most {available} EGP from {cycle} now: his share of the profit collected is {share} EGP, he has taken {drawn} EGP and owes {owed} EGP.",
     "PROFIT_DRAW_CYCLE_LOCKED": "Profit taken from {cycle} can no longer change: {status}.",

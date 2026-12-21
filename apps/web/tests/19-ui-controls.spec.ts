@@ -262,20 +262,19 @@ test.describe('Select — short lists', () => {
     expect(await page.locator('select').count()).toBe(0);
   });
 
-  /** The ledger list's Inflow/Outflow filter: two options. */
-  async function directionFilter(page: Page) {
+  async function productStatus(page: Page) {
     await login(page);
-    await page.goto(`${BASE}/en/ledger`);
-    const filter = page.getByRole('combobox').filter({ hasText: 'All Directions' });
-    await expect(filter).toBeVisible({ timeout: 10000 });
+    await page.goto(`${BASE}/en/products`);
+    const filter = page.locator('#status-filter');
+    await expect(filter).toContainText('Active');
     return filter;
   }
 
   test('TC-UI-15: a short list opens without a search box', async ({ page }) => {
-    await (await directionFilter(page)).click();
+    await (await productStatus(page)).click();
 
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(2);
-    // Searching three currencies is slower than reading them.
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+    // Searching three statuses is slower than reading them.
     expect(await page.locator('[data-slot="command-input"]').count()).toBe(0);
   });
 
@@ -289,7 +288,7 @@ test.describe('Select — short lists', () => {
   });
 
   test('TC-UI-17: without a search box the arrow keys still work', async ({ page }) => {
-    const filter = await directionFilter(page);
+    const filter = await productStatus(page);
     // Nothing inside the panel is tabbable when there is no search input, so
     // this is really a test that focus lands somewhere cmdk can hear.
     await filter.click();
@@ -297,7 +296,7 @@ test.describe('Select — short lists', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
 
-    await expect(page.getByRole('combobox').filter({ hasText: 'Outflow' })).toBeVisible();
+    await expect(page.locator('#status-filter').filter({ hasText: 'Inactive' })).toBeVisible();
   });
 
   test('TC-UI-19: an empty required picker blocks submit and says why', async ({ page }) => {

@@ -14,10 +14,12 @@ describe('the inventory list: Option C stacked rows on phone, grouped table from
   });
 
   it('switches the loading rows at the same breakpoint', () => {
-    const skeleton = page.split('function InventoryGroupSkeleton()')[1].split('\n}')[0];
+    const skeleton = page.split('function InventoryGroupSkeleton(')[1].split('\n}')[0];
     expect(skeleton).toContain('md:hidden');
-    expect(skeleton).toContain('hidden md:grid');
-    expect(skeleton).toContain('grid-cols-[1rem_2fr_1fr_2fr_1fr_1fr_1fr]');
+    expect(skeleton).toContain('hidden overflow-hidden md:block');
+    expect(skeleton).toContain('<BatchHeader groupBy={groupBy} />');
+    expect(page.match(/<BatchHeader groupBy=\{groupBy\} \/>/g)).toHaveLength(2);
+    expect(page.match(/<col className=|<col \/>/g)).toHaveLength(7);
   });
 
   it('shows stacked expandable batch rows below md', () => {

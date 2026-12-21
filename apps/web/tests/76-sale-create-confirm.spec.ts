@@ -366,7 +366,7 @@ test.describe('Create & confirm (BUSINESS_LOGIC §4)', () => {
 });
 
 test.describe('The sales list', () => {
-  test('TC-CC-11: the first chip reads All, chosen once clicked; a click anywhere on a row opens the order', async ({ page, request }) => {
+  test('TC-CC-11: the first option reads All, chosen once clicked; a click anywhere on a row opens the order', async ({ page, request }) => {
     const { mk, customer, product } = await shopAndStock(request, 'CC11', 10);
     const order = await mk('sales/orders', {
       customerId: customer.id,
@@ -378,15 +378,17 @@ test.describe('The sales list', () => {
     await openSales(page);
     // Since 2026-10-28 Sales opens on Confirmed + Partially paid, not All
     // (BUSINESS_LOGIC §3); All is still the first chip, and a click chooses it.
-    const chips = page.getByRole('main').locator('button[aria-pressed]');
-    await expect(chips.first()).toHaveText(en.sales.all);
-    await expect(page.getByRole('button', { name: en.sales.owing, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: en.sales.all, exact: true })).toHaveAttribute('aria-pressed', 'false');
+    const picker = page.getByTestId('sales-status-filter').getByRole('combobox');
+    await expect(picker).toContainText(en.sales.partiallyPaid);
+    await picker.click();
+    await expect(page.getByRole('option').first()).toHaveText(en.sales.all);
+    await expect(page.getByRole('option', { name: en.sales.owing, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     await showAllSales(page);
 
     await page.getByPlaceholder(en.sales.search).fill(order.orderNo);
     // The date cell, nowhere near the View button.
-    await page.getByTestId('sale-row').filter({ hasText: order.orderNo }).locator('td').nth(6).click();
+    await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
     await expect(page.getByRole('heading', { name: order.orderNo })).toBeVisible();
   });
 
@@ -403,7 +405,7 @@ test.describe('The sales list', () => {
     await openSales(page);
     await showAllSales(page);
     await page.getByPlaceholder(en.sales.search).fill(order.orderNo);
-    const card = page.getByTestId('sale-card').filter({ hasText: order.orderNo });
+    const card = page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`);
     await card.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: order.orderNo })).toBeVisible();

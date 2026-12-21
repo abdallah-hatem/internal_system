@@ -33,7 +33,7 @@ async function login(page: Page, locale: 'en' | 'ar' = 'en') {
 async function openNav(page: Page, name: string) {
   const link = () => page.getByRole('link', { name, exact: true }).filter({ visible: true }).first();
   if ((await link().count()) === 0) {
-    await page.locator('button:has(svg.icon-menu)').filter({ visible: true }).first().click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
   }
   const href = await link().getAttribute('href');
   await link().click();
@@ -53,7 +53,7 @@ async function openOrder(page: Page, orderNo: string, m: Messages = en) {
   // Sales opens on Confirmed + Partially paid (owner 2026-10-28); All finds an order in any status.
   await showAllSales(page, m === en ? 'en' : 'ar');
   await page.getByPlaceholder(m.sales.search).fill(orderNo);
-  await page.getByTestId('sale-row').filter({ hasText: orderNo }).locator('td').nth(6).click();
+  await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).press('Enter');
   await expect(page.getByRole('heading', { name: orderNo })).toBeVisible();
 }
 
@@ -153,7 +153,7 @@ test.describe('The one payment form elsewhere', () => {
   }) => {
     const { headers, customer, older, newer } = await shopOwingTwo(request, 'RP05');
     await login(page);
-    await openNav(page, en.nav.payments);
+    await page.goto('/en/payments');
     await page.getByRole('button', { name: en.payments.create }).first().click();
     await expect(dialog(page)).toBeVisible();
 
@@ -188,6 +188,7 @@ test.describe('The one payment form elsewhere', () => {
     // The visible one: the orders are drawn as a table and, for a phone, as cards (2026-10-17).
     await expect(page.getByTestId('outstanding').filter({ hasText: en.sales.notConfirmed }).filter({ visible: true })).toHaveCount(1);
     // No payments yet: the empty state says so and offers the action.
+    await page.getByTestId('customer-tab-payments').click();
     await expect(page.getByText(en.customers.noPayments)).toBeVisible();
   });
 
@@ -200,7 +201,7 @@ test.describe('The one payment form elsewhere', () => {
       customerId: customer.id, amount: 100, currency: 'EGP', method: 'BANK_TRANSFER', orderId: newer.id,
     });
     await login(page, 'ar');
-    await openNav(page, ar.nav.payments);
+    await page.goto('/ar/payments');
     await page.getByPlaceholder(ar.payments.search).fill(customer.displayName);
     await expect(page.getByText(ar.codes.paymentMethod.BANK_TRANSFER).first()).toBeVisible();
     await expect(page.getByText('BANK_TRANSFER')).toHaveCount(0);

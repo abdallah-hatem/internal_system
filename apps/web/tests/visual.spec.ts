@@ -39,7 +39,7 @@
  *  so there is no dark variant to capture.
  */
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { login, messages, BASE, type Locale } from './support/ui';
+import { login, BASE, type Locale } from './support/ui';
 import { psqlQuery } from './support/database';
 import { API } from './support/env';
 import { EMAIL, PASSWORD } from './support/fixtures';
@@ -145,7 +145,11 @@ test.beforeEach(async ({ page }) => {
 async function settled(page: Page) {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0, { timeout: 15_000 });
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    // Finish compositing sticky header icons after web fonts replace fallback text.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
   await page.waitForLoadState('networkidle');
 }
 
@@ -157,11 +161,12 @@ async function snap(page: Page, name: string, opts: { mask?: Locator[]; target?:
   // differs, so the comparison is near-exact.
   const options = { mask: opts.mask ?? [], threshold: PIXEL_THRESHOLD };
   if (opts.target) await expect(opts.target).toHaveScreenshot(`${name}.png`, options);
-  else await expect(page).toHaveScreenshot(`${name}.png`, options);
+  // Repeated Chromium renders vary by one antialiased edge pixel on
+  // the toolbar icon. Keep the strict colour threshold and dialog match.
+  else await expect(page).toHaveScreenshot(`${name}.png`, { ...options, maxDiffPixels: 1 });
 }
 
 for (const locale of LOCALES) {
-  const m = messages(locale);
 
   test.describe(`office · ${locale}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -186,7 +191,7 @@ for (const locale of LOCALES) {
     test(`sale detail dialog · ${locale}`, async ({ page }) => {
       await page.goto(`${BASE}/${locale}/sales?status=ALL`);
       await settled(page);
-      await page.getByRole('main').getByRole('button', { name: m.common.view }).first().click();
+      await page.getByTestId('sale-row').first().press('Enter');
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       await snap(page, `sale-detail-${locale}`, { target: dialog });
@@ -210,7 +215,7 @@ for (const locale of LOCALES) {
     test(`cycle detail · ${locale}`, async ({ page }) => {
       await page.goto(`${BASE}/${locale}/cycles`);
       await settled(page);
-      await page.getByRole('main').getByRole('row').nth(1).click();
+      await page.getByTestId('cycle-details').first().click();
       await expect(page).toHaveURL(/\/cycles\/[^/?]+/);
       await snap(page, `cycle-detail-${locale}`);
     });
@@ -222,6 +227,12 @@ for (const locale of LOCALES) {
 
     test(`ledger · ${locale}`, async ({ page }) => {
       await page.goto(`${BASE}/${locale}/ledger`);
+      // The seed generates a fresh UUID. Check the actual abbreviation
+      // before pinning just its eight random characters for comparison.
+      const reference = page.getByTestId('ledger-inspector').locator('h2 bdi[title]').filter({ visible: true });
+      await expect(reference).toHaveAttribute('title', /^[0-9a-f-]{36}$/);
+      await expect(reference).toHaveText((await reference.getAttribute('title'))!.slice(0, 8));
+      await reference.evaluate((element) => { element.textContent = '0123abcd'; });
       await snap(page, `ledger-${locale}`);
     });
   });

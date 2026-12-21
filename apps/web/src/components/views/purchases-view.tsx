@@ -278,8 +278,8 @@ export default function PurchasesPage() {
         </>
       ),
     },
-    { key: 'orderedQty', header: t('orderedQty'), width: '6rem', kind: 'value', className: 'text-gray-600', cell: (item) => item.orderedQty },
-    { key: 'receivedQty', header: t('receivedQty'), width: '6rem', kind: 'value', className: 'text-gray-600', cell: (item) => item.receivedQty },
+    { key: 'orderedQty', header: t('orderedQty'), width: '6.5rem', kind: 'value', className: 'text-gray-600', cell: (item) => item.orderedQty },
+    { key: 'receivedQty', header: t('receivedQty'), width: '6.5rem', kind: 'value', className: 'text-gray-600', cell: (item) => item.receivedQty },
     {
       key: 'unitPrice', header: t('unitPrice'), width: '8rem', kind: 'value', className: 'text-gray-600',
       cell: (item) => <Money value={item.unitPrice} currency={viewingPO?.currency} />,

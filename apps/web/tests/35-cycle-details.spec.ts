@@ -86,6 +86,7 @@ test.describe('Cycle details', () => {
 
     // Readable, not editable: a closed cycle is history. Since 2026-10-18 the
     // funding controls stay on screen, switched off, and say why (§8).
+    await page.locator('#cycle-tab-money').click();
     await expect(page.getByTestId('funding-card').getByRole('button', { name: en.fundingCard.addInvestor })).toBeDisabled();
     await expect(page.getByTestId('funding-locked')).toBeVisible();
   });
@@ -104,6 +105,7 @@ test.describe('Cycle details', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/cycles/${cycle.id}/details`);
+    await page.locator('#cycle-tab-money').click();
     await page.getByTestId('funding-card').getByRole('button', { name: en.fundingCard.addInvestor }).click();
 
     const type = page
@@ -247,6 +249,7 @@ test.describe('The three partners fund a cycle equally by default', () => {
     await login(page);
     await page.goto(`${BASE}/en/cycles/${cycle.id}/details`);
     // The Funding card's Contributions (owner 2026-10-26).
+    await page.locator('#cycle-tab-money').click();
     await page.getByTestId('funding-card').getByTestId('split-equally').click();
 
     await expect
@@ -298,6 +301,7 @@ test.describe('The three partners fund a cycle equally by default', () => {
     await login(page);
     await page.goto(`${BASE}/en/cycles/${cycle.id}/details`);
     // The Funding card's Contributions (owner 2026-10-26).
+    await page.locator('#cycle-tab-money').click();
     await page.getByTestId('funding-card').getByTestId('split-equally').click();
 
     // 10,000 cost, 4,000 from the investor: the partners cover the other 6,000.

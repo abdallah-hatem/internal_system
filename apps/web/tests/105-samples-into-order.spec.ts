@@ -124,7 +124,7 @@ test.describe('Samples into the current order (§4, 2026-10-27)', () => {
     // Confirmed + Partially paid (2026-10-28), so a bought samples order is under All.
     await showAllSales(page);
     await page.getByPlaceholder(en.sales.search).fill(held.orderNo);
-    await page.getByTestId('sale-row').filter({ hasText: held.orderNo }).first().click();
+    await page.locator(`[data-testid="sale-row"][data-order-no="${held.orderNo}"]`).first().click();
     await expect(page.getByTestId('samples-panel')).toContainText('every unit went into');
   });
 

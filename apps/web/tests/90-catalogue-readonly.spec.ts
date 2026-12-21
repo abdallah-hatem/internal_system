@@ -124,7 +124,7 @@ test.describe('R1c — the catalogue offers a partner every write, on rows an in
     const d = await theInvestorsCatalogue(request);
     await login(page, EMAIL);
     await openList(page, '/purchases', d.po.reference);
-    await page.locator('tr', { hasText: d.po.reference }).getByRole('button', { name: en.common.view }).click();
+    await page.getByTestId('purchase-card').filter({ hasText: d.po.reference }).click();
     await expect(page.getByTestId('record-refund-action')).toBeVisible();
   });
 

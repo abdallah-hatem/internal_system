@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/toast';
 import { useState } from 'react';
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
-import { Tag, Plus, Edit, Loader2, Trash2 } from '@/components/ui/icons';
+import { Tag, ChevronRight, Plus, Edit, Loader2, Trash2 } from '@/components/ui/icons';
 
 import { useApiError } from '@/lib/api-error';
 import { ENTITY_FORMS } from '@/components/entities/entity-forms';
@@ -46,29 +46,29 @@ interface CategoryCardGroup {
  * pagination or search) still renders cleanly as its own card with a parent badge.
  */
 function groupCategoryCards(rows: CategoryRow[]): CategoryCardGroup[] {
-  const byId = new Map<string, CategoryCardGroup>();
   const groups: CategoryCardGroup[] = [];
-
-  for (const row of rows) {
-    if (row.parentId && byId.has(row.parentId)) {
-      byId.get(row.parentId)!.children.push(row);
-    } else {
-      const nestedChildren = Array.isArray(row.children)
-        ? row.children.map((ch) => ({ ...ch, depth: row.depth + 1 }))
-        : [];
-      const group: CategoryCardGroup = { root: row, children: nestedChildren };
-      byId.set(row.id, group);
-      groups.push(group);
-    }
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const seen = new Set<string>();
+  function append(node: Category, depth: number, group: CategoryCardGroup) {
+    if (seen.has(node.id)) return;
+    seen.add(node.id);
+    const child = byId.get(node.id) ?? node;
+    group.children.push({ ...child, depth });
+    for (const next of child.children ?? []) append(next, depth + 1, group);
   }
-  // If flat child rows also arrived after their parent, deduplicate by id.
-  for (const g of groups) {
-    const seen = new Set<string>();
-    g.children = g.children.filter((ch) => {
-      if (seen.has(ch.id)) return false;
-      seen.add(ch.id);
-      return true;
-    });
+  const cards = new Map<string, CategoryCardGroup>();
+  for (const row of rows) {
+    const parent = row.parentId && cards.get(row.parentId);
+    if (parent) {
+      append(row, row.depth, parent);
+      cards.set(row.id, parent);
+    } else if (!seen.has(row.id)) {
+      const group = { root: row, children: [] };
+      groups.push(group);
+      cards.set(row.id, group);
+      seen.add(row.id);
+      for (const child of row.children ?? []) append(child, 1, group);
+    }
   }
   return groups;
 }
@@ -121,10 +121,11 @@ export default function CategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
 
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useServerList<CategoryRow>({
     queryKey: 'categories',
     path: '/categories',
-    fixed: { roots: 'true' },
+    fixed: { roots: 'true', collapsed: collapsed.join(',') },
     pageSize: 9,
   });
   const { rows, isLoading, reloading } = list;
@@ -166,6 +167,26 @@ export default function CategoriesPage() {
   });
 
   const groups = groupCategoryCards(rows);
+  const parents = (list.meta?.parentIds as string[] | undefined) ?? [];
+  const searching = Boolean(list.search?.trim());
+  const allClosed = parents.length > 0 && parents.every((id) => collapsed.includes(id));
+  function toggle(row: CategoryRow) {
+    if (searching || !parents.includes(row.id)) return null;
+    const closed = collapsed.includes(row.id);
+    return (
+      <button
+        type="button"
+        data-testid="toggle-children"
+        aria-expanded={!closed}
+        aria-label={`${t(closed ? 'expand' : 'collapse')} ${localName(row, locale)}`}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted"
+        onClick={() => setCollapsed((prev) => prev.includes(row.id)
+          ? prev.filter((id) => id !== row.id) : [...prev, row.id])}
+      >
+        <ChevronRight aria-hidden="true" className={`size-4 ${closed ? 'rtl:rotate-180' : 'rotate-90'}`} />
+      </button>
+    );
+  }
 
   const emptyList =
     list.total === 0 && !list.filtered ? (
@@ -218,7 +239,15 @@ export default function CategoriesPage() {
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
         onClear={list.filtered ? list.clear : undefined}
         className="flex-row items-center"
-      />
+      >
+        {!searching && parents.length > 0 && (
+          <button type="button" data-testid="toggle-all"
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold"
+            onClick={() => setCollapsed(allClosed ? [] : parents)}>
+            {t(allClosed ? 'expandAll' : 'collapseAll')}
+          </button>
+        )}
+      </ListToolbar>
 
       {/* Loading */}
       {isLoading && (
@@ -248,11 +277,12 @@ export default function CategoriesPage() {
               return (
                 <article
                   key={root.id}
-                  data-testid="category-row"
+                  data-testid="category-card"
                   className="flex flex-col gap-4 rounded-[10px] border border-border border-t-[3px] border-t-primary bg-card p-5 transition-colors hover:border-primary/45"
                 >
                   {/* Card Header */}
-                  <div className="flex items-start justify-between gap-3">
+                  <div data-testid="category-row" className="flex items-start justify-between gap-3">
+                    {toggle(root)}
                     <div className="flex min-w-0 items-start gap-3">
                       <span
                         aria-hidden="true"
@@ -295,8 +325,10 @@ export default function CategoriesPage() {
                           <div
                             key={ch.id}
                             data-testid="category-row"
+                            style={{ marginInlineStart: Math.min(ch.depth - 1, 4) * 12 }}
                             className="flex items-center justify-between gap-2 rounded-[7px] border border-border/70 bg-background px-3 py-2"
                           >
+                            {toggle(ch)}
                             <div data-testid="category-text" className="min-w-0">
                               <LatinText className="truncate text-sm font-bold text-foreground">
                                 {localName(ch, locale)}
@@ -313,7 +345,7 @@ export default function CategoriesPage() {
                             <div className="flex shrink-0 items-center gap-1">
                               {ch._count && ch._count.products > 0 && (
                                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
-                                  {ch._count.products}
+                                  {t('productCount', { count: ch._count.products })}
                                 </span>
                               )}
                               {may.edit && (
@@ -342,7 +374,7 @@ export default function CategoriesPage() {
                           </div>
                         );
                       })
-                    ) : (
+                    ) : parents.includes(root.id) ? null : (
                       <div className="rounded-[7px] border border-dashed border-border bg-background px-3 py-3 text-center text-xs font-medium text-muted-foreground">
                         {t('noSubcategories')}
                       </div>

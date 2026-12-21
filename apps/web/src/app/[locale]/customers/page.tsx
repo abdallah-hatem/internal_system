@@ -5,6 +5,7 @@ import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
 import { Select } from '@/components/ui/select';
 import { useTranslations, useLocale } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -267,7 +268,8 @@ function CustomersPageContent() {
           <button
             type="button"
             onClick={() => list.setSort('balance')}
-            aria-pressed={byBalance}
+            data-testid="balance-sort"
+              aria-pressed={byBalance}
             className={`cursor-pointer rounded-md px-3 py-1.5 text-xs transition-colors ${
               byBalance
                 ? 'bg-muted font-semibold text-foreground'
@@ -338,12 +340,14 @@ function CustomersPageContent() {
                         {customerInitials(customer.displayName)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p
+                        <Link
+                          href={`/${locale}/customers/${customer.id}`}
+                          onClick={(event) => event.stopPropagation()}
                           title={customer.displayName}
                           className="line-clamp-2 break-words text-sm font-bold leading-snug text-foreground"
                         >
                           {customer.displayName}
-                        </p>
+                        </Link>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <span
                             className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold tracking-wide ${pillColor}`}
@@ -362,7 +366,7 @@ function CustomersPageContent() {
                     {/* Hero balance figure */}
                     <div className={`mt-4 border-s-[3px] ps-2.5 ${tone.rule}`}>
                       <p className="text-xs font-semibold text-muted-foreground">{t(tone.labelKey)}</p>
-                      <div className={`mt-0.5 ${tone.text}`}>
+                      <div data-testid="customer-balance" className={`mt-0.5 ${tone.text}`}>
                         <Money
                           value={Math.abs(bal)}
                           currency={customer.currency ?? 'EGP'}

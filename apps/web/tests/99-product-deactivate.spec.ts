@@ -305,9 +305,9 @@ async function search(page: Page, term: string, locale: Locale = 'en') {
   await page.getByRole('main').getByPlaceholder(messages(locale).products.search).fill(term);
 }
 
-/** The products list, reduced to the names of rows on screen. */
+/** The products list, reduced to the names on the cards on screen (v2: a card grid, 2026-12-17). */
 const rowNames = (page: Page) =>
-  page.getByRole('main').locator('table tbody tr td:nth-child(2)').filter({ visible: true });
+  page.getByRole('main').getByTestId('product-card-name').filter({ visible: true });
 
 /** Open a picker and type `term` into its search box. */
 async function openPicker(page: Page, trigger: Locator, term: string) {
@@ -404,7 +404,7 @@ test.describe('Switching a product off and on — the office app', () => {
     await expect(rowNames(page)).toHaveText([off.name, on.name]);
   });
 
-  test('TC-DEACT-13: a switched-off product is not offered on a new purchase order; Reactivate from the row\'s actions asks, puts it back under Active and back in that picker', async ({ page, request }) => {
+  test('TC-DEACT-13: a switched-off product is not offered on a new purchase order; Reactivate, reached from the Inactive cards, asks, puts it back under Active and back in that picker', async ({ page, request }) => {
     const label = `Deact13 ${stamp()}`;
     const { headers, mk } = await apiCtx(request);
     const product = (await stockedProduct(request, headers, mk, label, 5)).product;
@@ -430,17 +430,30 @@ test.describe('Switching a product off and on — the office app', () => {
     await expect(rowNames(page)).toHaveCount(0);
     await main.locator('#status-filter').click();
     await page.getByRole('option', { name: m.products.inactive, exact: true }).click();
-    const row = main.locator('table tbody tr').filter({ hasText: product.name });
-    await row.getByRole('button', { name: m.products.reactivate }).click();
+    // v2's product cards carry no row menu (Products is a card grid, 2026-12-17):
+    // the switched-off card opens the product's page, where Reactivate lives.
+    await expect(rowNames(page)).toHaveText([product.name]);
+    await main.getByRole('link', { name: product.name }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
+    // Cancel first: asking must not act.
+    await main.getByRole('button', { name: m.products.reactivate, exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText(m.products.reactivateBody);
+    await dialog.getByRole('button', { name: m.common.cancel }).click();
+    await expect(dialog).toBeHidden();
+    expect(await statusOf(request, headers, product.id)).toBe('INACTIVE');
+    await main.getByRole('button', { name: m.products.reactivate, exact: true }).click();
     await dialog.getByRole('button', { name: m.products.reactivate, exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(main.getByTestId('product-status')).toHaveText(m.products.active);
 
-    await expect(rowNames(page)).toHaveCount(0); // it left the Inactive view
+    // Back to the list by the menu: it left the Inactive view and is under Active.
+    await openProducts(page);
+    await search(page, label);
+    await expect(rowNames(page)).toHaveText([product.name]); // the list opens on Active
     await main.locator('#status-filter').click();
-    await page.getByRole('option', { name: m.products.active, exact: true }).click();
-    await expect(rowNames(page)).toHaveText([product.name]);
+    await page.getByRole('option', { name: m.products.inactive, exact: true }).click();
+    await expect(rowNames(page)).toHaveCount(0);
     expect(await statusOf(request, headers, product.id)).toBe('ACTIVE');
 
     // Back in the purchase picker, through the menu — the cached list must not lie.

@@ -47,7 +47,9 @@ async function login(page: Page) {
 /** From the menu to a list, by clicking, then type into its search box. */
 async function searchList(page: Page, href: string, placeholder: string, text: string) {
   // Purchases is a tab of Cycles since 2026-10-18.
-  if (pageOfView(href.slice(1))) {
+  if (href === '/payments') {
+    await page.goto('/en/payments');
+  } else if (pageOfView(href.slice(1))) {
     await openView(page, href.slice(1));
   } else {
     await page.locator(`aside a[href="/en${href}"]`).click();
