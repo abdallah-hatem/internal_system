@@ -18,7 +18,10 @@ export const metadata: Metadata = {
   title: 'S&F Apex Office',
   description: 'Motorcycle Parts & Accessories Business Management System',
   icons: {
-    icon: '/sf-moto.svg',
+    icon: [
+      { url: '/icons/favicon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/sf-moto.svg', type: 'image/svg+xml', sizes: 'any' },
+    ],
     apple: '/icons/apple-touch-icon.png',
   },
 };

@@ -1,36 +1,11 @@
 #!/usr/bin/env node
 /**
- * The app icon, and every size a phone or a browser tab asks for.
- *
- * Generated from one description rather than checked in as PNGs nobody can
- * change: the day the brand colour moves, an opaque binary is a dead end.
- *
- *   node scripts/make-icons.mjs
- *
- * The mark is a crate, because that is already what this app calls itself —
- * the sidebar header has carried a `Package` on a tile since it was built.
- * This draws the same idea at a size a home screen actually renders.
- *
- * ## Why it is not the storefront's sprocket in another colour
- *
- * The two apps ship together and a person may well have both open, or both on
- * a home screen. The storefront's icon is a blue sprocket on `#1d4ed8` — and
- * `#1d4ed8` is *also* this app's `primary-700`, so "the same mark in our blue"
- * would have produced two tiles that are genuinely hard to tell apart at 48px,
- * which is the only size that matters.
- *
- * So they differ twice over, because at that size colour does most of the work
- * and silhouette does the rest:
- *
- *   storefront   round, toothed, blue     — a part you buy
- *   office       square, banded, slate    — a shipment you receive
- *
- * Slate rather than the brand blue is deliberate beyond legibility: this is the
- * internal tool, and it reading as the quieter of the two is correct.
+ * Run node scripts/make-icons.mjs to rebuild the office icons.
+ * Browser tabs share the store logo. Installed apps and notification badges
+ * keep their existing artwork. Use --favicon-only to update just the tabs.
  */
-
 import sharp from 'sharp';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -128,6 +103,16 @@ const png = (svg, size) =>
 async function main() {
   await mkdir(OUT, { recursive: true });
 
+  const logo = await readFile(join(ROOT, '../site/public/sf-moto.svg'));
+  const favicon = await png(logo, 32);
+  // ICO directory with a single 32px PNG image starting at byte 22.
+  const header = Buffer.from([0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0]);
+  header.writeUInt32LE(favicon.length, 14);
+  await writeFile(join(ROOT, 'public/sf-moto.svg'), logo);
+  await writeFile(join(OUT, 'favicon-32.png'), favicon);
+  await writeFile(join(ROOT, 'public/favicon.ico'), Buffer.concat([header, favicon]));
+  if (process.argv.includes('--favicon-only')) return;
+
   const square = icon();
   // 0.72 keeps the mark inside the inner 80% every launcher shape is
   // guaranteed to show. Anything closer to the edge loses corners to a circle.
@@ -141,7 +126,6 @@ async function main() {
     // transparent — iOS composites transparency onto black.
     ['apple-touch-icon.png', await png(square, 180)],
     ['badge.png', await png(badge(), 96)],
-    ['favicon-32.png', await png(square, 32)],
   ];
 
   for (const [name, buffer] of files) {
