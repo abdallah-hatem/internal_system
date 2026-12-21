@@ -42,6 +42,8 @@ export function DeliveryMap({
         );
         map.current = view;
         const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          // Identify the site to OSM without disclosing the checkout URL.
+          referrerPolicy: 'strict-origin',
           maxZoom: 19,
           attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(view);

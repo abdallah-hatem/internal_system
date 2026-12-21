@@ -47,7 +47,18 @@ http.createServer(async (req,res) => {
     res.setHeader('Location','/');
     return send(303);
   }
-  if (!valid && !(Number(exp)>now && equal(sig,sign(exp)))) {
+  // Strict preview cookies are absent on provider returns and the first redirect
+  // back to the store. Authorize only the next route in a preview sign-in.
+  const path = req.url.split('?')[0];
+  const account = host === store && /^\/(en|ar)\/(account|checkout)$/.test(path);
+  if (account) res.setHeader('Referrer-Policy','same-origin');
+  const bridge = '__Host-sf_return=';
+  const [until,proof] = (cookies.find(c=>c.startsWith(bridge)) || '').slice(bridge.length).split('.');
+  const callback = host === store && ((path === '/api/account/google' && req.method === 'GET') ||
+    (path === '/api/account/apple' && req.method === 'POST'));
+  const returning = (callback || (account && req.method === 'GET')) &&
+    Number(until)>now && equal(proof,sign('return|'+path+'|'+until));
+  if (!valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
     if (host === admin && req.url.split('?')[0] === '/' && ['GET','HEAD'].includes(req.method)) {
       res.setHeader('Location','/__preview');
       return send(302);
@@ -62,13 +73,27 @@ http.createServer(async (req,res) => {
       (host===store || /\/public\/shop/i.test(req.url))) return send(403);
   const headers = {...req.headers};
   for (const h of Object.keys(headers)) if (/^(x-sf-preview|forwarded|x-forwarded-.*|x-real-ip|connection|proxy-authorization)$/i.test(h)) delete headers[h];
-  headers.cookie = cookies.filter(c=>!c.startsWith(name)).join('; ');
+  headers.cookie = cookies.filter(c=>!c.startsWith(name) && !c.startsWith(bridge)).join('; ');
   headers['x-forwarded-proto']='https';
   headers['x-forwarded-host']=host;
   const proxy = http.request({hostname:backend?'sf-api':host===store?'sf-site':'sf-web',
     port:backend?3001:3000,method:req.method,path:req.url,headers},up=>{
     delete up.headers['cache-control'];
     delete up.headers['x-robots-tag'];
+    const next = (target, seconds) => {
+      const end = now + seconds;
+      const value = end+'.'+sign('return|'+target+'|'+end);
+      const cookie = bridge+value+'; Secure; HttpOnly; SameSite=None; Path=/; Max-Age='+seconds;
+      up.headers['set-cookie'] = [...(up.headers['set-cookie'] || []), cookie];
+    };
+    const location = up.headers.location || '';
+    if (host === store && path === '/api/account/start' && req.method === 'POST' && up.statusCode === 303) {
+      if (location.startsWith('https://accounts.google.com/')) next('/api/account/google',600);
+      if (location.startsWith('https://appleid.apple.com/')) next('/api/account/apple',600);
+    } else if (callback && up.statusCode === 303 && location.startsWith('https://'+store+'/')) {
+      const target = location.slice(('https://'+store).length).split('?')[0];
+      if (/^\/(en|ar)\/(account|checkout)$/.test(target)) next(target,30);
+    } else if (returning && account) next('',0);
     res.writeHead(up.statusCode,up.headers);
     up.pipe(res);
   });

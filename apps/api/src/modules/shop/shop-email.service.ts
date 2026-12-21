@@ -1,4 +1,4 @@
-import { orderHtml, type Receipt } from './order-html';
+import { orderHtml, orderText, type Receipt } from './order-html';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -46,6 +46,7 @@ export class ShopEmailService {
       return false;
     }
     try {
+      const site = this.config.get<string>('STORE_ORIGIN');
       const res = await fetch(RESEND_URL, {
         method: 'POST',
         headers: {
@@ -56,10 +57,8 @@ export class ShopEmailService {
           from: this.from,
           to: [to],
           subject,
-          text,
-          html: receipt
-            ? orderHtml(receipt, text, this.config.get<string>('STORE_ORIGIN'))
-            : undefined,
+          text: receipt ? orderText(receipt, text, site) : text,
+          html: receipt ? orderHtml(receipt, text, site) : undefined,
         }),
         signal: AbortSignal.timeout(5000),
       });

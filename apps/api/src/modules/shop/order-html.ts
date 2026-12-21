@@ -12,7 +12,7 @@ export type Receipt = Pick<
   | 'deliveryFeeEgp'
   | 'totalEgp'
   | 'reason'
-> & { locale: string; supportPhone?: string };
+> & { locale: string };
 
 const headings: Record<ShopOrderStatus, [string, string, number]> = {
   AWAITING_PAYMENT: ['Complete your payment', 'أكمل الدفع', 1],
@@ -58,6 +58,27 @@ function trackingLink(
   }
 }
 
+export function orderText(order: Receipt, message: string, site?: string) {
+  const ar = order.locale !== 'en';
+  const currency = ar ? 'جنيه' : 'EGP';
+  const link = trackingLink(site, ar ? 'ar' : 'en', order.number);
+  return [
+    message,
+    '',
+    ...order.lines.map(
+      (item) =>
+        `${ar && item.nameAr ? item.nameAr : item.name} × ${item.qty} — ${item.lineTotalEgp} ${currency}`,
+    ),
+    `${ar ? 'التوصيل' : 'Delivery'} — ${order.deliveryFeeEgp} ${currency}`,
+    `${ar ? 'إجمالي الطلب' : 'Order total'} — ${order.totalEgp} ${currency}`,
+    ...(link ? ['', link] : []),
+    '',
+    ar
+      ? 'لديك سؤال عن طلبك؟ رد على هذه الرسالة للتواصل مع S&F موتو.'
+      : 'Questions about this order? Reply to this email to contact S&F Moto.',
+  ].join('\n');
+}
+
 export function orderHtml(order: Receipt, message: string, site?: string) {
   const ar = order.locale !== 'en';
   const t = (en: string, arabic: string) => (ar ? arabic : en);
@@ -78,195 +99,36 @@ export function orderHtml(order: Receipt, message: string, site?: string) {
       : t('InstaPay', 'إنستاباي');
   const id = escapeHtml(order.number);
   const href = trackingLink(site, t('en', 'ar'), order.number);
-  const fg = '#f6f8ff',
-    mut = '#b3bed0',
-    line = '#343c4b',
-    accent = '#ff525f',
-    base = '#0b0e15';
-  const table = (rows: string, style = '') =>
-    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;' +
-    style +
-    '">' +
-    rows +
-    '</table>';
-  const cell = (txt: string, style = '') =>
-      '<td style="' + style + '">' + txt + '</td>',
-    row = (txt: string, style?: string) => '<tr>' + cell(txt, style) + '</tr>',
-    duo = (a: string, b: string, style = '') =>
-      '<tr>' +
-      cell(a, style) +
-      cell(
-        b,
-        style + ';text-align:' + t('right', 'left') + ';white-space:nowrap',
-      ) +
-      '</tr>';
-  const logo =
-    '<span dir="ltr" style="display:inline-block;font:italic 900 22px Arial,sans-serif;letter-spacing:-1px;color:white' +
-    '"><span style="color:#ff3545;letter-spacing:-2px">///</span>&nbsp; S&amp;F</span>';
-  const small =
-      'font-size:11px;font-weight:bold;letter-spacing:' +
-      (ar ? '0' : '1px') +
-      ';line-height:18px;',
-    ref =
-      '<span dir="ltr" style="font:bold 13px monospace;letter-spacing:.4px">' +
-      id +
-      '</span>';
-  const steps = [
-    t('Placed', 'استلام'),
-    t('Preparing', 'تجهيز'),
-    t('Shipped', 'شحن'),
-    t('Delivered', 'تسليم'),
-  ];
-  const progress = step
-    ? table(
-        '<tr>' +
-          steps
-            .map((l, k) =>
-              cell(
-                table(
-                  row(
-                    '&nbsp;',
-                    'background:' +
-                      (k < step ? accent : line) +
-                      ';font-size:1px;height:5px;line-height:5px;',
-                  ) +
-                    row(
-                      l,
-                      'padding-top:7px;font-size:11px;text-align:center;font-weight:' +
-                        (k === step - 1 ? 700 : 500) +
-                        ';color:' +
-                        (k === step - 1 ? fg : mut),
-                    ),
-                ),
-                'padding:0 2px;width:25%',
-              ),
-            )
-            .join('') +
-          '</tr>',
-      )
-    : '';
-  const title =
-    '<h1 style="font-family:Arial,sans-serif;font-size:32px;line-height:' +
-    (ar ? 1.45 : 1.1) +
-    ';font-weight:900;letter-spacing:' +
-    (ar ? '0' : '-1px') +
-    ';color:' +
-    fg +
-    ';margin:0;' +
-    (!ar ? 'font-style:italic;text-transform:uppercase;' : '') +
-    '">' +
-    head +
-    '</h1>';
-  const text =
-    '<div style="font-size:15px;line-height:1.6;overflow-wrap:anywhere;color:' +
-    fg +
-    '">' +
-    escapeHtml(message).replaceAll('\n', '<br>') +
-    '</div>';
-  const button = table(
-    row(
-      '<a href="' +
-        href +
-        '" style="display:block;padding:15px 10px;font:bold 15px Arial,sans-serif;text-align:center;color:#fff;text-decoration:none">' +
-        cta +
-        '&nbsp; ' +
-        t('→', '←') +
-        '</a>',
-      'background:#e12132;border-radius:10px;',
-    ),
-  );
-
   const money = (n: string) =>
-    '<span dir="ltr">' +
     Number(n).toLocaleString('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }) +
     ' ' +
-    t('EGP', 'جنيه') +
-    '</span>';
-  const summary = table(
-    order.lines
-      .map((l) =>
-        duo(
-          escapeHtml(ar && l.nameAr ? l.nameAr : l.name) + ' × ' + l.qty,
-          money(l.lineTotalEgp),
-          'font-size:14px;font-weight:bold;overflow-wrap:anywhere;color:' + fg,
-        ),
-      )
-      .join('') +
-      duo(
-        t('Delivery', 'التوصيل'),
-        money(order.deliveryFeeEgp),
-        'font-size:13px;color:' + mut + ';padding:8px 0 13px',
-      ) +
-      duo(
-        t('Order total', 'إجمالي الطلب'),
-        money(order.totalEgp),
-        'border-top:1px solid' +
-          ' ' +
-          line +
-          ';font-weight:bold;font-size:17px;padding:12px 0 0;color:' +
-          fg,
-      ) +
-      duo(pay, '', 'font-size:12px;color:' + mut + ';padding-top:4px'),
-  );
-  const pad = 'padding:0 6.5%;',
-    bar = table(duo(logo, ref, 'color:#fff;vertical-align:middle;'));
-  const support = order.supportPhone?.replace(/\D/g, '').replace(/^0/, '20');
-  const footer =
-    support && /^\d{8,15}$/.test(support)
-      ? row(
-          t('Questions?', 'لديك سؤال؟') +
-            ' <a style="color:' +
-            fg +
-            '" href="https://wa.me/' +
-            support +
-            '">' +
-            t('Contact S&amp;F Moto', 'تواصل مع S&amp;F موتو') +
-            '</a>',
-          'border-top:1px solid ' +
-            line +
-            ';color:' +
-            mut +
-            ';padding:18px;text-align:center;font-size:12px;',
-        )
-      : '';
-  const rows =
+    t('EGP', 'جنيه');
+  const row = (label: string, amount: string) =>
+    `<tr><td style="padding:6px 0;overflow-wrap:anywhere">${escapeHtml(label)}</td><td dir="ltr" style="padding:6px 8px;text-align:right;white-space:nowrap">${money(amount)}</td></tr>`;
+  const items = order.lines.map((item) =>
     row(
-      bar,
-      pad +
-        'padding-top:20px;padding-bottom:20px;border-top:4px solid #f62e39;border-bottom:1px solid ' +
-        line,
-    ) +
-    row(
-      table(
-        row(
-          t('ORDER UPDATE', 'تحديث الطلب') + ' &nbsp; / &nbsp; ' + pay,
-          small + 'color:' + accent + ';padding-bottom:9px;',
-        ) +
-          row(title) +
-          row(progress, step ? 'padding-top:22px;' : ''),
-      ),
-      pad + 'padding-top:24px;padding-bottom:22px;background:#121722;',
-    ) +
-    row(text, pad + 'padding-top:21px;padding-bottom:20px;') +
-    (href ? row(button, pad) : '') +
-    row(summary, pad + 'padding-top:24px;padding-bottom:21px;') +
-    footer;
-  return (
-    '<!doctype html><html lang="' +
-    t('en', 'ar') +
-    '" dir="' +
-    t('ltr', 'rtl') +
-    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#05060a"><div style="max-width:600px;margin:auto;background:' +
-    base +
-    ';font:15px/1.5 Arial,sans-serif;color:' +
-    fg +
-    ';text-align:' +
-    t('left', 'right') +
-    '">' +
-    table(rows, 'background:' + base + ';') +
-    '</div></body></html>'
+      `${ar && item.nameAr ? item.nameAr : item.name} × ${item.qty}`,
+      item.lineTotalEgp,
+    ),
   );
+  const link = href
+    ? `<p><a href="${href}" style="color:#b41929">${cta} <bdi>${id}</bdi></a></p>`
+    : '';
+  return `<!doctype html>
+<html lang="${t('en', 'ar')}" dir="${t('ltr', 'rtl')}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font:16px/1.55 Arial,sans-serif;margin:0">
+<div style="max-width:540px;margin:auto;padding:24px;border-top:4px solid #e12132">
+<h1 style="font-size:22px;margin:0">${head} · <bdi>${id}</bdi></h1>
+<p>${escapeHtml(message).replaceAll('\n', '<br>')}</p>
+<table style="width:100%;font:inherit;border-collapse:collapse">
+<tbody>${items.join('')}${row(t('Delivery', 'التوصيل'), order.deliveryFeeEgp)}</tbody>
+<tfoot style="font-weight:bold;border-top:1px solid #aaa">${row(t('Order total', 'إجمالي الطلب'), order.totalEgp)}</tfoot>
+</table>
+<p>${pay}</p>${link}
+<p style="font-size:14px">${t('Questions about this order? Reply to this email to contact S&amp;F Moto.', 'لديك سؤال عن طلبك؟ رد على هذه الرسالة للتواصل مع S&amp;F موتو.')}</p>
+</div></body></html>`;
 }

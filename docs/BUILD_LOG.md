@@ -3,6 +3,45 @@
 The Contabo release branch is `prod`, created from `v2`. Keep the existing Vercel office on `master` until the owner approves cutover. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-21 — prod release and gallery review
+
+- The prod branch includes the private sign-in return flow, nightly backup tooling, checkout map fix, media runtime settings, and photo-free receipts. Keep public Coming Soon and the checkout block in place. A push starts CI and does not authorize launch.
+- Next up is a local review of additional gallery images. Keep the approved transparent covers, leave the white kit blank until a match is confirmed, and wait for owner approval before uploading any additional images. Verify model, color, supplier claims and image permissions before publication.
+
+### 2026-12-21 — Checkout retest, email placement and transparent photos
+
+- Edge with an existing Apple session and disposable cash-on-delivery checkout showed Cairo streets, the saved pin, the SU8 product and cart photos, and the delivered order in account history. The isolated copy was removed. Normal review retained zero orders, public Coming Soon and closed checkout.
+- Replaced the decorative order timeline with a concise bilingual HTML receipt and an itemized plain-text alternative. Kept one first-party order link and reply support. All ten statuses exclude product photos.
+- Four forwarded updates went to Gmail Spam. A separate comparison using the simpler template landed in Inbox directly and Spam through Apple. Both passed SPF, DKIM and DMARC. Apple inbox placement remains unresolved. No filter, allowlist or DNS change.
+- Configured the UI runtime to retain the media allowlist and order responses to use the catalog media resolver. OpenStreetMap requests now send only the site origin.
+- Updated 16 products on the review database with 48 verified transparent WebPs on fresh R2 keys. Two were already transparent. White kit remains blank. No changes to prices, publication or stock. Preserved earlier keys and local originals.
+- Deployed the API and site to locked Contabo review only. Verified transparent optimizer output at widths 128 and 640, the public store lock and Apple and Google cancellation redirects.
+- 146 storefront tests and 50 API shop and file tests passed. 27 database-dependent tests were skipped by the local test configuration.
+
+### 2026-12-21 — Apple Hide My Email purchase test
+
+- Registered the orders address and Resend sending subdomain as Apple email sources. Used a signed-in Edge session and a disposable copy of the review store for a cash-on-delivery order. The public store stayed on Coming Soon.
+- Verified the Apple relay email at checkout, cart clearing, delivery coordinates, account ownership, the order history link, and all four statuses. The test office API simulated confirmation, shipping and delivery. No actual payment or shipment took place.
+- Resend reported four deliveries to Apple. Gmail received all four forwarded messages in Spam. Investigate inbox placement before launch. Checkout also showed blocked OpenStreetMap tiles and a missing product thumbnail in the test environment. Retest both on the deployed storefront.
+- Restored the original preview gateway and verified both public and preview checkout POST requests return 403. The ordinary review database retained zero orders and unchanged SU8 stock.
+
+### 2026-12-21 — Apple sign-in on Contabo review
+
+- Installed a new group-scoped Apple signing key only in the S&F store runtime. Existing keys and the primary app’s code and database were untouched.
+- The store parsed the private key. Apple form POST cancellation and Google cancellation passed on English account and Arabic checkout. The public preview restrictions passed. A real Apple sign-in in Edge returned to My Account, loaded an empty order history and persisted after reload. Checkout stayed closed.
+- Before public launch, review the temporary primary app association, account continuity and Hide My Email delivery.
+
+### 2026-12-21 — Google sign-in on the locked storefront
+
+- Registered a separate Google web client for sfmotostore.com. Verified login, account history, reload and logout in Edge. English account and Arabic checkout cancellation checks passed. Google remains in Testing. Guest checkout logic and the public Coming Soon page are unchanged.
+- Added a temporary signed cookie for provider returns to the preview gateway. The regular preview cookie remains Strict. See [sign-in setup](../apps/site/AUTH.md) and [review operations](CONTABO_REVIEW.md).
+- Apple accepted the temporary website association and callback for SF Store Web. Key scope and identity continuity need review before public launch.
+
+### 2026-12-21 — Contabo backups and catalog review
+
+- Installed the [nightly Contabo backup and restore check](CONTABO_BACKUPS.md) on the S&F VPS. First encrypted R2 download restored 76 tables. Enabled the 03:15 Cairo timer with 30-day retention. Neon backups remain independent.
+- Audited the review catalog and checked the image files. No stocked item has a current retail price. The price worksheet, draft bilingual descriptions and review totals are private. No prices, publishing flags or photos changed.
+
 ### 2026-12-21 — R2 review release and CI follow-up
 
 - Verified the locked store, office and API on Contabo at `3fda2ef2`. The normal release timer still requires green CI. See [review results and media checks](CONTABO_REVIEW.md).
@@ -421,7 +460,7 @@ Data the owner will send when he has it (asked 2026-10-17/18; ask again at the s
 _(none)_
 
 ## Next up
-- **Store launch.** Register the public HTTPS domain and production Google callback. Complete Apple setup and verify the Resend sender domain. Configure production order links and the sender avatar. Check both sign-ins, order updates and Apple relay delivery before going live. Add the real product photos in the office.
+- **Store launch.** Review Google audience settings. Complete Apple setup and verify the Resend sender domain. Configure production order links and the sender avatar. Check both sign-ins, order updates and Apple relay delivery before going live. Add the real product photos in the office.
 In priority order. Everything the earlier lists asked for and the owner shipped is under "Live in production" in build-log/history/2026-10.md.
 - **On `dev` 2026-11-08, not shipped (owner: "fetch and implement next", then "push dev") — capital back early, beside profit draws.** Migration `20261108400000_capital_back_early` (enum value `CAPITAL` on `ProfitDrawKind`, shape CHECK widened; additive). `GET/POST /cycles/:id/capital-back`, undo via `POST /profit-draws/:id/reverse`; ledger `capital_back_early`; settlement `CAPITAL_TAKEN_EARLY` line; investors can owe (CARRIED); contribution may not drop below what was taken back. Rules §8 "Capital taken back before a cycle is settled". Tests: unit 9 + breakdown 2, Postgres 21, web card 9 + settlement table 3. The original TODO, kept for the record: Owner: "why am i allowed to
   take from profit only i have money as well, the money i put to purchase goods … so that money + profit − expenses,

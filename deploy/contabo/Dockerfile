@@ -40,6 +40,11 @@ ARG NEXT_PUBLIC_MEDIA_URL
 RUN test -n "$NEXT_PUBLIC_API_URL" && npm run build
 
 FROM base AS ui
+# next start evaluates the image allowlist again at runtime.
+ARG NEXT_PUBLIC_MEDIA_URL
+ARG IMAGE_HOSTS
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_MEDIA_URL=$NEXT_PUBLIC_MEDIA_URL IMAGE_HOSTS=$IMAGE_HOSTS NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ARG APP
 WORKDIR /srv/apps/${APP}
 COPY --from=build-ui /srv/packages/shared /srv/packages/shared

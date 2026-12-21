@@ -17,7 +17,7 @@ const receipt: Receipt = {
       slug: 'y',
       name: 'Y30 <img>',
       nameAr: 'سماعة',
-      image: null,
+      image: 'https://media.example.com/product.webp',
       qty: 2,
       unitPriceEgp: '1500.25',
       lineTotalEgp: '3000.50',
@@ -41,6 +41,7 @@ describe('Night Ride buyer email', () => {
       const ar = orderHtml({ ...receipt, status, locale: 'ar' }, 'مرحبا');
       expect(ar).toContain('dir="rtl"');
       expect(ar).toContain('سماعة × 2');
+      expect(en + ar).not.toMatch(/<img|product\.webp|wa\.me/i);
       expect(ar).not.toContain('href=');
     },
   );
@@ -61,7 +62,7 @@ describe('Night Ride buyer email', () => {
     expect(html).toContain('Y30 &lt;img&gt;');
     expect(html).not.toContain('href=');
   });
-  it('sends HTML alongside unchanged text through the configured transport', async () => {
+  it('sends HTML alongside an itemized plain-text receipt through the configured transport', async () => {
     const env: Record<string, string> = {
       SHOP_EMAIL_API_KEY: 'test',
       SHOP_EMAIL_FROM: 'a@example.invalid',
@@ -81,7 +82,12 @@ describe('Night Ride buyer email', () => {
         text: string;
         html: string;
       };
-      expect(payload.text).toBe('Hello');
+      expect(payload.text).toContain('Hello');
+      expect(payload.text).toContain('Order total — 3000.50 EGP');
+      expect(payload.text).toContain(
+        'https://shop.example.com/en/order/SF-123',
+      );
+      expect(payload.text).not.toContain('product.webp');
       expect(payload.html).toContain(
         'https://shop.example.com/en/order/SF-123',
       );

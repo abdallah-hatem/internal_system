@@ -2,17 +2,23 @@
 
 Guest checkout and phone-based order tracking work without any provider settings. The account page is at `/en/account` or `/ar/account`. A missing provider is disabled.
 
+## Contabo review · 21 December 2026
+
+The Google project SF Store has separate local and HTTPS clients. The latter is **SF Store - sfmotostore.com** with the exact redirect `https://sfmotostore.com/api/account/google`. Google Cloud showed External / Testing. Review audience and branding before launch. The S&F business account signed in through Edge, reached empty order history, stayed signed in across reload and signed out. The locked storefront still serves Coming Soon publicly. No orders were placed.
+
+Run `python3 deploy/contabo/check-login.py` from the repository root with the review key file available. It checks Google redirects and cancelled sign-ins in English and Arabic. Both providers are configured on the review server. On 21 December 2026 Apple accepted the web callback, loaded the signed-in account and empty order history in Edge, and the session persisted across reload. Use `python3 deploy/contabo/check-login.py google apple` and complete a real sign-in for each provider in a browser. A cancellation test alone cannot establish successful authentication.
+
 ## Apple registration status
 
-The Apple Developer team has registered **SF Store Web** as `com.abdallahhatem.sfstore.web`. Reuse this Services ID. The Services ID alone does not enable login. [Apple requires a related App Store app using Sign in with Apple](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple). S&F still needs that app and a stable HTTPS storefront domain. Once both exist, associate this Services ID with the primary App ID, register the domain and callback, and create a dedicated sign-in key for that app.
+The Services ID **SF Store Web** (`com.abdallahhatem.sfstore.web`) is temporarily associated with an existing primary App ID. The registered domain is `sfmotostore.com` and the return URL is `https://sfmotostore.com/api/account/apple`. See the private Contabo notes for the primary identifier. Apple scopes signing keys to the entire primary group and displays the primary app icon. [Apple requires a related app](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple). Resolve the association before public launch and plan for account continuity before regrouping.
 
 ## Configure the servers
 
 1. Apply the API migrations, including `20261219200000_shop_identity`, and regenerate the Prisma client. Deploy the updated API before enabling the storefront providers.
 2. Set the storefront variables in `.env.local` for development or in the server environment for deployment. See [.env.example](.env.example). Generate two independent secrets with `openssl rand -hex 32`. Use the same `SHOP_TICKET_SECRET` on the API and storefront. Keep `SHOP_SESSION_SECRET` on the storefront only. Never use public variables for secrets.
 3. Set `SHOP_ORIGIN` to the exact browser origin. Set the API's `STORE_ORIGIN` to match and the shop's `NEXT_PUBLIC_API_URL` to the API base ending in `/api/v1`. Use HTTPS in production.
-4. For [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), register a web client and the exact redirect URI `http://localhost:3002/api/account/google` for the default development server, `http://localhost:3142/api/account/google` for the local shop demo, or `https://YOUR_DOMAIN/api/account/google` for deployment. Set the Google client ID and secret.
-5. For [Sign in with Apple](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/), associate a Services ID with the primary App ID, register the HTTPS domain and return URL `https://YOUR_DOMAIN/api/account/apple`, and provide the team ID, key ID and private key. Use a registered HTTPS development domain for Apple testing. Allow the form POST to this callback.
+4. For [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), register a web client and the exact redirect URI `http://localhost:3002/api/account/google` for the default development server, `http://localhost:3142/api/account/google` for the local shop demo, or `https://sfmotostore.com/api/account/google` for deployment. Set the Google client ID and secret.
+5. For [Sign in with Apple](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/), associate a Services ID with the primary App ID, register the HTTPS domain and return URL `https://sfmotostore.com/api/account/apple`, and provide the team ID, key ID and private key. Use a registered HTTPS development domain for Apple testing. Allow the form POST to this callback.
 6. Restart both servers. Test each login from checkout and account, cancellation, logout, and checkout as a guest. Clear saved credentials by signing out before changing users on a shared device.
 
 Sessions expire after seven days. Each provider subject has separate order history, including when email addresses match. The account shows the newest 50 orders and fills in the most recent delivery details. Orders placed as a guest stay accessible through the existing order number and phone lookup.

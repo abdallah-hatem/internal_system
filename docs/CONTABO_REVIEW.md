@@ -73,3 +73,19 @@ The store, admin and API ran revision `3fda2ef2` on the isolated Contabo environ
 The public media domain is `media.sfmotostore.com` on Cloudflare R2. Keep the bucket restricted to public product and banner images. Payment proofs, customer files and backups must stay private. The reviewed catalog has 18 primary product photos and 54 image records. The white 177-piece kit has no verified photo and stays blank.
 
 For a repeat check, add a temporary secondary photo to a review product with a known primary. Confirm the original, card and thumbnail WebP objects match the authenticated downloads and the CDN, including a cache hit on a repeat request. Remove only the temporary upload and verify the three objects are gone at the origin and the previous primary remains. The candidate API and deployed admin API both passed this check. Deletion at origin does not demonstrate immediate CDN eviction. The local browser test TC-CAT-07 covers the file chooser, reload, image decoding, deletion and the empty state using a disposable product.
+
+## Preview sign-in · 21 December 2026
+
+The review VPS runs the updated gateway and the store has the HTTPS Google client in its private runtime file. Only the store and gateway were restarted. No changes to checkout, the API, admin or database were needed. Include the gateway change in the next approved prod push so future releases retain it.
+
+The main preview cookie stays SameSite=Strict. Account and checkout use a same-origin referrer policy so form submissions include their origin. On a permitted sign-in start, the gateway issues a signed HttpOnly Secure SameSite=None return cookie for ten minutes, valid only for the chosen provider callback and its expected method. A successful or cancelled callback redirect replaces it with a 30-second cookie limited to the destination account or checkout page. It is cleared on arrival. The site verifies the separate login flow and provider identity. No public route exemption was added. Recheck the public gate with check.py and provider returns with check-login.py after changes. Never log callback query strings, cookies or form bodies.
+
+To disable Google, remove only GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from the private site environment, preserve its ownership and mode, and recreate the storefront service. Confirm the button is disabled and the public gate checks pass. Keep the separate local client intact.
+
+## Checkout and media regression checks
+
+- Keep the normal review configuration closed and mail disabled. Use only a disposable copy with a consenting test recipient for a real notification test. Check the receiving mailbox, including Spam, separately from the provider delivery event.
+- The store image optimizer evaluates the allowed domains at startup. Supply the same public media and API origins when building and running the UI. In the running site, pipe `deploy/contabo/check-thumbnail.mjs` into `node --env-file=/run/keys --input-type=module - "$PUBLIC_CARD_URL"` with a public product card URL. Check WebP responses for widths 128 and 640. Never use payment proofs for this check.
+- Use transparent PNG or WebP catalog inputs. Check original, card and thumb against dark and light surfaces. Use fresh keys for every version so immutable caches can retain earlier files. Keep the rollback key manifest private. The store and admin read the same file records. Emails never embed these files.
+- Only Leaflet tile requests disclose the site origin. Keep the restrictive default for other requests. Check Cairo streets at default zoom, choose and confirm a pin, then check coordinates on the office order.
+- Gmail marked Apple-forwarded tests as Spam even with authentication passing. Keep the relay address private. Never substitute a customer's real email automatically. Check reputation and actual inbox placement again before launch.

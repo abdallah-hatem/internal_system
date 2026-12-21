@@ -1,3 +1,4 @@
+import { mediaUrl } from '../files/r2';
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; money must not become a float
@@ -712,7 +713,6 @@ export class ShopOrdersService {
     const emailSent = order.buyerEmail
       ? await this.email.send(order.buyerEmail, message.subject, message.text, {
           ...this.presentPublic(order, ''),
-          supportPhone: row.whatsappNumber,
           locale: order.locale,
         })
       : false;
@@ -750,7 +750,9 @@ export class ShopOrdersService {
           slug: l.product.slug ?? '',
           name: l.product.name,
           nameAr: l.product.nameAr,
-          image: key ? `${imageBase}/portal/images/${key}` : null,
+          image: key
+            ? mediaUrl(key, `${imageBase}/portal/images/${key}`)
+            : null,
           qty: l.qty,
           unitPriceEgp: l.unitPrice.toFixed(2),
           lineTotalEgp: l.lineTotal.toFixed(2),

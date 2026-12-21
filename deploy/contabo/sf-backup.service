@@ -1,0 +1,15 @@
+[Unit]
+Description=S&F encrypted PostgreSQL backup and R2 restore test
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/sf-backup/sf-backup.sh
+StateDirectory=sf-backup
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=45min
+Nice=10
+PrivateTmp=yes
