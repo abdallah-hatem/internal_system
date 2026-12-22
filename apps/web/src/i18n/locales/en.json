@@ -1038,7 +1038,13 @@
       "printedOn": "Printed {date}",
       "totals": "Totals for the period",
       "loadFailed": "The statement could not be loaded."
-    }
+    },
+    "typeShop": "Shop (B2B)",
+    "typeShopHint": "New orders start at wholesale prices",
+    "typeRider": "Rider (B2C)",
+    "typeRiderHint": "New orders start at retail prices",
+    "previewTitle": "How it will look in Customers",
+    "previewName": "New customer"
   },
   "payments": {
     "title": "Payments",
@@ -3482,7 +3488,6 @@
     "keepOpenReason": "Settle the main part now; the slow tail sells over the next months",
     "undoKeepOpenReason": "Kept open by mistake",
     "chooseCustomer": "Choose a customer",
-    "chooseCustomerType": "Choose a customer type",
     "chooseParticipantType": "Choose partner or investor",
     "choosePerson": "Choose a partner or investor",
     "chooseRefundMethod": "Choose how to refund",

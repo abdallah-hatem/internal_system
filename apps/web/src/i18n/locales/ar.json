@@ -1038,7 +1038,13 @@
       "printedOn": "طُبع في {date}",
       "totals": "مجاميع الفترة",
       "loadFailed": "تعذّر تحميل كشف الحساب."
-    }
+    },
+    "typeShop": "محل (جملة)",
+    "typeShopHint": "تبدأ الطلبات الجديدة بأسعار الجملة",
+    "typeRider": "فرد (تجزئة)",
+    "typeRiderHint": "تبدأ الطلبات الجديدة بأسعار التجزئة",
+    "previewTitle": "كيف سيظهر في العملاء",
+    "previewName": "عميل جديد"
   },
   "payments": {
     "title": "المدفوعات",
@@ -3482,7 +3488,6 @@
     "keepOpenReason": "نسوّي الجزء الرئيسي الآن؛ والباقي البطيء يُباع في الشهور القادمة",
     "undoKeepOpenReason": "أُبقيت مفتوحة بالخطأ",
     "chooseCustomer": "اختر عميلًا",
-    "chooseCustomerType": "اختر نوع العميل",
     "chooseParticipantType": "اختر شريكًا أو مستثمرًا",
     "choosePerson": "اختر شريكًا أو مستثمرًا",
     "chooseRefundMethod": "اختر طريقة الاسترداد",

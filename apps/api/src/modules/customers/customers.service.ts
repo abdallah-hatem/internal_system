@@ -282,8 +282,8 @@ export class CustomersService {
     data: {
       type: 'B2B' | 'B2C';
       displayName: string;
-      phone?: string;
-      email?: string;
+      phone?: string | null;
+      email?: string | null;
     },
     actorId: string,
   ) {
@@ -357,8 +357,8 @@ export class CustomersService {
     data: {
       type?: 'B2B' | 'B2C';
       displayName?: string;
-      phone?: string;
-      email?: string;
+      phone?: string | null;
+      email?: string | null;
     },
     actorId: string,
   ) {
