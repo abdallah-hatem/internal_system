@@ -36,7 +36,11 @@ async function token(request: APIRequestContext) {
 async function openOrderWithARow(page: Page) {
   await page.goto(`${BASE}/en/sales`);
   await page.getByRole('button', { name: /new order/i }).first().click();
-  // The sale form opens with its one empty row already (U1).
+  // The form opens with no line; choosing a product adds one, ready to edit
+  // (New order redesign, 2026-12-22).
+  await page.locator('form').getByRole('combobox').last().click();
+  await page.getByRole('listbox').locator('[role="option"]:not([aria-disabled="true"])').first().click();
+  await expect(page.getByTestId('sale-line')).toHaveCount(1);
 }
 
 /**

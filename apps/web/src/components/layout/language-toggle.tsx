@@ -43,9 +43,8 @@ export function LanguageToggle({
             onClick={() => !on && onSelect(l)}
             className={cn(
               // The button is the full 44px tall; the pill inside it is drawn smaller.
-              'group grid h-11 w-12 place-items-center rounded-full text-[13px] font-extrabold focus-visible:outline-none',
-              on ? 'cursor-default text-primary-foreground' : 'cursor-pointer',
-              !on && (dark ? 'text-night-soft' : 'text-muted-foreground'),
+              'group grid h-11 w-12 cursor-pointer place-items-center rounded-full text-[13px] font-extrabold focus-visible:outline-none',
+              on ? 'text-primary-foreground' : dark ? 'text-night-soft' : 'text-muted-foreground',
             )}
           >
             <span

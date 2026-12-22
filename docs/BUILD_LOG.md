@@ -113,6 +113,9 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   and a red line runs along the top until any page arrives (`tap-feedback.tsx`, gives up after 15 s); account and checkout have
   loading outlines; home, cart, track and delivery are fetched whole ahead. Product and category pages have no loading file on
   purpose: a missing one must stay a real 404. Tests: tap-feedback.test, tests/tap-feedback.spec.ts.
+- **CI run 51170387632 (cb036b3f, 2026-12-23): 1,340 passed, 11 failed, 20 pictures differ.** No fault in the money: nine tests
+  still looked for the old New order row, one read an empty hidden element, two found the arrow cursor on the chosen language
+  (fixed). The 20 pictures are the approved redesigns, looked at and taken as the new references.
 - **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things

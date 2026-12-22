@@ -144,7 +144,7 @@ test.describe('Money rendering', () => {
 
     // In an RTL paragraph a bidi-neutral run drifts; money must stay isolated
     // or "1,234.00 EGP" renders with the currency on the wrong side.
-    const money = page.locator('[dir="ltr"]').first();
+    const money = page.locator('main [dir="ltr"]').filter({ visible: true, hasText: /\d/ }).first();
     await expect(money).toBeVisible();
   });
 });
@@ -265,7 +265,8 @@ test.describe('Select — short lists', () => {
   async function productStatus(page: Page) {
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    const filter = page.locator('#status-filter');
+    // While the page streams in, a hidden copy can sit beside the one on screen.
+    const filter = page.locator('#status-filter').filter({ visible: true });
     await expect(filter).toContainText('Active');
     return filter;
   }

@@ -236,9 +236,10 @@ test.describe('Sale line pricing', () => {
 });
 
 test.describe('Sale line pricing — pushing on it', () => {
-  test('TC-PRICE-06: changing the product on a line re-prices it', async ({ page, request }) => {
-    // A line keeping the previous product's price is the kind of error that
-    // looks entirely plausible on the row and is wrong by hundreds.
+  test('TC-PRICE-06: a second product comes on its own line at its own price, and the first keeps its price', async ({ page, request }) => {
+    // A line taking the other product's price is the kind of error that looks
+    // entirely plausible on the row and is wrong by hundreds. A product is no
+    // longer changed on its line: choosing another adds a line (2026-12-22).
     const { productName, otherProductName } = await pricedProductAndCustomer(request);
     await login(page);
     await openOrderForm(page);
@@ -247,7 +248,11 @@ test.describe('Sale line pricing — pushing on it', () => {
     await expect(unitPrice(page)).toHaveValue(shown(B2B_PRICE));
 
     await pickProduct(page, otherProductName);
-    await expect(unitPrice(page)).toHaveValue(shown(OTHER_B2B));
+    const priceOf = (name: string) =>
+      page.getByTestId('sale-line').filter({ hasText: name }).locator('[data-field="unitPrice"]');
+    await expect(page.getByTestId('sale-line')).toHaveCount(2);
+    await expect(priceOf(otherProductName)).toHaveValue(shown(OTHER_B2B));
+    await expect(priceOf(productName)).toHaveValue(shown(B2B_PRICE));
   });
 
   test('TC-PRICE-07: switching to a retail customer re-prices at retail', async ({
