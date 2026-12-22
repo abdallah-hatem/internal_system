@@ -414,8 +414,11 @@ a:focus-visible,
 /* A strip that only scrolls sideways (a wide table, a row of tabs) reserves no
    vertical gutter: `overflow-x: auto` makes `overflow-y` auto as well, and a
    stable gutter would then take a column of empty space beside the content.
+   Keyed on the scroll itself, not on a second class to remember: eleven tables
+   and tab rows had been written without it (CI, 2026-12-22: Inventory's columns
+   sat 10px short of its card). No element scrolls both ways.
    Outside any layer so it outranks the utility above. */
-.scrollbar-clean.scrollbar-x {
+.scrollbar-clean.overflow-x-auto {
   scrollbar-gutter: auto;
 }
 

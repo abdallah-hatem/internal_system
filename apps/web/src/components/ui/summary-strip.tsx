@@ -102,7 +102,7 @@ export function SummaryStrip({
 // One row that scrolls on a phone (each card most of the width, snapping),
 // a grid from sm up. Logical padding only, so Arabic scrolls from the right.
 const STRIP =
-  'scrollbar-clean scrollbar-x -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3';
+  'scrollbar-clean -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3';
 /**
  * Four counts are a KPI row: a 2×2 grid on a phone, as DESIGN.md has it for
  * the phone's KPIs, never a strip with the third card cut at the edge (UI

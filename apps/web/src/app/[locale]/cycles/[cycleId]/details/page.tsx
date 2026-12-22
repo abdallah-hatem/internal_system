@@ -404,7 +404,7 @@ function CycleDetailSkeleton({
             <div className="flex flex-col gap-1 px-4 pb-3.5 pt-4">
               <StatHeadSkeleton label="w-20" />
               <Skeleton className="h-8 w-28" />
-              <Skeleton className={cn('mt-1 h-4 w-36 max-w-full', i === 0 && 'max-sm:h-8')} />
+              <Skeleton className="mt-1 h-4 w-36 max-w-full max-sm:h-8" />
             </div>
           </div>
         ))}

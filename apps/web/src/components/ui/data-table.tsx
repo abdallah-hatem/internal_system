@@ -286,7 +286,7 @@ export function DataTable<Row>({
   const table = (
     // Only sideways; in a card it stops short of the rounded bottom so the bar
     // never runs along the border (building-frontends, "Scrollbar").
-    <div className={cn('scrollbar-clean scrollbar-x overflow-x-auto', frame === 'card' && 'mb-1.5')}>
+    <div className={cn('scrollbar-clean overflow-x-auto', frame === 'card' && 'mb-1.5')}>
       <table
         data-testid={tableTestId}
         data-slot="data-table"

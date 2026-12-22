@@ -232,7 +232,9 @@ export function KpiCard({
         >
           {value}
         </div>
-        {sub && <div className="mt-1 line-clamp-2 text-xs font-medium text-muted-foreground">{sub}</div>}
+        {/* On a phone the line wraps or not with the figure and the width: always two lines there, so the page
+            below lands where its skeleton stood. */}
+        {sub && <div className="mt-1 line-clamp-2 max-sm:min-h-8 text-xs font-medium text-muted-foreground">{sub}</div>}
       </div>
     </div>
   );
