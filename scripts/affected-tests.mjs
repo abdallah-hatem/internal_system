@@ -15,7 +15,7 @@
  * e2e is never run from here: the owner runs it, or asks for it.
  *
  * How the e2e selection is derived, so no one has to reason about it:
- *  - an import graph of apps/web/src, apps/api/src, apps/storefront/src and apps/web/tests;
+ *  - an import graph of apps/web/src, apps/api/src and apps/web/tests;
  *  - a web file reaches the pages (app/[locale]/<route>/) that import it, transitively;
  *    a file reaching WEB_WIDE_ROUTES or more pages is shared → FULL;
  *  - an API file reaches the controllers that import it; their @Controller prefixes are
@@ -36,10 +36,12 @@
  *    exports is a *Dialog* component) is a wall: what is reached only through it is never on a
  *    closed page's screenshot. A dialog screen also takes the files its dialog renders
  *    (overrides.visual: the roots, and everything they import);
- *  - the FULL rules, a wide API file and a structural i18n change select every visual test; the
- *    storefront selects the storefront visual spec; a changed visual spec selects all its tests,
- *    a changed baseline PNG the one test that owns it; i18n values select the screens of the
- *    namespace's files.
+ *  - the FULL rules, a wide API file and a structural i18n change select every visual test;
+ *    a changed visual spec selects all its tests, a changed baseline PNG the one test that owns
+ *    it; i18n values select the screens of the namespace's files.
+ *
+ * The public shop (apps/site) shares nothing with the office's suites: a change there is a note
+ * naming its own commands.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,7 +59,7 @@ export const WIDE_SHARE = 0.6; // a selection this share of all specs or more is
 const WEB_SRC = 'apps/web/src/';
 const WEB_TESTS = 'apps/web/tests/';
 const API_SRC = 'apps/api/src/';
-const STORE_SRC = 'apps/storefront/src/';
+const SITE = 'apps/site/';
 const APP_DIR = 'apps/web/src/app/[locale]/';
 const LOCALES = ['apps/web/src/i18n/locales/en.json', 'apps/web/src/i18n/locales/ar.json'];
 const CODE_EXT = ['.ts', '.tsx', '.js', '.jsx', '.mjs'];
@@ -74,8 +76,8 @@ const WIDE_RULES = [
   [(p) => /\.(filter|interceptor|middleware)\.ts$/.test(p) && p.startsWith(API_SRC), 'an API filter/interceptor/middleware'],
   [(p) => p.startsWith('apps/api/src/prisma/'), 'the Prisma service'],
   [(p) => ['apps/api/src/app.module.ts', 'apps/api/src/main.ts'].includes(p), 'API bootstrap'],
-  [(p) => /^apps\/(api|web|storefront)\/(package(-lock)?\.json|tsconfig[^/]*\.json)$/.test(p), 'dependencies or compiler config'],
-  [(p) => /^apps\/(web|storefront)\/next\.config\.ts$/.test(p), 'Next config'],
+  [(p) => /^apps\/(api|web)\/(package(-lock)?\.json|tsconfig[^/]*\.json)$/.test(p), 'dependencies or compiler config'],
+  [(p) => p === 'apps/web/next.config.ts', 'Next config'],
   [(p) => p === 'apps/web/playwright.config.ts', 'Playwright config'],
   [(p) => /^apps\/web\/tests\/support\/(global-setup|global-teardown|env|database|fixtures|gate)\.ts$/.test(p), 'e2e support every run goes through'],
   [(p) => p === 'apps/web/src/middleware.ts', 'web middleware — every request'],
@@ -189,7 +191,7 @@ export function buildIndex(ctx) {
   // Unit test files stay out of the graph: a component a unit test imports is not rendered by
   // the page that test sits beside.
   const graphed = files.filter((f) => isCode(f) && !/\.test\.[jt]sx?$/.test(f)
-    && (f.startsWith(WEB_SRC) || f.startsWith(API_SRC) || f.startsWith(STORE_SRC) || f.startsWith(WEB_TESTS)));
+    && (f.startsWith(WEB_SRC) || f.startsWith(API_SRC) || f.startsWith(WEB_TESTS)));
   const importers = new Map(); // file -> files that import it
   const imports = new Map();
   for (const f of graphed) {
@@ -221,8 +223,7 @@ export function buildIndex(ctx) {
     }
     if (/\bopenCustomer\(/.test(src)) routes.add('customers');
     const apiPaths = new Set([...src.matchAll(SPEC_API_RE)].map((m) => m[1] ?? m[2]));
-    const usesStore = /\bSTORE\b/.test(src);
-    specInfo.set(s, { routes, apiPaths, usesStore, text: src.toLowerCase() });
+    specInfo.set(s, { routes, apiPaths, text: src.toLowerCase() });
   }
 
   // Controllers and their prefixes.
@@ -343,7 +344,6 @@ function buildVisual(ctx, files, imports, importers) {
       if (!byName.has(name)) {
         byName.set(name, {
           spec, name, base: last?.[1] ?? null, route, overlay, tests: [],
-          storefront: /storefront\.spec\.ts$/.test(spec),
         });
       }
       for (const loc of titleLocales) {
@@ -360,7 +360,7 @@ function buildVisual(ctx, files, imports, importers) {
   // Office screens: the page files of the route they end on.
   for (const s of screens) {
     s.pageFiles = new Set();
-    if (s.storefront || s.base !== 'BASE') continue;
+    if (s.base !== 'BASE') continue;
     let dir = APP_DIR;
     const chain = [];
     const names = [];
@@ -585,7 +585,7 @@ export function selectTests(changes, ctx, index = buildIndex(ctx)) {
     }
 
     // ── web unit tests (source-scanning node tests and vitest) ──
-    if (p.startsWith('apps/web/unit/') || p.startsWith('apps/storefront/unit/')) {
+    if (p.startsWith('apps/web/unit/')) {
       if (!deleted) r.nodeUnit.add(p);
       continue;
     }
@@ -614,12 +614,9 @@ export function selectTests(changes, ctx, index = buildIndex(ctx)) {
       continue;
     }
 
-    // ── storefront ──
-    if (p.startsWith('apps/storefront/')) {
-      if (!p.startsWith(STORE_SRC)) { r.unmapped.push({ path: p, note: 'storefront file outside src/' }); continue; }
-      for (const [s, info] of index.specInfo) if (info.usesStore) pick(s, `drives the storefront ← ${p}`);
-      for (const s of V.screens) if (s.storefront) vPickScreen(s, `storefront ← ${p}`);
-      for (const s of overrides.storefront ?? []) pick(WEB_TESTS + s, 'storefront override');
+    // ── the public shop: its own suites, none of the office's ──
+    if (p.startsWith(SITE)) {
+      r.notes.push(`${p} — the public shop has its own suites: cd apps/site && npm test (browser: npm run test:e2e)`);
       continue;
     }
 
@@ -705,7 +702,7 @@ function visualSelection(vis, V) {
 
 /** Specs nothing derived can select — they only run with FULL or through the overrides file. */
 export function orphanSpecs(index) {
-  return [...index.specInfo].filter(([, i]) => !i.routes.size && !i.apiPaths.size && !i.usesStore).map(([s]) => s);
+  return [...index.specInfo].filter(([, i]) => !i.routes.size && !i.apiPaths.size).map(([s]) => s);
 }
 
 function finish(r, visual) {

@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# S&F Office
 
-## Getting Started
+The partners' office app: Next.js 16, English by default with Arabic, installable on a phone. It talks only to the API
+in `apps/api`.
 
-First, run the development server:
+## Run it locally
+
+From the repository root, start the database with `npm run db:up`, then the API with
+`cd apps/api && npm ci && npm run start:dev` (port 3001; its settings are in `.env.example` there). Then, in this
+folder:
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). `NEXT_PUBLIC_API_URL` points it at another API.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Check it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx tsc --noEmit && npm run lint
+npx vitest run
+```
 
-## Learn More
+The browser tests in `tests/` run on GitHub. They reseed the database they are pointed at: read section 6 of
+[CLAUDE.md](../../CLAUDE.md) before running any locally.
 
-To learn more about Next.js, take a look at the following resources:
+## Where it runs
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`admin.sfmotostore.com`, on our own server, as the Coolify application `sf-office`. A push to `prod` releases it: see
+[deployment](../../docs/deployment.md). The design rules are in [DESIGN.md](../../docs/DESIGN.md).

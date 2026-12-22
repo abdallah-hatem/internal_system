@@ -311,7 +311,7 @@ runs the tool server in process (the MCP client over an in-memory transport), so
   ~9,900 for one question; every model on the key is capped at 8,000 or less). `AI_PROVIDER=gemini` with the owner's
   key; `gemini-2.5-flash` is closed to new keys (404 "no longer available to new users"), and `gemini-3.8-flash`
   on the free tier answered 503 "high demand" or ran past the timeout with every tool. **The model is
-  `gemini-flash-lite-latest`** (default in code and `AI_MODEL` on Vercel), with `reasoning_effort: low` for Gemini and a
+  `gemini-flash-lite-latest`** (the default in code), with `reasoning_effort: low` for Gemini and a
   50 s call limit — answered "how much do customers owe" correctly in ~15 s (checked in production 2026-11-08).
 - GUESS: the previews are the tools' own English summaries (as for Claude); the chat's answers follow the partner's
   language. Previews read left to right on an Arabic screen.

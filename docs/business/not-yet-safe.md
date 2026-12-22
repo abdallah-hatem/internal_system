@@ -15,10 +15,9 @@ no longer described the system.
   logins (abdallah@ / shady@ / fares@) with passwords he typed, through
   `scripts/prod-reset-partners.sh`. The seeded password remains only in local and
   demo seeds.
-- **Backups have never been tested.** The database's host keeps a short window
-  for restoring to an earlier moment. Its length depends on the plan and has not
-  been checked, no restore has ever been tried, and no copy is kept anywhere
-  else.
+- **Backups have never been tested.** Superseded 2026-12-21: the server's
+  nightly backup is restored into a throwaway database each time
+  (`docs/CONTABO_BACKUPS.md`). Nobody is alerted yet when a night is missed.
 - **No real cycle has been confirmed through it yet.** Two cycles exist in
   production. Whether they are the business's own or a trial run is not
   recorded, so no figure from them has been checked against reality.
