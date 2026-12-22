@@ -69,7 +69,7 @@ describe('BelowCostSummary — the draft’s confirm step', () => {
     expect(plain(box)).toContain('a loss of 145,500.00 EGP on this order');
     expect(plain(box)).toContain(en.priceCheck.confirmHint);
     expect(box.getAttribute('role')).toBe('status');
-    expect(box.className).toMatch(/accent-50/);
+    expect(box.className).toMatch(/bg-warning/);
     expect(box.className).not.toMatch(/destructive|red-/);
   });
 

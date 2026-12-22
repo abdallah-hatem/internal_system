@@ -92,6 +92,9 @@ test.describe('New Order — the shop holds samples (§4, 2026-10-25)', () => {
 
     await choose(page, combo(form, 0), holder.displayName);
     await expect(hint).toBeVisible();
+    // One line until asked for (owner 2026-12-22): 1 helmet and 2 gloves.
+    await expect(hint).toContainText('3 units here');
+    await hint.getByTestId('samples-at-shop-toggle').click();
     // A short heading per samples order and a row per product (owner 2026-10-27, b13b81d):
     // the rows say what is out, so the sentence that repeated them is gone from New Order.
     await expect(hint.getByTestId('samples-at-shop-heading')).toHaveText(new RegExp(`^${held.orderNo} · left `));
@@ -99,7 +102,7 @@ test.describe('New Order — the shop holds samples (§4, 2026-10-25)', () => {
     await expect(hint).toContainText(`2 × ${gloves.name}`);
     // Above the lines.
     const hintBox = (await hint.boundingBox())!;
-    const lineBox = (await line(form, 0).boundingBox())!;
+    const lineBox = (await form.getByTestId('sale-product-search').boundingBox())!;
     expect(hintBox.y).toBeLessThan(lineBox.y);
 
     // Another shop: the holder's hint goes, and nothing of the other shop's shows.
@@ -111,6 +114,7 @@ test.describe('New Order — the shop holds samples (§4, 2026-10-25)', () => {
     // The second visit: back to the holder, the hint is back.
     await choose(page, combo(form, 0), holder.displayName);
     await expect(hint).toBeVisible();
+    await hint.getByTestId('samples-at-shop-toggle').click();
     await expect(hint).toContainText(held.orderNo);
 
     // The hint never blocks: 5 more helmets, a separate purchase.
@@ -136,6 +140,7 @@ test.describe('New Order — the shop holds samples (§4, 2026-10-25)', () => {
     const hint = form.getByTestId('samples-at-shop-hint');
     await expect(hint).toBeVisible();
 
+    await hint.getByTestId('samples-at-shop-toggle').click();
     await hint.getByRole('button', { name: `They're buying — open ${held.orderNo}` }).click();
     // New Order closed; "They're buying" for that order opened, every line on it.
     await expect(page.getByRole('heading', { name: en.sales.create, exact: true })).toHaveCount(0);
@@ -157,7 +162,7 @@ test.describe('New Order — the shop holds samples (§4, 2026-10-25)', () => {
     );
     await choose(page, combo(form, 0), holder.displayName);
     await answered;
-    await expect(form.getByTestId('sale-line')).toHaveCount(1);
+    await expect(form.getByTestId('sale-line')).toHaveCount(0);
     await expect(form.getByTestId('samples-at-shop-hint')).toHaveCount(0);
   });
 
@@ -169,6 +174,7 @@ test.describe('New Order — the shop holds samples (§4, 2026-10-25)', () => {
     const form = page.getByTestId('sale-order-form');
     await choose(page, combo(form, 0), holder.displayName);
     const hint = form.getByTestId('samples-at-shop-hint');
+    await hint.getByTestId('samples-at-shop-toggle').click();
     // The heading, in Arabic (owner 2026-10-27: a short heading, not the sentence).
     await expect(hint.getByTestId('samples-at-shop-heading')).toHaveText(new RegExp(`^${held.orderNo} · تُركت `));
     // New Order lists what can be added (owner 2026-10-27).

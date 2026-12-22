@@ -133,9 +133,14 @@ for (const locale of ['en', 'ar'] as Locale[]) {
       await main.getByRole('button', { name: m.sales.create, exact: true }).filter({ visible: true }).first().click();
       const sale = page.getByTestId('sale-order-form');
       await expect(sale).toBeVisible({ timeout: 15000 });
+      // Amounts belong to a line, and a line needs a product on the shelf.
+      await sale.getByTestId('sale-product-search').click();
+      await page.locator('[role="option"]:not([aria-disabled])').first().click();
+      await expect(sale.getByTestId('sale-line')).toHaveCount(1);
       await expectStart(sale, locale, 'Sale form');
       await shot(page, `sale-form-${tag}`);
-      await sale.getByRole('button', { name: m.common.cancel, exact: true }).click();
+      // The X is on every width; Cancel is not on a phone (owner 2026-12-22).
+      await sale.getByRole('button', { name: m.common.close, exact: true }).click();
       await expect(sale).toHaveCount(0);
 
       // Purchases → New Purchase Order.

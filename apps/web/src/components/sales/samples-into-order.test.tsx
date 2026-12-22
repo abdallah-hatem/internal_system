@@ -113,7 +113,13 @@ function pickShop(name: string) {
   fireEvent.click(screen.getByRole('option', { name: new RegExp(name) }));
 }
 const hint = () => screen.queryByTestId('samples-at-shop-hint');
-const lines = () => screen.getAllByTestId('sale-line');
+const lines = () => screen.queryAllByTestId('sale-line');
+/** The samples are one line until asked for (owner 2026-12-22). */
+async function showHint() {
+  const toggle = await screen.findByTestId('samples-at-shop-toggle');
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+}
+
 const field = (line: HTMLElement, name: string) => line.querySelector<HTMLInputElement>(`[data-field="${name}"]`);
 /** The Add button of one product on one samples order. */
 const addButton = (orderNo: string, productId: string) => {
@@ -132,11 +138,11 @@ function typeInto(input: HTMLInputElement, value: string) {
 const sentItems = () => (post.mock.calls[0][1] as { items: Record<string, unknown>[] }).items;
 
 describe('New Order — samples into the current order', () => {
-  it('the hint lists each product the shop holds with Add to order; adding one puts a tagged line on the order at the units held and the channel price, in place of the empty line', async () => {
+  it('the hint lists each product the shop holds with Add to order; adding one puts a tagged line on the order at the units held and the channel price', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     expect(screen.getAllByTestId('samples-at-shop-line')).toHaveLength(3);
-    expect(lines()).toHaveLength(1);
+    expect(lines()).toHaveLength(0);
 
     fireEvent.click(addButton('ORD-0015', HELMET.id));
     expect(lines()).toHaveLength(1);
@@ -158,7 +164,7 @@ describe('New Order — samples into the current order', () => {
 
   it('Add all puts every product of every order on, once; a second Add all adds nothing', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     // One added by hand first: Add all adds only the other two.
     fireEvent.click(addButton('ORD-0012', HELMET.id));
     fireEvent.click(screen.getByTestId('samples-at-shop-add-all'));
@@ -174,13 +180,13 @@ describe('New Order — samples into the current order', () => {
 
   it('the line edits like any line: a quantity raised past the sample, a price typed — and both are sent with the samples order, on confirm and on a draft', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(addButton('ORD-0015', GLOVES.id));
     const [line] = lines();
     // 0 on the shelf + 2 at the shop: 2 is fine, 3 is more than there is.
-    expect(field(line, 'quantity')!.className).not.toContain('border-destructive');
+    expect(field(line, 'quantity')!.getAttribute('aria-invalid')).toBeNull();
     typeInto(field(line, 'quantity')!, '3');
-    expect(field(line, 'quantity')!.className).toContain('border-destructive');
+    expect(field(line, 'quantity')!.getAttribute('aria-invalid')).toBe('true');
     typeInto(field(line, 'quantity')!, '2');
     typeInto(field(line, 'unitPrice')!, '175');
     // A typed price stays when the channel changes.
@@ -196,11 +202,12 @@ describe('New Order — samples into the current order', () => {
     ]);
   });
 
-  it('changing a sample line to another product makes it an ordinary line: no tag, nothing sent from samples', async () => {
+  it('a sample line taken off and another product added: an ordinary line, no tag, nothing sent from samples', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(addButton('ORD-0012', HELMET.id));
-    fireEvent.click(within(lines()[0]).getAllByRole('combobox')[0]);
+    fireEvent.click(within(lines()[0]).getByRole('button', { name: en.sales.removeItem }));
+    fireEvent.click(screen.getByTestId('sale-product-search'));
     fireEvent.click(screen.getByRole('option', { name: /Chain/ }));
     expect(screen.queryByTestId('sale-line-from-sample')).toBeNull();
     expect(addButton('ORD-0012', HELMET.id).disabled).toBe(false);
@@ -211,11 +218,10 @@ describe('New Order — samples into the current order', () => {
 
   it('the second visit: switching shop drops the old shop’s sample lines and keeps a line typed by hand; back on the first shop they can be added again', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(addButton('ORD-0012', HELMET.id));
     // A line typed by hand beside it.
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.sales.addItem) }));
-    fireEvent.click(within(lines()[1]).getAllByRole('combobox')[0]);
+    fireEvent.click(screen.getByTestId('sale-product-search'));
     fireEvent.click(screen.getByRole('option', { name: /Chain/ }));
     expect(lines()).toHaveLength(2);
 
@@ -228,27 +234,29 @@ describe('New Order — samples into the current order', () => {
     expect(sentItems()).toEqual([{ productId: CHAIN.id, quantity: 1, unitPrice: 400, discount: 0 }]);
 
     pickShop('Nile Motors');
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     expect(addButton('ORD-0012', HELMET.id).disabled).toBe(false);
   });
 
-  it('a shop whose only lines were samples gets an empty line back, never an order with none', async () => {
+  it('a shop whose only lines were samples is left with none, and the order cannot be sent until a product is on it', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(screen.getByTestId('samples-at-shop-add-all'));
     pickShop('Delta Bikes');
-    expect(lines()).toHaveLength(1);
-    expect(screen.queryByTestId('sale-line-from-sample')).toBeNull();
+    expect(lines()).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('sale-submit'));
+    expect(screen.getByTestId('form-problem')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('walk-in and leaving samples take the sample lines off; leaving samples offers no Add', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(addButton('ORD-0012', HELMET.id));
     fireEvent.click(screen.getByTestId('walk-in-switch'));
     expect(screen.queryByTestId('sale-line-from-sample')).toBeNull();
-    fireEvent.click(screen.getByTestId('walk-in-switch'));
-    await waitFor(() => expect(hint()).not.toBeNull());
+    fireEvent.click(screen.getByTestId('shop-order-switch'));
+    await showHint();
     fireEvent.click(addButton('ORD-0012', HELMET.id));
     fireEvent.click(screen.getByTestId('samples-switch'));
     expect(screen.queryByTestId('sale-line-from-sample')).toBeNull();
@@ -258,7 +266,7 @@ describe('New Order — samples into the current order', () => {
 
   it('in Arabic: the buttons and the tag', async () => {
     renderForm({ locale: 'ar', initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     expect(addButton('ORD-0012', HELMET.id).textContent).toBe('أضف إلى الطلب');
     fireEvent.click(addButton('ORD-0012', HELMET.id));
     expect(screen.getByTestId('sale-line-from-sample').textContent).toBe('من العينة ORD-0012 · 1 عند المحل');

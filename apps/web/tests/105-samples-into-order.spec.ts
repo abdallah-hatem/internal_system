@@ -86,6 +86,7 @@ test.describe('Samples into the current order (§4, 2026-10-27)', () => {
     const hint = form.getByTestId('samples-at-shop-hint');
     await expect(hint).toBeVisible();
 
+    await hint.getByTestId('samples-at-shop-toggle').click();
     const helmetRow = hint.getByTestId('samples-at-shop-line').filter({ hasText: helmet.name });
     await helmetRow.getByRole('button', { name: en.sales.samples.addToOrder }).click();
     await expect(helmetRow.getByRole('button', { name: en.sales.samples.added })).toBeDisabled();
@@ -112,6 +113,7 @@ test.describe('Samples into the current order (§4, 2026-10-27)', () => {
     const form = await openNewOrder(page);
     await choose(page, combo(form, 0), holder.displayName);
     const hint = form.getByTestId('samples-at-shop-hint');
+    await hint.getByTestId('samples-at-shop-toggle').click();
     await hint.getByRole('button', { name: en.sales.samples.addAll }).click();
     await expect(form.getByTestId('sale-line')).toHaveCount(2);
     const helmetLine = form.getByTestId('sale-line').filter({ hasText: helmet.name });
@@ -136,11 +138,12 @@ test.describe('Samples into the current order (§4, 2026-10-27)', () => {
     await login(page);
     const form = await openNewOrder(page);
     await choose(page, combo(form, 0), holder.displayName);
+    await form.getByTestId('samples-at-shop-toggle').click();
     await form.getByTestId('samples-at-shop-hint').getByRole('button', { name: en.sales.samples.addAll }).click();
     await expect(form.getByTestId('sale-line-from-sample')).toHaveCount(2);
     await choose(page, combo(form, 0), other.displayName);
     await expect(form.getByTestId('sale-line-from-sample')).toHaveCount(0);
-    await expect(form.getByTestId('sale-line')).toHaveCount(1);
+    await expect(form.getByTestId('sale-line')).toHaveCount(0);
     await page.getByRole('button', { name: en.common.cancel, exact: true }).first().click();
     expect((await order(request, headers, held.id)).status).toBe('SAMPLES');
   });
@@ -153,6 +156,7 @@ test.describe('Samples into the current order (§4, 2026-10-27)', () => {
     await login(page);
     let form = await openNewOrder(page);
     await choose(page, combo(form, 0), holder.displayName);
+    await form.getByTestId('samples-at-shop-toggle').click();
     await form.getByTestId('samples-at-shop-open').click();
     form = page.getByTestId('sale-order-form');
     await expect(form.getByTestId('samples-convert-note')).toBeVisible();

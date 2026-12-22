@@ -96,6 +96,7 @@ export function SamplesAtShopHint({
   onAddAll,
   isAdded,
   orderBranch,
+  folds = false,
 }: {
   orders: ShopSamplesOrder[] | undefined;
   onOpen?: (order: ShopSamplesOrder) => void;
@@ -109,19 +110,25 @@ export function SamplesAtShopHint({
    * customer with branches; left out, the list is as it always was.
    */
   orderBranch?: { id: string | null; name: string | null };
+  /**
+   * New Order (owner 2026-12-22): one line saying how many units are here and
+   * elsewhere, the list under it when asked for. The chat shows it whole.
+   */
+  folds?: boolean;
 }) {
   const t = useTranslations('sales.samples');
   const tb = useTranslations('branches');
   const [othersOpen, setOthersOpen] = useState(false);
+  const [shown, setShown] = useState(!folds);
   const locale = useLocale();
   const { formatNumber } = useNumberFormat();
   const { formatDate } = useDateFormat();
   if (!orders?.length) return null;
   const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
   const linkClass =
-    'mt-1 inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-900 underline underline-offset-2 hover:text-accent-700 sm:min-h-0';
+    'mt-1 inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-foreground underline underline-offset-2 hover:text-warning sm:min-h-0';
   const addClass =
-    'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-accent-400 bg-card px-3 py-1 text-xs font-medium text-accent-900 hover:bg-accent-100 disabled:cursor-default disabled:border-transparent disabled:bg-transparent disabled:opacity-80 sm:min-h-0';
+    'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-warning/40 bg-card px-3 py-1 text-xs font-medium text-foreground hover:bg-muted disabled:cursor-default disabled:border-transparent disabled:bg-transparent disabled:opacity-80 sm:min-h-0';
   const { here, elsewhere } = orderBranch
     ? splitByBranch(orders, orderBranch.id)
     : { here: orders, elsewhere: [] as ShopSamplesOrder[] };
@@ -131,6 +138,9 @@ export function SamplesAtShopHint({
   const branchLabel = (o: ShopSamplesOrder) =>
     o.branch ? (o.branch.archived ? `${o.branch.name} · ${tb('archivedTag')}` : o.branch.name) : tb('noBranch');
   const othersCount = elsewhere.reduce((s, o) => s + o.lines.length, 0);
+
+  const unitsOf = (list: ShopSamplesOrder[]) =>
+    list.reduce((n, o) => n + o.lines.reduce((s, l) => s + Number(l.units), 0), 0);
 
   const renderOrder = (order: ShopSamplesOrder) => {
     const units = order.lines.reduce((s, l) => s + Number(l.units), 0);
@@ -213,10 +223,27 @@ export function SamplesAtShopHint({
     <div
       role="note"
       data-testid="samples-at-shop-hint"
-      className="flex items-start gap-2 rounded-lg border border-accent-300 bg-accent-50 px-3 py-2.5 text-sm text-accent-900"
+      className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-foreground"
     >
-      <PackageOpen className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <div className="min-w-0 space-y-2">
+      <PackageOpen className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-2">
+        {folds && (
+          <button
+            type="button"
+            data-testid="samples-at-shop-toggle"
+            aria-expanded={shown}
+            onClick={() => setShown((v) => !v)}
+            className="relative flex w-full cursor-pointer items-baseline justify-between gap-3 text-start before:absolute before:-inset-x-3 before:-inset-y-3 before:content-['']"
+          >
+            <span className="min-w-0">
+              {t('atShopUnits', { here: unitsOf(here) })}
+              {elsewhere.length > 0 && ` · ${t('atShopElsewhere', { elsewhere: unitsOf(elsewhere) })}`}
+            </span>
+            <span className="shrink-0 font-semibold underline underline-offset-2">{shown ? t('hide') : t('show')}</span>
+          </button>
+        )}
+        {shown && (
+          <>
         {orderBranch && !here.length && (
           <p data-testid="samples-none-here">
             {orderBranch.name ? t('noneAtBranch', { branch: orderBranch.name }) : t('noneOnOwner')}
@@ -230,13 +257,13 @@ export function SamplesAtShopHint({
           </button>
         )}
         {elsewhere.length > 0 && (
-          <div data-testid="samples-other-branches" className="border-t border-accent-200 pt-2">
+          <div data-testid="samples-other-branches" className="border-t border-warning/40 pt-2">
             <button
               type="button"
               data-testid="samples-other-branches-toggle"
               aria-expanded={othersOpen}
               onClick={() => setOthersOpen((v) => !v)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-accent-900 hover:text-accent-700 sm:min-h-0"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm font-medium text-foreground hover:text-warning sm:min-h-0"
             >
               <ChevronDown
                 className={`h-4 w-4 shrink-0 transition-transform ${othersOpen ? '' : 'ltr:-rotate-90 rtl:rotate-90'}`}
@@ -253,6 +280,8 @@ export function SamplesAtShopHint({
           </div>
         )}
         <p className="text-xs">{onAdd ? t('holdsAddHint') : t('holdsHint')}</p>
+          </>
+        )}
       </div>
     </div>
   );

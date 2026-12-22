@@ -70,7 +70,7 @@ test.describe('Customer branches (§7, 2026-10-25)', () => {
     const branch = form.getByTestId('sale-branch');
     await expect(branch.getByRole('combobox')).toContainText('Mokattam');
     await choose(page, branch.getByRole('combobox'), 'LS2');
-    await choose(page, form.getByTestId('sale-line').first().getByRole('combobox'), product.name);
+    await choose(page, form.getByTestId('sale-product-search'), product.name);
     await page.getByRole('button', { name: en.sales.createAndConfirm }).click();
     await expect(form).toBeHidden();
     expect((await lastOrderOf(request, headers, shop.id)).branch?.id).toBe(b.LS2);
@@ -81,7 +81,7 @@ test.describe('Customer branches (§7, 2026-10-25)', () => {
     await choose(page, form.getByTestId('sale-branch').getByRole('combobox'), 'Master');
     await choose(page, form.getByRole('combobox').first(), plain.displayName);
     await expect(form.getByTestId('sale-branch')).toHaveCount(0);
-    await choose(page, form.getByTestId('sale-line').first().getByRole('combobox'), product.name);
+    await choose(page, form.getByTestId('sale-product-search'), product.name);
     await page.getByRole('button', { name: en.sales.createAndConfirm }).click();
     await expect(form).toBeHidden();
     const plainOrder = await lastOrderOf(request, headers, plain.id);
