@@ -58,54 +58,40 @@ export const TILE_TARGETS: Record<TileKey, TileTarget> = {
 };
 
 /**
- * The dashboard in two groups (owner 2026-10-23, picked from a rendered
- * sample), so no figure reads as all time when it is today's or the other way
- * round. Cost of goods sold and cash paid out left it for Analytics' profit
- * and loss.
+ * The dashboard as a briefing (option B, picked by the owner 2026-12-22): the
+ * three figures a partner checks first, then what needs doing, then the rest
+ * as rows. Every figure has exactly one place (BUSINESS_LOGIC §12).
  *
- * Right now: what the business holds, is owed and owes at this moment. Six
- * tiles since 2026-11-06 (owner: "simplify the dashboard cards, we don't need
- * cash on hand, make it available cash from sales"): Cash on hand — which
- * mixed the partners' funding, lender money and supplier payments with sales —
- * gave way to Cash from sales, and Stock value and Units in stock became one
- * Stock tile. A wide screen lays them out as two rows of three; a phone as
- * rows of two.
+ * Headline: cash from sales and to collect are right now; net profit is this
+ * calendar month's and its label says so, being away from the This month heading.
  */
-export const RIGHT_NOW_TILES = [
-  'cashFromSales',
-  'receivables',
-  'owedToLenders',
-  'stock',
-  'lowStockAlerts',
-  'activeCycles',
-] as const satisfies readonly TileKey[];
+export const HEADLINE_TILES = ['cashFromSales', 'receivables', 'netProfit'] as const satisfies readonly TileKey[];
 
 /**
- * This month: this calendar month in Cairo, from the API's `month` block —
- * Analytics' profit and loss This month, figure for figure (rule 11).
- * Net profit sits right after Revenue because it is worked out from it, not
- * from what was collected (owner 2026-11-15).
+ * Listed under Needs attention while there is something to act on. At nothing
+ * (no low stock, nothing owed, no active cycle) the figure is a Right now row
+ * instead, reading its zero, so it never leaves the page. Overdue customers
+ * are listed there too, from To collect's own totals.
  */
-export const THIS_MONTH_TILES = [
-  'revenue',
-  'netProfit',
-  'collected',
-  'expenses',
-] as const satisfies readonly TileKey[];
+export const ATTENTION_TILES = ['lowStockAlerts', 'owedToLenders', 'activeCycles'] as const satisfies readonly TileKey[];
+
+/** Always a row under Right now. */
+export const RIGHT_NOW_ROWS = ['stock'] as const satisfies readonly TileKey[];
+
+/**
+ * This month's rows: this calendar month in Cairo, from the API's `month`
+ * block — Analytics' profit and loss This month, figure for figure (rule 11).
+ * The month's net profit is a headline.
+ */
+export const THIS_MONTH_ROWS = ['revenue', 'collected', 'expenses'] as const satisfies readonly TileKey[];
+
+/** What the loading screen draws for the figures: one per attention figure, and the overdue customers. */
+export const ATTENTION_SKELETON_ROWS = ATTENTION_TILES.length + 1;
+export const FIGURE_SKELETON_ROWS =
+  HEADLINE_TILES.length + ATTENTION_SKELETON_ROWS + RIGHT_NOW_ROWS.length + THIS_MONTH_ROWS.length;
 
 /** Where the This month heading leads: Analytics' profit and loss, on This month. */
 export const PNL_THIS_MONTH_HREF = '/analytics?period=month';
-
-/**
- * The figures a phone shows before "See more": the first four of Right now and
- * all of This month. The other two Right now tiles (low stock alerts, active
- * cycles) are a tap away; a wider
- * screen shows every tile.
- */
-export const PHONE_FIRST_TILES: readonly TileKey[] = [
-  ...RIGHT_NOW_TILES.slice(0, 4),
-  ...THIS_MONTH_TILES,
-];
 
 export type QuickActionKey = 'newSale' | 'recordPayment' | 'newCycle';
 

@@ -31,6 +31,19 @@ export interface ToCollectData {
 
 export const TO_COLLECT_ROWS = 5;
 
+/**
+ * Who owes what. One query for the card, the To collect headline's overdue line
+ * and Needs attention, so the three cannot disagree and it is asked for once.
+ */
+export function useToCollect(enabled = true) {
+  return useQuery<ToCollectData>({
+    queryKey: ['customers', 'to-collect', TO_COLLECT_ROWS],
+    queryFn: () =>
+      api.get('/customers/to-collect', { params: { limit: TO_COLLECT_ROWS } }).then((r) => r.data.data ?? r.data),
+    enabled,
+  });
+}
+
 /** Whole days from a Cairo calendar day to today's, never below zero. */
 export function daysSince(day: string, today: Date = new Date()): number {
   const cairoToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(today);
@@ -38,7 +51,7 @@ export function daysSince(day: string, today: Date = new Date()): number {
   return Number.isFinite(ms) ? Math.max(0, Math.round(ms / 86_400_000)) : 0;
 }
 
-const isOverdue = (r: ToCollectRow) => Number(r.overdue) > 0;
+export const isOverdue = (r: ToCollectRow) => Number(r.overdue) > 0;
 
 /** A phone row, traced: name over orders · age; the amount at the end. */
 function ToCollectItemSkeleton() {
@@ -69,11 +82,7 @@ export function ToCollect() {
     const count = daysSince(day);
     return t('toCollectDays', { count, n: formatNumber(count) });
   };
-  const { data, isLoading, isError } = useQuery<ToCollectData>({
-    queryKey: ['customers', 'to-collect', TO_COLLECT_ROWS],
-    queryFn: () =>
-      api.get('/customers/to-collect', { params: { limit: TO_COLLECT_ROWS } }).then((r) => r.data.data ?? r.data),
-  });
+  const { data, isLoading, isError } = useToCollect();
   const rows = data?.rows ?? [];
   const isSettled = !isLoading && !isError && data && rows.length === 0 && Number(data.totalOwed) === 0;
   const open = (r: ToCollectRow) => router.push(`/customers/${r.customerId}`);
@@ -145,7 +154,7 @@ export function ToCollect() {
         {rows.length > 0 && (
           <Link
             href="/customers?sort=balance"
-            className="shrink-0 text-sm font-bold text-accent-500 hover:underline"
+            className="shrink-0 text-sm font-bold text-info hover:underline"
             data-testid="to-collect-all"
           >
             {t('toCollectAll')}

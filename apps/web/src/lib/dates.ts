@@ -66,6 +66,27 @@ export function formatDate(iso: string | null | undefined, opts?: FormatDateOpti
 }
 
 /**
+ * A calendar day (`YYYY-MM-DD`) written out with its weekday, for a heading:
+ * "Friday 18 December 2026" / "الجمعة 18 ديسمبر 2026". Put together from its
+ * parts: whether a comma follows the weekday depends on the runtime's ICU, and
+ * the server and the browser do not share one.
+ */
+export function formatLongDay(day: string, locale?: string): string {
+  const { tag, numberingSystem } = intlFor(locale);
+  const parts = new Intl.DateTimeFormat(tag, {
+    numberingSystem,
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatToParts(new Date(`${day}T00:00:00Z`));
+  return (['weekday', 'day', 'month', 'year'] as const)
+    .map((type) => parts.find((p) => p.type === type)?.value)
+    .join(' ');
+}
+
+/**
  * Only the time of day, for a date and its time on two lines where one line is
  * too wide (a batch's movement table, 2026-11-06): "2:30 PM" / "2:30 م". The
  * same clock as `formatDate(…, { includeTime: true })`.

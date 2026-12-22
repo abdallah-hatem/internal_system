@@ -1,7 +1,6 @@
 'use client';
 import { LatinText } from '@/components/ui/latin-text';
 
-import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useLocalName } from '@/lib/localized-name';
 import { useQuery } from '@tanstack/react-query';
@@ -11,23 +10,30 @@ import { useAuth } from '../../../lib/auth-context';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { QuickActions } from '../../../components/dashboard/quick-actions';
 import { StatTile, StatTileSkeleton, type StatTileBadge, type StatTone } from '../../../components/dashboard/stat-tile';
+import { FigureRow, FigureRowSkeleton } from '../../../components/dashboard/figure-row';
+import { DashboardGreeting } from '../../../components/dashboard/greeting';
+import { NeedsAttention, type AttentionSlot } from '../../../components/dashboard/needs-attention';
 import { signTone } from '../../../components/ui/stat-head';
 import { useProfitPill } from '../../../components/dashboard/profit-pill';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '../../../components/ui/skeleton';
 import {
+  ATTENTION_TILES,
+  HEADLINE_TILES,
+  RIGHT_NOW_ROWS,
+  THIS_MONTH_ROWS,
   dashboardView,
   tileHref,
   PNL_THIS_MONTH_HREF,
-  RIGHT_NOW_TILES,
-  THIS_MONTH_TILES,
-  type TileKey, PHONE_FIRST_TILES } from '../../../components/dashboard/dashboard-model';
-import { ToCollect } from '../../../components/dashboard/to-collect';
+  type TileKey,
+} from '../../../components/dashboard/dashboard-model';
+import { ToCollect, isOverdue, useToCollect } from '../../../components/dashboard/to-collect';
+import { Button } from '../../../components/ui/button';
 import { Money } from '../../../components/ui/money';
 import { Link } from '@/i18n/navigation';
 import {
   TrendingUp, Package, AlertTriangle, DollarSign,
   Activity, Route, Wallet, Clock, Receipt, Banknote, HandCoins,
-  type IconComponent, ChevronDown, ArrowRight } from '@/components/ui/icons';
+  type IconComponent, ArrowRight } from '@/components/ui/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────
 /** This calendar month in Cairo — Analytics' profit and loss This month, figure for figure. */
@@ -91,109 +97,85 @@ interface TopProduct {
 
 // ─── Skeletons ────────────────────────────────────────────────────────
 
-/** How many Right now tiles a phone shows before "See more" (the rest of PHONE_FIRST_TILES is This month). */
-const PHONE_RIGHT_NOW = RIGHT_NOW_TILES.filter((k) => PHONE_FIRST_TILES.includes(k)).length;
+/** Three headlines across once their group has the room, the first a little wider; one under another on a phone. */
+const HEADLINE_GRID = 'grid gap-3 sm:gap-4 @[44rem]:grid-cols-[1.25fr_1fr_1fr]';
+/** Needs attention beside the rest from a laptop up; under each other before that. */
+const BRIEFING_GRID = 'grid items-start gap-4 @[56rem]:grid-cols-[1.4fr_1fr]';
 
 /**
- * The Right now tiles that carry a second line under the figure — what Cash
- * from sales is, each friend's currency — and the one with a count beside its
- * label (Stock's units, owner 2026-11-06). The tiles and their skeleton both
- * read these, so a skeleton is the shape of the tile it holds the place of.
- */
-const SUB_LINE_TILES: readonly TileKey[] = ['cashFromSales', 'owedToLenders'];
-/** A count pill (Stock's units) or a worded one (Cash from sales' profit, owner 2026-11-06). */
-const BADGE_TILES: Partial<Record<TileKey, true | 'wide'>> = { stock: true, cashFromSales: 'wide' };
-
-/** Hidden on a phone until "See more", unless it is one of the first figures. */
-function phoneClass(key: TileKey, allTiles: boolean): string {
-  return allTiles || PHONE_FIRST_TILES.includes(key) ? '' : 'max-sm:hidden';
-}
-
-/**
- * Two columns until the group itself is 68rem wide (a 1440 screen with the
- * sidebar is 71rem), then This month four across and Right now's six as two
- * rows of three (2026-11-06) — read off the group's width, not the screen's,
- * because the tiles need room for their figures whatever the sidebar takes
- * (stat-tile.tsx). Six in two columns is three full rows: no tile alone.
- */
-const RIGHT_NOW_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-3';
-const THIS_MONTH_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 @[68rem]:grid-cols-4';
-
-/**
- * One headed group of tiles. The heading is what tells a reader whether a
+ * One headed group of rows. The heading is what tells a reader whether a
  * figure is today's or this month's (owner 2026-10-23: "are the data
  * filtered or all time?"); This month's carries the way to its full account.
  */
-function TileGroup({
+function RowGroup({
   testId,
   title,
   withPnlLink = false,
-  gridClass,
   skeleton = false,
   children,
 }: {
   testId: string;
   title: string;
   withPnlLink?: boolean;
-  gridClass: string;
-  /** The figures have not arrived: the heading is real, the grid a skeleton. */
+  /** The figures have not arrived: the heading is real, the rows a skeleton. */
   skeleton?: boolean;
   children: React.ReactNode;
 }) {
   const ta = useTranslations('analytics');
   return (
-    <section data-testid={testId} aria-labelledby={`${testId}-title`} className="@container space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`${testId}-title`} className="apex-heading text-lg font-extrabold text-foreground">
+    <section data-testid={testId} aria-labelledby={`${testId}-title`}>
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <h2 id={`${testId}-title`} className="apex-heading text-lg font-extrabold text-card-foreground">
           {title}
         </h2>
         {withPnlLink && (
           <Link
             href={PNL_THIS_MONTH_HREF}
             data-testid="dashboard-pnl-link"
-            className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-accent-500 hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-info hover:underline"
           >
             {ta('pnl.title')}
             <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
           </Link>
         )}
       </div>
-      {skeleton ? (
-        <SkeletonGroup className={gridClass}>{children}</SkeletonGroup>
-      ) : (
-        <div data-testid={`${testId}-grid`} className={gridClass}>
-          {children}
-        </div>
-      )}
+      {skeleton ? <SkeletonGroup>{children}</SkeletonGroup> : children}
     </section>
   );
 }
 
+const ROWS_CARD = 'min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-5';
+
 /**
- * The two groups before the figures arrive — the real headings over the same
- * grids and spans, one skeleton per tile, the phone's hidden ones hidden too.
- * The page renders the one "Loading" announcement beside it.
+ * The figures before they arrive: the headline tiles, Needs attention and the
+ * rows, under their real headings and in the same grids. The page renders the
+ * one "Loading" announcement beside it.
  */
-function StatTilesSkeleton() {
+function FiguresSkeleton() {
   const t = useTranslations('dashboard');
   return (
-    <div className="space-y-6">
-      <TileGroup testId="dashboard-right-now" title={t('rightNow')} gridClass={RIGHT_NOW_GRID} skeleton>
-        {RIGHT_NOW_TILES.map((key) => (
-          <StatTileSkeleton
-            key={key}
-            sub={SUB_LINE_TILES.includes(key)}
-            badge={BADGE_TILES[key] ?? false}
-            className={phoneClass(key, false)}
-          />
-        ))}
-      </TileGroup>
-      <TileGroup testId="dashboard-this-month" title={t('thisMonth')} withPnlLink gridClass={THIS_MONTH_GRID} skeleton>
-        {THIS_MONTH_TILES.map((key) => (
-          <StatTileSkeleton key={key} />
-        ))}
-      </TileGroup>
-    </div>
+    <>
+      <div className="@container">
+        <SkeletonGroup className={HEADLINE_GRID}>
+          {HEADLINE_TILES.map((key) => (
+            <StatTileSkeleton key={key} size="headline" sub badge={key === 'netProfit' ? false : 'wide'} />
+          ))}
+        </SkeletonGroup>
+      </div>
+      <div className="@container">
+        <div className={BRIEFING_GRID}>
+          <NeedsAttention slots={[]} loading />
+          <div className={ROWS_CARD}>
+            <RowGroup testId="dashboard-right-now" title={t('rightNow')} skeleton>
+              {RIGHT_NOW_ROWS.map((key) => <FigureRowSkeleton key={key} sub />)}
+            </RowGroup>
+            <RowGroup testId="dashboard-this-month" title={t('thisMonth')} withPnlLink skeleton>
+              {THIS_MONTH_ROWS.map((key) => <FigureRowSkeleton key={key} />)}
+            </RowGroup>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -217,16 +199,14 @@ function TopProductRowSkeleton() {
 
 export default function DashboardPage() {
   const t = useTranslations('dashboard');
+  const ta = useTranslations('dashboard.attention');
   // Money tiles read as money: two decimals, grouped thousands, Latin digits.
   const { formatMoney: egp, formatNumber } = useNumberFormat();
   const { user } = useAuth();
   const role = user?.role;
   // Only the roles the business-wide figures let in fetch them (dashboardView).
   const view = dashboardView(role);
-  // A phone shows PHONE_FIRST_TILES until this is opened; wider screens, all.
-  const [allTiles, setAllTiles] = useState(false);
-
-  const { data: dashData, isLoading: loadingDash } = useQuery({
+  const { data: dashData, isPending: loadingDash, refetch: refetchDash } = useQuery<DashboardData>({
     queryKey: ['analytics', 'dashboard'],
     queryFn: () => api.get('/analytics/dashboard').then((r) => r.data.data ?? r.data),
     enabled: view === 'business',
@@ -234,12 +214,15 @@ export default function DashboardPage() {
 
   // Units or revenue, as the person last chose (units by default).
   const nameOf = useLocalName();
-  const { data: topProducts = [], isLoading: loadingProducts } = useQuery({
+  const { data: topProducts, isPending: loadingProducts } = useQuery({
     queryKey: ['analytics', 'top-products', 'dashboard'],
     queryFn: () => api.get('/analytics/top-products?limit=5&by=units').then((r) => r.data.data ?? r.data),
     enabled: view === 'business',
   });
+  const collect = useToCollect(view === 'business');
 
+  // Read only once the figures are in: without them the page says so (below)
+  // and draws none of these zeros.
   const data: DashboardData = dashData ?? {
     totalRevenue: 0,
     totalExpenses: 0,
@@ -260,6 +243,11 @@ export default function DashboardPage() {
 
   const productList: TopProduct[] = Array.isArray(topProducts) ? topProducts : [];
 
+  // Overdue comes from To collect's own totals. Null until it is known: a
+  // request on its way or failed is not "nothing overdue".
+  const overdueTotal = Number(collect.data?.totalOverdue ?? NaN);
+  const overdue = Number.isFinite(overdueTotal) ? overdueTotal : null;
+
   const owedLines = data.owedToLenders?.lines ?? [];
 
   // Units can be fractional (metres, kilos), as everywhere else stock is counted.
@@ -278,7 +266,7 @@ export default function DashboardPage() {
       : null;
   const profitPill = useProfitPill();
 
-  const tiles: Record<
+  const figures: Record<
     TileKey,
     { label: string; value: string; icon: IconComponent; tone: StatTone; sub?: React.ReactNode; badge?: StatTileBadge }
   > = {
@@ -304,8 +292,27 @@ export default function DashboardPage() {
       ),
       badge: profitPill(data.profitOnCollectedEgp, 'collected'),
     },
-    // What customers owe today: confirmed sales not fully paid.
-    receivables: { label: t('toCollect'), value: egp(data.receivables), icon: Clock, tone: 'owed' },
+    // What customers owe today: confirmed sales not fully paid. The pill is the
+    // profit in it, as on Analytics' Sales cash; the second line, what of it is
+    // behind on a payment plan.
+    receivables: {
+      label: t('toCollect'),
+      value: egp(data.receivables),
+      icon: Clock,
+      tone: 'owed',
+      badge: profitPill(data.profitToCollectEgp, 'toCome'),
+      sub: (
+        <span data-testid="receivables-overdue" className="block truncate">
+          {overdue !== null ? (
+            overdue > 0 ? t.rich('overdueOfIt', { amount: () => <Money value={overdue} /> }) : t('overdueNone')
+          ) : collect.isPending ? (
+            <Skeleton className="h-2.5 w-28 rounded" />
+          ) : (
+            t('overdueUnknown')
+          )}
+        </span>
+      ),
+    },
     // In each friend's currency — the debt itself — and in pounds at today's
     // rate, which is what paying it all today would cost (§18).
     owedToLenders: {
@@ -350,68 +357,134 @@ export default function DashboardPage() {
           </span>
         ),
     },
-    // One Stock tile (owner 2026-11-06): its value at landed cost
-    // (common/stock-value.ts, the product page's Stock value) as the figure,
-    // and every unit on the shelf, all products together, as a small count
-    // beside the title. The Units in stock tile is gone; this is the only
-    // place the count shows on the dashboard.
+    // One Stock figure (owner 2026-11-06): its value at landed cost
+    // (common/stock-value.ts, the product page's Stock value), and every unit
+    // on the shelf, all products together, in words under it — the only place
+    // the count shows on the dashboard. Samples at shops under that.
     stock: {
       label: t('stock'),
       value: egp(data.inventoryValue),
       icon: Package,
       tone: 'stock',
-      sub: atShopsLine ? (
-        <span data-testid="stock-at-shops" className="block truncate" title={atShopsLine}>
-          {atShopsLine}
-        </span>
-      ) : undefined,
-      badge: {
-        label: units,
-        srLabel: t('stockUnits', { units }),
-      },
+      sub: (
+        <>
+          <span data-testid="stock-units" className="block">{t('stockUnits', { units })}</span>
+          {atShopsLine && <span data-testid="stock-at-shops" className="block">{atShopsLine}</span>}
+        </>
+      ),
     },
     lowStockAlerts: { label: t('lowStockAlerts'), value: data.lowStockAlerts?.toString() ?? '0', icon: AlertTriangle, tone: 'warning' },
     activeCycles: { label: t('activeCycles'), value: data.activeCycles?.toString() ?? '0', icon: Activity, tone: 'cycle' },
     // ── This month ──
-    // Sold, its profit, then collected (owner 2026-11-15): net profit is worked
-    // out from revenue, so it follows it; collected stays in the same row so a
-    // strong month of selling with an empty till still shows. Order:
-    // THIS_MONTH_TILES.
+    // Net profit is a headline, away from the This month heading, so its label
+    // names the month and its second line is the revenue it is worked out from.
     revenue: { label: t('revenue'), value: egp(month.revenue), icon: DollarSign, tone: 'money' },
     collected: { label: t('collected'), value: egp(month.collected), icon: Wallet, tone: 'money' },
-    netProfit: { label: t('netProfit'), value: egp(month.netProfit), icon: TrendingUp, tone: signTone(month.netProfit) },
+    netProfit: {
+      label: t('netProfitThisMonth'),
+      value: egp(month.netProfit),
+      icon: TrendingUp,
+      tone: signTone(month.netProfit),
+      sub: (
+        <span data-testid="net-profit-sold" className="block truncate">
+          {t.rich('netProfitSold', { amount: () => <Money value={month.revenue} /> })}
+        </span>
+      ),
+    },
     expenses: { label: t('expenses'), value: egp(month.expenses), icon: Receipt, tone: 'debt' },
   };
 
-  const renderTile = (key: TileKey, className: string) => {
-    const tile = tiles[key];
+  const renderRow = (key: TileKey) => {
+    const f = figures[key];
     return (
-      <StatTile
+      <FigureRow
         key={key}
         testId={`tile-${key}`}
-        label={tile.label}
-        value={tile.value}
-        icon={tile.icon}
-        tone={tile.tone}
+        label={f.label}
+        value={f.value}
+        icon={f.icon}
+        tone={f.tone}
         href={tileHref(key, role)}
-        sub={tile.sub}
-        badge={tile.badge}
-        className={className}
+        sub={f.sub}
       />
     );
   };
 
+  // ── Needs attention ──
+  // Each figure is here while there is something to act on, and a Right now
+  // row reading its zero when there is not. A friend's currency with no rate
+  // is owed though it adds nothing to the pounds.
+  const active: Record<(typeof ATTENTION_TILES)[number], boolean> = {
+    lowStockAlerts: Number(data.lowStockAlerts) > 0,
+    owedToLenders: Number(data.owedToLenders?.totalEgp ?? 0) > 0 || owedLines.some((l) => Number(l.owed) > 0),
+    activeCycles: Number(data.activeCycles) > 0,
+  };
+  const attentionItem = (key: (typeof ATTENTION_TILES)[number], title: React.ReactNode, sub: React.ReactNode, action: string): AttentionSlot =>
+    active[key]
+      ? { testId: `tile-${key}`, icon: figures[key].icon, tone: figures[key].tone, title, sub, action, href: tileHref(key, role) }
+      : null;
+
+  const overdueItem = (): AttentionSlot => {
+    if (overdue === null) return collect.isPending ? 'loading' : { problem: ta('overdueUnknown') };
+    if (overdue <= 0) return null;
+    const rows = collect.data?.rows ?? [];
+    // Overdue customers come first in the list, so they are all in it unless
+    // every row is overdue and more customers owe than it holds.
+    const count = rows.filter(isOverdue).length;
+    const all = count < rows.length || (collect.data?.customers ?? 0) <= rows.length;
+    const amount = () => <Money value={overdue} className="whitespace-nowrap" />;
+    const first = rows[0];
+    return {
+      testId: 'attention-overdue',
+      icon: Clock,
+      tone: 'debt',
+      title: ta.rich(all ? 'overdue' : 'overdueAtLeast', { count, n: formatNumber(count), amount }),
+      sub: first && (
+        // The name is cut at its own end, never the words before it.
+        <span className="flex min-w-0 items-center gap-1 [&>*]:min-w-0">
+          {ta.rich('overdueFirst', { name: () => <LatinText truncate>{first.customer}</LatinText> })}
+        </span>
+      ),
+      action: ta('overdueAction'),
+      href: tileHref('receivables', role),
+    };
+  };
+
+  const slots: AttentionSlot[] = dashData
+    ? [
+        attentionItem(
+          'lowStockAlerts',
+          ta('lowStock', { count: Number(data.lowStockAlerts), n: formatNumber(data.lowStockAlerts) }),
+          figures.lowStockAlerts.label,
+          ta('lowStockAction'),
+        ),
+        overdueItem(),
+        attentionItem(
+          'owedToLenders',
+          ta.rich('lenders', { amount: () => <Money value={data.owedToLenders?.totalEgp} className="whitespace-nowrap" /> }),
+          figures.owedToLenders.sub,
+          ta('lendersAction'),
+        ),
+        attentionItem(
+          'activeCycles',
+          ta('cycles', { count: Number(data.activeCycles), n: formatNumber(data.activeCycles) }),
+          ta('cyclesSub'),
+          ta('cyclesAction'),
+        ),
+      ]
+    : [{ problem: ta('figuresUnknown') }, overdueItem()];
+
   if (view !== 'business') {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
-        </div>
-        {view === 'loading' && (
+        {view === 'loading' ? (
           <>
+            <DashboardGreeting />
             <LoadingStatus />
-            <StatTilesSkeleton />
+            <FiguresSkeleton />
           </>
+        ) : (
+          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
         )}
       </div>
     );
@@ -421,41 +494,71 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Four actions do not fit beside the title until the screen is wide; below
           that they take their own row rather than leave one button alone on a second line. */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <DashboardGreeting name={user?.displayName || user?.partner?.displayName} />
+        <div className="lg:shrink-0">
+          <QuickActions role={role} />
         </div>
-        <QuickActions role={role} />
       </div>
 
       {(loadingDash || loadingProducts) && <LoadingStatus />}
 
-      {/* Two headed groups — Right now, then This month (owner 2026-10-23) —
-          two columns on a phone, each tile a link to its list. */}
+      {/* The briefing (option B, owner 2026-12-22): three headline figures, what
+          needs doing, then the rest as rows — each a link to its list. */}
       {loadingDash ? (
-        <StatTilesSkeleton />
+        <FiguresSkeleton />
       ) : (
-        <div className="space-y-6">
-          <TileGroup testId="dashboard-right-now" title={t('rightNow')} gridClass={RIGHT_NOW_GRID}>
-            {RIGHT_NOW_TILES.map((key) => renderTile(key, phoneClass(key, allTiles)))}
-            {RIGHT_NOW_TILES.length > PHONE_RIGHT_NOW && (
-              <button
-                type="button"
-                data-testid="tiles-toggle"
-                aria-expanded={allTiles}
-                onClick={() => setAllTiles((v) => !v)}
-                className="col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-card text-sm font-medium text-primary hover:bg-muted sm:hidden"
-              >
-                {allTiles ? t('seeLess') : t('seeMore', { count: RIGHT_NOW_TILES.length - PHONE_RIGHT_NOW })}
-                <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${allTiles ? 'rotate-180' : ''}`} />
-              </button>
-            )}
-          </TileGroup>
-          <TileGroup testId="dashboard-this-month" title={t('thisMonth')} withPnlLink gridClass={THIS_MONTH_GRID}>
-            {THIS_MONTH_TILES.map((key) => renderTile(key, phoneClass(key, allTiles)))}
-          </TileGroup>
-        </div>
+        <>
+          {dashData ? (
+            <div className="@container">
+              <div data-testid="dashboard-headlines" className={HEADLINE_GRID}>
+                {HEADLINE_TILES.map((key) => {
+                  const f = figures[key];
+                  return (
+                    <StatTile
+                      key={key}
+                      size="headline"
+                      testId={`tile-${key}`}
+                      label={f.label}
+                      value={f.value}
+                      icon={f.icon}
+                      tone={f.tone}
+                      href={tileHref(key, role)}
+                      sub={f.sub}
+                      badge={f.badge}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div
+              role="alert"
+              data-testid="dashboard-error"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-border bg-card p-4 text-sm text-destructive sm:p-5"
+            >
+              {t('figuresError')}
+              <Button type="button" variant="outline" className="min-h-11 cursor-pointer bg-card" onClick={() => void refetchDash()}>
+                {t('tryAgain')}
+              </Button>
+            </div>
+          )}
+          <div className="@container">
+            <div className={dashData ? BRIEFING_GRID : undefined}>
+              <NeedsAttention slots={slots} />
+              {dashData && (
+                <div className={ROWS_CARD}>
+                  <RowGroup testId="dashboard-right-now" title={t('rightNow')}>
+                    {[...RIGHT_NOW_ROWS, ...ATTENTION_TILES.filter((key) => !active[key])].map(renderRow)}
+                  </RowGroup>
+                  <RowGroup testId="dashboard-this-month" title={t('thisMonth')} withPnlLink>
+                    {THIS_MONTH_ROWS.map(renderRow)}
+                  </RowGroup>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
       )}
 
       {/* Who to chase beside what sells (owner, 2026-10-15). */}
@@ -471,6 +574,8 @@ export default function DashboardPage() {
             <SkeletonGroup as="ul" className="divide-y divide-border">
               {repeat(5, (i) => <TopProductRowSkeleton key={i} />)}
             </SkeletonGroup>
+          ) : !topProducts ? (
+            <p role="alert" className="text-sm text-destructive">{t('topProductsError')}</p>
           ) : productList.length === 0 ? (
             <EmptyState icon={Package} title={t('topProductsEmpty')} className="py-6" />
           ) : (

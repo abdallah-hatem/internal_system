@@ -34,6 +34,13 @@ const TONE: Record<StatTone, { rule: string; icon: string }> = {
   cycle: { rule: 'border-t-chip-primary', icon: 'bg-primary/12 text-primary' },
 };
 
+/** The tone's icon colours — its colour on a 12% tint of it — for an icon drawn outside a stat card (the dashboard's rows). */
+export const statIconTone = (tone: StatTone): string => TONE[tone].icon;
+
+/** A figure's label: the display face, uppercase and tracked in English; the Arabic face in normal case in Arabic (DESIGN.md). */
+export const statLabelFace = (ar: boolean): string =>
+  ar ? 'font-sans text-[13px]' : 'font-display text-[13px] uppercase tracking-[0.04em] sm:text-sm sm:tracking-[0.07em]';
+
 /** A figure that can go either way: profit at zero or above, loss below. */
 export const signTone = (value: number, up: StatTone = 'profit', down: StatTone = 'loss'): StatTone =>
   value < 0 ? down : up;
@@ -122,7 +129,7 @@ export function StatHead({
           title={typeof label === 'string' ? label : undefined}
           className={cn(
             'min-w-0 truncate font-bold leading-5 text-muted-foreground',
-            ar ? 'font-sans text-[13px]' : 'font-display text-[13px] uppercase tracking-[0.04em] sm:text-sm sm:tracking-[0.07em]',
+            statLabelFace(ar),
           )}
         >
           {label}

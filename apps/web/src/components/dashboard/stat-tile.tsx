@@ -57,6 +57,8 @@ export interface StatTileProps {
    * under the figure (owner 2026-11-06).
    */
   badge?: StatTileBadge;
+  /** `headline` for the dashboard's three lead figures. */
+  size?: StatTileSize;
   /** Extra classes for the frame — a grid span, say. */
   className?: string;
 }
@@ -72,6 +74,14 @@ export interface StatTileProps {
  */
 const FIGURE_SIZE =
   '[--figure:1.75rem] sm:[--figure:2.25rem] @[68rem]:[--figure:2rem] @[76rem]:[--figure:2.375rem]';
+/**
+ * The dashboard's three headline figures ("Briefing", owner 2026-12-22): one
+ * step bigger than a tile, 30px on a phone and 46px once the group is wide.
+ * Read off the group's width like FIGURE_SIZE, and still fitted to one line.
+ */
+const HEADLINE_FIGURE_SIZE = '[--figure:1.875rem] sm:[--figure:2.5rem] @[60rem]:[--figure:2.875rem]';
+export type StatTileSize = 'default' | 'headline';
+const figureSize = (size: StatTileSize) => (size === 'headline' ? HEADLINE_FIGURE_SIZE : FIGURE_SIZE);
 /**
  * The figure's line is as tall as its largest size at that width (line-height
  * 1, "Big number" option F, owner 2026-12-17), so a figure fitted smaller keeps
@@ -124,7 +134,7 @@ const PILL_TONE: Record<NonNullable<StatTileBadge['tone']>, string> = {
  * `href` the whole tile is the link, so the target is the full card on a phone
  * rather than a small "view" word.
  */
-export function StatTile({ label, value, icon, tone, href, testId, sub, badge, className = '' }: StatTileProps) {
+export function StatTile({ label, value, icon, tone, href, testId, sub, badge, size = 'default', className = '' }: StatTileProps) {
   const figure = <TileFigure value={value} />;
   const { number: figureText, currency } = useFigureText(value);
   const chars = figureText.length;
@@ -159,7 +169,7 @@ export function StatTile({ label, value, icon, tone, href, testId, sub, badge, c
   );
 
   const body = (
-    <div data-testid="stat-body" className={`@container min-w-0 ${BODY} ${FIGURE_SIZE}`}>
+    <div data-testid="stat-body" className={`@container min-w-0 ${BODY} ${figureSize(size)}`}>
       <StatHead icon={icon} tone={tone} label={label} labelId={labelId} labelTestId="stat-label">
         {count}
         {badge && (
@@ -285,16 +295,18 @@ function BadgeInfo({ info, testId }: { info: NonNullable<StatTileBadge['info']>;
 export function StatTileSkeleton({
   sub = false,
   badge = false,
+  size = 'default',
   className = '',
 }: {
   sub?: boolean;
   /** `'wide'` for a worded pill ("+25,502 profit"), `true` for a count. */
   badge?: boolean | 'wide';
+  size?: StatTileSize;
   className?: string;
 }) {
   return (
     <div data-testid="skeleton-row" className={`${statFrame()} ${className}`}>
-      <div data-testid="skeleton-body" className={`${BODY} ${FIGURE_SIZE}`}>
+      <div data-testid="skeleton-body" className={`${BODY} ${figureSize(size)}`}>
         <StatHeadSkeleton badge={badge === true} />
         <SkeletonText size="base" lineClassName={`items-end ${FIGURE_LINE}`} className="h-5 w-28 sm:h-6 sm:w-40" />
         {badge === 'wide' && (
@@ -334,7 +346,8 @@ function useFigureText(value: string | number): { number: string; currency: stri
   };
 }
 
-function TileFigure({ value }: { value: string | number }) {
+/** A figure with its currency small beside it, as every tile and dashboard row draws it. */
+export function TileFigure({ value }: { value: string | number }) {
   const { formatNumber } = useNumberFormat();
   const parsed = typeof value === 'number' ? { value, currency: null } : parseDisplayedMoney(value);
   if (!parsed) return <bdi>{value}</bdi>;

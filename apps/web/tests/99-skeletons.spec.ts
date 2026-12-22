@@ -28,7 +28,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { API, apiCtx, owedOrder, stockedProduct } from './support/fixtures';
 import { login, messages } from './support/ui';
 import { gateApi, go, type Gate } from './support/gate';
-import { PHONE_FIRST_TILES, RIGHT_NOW_TILES, THIS_MONTH_TILES } from '../src/components/dashboard/dashboard-model';
+import { FIGURE_SKELETON_ROWS } from '../src/components/dashboard/dashboard-model';
 
 const m = messages('en');
 const PAGE_SIZE = 10;
@@ -42,19 +42,15 @@ const CARD_PAGE_SIZE = 9;
  * The skeleton rows a detail screen or the dashboard holds: the sum of its
  * sections' `repeat(n, …RowSkeleton)` — the tiles, lists and tables each
  * section normally shows. A list screen holds a page, PAGE_SIZE.
- * - Dashboard: the figure tiles of both groups (a phone shows PHONE_FIRST_TILES
- *   until See more, 2026-10-23), five top products and five shops to collect from
+ * - Dashboard: the headline figures, Needs attention's items and the rows, at every
+ *   width (the briefing, 2026-12-22), five top products and five shops to collect from
  *   (dashboard/page.tsx, components/dashboard/*) — recent activity's ten rows
  *   went with the panel (owner, 2026-10-17);
  * - a customer opens on Orders, with four rows;
  * - a direct cycle opens on Overview, with six stock stages and five timeline rows.
  */
-// The tiles are read from the dashboard's own lists (CLAUDE.md §11): since the two
-// groups (owner 2026-10-23) there are 6 Right now (since 2026-11-06) and 4 This month tiles, and a phone
-// shows PHONE_FIRST_TILES (4 + 4) until See more. Writing 13 and 6 here again would go
-// stale on the next regrouping, which is how this line fell behind.
-const DASHBOARD_ROWS = (width: number) =>
-  (width < 640 ? PHONE_FIRST_TILES.length : RIGHT_NOW_TILES.length + THIS_MONTH_TILES.length) + 5 + 5;
+// Counted from the dashboard's own lists (CLAUDE.md §11), so a regrouping cannot leave it stale.
+const DASHBOARD_ROWS = FIGURE_SKELETON_ROWS + 5 + 5;
 const CUSTOMER_ROWS = 4;
 const CYCLE_ROWS = 6 + 5;
 const stamp = Date.now().toString(36).toUpperCase();
@@ -251,7 +247,7 @@ test.describe('Skeletons: the profit pill on a phone', () => {
           gate.hold();
           if (p === PROFITS[0]) await login(page, locale);
           else await page.reload();
-          const box = await expectSkeleton(page, DASHBOARD_ROWS(width));
+          const box = await expectSkeleton(page, DASHBOARD_ROWS);
           gate.release();
           // The pill landed, with the figure asked for.
           const pill = page.getByTestId('tile-cashFromSales').getByTestId('stat-badge');
@@ -279,7 +275,7 @@ for (const viewport of [
       const gate = await gateApi(page);
       gate.hold();
       await login(page);
-      const box = await expectSkeleton(page, DASHBOARD_ROWS(viewport.width));
+      const box = await expectSkeleton(page, DASHBOARD_ROWS);
       gate.release();
       await expectSameHeight(page, box);
     });
