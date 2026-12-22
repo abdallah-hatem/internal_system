@@ -8,7 +8,7 @@ import { DatePicker } from '../ui/date-picker';
 import { useCurrencyRates } from '../../lib/currency-rates';
 import { CurrentRateHint } from '../ui/currency-rate-fields';
 
-import { useState, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -62,6 +62,9 @@ const STEPS = [
   { titleKey: 'step3Title', icon: Truck },
 ] as const;
 
+/** The step's card on the page, for the links above to bring into view. */
+const stepId = (idx: number) => `cycle-step-${idx + 1}`;
+
 /** The step the wizard ends on. */
 const LAST_STEP = STEPS.length - 1;
 
@@ -98,36 +101,35 @@ type LineItem = WizardLineItem;
 // Component
 // ---------------------------------------------------------------------------
 
-/**
- * The wizard while a resumed cycle loads: the progress card with its step
- * circles, and the step card with a heading and its fields — the frame below,
- * traced, so the form lands where its skeleton was.
- */
+/** The page while a resumed cycle loads: its three cards and the summary beside them, traced. */
 function WizardSkeleton() {
   return (
-    <div className="space-y-5">
-      <SkeletonRegion className="space-y-6">
-        <div className="bg-card rounded-xl border border-border p-4 sm:p-6">
-          <div className="flex items-start justify-between gap-2">
-            {STEPS.map((step) => (
-              <div key={step.titleKey} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-                <Skeleton className="h-10 w-10 rounded-full" />
-                <SkeletonText size="xs" className="w-16" lineClassName="hidden sm:flex" />
-              </div>
-            ))}
+    <SkeletonRegion className="space-y-5">
+      <Skeleton className="h-8 w-48 rounded-lg" />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-3 lg:order-last">
+          <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+            <SkeletonText size="lg" className="w-28" />
+            <SkeletonText className="w-40" />
+            <SkeletonText className="w-32" />
           </div>
+          <Skeleton className="h-24 w-full rounded-xl" />
         </div>
-        <div className="bg-card rounded-xl border border-border p-4 sm:p-6 space-y-5">
-          <SkeletonText size="lg" className="mb-4 w-48" />
-          {repeat(4, (i) => (
-            <div key={i}>
-              <SkeletonText className="mb-1 w-28" />
-              <Skeleton className="h-[var(--field-h)] w-full rounded-lg" />
+        <div className="space-y-5">
+          {STEPS.map((step, idx) => (
+            <div key={step.titleKey} className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6">
+              <SkeletonText size="lg" className="w-48" />
+              {idx === 1 && repeat(3, (i) => (
+                <div key={i}>
+                  <SkeletonText className="mb-1 w-28" />
+                  <Skeleton className="h-[var(--field-h)] w-full rounded-lg" />
+                </div>
+              ))}
             </div>
           ))}
         </div>
-      </SkeletonRegion>
-    </div>
+      </div>
+    </SkeletonRegion>
   );
 }
 
@@ -184,8 +186,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
   // The step opened by the save just made: brought into view, once.
   const [justSaved, setJustSaved] = useState<number | null>(null);
-  const sections = useRef<(HTMLElement | null)[]>([]);
-  const showStep = (idx: number) => sections.current[idx]?.scrollIntoView({ block: 'start' });
+  const showStep = (idx: number) => document.getElementById(stepId(idx))?.scrollIntoView({ block: 'start' });
   useEffect(() => {
     if (justSaved === null) return;
     showStep(justSaved);
@@ -941,7 +942,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
         legs={legCosts ?? (cycle?.shippingLegs?.length ? cycle.shippingLegs : legPlan.map(() => ({})))}
       />
       <div className="min-w-0 space-y-5">
-        <Step refs={sections} idx={0} current={currentStep} title={t('cycleInformation')} waits="">
+        <Step idx={0} current={currentStep} title={t('cycleInformation')} waits="">
         {currentStep > 0 ? (
           // Saved: these are the cycle's now, and nothing changes them, so they
           // are not offered as a form whose edits would quietly not be sent.
@@ -1008,7 +1009,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
         </Step>
 
-        <Step refs={sections} idx={1} current={currentStep} title={t('purchaseOrder')} waits={t('orderWaits')}>
+        <Step idx={1} current={currentStep} title={t('purchaseOrder')} waits={t('orderWaits')}>
         {/* The orders already on the cycle: every one of them, not the first.
             They are saved records, so they are shown as they are rather than
             offered as a form whose edits would then quietly not be sent. */}
@@ -1278,7 +1279,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
         </Step>
 
-        <Step refs={sections} idx={2} current={currentStep} title={t('shipping')} waits={t('shippingWaits')}>
+        <Step idx={2} current={currentStep} title={t('shipping')} waits={t('shippingWaits')}>
         {/* Every date here is optional: a cycle set up
             the day it is ordered has none yet, and finishing then leaves it in
             Purchasing. */}
@@ -1457,14 +1458,12 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
 /** One of the page's three cards: saved, being filled in, or waiting for the one above. */
 function Step({
-  refs,
   idx,
   current,
   title,
   waits,
   children,
 }: {
-  refs: RefObject<(HTMLElement | null)[]>;
   idx: number;
   current: number;
   title: string;
@@ -1476,9 +1475,7 @@ function Step({
   const state = idx < current ? 'saved' : idx === current ? 'open' : 'waiting';
   return (
     <section
-      ref={(el) => {
-        refs.current[idx] = el;
-      }}
+      id={stepId(idx)}
       data-testid={`wizard-step-${idx + 1}`}
       data-state={state}
       aria-labelledby={`wizard-step-${idx + 1}-title`}
