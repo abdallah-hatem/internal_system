@@ -205,10 +205,10 @@ export function AppShell({
         <div data-print-hide data-testid="drawer-scrim" className="fixed inset-x-0 bottom-0 top-16 bg-black/50 z-[45] lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
-      {/* Apex Obsidian Sidebar (#14161B) — never on paper (globals.css, print). */}
+      {/* Apex Obsidian Sidebar (--apex-sidebar) — never on paper (globals.css, print). */}
       <aside data-print-hide className={`
         fixed lg:static inset-y-0 ${locale === 'ar' ? 'right-0' : 'left-0'}
-        w-[232px] bg-[#14161B] text-white border-e border-white/10 z-50
+        w-[232px] bg-[var(--apex-sidebar)] text-white border-e border-white/10 z-50
         transform transition-transform duration-200 ease-in-out
         ${sidebarOpen ? 'translate-x-0' : locale === 'ar' ? 'translate-x-full lg:translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>

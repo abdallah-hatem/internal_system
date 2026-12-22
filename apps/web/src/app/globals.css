@@ -152,21 +152,25 @@
 
   .dark {
     /* S&F Apex Dark tokens (SF-Apex/tokens.json) */
-    --apex-canvas: #0E1014;
-    --apex-surface: #191C22;
-    --apex-border: #323842;
+    /* The store's dark charcoal: --void, --panel, --line and --carbon in
+       apps/site/src/styles/tokens.css (owner 2026-12-22). dark-matches-store.test.ts keeps them equal. */
+    --apex-canvas: #191C22;
+    --apex-surface: #272B33;
+    --apex-border: #3B414B;
     --apex-text: #F5F7FA;
     --apex-muted: #B4BDCA;
     --apex-primary: #FF4952;
     --apex-on-primary: #130D0E;
+    /* Red words on a card: the store's --redtx. The fill red is only 4.3:1 there. */
+    --apex-primary-text: #FF7E85;
     --apex-accent: #84ABFF;
     --apex-profit: #54DBA6;
     --apex-loss: #FF8593;
     --apex-on-loss: #130D0E;
-    --apex-tint: color-mix(in srgb, #F5F7FA 7%, #191C22);
-    --apex-soft: color-mix(in srgb, #FF4952 12%, #191C22);
-    --apex-skeleton: #2B313D;
-    --apex-sidebar: #14161B;
+    --apex-tint: color-mix(in srgb, #F5F7FA 7%, #272B33);
+    --apex-soft: color-mix(in srgb, #FF4952 12%, #272B33);
+    --apex-skeleton: #3B4352;
+    --apex-sidebar: #1E2127;
     --apex-violet: #AE9CFF;
     --apex-amber: #F2B04C;
   }
@@ -198,7 +202,10 @@
   .dark .bg-gray-100 { background-color: var(--apex-tint) !important; }
   .dark .border-gray-100,
   .dark .border-gray-200,
-  .dark .border-gray-300 { border-color: var(--apex-border) !important; }
+  .dark .border-gray-300,
+  .dark .border-gray-50,
+  .dark .divide-gray-100 > * { border-color: var(--apex-border) !important; }
+  .dark .bg-gray-200 { background-color: var(--apex-tint) !important; }
   .dark .text-gray-900,
   .dark .text-gray-800 { color: var(--apex-text) !important; }
   .dark .text-gray-700,
@@ -207,6 +214,8 @@
   .dark .text-gray-400 { color: var(--apex-muted) !important; }
   .dark .hover\:bg-gray-50:hover,
   .dark .hover\:bg-gray-100:hover { background-color: var(--apex-tint) !important; }
+  .dark .text-primary,
+  .dark .hover\:text-primary:hover { color: var(--apex-primary-text) !important; }
   .dark select {
     background-color: var(--apex-surface);
     color: var(--apex-text);
