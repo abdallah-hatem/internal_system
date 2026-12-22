@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
+import { fixRunningCostShares } from '../../common/running-costs';
 import { SettlementsService } from '../settlements/settlements.service';
 import { SessionTokensService } from '../auth/session-tokens.service';
 import * as bcrypt from 'bcrypt';
@@ -580,6 +581,16 @@ export class UsersService {
       include: { partner: true },
     });
     if (!user) throw notFound('user');
+
+    // A running cost's shares are over the core partners of its day (§8): any
+    // not stored yet are fixed before one leaves or joins, so his part never
+    // moves onto the others.
+    const joinsOrLeaves =
+      (data.role && data.role !== user.role) ||
+      (data.status && data.status !== user.status);
+    if (joinsOrLeaves && [user.role, data.role].includes('CORE_PARTNER')) {
+      await this.prisma.$transaction((tx) => fixRunningCostShares(tx));
+    }
 
     const updated = await this.prisma.user.update({
       where: { id },

@@ -37,11 +37,7 @@ export interface ParticipantRow {
   share: number;
   feeCharged: number;
   fee: number;
-  /**
-   * His share of the running costs taken from this payout (L7), negative —
-   * only on a settlement paid before 2026-11-08. Since then running costs are
-   * shared to the selling cycles and sit inside the cycle's profit (§8).
-   */
+  /** A core partner's share of the running costs taken from this payout (§8), negative. */
   runningCosts: number;
   /** Profit he took before settlement, and anything owed from an earlier payout (§8, 2026-11-08), negative. */
   profitDrawn: number;
@@ -64,8 +60,17 @@ const nameOf = (l: SettlementLine) =>
   l.participant?.investor?.email ||
   null;
 
-/** Group the lines by participant so each person reads as one row. */
-export function participantRows(lines: SettlementLine[]): ParticipantRow[] {
+/**
+ * Group the lines by participant so each person reads as one row.
+ *
+ * `projected`: before a settlement is paid it has no RUNNING_COSTS line yet;
+ * what paying today would take comes from its breakdown (participantId →
+ * amount, negative), so the table and the breakdown under it agree (§8).
+ */
+export function participantRows(
+  lines: SettlementLine[],
+  projected: Record<string, number> = {},
+): ParticipantRow[] {
   const byParticipant = new Map<string, SettlementLine[]>();
   for (const l of lines) {
     const k = l.participant?.id ?? l.id;
@@ -82,10 +87,9 @@ export function participantRows(lines: SettlementLine[]): ParticipantRow[] {
     const share = pick('PROFIT_SHARE');
     const feeCharged = pick('INVESTOR_FEE');
     const feeReceived = pick('INVESTOR_FEE_RECEIVED');
-    // Running costs came out of a core partner's payout until 2026-11-08 (§8,
-    // L7); a settlement paid that way keeps its stored line. None is projected
-    // any more: they are now a cost inside the cycle's profit.
-    const runningCosts = pick('RUNNING_COSTS');
+    // Running costs come out of a core partner's payout (§8, 2026-12-22).
+    const hasLine = group.some((l) => l.component === 'RUNNING_COSTS');
+    const runningCosts = hasLine ? pick('RUNNING_COSTS') : (projected[key] ?? 0);
     // Profit taken before settlement comes off the payout (§8, 2026-11-08).
     const profitDrawn = pick('PROFIT_DRAWN');
     // Capital taken back early comes off his capital back, the split untouched.
@@ -130,19 +134,21 @@ const feeTone = (fee: number) =>
 export function SettlementParticipants({
   lines,
   cycleCode,
+  projectedRunningCosts,
 }: {
   lines: SettlementLine[];
   cycleCode?: string;
+  /** Before it is paid: what paying today would take, per participant (§8). */
+  projectedRunningCosts?: Record<string, number>;
 }) {
   const t = useTranslations('settlementsPage');
-  const rows = participantRows(lines);
+  const rows = participantRows(lines, projectedRunningCosts);
   const name = (r: ParticipantRow) => r.name ?? t('unknownParticipant');
   const feeTitle = (r: ParticipantRow) =>
     r.feeCharged < 0 ? t('feeAlreadyDeducted') : undefined;
   const fee = (r: ParticipantRow) =>
     r.fee === 0 ? '—' : <Money value={r.fee} />;
-  // Running costs taken from payouts: only a settlement paid before
-  // 2026-11-08 has them (§8), so only then a column of their own.
+  // Running costs taken from payouts: a column only when any were.
   const anyRunning = rows.some((r) => r.runningCosts !== 0);
   const running = (r: ParticipantRow) =>
     r.runningCosts === 0 ? '—' : <Money value={r.runningCosts} />;

@@ -605,6 +605,13 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
            HAVING sum(c.amount) > f.amount - coalesce((
              SELECT sum(r.amount) FROM financial_transactions r
               WHERE r.reversal_of_id = c.cost_entry_id), 0)
+             -- What a settled cycle bore of it (2026-11-08 to 2026-12-22) is not
+             -- for the partners to pay again.
+             - coalesce((
+             SELECT sum(a.amount_egp) FROM running_cost_allocations a
+              WHERE a.cost_entry_id = c.cost_entry_id
+                AND EXISTS (SELECT 1 FROM settlements st WHERE st.cycle_id = a.cycle_id
+                               AND st.status IN ('APPROVED','PAID'))), 0)
          ) over_charged
   UNION ALL SELECT 22.1, 'running-cost charge standing on a settlement that is not paid',
          count(*) FROM running_cost_charges c JOIN settlements s ON s.id = c.settlement_id
@@ -632,6 +639,12 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
             GROUP BY c.cost_entry_id, c.partner_user_id, x.amount
            HAVING sum(c.amount) > coalesce(x.amount, 0)
          ) over_share
+  UNION ALL SELECT 22.6, 'running cost charged to someone who is not a core partner on that cycle',
+         count(*) FROM running_cost_charges c
+         JOIN settlements st ON st.id = c.settlement_id
+   WHERE NOT EXISTS (SELECT 1 FROM cycle_participants p
+                      WHERE p.cycle_id = st.cycle_id AND p.participant_type = 'CORE_PARTNER'
+                        AND p.partner_user_id = c.partner_user_id)
   UNION ALL SELECT 22.3, 'settlement running-cost lines disagree with its charges',
          count(*) FROM settlements s
    WHERE s.status = 'PAID'
@@ -837,12 +850,15 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
    WHERE f.category='capital_back_early' AND f.reversal_of_id IS NULL
      AND NOT EXISTS (SELECT 1 FROM profit_draws d
                       WHERE d.ledger_entry_id=f.id AND d.kind='CAPITAL')
-  -- Running costs shared to the selling cycles (BUSINESS_LOGIC §8, 2026-11-08).
-  UNION ALL SELECT 30, 'running cost whose shared parts do not add up to it',
+  -- Running costs shared to cycles, 2026-11-08 to 2026-12-22 (BUSINESS_LOGIC
+  -- §8). A part on a settled cycle stays with that settlement for good; one on a
+  -- cycle not settled counts for nothing and is dropped by the next write, so
+  -- the parts left may come to less than the cost, never more.
+  UNION ALL SELECT 30, 'running cost whose parts on cycles come to more than it',
          count(*) FROM financial_transactions f
          JOIN (SELECT cost_entry_id, sum(amount_egp) AS total FROM running_cost_allocations GROUP BY cost_entry_id) a
            ON a.cost_entry_id = f.id
-   WHERE a.total <> f.amount
+   WHERE a.total > f.amount
   UNION ALL SELECT 30.1, 'undone running cost still shared to a cycle',
          count(DISTINCT a.cost_entry_id) FROM running_cost_allocations a
    WHERE EXISTS (SELECT 1 FROM financial_transactions r WHERE r.reversal_of_id = a.cost_entry_id)
@@ -850,6 +866,15 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
          count(*) FROM running_cost_allocations a
    WHERE EXISTS (SELECT 1 FROM settlements s WHERE s.cycle_id = a.cycle_id
                     AND s.status IN ('APPROVED','PAID') AND s.approved_at < a.created_at)
+  -- The frozen cost lines of the settlement against the parts standing on its
+  -- cycle: a part that came back onto a cycle whose settlement never took it
+  -- would be charged to nobody, or twice.
+  UNION ALL SELECT 30.3, 'settled cycle whose running-cost parts are not what its settlement took',
+         count(*) FROM settlements s
+   WHERE s.status IN ('APPROVED','PAID') AND jsonb_typeof(s.cost_breakdown->'costs') = 'array'
+     AND coalesce((SELECT sum((l->>'amountEgp')::numeric)
+                     FROM jsonb_array_elements(s.cost_breakdown->'costs') l WHERE l->>'kind' = 'shared'), 0)
+      <> coalesce((SELECT sum(a.amount_egp) FROM running_cost_allocations a WHERE a.cycle_id = s.cycle_id), 0)
   -- Status history (BUSINESS_LOGIC §8, 2026-11-08): kept by a trigger.
   UNION ALL SELECT 31, 'cycle whose last recorded status is not its status',
          count(*) FROM import_cycles c

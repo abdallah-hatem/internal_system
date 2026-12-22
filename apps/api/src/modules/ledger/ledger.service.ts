@@ -24,10 +24,11 @@ import {
 import { CreateLedgerEntryDto, UpdateLedgerEntryDto } from './dto/ledger.dto';
 import { checkManualEntry } from './manual-entry';
 import { remainderDateRefusal } from '../../common/cycle-remainder';
+import { releaseRunningCost } from '../../common/running-cost-allocation';
 import {
-  assignWaitingRunningCosts,
-  releaseRunningCost,
-} from '../../common/running-cost-allocation';
+  fixRunningCostShares,
+  lockRunningCosts,
+} from '../../common/running-costs';
 import {
   creditExpensePaid,
   expensePayer,
@@ -249,7 +250,13 @@ export class LedgerService {
       ? await expensePayer(this.prisma, entry.paidByUserId)
       : null;
 
+    // An expense with no cycle — a server, rent, salaries: a running cost, the
+    // core partners' (§8, owner 2026-12-22), in no cycle's figures.
+    const isRunningCost = !cycleId && entry.direction === 'OUTFLOW';
+
     const transaction = await this.prisma.$transaction(async (tx) => {
+      // Before any account's lock, the order Mark paid takes them in.
+      if (isRunningCost) await lockRunningCosts(tx);
       const row = await tx.financialTransaction.create({
         data: {
           type: entry.type,
@@ -273,13 +280,10 @@ export class LedgerService {
         },
       });
       if (payer) await creditExpensePaid(tx, row, payer.id, userId);
-      // A running cost (an expense with no cycle — rent, fuel, packaging):
-      // shared now to the cycles running, or waiting for the next one (§8,
-      // owner 2026-11-08: investors pay for every cost too). In the same
-      // transaction, so a cost is never recorded without its parts.
-      if (!cycleId && entry.direction === 'OUTFLOW') {
-        await assignWaitingRunningCosts(tx);
-      }
+      // Its shares are fixed now, over the core partners of its own day —
+      // whoever joins or leaves later, they never move. In the same
+      // transaction, so a cost is never recorded without them.
+      if (isRunningCost) await fixRunningCostShares(tx);
       return row;
     });
 
@@ -468,37 +472,17 @@ export class LedgerService {
       }
     }
 
-    // A running cost already taken from a partner's payout (§8, L7): he was
-    // paid less for it. Undoing it now would leave that money taken for a
-    // cost that no longer exists. Reverse the settlement first; that puts the
-    // charge back to waiting, and then the cost can go.
-    if (!original.cycleId) {
-      const taken = await this.prisma.runningCostCharge.findMany({
-        where: { costEntryId: id, releasedAt: null },
-        select: {
-          settlement: { select: { cycle: { select: { code: true } } } },
-        },
-      });
-      if (taken.length > 0) {
-        const cycles = [
-          ...new Set(taken.map((t) => t.settlement.cycle.code)),
-        ].join(', ');
-        throw badRequest(
-          'RUNNING_COST_CHARGED',
-          `This running cost was already taken from a payout (${cycles}). ` +
-            'Reverse that settlement first, then this entry.',
-          { cycles },
-        );
-      }
-    }
-
     // An expense a partner paid (§9 "Paid by"): its credit in his account
     // comes out with it, in the same transaction — refused while his account
     // no longer holds it. The undo names him too, so it is not cash either.
     const reversal = await this.prisma.$transaction(async (tx) => {
-      // A running cost comes off the cycles it was shared to — refused while
-      // one of them is being settled or settled (§8, 2026-11-08).
-      if (!original.cycleId) await releaseRunningCost(tx, id);
+      if (!original.cycleId) {
+        // Under the lock Mark paid holds, so no payout takes it meanwhile.
+        await lockRunningCosts(tx);
+        await assertRunningCostNotCharged(tx, id);
+        // Nor while a settled cycle bore part of it (§8, 2026-11-08).
+        await releaseRunningCost(tx, id);
+      }
       const uncredited = original.paidByUserId
         ? await undoExpenseCredit(tx, id, reason, userId)
         : null;
@@ -558,4 +542,30 @@ export class LedgerService {
     const { uncredited: _uncredited, ...row } = reversal;
     return { data: row };
   }
+}
+
+/**
+ * A running cost already taken from a partner's payout (§8, L7): he was paid
+ * less for it. Undoing it now would leave that money taken for a cost that no
+ * longer exists. Reverse the settlement first; that puts the charge back to
+ * waiting, and then the cost can go.
+ */
+async function assertRunningCostNotCharged(
+  tx: Prisma.TransactionClient,
+  costEntryId: string,
+) {
+  const taken = await tx.runningCostCharge.findMany({
+    where: { costEntryId, releasedAt: null },
+    select: { settlement: { select: { cycle: { select: { code: true } } } } },
+  });
+  if (taken.length === 0) return;
+  const cycles = [...new Set(taken.map((t) => t.settlement.cycle.code))].join(
+    ', ',
+  );
+  throw badRequest(
+    'RUNNING_COST_CHARGED',
+    `This running cost was already taken from a payout (${cycles}). ` +
+      'Reverse that settlement first, then this entry.',
+    { cycles },
+  );
 }

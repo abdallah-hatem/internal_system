@@ -131,7 +131,7 @@ function fakeDb(rows: Row[]) {
     lenderRepayment: {
       aggregate: () => Promise.resolve({ _sum: { exchangeDiffEgp: null } }),
     },
-    // No running cost shared to it (§8, 2026-11-08).
+    // No running cost was shared to it before 2026-12-22 (§8).
     runningCostAllocation: { findMany: () => Promise.resolve([]) },
     // No costs carried with leftovers (§8, 2026-12-01).
     stockTransferCarriedCost: { findMany: () => Promise.resolve([]) },

@@ -15,7 +15,7 @@ import { API, apiCtx } from './support/fixtures';
 import { usersByEmail, ownRunningCosts } from './support/running-costs';
 import { login, messages, openNav } from './support/ui';
 
-// Running costs a test here records are undone after it, so they do not move into the cycles later specs build (§8, 2026-11-09).
+// Running costs a test here records are undone after it, so they do not come out of payouts later specs make (§8, 2026-12-22).
 ownRunningCosts(test);
 
 const en = messages('en') as any;

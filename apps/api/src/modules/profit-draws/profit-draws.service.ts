@@ -38,6 +38,7 @@ import {
   cycleCostRecovered,
   recoveredShare,
 } from '../../common/capital-back-early';
+import { loadRunningCosts, waitingByPartner } from '../../common/running-costs';
 import { splitTake } from '../../common/take-money';
 import {
   exitPayout,
@@ -126,7 +127,13 @@ export interface DrawRoom {
   drawnEgp: string;
   /** What he still owes from an earlier payout (any cycle). */
   owedEgp: string;
-  /** What he may take now: share − drawn − owed, never below zero. */
+  /**
+   * A core partner's share of the running costs his next payouts will take
+   * (§8, 2026-12-22): kept back, so it cannot be taken early. Zero for an
+   * investor.
+   */
+  runningCostsEgp: string;
+  /** What he may take now: share − drawn − owed − running costs, never below zero. */
   availableEgp: string;
 }
 
@@ -349,6 +356,18 @@ export class ProfitDrawsService {
         })
       : [];
 
+    // The core partners' shares of the costs with no cycle, still to come out
+    // of a payout (§8, 2026-12-22). Only a core partner's row is charged: his
+    // own money put in as an investor is not.
+    const corePartners = new Set(
+      all
+        .filter((p) => p.participantType === 'CORE_PARTNER')
+        .map((p) => p.partnerUserId),
+    );
+    const waiting = corePartners.size
+      ? waitingByPartner(await loadRunningCosts(db))
+      : new Map<string, Prisma.Decimal>();
+
     const seen = new Set<string>();
     const partners: DrawRoom[] = [];
     for (const c of all) {
@@ -366,7 +385,10 @@ export class ProfitDrawsService {
       const part = parts.get(userId);
       const share = part?.takeable ?? ZERO;
       // Paid out and off the cycle (§8, 2026-11-27): nothing more to take.
-      const left = c.exitedOn ? ZERO : share.sub(drawn).sub(owed);
+      const costs = corePartners.has(userId)
+        ? (waiting.get(userId) ?? ZERO)
+        : ZERO;
+      const left = c.exitedOn ? ZERO : share.sub(drawn).sub(owed).sub(costs);
       partners.push({
         partnerUserId: userId,
         participantType: c.participantType,
@@ -377,6 +399,7 @@ export class ProfitDrawsService {
         feeReceivedEgp: m2(part?.feeReceived ?? ZERO),
         drawnEgp: m2(drawn),
         owedEgp: m2(owed),
+        runningCostsEgp: m2(costs),
         availableEgp: m2(left.gt(0) ? left : ZERO),
       });
     }
@@ -479,6 +502,7 @@ export class ProfitDrawsService {
               feeReceivedEgp: p.feeReceivedEgp,
               takenEgp: p.drawnEgp,
               owedEgp: p.owedEgp,
+              runningCostsEgp: p.runningCostsEgp,
               availableEgp: profitAvailable,
             }
           : null,
@@ -1165,7 +1189,8 @@ export class ProfitDrawsService {
         'PROFIT_DRAW_OVER_AVAILABLE',
         `${holder.name} can take at most ${formatMoney(available)} EGP from ${cycle.code} now: ` +
           `his share of the profit collected is ${formatMoney(mine.shareOfCollectedEgp)}, ` +
-          `he has taken ${formatMoney(mine.drawnEgp)} and owes ${formatMoney(mine.owedEgp)}.`,
+          `he has taken ${formatMoney(mine.drawnEgp)}, owes ${formatMoney(mine.owedEgp)} ` +
+          `and ${formatMoney(mine.runningCostsEgp)} is kept for his share of running costs.`,
         {
           partner: holder.name,
           cycle: cycle.code,
@@ -1173,6 +1198,7 @@ export class ProfitDrawsService {
           share: formatMoney(mine.shareOfCollectedEgp),
           drawn: formatMoney(mine.drawnEgp),
           owed: formatMoney(mine.owedEgp),
+          costs: formatMoney(mine.runningCostsEgp),
         },
       );
     }

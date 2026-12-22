@@ -203,6 +203,16 @@ async function openTake() {
 }
 
 describe('the card reads the server’s figures', () => {
+  it('says what is kept back for a partner’s share of the running costs (§8, 2026-12-22) — only his', async () => {
+    const view = fixture();
+    view.people[0].profit!.runningCostsEgp = '215.00';
+    state.view = view;
+    wrap();
+    await screen.findByTestId('take-money-card');
+    expect(text(within(rowOf('a')).getByTestId('take-running-costs'))).toBe('215.00 EGP is kept back for his share of the running costs');
+    expect(within(rowOf('m')).queryByTestId('take-running-costs')).toBeNull();
+  });
+
   it('per person: profit and capital he can take, taken so far, and the total — the investor’s profit after his fee (2026-11-16)', async () => {
     wrap();
     const card = await screen.findByTestId('take-money-card');
@@ -215,6 +225,7 @@ describe('the card reads the server’s figures', () => {
     expect(text(within(a).getByTestId('take-taken'))).toBe('Profit 1,000.00 EGPCapital 0.00 EGP');
     expect(text(within(a).getByTestId('take-total'))).toBe('60,000.00 EGP');
     expect(text(within(a).getByTestId('take-owes'))).toBe('Owes 1,500.00 EGP from an earlier payout');
+    expect(within(a).queryByTestId('take-running-costs')).toBeNull();
     const m = rowOf('m');
     expect(m.textContent).toContain(en.takeMoney.investor);
     expect(text(m)).not.toContain(en.takeMoney.noProfitShare);

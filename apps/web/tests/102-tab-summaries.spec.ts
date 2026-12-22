@@ -18,7 +18,7 @@ import { API, apiCtx, owedOrder, refusedCallers, stockedProduct } from './suppor
 import { login, messages, openNav, openView } from './support/ui';
 import { ownRunningCosts } from './support/running-costs';
 
-// Running costs a test here records are undone after it, so they do not move into the cycles later specs build (§8, 2026-11-09).
+// Running costs a test here records are undone after it, so they do not come out of payouts later specs make (§8, 2026-12-22).
 ownRunningCosts(test);
 
 const en = messages('en');

@@ -60,13 +60,20 @@ import {
   type PayoutBreakdown,
 } from '../../common/payout-breakdown';
 import {
+  fixRunningCostShares,
   loadRunningCosts,
+  lockRunningCosts,
   periodOf,
+  planRunningCostCharges,
+  summariseRunningCosts,
   thisQuarter,
+  type PlannedCharge,
 } from '../../common/running-costs';
+import { RUNNING_COST_SHARE_CATEGORY } from '../../common/ledger-categories';
 import { cycleTransfersOutEgp } from '../../common/stock-transfers';
 import {
-  assignWaitingRunningCosts,
+  SETTLED_PART,
+  dropOpenCycleParts,
   sharedRunningCosts,
 } from '../../common/running-cost-allocation';
 import {
@@ -114,13 +121,6 @@ const PAYABLE_COMPONENTS = [
   // Capital share of a remainder he never put in (§8, 2026-12-01), negative.
   REMAINDER_OWED_COMPONENT,
 ];
-
-/**
- * One payout at a time takes running costs (§8, L7): two settlements paid at
- * the same moment would each read the same costs as waiting and charge them
- * twice. A transaction-scoped advisory lock — released on commit or rollback.
- */
-const RUNNING_COSTS_LOCK = 7_000_000_007;
 
 /** Sum the payable lines per participant. */
 function payableByParticipant(
@@ -676,10 +676,6 @@ export class SettlementsService {
     // the leg's cost, so the payment could not be recorded after it.
     await assertHandoverFreightPaid(this.prisma, cycleId, cycle.code);
 
-    // Any running cost still waiting goes to the cycles running now — this
-    // one among them — before its figures are worked out (§8, 2026-11-08).
-    await this.prisma.$transaction((tx) => assignWaitingRunningCosts(tx));
-
     // The same arithmetic `preview` shows, so what a partner was shown is
     // what is settled — losses on the way included (§8).
     const projected = await this.project(cycleId);
@@ -954,7 +950,10 @@ export class SettlementsService {
       // A remainder: its parent still paid, and its capital still owed as the
       // draft took it (§8, 2026-12-01).
       await assertRemainderSettlementCurrent(tx, settlement);
-      // A running cost shared to it, or undone, since then (§8, 2026-11-08).
+      // Running costs once shared to it are not its any more (§8, 2026-12-22):
+      // gone before it settles, so they never count here and on the partners
+      // both — and a draft that still has them in its figures is stale.
+      await dropOpenCycleParts(tx);
       await assertSharedCostsCurrent(tx, settlement);
       // A write-off marked or undone since then — goods damaged in storage
       // above all, which can be marked while a draft stands (§3, 2026-11-28).
@@ -1113,6 +1112,7 @@ export class SettlementsService {
     const leftIn: { partnerUserId: string; amount: string }[] = [];
     const leftInRemainder: { participantId: string; amount: string }[] = [];
 
+    const charged: PlannedCharge[] = [];
     const payouts = new Map<string, Prisma.Decimal>();
     const carried: { partnerUserId: string; amount: string }[] = [];
     let drawsSettled = 0;
@@ -1120,7 +1120,7 @@ export class SettlementsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       // One payout at a time takes running costs, and this one is still
       // payable once it holds the lock (a second click waits, then refuses).
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${RUNNING_COSTS_LOCK})`;
+      await lockRunningCosts(tx);
       const fresh = await tx.settlement.findUnique({
         where: { id },
         select: { status: true },
@@ -1150,11 +1150,74 @@ export class SettlementsService {
       await lockAccounts(tx, coreUsers);
       const drawIds = await assertDrawsCurrent(tx, id, settlement.cycleId);
 
-      // Running costs no longer come off the core partners' payouts (§8,
-      // owner 2026-11-08): they are shared to the selling cycles and are
-      // inside this cycle's profit already, borne by every participant.
-      const { participantOf } = corePartnerPayouts(settlement.lines);
+      // --- His share of the running costs (§8, owner 2026-12-22) ----------
+      // Each core partner on this cycle: his share of the costs recorded with
+      // no cycle still waiting, oldest first, as far as this payout covers —
+      // what he took early is already off it. The cycle's profit is not
+      // touched. Shares fixed first: a cost seen for the first time gets its
+      // shares stored now, over the partners of its own day.
+      const state = await fixRunningCostShares(tx);
+      const { capacities, participantOf } = corePartnerPayouts(
+        settlement.lines,
+      );
+      charged.push(...planRunningCostCharges({ ...state, capacities }));
+      const costDay = new Map(state.costs.map((c) => [c.id, c.day]));
       const takenBy = new Map<string, Prisma.Decimal>();
+      for (const c of charged) {
+        takenBy.set(
+          c.partnerUserId,
+          (takenBy.get(c.partnerUserId) ?? new Prisma.Decimal(0)).add(c.amount),
+        );
+      }
+      if (charged.length > 0) {
+        await tx.runningCostCharge.createMany({
+          data: charged.map((c) => ({
+            costEntryId: c.costEntryId,
+            settlementId: settlement.id,
+            participantId: participantOf.get(c.partnerUserId)!,
+            partnerUserId: c.partnerUserId,
+            amount: c.amount,
+          })),
+        });
+      }
+      for (const [userId, total] of takenBy) {
+        const participantId = participantOf.get(userId)!;
+        const period = periodOf(
+          charged
+            .filter((c) => c.partnerUserId === userId)
+            .map((c) => costDay.get(c.costEntryId)!),
+        );
+        // On the settlement, beside his capital and profit: what he is paid
+        // is the sum of its payable lines (PAYABLE_COMPONENTS).
+        await tx.settlementLine.create({
+          data: {
+            settlementId: settlement.id,
+            participantId,
+            component: 'RUNNING_COSTS',
+            amount: total.neg(),
+          },
+        });
+        // In the ledger: the deduction, so the payout row below (the cash
+        // actually handed over) and his record agree. Not cash, not an
+        // expense — the cost was an expense when it was recorded
+        // (`running_cost_share`, ledger-categories.ts).
+        await tx.financialTransaction.create({
+          data: {
+            type: 'RUNNING_COST_CHARGE',
+            category: RUNNING_COST_SHARE_CATEGORY,
+            direction: 'INFLOW',
+            amount: total,
+            currency: 'EGP',
+            cycleId: settlement.cycleId,
+            relatedType: 'SETTLEMENT',
+            relatedId: settlement.id,
+            reason:
+              `Settlement of ${settlement.cycle.code}: share of running costs ` +
+              `${period ? `${period.from} – ${period.to} ` : ''}taken from the partner's payout`,
+            createdBy: actorId,
+          },
+        });
+      }
 
       // --- What each participant is handed ---------------------------------
       const userOf = new Map(
@@ -1374,6 +1437,11 @@ export class SettlementsService {
         leftInRemainder,
         profitDrawsSettled: drawsSettled,
         owedCarriedOver: carried,
+        runningCostsCharged: charged.map((c) => ({
+          costEntryId: c.costEntryId,
+          partnerUserId: c.partnerUserId,
+          amount: c.amount.toFixed(2),
+        })),
       },
     });
 
@@ -1416,6 +1484,8 @@ export class SettlementsService {
     });
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      // First, as Mark paid takes it: its charges go back to waiting below.
+      await lockRunningCosts(tx);
       // The remainder its payouts funded (§8, 2026-12-01): its capital goes
       // back to "to come from the payout" — refused once anything has
       // happened on it (spec 16, `REMAINDER_HAS_ACTIVITY`).
@@ -1542,9 +1612,9 @@ export class SettlementsService {
         data: { status: 'REVERSED' },
         include: SETTLEMENT_INCLUDE,
       });
-      // Running again, its settlement undone: it takes running costs again,
-      // the ones that waited meanwhile first (§8, 2026-11-08).
-      await assignWaitingRunningCosts(tx);
+      // Not settled any more: a running cost it bore while costs were shared
+      // to cycles is the partners' again, its shares stored (§8, 2026-12-22).
+      await fixRunningCostShares(tx);
       return reversed;
     });
 
@@ -1604,6 +1674,13 @@ export class SettlementsService {
           },
         })
       : [];
+
+    // Not paid yet: what paying now would take, the plan Mark paid runs.
+    const state = settlements.some(
+      (s) => s.status === 'DRAFT' || s.status === 'APPROVED',
+    )
+      ? await loadRunningCosts(this.prisma)
+      : null;
 
     const leftovers = new Map<string, Prisma.Decimal>();
     for (const cycleId of new Set(settlements.map((s) => s.cycleId))) {
@@ -1689,6 +1766,17 @@ export class SettlementsService {
         });
       };
 
+      if (state && (s.status === 'DRAFT' || s.status === 'APPROVED')) {
+        const { capacities, participantOf } = corePartnerPayouts(s.lines);
+        const dayOf = new Map(state.costs.map((c) => [c.id, c.day]));
+        for (const c of planRunningCostCharges({ ...state, capacities })) {
+          add(
+            participantOf.get(c.partnerUserId)!,
+            c.amount,
+            dayOf.get(c.costEntryId)!,
+          );
+        }
+      }
       for (const c of taken) {
         if (c.settlementId !== s.id) continue;
         // Paid: what stands. Reversed: what was put back.
@@ -1717,9 +1805,9 @@ export class SettlementsService {
   }
 
   /**
-   * The Partners page's Running costs section (§8, L7): for a period, what
-   * was spent by category, what payouts have taken of it, what is still
-   * waiting, and each core partner's share. The period is the days the costs
+   * The Partners page's Running costs section (§8): for a period, what was
+   * spent by category, what payouts have taken of it, what is still waiting,
+   * and each core partner's share. The period is the days the costs
    * were spent, both ends included; this quarter, in Cairo, when none is given.
    */
   async runningCosts(query: { from?: string; to?: string }) {
@@ -1729,116 +1817,74 @@ export class SettlementsService {
         : thisQuarter(businessToday());
     assertDayRange(from, to);
 
-    // Every running cost, net of any undone, with its day (one reading:
-    // common/running-costs.ts); the period's are those whose day falls in it.
+    // Every running cost, net of any undone, with its day, its shares and what
+    // payouts took of them (one reading: common/running-costs.ts); the
+    // period's are those whose day falls in it.
     const state = await loadRunningCosts(this.prisma);
-    const inPeriod = (day: string) =>
-      (!from || day >= from) && (!to || day <= to);
-    const costs = state.costs.filter((c) => inPeriod(c.day));
-    const ids = costs.map((c) => c.id);
-    const allIds = state.costs.map((c) => c.id);
+    const costs = state.costs.filter(
+      (c) => (!from || c.day >= from) && (!to || c.day <= to),
+    );
+    const summary = summariseRunningCosts({ ...state, costs });
+    const all = summariseRunningCosts(state);
+    const money = (v: Prisma.Decimal) => v.toFixed(2);
 
-    // Where each went (§8, owner 2026-11-08): its parts on the selling
-    // cycles; or, before then, the core partners' payouts that took it; or
-    // nowhere yet — waiting for a cycle whose goods are paid for.
-    const parts = allIds.length
+    // History: the cycles settled while running costs were shared to them
+    // (2026-11-08 to 2026-12-22), each with the part its settlement took.
+    const parts = costs.length
       ? await this.prisma.runningCostAllocation.findMany({
-          where: { costEntryId: { in: allIds } },
+          where: {
+            costEntryId: { in: costs.map((c) => c.id) },
+            ...SETTLED_PART,
+          },
           select: {
-            costEntryId: true,
             amountEgp: true,
-            cycle: { select: { id: true, code: true, status: true } },
+            cycle: { select: { id: true, code: true } },
           },
         })
       : [];
-    const charged = state.charges.filter((c) => allIds.includes(c.costEntryId));
-    const sum = (rows: { amount: Prisma.Decimal }[]) =>
-      rows.reduce((t, r) => t.add(r.amount), new Prisma.Decimal(0));
-    const placedOf = (costId: string) =>
-      sum(
-        parts
-          .filter((p) => p.costEntryId === costId)
-          .map((p) => ({ amount: new Prisma.Decimal(p.amountEgp) })),
-      ).add(sum(charged.filter((c) => c.costEntryId === costId)));
-    const waitingOf = (c: { id: string; amount: Prisma.Decimal }) => {
-      const left = c.amount.sub(placedOf(c.id));
-      return left.gt(0) ? left : new Prisma.Decimal(0);
-    };
-
-    const byCategory = new Map<string, Prisma.Decimal>();
-    for (const c of costs) {
-      byCategory.set(
-        c.category,
-        (byCategory.get(c.category) ?? new Prisma.Decimal(0)).add(c.amount),
-      );
-    }
     const byCycle = new Map<
       string,
-      {
-        cycleId: string;
-        code: string;
-        status: string;
-        sharedEgp: Prisma.Decimal;
-      }
+      { cycleId: string; code: string; sharedEgp: Prisma.Decimal }
     >();
     for (const p of parts) {
-      if (!ids.includes(p.costEntryId)) continue;
       const row = byCycle.get(p.cycle.id) ?? {
         cycleId: p.cycle.id,
         code: p.cycle.code,
-        status: p.cycle.status,
         sharedEgp: new Prisma.Decimal(0),
       };
       row.sharedEgp = row.sharedEgp.add(p.amountEgp);
       byCycle.set(p.cycle.id, row);
     }
-    const money = (v: Prisma.Decimal) => v.toFixed(2);
-    const spent = sum(costs);
-    const shared = [...byCycle.values()].reduce(
-      (t, r) => t.add(r.sharedEgp),
-      new Prisma.Decimal(0),
-    );
-    const chargedInPeriod = sum(
-      charged.filter((c) => ids.includes(c.costEntryId)),
-    );
-    const waiting = costs.reduce(
-      (t, c) => t.add(waitingOf(c)),
-      new Prisma.Decimal(0),
-    );
-    const waitingAll = state.costs.reduce(
-      (t, c) => t.add(waitingOf(c)),
-      new Prisma.Decimal(0),
-    );
 
     return {
       data: {
         from: from ?? null,
         to: to ?? null,
-        spentEgp: money(spent),
-        /** Shared to the running cycles: inside their profit, borne by every participant. */
-        sharedEgp: money(shared),
-        /** Taken from the core partners' payouts before 2026-11-08 (history). */
-        chargedEgp: money(chargedInPeriod),
-        /** No cycle was running yet: goes to the next one whose goods are paid for. */
-        waitingEgp: money(waiting),
+        spentEgp: money(summary.spentEgp),
+        /** Taken from the core partners' payouts so far. */
+        chargedEgp: money(summary.chargedEgp),
+        /** What their next payouts take. */
+        waitingEgp: money(summary.waitingEgp),
         /** Everything still waiting, whatever the period. */
-        waitingAllTimeEgp: money(waitingAll),
-        byCategory: [...byCategory.entries()]
-          .map(([category, v]) => ({ category, spentEgp: money(v) }))
-          .sort(
-            (a, b) =>
-              Number(b.spentEgp) - Number(a.spentEgp) ||
-              a.category.localeCompare(b.category),
-          ),
-        /** Each cycle's part of the period's running costs. */
+        waitingAllTimeEgp: money(all.waitingEgp),
+        /** Borne by cycles settled while costs were shared to them (history). */
+        sharedEgp: money(summary.onCyclesEgp),
+        byCategory: summary.byCategory.map((c) => ({
+          category: c.category,
+          spentEgp: money(c.spentEgp),
+        })),
+        partners: summary.partners.map((p) => ({
+          userId: p.userId,
+          name: p.name,
+          shareEgp: money(p.shareEgp),
+          chargedEgp: money(p.chargedEgp),
+          waitingEgp: money(p.waitingEgp),
+          takesResidual: p.takesResidual,
+          active: p.active,
+        })),
         cycles: [...byCycle.values()]
           .sort((a, b) => a.code.localeCompare(b.code))
-          .map((r) => ({
-            cycleId: r.cycleId,
-            code: r.code,
-            status: r.status,
-            sharedEgp: money(r.sharedEgp),
-          })),
+          .map((r) => ({ ...r, sharedEgp: money(r.sharedEgp) })),
       },
     };
   }
@@ -1963,9 +2009,9 @@ async function assertWriteOffsCurrent(
 }
 
 /**
- * Refuse approving a draft whose shared running costs are not the cycle's
- * any more (§8, 2026-11-08): one shared to it after it was calculated, or one
- * undone. Approval is the last moment one can be added or taken away.
+ * Refuse approving a draft calculated while running costs were shared to
+ * cycles (§8, 2026-11-08 to 2026-12-22) with a part of one in its figures: it
+ * is the partners' now. Calculated again, the draft has none.
  */
 async function assertSharedCostsCurrent(
   tx: Prisma.TransactionClient,
@@ -1982,7 +2028,7 @@ async function assertSharedCostsCurrent(
   if (!now.eq(stored)) {
     throw badRequest(
       'SETTLEMENT_STALE_COSTS',
-      'Running costs shared to this cycle changed after this settlement was calculated. Calculate it again.',
+      'Costs shared or carried to this cycle changed after this settlement was calculated. Calculate it again.',
     );
   }
 }

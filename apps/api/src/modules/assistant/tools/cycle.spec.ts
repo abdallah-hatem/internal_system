@@ -80,7 +80,7 @@ function legsOf(cycleId: string) {
 function fakePrisma() {
   const prisma: Row = {
     importCycle: {
-      // The cycles taking running costs (§8, 2026-11-08), by status.
+      // By status, when one is asked for.
       findMany: ({ where }: Row = {}) =>
         Promise.resolve(
           db.cycles
@@ -344,9 +344,9 @@ function fakePrisma() {
         return Promise.resolve(data);
       },
     },
-    // No running cost waits in these worlds (§8, 2026-11-08).
+    // No running cost was ever shared to a cycle in these worlds (§8).
     runningCostAllocation: {
-      createMany: ({ data }: Row) => Promise.resolve({ count: data.length }),
+      deleteMany: () => Promise.resolve({ count: 0 }),
     },
     financialTransaction: {
       findMany: () => Promise.resolve([]),

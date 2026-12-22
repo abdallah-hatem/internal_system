@@ -110,8 +110,8 @@ export async function putInByParticipant(
 
 /**
  * The first thing that has happened on a remainder since it was kept open, or
- * null (spec 15, 16; decision 2026-12-01). A running cost shared to it is not
- * activity — it is automatic, and undo shares it again.
+ * null (spec 15, 16; decision 2026-12-01). A running cost shared to it
+ * before 2026-12-22 is not activity (§8): undo drops it, and the partners owe it.
  *
  * - `settlement`, `draw`, `contribution` (an account movement on it, or
  *   capital beyond what the parent's payout left in): its money moved;

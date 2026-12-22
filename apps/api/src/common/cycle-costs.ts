@@ -83,8 +83,9 @@ export async function cycleCosts(
   // rate (§18): a cost when the dirham rose, a gain when it fell.
   const exchangeDiff = await exchangeDifferenceEgp(db, cycleId);
 
-  // Its part of the running costs — rent, fuel, packaging recorded with no
-  // cycle while it was running (§8, owner 2026-11-08).
+  // History only: its part of the running costs, where its settlement took one
+  // while they were shared to cycles (§8, 2026-11-08 to 2026-12-22). A cost
+  // recorded with no cycle is the partners' and never enters these figures.
   const shared = (await sharedRunningCosts(db, [cycleId])).get(cycleId);
 
   // Costs carried out with leftovers moved to another cycle, or in with

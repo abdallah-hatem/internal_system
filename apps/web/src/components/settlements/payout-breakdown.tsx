@@ -12,10 +12,9 @@ import { useCostLineLabel, type CostLineLike } from './cost-label';
  *
  * The settlement card used to show one "Expenses" figure. This lays the same
  * money out line by line — the cycle's revenue, the cost of the goods, each
- * cost by kind (running costs shared to the cycle among them), its profit;
- * then for each participant his share, the investor's fee, capital back, his
- * share of the running costs on a payout that took them before 2026-11-08,
- * and what he is paid. Every figure comes from the API (`breakdown` on a settlement, read from
+ * cost by kind , its profit; then for each participant his share, the
+ * investor's fee, capital back, a core partner's share of the running costs
+ * (§8, 2026-12-22) and what he is paid. Every figure comes from the API (`breakdown` on a settlement, read from
  * the settlement's own projection); nothing is worked out here, so it cannot
  * disagree with what was paid.
  *
@@ -26,9 +25,9 @@ import { useCostLineLabel, type CostLineLike } from './cost-label';
 
 export interface CycleCostLine extends CostLineLike {
   /**
-   * `shared`: the cycle's part of the running costs recorded with no cycle
-   * while it was selling (§8, 2026-11-08), by ledger category — a cost like
-   * `charge`. `carriedOut` / `carriedIn`: part of a line that leftovers took
+   * `shared`: a part of the running costs a cycle settled between 2026-11-08
+   * and 2026-12-22 bore (§8), by ledger category — history; no cycle bears
+   * them since. `carriedOut` / `carriedIn`: part of a line that leftovers took
    * with them to another cycle, or brought from one (§8, 2026-12-01).
    */
   amountEgp: string;
@@ -46,9 +45,8 @@ export interface ParticipantPayout {
   runningCostsFrom: string | null;
   runningCostsTo: string | null;
   /**
-   * Running costs left partners' payouts until 2026-11-08 (§8): `charged` and
-   * `released` are those old payouts' stored lines. `projected` is no longer
-   * sent — they are now a cost inside the cycle — and is not shown.
+   * `charged` by this payout; `projected`, what paying today would take;
+   * `released`, put back to waiting when the settlement was reversed (§8).
    */
   runningCostsStatus: 'charged' | 'projected' | 'released' | 'none';
   /**
@@ -119,7 +117,7 @@ function Line({
     <div data-line data-amount={amount} className="flex items-baseline justify-between gap-3 py-1">
       <dt className="min-w-0 text-muted-foreground">
         <span data-label>{label}</span>
-        {note && <span className="ms-2 text-[11px] text-muted-foreground">{note}</span>}
+        {note && <span className="ms-2 inline-block text-[11px] text-muted-foreground">{note}</span>}
       </dt>
       <dd className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
         <Money value={amount} />
@@ -346,9 +344,7 @@ export function PayoutBreakdownView({
                   <Line label={t('investorFeeReceived')} amount={num(p.feeReceivedEgp)} />
                 )}
                 <Line label={t('capitalBack')} amount={num(p.capitalBackEgp)} />
-                {/* Only a payout that took them (before 2026-11-08) has this line;
-                    an open settlement no longer promises a deduction (§8). */}
-                {(p.runningCostsStatus === 'charged' || p.runningCostsStatus === 'released') && (
+                {p.runningCostsStatus !== 'none' && (
                   <Line
                     label={
                       p.runningCostsFrom && p.runningCostsTo
@@ -358,7 +354,13 @@ export function PayoutBreakdownView({
                         : t('runningCostsLine')
                     }
                     amount={running}
-                    note={p.runningCostsStatus === 'released' ? t('runningCostsReleased') : undefined}
+                    note={
+                      p.runningCostsStatus === 'projected'
+                        ? t('runningCostsProjected')
+                        : p.runningCostsStatus === 'released'
+                          ? t('runningCostsReleased')
+                          : undefined
+                    }
                   />
                 )}
                 {num(p.profitDrawnEgp ?? 0) !== 0 && (

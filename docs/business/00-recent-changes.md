@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,19 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**Costs with no cycle are the core partners' again** — 2026-12-22, owner ("expenses un assigned to cycles should be
+taken from business money like from the 4 partners shares … not recorded against all cycles"). On
+`feature/business-costs`, not merged; guesses marked in §8.
+
+- A server, a domain, rent — an expense with no cycle — is in no cycle's profit. The core partners share it equally and
+  each one's share comes out of his next payout. Investors pay none of it. The business's own net profit does not change.
+- Costs already shared to cycles: a settled cycle keeps its part; an open one drops it and the partners owe it instead.
+- A core partner cannot take early the profit his waiting costs will take.
+- A cost investors should bear is recorded on its cycle; the expense form says so.
+- Replaces the 2026-11-08 rule; needs no migration and no data step.
 
 ---
 

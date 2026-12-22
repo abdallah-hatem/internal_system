@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- API responses are parsed JSON; each caller names the field it reads */
 /**
- * Running costs (BUSINESS_LOGIC §8, 2026-11-08): an expense with no cycle is
- * shared equally to the cycles running on the day it is dated, inside their
- * profit. A cycle that sold out, funded by named people, built the way the
- * business builds one — an order, a leg, a check-in, a confirmed sale (§4) —
- * and the readings the running-cost tests compare before and after.
+ * Running costs (BUSINESS_LOGIC §8, 2026-12-22): an expense with no cycle is
+ * the core partners', equally, each one's share out of his next payout; no
+ * cycle bears it. A cycle that sold out, funded by named people, built the way
+ * the business builds one — an order, a leg, a check-in, a confirmed sale (§4)
+ * — and the readings the running-cost tests compare before and after.
  *
- * Running costs are the whole business's, so whatever earlier specs recorded
- * is shared too: these helpers read what is there rather than assuming
- * nothing is.
+ * Running costs are the whole business's, so whatever earlier specs left
+ * waiting is taken too: these helpers read what is waiting rather than
+ * assuming nothing is.
  */
 import { expect, type APIRequestContext, type test as Test } from '@playwright/test';
 import { API, apiCtx, daysAgo, today } from './fixtures';
@@ -95,9 +95,13 @@ export async function runningCosts(request: APIRequestContext, headers: Headers,
   expect(res.ok(), await res.text()).toBeTruthy();
   return (await res.json()).data as {
     spentEgp: string; sharedEgp: string; chargedEgp: string; waitingEgp: string; waitingAllTimeEgp: string;
-    cycles: { cycleId: string; code: string; status: string; sharedEgp: string }[];
+    partners: { userId: string; name: string; shareEgp: string; chargedEgp: string; waitingEgp: string; takesResidual: boolean; active: boolean }[];
+    cycles: { cycleId: string; code: string; sharedEgp: string }[];
   };
 }
+
+export const waitingFor = (rc: Awaited<ReturnType<typeof runningCosts>>, userId: string) =>
+  Number(rc.partners.find((p) => p.userId === userId)?.waitingEgp ?? 0);
 
 /** Calculate and approve; the id of the approved settlement. */
 export async function approved(mk: any, cycleId: string) {
@@ -122,13 +126,11 @@ export const cents = (n: number | string) => Math.round(Number(n) * 100);
 
 /**
  * A spec that records running costs owns them (LEARNINGS "A fixture should
- * own what it asserts on"). Since 2026-11-09 a running cost none of whose
- * cycles is settled yet is split again over every cycle that ran on its day
- * (§8) — and in a test run every cycle runs today — so a cost one test left
- * behind would go on moving into every cycle the rest of the run builds, and
- * every exact profit after it would be off by its part. After each test the
- * running costs it recorded are undone, through the API as a person would,
- * unless a settled cycle already holds a part (then it never moves anyway).
+ * own what it asserts on"). A cost left waiting comes out of the next payouts
+ * the rest of the run makes, and lowers what a partner may take early (§8), so
+ * every exact figure after it would be off. After each test the running costs
+ * it recorded are undone, through the API as a person would, unless a paid
+ * settlement already took a share of one (then nothing more can be done to it).
  * `ownRunningCosts(test)` in the spec file; `'all'` where the costs are built
  * in `beforeAll` and read by every test.
  */
@@ -153,11 +155,7 @@ export async function undoRunningCostsSince(request: APIRequestContext, since: D
      WHERE f.cycle_id IS NULL AND f.type = 'EXPENSE' AND f.direction = 'OUTFLOW'
        AND f.reversal_of_id IS NULL AND f.created_at >= '${since.toISOString()}'::timestamptz
        AND NOT EXISTS (SELECT 1 FROM financial_transactions r WHERE r.reversal_of_id = f.id)
-       AND NOT EXISTS (
-         SELECT 1 FROM running_cost_allocations a JOIN import_cycles c ON c.id = a.cycle_id
-          WHERE a.cost_entry_id = f.id
-            AND (c.status IN ('SETTLEMENT', 'CLOSED', 'CANCELLED')
-                 OR EXISTS (SELECT 1 FROM settlements s WHERE s.cycle_id = c.id AND s.status IN ('APPROVED', 'PAID'))));`)
+       AND NOT EXISTS (SELECT 1 FROM running_cost_charges c WHERE c.cost_entry_id = f.id AND c.released_at IS NULL);`)
     .split('\n')
     .filter(Boolean);
   if (ids.length === 0) return;
@@ -181,6 +179,6 @@ export async function undoRunningCostsSince(request: APIRequestContext, since: D
       INSERT INTO import_cycles (id, code, origin_type, currency, status, updated_at)
       VALUES (gen_random_uuid(), 'PARK-' || substr(md5(random()::text), 1, 8), 'UAE_DIRECT', 'EGP', 'CLOSED', now())
       RETURNING id)
-    , gone AS (DELETE FROM running_cost_allocations WHERE cost_entry_id IN (${list}))
+    , gone AS (DELETE FROM running_cost_shares WHERE cost_entry_id IN (${list}))
     UPDATE financial_transactions SET cycle_id = (SELECT id FROM sink) WHERE id IN (${list});`);
 }

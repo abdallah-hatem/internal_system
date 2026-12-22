@@ -29,10 +29,7 @@ import {
   putInByParticipant,
   remainderActivity,
 } from '../../common/remainder-reads';
-import {
-  assignWaitingRunningCosts,
-  releaseRunningCost,
-} from '../../common/running-cost-allocation';
+import { dropOpenCycleParts } from '../../common/running-cost-allocation';
 import { participantInputsOf } from '../settlements/settlement-math';
 import {
   planShape,
@@ -385,8 +382,6 @@ export class CycleRemainderService {
         where: { id: r.id },
         data: { remainderTransferId: moved.transfer.id },
       });
-      // It takes no share of the running costs (decision 2026-12-01, GUESS
-      // flagged to the owner): `loadCycleHistories` reads main cycles only.
       return { r, moved, capital, parent };
     });
 
@@ -409,7 +404,7 @@ export class CycleRemainderService {
   /**
    * Undo keep open (spec 15): while the parent's split is not agreed and
    * nothing has happened on the remainder, the goods go back to the parent
-   * through the move's own undo, its running-cost parts are shared again, and
+   * through the move's own undo, and
    * the remainder is CANCELLED — gone from the page, the lists and pickers.
    */
   async undo(parentId: string, reasonIn: string, actorId: string) {
@@ -442,16 +437,9 @@ export class CycleRemainderService {
       }
       await assertNoRemainderActivity(tx, r);
 
-      // A remainder takes no running costs (decision 2026-12-01); should one
-      // hold a part all the same (one kept open before that rule), it goes
-      // back to be shared again under the existing rules.
-      const parts = await tx.runningCostAllocation.findMany({
-        where: { cycleId: r.id },
-        select: { costEntryId: true },
-      });
-      for (const costId of new Set(parts.map((p) => p.costEntryId))) {
-        await releaseRunningCost(tx, costId);
-      }
+      // Should it hold a part of a running cost (one kept open before
+      // 2026-12-01), that part is the partners' now (§8, 2026-12-22).
+      await dropOpenCycleParts(tx);
       if (r.remainderTransferId) {
         await this.transfers.undoIn(tx, r.remainderTransferId, reason, actorId);
       }
@@ -469,7 +457,6 @@ export class CycleRemainderService {
           code: `${r.code} · undone ${r.id.slice(0, 8)}`,
         },
       });
-      await assignWaitingRunningCosts(tx);
       return r;
     });
 
