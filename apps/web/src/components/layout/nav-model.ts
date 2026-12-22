@@ -95,6 +95,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: 'money',
     items: [
+      // GET /payments — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller.
+      // Out of the menu from 2026-12-20; back at the owner's word, 2026-12-22.
+      // Contracts are a tab of it (`/payments?view=contracts`).
+      { key: 'payments', href: '/payments', roles: BOOKS_READERS },
       // GET /ledger — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller
       { key: 'ledger', href: '/ledger', roles: BOOKS_READERS },
     ],
