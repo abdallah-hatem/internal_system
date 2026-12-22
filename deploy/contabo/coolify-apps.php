@@ -4,7 +4,7 @@
 // Secrets stay in the root-owned /opt/sf files and are mounted; none are stored in Coolify.
 // No domain is set: sf-gate remains the only public way in.
 $suffix = (string) getenv('ALIAS_SUFFIX');
-$service = App\Models\Service::where('name', 'sf-review')->firstOrFail();
+$service = App\Models\Service::where('name', 'sf-gateway')->firstOrFail();
 $network = App\Models\StandaloneDocker::firstOrCreate(['server_id' => 0, 'network' => 'sf-review'], ['name' => 'sf-review']);
 $media = 'https://media.sfmotostore.com';
 $ui = fn ($app, $host) => ['APP' => $app, 'NEXT_PUBLIC_API_URL' => "https://$host/api/v1", 'NEXT_PUBLIC_SITE_URL' => 'https://sfmotostore.com', 'NEXT_PUBLIC_MEDIA_URL' => $media];
