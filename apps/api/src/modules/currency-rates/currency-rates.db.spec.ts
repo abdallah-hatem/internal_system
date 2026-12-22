@@ -1,5 +1,6 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this suite talks to a real, throwaway Postgres; that is its point
 import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CurrencyRatesService } from './currency-rates.service';
@@ -27,7 +28,15 @@ suite('a rate’s last move (Postgres)', () => {
     prisma = new PrismaClient({ datasources: { db: { url } } });
     const db = prisma as unknown as PrismaService;
     rates = new CurrencyRatesService(db, new AuditService(db));
-    actor = (await prisma.user.findFirstOrThrow()).id;
+    // Its own user: CI's database is migrated, not seeded, so it holds nobody.
+    const user = await prisma.user.create({
+      data: {
+        email: `rates-${randomUUID()}@example.com`,
+        passwordHash: 'x',
+        role: 'CORE_PARTNER',
+      },
+    });
+    actor = user.id;
   });
   const clean = async () => {
     await prisma.auditLog.deleteMany({
@@ -44,6 +53,7 @@ suite('a rate’s last move (Postgres)', () => {
   beforeEach(clean);
   afterAll(async () => {
     await clean();
+    await prisma.user.delete({ where: { id: actor } });
     await prisma.$disconnect();
   });
 
