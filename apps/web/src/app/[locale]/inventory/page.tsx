@@ -392,7 +392,7 @@ function InventoryPageContent() {
               data-testid="group-by-product"
               onClick={() => setGroupBy('product')}
               className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold',
                 groupBy === 'product'
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground',
@@ -407,7 +407,7 @@ function InventoryPageContent() {
               data-testid="group-by-cycle"
               onClick={() => setGroupBy('cycle')}
               className={cn(
-                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold',
                 groupBy === 'cycle'
                   ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground',

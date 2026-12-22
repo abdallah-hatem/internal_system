@@ -114,7 +114,6 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       className={`
         flex items-center gap-3 rounded-[6px] px-3 py-2.5 text-sm font-semibold
-        transition-colors duration-150
         ${active
           ? 'bg-[#D8222C] text-white shadow-xs'
           : 'text-[#CCD0D9] hover:bg-white/10 hover:text-white'}

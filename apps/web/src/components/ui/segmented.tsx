@@ -42,7 +42,7 @@ export function Segmented<V extends string>({
             data-value={o.value}
             onClick={() => onChange(o.value)}
             className={cn(
-              'min-h-9 cursor-pointer px-3 py-1 transition-colors sm:min-h-0',
+              'min-h-9 cursor-pointer px-3 py-1 sm:min-h-0',
               on ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >

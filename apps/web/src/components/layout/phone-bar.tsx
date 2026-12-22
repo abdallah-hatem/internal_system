@@ -36,7 +36,7 @@ export function PhoneBar({
   const cell = `
     flex min-h-14 flex-col items-center justify-center gap-0.5 px-1
     text-[11px] font-medium leading-tight cursor-pointer select-none
-    touch-manipulation transition-colors duration-150
+    touch-manipulation
   `;
   const tone = (active: boolean) =>
     active ? 'text-primary' : 'text-muted-foreground active:text-foreground';

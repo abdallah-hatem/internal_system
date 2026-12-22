@@ -381,7 +381,7 @@ export default function CustomerPage() {
               aria-selected={active}
               data-testid={`customer-tab-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 pb-3 pt-1 text-sm transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 pb-3 pt-1 text-sm ${
                 active
                   ? 'border-primary font-bold text-foreground'
                   : 'border-transparent font-medium text-muted-foreground hover:text-foreground'

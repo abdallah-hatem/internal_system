@@ -103,7 +103,7 @@ export function CycleTabs({
             onClick={() => setTab(item.key)}
             onKeyDown={(e) => onTabKeyDown(e, i)}
             className={cn(
-              'inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors',
+              'inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold',
               active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >

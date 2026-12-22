@@ -187,7 +187,7 @@ export function FilterPills<V extends string>({
             data-value={o.value}
             onClick={() => onChange(o.value)}
             className={cn(
-              'min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0',
+              'min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium sm:min-h-0',
               on
                 ? 'border border-primary bg-primary text-primary-foreground'
                 : 'border border-border bg-card text-muted-foreground hover:bg-muted',

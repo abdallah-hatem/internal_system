@@ -72,7 +72,7 @@ export function TabBar<K extends string>({
             onClick={() => onChange(tab.key)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              'shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] px-4 py-2 text-sm font-bold transition-colors',
+              'shrink-0 cursor-pointer whitespace-nowrap rounded-[6px] px-4 py-2 text-sm font-bold',
               selected
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:text-foreground',

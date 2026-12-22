@@ -327,7 +327,7 @@ export function ProfitAndLossSection() {
                   aria-pressed={active}
                   onClick={() => p !== period && go(p)}
                   className={cn(
-                    'cursor-pointer rounded-[4px] px-3 py-1.5 text-xs font-bold transition-colors',
+                    'cursor-pointer rounded-[4px] px-3 py-1.5 text-xs font-bold',
                     active
                       ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground',

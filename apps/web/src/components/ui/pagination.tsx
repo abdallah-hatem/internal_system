@@ -122,7 +122,7 @@ export function Pagination({ page, totalPages, onPageChange, totalItems, pageSiz
               key={p}
               onClick={(event) => changePage(p, event.currentTarget)}
               aria-current={p === page ? 'page' : undefined}
-              className={`cursor-pointer min-w-[32px] tabular-nums h-8 px-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`cursor-pointer min-w-[32px] tabular-nums h-8 px-2 rounded-lg text-sm font-medium ${
                 p === page
                   ? 'bg-primary-600 text-white'
                   : 'text-gray-600 hover:bg-gray-100'
