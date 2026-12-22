@@ -41,6 +41,8 @@ const nextConfig: NextConfig = {
   // @sf/shared lives two folders up (packages/shared), linked by npm.
   turbopack: { root: path.join(__dirname, '../..') },
   outputFileTracingRoot: path.join(__dirname, '../..'),
+  // The server image runs only the files Next.js traces. Vercel and local runs keep the default output.
+  ...(process.env.BUILD_STANDALONE === '1' ? { output: 'standalone' as const } : {}),
   images: {
     remotePatterns: hosts,
     ...(allowsLocal ? { dangerouslyAllowLocalIP: true } : {}),

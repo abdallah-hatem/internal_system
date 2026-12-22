@@ -21,7 +21,8 @@ services:
   sf-site:
     image: localhost/sf-site:20261221
     pull_policy: never
-    command: ["node", "--env-file=/run/keys", "node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+    # server.js is the traced image. The other branch starts an image from before it, so a rollback still runs.
+    command: ["sh", "-c", "if [ -f server.js ]; then exec node --env-file=/run/keys server.js; else exec node --env-file=/run/keys node_modules/next/dist/bin/next start -H 0.0.0.0 -p 3000; fi"]
     volumes:
       - /opt/sf/site.env:/run/keys:ro
     networks: [sf-review]
