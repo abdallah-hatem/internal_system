@@ -27,9 +27,12 @@ else:
     print(r["conclusion"] if r["status"]=="completed" else "waiting")
 ' "$sha" "$repo"
 }
+# The owner's default since 2026-12-22: with the file release-now here, a push is released while
+# its checks still run. Checks that already failed always stop it. Remove the file to wait again.
+may_release() { [[ $1 == success || ( $1 == waiting && -e release-now ) ]]; }
 status=$(ci_status)
 echo "prod $sha CI $status"
-[[ $status == success ]] || exit 0
+may_release "$status" || exit 0
 [[ ${1:-} != --check ]] || exit 0
 [[ ! -e paused && ! -e failed-"$sha" ]] || exit 0
 [[ $(docker inspect sf-review-db --format '{{range .Mounts}}{{.Name}}{{end}}') == sf-review-postgres ]]
@@ -68,7 +71,8 @@ for asset in deploy/contabo/{gate.mjs,soon.html} apps/site/public/{sf-moto.svg,i
   install -m644 "$src/$asset" "$work/assets/"
 done
 mv "$work/assets/hero-headset.png" "$work/assets/hero.png"
-[[ $(tip) == "$sha" && $(ci_status) == success && ! -e paused ]] || exit 0
+[[ $(tip) == "$sha" && ! -e paused ]] || exit 0
+may_release "$(ci_status)" || exit 0
 cp -a preview "$work/previous"
 previous=$(cat deployed.sha)
 switched=()
