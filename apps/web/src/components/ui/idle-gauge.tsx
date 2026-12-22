@@ -35,7 +35,7 @@ export function IdleGauge({ children }: { children?: ReactNode }) {
         })}
         <line x1={CX} y1={CY} x2={CX - 48} y2={CY} strokeWidth={4} className="gauge-needle stroke-primary" />
       </svg>
-      <span className="absolute bottom-0 left-1/2 grid size-11 -translate-x-1/2 translate-y-1.5 place-items-center rounded-full border border-border bg-card text-muted-foreground">
+      <span className="absolute inset-x-0 bottom-0 mx-auto grid size-11 translate-y-1.5 place-items-center rounded-full border border-border bg-card text-muted-foreground">
         {children}
       </span>
     </div>

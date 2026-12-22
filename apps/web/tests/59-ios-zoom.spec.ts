@@ -15,6 +15,7 @@
  */
 import { test, expect, devices } from '@playwright/test';
 import { WEB } from './support/env';
+import { login } from './support/ui';
 
 /** Every font-size, in px, of the controls a person can focus on this page. */
 function sizes() {
@@ -33,8 +34,11 @@ test.describe('No zoom on focus', () => {
   test('TC-ZOOM-01: office fields are at least 16px on a touch device', async ({ browser }) => {
     const ctx = await browser.newContext({ ...devices['iPhone 13'] });
     const page = await ctx.newPage();
-    await page.goto(`${WEB}/en/login`);
-    await page.locator('input').first().waitFor();
+    // Not the login page: its one big field is 16px by design (2026-12-22), so
+    // it would pass with the rule gone. Sales has the ordinary 14px fields.
+    await login(page);
+    await page.goto(`${WEB}/en/sales`);
+    await page.getByPlaceholder(/search/i).filter({ visible: true }).first().waitFor();
 
     // The media query is `pointer: coarse`; if the emulation does not report
     // that, the test proves nothing and should say so rather than pass.
@@ -54,8 +58,11 @@ test.describe('No zoom on focus', () => {
     // asked for, and zoom cannot happen there anyway.
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
-    await page.goto(`${WEB}/en/login`);
-    await page.locator('input').first().waitFor();
+    // Not the login page: its one big field is 16px by design (2026-12-22), so
+    // it would pass with the rule gone. Sales has the ordinary 14px fields.
+    await login(page);
+    await page.goto(`${WEB}/en/sales`);
+    await page.getByPlaceholder(/search/i).filter({ visible: true }).first().waitFor();
 
     const found = await page.evaluate(sizes);
     expect(found.some((f) => f.px < 16)).toBe(true);

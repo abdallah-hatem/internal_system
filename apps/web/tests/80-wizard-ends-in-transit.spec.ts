@@ -270,9 +270,11 @@ test.describe('The wizard ends at ordered / in transit', () => {
     await expect(page.locator('input[type="hidden"][name="leg1_departedOn"]')).toHaveValue(daysAgo(4));
 
     // And back a step and forward again.
-    // exact: the wizard also has "Back to the cycle" now.
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
+    // Every step is on one page and its name scrolls to it (New cycle B, 2026-12-22).
+    await page.getByRole('button', { name: 'Purchase Order' }).click();
+    await expect(page.getByTestId('wizard-saved-order')).toBeVisible();
+    await page.getByRole('button', { name: /shipping/i }).first().click();
+    await expect(tracking).toBeInViewport();
     await expect(tracking).toHaveValue(`TRK-${stamp}`);
   });
 
