@@ -47,7 +47,9 @@ vi.mock('@/lib/api', () => ({
           data: { data: rows, meta: { nextCursor: null, page: 1, pageSize: 10, total: rows.length, totalPages: 1 } },
         });
       if (url === '/sales/orders') return page(data.orders);
-      if (/^\/sales\/orders\/[^/]+\/history$/.test(url)) return Promise.resolve({ data: { data: null } });
+      if (/^\/sales\/orders\/[^/]+\/history$/.test(url)) {
+        return Promise.resolve({ data: { data: { events: [], products: [], owes: '0.00', replayedOwes: '0.00' } } });
+      }
       // No shop here holds samples (it would otherwise read as an order with id "samples-at-shop").
       if (url.startsWith('/sales/orders/samples-at-shop')) return Promise.resolve({ data: { data: [] } });
       const m = url.match(/^\/sales\/orders\/([^/]+)$/);
@@ -163,7 +165,7 @@ describe('Confirm & paid in the order popup', () => {
     renderPage();
     await openOrder(orderNo);
     // The popup has drawn the order before anything is said about its buttons.
-    await screen.findByTestId('tab-orderDetails');
+    await screen.findByTestId('order-details');
     expect(screen.queryByTestId('order-confirm-paid')).toBeNull();
   });
 

@@ -675,8 +675,6 @@
     "lineTotal": "إجمالي الصنف",
     "confirm": "تأكيد الطلب",
     "cancel": "إلغاء الطلب",
-    "allocations": "التعيينات",
-    "paymentHistory": "سجل المدفوعات",
     "draft": "مسودة",
     "confirmed": "مؤكد",
     "partiallyPaid": "مدفوع جزئياً",
@@ -731,8 +729,6 @@
     "noItemsHint": "كل صنف منتج بكميته وسعره.",
     "noAllocationsTitle": "لم يُخصَّص مخزون بعد",
     "noAllocationsDraftHint": "يُسحب المخزون من التشغيلات عند تأكيد الطلب.",
-    "noPaymentsTitle": "لا توجد مدفوعات على هذا الطلب بعد",
-    "noPaymentsHint": "تظهر هنا الأموال التي يدفعها العميل عن هذا الطلب.",
     "noPaymentsDraftHint": "لا يُقبل دفع على المسودة حتى يتم تأكيدها.",
     "walkIn": "زبون عابر",
     "walkInCustomer": "زبون عابر",
@@ -741,6 +737,16 @@
     "walkInPaidBy": "مدفوع بالكامل الآن · {method}",
     "walkInSold": "تم البيع والتحصيل",
     "walkInNoBalance": "مدفوع في الحال",
+    "details": {
+      "openHint": "افتح صنفاً لترى مخزونه وتكلفته",
+      "openProduct": "افتح المنتج",
+      "happened": "ماذا حدث",
+      "paid": "المدفوع",
+      "stillOwed": "المتبقي",
+      "closed": "مغلق، لا يوجد رصيد مستحق",
+      "worthNow": "القيمة الآن بعد المرتجعات وتخفيض الأسعار. بيع بـ <amount></amount>",
+      "more": "المزيد"
+    },
     "sheet": {
       "kind": "نوع الطلب",
       "shopOrder": "طلب متجر",
@@ -935,12 +941,6 @@
       "previewFailed": "تعذّر حساب التغيير"
     },
     "history": {
-      "detailsTab": "الطلب",
-      "tab": "السجل",
-      "tabsLabel": "عروض الطلب",
-      "products": "لكل منتج",
-      "timeline": "التسلسل الزمني",
-      "product": "المنتج",
       "startedWith": "البداية",
       "returned": "المرتجع",
       "holds": "عنده الآن",
@@ -978,7 +978,6 @@
     },
     "valueNow": {
       "soldAt": "بيع بـ <amount></amount>",
-      "was": "كان <amount></amount>",
       "held": "{returned} مرتجع · {held} لدى المحل",
       "nowTitle": "القيمة الآن بعد المرتجعات وتخفيض الأسعار"
     }

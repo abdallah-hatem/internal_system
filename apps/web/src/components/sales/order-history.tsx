@@ -10,11 +10,10 @@ import { useNumberFormat } from '@/lib/numbers';
 import { useCodeLabel } from '@/lib/labels';
 import { localName } from '@/lib/localized-name';
 import { cn } from '@/lib/utils';
-import { DataTable, type Column } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
-import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonRegion, repeat } from '@/components/ui/skeleton';
 
 /**
  * An order's full history (BUSINESS_LOGIC §4 "An order's full history", owner
@@ -113,24 +112,33 @@ const METHOD_KIND: Partial<Record<HistoryKind, 'paymentMethod' | 'refund'>> = {
 /** The dot's colour says what kind of thing happened, never how much. */
 const DOT: Record<HistoryKind, string> = {
   CREATED: 'bg-muted-foreground',
-  SAMPLES_LEFT: 'bg-accent-500',
-  CONFIRMED: 'bg-primary',
-  SAMPLES_BOUGHT: 'bg-primary',
+  SAMPLES_LEFT: 'bg-warning',
+  CONFIRMED: 'bg-info',
+  SAMPLES_BOUGHT: 'bg-info',
   // Units of a samples order bought in another sale, or some sent back (§4, owner 2026-10-27).
-  SAMPLES_INTO_SALE: 'bg-primary',
+  SAMPLES_INTO_SALE: 'bg-info',
   SAMPLES_PART_RETURNED: 'bg-muted-foreground',
   PAYMENT: 'bg-success',
   REVERSAL: 'bg-destructive',
-  RETURN: 'bg-accent-500',
-  PRICE_ADJUSTED: 'bg-accent-500',
+  RETURN: 'bg-warning',
+  PRICE_ADJUSTED: 'bg-stock',
   SAMPLES_RETURNED: 'bg-muted-foreground',
   SAMPLES_WRITTEN_OFF: 'bg-destructive',
   CANCELLED: 'bg-destructive',
 };
 
-export function OrderHistory({ orderId, currency = 'EGP' }: { orderId: string; currency?: string }) {
+export function OrderHistory({
+  orderId,
+  currency = 'EGP',
+  draft = false,
+}: {
+  orderId: string;
+  currency?: string;
+  /** Not confirmed: nothing is owed and nothing can be paid, so it says that instead of two zeros. */
+  draft?: boolean;
+}) {
   const t = useTranslations('sales.history');
-  const locale = useLocale();
+  const ts = useTranslations('sales');
   const { formatNumber } = useNumberFormat();
   const history = useOrderHistory(orderId);
 
@@ -149,55 +157,6 @@ export function OrderHistory({ orderId, currency = 'EGP' }: { orderId: string; c
   }
 
   const data = history.data;
-  const productColumns: Column<HistoryProduct>[] = [
-    {
-      key: 'product',
-      header: t('product'),
-      width: 'auto',
-      kind: 'name',
-      title: (p) => localName({ name: p.product, nameAr: p.productAr }, locale),
-      cell: (p) => <LatinText>{localName({ name: p.product, nameAr: p.productAr }, locale)}</LatinText>,
-      skeleton: { kind: 'text', share: '70%' },
-    },
-    ...(
-      [
-        ['startedWith', 'startedWith'],
-        ['returned', 'returned'],
-        ['holds', 'holds'],
-      ] as const
-    ).map(
-      ([key, label]): Column<HistoryProduct> => ({
-        key,
-        header: t(label),
-        width: '6.5rem',
-        kind: 'value',
-        align: 'end',
-        className: 'tabular-nums',
-        cell: (p) => formatNumber(p[key]),
-        cellProps: (p) => ({ 'data-testid': `history-${key}-${p.saleItemId}` }),
-      }),
-    ),
-    {
-      key: 'soldAt',
-      header: t('soldAt'),
-      width: '8rem',
-      kind: 'value',
-      align: 'end',
-      hiddenBelow: 'sm',
-      className: 'tabular-nums',
-      cell: (p) => <Money value={p.soldAt} currency={currency} />,
-    },
-    {
-      key: 'priceNow',
-      header: t('priceNow'),
-      width: '8rem',
-      kind: 'value',
-      align: 'end',
-      className: (p) => cn('tabular-nums', toCents(p.priceNow) < toCents(p.soldAt) && 'font-medium text-foreground'),
-      cell: (p) => <Money value={p.priceNow} currency={currency} />,
-      cellProps: (p) => ({ 'data-testid': `history-price-now-${p.saleItemId}` }),
-    },
-  ];
 
   const last = data.events[data.events.length - 1];
   // Both figures are the API's; the browser only says whether they agree.
@@ -205,54 +164,7 @@ export function OrderHistory({ orderId, currency = 'EGP' }: { orderId: string; c
   const agrees = toCents(endsAt) === toCents(data.owes);
 
   return (
-    <div className="space-y-6" data-testid="order-history">
-      <section>
-        <h3 className="mb-3 text-sm font-semibold text-foreground">{t('products')}</h3>
-        <DataTable
-          className="hidden sm:block"
-          frame="none"
-          density="compact"
-          autoMin="8rem"
-          columns={productColumns}
-          rows={data.products}
-          rowKey={(p) => p.saleItemId}
-          testId="history-products"
-        />
-        {/* A phone has no room for five columns side by side: the same figures,
-            one product to a card, rather than a table to scroll sideways. */}
-        <ul className="space-y-2 sm:hidden" data-testid="history-products-cards">
-          {data.products.map((p) => (
-            <li key={p.saleItemId} className="rounded-lg border border-border px-3 py-2">
-              <p className="truncate text-sm font-medium text-foreground">
-                <LatinText>{localName({ name: p.product, nameAr: p.productAr }, locale)}</LatinText>
-              </p>
-              <dl className="mt-1.5 grid grid-cols-3 gap-x-2 gap-y-1.5 text-xs">
-                {(
-                  [
-                    ['startedWith', formatNumber(p.startedWith)],
-                    ['returned', formatNumber(p.returned)],
-                    ['holds', formatNumber(p.holds)],
-                  ] as const
-                ).map(([key, value]) => (
-                  <div key={key} className="min-w-0">
-                    <dt className="truncate text-muted-foreground">{t(key)}</dt>
-                    <dd className="tabular-nums text-foreground">{value}</dd>
-                  </div>
-                ))}
-                <div className="col-span-3 flex items-baseline justify-between gap-3 border-t border-border pt-1.5">
-                  <dt className="text-muted-foreground">{t('priceNow')}</dt>
-                  <dd className="whitespace-nowrap tabular-nums font-medium text-foreground">
-                    <Money value={p.priceNow} currency={currency} />
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h3 className="mb-3 text-sm font-semibold text-foreground">{t('timeline')}</h3>
+    <div className="space-y-4" data-testid="order-history">
         {data.events.length === 0 ? (
           <EmptyState size="compact" icon={HistoryIcon} title={t('empty')} description={t('emptyHint')} />
         ) : (
@@ -269,8 +181,11 @@ export function OrderHistory({ orderId, currency = 'EGP' }: { orderId: string; c
             ))}
           </ol>
         )}
-      </section>
 
+      {/* A draft owes nothing to add up to yet. */}
+      {draft ? (
+        <p className="text-xs text-muted-foreground">{ts('noPaymentsDraftHint')}</p>
+      ) : (
       <dl
         className="grid grid-cols-1 gap-1.5 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"
         data-testid="history-totals"
@@ -288,6 +203,7 @@ export function OrderHistory({ orderId, currency = 'EGP' }: { orderId: string; c
           </dd>
         </div>
       </dl>
+      )}
       {!agrees && (
         <p
           role="alert"
@@ -411,19 +327,20 @@ function TimelineEvent({
         )}
 
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-          <span className="tabular-nums text-muted-foreground">
-            {event.amount !== null && (
-              <>
+          <span className="inline-flex flex-wrap gap-x-2 tabular-nums text-muted-foreground">
+            {/* Said once when it is also what it did to the balance; a refund always, since cash back moves no balance. */}
+            {event.amount !== null && (event.kind === 'RETURN' || Math.abs(effect) !== toCents(event.amount)) && (
+              <span>
                 {event.kind === 'RETURN' ? `${t('refund')}: ` : ''}
                 <Money value={event.amount} currency={currency} />
-              </>
+              </span>
             )}
             {effect !== 0 && (
               <span
                 data-testid="history-event-effect"
-                className={cn('ms-2 text-xs', effect < 0 ? 'text-success' : 'text-foreground')}
+                className={cn(effect < 0 ? 'text-success' : 'text-foreground')}
               >
-                (<SignedMoney cents={effect} currency={currency} />)
+                <SignedMoney cents={effect} currency={currency} />
               </span>
             )}
           </span>
@@ -447,25 +364,11 @@ function SignedMoney({ cents, currency }: { cents: number; currency: string }) {
   );
 }
 
-/** Traces the timeline: a table of three rows, then dots down a rail with two lines each. */
+/** Traces the timeline: dots down a rail with two lines each. */
 export function OrderHistorySkeleton() {
   return (
     <SkeletonRegion className="space-y-6" testId="order-history-skeleton">
       <div>
-        <SkeletonText size="sm" className="mb-3 w-24" />
-        <div className="space-y-2">
-          {repeat(3, (i) => (
-            <div key={i} className="flex items-center justify-between gap-4">
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-4 w-12" />
-              <Skeleton className="h-4 w-12" />
-              <Skeleton className="h-4 w-20" />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div>
-        <SkeletonText size="sm" className="mb-3 w-20" />
         {repeat(4, (i) => (
           <div key={i} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 pb-5">
             <span className="flex justify-center">

@@ -413,6 +413,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await showAllSales(page);
     await page.getByPlaceholder(en.sales.search).fill(sold.body.data.orderNo);
     await page.locator(`[data-testid="sale-row"][data-order-no="${sold.body.data.orderNo}"]`).press('Enter');
+    await page.getByTestId('order-more').click();
     await page.getByRole('button', { name: en.sales.recordReturn }).click();
     const refund = page.getByRole('combobox').filter({ hasText: en.sales.cashRefund });
     await expect(refund).toBeVisible();

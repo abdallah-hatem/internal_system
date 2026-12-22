@@ -73,28 +73,6 @@ export function LineHeldNote({ line }: { line: LineNow }) {
   );
 }
 
-/**
- * The unit price cell: as sold, or — once lowered — the price now with
- * "was …" (the price per unit it was sold at) under it.
- */
-export function LineUnitPrice({ line, sold }: { line: LineNow; sold: React.ReactNode }) {
-  const t = useTranslations('sales.valueNow');
-  const { formatAmount } = useNumberFormat();
-  if (!line.priceCut || line.unitPriceNow == null) return <>{sold}</>;
-  return (
-    <span className="inline-block">
-      <bdi dir="ltr" data-testid="unit-price-now" className="block font-medium text-foreground">
-        {formatAmount(line.unitPriceNow)}
-      </bdi>
-      <Under testId="unit-price-was">
-        {t.rich('was', {
-          amount: () => <bdi dir="ltr">{formatAmount(line.soldUnitPrice)}</bdi>,
-        })}
-      </Under>
-    </span>
-  );
-}
-
 /** The line total cell: what the line is worth now, and "sold at …" when it moved. */
 export function LineTotalNow({ line, currency }: { line: LineNow; currency?: string }) {
   const t = useTranslations('sales.valueNow');

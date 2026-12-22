@@ -42,6 +42,9 @@ vi.mock('@/lib/api', () => ({
           data: { data: rows, meta: { nextCursor: null, page: 1, pageSize: 10, total: rows.length, totalPages: 1 } },
         });
       if (url === '/sales/orders') return page(data.orders);
+      if (/^\/sales\/orders\/[^/]+\/history$/.test(url)) {
+        return Promise.resolve({ data: { data: { events: [], products: [], owes: '0.00', replayedOwes: '0.00' } } });
+      }
       const m = url.match(/^\/sales\/orders\/([^/]+)$/);
       if (m) return Promise.resolve({ data: { data: data.detail[m[1]] } });
       return page([]);
@@ -120,6 +123,7 @@ function renderPage(locale: 'en' | 'ar' = 'en') {
 async function openReturned() {
   const table = await screen.findByTestId('sales-table');
   fireEvent.click(table.querySelector<HTMLElement>('[data-testid="sale-row"][data-order-no="ORD-2026-00042"]')!);
+  fireEvent.click(await screen.findByTestId('order-more'));
   fireEvent.click(await screen.findByTestId('samples-returned'));
   return screen.findByTestId('samples-return-dialog');
 }
@@ -213,7 +217,8 @@ describe('Returned — some samples, not all', () => {
     fireEvent.click(within(dialog.closest('[role="dialog"]') as HTMLElement).getByRole('button', { name: en.common.cancel }));
     await waitFor(() => expect(screen.queryByTestId('samples-return-dialog')).toBeNull());
 
-    fireEvent.click(await screen.findByTestId('samples-returned'));
+    fireEvent.click(await screen.findByTestId('order-more'));
+  fireEvent.click(await screen.findByTestId('samples-returned'));
     dialog = await screen.findByTestId('samples-return-dialog');
     expect(qtyOf(dialog, 'p-1').value).toBe('5');
     expect(qtyOf(dialog, 'p-2').value).toBe('2');
@@ -305,6 +310,7 @@ describe('the order number in the Returned and Write off titles stays whole (UI 
       renderPage(locale);
       const table = await screen.findByTestId('sales-table');
       fireEvent.click(table.querySelector<HTMLElement>('[data-testid="sale-row"][data-order-no="ORD-2026-00042"]')!);
+      fireEvent.click(await screen.findByTestId('order-more'));
       fireEvent.click(await screen.findByTestId('samples-write-off'));
       await screen.findByTestId('samples-write-off-confirm');
       const title = titleOf(m.sales.samples.writeOffTitle.split('{')[0]);

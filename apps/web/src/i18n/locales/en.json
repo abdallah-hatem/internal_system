@@ -675,8 +675,6 @@
     "lineTotal": "Line Total",
     "confirm": "Confirm Order",
     "cancel": "Cancel Order",
-    "allocations": "Allocations",
-    "paymentHistory": "Payment History",
     "draft": "Draft",
     "confirmed": "Confirmed",
     "partiallyPaid": "Partially Paid",
@@ -731,8 +729,6 @@
     "noItemsHint": "Each line is a product, its quantity and price.",
     "noAllocationsTitle": "No stock assigned yet",
     "noAllocationsDraftHint": "Stock is taken from batches when the order is confirmed.",
-    "noPaymentsTitle": "No payments against this order yet",
-    "noPaymentsHint": "Money the customer pays toward this order is listed here.",
     "noPaymentsDraftHint": "A draft takes no payment until it is confirmed.",
     "walkIn": "Walk-in",
     "walkInCustomer": "Walk-in",
@@ -741,6 +737,16 @@
     "walkInPaidBy": "Paid in full now · {method}",
     "walkInSold": "Sold and paid",
     "walkInNoBalance": "paid on the spot",
+    "details": {
+      "openHint": "open one for its stock and cost",
+      "openProduct": "Open product",
+      "happened": "What happened",
+      "paid": "Paid",
+      "stillOwed": "Still owed",
+      "closed": "Closed, no balance due",
+      "worthNow": "Worth now, after returns and price cuts. Sold at <amount></amount>",
+      "more": "More"
+    },
     "sheet": {
       "kind": "Kind of order",
       "shopOrder": "Shop order",
@@ -935,12 +941,6 @@
       "previewFailed": "Could not work out the change"
     },
     "history": {
-      "detailsTab": "Order",
-      "tab": "History",
-      "tabsLabel": "Order views",
-      "products": "Per product",
-      "timeline": "Timeline",
-      "product": "Product",
       "startedWith": "Started with",
       "returned": "Returned",
       "holds": "Holds now",
@@ -978,7 +978,6 @@
     },
     "valueNow": {
       "soldAt": "sold at <amount></amount>",
-      "was": "was <amount></amount>",
       "held": "{returned} returned · {held} held",
       "nowTitle": "Worth now, after returns and price cuts"
     }

@@ -7,9 +7,7 @@ import { fetchAll, useAllRecords } from '@/lib/list-all';
 import { useServerList } from '@/lib/server-list';
 import { SalesBuyerFilter } from '@/components/sales/sales-buyer-filter';
 import { CustomerLink, ProductLink } from '../../../components/ui/entity-link';
-import { BatchRef } from '../../../components/ui/batch-ref';
 import { Money } from '../../../components/ui/money';
-import { useNumberFormat } from '@/lib/numbers';
 
 import { useTranslations, useLocale } from 'next-intl';
 import { localName } from '@/lib/localized-name';
@@ -23,8 +21,6 @@ import { useToast } from '../../../components/ui/toast';
 import { TextareaField } from '../../../components/ui/textarea-field';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { useCodeLabel } from '../../../lib/labels';
-import { usePriceCheck } from '@/lib/price-check';
-import { BelowCostSummary } from '@/components/sales/below-cost';
 import {
   SaleOrderForm,
   type SavedOrder,
@@ -34,8 +30,7 @@ import {
 } from '../../../components/sales/SaleOrderForm';
 import {
   Plus, Loader2, Clock, X,
-  CheckCircle, Ban, Package,
-  Undo2, ShoppingCart, Wallet, FileText, PackageOpen, PackageX, PackageCheck,
+  Ban, ShoppingCart, Wallet, FileText, PackageX,
 } from '@/components/ui/icons';
 import Link from 'next/link';
 import {
@@ -51,124 +46,20 @@ import { downloadCsv, datedFilename } from '@/lib/export-csv';
 import { businessToday } from '@/lib/dates';
 import { Download } from '@/components/ui/icons';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, type Column } from '@/components/ui/data-table';
 import { Dialog } from '@/components/ui/dialog';
-import { ContractButton, ContractPlanDialog, type ContractSale } from '@/components/sales/contract-plan';
-import { AdjustPriceButton, AdjustPriceDialog } from '@/components/sales/adjust-price';
-import { OrderHistory } from '@/components/sales/order-history';
+import { ContractPlanDialog } from '@/components/sales/contract-plan';
+import { AdjustPriceDialog } from '@/components/sales/adjust-price';
+import { OrderDetailsDialog, type SaleOrder } from '@/components/sales/order-details-dialog';
+import { OrderStatusBadge } from '@/components/sales/order-status-badge';
 import { ReturnSamplesDialog } from '@/components/sales/return-samples-dialog';
 import { ReturnRefundMethod } from '@/components/sales/return-refund-method';
-import { LineHeldNote, LineTotalNow, LineUnitPrice, OrderTotal } from '@/components/sales/value-now';
-import { TabBar } from '@/components/ui/tab-bar';
-import { isSamplesStatus, samplesUnits } from '@/lib/samples';
-import { useCan } from '@/lib/can';
+import { OrderTotal } from '@/components/sales/value-now';
+import { isSamplesStatus } from '@/lib/samples';
 import { isolateCodes } from '@/components/layout/isolate-codes';
 import { ListToolbar } from '@/components/ui/list-toolbar';
 import { Select } from '@/components/ui/select';
 import { SalesSummary } from '@/components/summary/tab-summaries';
-// ─── Types ────────────────────────────────────────────────────────────
-interface SaleOrder {
-  /** The branch it was sold to (§7, 2026-10-25); null on the owner. */
-  branch?: { id: string; name: string } | null;
-  id: string;
-  orderNo: string;
-  customerId: string;
-  /** `isWalkIn`: the shared walk-in record (§4) — shown as "Walk-in", never as a name. */
-  customer?: { displayName: string; isWalkIn?: boolean };
-  channel: string;
-  status: string;
-  total: number;
-  /** What it is worth now: sold less returns less price cuts (§4, 2026-10-22), the API's figure. */
-  valueNowEgp?: string;
-  outstanding: number;
-  currency: string;
-  version: number;
-  createdAt: string;
-  /** When it was ordered — what the date filter reads (BUSINESS_LOGIC §4). */
-  orderedAt?: string;
-  items?: SaleOrderItem[];
-  paymentAllocations?: PaymentAllocation[];
-  /** The sale's instalment plan, from the detail (§7, 2026-10-16). */
-  contractPlan?: ContractSale['contractPlan'];
-  /**
-   * Samples left at a shop (§4, samples at shops), worked out by the API:
-   * units out, the day left, days since, the reminder day. Null for an order
-   * that never was samples.
-   */
-  samples?: {
-    open: boolean;
-    unitsOut: string;
-    leftOn: string;
-    daysAtShop: number;
-    reminderOn: string;
-    remindedAt: string | null;
-    decidedAt: string | null;
-    /** The sales its units went into (§4, owner 2026-10-27), from the detail. */
-    soldInto?: { id: string; orderNo: string }[];
-  } | null;
-}
-
-interface PaymentAllocation {
-  id: string;
-  paymentId: string;
-  amount: number;
-  payment?: PaymentRecord;
-}
-
-interface SaleOrderItem {
-  id: string;
-  productId: string;
-  product?: { name: string; nameAr?: string | null; sku: string };
-  quantity: number;
-  unitPrice: number;
-  discount: number;
-  lineTotal?: number | string;
-  /** Bought from this samples order (§4, owner 2026-10-27), from the detail. */
-  fromSamplesOrder?: { id: string; orderNo: string } | null;
-  /** The line now (§4, 2026-10-22), from the API: units back and held, price and worth now. */
-  returnedQty?: string;
-  heldQty?: string;
-  soldUnitPrice?: string;
-  unitPriceNow?: string;
-  priceCut?: boolean;
-  lineValueNow?: string;
-  allocatedQty: number;
-  allocations?: {
-    id: string;
-    inventoryBatchId?: string;
-    qty: number;
-    unitCostEgp?: number | string;
-    cogsEgp?: number | string;
-    batch?: { batchNo: string };
-    /** The batch as a person knows it: its cycle and the day it was checked in. */
-    inventoryBatch?: { createdAt?: string; cycle?: { code: string } | null } | null;
-  }[];
-}
-
-interface PaymentRecord {
-  id: string;
-  amount: number;
-  method: string;
-  reference: string;
-  receivedOn: string;
-}
-
 const SALES_PAGE_SIZE = 9;
-
-const STATUS_COLORS: Record<string, string> = {
-  DRAFT: 'bg-muted text-muted-foreground',
-  CONFIRMED: 'bg-info/12 text-info',
-  PARTIALLY_PAID: 'bg-warning/15 text-warning',
-  PAID: 'bg-success/12 text-success',
-  CANCELLED: 'bg-destructive/12 text-destructive',
-  RETURNED: 'bg-stock/14 text-stock',
-  // Samples at a shop (§4): amber, "not a sale yet".
-  SAMPLES: 'bg-warning/15 text-warning',
-  SAMPLES_RETURNED: 'bg-muted text-muted-foreground',
-  SAMPLES_WRITTEN_OFF: 'bg-destructive/12 text-destructive',
-  // Every unit went into other sales (§4, owner 2026-10-27).
-  SAMPLES_BOUGHT: 'bg-muted text-muted-foreground',
-};
 
 const STATUS_TOP_RULE: Record<string, string> = {
   DRAFT: 'border-t-border',
@@ -251,9 +142,6 @@ function SalesPageContent() {
   const tc = useTranslations('common');
   const tp = useTranslations('payments');
   const tph = useTranslations('placeholders');
-  const th = useTranslations('sales.history');
-  const tb = useTranslations('branches');
-  const { formatAmount } = useNumberFormat();
   const queryClient = useQueryClient();
   const { addToast } = useToast();
 
@@ -274,14 +162,11 @@ function SalesPageContent() {
   const [contractFor, setContractFor] = useState<SaleOrder | null>(null);
   // Lowering a price after the order is confirmed (§4, 2026-10-22).
   const [adjustingOrder, setAdjustingOrder] = useState<SaleOrder | null>(null);
-  // The popup's two views: the order as it stands, and how it got there (§4).
-  const [orderView, setOrderView] = useState<'orderDetails' | 'orderHistory'>('orderDetails');
   // Samples at a shop (§4): what the shop decided.
   // "They're buying" opens the New Order popup on the samples (§4 round 2).
   const [completingSamples, setCompletingSamples] = useState<SaleOrder | null>(null);
   const [returningSamples, setReturningSamples] = useState<SaleOrder | null>(null);
   const [writingOffSamples, setWritingOffSamples] = useState<SaleOrder | null>(null);
-  const canWriteOff = useCan('sale.samplesWriteOff');
   const tsm = useTranslations('sales.samples');
 
   const searchParams = useSearchParams();
@@ -345,7 +230,6 @@ function SalesPageContent() {
       const qs = rest.toString();
       router.replace(`/${locale}/sales${qs ? `?${qs}` : ''}`, { scroll: false });
     }
-    setOrderView('orderDetails');
     setOpenedOrder(order);
   };
   // A summary card opens its order here: from the list when the order is on
@@ -447,8 +331,6 @@ function SalesPageContent() {
       addToast(apiError(error, tc('error')), 'error');
     },
   });
-  /** Either confirm in flight: both buttons wait, so one click cannot follow the other. */
-  const confirmingDraft = confirmMutation.isPending || confirmPaidMutation.isPending;
 
   // Returns are recorded against a confirmed sale, per line.
   const [returningOrder, setReturningOrder] = useState<any | null>(null);
@@ -646,93 +528,7 @@ function SalesPageContent() {
     );
 
 
-  // An order's lines: product, quantity, unit price, discount, line total.
-  // On a phone the product takes the room: quantity, price and discount move
-  // under its name and only the line total keeps a column (re-audit N5).
-  const itemColumns: Column<SaleOrderItem>[] = [
-    {
-      key: 'product', header: t('product'), width: 'auto', title: (item) => localName(item.product, locale),
-      cell: (item) => (
-        <>
-          <p className="font-medium text-gray-900 line-clamp-2 break-words" title={localName(item.product, locale)}>
-            <ProductLink id={item.productId} name={localName(item.product, locale)} />
-          </p>
-          <p className="text-xs text-muted-foreground"><LatinText dir="ltr" truncate>{item.product?.sku}</LatinText></p>
-          {item.fromSamplesOrder && (
-            <p data-testid="item-from-sample" className="text-xs text-accent-900">
-              {tsm('fromSampleTag', { orderNo: item.fromSamplesOrder.orderNo })}
-            </p>
-          )}
-          <LineHeldNote line={item} />
-          <p data-testid="item-phone-figures" className="sm:hidden mt-0.5 text-xs text-muted-foreground tabular-nums">
-            <LatinText dir="ltr" className="whitespace-nowrap">
-              {/* Samples with no price noted: the quantity alone, not "× 0.00" (§4). */}
-              {isSamplesStatus(detail?.status ?? '') && !(Number(item.unitPrice) > 0)
-                ? item.quantity
-                : `${item.quantity} × ${formatAmount(item.unitPrice)}`}
-              {/* Lowered after the sale (§4): the price now follows, in the same
-                  left-to-right run so the arrow points the same way in Arabic. */}
-              {item.priceCut && item.unitPriceNow != null && ` → ${formatAmount(item.unitPriceNow)}`}
-            </LatinText>
-            {item.discount > 0 && (
-              <>
-                {' · '}
-                <span className="whitespace-nowrap">
-                  {t('discount')} <LatinText dir="ltr">- {formatAmount(item.discount)}</LatinText>
-                </span>
-              </>
-            )}
-          </p>
-        </>
-      ),
-    },
-    {
-      key: 'quantity', header: t('quantity'), width: '5rem', kind: 'value', align: 'end', hiddenBelow: 'sm',
-      className: 'text-gray-600', cell: (item) => item.quantity,
-    },
-    {
-      key: 'unitPrice', header: t('unitPrice'), width: '7.5rem', kind: 'value', align: 'end', hiddenBelow: 'sm',
-      className: 'text-gray-600',
-      cell: (item) =>
-        isSamplesStatus(detail?.status ?? '') && !(Number(item.unitPrice) > 0) ? (
-          '—'
-        ) : (
-          <LineUnitPrice line={item} sold={<bdi dir="ltr">{formatAmount(item.unitPrice)}</bdi>} />
-        ),
-    },
-    {
-      key: 'discount', header: t('discount'), width: '7.5rem', kind: 'value', align: 'end', hiddenBelow: 'sm',
-      className: 'text-gray-600',
-      cell: (item) => (item.discount > 0 ? <bdi dir="ltr">- {formatAmount(item.discount)}</bdi> : '—'),
-    },
-    {
-      // The server's figures for the line, not a re-derivation of them: what
-      // it is worth now, and what it was sold at beneath when that differs (§4).
-      // 9rem: "sold at 123,456.00 EGP" is 129px at text-xs; 8.5rem left 128.
-      key: 'lineTotal', header: t('lineTotal'), width: '9rem', kind: 'value', align: 'end',
-      className: 'font-medium text-gray-900',
-      cell: (item) =>
-        isSamplesStatus(detail?.status ?? '') ? (
-          <span className="text-xs font-normal text-muted-foreground">{tsm('noChargeCell')}</span>
-        ) : (
-          <LineTotalNow line={item} currency={detail?.currency} />
-        ),
-    },
-  ];
-
   // ── Render ────────────────────────────────────────────────────────
-  // Samples still at the shop read "Samples · N units" (§4).
-  const statusBadge = (status: string, order?: SaleOrder) => (
-    <span
-      data-testid={status === 'SAMPLES' ? 'samples-badge' : undefined}
-      title={status === 'SAMPLES' && order ? tsm('badge', { units: samplesUnits(order) }) : undefined}
-      className={`inline-flex max-w-full items-center truncate whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[status] ?? 'bg-muted text-muted-foreground'}`}
-    >
-      {status === 'SAMPLES' && order
-        ? tsm('badge', { units: samplesUnits(order) })
-        : codeLabel('orderStatus', status)}
-    </span>
-  );
   /** A sale's total, or "No charge" for samples, which are worth nothing as a sale yet. */
   const totalCell = (order: SaleOrder) =>
     isSamplesStatus(order.status) ? (
@@ -928,7 +724,7 @@ function SalesPageContent() {
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {channelBadge(order.channel)}
-                      {statusBadge(order.status, order)}
+                      <OrderStatusBadge status={order.status} order={order} />
                     </div>
                   </div>
 
@@ -1052,324 +848,23 @@ function SalesPageContent() {
 
       {/* ─── View Order Detail ──────────────────────────────────────── */}
       {viewingOrder && detail && (
-        <Dialog
-          title={detail.orderNo}
+        <OrderDetailsDialog
+          key={detail.id}
+          order={detail}
+          loaded={Boolean(orderDetail)}
+          saving={confirmMutation.isPending ? 'confirm' : confirmPaidMutation.isPending ? 'paid' : null}
           onClose={() => setViewingOrder(null)}
-          size="lg"
-          footer={
-            // Samples at the shop: what the shop decided, and nothing else (§4).
-            detail.status === 'SAMPLES' ? (
-              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:justify-end">
-                {canWriteOff && (
-                  <button
-                    type="button"
-                    data-testid="samples-write-off"
-                    onClick={() => setWritingOffSamples(detail)}
-                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-destructive/40 bg-card px-4 py-2 text-sm text-destructive hover:bg-destructive/10 sm:min-h-0"
-                  >
-                    <PackageX className="h-4 w-4" />
-                    {tsm('writeOff')}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="samples-returned"
-                  onClick={() => setReturningSamples(detail)}
-                  className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted sm:min-h-0 ${canWriteOff ? '' : 'col-span-2'}`}
-                >
-                  <Undo2 className="h-4 w-4" />
-                  {tsm('returned')}
-                </button>
-                <button
-                  type="button"
-                  data-testid="samples-buying"
-                  onClick={() => setCompletingSamples(detail)}
-                  className="order-first col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:order-none sm:min-h-0"
-                >
-                  <PackageCheck className="h-4 w-4" />
-                  {tsm('buying')}
-                </button>
-              </div>
-            ) : isSamplesStatus(detail.status) ||
-            // A cancelled order offers nothing to do; an empty bar would only say so.
-            (detail.status === 'CANCELLED' && !canTakePayment(detail)) ? undefined : (
-              // Two to a row on a phone, Record payment first across the row: a
-              // confirmed sale has five actions, and one per row put a third of
-              // the screen under the buttons.
-              <div
-                data-testid="order-actions"
-                className="grid w-full grid-cols-2 gap-2 max-sm:[&>*]:justify-center max-sm:[&>*]:px-2 max-sm:[&>*]:whitespace-nowrap sm:flex sm:w-auto sm:flex-wrap sm:justify-end sm:gap-3"
-              >
-              {/* A confirmed sale has an invoice / delivery note; a draft is
-                  not a sale yet and a cancelled order never happened (§4). */}
-              {detail.status !== 'DRAFT' && detail.status !== 'CANCELLED' && (
-                <Link
-                  href={`/${locale}/sales/${detail.id}/invoice`}
-                  data-testid="order-invoice"
-                  className="inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-sm border border-border bg-card text-foreground rounded-lg hover:bg-muted"
-                >
-                  <FileText className="h-4 w-4" />
-                  {t('invoice.open')}
-                </Link>
-              )}
-              {/* Only once the detail has said whether the sale has its plan:
-                  the list row does not know, and would offer a second one. */}
-              {orderDetail && (
-                <ContractButton sale={detail} onAgree={() => setContractFor(detail)} />
-              )}
-              {orderDetail && (
-                <AdjustPriceButton sale={detail} onOpen={() => setAdjustingOrder(detail)} />
-              )}
-              {canTakePayment(detail) && (
-                <button
-                  type="button"
-                  data-testid="order-record-payment"
-                  onClick={() => setPayingOrder(detail)}
-                  className="max-sm:order-first max-sm:col-span-2 inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-sm bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
-                >
-                  <Wallet className="h-4 w-4" />
-                  {tp('recordPayment')}
-                </button>
-              )}
-              {detail.status === 'DRAFT' && (
-                <>
-                  <button
-                    onClick={() => setCancellingOrder(detail)}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-red-200 bg-card text-red-600 rounded-lg hover:bg-red-50"
-                  >
-                    <Ban className="h-4 w-4" />
-                    {t('cancel')}
-                  </button>
-                  <button
-                    onClick={() => confirmMutation.mutate({ id: detail.id, version: detail.version ?? 1 })}
-                    disabled={confirmingDraft}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
-                  >
-                    {confirmMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <CheckCircle className="h-4 w-4" />
-                    )}
-                    {t('confirm')}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="order-confirm-paid"
-                    title={t('confirmAndPaidHint')}
-                    onClick={() => confirmPaidMutation.mutate({ id: detail.id, version: detail.version ?? 1 })}
-                    disabled={confirmingDraft}
-                    aria-busy={confirmPaidMutation.isPending || undefined}
-                    className="max-sm:order-first max-sm:col-span-2 inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-sm bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {confirmPaidMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Wallet className="h-4 w-4" />
-                    )}
-                    {t('confirmAndPaid')}
-                  </button>
-                </>
-              )}
-              {['CONFIRMED', 'PARTIALLY_PAID', 'PAID'].includes(detail.status) && (
-                <button
-                  onClick={() => setReturningOrder(detail)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-gray-200 bg-card text-gray-700 rounded-lg hover:bg-gray-50"
-                >
-                  <Undo2 className="h-4 w-4" />
-                  {t('recordReturn')}
-                </button>
-              )}
-              {/* No cancel for a partially paid order. Money has come in
-                  against it, and cancelling would leave that payment attached
-                  to a dead order — collected, clearing nothing, unusable
-                  anywhere else. Record a return, which moves the goods, the
-                  cost and the cash together. */}
-              {detail.status === 'CONFIRMED' && (
-                <button
-                  onClick={() => setCancellingOrder(detail)}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm border border-red-200 bg-card text-red-600 rounded-lg hover:bg-red-50"
-                >
-                  <Ban className="h-4 w-4" />
-                  {t('cancel')}
-                </button>
-              )}
-              </div>
-            )
-          }
-        >
-          <TabBar
-            className="mb-4"
-            label={th('tabsLabel')}
-            value={orderView}
-            onChange={setOrderView}
-            tabs={[
-              { key: 'orderDetails', label: th('detailsTab') },
-              { key: 'orderHistory', label: th('tab') },
-            ]}
-          />
-          {orderView === 'orderHistory' ? (
-            <OrderHistory orderId={detail.id} currency={detail.currency} />
-          ) : (
-          <div className="space-y-6">
-            {/* Samples at a shop (§4): where they are, since when, the reminder. */}
-            {detail.samples && <SamplesPanel order={detail} />}
-
-            {/* Info */}
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <Detail label={t('customer')} value={detail.customer?.isWalkIn ? t('walkInCustomer') : <LatinText>{detail.customer?.displayName ?? '—'}</LatinText>} />
-              {detail.branch && <Detail label={tb('column')} value={<LatinText>{detail.branch.name}</LatinText>} />}
-              <Detail label={t('channel')} value={detail.channel === 'B2B' ? t('b2b') : t('b2c')} />
-              <Detail label={t('total')} value={totalCell(detail)} />
-              <Detail label={t('outstanding')} value={outstandingCell(detail)} />
-              <Detail label={t('date')} value={formatDate(detail.orderedAt ?? detail.createdAt)} />
-              <Detail label={tc('status')} value={codeLabel('orderStatus', detail.status)} />
-            </div>
-
-            {/* Items */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('items')}</h3>
-              {(detail.items ?? []).length === 0 ? (
-                <EmptyState size="compact" icon={Package} title={t('noItemsTitle')} description={t('noItemsHint')} />
-              ) : (
-                <DataTable
-                  frame="none"
-                  density="compact"
-                  // The product's minimum: with the line total's 9rem it fits
-                  // the ~256px a 320px phone leaves in the popup (UI re-check 2, N2).
-                  autoMin="6rem"
-                  columns={itemColumns}
-                  rows={detail.items ?? []}
-                  rowKey={(item) => item.id}
-                />
-              )}
-            </div>
-
-            {/* Allocations */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('allocations')}</h3>
-              {(detail.items ?? []).flatMap((item: SaleOrderItem) => item.allocations ?? []).length === 0 ? (
-                <EmptyState
-                  size="compact"
-                  icon={Package}
-                  title={t('noAllocationsTitle')}
-                  description={detail.status === 'DRAFT' ? t('noAllocationsDraftHint') : undefined}
-                />
-              ) : (
-                <div className="space-y-2">
-                  {(detail.items ?? []).flatMap((item: SaleOrderItem) =>
-                    (item.allocations ?? []).map((alloc) => (
-                      // On a phone the row stacks: the product and its batch
-                      // line take the card's full width, and the quantity and
-                      // COGS sit on a line of their own under them. Beside each
-                      // other the text column was about 60px at 320, cutting
-                      // names to 4-5 letters and splitting "استُلمت" mid-word
-                      // (UI re-check H1). From sm up, one row as before.
-                      <div
-                        key={alloc.id}
-                        data-testid="allocation-row"
-                        className="flex flex-col gap-2 bg-blue-50 rounded-lg px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Package className="h-4 w-4 text-blue-500 shrink-0" />
-                          <div className="min-w-0">
-                            <p className="font-medium text-gray-900">
-                              <ProductLink truncate id={item.productId} name={localName(item.product, locale)} />
-                            </p>
-                            {/* The cost and the cycle code each stay whole, so a
-                                narrow card never breaks inside "117.30 EGP /unit"
-                                (re-audit N5). The batch line itself may wrap: held
-                                on one line it ran on top of the COGS figure beside
-                                it at every width (UI audit H1). It wraps between
-                                words only: break-words split an Arabic word in
-                                two when the column was narrow (re-check H1). */}
-                            <p className="text-xs text-gray-500">
-                              {alloc.inventoryBatch?.cycle?.code ? (
-                                <span data-testid="allocation-batch">
-                                  <bdi dir="ltr" className="font-mono whitespace-nowrap">{alloc.inventoryBatch.cycle.code}</bdi>
-                                  {alloc.inventoryBatch.createdAt && (
-                                    <>
-                                      {' · '}
-                                      {t('batchCheckedIn', { date: formatDate(alloc.inventoryBatch.createdAt) })}
-                                    </>
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="whitespace-nowrap">{t('batch')} <BatchRef id={alloc.inventoryBatchId} /></span>
-                              )}
-                              {alloc.unitCostEgp != null && (
-                                <>
-                                  {' '}
-                                  <span data-testid="allocation-unit-cost" className="whitespace-nowrap">
-                                    {'· '}
-                                    <Money value={alloc.unitCostEgp} />
-                                    {' '}
-                                    {t('perUnitCost')}
-                                  </span>
-                                </>
-                              )}
-                            </p>
-                          </div>
-                        </div>
-                        {/* The batch cost is the whole point of tracking batches:
-                            it is the COGS this sale is charged and can never be
-                            recomputed from today's prices. */}
-                        <div
-                          data-testid="allocation-cogs"
-                          className="flex items-baseline justify-between gap-3 ps-6 sm:block sm:shrink-0 sm:ps-0 sm:text-end"
-                        >
-                          <p className="font-medium text-gray-900">× {alloc.qty}</p>
-                          {alloc.cogsEgp != null && (
-                            <p className="text-xs text-gray-500">
-                              <Money value={alloc.cogsEgp} /> {t('cogs')}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Payment History — samples are never paid on (§4). */}
-            {!isSamplesStatus(detail.status) && (
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('paymentHistory')}</h3>
-              {(detail.paymentAllocations ?? []).length === 0 ? (
-                <EmptyState
-                  size="compact"
-                  icon={Wallet}
-                  title={t('noPaymentsTitle')}
-                  description={detail.status === 'DRAFT' ? t('noPaymentsDraftHint') : t('noPaymentsHint')}
-                />
-              ) : (
-                <div className="space-y-2">
-                  {(detail.paymentAllocations ?? []).map((alloc: any) => {
-                    const payment = alloc?.payment ?? alloc;
-                    if (!payment) return null;
-                    return (
-                      <div key={alloc.id ?? payment.id} className="flex items-center justify-between bg-green-50 rounded-lg px-4 py-3 text-sm">
-                        <div>
-                          <p className="font-medium text-gray-900"><Money value={alloc.amount ?? payment.amount} currency={detail.currency} /></p>
-                          <p className="text-xs text-gray-500">{codeLabel('paymentMethod', payment.method)} · {payment.reference ?? '—'}</p>
-                        </div>
-                        <span className="text-xs text-gray-500">{formatDate(payment.receivedOn)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            )}
-
-            {/* Below cost (§4, 2026-10-11): the confirm step says it again,
-                and Confirm still goes through. */}
-            {detail.status === 'DRAFT' && <DraftBelowCost order={detail} />}
-
-            {/* Actions */}
-          </div>
-          )}
-        </Dialog>
+          onConfirm={() => confirmMutation.mutate({ id: detail.id, version: detail.version ?? 1 })}
+          onConfirmPaid={() => confirmPaidMutation.mutate({ id: detail.id, version: detail.version ?? 1 })}
+          onCancel={() => setCancellingOrder(detail)}
+          onRecordReturn={() => setReturningOrder(detail)}
+          onRecordPayment={() => setPayingOrder(detail)}
+          onContract={() => setContractFor(detail)}
+          onAdjustPrice={() => setAdjustingOrder(detail)}
+          onSamplesBuying={() => setCompletingSamples(detail)}
+          onSamplesReturned={() => setReturningSamples(detail)}
+          onSamplesWriteOff={() => setWritingOffSamples(detail)}
+        />
       )}
 
       {contractFor && (
@@ -1652,87 +1147,6 @@ function SalesPageContent() {
         </Dialog>
       )}
       </PhoneSheet>
-    </div>
-  );
-}
-
-/**
- * Where samples are (§4, samples at shops): the shop and the day they were
- * left, how long ago, and the day the reminder is due — or, once decided,
- * what happened. A sale that began as samples says so in one line.
- */
-function SamplesPanel({ order }: { order: SaleOrder }) {
-  const tsm = useTranslations('sales.samples');
-  const t = useTranslations('sales');
-  const locale = useLocale();
-  const { formatDate } = useDateFormat();
-  const s = order.samples!;
-  const shop = order.customer?.isWalkIn ? t('walkInCustomer') : order.customer?.displayName ?? '—';
-  // The sales that bought its units (§4, owner 2026-10-27), as one list.
-  const soldInto = s.soldInto?.length
-    ? new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(s.soldInto.map((o) => o.orderNo))
-    : null;
-  if (order.status === 'SAMPLES') {
-    return (
-      <div
-        data-testid="samples-panel"
-        className="rounded-lg border border-accent-300 bg-accent-50 px-4 py-3 text-sm"
-      >
-        <p className="flex items-center gap-2 font-medium text-accent-900">
-          <PackageOpen className="h-4 w-4 shrink-0" />
-          <span className="min-w-0">{tsm('atShopTitle', { shop, date: formatDate(s.leftOn) })}</span>
-        </p>
-        <p className="mt-1 text-accent-900" data-testid="samples-panel-figures">
-          {tsm('badge', { units: Number(s.unitsOut) })} · {tsm('leftAgo', { days: s.daysAtShop })} ·{' '}
-          {s.remindedAt ? tsm('reminderSent') : tsm('reminderOn', { date: formatDate(s.reminderOn) })}
-        </p>
-        <p className="mt-1 text-xs text-accent-900">{tsm('atShopHint')}</p>
-        {soldInto && (
-          <p data-testid="samples-panel-sold-into" className="mt-1 text-xs text-accent-900">
-            {tsm('partSoldInto', { orders: soldInto })}
-          </p>
-        )}
-      </div>
-    );
-  }
-  const decided = s.decidedAt ? formatDate(s.decidedAt) : '—';
-  const text =
-    order.status === 'SAMPLES_RETURNED'
-      ? tsm('returnedDone', { date: decided })
-      : order.status === 'SAMPLES_WRITTEN_OFF'
-      ? tsm('writtenOffDone', { date: decided })
-      : order.status === 'SAMPLES_BOUGHT'
-      ? tsm('boughtInto', { date: decided, orders: soldInto ?? '—' })
-      : tsm('boughtFrom', { date: formatDate(s.leftOn) });
-  return (
-    <p data-testid="samples-panel" className="rounded-lg bg-muted px-4 py-2 text-xs text-muted-foreground">
-      {text}
-    </p>
-  );
-}
-
-/**
- * A draft about to be confirmed, checked against what its goods cost now —
- * the stock may have moved since it was written. A warning above Confirm,
- * never in its way.
- */
-function DraftBelowCost({ order }: { order: { currency: string; items?: SaleOrderItem[] } }) {
-  const items = order.items ?? [];
-  const result = usePriceCheck(items, order.currency);
-  const locale = useLocale();
-  return (
-    <BelowCostSummary
-      result={result}
-      names={items.map((i) => localName(i.product, locale))}
-    />
-  );
-}
-
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <span className="text-gray-500 text-xs">{label}</span>
-      <p className="font-medium text-gray-900">{value}</p>
     </div>
   );
 }

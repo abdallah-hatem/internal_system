@@ -63,6 +63,7 @@ async function openReturned(page: Page, shop: string, orderNo: string) {
   await page.getByPlaceholder(en.sales.search).fill(shop);
   await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).first().click();
   await expect(page.getByTestId('samples-panel')).toBeVisible();
+  await page.getByTestId('order-more').click();
   await page.getByTestId('samples-returned').click();
   const dialog = page.getByTestId('samples-return-dialog');
   await expect(dialog).toBeVisible();
@@ -104,7 +105,8 @@ test.describe('Return some samples, not all (§4, 2026-10-28)', () => {
     await qty(dialog, helmet.id).fill('1');
     await page.getByRole('button', { name: en.common.cancel, exact: true }).click(); // exact: the Cancelled chip also reads "Cancel…"
     await expect(dialog).toBeHidden();
-    await page.getByTestId('samples-returned').click();
+    await page.getByTestId('order-more').click();
+  await page.getByTestId('samples-returned').click();
     dialog = page.getByTestId('samples-return-dialog');
     await expect(qty(dialog, helmet.id)).toHaveValue('3');
     await expect(qty(dialog, gloves.id)).toHaveValue('2');

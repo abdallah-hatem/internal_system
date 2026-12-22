@@ -116,6 +116,7 @@ test.describe('Cancelling an order', () => {
     await page.getByRole('main').getByPlaceholder(/search sales/i).fill(order.orderNo);
     await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
 
+    await page.getByTestId('order-more').click();
     await page.getByRole('button', { name: /cancel order/i }).first().click();
     await expect(page.getByText(/cannot be undone/i)).toBeVisible({ timeout: 10000 });
 
@@ -144,6 +145,7 @@ test.describe('Cancelling an order', () => {
     await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
 
     // The return route is offered instead.
+    await page.getByTestId('order-more').click();
     await expect(page.getByRole('button', { name: /record return/i })).toBeVisible({
       timeout: 10000,
     });

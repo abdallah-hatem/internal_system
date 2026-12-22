@@ -219,28 +219,29 @@ describe('the timeline', () => {
   });
 });
 
-describe('the per-product table', () => {
-  it('started with, returned, holds now, price now', async () => {
+describe('a figure is said once', () => {
+  it('a payment is what it took off; a refund that took off less than it gave back shows both', async () => {
+    const h = structuredClone(KOSHARY);
+    // Handed back in cash: 2,500 out of the drawer, and the order owes what it did.
+    h.events[2] = { ...h.events[2], effect: '0.00', method: 'CASH' };
+    state.history = h;
     wrap();
-    await screen.findByTestId('history-products');
-    expect(screen.getByTestId('history-startedWith-si-q58').textContent).toBe('5');
-    expect(screen.getByTestId('history-returned-si-q58').textContent).toBe('2');
-    expect(screen.getByTestId('history-holds-si-q58').textContent).toBe('3');
-    expect(screen.getByTestId('history-price-now-si-q58').textContent).toContain('1,150.00');
-    expect(screen.getByTestId('history-products').querySelector('table')).toBeTruthy();
+    await screen.findByTestId('history-events');
+    const [, , ret, pay] = events();
+    expect(pay.textContent!.match(/5,000\.00/g)).toHaveLength(1);
+    expect(within(pay).getByTestId('history-event-effect').textContent).toMatch(/[-−]5,000\.00/);
+    expect(ret.textContent).toContain('Refund: 2,500.00');
+    expect(within(ret).queryByTestId('history-event-effect')).toBeNull();
   });
 });
 
 describe('in Arabic', () => {
-  it('labels, product names and events are Arabic; money stays a left-to-right run', async () => {
+  it('product names and events are Arabic; money stays a left-to-right run', async () => {
     wrap('ar');
     await screen.findByTestId('history-events');
-    const products = screen.getByTestId('history-products');
-    expect(within(products).getByText(ar.sales.history.startedWith)).toBeTruthy();
-    expect(within(products).getByText(ar.sales.history.priceNow)).toBeTruthy();
-    expect(products.textContent).toContain('كيو 58');
     const [created, , ret] = events();
     expect(created.textContent).toContain(ar.sales.history.kinds.CREATED);
+    expect(created.textContent).toContain('كيو 58');
     expect(ret.textContent).toContain(ar.sales.history.kinds.RETURN);
     expect(ret.textContent).toContain(ar.sales.creditNote);
     // Old → new reads right to left, each price its own run, and a Latin note
@@ -248,8 +249,7 @@ describe('in Arabic', () => {
     const cut = events()[4];
     expect(cut.textContent).toContain('⁨1,250.00⁩ ← ⁨1,150.00⁩');
     expect(cut.textContent).toContain('⁨100 off⁩');
-    expect(screen.getByText(ar.sales.history.timeline)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Order created|Started with|Owes after/);
+    expect(document.body.textContent).not.toMatch(/Order created|Owes after/);
     const money = screen.getByTestId('history-owes').querySelector('[data-slot="money"]')!;
     expect(money.getAttribute('dir')).toBe('ltr');
   });
