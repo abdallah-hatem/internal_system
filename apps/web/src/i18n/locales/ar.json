@@ -1417,6 +1417,53 @@
     "SHOP_ORDER_PLACED": "طلب جديد من المتجر {number} من {buyer}",
     "SHOP_PAYMENT_PROOF_SENT": "{buyer} أرسل إثبات تحويل InstaPay للطلب {number} — راجع وصول المبلغ"
   },
+  "notificationInbox": {
+    "filters": "عرض",
+    "all": "الكل",
+    "show": {
+      "unread": "غير مقروء",
+      "money": "المبيعات والمدفوعات",
+      "shop": "المتجر",
+      "stock": "المخزون",
+      "cycle": "الدورات"
+    },
+    "groups": {
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "week": "خلال الأسبوع الماضي",
+      "earlier": "أقدم"
+    },
+    "selectAll": "حدّد غير المقروء لتعليمه كمقروء معًا",
+    "selected": "{count} محدد",
+    "markSelected": "تحديد المختار كمقروء",
+    "select": "تحديد: {title}",
+    "forInformation": "للعلم فقط",
+    "allRead": "لا جديد",
+    "allReadHint": "لا شيء غير مقروء هنا. ستظهر هنا الطلبات والمدفوعات وأخبار الشحنات الجديدة.",
+    "noneOfKind": "لا شيء من هذا النوع بعد",
+    "showAll": "عرض كل الإشعارات",
+    "loadFailed": "تعذّر تحميل إشعاراتك.",
+    "tryAgain": "حاول مرة أخرى",
+    "markFailed": "تعذّر تعليمها كمقروءة.",
+    "go": {
+      "onlineOrder": "فتح الطلب",
+      "onlineOrders": "فتح طلبات المتجر",
+      "sale": "فتح البيع",
+      "sales": "فتح المبيعات",
+      "contracts": "فتح العقود",
+      "payments": "فتح المدفوعات",
+      "inventory": "فتح المخزون",
+      "product": "فتح المنتج",
+      "cycle": "فتح الدورة",
+      "cycles": "فتح دورات الاستيراد",
+      "customers": "فتح العملاء",
+      "lenders": "فتح المُقرضين",
+      "website": "فتح إدارة الموقع",
+      "settlements": "فتح التسويات",
+      "requests": "فتح الطلبات",
+      "other": "فتح"
+    }
+  },
   "auditLogs": {
     "title": "سجلات التدقيق",
     "actor": "الفاعل",

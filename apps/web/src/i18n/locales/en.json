@@ -1417,6 +1417,53 @@
     "SHOP_ORDER_PLACED": "New shop order {number} from {buyer}",
     "SHOP_PAYMENT_PROOF_SENT": "{buyer} sent InstaPay proof for {number} — check the money arrived"
   },
+  "notificationInbox": {
+    "filters": "Show",
+    "all": "All",
+    "show": {
+      "unread": "Unread",
+      "money": "Sales & payments",
+      "shop": "Shop",
+      "stock": "Stock",
+      "cycle": "Cycles"
+    },
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "In the last week",
+      "earlier": "Earlier"
+    },
+    "selectAll": "Select unread to mark them read together",
+    "selected": "{count} selected",
+    "markSelected": "Mark selected as read",
+    "select": "Select: {title}",
+    "forInformation": "For information",
+    "allRead": "All caught up",
+    "allReadHint": "Nothing unread here. New requests, payments and shipment news will show up here.",
+    "noneOfKind": "Nothing of this kind yet",
+    "showAll": "Show all notifications",
+    "loadFailed": "Could not load your notifications.",
+    "tryAgain": "Try again",
+    "markFailed": "Could not mark them as read.",
+    "go": {
+      "onlineOrder": "Open the order",
+      "onlineOrders": "Open Online orders",
+      "sale": "Open the sale",
+      "sales": "Open Sales",
+      "contracts": "Open Contracts",
+      "payments": "Open Payments",
+      "inventory": "Open Inventory",
+      "product": "Open the product",
+      "cycle": "Open the cycle",
+      "cycles": "Open Import Cycles",
+      "customers": "Open Customers",
+      "lenders": "Open Lenders",
+      "website": "Open Website CMS",
+      "settlements": "Open Settlements",
+      "requests": "Open Requests",
+      "other": "Open"
+    }
+  },
   "auditLogs": {
     "title": "Audit Logs",
     "actor": "Actor",

@@ -1,45 +1,73 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
+import { useApiError } from '@/lib/api-error';
 import { useDateFormat } from '../../../lib/dates';
 import {
-  Bell, CheckCheck, Check,
-  AlertTriangle, Info, ShoppingCart, Package, Route, CreditCard, ShieldCheck,
+  AlertTriangle, ArrowRight, Bell, BellOff, BellRing, Check, CheckCheck, CreditCard, HandCoins, Layers, Package,
+  BadgePercent, Receipt, Route, ShoppingBag, ShoppingCart, Store, Truck,
+  type IconComponent,
 } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
+import { useToast } from '@/components/ui/toast';
 import { useServerList } from '@/lib/server-list';
+import { useNumberFormat } from '@/lib/numbers';
+import { cn } from '@/lib/utils';
 import { Link } from '../../../i18n/navigation';
-import { notificationHref, useNotificationText, useNotifications } from '../../../lib/notifications';
+import { notificationHref, useNotificationText, useNotifications, type Notification } from '../../../lib/notifications';
+import { notificationGo } from '@/lib/notification-href';
+import { DAY_GROUPS, dayGroup } from '@/lib/notification-days';
 import { isolateCodes } from '@/components/layout/isolate-codes';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 
-// ─── Types ────────────────────────────────────────────────────────────
-interface Notification {
-  id: string;
-  title: string;
-  message?: string;
-  eventType: string;
-  readAt: string | null;
-  createdAt: string;
+// ─── What the API says ────────────────────────────────────────────────
+/** What a notification is about; the API decides (`common/notification-kinds.ts`). */
+type Kind = 'money' | 'shop' | 'stock' | 'cycle';
+interface InboxRow extends Notification {
+  kind?: Kind | null;
 }
+const FILTERS = ['unread', 'money', 'shop', 'stock', 'cycle'] as const;
+type Filter = (typeof FILTERS)[number];
+const isFilter = (v: string): v is Filter => (FILTERS as readonly string[]).includes(v);
 
-const EVENT_ICONS: Record<string, typeof Bell> = {
-  CYCLE_CREATED: Route,
-  CYCLE_STATUS_CHANGED: Route,
-  PAYMENT_RECEIVED: CreditCard,
-  ORDER_CREATED: ShoppingCart,
+const FILTER_ICONS: Record<Filter | 'all', IconComponent> = {
+  all: Bell,
+  unread: BellRing,
+  money: CreditCard,
+  shop: ShoppingBag,
+  stock: Layers,
+  cycle: Route,
+};
+/** Each kind's colour, the same as its figures elsewhere: money green, stock amber when it needs a look. */
+const TONE: Record<Kind | 'none', string> = {
+  money: 'bg-success/12 text-success',
+  shop: 'bg-info/12 text-info',
+  stock: 'bg-warning/12 text-warning',
+  cycle: 'bg-primary/12 text-primary',
+  none: 'bg-muted text-muted-foreground',
+};
+/** An event with a picture of its own; the rest take their kind's. */
+const EVENT_ICONS: Record<string, IconComponent> = {
+  SALE_CONFIRMED: BadgePercent,
+  SALE_RETURNED: BadgePercent,
+  ORDER_CANCELLED: Receipt,
+  LENDER_OVERDUE: HandCoins,
   LOW_STOCK: AlertTriangle,
-  GENERAL: Info,
-  SECURITY: ShieldCheck,
-  PRODUCT_UPDATED: Package,
+  LOW_STOCK_DETECTED: AlertTriangle,
+  SAMPLES_REMINDER: Package,
+  SHOP_SIGNED_UP: Store,
+  PURCHASE_ORDER_CREATED: ShoppingCart,
+  SHIPPING_LEG_ARRIVED: Truck,
 };
 
 // ─── Main Page ────────────────────────────────────────────────────────
-/** The page and its rows live in the URL (`?page=`), read in the browser only. */
+/** The page, its rows and its filter live in the URL (`?page=`, `?show=`), read in the browser only. */
 export default function NotificationsPage() {
   return (
     <Suspense fallback={null}>
@@ -48,123 +76,193 @@ export default function NotificationsPage() {
   );
 }
 
+/**
+ * The inbox (Notifications B, owner 2026-12-22): filters by what the news is
+ * about, headings by day, the place each one opens named on its row, and
+ * several marked as read together.
+ */
 function NotificationsPageContent() {
-  const notificationText = useNotificationText();
-  const { timeAgo } = useDateFormat();
   const t = useTranslations('notifications');
+  const ti = useTranslations('notificationInbox');
+  const apiError = useApiError();
+  const { toast } = useToast();
+  const { formatNumber } = useNumberFormat();
   const queryClient = useQueryClient();
 
-  // The shared query. This page and the bell each had their own under the same
-  // key and disagreed about the shape, so whichever mounted first won and the
-  // other read the wrong thing — which is why this page said "No notifications"
-  // beside a bell showing nine.
-  // The unread count is the bell's.
+  // The unread count is the bell's, from the query the two share.
   const { data } = useNotifications();
   const unreadCount = data?.unreadCount ?? 0;
 
-  // Every notification, a page at a time from the API (owner 2026-10-25) —
-  // it used to page the bell's 50 newest in the browser, and stop there.
-  const list = useServerList<Notification>({ queryKey: 'notifications', path: '/notifications' });
-  const { rows: notificationList, isLoading } = list;
+  // A page at a time from the API, filtered there (owner 2026-10-25).
+  const list = useServerList<InboxRow>({
+    queryKey: 'notifications',
+    path: '/notifications',
+    filters: { show: { param: 'show', toApi: (v) => (isFilter(v) ? v : null) } },
+  });
+  const { rows, isLoading } = list;
+  const asked = list.get('show');
+  const filter: Filter | 'all' = isFilter(asked) ? asked : 'all';
+  const counts = list.meta?.counts as Partial<Record<Filter | 'all', number>> | undefined;
+
+  // What is ticked, of the unread rows in front of the reader: turning the
+  // page or the filter, or a row being read, can never leave one ticked unseen.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const unreadHere = rows.filter((n) => !n.readAt);
+  const chosen = unreadHere.filter((n) => ticked.has(n.id)).map((n) => n.id);
+  const allChosen = unreadHere.length > 0 && chosen.length === unreadHere.length;
+  const tick = (ids: string[], on: boolean) =>
+    setTicked((was) => {
+      const next = new Set(was);
+      for (const id of ids) if (on) next.add(id); else next.delete(id);
+      return next;
+    });
 
   // ── Mutations ─────────────────────────────────────────────────────
-  const markReadMutation = useMutation({
+  const done = {
+    onSuccess: () => {
+      setTicked(new Set());
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (err: unknown) => toast.error(apiError(err, ti('markFailed'))),
+  };
+  const markRead = useMutation({
     mutationFn: (id: string) => api.post(`/notifications/${id}/read`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: done.onError,
   });
+  const markChosen = useMutation({ mutationFn: (ids: string[]) => api.post('/notifications/read', { ids }), ...done });
+  const markAll = useMutation({ mutationFn: () => api.post('/notifications/read-all'), ...done });
 
-  const markAllReadMutation = useMutation({
-    mutationFn: () => api.post('/notifications/read-all'),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    },
-  });
+  const show = (next: Filter | 'all') => {
+    setTicked(new Set());
+    list.set('show', next === 'all' ? null : next);
+  };
 
   // ── Render ────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6">
-      {/* Header */}
+    <div className="space-y-5">
       {/* As tall as the Mark all button, so the list does not drop when it appears. */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:min-h-10">
+      <div className="flex flex-col items-start justify-between gap-4 sm:min-h-10 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
           {unreadCount > 0 && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
+            <span className="inline-flex items-center rounded-full bg-destructive/12 px-2.5 py-0.5 text-xs font-medium text-destructive">
               {t('unreadCount', { count: unreadCount })}
             </span>
           )}
         </div>
         {/* On a phone the button sits under the title; hold its place until we know. */}
-        {isLoading && !list.isPaging && <Skeleton aria-hidden="true" className="h-10 w-40 rounded-lg sm:hidden" />}
+        {isLoading && !list.isPaging && !data && <Skeleton aria-hidden="true" className="h-10 w-40 rounded-lg sm:hidden" />}
         {unreadCount > 0 && (
-          <button
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={markAllReadMutation.isPending}
-            className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors disabled:opacity-50"
-          >
-            <CheckCheck className="h-4 w-4" />
+          <Button type="button" onClick={() => markAll.mutate()} disabled={markAll.isPending}>
+            <CheckCheck className="size-4" />
             {t('markAllRead')}
-          </button>
+          </Button>
         )}
       </div>
 
-      {/* Loading: a page of rows in the list's own frame. */}
-      {isLoading && (
-        <div className="bg-card rounded-xl border border-border overflow-hidden">
-          <SkeletonRegion className="divide-y divide-muted">
+      {/* One line that scrolls on a phone, bled to the screen's edges so it is plain there is more. */}
+      <div
+        role="group"
+        aria-label={ti('filters')}
+        data-testid="notification-filters"
+        className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
+      >
+        {(['all', ...FILTERS] as const).map((f) => {
+          const Icon = FILTER_ICONS[f];
+          const on = f === filter;
+          return (
+            <button
+              key={f}
+              type="button"
+              data-value={f}
+              aria-pressed={on}
+              onClick={() => !on && show(f)}
+              className={cn(
+                'flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-9',
+                on ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground hover:bg-muted',
+              )}
+            >
+              <Icon className="size-4" />
+              {f === 'all' ? ti('all') : ti(`show.${f}`)}
+              {counts?.[f] !== undefined && (
+                <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums', on ? 'bg-background/20' : 'bg-muted text-muted-foreground')}>
+                  {formatNumber(counts[f])}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {isLoading ? (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <SkeletonRegion className="divide-y divide-border">
             {repeat(PAGE_SIZE, (i) => <NotificationRowSkeleton key={i} />)}
           </SkeletonRegion>
         </div>
-      )}
-
-      {/* Notification List */}
-      {!isLoading && (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          {notificationList.length === 0 ? (
-            <EmptyState icon={Bell} title={t('noNotifications')} description={t('emptyHint')} />
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {notificationList.map((notification) => {
-                const Icon = EVENT_ICONS[notification.eventType] ?? Bell;
-                return (
-                  <NotificationRow
-                    key={notification.id}
-                    href={notificationHref(notification)}
-                    onOpen={() => {
-                      if (!notification.readAt) markReadMutation.mutate(notification.id);
-                    }}
-                    unread={!notification.readAt}
-                  >
-                    <div className={`mt-0.5 p-2 rounded-lg ${!notification.readAt ? 'bg-primary-100 text-primary-600' : 'bg-gray-100 text-gray-400'}`}>
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start gap-2">
-                        <p className={`min-w-0 break-words text-sm font-medium ${!notification.readAt ? 'text-gray-900' : 'text-gray-700'}`}>
-                          {isolateCodes(notificationText(notification))}
-                        </p>
-                        {!notification.readAt && (
-                          <span className="mt-1.5 h-2 w-2 bg-primary-500 rounded-full flex-shrink-0" />
-                        )}
-                      </div>
-                      {notification.message && (
-                        <p className="text-sm text-gray-500 mt-0.5 truncate">{notification.message}</p>
-                      )}
-                    </div>
-                    <span className="text-xs text-gray-400 whitespace-nowrap flex-shrink-0">
-                      {timeAgo(notification.createdAt)}
-                    </span>
-                  </NotificationRow>
-                );
-              })}
+      ) : list.error && rows.length === 0 ? (
+        // A list that did not load is not an empty one.
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-destructive">
+          {apiError(list.error, ti('loadFailed'))}
+          <Button type="button" variant="outline" onClick={() => void list.refetch()}>{ti('tryAgain')}</Button>
+        </div>
+      ) : (
+        <div aria-busy={list.reloading || undefined} className="overflow-hidden rounded-xl border border-border bg-card">
+          {unreadHere.length > 0 && (
+            <div data-testid="notification-select" className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2">
+              <Checkbox
+                className="min-h-9 cursor-pointer text-muted-foreground"
+                checked={allChosen}
+                onChange={() => tick(unreadHere.map((n) => n.id), !allChosen)}
+                label={chosen.length > 0 ? ti('selected', { count: chosen.length }) : ti('selectAll')}
+              />
+              {chosen.length > 0 && (
+                <Button type="button" variant="outline" onClick={() => markChosen.mutate(chosen)} disabled={markChosen.isPending}>
+                  <CheckCheck className="size-4" />
+                  {ti('markSelected')}
+                </Button>
+              )}
             </div>
+          )}
+          {rows.length === 0 ? (
+            filter === 'all' ? (
+              <EmptyState icon={Bell} title={t('noNotifications')} description={t('emptyHint')} />
+            ) : (
+              <EmptyState
+                icon={BellOff}
+                title={filter === 'unread' ? ti('allRead') : ti('noneOfKind')}
+                description={filter === 'unread' ? ti('allReadHint') : undefined}
+                action={{ label: ti('showAll'), onClick: () => show('all') }}
+              />
+            )
+          ) : (
+            DAY_GROUPS.map((group) => {
+              const items = rows.filter((n) => dayGroup(n.createdAt) === group);
+              if (items.length === 0) return null;
+              return (
+                <section key={group} data-group={group} aria-labelledby={`notifications-${group}`}>
+                  <h2 id={`notifications-${group}`} className="border-t border-border bg-background px-4 py-2.5 text-xs font-bold text-muted-foreground first:border-t-0">
+                    {ti(`groups.${group}`)}
+                  </h2>
+                  <ul>
+                    {items.map((n) => (
+                      <NotificationRow
+                        key={n.id}
+                        notification={n}
+                        ticked={ticked.has(n.id)}
+                        onTick={(on) => tick([n.id], on)}
+                        onRead={() => !n.readAt && markRead.mutate(n.id)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })
           )}
         </div>
       )}
 
-      {/* Pagination */}
       {!isLoading && list.total > 0 && (
         <Pagination
           page={list.page}
@@ -178,59 +276,101 @@ function NotificationsPageContent() {
   );
 }
 
-
 /**
- * `NotificationRow` and what the page puts in it, traced: the 32px icon tile,
- * the title line and the time on the end side.
+ * One notification. Where it leads is named, a real link that opens in a new
+ * tab with the middle button; its area covers the row, with the tick and Mark
+ * as read above it. One with nowhere to go says it is for information rather
+ * than landing the reader on a dashboard to hunt for what it was about.
  */
-function NotificationRowSkeleton() {
+function NotificationRow({
+  notification: n,
+  ticked,
+  onTick,
+  onRead,
+}: {
+  notification: InboxRow;
+  ticked: boolean;
+  onTick: (on: boolean) => void;
+  onRead: () => void;
+}) {
+  const t = useTranslations('notifications');
+  const ti = useTranslations('notificationInbox');
+  const text = useNotificationText()(n);
+  const { timeAgo, formatDate } = useDateFormat();
+  const href = notificationHref(n);
+  const unread = !n.readAt;
+  const Icon = EVENT_ICONS[n.eventType] ?? (n.kind ? FILTER_ICONS[n.kind] : Bell);
+
   return (
-    <div data-testid="skeleton-row" className="flex items-start gap-3 sm:gap-4 px-4 py-4">
-      <Skeleton className="mt-0.5 size-8 rounded-lg" />
-      <div className="flex-1 min-w-0">
-        <SkeletonText className="w-3/4" />
-        {/* A notification's title runs to two lines on a phone. */}
-        <SkeletonText className="w-1/2" lineClassName="sm:hidden" />
+    <li
+      data-testid="notification-row"
+      data-unread={unread || undefined}
+      className={cn('relative flex items-start gap-3 border-t border-border px-4 py-3.5', unread && 'bg-primary/5', href && 'hover:bg-muted/60')}
+    >
+      {unread ? (
+        <Checkbox
+          className="relative z-10 -m-2.5 cursor-pointer p-2.5 pt-[1.15rem]"
+          checked={ticked}
+          onChange={(e) => onTick(e.target.checked)}
+          label={<span className="sr-only">{ti('select', { title: text })}</span>}
+        />
+      ) : (
+        <span aria-hidden="true" className="w-4 shrink-0" />
+      )}
+      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full', TONE[n.kind ?? 'none'])}>
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={cn('break-words text-sm', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{isolateCodes(text)}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+          <time dateTime={n.createdAt} title={formatDate(n.createdAt, { includeTime: true })} className="text-muted-foreground">
+            {timeAgo(n.createdAt)}
+          </time>
+          {href ? (
+            <Link
+              href={href}
+              onClick={onRead}
+              className="inline-flex items-center gap-1 font-semibold text-info after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
+            >
+              {ti(`go.${notificationGo(href)}`)}
+              <ArrowRight className="size-3.5 rtl:rotate-180" />
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">{ti('forInformation')}</span>
+          )}
+          {unread && (
+            <button
+              type="button"
+              onClick={onRead}
+              className="relative z-10 -my-1.5 inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <Check className="size-3.5" />
+              {t('markRead')}
+            </button>
+          )}
+        </div>
       </div>
-      <SkeletonText size="xs" className="w-14" />
-    </div>
+      {unread && (
+        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
+          <span className="sr-only">{t('unread')}</span>
+        </span>
+      )}
+    </li>
   );
 }
 
-/**
- * One notification, as a link when there is somewhere to go.
- *
- * A notification you cannot act on wastes the reading of it: "El Nasr Motors
- * asked to buy" was a dead end, and the person had to work out for themselves
- * which screen that lived on. Now it opens the request.
- *
- * A real `<a>` rather than an onClick, so it opens in a new tab with the middle
- * button and shows its destination in the status bar — both of which a div
- * pretending to be a link takes away. Events with nowhere sensible to go stay
- * plain text rather than landing on a dashboard and leaving the reader hunting.
- */
-function NotificationRow({
-  href,
-  onOpen,
-  unread,
-  children,
-}: {
-  href: string | null;
-  onOpen: () => void;
-  unread: boolean;
-  children: React.ReactNode;
-}) {
-  const className = `flex items-start gap-3 sm:gap-4 px-4 py-4 transition-colors ${
-    unread ? 'bg-primary-50/30' : ''
-  } ${href ? 'cursor-pointer hover:bg-gray-50' : ''}`;
-
-  if (!href) {
-    return <div className={className}>{children}</div>;
-  }
-
+/** `NotificationRow`, traced: the tick, the round icon, the title and the line under it. */
+function NotificationRowSkeleton() {
   return (
-    <Link href={href} onClick={onOpen} className={className}>
-      {children}
-    </Link>
+    <div data-testid="skeleton-row" className="flex items-start gap-3 px-4 py-3.5">
+      <span className="w-4 shrink-0" />
+      <Skeleton className="size-9 rounded-full" />
+      <div className="min-w-0 flex-1">
+        <SkeletonText className="w-3/4" />
+        {/* A notification's title runs to two lines on a phone. */}
+        <SkeletonText className="w-1/2" lineClassName="sm:hidden" />
+        <SkeletonText size="xs" className="mt-1 w-40" />
+      </div>
+    </div>
   );
 }

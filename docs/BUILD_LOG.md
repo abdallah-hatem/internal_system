@@ -32,20 +32,29 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   frame. Guard: `tab-switch.test.tsx`.
 - **The phone app has the new logo** (owner, 2026-12-22). The installed app's icons still held the old mark. New file
   names make phones fetch them; an app already on a home screen must be removed and added again. Guard: `app-icons.test.ts`.
-- **Installed app opens on a splash (`feature/app-splash`, not pushed):** the owner saw 3 to 4 seconds of black. `/` went to
+- **Installed app opens on a splash (pushed 2026-12-22 in 0a895676):** the owner saw 3 to 4 seconds of black. `/` went to
   `/en`, which rendered the layout and only then went to `/en/dashboard` (about 3 s of it live), and `/ar` landed in English.
   `src/middleware.ts` now goes there in one step in the reader's language, and `public/sw.js` answers the start address
   with a splash (the icon's mark, no figures, nothing cached). The worker is registered in the installed app only.
   iPhone simulator, 1.5 s per page: about 5 s of black before, the splash after about half a second now. The first launch
   after the release still has no splash: that launch installs it.
-- **Store preview in the product editor showed Coming Soon** (owner, 2026-12-22): built, not pushed. Opening the office to
+- **Store preview in the product editor showed Coming Soon** (owner, 2026-12-22): pushed in 0a895676. Opening the office to
   its own login also stopped the store pass, so the frame was a visitor. The gateway now gives a core partner's or admin
   support's login a one-minute ticket (`/__store-ticket`), and the store swaps it for the day pass (`/__office`, preview
   page only). Visitors still get Coming Soon. After its release, copy `deploy/contabo/check.py` to `/opt/sf` for the new checks.
 - **Design picks** (owner, 2026-12-22, in `docs/design/office/README.md`): Analytics C with today's Sales cash card, Login C,
-  Notifications B, New cycle B, Settings B with a dropdown instead of the filter chips.
-- **Analytics C and Login C are built** on `feature/login-c` (on top of the splash and the store preview), not pushed.
-  Their Linux visual baselines must be refreshed from CI after the push. Notifications, New cycle and Settings are next.
+  Notifications B, New cycle B, Settings B with a dropdown instead of the filter chips, Payments B.
+- **Analytics C and Login C are built** and pushed in 0a895676 at the owner's word (2026-12-22).
+  Their Linux visual baselines must be refreshed from CI after the push. New cycle, Settings and Payments are next.
+- **Notifications B is built** on `feature/notifications-b`, not pushed: filters by kind with counts, headings by Cairo day,
+  the place each one opens named on its row, several marked read together. The API decides a notification's kind
+  (`common/notification-kinds.ts`; a test fails when a raised event has none) and `POST /notifications/read` changes only
+  the reader's own rows. The bell itself is unchanged. 114 browser tests around it pass, both unit suites too.
+- **Payments is back in the menu** (owner, 2026-12-22), above Ledger. Suppliers and Lenders stay out of it.
+- **CI for 0a895676 failed at lint** before any test ran: the redesigns removed old lint exceptions, and ESLint exits 2 while
+  `eslint-suppressions.json` still lists them, though it prints "0 errors". Check `npm run lint`'s exit code before a push.
+  Fixed on `feature/notifications-b`; the visual baselines still wait for a full CI run.
+- **Pop-up mockups** (owner asked 2026-12-22, New order first) are being drawn in `docs/design/office/popups/`.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While
@@ -191,7 +200,7 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - Catalog sorting and the checkout governorate picker share a themed Radix Select. ESLint rejects native dropdowns even inside the shared UI folder. Browser tests cover the open menus, checkout fees, empty photos and card alignment in English and Arabic on desktop and mobile.
 - The optional second catalog shipment adds ten products. On an isolated test database, run `npm run db:seed:shop` in `apps/api`, then `npm run db:seed:shop -- --extras`. Repeating the second seed left inventory unchanged.
 - Tested 13 guest orders in the local demo with 16 published products. Covered COD, InstaPay proof rejection and resubmission, delivery, return, cancellation and expiry. Verified 54 partner bell alerts, 36 local push previews and 28 email attempts including two simulated failures. No messages or payments were sent externally. The sidebar order count now waits for sign-in.
-- Office navigation hides Suppliers, Lenders and Payments. Ledger filters keep the page in place during refresh. Loading skeletons follow the revised cards and tables.
+- Office navigation hides Suppliers, Lenders and Payments (Payments is back since 2026-12-22). Ledger filters keep the page in place during refresh. Loading skeletons follow the revised cards and tables.
 - Pre-push checks passed on 2026-12-20. The storefront passed 134 tests, the selected office suites passed 235 and the selected API suites passed 67. All three TypeScript checks and storefront lint passed.
 - The push locale and shop order ownership migrations are included. Apply them on the target database before rollout. Google and Apple still need live provider setup. WhatsApp login was investigated only. Local demo ports are 3142 for the storefront, 3143 for the office and 3141 for the API.
 

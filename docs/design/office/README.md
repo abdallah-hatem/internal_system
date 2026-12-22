@@ -25,7 +25,7 @@ How they were made: `BRIEF.md`.
 | Selling | [online orders](selling/online-orders.html) | triage board by next step, hold ring | inbox: queue + open order with proof full size | |
 | Selling | [customers](selling/customers.html) | account cards, owed as the big figure | receivables ledger grouped by what they owe | B (Account cards) |
 | Selling | [customer detail](selling/customer-detail.html) | tabbed account, branch picker narrows all | statement-first timeline with running balance | B (Tabbed account) |
-| Money | [payments](money/payments.html) | day book with day totals, payment in a side pane | takings by method, one row per customer; contracts by due date | |
+| Money | [payments](money/payments.html) | day book with day totals, payment in a side pane | takings by method, one row per customer; contracts by due date | B |
 | Money | [lenders](money/lenders.html) | a card per lender: owed, % repaid, next instalment | totals, short list + preview | |
 | Money | [lender detail](money/lender-detail.html) | one timeline with what we owe after each step | orders down the side, plan as a schedule | |
 | Money | [ledger](money/ledger.html) | each day split In / Out with the net | grouped by category, bars | D (Statement), with cash movement and selected entry details |

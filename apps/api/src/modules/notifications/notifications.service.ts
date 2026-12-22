@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
+  filterOf,
   listRows,
   type ListQuery,
   searchOf,
@@ -10,6 +11,11 @@ import { searchIds } from '../../common/repositories/list-search';
 
 import type { Prisma } from '@prisma/client';
 import { notFound } from '../../common/api-error';
+import {
+  KIND_EVENTS,
+  kindOf,
+  NOTIFICATION_KINDS,
+} from '../../common/notification-kinds';
 import type { LowStockRow } from '../../common/low-stock';
 import {
   bellLink,
@@ -41,7 +47,7 @@ export class NotificationsService {
 
   async findAll(
     userId: string,
-    query: ListQuery & { unreadOnly?: boolean | string },
+    query: ListQuery & { unreadOnly?: boolean | string; show?: unknown },
   ) {
     const { unreadOnly } = query;
     const search = searchOf(query);
@@ -50,6 +56,13 @@ export class NotificationsService {
     } satisfies Record<string, Prisma.NotificationOrderByWithRelationInput[]>);
     const where: Prisma.NotificationWhereInput = { userId };
     if (unreadOnly === true || unreadOnly === 'true') where.readAt = null;
+    // The inbox's filter: what is unread, or one kind of news.
+    const show = filterOf(query.show, 'show', [
+      'unread',
+      ...NOTIFICATION_KINDS,
+    ]);
+    if (show === 'unread') where.readAt = null;
+    else if (show) where.eventType = { in: [...KIND_EVENTS[show]] };
     if (search) {
       where.id = {
         in: await searchIds(
@@ -69,15 +82,50 @@ export class NotificationsService {
       count: () => this.prisma.notification.count({ where }),
     });
 
+    const unreadCount = await this.prisma.notification.count({
+      where: { userId, readAt: null },
+    });
     return {
-      data,
+      data: data.map((n) => ({ ...n, kind: kindOf(n.eventType) })),
       meta: {
         ...meta,
-        unreadCount: await this.prisma.notification.count({
-          where: { userId, readAt: null },
-        }),
+        unreadCount,
+        // The page's filters say how many each holds; the bell, asked every
+        // minute by every open tab, has no use for them.
+        ...(meta.page === undefined
+          ? {}
+          : { counts: await this.countsOf(userId, unreadCount) }),
       },
     };
+  }
+
+  /** How many notifications each of the inbox's filters holds. */
+  private async countsOf(userId: string, unread: number) {
+    const groups = await this.prisma.notification.groupBy({
+      by: ['eventType'],
+      where: { userId },
+      _count: { _all: true },
+    });
+    const counts = { all: 0, unread, money: 0, shop: 0, stock: 0, cycle: 0 };
+    for (const { eventType, _count } of groups) {
+      counts.all += _count._all;
+      const kind = kindOf(eventType);
+      if (kind) counts[kind] += _count._all;
+    }
+    return counts;
+  }
+
+  /**
+   * Mark these as read. Only the reader's own: an id that is somebody else's,
+   * or nobody's, changes nothing and is not counted. One already read keeps the
+   * time it was first read.
+   */
+  async markManyAsRead(ids: string[], userId: string) {
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id: { in: ids }, userId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return { data: { count } };
   }
 
   async markAsRead(id: string, userId: string) {

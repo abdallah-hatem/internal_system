@@ -15,6 +15,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { PushService } from './push.service';
 import { PushSubscribeDto, PushUnsubscribeDto } from './dto/push.dto';
+import { ReadNotificationsDto } from './dto/read.dto';
 import type { ListQuery } from '../../common/list-query';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -32,7 +33,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get current user notifications' })
   findAll(
     @CurrentUser() user: any,
-    @Query() query: ListQuery & { unreadOnly?: boolean },
+    @Query() query: ListQuery & { unreadOnly?: boolean; show?: string },
   ) {
     return this.notificationsService.findAll(user.id, query);
   }
@@ -41,6 +42,15 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark notification as read' })
   markAsRead(@Param('id') id: string, @CurrentUser() user: any) {
     return this.notificationsService.markAsRead(id, user.id);
+  }
+
+  @Post('read')
+  @ApiOperation({ summary: 'Mark several of my notifications as read' })
+  markManyAsRead(
+    @Body() body: ReadNotificationsDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.notificationsService.markManyAsRead(body.ids, user.id);
   }
 
   @Post('read-all')

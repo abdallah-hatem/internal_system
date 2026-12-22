@@ -130,3 +130,36 @@ export function pushLanding(
     '/notifications'
   );
 }
+
+/** What the link says: a key under `notificationInbox.go` in the locale files. */
+export type NotificationGo =
+  | 'onlineOrder' | 'onlineOrders' | 'sale' | 'sales' | 'contracts' | 'payments' | 'inventory' | 'product'
+  | 'cycle' | 'cycles' | 'customers' | 'lenders' | 'website' | 'settlements' | 'requests' | 'other';
+
+/** The place a notification's link opens, named from the link itself, so the words and the address cannot disagree. */
+export function notificationGo(href: string): NotificationGo {
+  const url = new URL(href, 'http://office');
+  const [page, id] = url.pathname.split('/').filter(Boolean);
+  switch (page) {
+    case 'online-orders':
+      return url.searchParams.has('order') ? 'onlineOrder' : 'onlineOrders';
+    case 'sales':
+      return url.searchParams.has('order') ? 'sale' : 'sales';
+    case 'payments':
+      return url.searchParams.get('view') === 'contracts' ? 'contracts' : 'payments';
+    case 'cycles':
+      return id ? 'cycle' : 'cycles';
+    case 'products':
+      return id ? 'product' : 'other';
+    case 'partners':
+      return url.searchParams.get('view') === 'settlements' ? 'settlements' : 'other';
+    case 'inventory':
+    case 'customers':
+    case 'lenders':
+    case 'website':
+    case 'requests':
+      return page;
+    default:
+      return 'other';
+  }
+}
