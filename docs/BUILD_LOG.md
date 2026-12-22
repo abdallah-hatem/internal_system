@@ -3,6 +3,16 @@
 The Contabo release branch is `prod`, created from `v2`. Keep the existing Vercel office on `master` until the owner approves cutover. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-22 — Dashboard as a briefing, one dark, white by default, on `prod`
+
+- **Dashboard option B** (owner's pick). Three headlines, Needs attention, the other figures as rows. After seeing it he asked for two changes: no empty gap (each side is its own column and both end level, Top products full width below), and active cycles out of Needs attention, since an open cycle is normal. Rules in `docs/business/12-customer-storefront.md`.
+- **Dark mode:** the office uses the store's charcoal, held equal by `dark-matches-store.test.ts`. Red words use the store's softer red; table lines follow the theme.
+- **White by default:** the store no longer follows the system's theme. The office already opened white. Either remembers a pick of dark.
+- **Browser tab** reads "S&F Office".
+- **CI fix:** `select-focus.test.tsx` described the old touch behaviour and failed the b96c4d8d run.
+- **Verification:** 2,314 office and 150 store unit tests pass. 78 of 79 browser tests in the six specs around the dashboard pass. TC-SKEL-09 at 390px fails on b96c4d8d too; tapping a cycle at that width works, so the test needs fixing, not the app. The English ledger screenshot differs by 4 pixels, also before this work. Linux dashboard baselines were removed so CI takes new ones; look at them and commit them.
+- **Contabo:** b96c4d8d was released by a one-off owner-approved unit (`sf-once-b96c`) before its CI finished. Coolify metrics are on. Three Coolify applications (`sf-api`, `sf-shop`, `sf-office`) exist but have never been deployed; lighter images and the move to them are on `chore/coolify-apps`, not built yet.
+
 ### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
 
 - **Website CMS → Products** uses a responsive grid with the primary photo, SKU, category and stock status. Each card opens the product editor, has separate Published and Featured controls and shows the shop address until a partner chooses to edit it. Search waits 300 ms before querying the server. The CMS uses the same photo fallback as Products and displays a matching card skeleton while loading.
