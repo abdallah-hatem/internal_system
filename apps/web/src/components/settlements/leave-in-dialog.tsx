@@ -47,7 +47,7 @@ export function LeaveInDialog({
       cardProps={{ 'data-testid': 'leave-in-dialog' }}
       footer={
         <>
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">
+          <button data-dialog-cancel="" type="button" onClick={onClose} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">
             {tc('cancel')}
           </button>
           <button

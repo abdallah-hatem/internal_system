@@ -195,7 +195,7 @@ export function AssistantConnections() {
           busy={disconnectAll.isPending}
           footer={
             <>
-              <Button
+              <Button data-dialog-cancel=""
                 type="button"
                 variant="ghost"
                 onClick={() => setConfirmingAll(false)}

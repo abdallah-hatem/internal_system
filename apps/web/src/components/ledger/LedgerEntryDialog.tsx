@@ -262,7 +262,7 @@ function LedgerEntryForm({
       bodyClassName="space-y-5"
       footer={
         <>
-          <button
+          <button data-dialog-cancel=""
             type="button"
             onClick={onClose}
             disabled={pending}

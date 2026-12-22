@@ -937,7 +937,7 @@ function SalesPageContent() {
           }}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setWritingOffSamples(null)}
                 className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
@@ -1044,7 +1044,7 @@ function SalesPageContent() {
           size="lg"
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setReturningOrder(null)}
                 className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"

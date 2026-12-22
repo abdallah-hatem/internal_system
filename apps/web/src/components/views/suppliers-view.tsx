@@ -381,7 +381,7 @@ export default function SuppliersPage() {
           onClose={() => setDeletingSupplier(null)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setDeletingSupplier(null)}
                 className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"

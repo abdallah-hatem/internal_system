@@ -400,7 +400,7 @@ export default function SettlementsPage() {
           onClose={() => setReversing(null)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setReversing(null)}
                 className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg"

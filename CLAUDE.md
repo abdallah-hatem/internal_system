@@ -153,8 +153,9 @@ The reference level is the one for manual testing: everything needed before a
 cycle can be started, and nothing that a test would be about. No cycles,
 orders or payments — those you create yourself.
 
-It backs up first, and runs the consistency check afterwards. Backups in `.backups/` (this and
-`scripts/ship-prod.sh backup`) are kept for two days; each new backup deletes older ones (owner 2026-10-27). Every seed is
+It backs up first, and runs the consistency check afterwards. Backups in `.backups/` are kept for
+two days; each new backup deletes older ones (owner 2026-10-27). They hold the local database only; production's
+backups are in `docs/CONTABO_BACKUPS.md`. Every seed is
 idempotent, so running one twice changes nothing.
 
 The API caches its database connection, so restart it (`npm run dev`) after a
@@ -279,6 +280,12 @@ no honest minimal form; a category's own parent picker is already inside the
 category form. A `+` that creates a half-formed record is worse than the detour.
 
 ## 14. Branches: work on `dev`, ship all of `dev`
+
+**Now (since 2026-12-23): `prod` is production**, on our own server. The server watches `prod` and releases each push
+by itself, without waiting for CI (owner 2026-12-22), so push it only with the owner's word. Apply a new migration
+separately, before its release (`docs/deployment.md`). `master` and `dev` hold the old Vercel office, whose projects are
+paused, to be deleted; its database is an old copy, never to be put over the server's. The decision below is kept as
+history: where it says `master` and Vercel, production is now `prod` and the server.
 
 Decided by the owner 2026-10-27 ("default development should be on dev, then we
 merge to master what we need"), after a day spent splitting work apart: server-side

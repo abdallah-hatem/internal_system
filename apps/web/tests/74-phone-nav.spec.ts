@@ -176,7 +176,9 @@ test.describe('Phone navigation', () => {
       const name = form.locator('input[type="text"], input:not([type])').first();
       await expect(name).toHaveValue('');
       await name.fill('Left behind');
-      await form.getByRole('button', { name: 'Cancel' }).click();
+      // On a phone the X is the way out, and the main button has the width (owner 2026-12-23).
+      await expect(form.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+      await form.getByRole('button', { name: 'Close' }).click();
       await expect(form).toHaveCount(0);
     }
   });

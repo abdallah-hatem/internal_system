@@ -353,7 +353,7 @@ export default function ProvidersPage() {
           onClose={() => setShowCreateModal(false)}
           footer={
             <>
-              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+              <button data-dialog-cancel="" type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
               <button type="submit"
                 form="providers-1-form" disabled={createMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
                 {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -375,7 +375,7 @@ export default function ProvidersPage() {
           onClose={() => setEditingProvider(null)}
           footer={
             <>
-              <button type="button" onClick={() => setEditingProvider(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+              <button data-dialog-cancel="" type="button" onClick={() => setEditingProvider(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
               <button type="submit"
                 form="providers-2-form" disabled={updateMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
                 {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -403,7 +403,7 @@ export default function ProvidersPage() {
           onClose={() => setDeletingProvider(null)}
           footer={
             <>
-              <button type="button" onClick={() => setDeletingProvider(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+              <button data-dialog-cancel="" type="button" onClick={() => setDeletingProvider(null)} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
               <button
                 onClick={() => deleteMutation.mutate(deletingProvider.id)}
                 disabled={deleteMutation.isPending}

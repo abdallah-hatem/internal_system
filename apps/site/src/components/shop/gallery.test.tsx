@@ -53,3 +53,12 @@ it('tapping the picture already showing does nothing', () => {
   pick(0);
   expect(revs()).toBeNull();
 });
+
+it('takes photos from where they are kept, small for the row and large for the stage, never resized by our server', () => {
+  const media = 'https://media.sfmotostore.com/products/p1/';
+  const { container } = renderIntl(<Gallery name="Y30" images={[`${media}a-card.webp`, `${media}b-card.webp`]} tag={null} />, 'en');
+  const srcs = [...container.querySelectorAll('img')].flatMap((i) => [i.src, i.srcset]).join(' ');
+  expect(srcs).not.toContain('/_next/image');
+  expect(srcs).toContain(`${media}b-thumb.webp`);
+  expect(srcs).toContain(`${media}a-original.webp`);
+});

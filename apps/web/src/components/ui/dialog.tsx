@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { Loader2, X } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { useEscapeToClose } from '@/lib/use-escape-to-close';
+import { useSheetDrag } from '@/lib/use-sheet-drag';
+import { useAboveKeyboard } from '@/lib/use-above-keyboard';
 import { LatinText } from '@/components/ui/latin-text';
 
 /**
@@ -39,6 +41,13 @@ import { LatinText } from '@/components/ui/latin-text';
  *   the X, and none of them does while `busy` (a save in flight). Escape
  *   belongs to an open picker first, and closes only the innermost dialog
  *   (`use-escape-to-close`).
+ *
+ * **On a phone every dialog is a floating deck** (owner 2026-12-23): the page
+ * steps back and the card rides up from the foot of the screen with a gap all
+ * round. It is dragged down by its header to close, through the same `onClose`,
+ * and stays above the keyboard. Its look is in globals.css, "Floating deck".
+ * Where the X is, Cancel (`data-dialog-cancel`) is not shown there: the X, the
+ * drag and the scrim already do it, and the main button takes the width.
  *
  * A form gets its actions into the footer one of two ways:
  *
@@ -87,12 +96,11 @@ export interface DialogProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   size?: DialogSize;
   /**
-   * The redesigned pop-ups (owner 2026-12-22): the title in the display face,
-   * and on a phone a sheet that rises from the foot of the screen instead of a
-   * floating card. `full` takes the whole height, so its footer never moves as
-   * the body grows; `fit` is as tall as what it holds.
+   * The redesigned pop-ups (owner 2026-12-22): the title in the display face at
+   * every width, and on a phone the whole height, so the footer never moves as
+   * the body grows. Without it a phone's card is as tall as what it holds.
    */
-  sheet?: 'full' | 'fit';
+  sheet?: 'full';
   /** Beside the title, on its line: a status. Not part of the dialog's name. */
   titleEnd?: ReactNode;
   /** In the header, before the X: a switch or a quiet action that never scrolls away. */
@@ -132,6 +140,8 @@ export function Dialog({
   const isBusy = () => (typeof busy === 'function' ? busy() : busy);
 
   useEscapeToClose(onClose, busy);
+  const drag = useSheetDrag(card, onClose, isBusy);
+  const aboveKeyboard = useAboveKeyboard();
 
   // Focus moves into the dialog when it opens (unless a field inside took it
   // with autoFocus) and back to whatever opened it when it closes, so a
@@ -186,10 +196,10 @@ export function Dialog({
       // reached the bottom edge — an empty strip on every phone (owner 2026-10-17).
       className={cn(
         'fixed inset-0 z-[60] flex items-center justify-center overflow-hidden p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]',
-        // The sheet reaches the foot of the screen; the card pads the indicator.
-        sheet && 'max-sm:items-end max-sm:px-0 max-sm:pt-[max(0.625rem,env(safe-area-inset-top,0px))] max-sm:pb-0',
+        'max-sm:items-end max-sm:px-2.5 max-sm:pt-[calc(1.75rem+env(safe-area-inset-top,0px))] max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]',
         className,
       )}
+      style={{ ...outer.style, ...aboveKeyboard }}
     >
       {/* A scrim is black in either theme; a token would invert it in dark mode. */}
       <div
@@ -211,16 +221,17 @@ export function Dialog({
         className={cn(
           'relative flex max-h-full w-full max-w-[calc(100vw-2rem)] flex-col rounded-2xl bg-card text-card-foreground shadow-xl outline-none',
           SIZES[size],
-          sheet && 'max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:pb-[env(safe-area-inset-bottom,0px)]',
+          'max-sm:max-w-none max-sm:rounded-[26px]',
           sheet === 'full' && 'max-sm:h-full',
           cardProps?.className,
         )}
       >
-        <div data-dialog-header="" className={cn('flex shrink-0 justify-between gap-3 border-b border-border px-6 py-4', headerEnd ? 'items-center' : 'items-start')}>
+        <div data-dialog-header="" {...drag} className={cn('flex shrink-0 justify-between gap-3 border-b border-border px-6 py-4', headerEnd ? 'items-center' : 'items-start')}>
           <div className="min-w-0">
             <div className={titleEnd ? 'flex flex-wrap items-center gap-x-2.5 gap-y-1' : undefined}>
               <h2
                 id={titleId}
+                data-dialog-title=""
                 className={cn(
                   'text-foreground [overflow-wrap:anywhere]',
                   sheet ? 'apex-heading text-2xl leading-tight font-extrabold rtl:text-xl' : 'text-lg font-semibold',
@@ -245,6 +256,7 @@ export function Dialog({
           {showClose && (
             <button
               type="button"
+              data-dialog-close=""
               onClick={() => !isBusy() && onClose()}
               disabled={typeof busy === 'boolean' ? busy : undefined}
               aria-label={tc('close')}
@@ -273,6 +285,7 @@ export function DialogCancel({ onClick, disabled, label }: { onClick: () => void
   return (
     <button
       type="button"
+      data-dialog-cancel=""
       onClick={onClick}
       disabled={disabled}
       className="min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-0"

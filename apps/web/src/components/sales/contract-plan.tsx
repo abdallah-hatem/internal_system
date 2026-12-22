@@ -315,7 +315,7 @@ export function ContractPlanDialog({
       cardProps={{ 'data-testid': 'contract-plan-dialog' }}
       footer={
         <>
-          <button
+          <button data-dialog-cancel=""
             type="button"
             onClick={onClose}
             disabled={create.isPending}

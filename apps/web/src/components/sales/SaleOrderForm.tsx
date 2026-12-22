@@ -865,7 +865,7 @@ export function SaleOrderForm({
           </div>
 
           {!isPhone && (
-            <button
+            <button data-dialog-cancel=""
               type="button"
               onClick={onCancel}
               className="min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
