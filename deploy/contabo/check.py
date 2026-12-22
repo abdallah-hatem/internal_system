@@ -22,8 +22,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 opener = urllib.request.build_opener(NoRedirect)
 
 
-def check(host, path, expected, key=None):
+def check(host, path, expected, key=None, page=False):
     req = urllib.request.Request('https://' + host + path)
+    if page:
+        req.add_header('Accept', 'text/html')
     if key:
         req.add_header('X-SF-Preview', keys.get(key, key))
     try:
@@ -43,6 +45,9 @@ check(store, catalog, [403])
 check(staff, '/', [302])
 assert b'Private preview key' in check(staff, '/__preview', [200])
 check(staff, '/en/login', [403])
+# A person opening an office page is sent to the key form; its data stays refused.
+check(staff, '/en/dashboard', [302], page=True)
+check(staff, '/api/v1/customers', [403], page=True)
 check(api, config, [403])
 check(staff, '/en/login', [403], 'STORE_KEY')
 check(store, catalog, [403], 'STAFF_KEY')

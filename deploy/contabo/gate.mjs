@@ -59,7 +59,9 @@ http.createServer(async (req,res) => {
   const returning = (callback || (account && req.method === 'GET')) &&
     Number(until)>now && equal(proof,sign('return|'+path+'|'+until));
   if (!valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
-    if (host === admin && req.url.split('?')[0] === '/' && ['GET','HEAD'].includes(req.method)) {
+    // A person opening any office page is sent to the key form: a pass lasts a day, and an empty 403 explained nothing.
+    if (host === admin && ['GET','HEAD'].includes(req.method) &&
+        (path === '/' || (!/^\/(api|uploads)\//.test(path) && /\btext\/html\b/.test(req.headers.accept || '')))) {
       res.setHeader('Location','/__preview');
       return send(302);
     }
