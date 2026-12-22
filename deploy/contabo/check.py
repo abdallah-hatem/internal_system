@@ -56,6 +56,8 @@ check(staff, catalog, [403])
 check(staff, '/__store-ticket', [405])
 check(store, '/__office?ticket=1.a&to=/en/product-preview', [303])
 assert b'COMING' in check(store, '/en/product-preview', [200])
+# … and with a pass it answers: it was a 500 in the live build only (2026-12-23).
+assert b'COMING' not in check(store, '/en/product-preview', [200], 'STORE_KEY')
 check(api, config, [403])
 # Claude's connection: its sign-in addresses answer without a preview key, and nothing in it does without a login.
 assert b'https://api.sfmotostore.com/oauth/token' in check(api, '/.well-known/oauth-authorization-server', [200])
