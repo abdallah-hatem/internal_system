@@ -219,6 +219,7 @@
     "details": "التفاصيل",
     "category": "القسم",
     "sku": "رمز المنتج",
+    "photoLoading": "جارٍ تحميل الصورة",
     "viewTag": "منظر {n} / {total}"
   },
   "cart": {

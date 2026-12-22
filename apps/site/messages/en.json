@@ -219,6 +219,7 @@
     "details": "Details",
     "category": "Category",
     "sku": "Code",
+    "photoLoading": "Loading picture",
     "viewTag": "VIEW {n} / {total}"
   },
   "cart": {
