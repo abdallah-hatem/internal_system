@@ -77,7 +77,7 @@ profit or a settlement. Now "Record money in or out":
   filter offer (the web holds a copy only because Next cannot import across apps;
   a test fails if they differ).
   - Expense: rent, salaries, utilities, transport and delivery, fuel, packaging,
-    marketing, bank fees, customs and clearance, extra freight (for a cycle), other.
+    marketing, bank fees, customs and clearance, extra freight (for a cycle), server, other.
   - **Fuel** is a regular expense. Core partners record it under New Entry → Expense → Fuel.
     The separate Fuel shortcut was removed on 2026-12-19. With no cycle selected, fuel is a running
     cost shared like rent (§8). Choosing a cycle charges that cycle. Each amount is entered manually.
@@ -102,6 +102,14 @@ profit or a settlement. Now "Record money in or out":
   entered, as they always did.
 - **A reversal is dated the day it is undone** (Cairo), not the original's day, and carries the original's
   foreign amount and currency so both rows read the same money.
+- **What an entry was for can be corrected — DECIDED 2026-12-22 (owner: "an option to update or edit an entry so i can
+  change the entry i entered from other to server").** `PATCH /ledger/:id` changes the category and the note of an entry
+  written by hand, and nothing else: the new category is of the same kind, so no amount, profit, cash or settlement
+  figure moves, and an entry of a closed cycle can be corrected too. The amount, currency, day, cycle and payer are still
+  never rewritten (above): reverse and record again. Refused: a row another record wrote (`LEDGER_EDIT_NOT_MANUAL`), an
+  undone entry or its undo (`LEDGER_EDIT_UNDONE`), extra freight on an entry with no cycle. Core partners only; the
+  audit log keeps what it said before.
+- **Server** (hosting) is an expense category since 2026-12-22, and counts like rent.
 - **Old rows keep working.** A free-text category written before this shows as
   written, still counts as it did, and can still be reversed.
 

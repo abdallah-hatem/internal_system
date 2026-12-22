@@ -13,11 +13,12 @@ import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
 import { useApiError } from '@/lib/api-error';
 import { fetchAll } from '@/lib/list-all';
-import { Plus, Eye, RotateCcw, ArrowUpRight, ArrowDownRight } from '@/components/ui/icons';
+import { Plus, Eye, Edit, RotateCcw, ArrowUpRight, ArrowDownRight } from '@/components/ui/icons';
 import { useDateFormat } from '../../../lib/dates';
 import { useToast } from '../../../components/ui/toast';
 import { TextareaField } from '../../../components/ui/textarea-field';
 import { LedgerEntryDialog } from '@/components/ledger/LedgerEntryDialog';
+import { LedgerEditDialog } from '@/components/ledger/LedgerEditDialog';
 import { MANUAL_CATEGORIES, manualKindOf } from '@/lib/ledger-categories';
 import { downloadCsv, datedFilename } from '../../../lib/export-csv';
 import { Download } from '@/components/ui/icons';
@@ -68,6 +69,9 @@ const entryDate = (e: LedgerEntry) => e.occurredOn ?? e.createdAt;
  * where it was made, and a reversal is never reversed (§9).
  */
 const reversible = (e: LedgerEntry) => !e.relatedType && !e.reversalOfId;
+
+/** What it was for and its note can be corrected on a hand-written entry (§9, 2026-12-22); an undone one the server refuses. */
+const editable = (e: LedgerEntry) => reversible(e) && !!manualKindOf(e.category);
 
 const TYPE_KEYS: Record<string, string> = {
   PURCHASE: 'purchase',
@@ -191,6 +195,7 @@ export default function LedgerPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const openCreate = () => setShowCreateModal(true);
+  const [editing, setEditing] = useState<LedgerEntry | null>(null);
   const [showReverseModal, setShowReverseModal] = useState(false);
   const [viewingEntry, setViewingEntryState] = useState<LedgerEntry | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<LedgerEntry | null>(null);
@@ -381,6 +386,16 @@ export default function LedgerPage() {
           <Eye className="size-4" />
           {tc('view')}
         </button>
+        {canWrite && editable(e) && (
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 hover:bg-muted"
+            onClick={() => setEditing(e)}
+          >
+            <Edit className="size-4" />
+            {t('edit')}
+          </button>
+        )}
         {canWrite && reversible(e) && (
           <button
             type="button"
@@ -667,6 +682,8 @@ export default function LedgerPage() {
 
       {/* ─── Record money in or out (L6) ───────────────────────────── */}
       <LedgerEntryDialog open={showCreateModal} onClose={() => setShowCreateModal(false)} />
+
+      {editing && <LedgerEditDialog entry={editing} onClose={() => setEditing(null)} />}
 
       {/* ─── Reverse Modal ─────────────────────────────────────────── */}
       {showReverseModal && selectedEntry && (

@@ -32,8 +32,8 @@ async function balanceOf(request: any, headers: any, userId: string): Promise<st
 
 async function openFuelExpense(page: Page) {
   await page.getByRole('button', { name: en.ledger.create, exact: true }).click();
-  await dialog(page).locator('#ledger-category').click();
-  await page.getByRole('option', { name: en.codes.ledgerCategory.fuel, exact: true }).click();
+  await dialog(page).getByRole('radio', { name: en.codes.ledgerCategory.fuel, exact: true }).click();
+  await dialog(page).getByTestId('ledger-change').click();
 }
 
 test.describe('Paid by on an expense', () => {
@@ -54,7 +54,7 @@ test.describe('Paid by on an expense', () => {
     await expect(page.getByTestId('paid-by-hint')).toBeVisible();
     await dialog(page).locator('#ledger-amount').fill('350');
     await dialog(page).locator('#ledger-note').fill(note);
-    await dialog(page).getByRole('button', { name: en.common.save, exact: true }).click();
+    await dialog(page).getByRole('button', { name: new RegExp(`^${en.common.save}`) }).click();
     await expect(dialog(page)).toHaveCount(0);
 
     await page.getByPlaceholder(en.ledger.search).fill(note);
@@ -87,7 +87,7 @@ test.describe('Paid by on an expense', () => {
     await openFuelExpense(page);
     await expect(dialog(page).locator('#ledger-paid-by')).toContainText(en.ledger.paidByBusiness);
     await dialog(page).locator('#ledger-amount').fill('90');
-    await dialog(page).getByRole('button', { name: en.common.save, exact: true }).click();
+    await dialog(page).getByRole('button', { name: new RegExp(`^${en.common.save}`) }).click();
     await expect(dialog(page)).toHaveCount(0);
     expect(await cashOnHand(request, headers)).toBeCloseTo(cashBefore - 90, 2);
   });

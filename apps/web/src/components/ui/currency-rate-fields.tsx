@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from './select';
 import { useCurrencyRates } from '../../lib/currency-rates';
@@ -27,6 +27,9 @@ export function CurrencyRateFields({
   currencyLabel,
   rateLabel,
   required,
+  lead,
+  big,
+  onCurrencyChange,
 }: {
   currencyName?: string;
   rateName: string;
@@ -36,6 +39,14 @@ export function CurrencyRateFields({
   currencyLabel: string;
   rateLabel: string;
   required?: boolean;
+  /**
+   * The amount's own field, when the currency belongs beside it: the two share
+   * the first row and the rate gets its own, shown only when there is one.
+   */
+  lead?: ReactNode;
+  /** The picker as tall as a large amount beside it. */
+  big?: boolean;
+  onCurrencyChange?: (currency: string) => void;
 }) {
   const tw = useTranslations('wizard');
   const tph = useTranslations('placeholders');
@@ -61,15 +72,18 @@ export function CurrencyRateFields({
   const isBase = currency === 'EGP';
 
   return (
-    <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className={lead ? 'field-row grid grid-cols-[minmax(0,1fr)_7rem] gap-3' : 'field-row grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+      {lead}
       <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">{currencyLabel}</label>
+        <label className="mb-1 block text-sm font-medium text-foreground">{currencyLabel}</label>
         <Select
           name={currencyName}
+          className={big ? '[&_[role=combobox]]:h-14' : undefined}
           value={currency}
           placeholder={tph('chooseCurrency')}
           onChange={(v) => {
             setCurrency(v);
+            onCurrencyChange?.(v);
             // A rate for the previous currency is meaningless under the new
             // one, so this replaces rather than fills.
             setRate(rates[v] != null ? String(rates[v]) : '');
@@ -82,15 +96,16 @@ export function CurrencyRateFields({
         />
       </div>
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">
+      {lead && isBase ? <input type="hidden" name={rateName} value="1" /> : (
+      <div className={lead ? 'col-span-2' : undefined}>
+        <label className="mb-1 block text-sm font-medium text-foreground">
           {rateLabel}
-          {required && !isBase ? <span className="ms-1 text-red-500">*</span> : null}
+          {required && !isBase ? <span className="ms-1 text-destructive">*</span> : null}
         </label>
         {isBase ? (
           <>
             <input type="hidden" name={rateName} value="1" />
-            <p className="px-3 py-2 text-sm text-gray-400">1.0000 — {tw('baseCurrency')}</p>
+            <p className="px-3 py-2 text-sm text-muted-foreground">1.0000 — {tw('baseCurrency')}</p>
           </>
         ) : (
           <>
@@ -103,9 +118,9 @@ export function CurrencyRateFields({
               value={rate}
               onChange={(e) => setRate(e.target.value)}
               placeholder={known != null ? String(known) : tph('fxRate')}
-              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-muted-foreground">
               {known != null
                 ? <CurrentRateHint currency={currency} rate={known} />
                 : tw('noRateRecorded', { currency })}
@@ -113,6 +128,7 @@ export function CurrencyRateFields({
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

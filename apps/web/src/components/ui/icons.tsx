@@ -15,6 +15,9 @@ import {
   ArrowsDownUp,
   ArrowsLeftRight,
   Bank,
+  HardDrives,
+  Megaphone as PhMegaphone,
+  Stamp as PhStamp,
   Barcode as PhBarcode,
   Bell as PhBell,
   BellRinging,
@@ -245,5 +248,8 @@ export const Wallet = icon(PhWallet, 'wallet');
 export const Warehouse = icon(PhWarehouse, 'warehouse');
 export const X = icon(PhX, 'x', 'bold');
 export const XCircle = icon(PhXCircle, 'xcircle');
+export const Megaphone = icon(PhMegaphone, 'megaphone');
+export const Server = icon(HardDrives, 'server');
+export const Stamp = icon(PhStamp, 'stamp');
 export const Zap = icon(Lightning, 'zap');
 export const CoinsIcon = icon(Coins, 'coins');

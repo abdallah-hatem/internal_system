@@ -122,8 +122,8 @@ const ledgerFetches = () => get.mock.calls.filter((c) => c[0] === '/ledger').len
 
 async function chooseFuel() {
   fireEvent.click(screen.getByRole('button', { name: en.ledger.create }));
-  fireEvent.click(document.getElementById('ledger-category')!);
-  fireEvent.click(await screen.findByRole('option', { name: en.codes.ledgerCategory.fuel }));
+  fireEvent.click(await screen.findByRole('radio', { name: en.codes.ledgerCategory.fuel }));
+  fireEvent.click(screen.getByTestId('ledger-change'));
 }
 
 describe('Ledger entries', () => {
@@ -292,7 +292,7 @@ describe('Ledger entries', () => {
     fireEvent.focus(amount());
     fireEvent.change(amount(), { target: { value: '650' } });
     fireEvent.blur(amount());
-    fireEvent.click(screen.getByRole('button', { name: en.common.save }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${en.common.save}`) }));
     await waitFor(() => expect(dialog()).toBeNull());
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][0]).toBe('/ledger');
@@ -309,7 +309,7 @@ describe('Ledger entries', () => {
     await renderLedger();
     await waitFor(() => expect(ledgerFetches()).toBe(1));
     await chooseFuel();
-    fireEvent.click(screen.getByRole('button', { name: en.common.save }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${en.common.save}`) }));
     expect(await screen.findByTestId('ledger-refusal')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
     expect(ledgerFetches()).toBe(1);
@@ -346,7 +346,7 @@ describe('Ledger entries', () => {
     expect(paidBy()).toBe('BUSINESS');
     expect(document.querySelector('#ledger-paid-by')?.textContent).toContain(en.ledger.paidByBusiness);
     typeAmount('400');
-    fireEvent.click(screen.getByRole('button', { name: en.common.save }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${en.common.save}`) }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0][1]).not.toHaveProperty('paidByUserId');
   });
@@ -358,7 +358,7 @@ describe('Ledger entries', () => {
     await pickPayer('Shady');
     expect(screen.getByTestId('paid-by-hint').textContent).toBe(en.ledger.paidByHint.replace('{partner}', 'Shady'));
     typeAmount('650');
-    fireEvent.click(screen.getByRole('button', { name: en.common.save }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${en.common.save}`) }));
     await waitFor(() => expect(dialog()).toBeNull());
     expect(post.mock.calls[0][1]).toMatchObject({ category: 'fuel', amount: 650, paidByUserId: 'u-shady' });
   });
@@ -387,7 +387,7 @@ describe('Ledger entries', () => {
     expect(paidBy()).toBe('BUSINESS');
     expect(screen.queryByTestId('paid-by-hint')).toBeNull();
     typeAmount('120');
-    fireEvent.click(screen.getByRole('button', { name: en.common.save }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${en.common.save}`) }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0][1]).not.toHaveProperty('paidByUserId');
   });

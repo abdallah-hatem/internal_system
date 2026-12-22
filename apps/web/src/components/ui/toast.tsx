@@ -34,30 +34,12 @@ interface ToastContextValue {
 // Styling maps
 // ---------------------------------------------------------------------------
 
-const toastConfig: Record<
-  ToastType,
-  { container: string; iconColor: string; Icon: typeof CheckCircle }
-> = {
-  success: {
-    container: 'bg-green-50 border-green-200 text-green-800',
-    iconColor: 'text-green-500',
-    Icon: CheckCircle,
-  },
-  error: {
-    container: 'bg-red-50 border-red-200 text-red-800',
-    iconColor: 'text-red-500',
-    Icon: XCircle,
-  },
-  warning: {
-    container: 'bg-amber-50 border-amber-200 text-amber-800',
-    iconColor: 'text-amber-500',
-    Icon: AlertTriangle,
-  },
-  info: {
-    container: 'bg-blue-50 border-blue-200 text-blue-800',
-    iconColor: 'text-blue-500',
-    Icon: Info,
-  },
+/** Each kind's colour, on a surface that is dark in both themes. */
+const toastConfig: Record<ToastType, { tone: string; Icon: typeof CheckCircle }> = {
+  success: { tone: 'text-toast-success', Icon: CheckCircle },
+  error: { tone: 'text-toast-error', Icon: XCircle },
+  warning: { tone: 'text-toast-warning', Icon: AlertTriangle },
+  info: { tone: 'text-toast-info', Icon: Info },
 };
 
 // ---------------------------------------------------------------------------
@@ -117,6 +99,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 // Individual toast
 // ---------------------------------------------------------------------------
 
+/**
+ * "Race stripes" (owner 2026-12-22): the three S&F stripes shoot in first in
+ * the kind's colour, the message follows, and a rev strip along the bottom
+ * runs down with the time left. The icon stays, so the kind is never said by
+ * colour alone.
+ */
 function ToastItem({
   toast,
   onDismiss,
@@ -124,28 +112,31 @@ function ToastItem({
   toast: Toast;
   onDismiss: (id: string) => void;
 }) {
-  const { container, iconColor, Icon } = toastConfig[toast.type];
+  const { tone, Icon } = toastConfig[toast.type];
   const tc = useTranslations('common');
 
   return (
     <div
       role="alert"
-      className={`
-        pointer-events-auto flex items-start gap-3 w-full px-4 py-3
-        border rounded-lg shadow-lg toast-slide-in
-        ${container}
-      `}
+      data-kind={toast.type}
+      className={`toast-slide-in pointer-events-auto relative flex min-h-16 w-full items-center gap-3 overflow-hidden rounded-md border border-night-line bg-toast pb-5 pe-2 ps-[4.75rem] pt-3 shadow-xl ${tone}`}
     >
-      <Icon className={`h-5 w-5 flex-shrink-0 mt-0.5 ${iconColor}`} />
-      <p className="min-w-0 flex-1 text-sm font-medium break-words [overflow-wrap:anywhere]">{toast.message}</p>
+      <span aria-hidden="true" className="toast-stripes">
+        <i />
+        <i />
+        <i />
+      </span>
+      <Icon className="size-5 shrink-0" />
+      <p className="min-w-0 flex-1 text-sm font-semibold text-night-text break-words [overflow-wrap:anywhere]">{toast.message}</p>
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
-        className="flex-shrink-0 cursor-pointer p-0.5 rounded hover:bg-black/5 transition-colors"
+        className="-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-night-soft transition-colors hover:text-night-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-night-text"
         aria-label={tc('close')}
       >
-        <X className="h-4 w-4" />
+        <X className="size-4" />
       </button>
+      <span aria-hidden="true" className="toast-rev" style={{ animationDuration: `${DISMISS_MS}ms` }} />
     </div>
   );
 }

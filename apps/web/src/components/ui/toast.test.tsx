@@ -47,4 +47,14 @@ describe('Toast container on a phone (UI audit 2026-10-10 #3)', () => {
     renderToast('تعذّر الحفظ');
     expect(screen.getByRole('button', { name: ar.common.close })).toBeTruthy();
   });
+
+  it('has its three stripes and its countdown, hidden from a screen reader, and still an icon beside the colour', () => {
+    renderToast('x');
+    const toast = screen.getByRole('alert');
+    expect(toast.dataset.kind).toBe('error');
+    expect(toast.querySelectorAll('.toast-stripes[aria-hidden="true"] i')).toHaveLength(3);
+    // Runs out exactly when the toast goes.
+    expect(toast.querySelector<HTMLElement>('.toast-rev[aria-hidden="true"]')!.style.animationDuration).toBe('5000ms');
+    expect(toast.querySelector('svg[class*="xcircle"]')).toBeTruthy();
+  });
 });

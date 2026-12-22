@@ -18,6 +18,7 @@ export const MANUAL_EXPENSE_CATEGORIES = [
   'bank_fees',
   'customs_clearance',
   'extra_freight',
+  'server',
   'other_expense',
 ] as const;
 

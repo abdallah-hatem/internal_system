@@ -114,16 +114,16 @@ test.describe('Keep the rest open, settle the main part, spend on the remainder'
     await page.getByRole('button', { name: en.ledger.create }).first().click();
     const entry = page.locator('[data-ledger-entry-dialog]');
     await expect(entry).toBeVisible();
-    await entry.getByRole('radio', { name: new RegExp(en.ledger.kindExpense) }).click();
-    await entry.locator('#ledger-category').click();
-    await page.getByRole('option', { name: new RegExp(`^${en.codes.ledgerCategory.salaries}$`) }).first().click();
+    await entry.locator('[data-kind="EXPENSE"]').click();
+    await entry.getByRole('radio', { name: en.codes.ledgerCategory.salaries, exact: true }).click();
+    await entry.getByTestId('ledger-change').click();
     await entry.locator('#ledger-amount').fill('250');
     await entry.locator('#ledger-note').fill(note);
     await entry.locator('#ledger-cycle').click();
     // The closed main part is not offered; its open remainder is.
     await expect(page.getByRole('option', { name: new RegExp(`^${a.code} · ${en.codes.cycleStatus.CLOSED}$`) })).toHaveCount(0);
     await page.getByRole('option', { name: new RegExp(`^${remainderLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
-    await entry.getByRole('button', { name: en.common.save, exact: true }).click();
+    await entry.getByRole('button', { name: new RegExp(`^${en.common.save}`) }).click();
     await expect(entry).toHaveCount(0);
 
     // It shows under Money on the remainder page — the cycle reached through the menu again.

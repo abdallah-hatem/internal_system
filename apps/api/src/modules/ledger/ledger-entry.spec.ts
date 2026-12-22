@@ -515,6 +515,12 @@ describe('who may write an entry', () => {
       LedgerController.prototype.reverse,
     ) as string[];
     expect(reverse).toEqual(['CORE_PARTNER']);
+    const update = Reflect.getMetadata(
+      ROLES_KEY,
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- read for its decorator metadata, never called
+      LedgerController.prototype.update,
+    ) as string[];
+    expect(update).toEqual(['CORE_PARTNER']);
   });
 });
 
@@ -649,5 +655,108 @@ describe('"Paid by" — the business unless a partner is named (§9, 2026-10-27)
     }
     expect(created).toHaveLength(0);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('correcting what an entry was for (§9, owner 2026-12-22)', () => {
+  const entry = {
+    id: TX_RENT,
+    type: 'EXPENSE',
+    category: 'other_expense',
+    direction: 'OUTFLOW',
+    amount: 900,
+    cycleId: null as string | null,
+    relatedType: null as string | null,
+    reversalOfId: null as string | null,
+    reason: 'hosting',
+  };
+  const editable = (
+    over: Partial<typeof entry> = {},
+    undoneBy: { id: string } | null = null,
+  ) => {
+    const { ledger, prisma } = setup();
+    const row = { ...entry, ...over };
+    const update = jest.fn(({ data }: { data: object }) =>
+      Promise.resolve({ ...row, ...data }),
+    );
+    Object.assign(prisma.financialTransaction, {
+      findUnique: jest.fn().mockResolvedValue(row),
+      findFirst: jest.fn().mockResolvedValue(undoneBy),
+      update,
+    });
+    const audit = (ledger as unknown as { audit: { log: jest.Mock } }).audit;
+    return { ledger, update, audit };
+  };
+
+  it('Other becomes Server: only the words are written, and the audit log keeps both', async () => {
+    const { ledger, update, audit } = editable();
+    await ledger.update(TX_RENT, { category: 'server' }, 'u-1');
+    expect(update.mock.calls[0][0].data).toEqual({
+      category: 'server',
+      reason: 'hosting',
+    });
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'UPDATE',
+        actorUserId: 'u-1',
+        beforeJson: { category: 'other_expense', note: 'hosting' },
+        afterJson: { category: 'server', note: 'hosting' },
+      }),
+    );
+  });
+
+  it('a note can be changed or emptied alone; saving the same again logs nothing', async () => {
+    const { ledger, update, audit } = editable();
+    await ledger.update(TX_RENT, { note: '  ' }, 'u-1');
+    expect(update.mock.calls[0][0].data).toEqual({
+      category: 'other_expense',
+      reason: null,
+    });
+    audit.log.mockClear();
+    await ledger.update(TX_RENT, { category: 'other_expense' }, 'u-1');
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['purchase', 'LEDGER_CATEGORY_NOT_MANUAL'],
+    ['settlement', 'LEDGER_CATEGORY_NOT_MANUAL'],
+    ['Server', 'LEDGER_CATEGORY_NOT_MANUAL'],
+    ['', 'LEDGER_CATEGORY_NOT_MANUAL'],
+    ['interest', 'LEDGER_CATEGORY_WRONG_KIND'],
+    ['extra_freight', 'LEDGER_CYCLE_REQUIRED'],
+  ])('to "%s" is refused: %s', async (category, code) => {
+    const { ledger, update } = editable();
+    const r = await refusal(ledger.update(TX_RENT, { category }, 'u-1'));
+    expect(r.code).toBe(code);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a flow wrote it', { relatedType: 'SALE' }, 'LEDGER_EDIT_NOT_MANUAL'],
+    [
+      'its category moves profit',
+      { category: 'purchase' },
+      'LEDGER_EDIT_NOT_MANUAL',
+    ],
+    ['it is an undo', { reversalOfId: TX_SHARE }, 'LEDGER_EDIT_UNDONE'],
+  ])('refused when %s', async (_why, over, code) => {
+    const { ledger, update } = editable(over);
+    const r = await refusal(
+      ledger.update(TX_RENT, { category: 'server' }, 'u-1'),
+    );
+    expect(r.code).toBe(code);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('refused once it was undone: the pair must keep reading the same', async () => {
+    const { ledger, update } = editable({}, { id: TX_SHARE });
+    const r = await refusal(ledger.update(TX_RENT, { note: 'x' }, 'u-1'));
+    expect(r.code).toBe('LEDGER_EDIT_UNDONE');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('an id that is nothing is a 404', async () => {
+    const { ledger } = editable();
+    expect((await refusal(ledger.update('nope', {}, 'u-1'))).status).toBe(404);
   });
 });

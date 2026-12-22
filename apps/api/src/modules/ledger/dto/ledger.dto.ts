@@ -18,6 +18,24 @@ export class ReverseTransactionDto {
 }
 
 /**
+ * What may be corrected on an entry already recorded (§9, owner 2026-12-22):
+ * what it was for and its note. Anything that is money (amount, currency, day,
+ * cycle, who paid) is refused as an unknown field: that is undone and entered
+ * again.
+ */
+export class UpdateLedgerEntryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/**
  * A manual ledger entry (BUSINESS_LOGIC §9, L6).
  *
  * Shape only. Every rule about what may be recorded — the category list, the

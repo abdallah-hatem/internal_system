@@ -16,8 +16,12 @@ import { AuditService } from '../audit/audit.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { assertUuid, isUuid } from '../../common/uuid';
 import { businessToday } from '../../common/dates';
-import { CLOSED_CYCLE_STATUSES } from '../../common/manual-ledger-categories';
-import { CreateLedgerEntryDto } from './dto/ledger.dto';
+import {
+  CLOSED_CYCLE_STATUSES,
+  CYCLE_REQUIRED_CATEGORIES,
+  manualKindOf,
+} from '../../common/manual-ledger-categories';
+import { CreateLedgerEntryDto, UpdateLedgerEntryDto } from './dto/ledger.dto';
 import { checkManualEntry } from './manual-entry';
 import { remainderDateRefusal } from '../../common/cycle-remainder';
 import {
@@ -297,6 +301,89 @@ export class LedgerService {
     });
 
     return { data: transaction };
+  }
+
+  /**
+   * Correct what an entry was for, or its note (§9, owner 2026-12-22: "an
+   * option to update or edit an entry so i can change … from other to
+   * server").
+   *
+   * Only words change. The new category is of the same kind, so the entry
+   * stays an expense (or income) of the same pounds on the same day against
+   * the same cycle, and no profit, cash or settlement figure moves: which is
+   * why a closed cycle's entry can be corrected too. The money itself is still
+   * never rewritten; that is `reverse`. What it said before is in the audit
+   * log.
+   */
+  async update(id: string, dto: UpdateLedgerEntryDto, userId: string) {
+    if (!isUuid(id)) throw notFound('financialTransaction');
+    const entry = await this.prisma.financialTransaction.findUnique({
+      where: { id },
+    });
+    if (!entry) throw notFound('financialTransaction');
+
+    const kind = manualKindOf(entry.category);
+    if (entry.relatedType || !kind) {
+      throw badRequest(
+        'LEDGER_EDIT_NOT_MANUAL',
+        'Only an entry recorded by hand can be edited; this one is written by its own record.',
+      );
+    }
+    const undone =
+      entry.reversalOfId ||
+      (await this.prisma.financialTransaction.findFirst({
+        where: { reversalOfId: id },
+        select: { id: true },
+      }));
+    if (undone) {
+      throw badRequest(
+        'LEDGER_EDIT_UNDONE',
+        'This entry was undone, so it and its undo stay as they are.',
+      );
+    }
+
+    const category = dto.category ?? entry.category;
+    const belongsTo = manualKindOf(category);
+    if (belongsTo === null) {
+      throw badRequest(
+        'LEDGER_CATEGORY_NOT_MANUAL',
+        `"${category}" is not a category a manual entry can use. Choose one from the list.`,
+        { category },
+      );
+    }
+    if (belongsTo !== kind) {
+      throw badRequest(
+        'LEDGER_CATEGORY_WRONG_KIND',
+        `"${category}" is not ${kind === 'EXPENSE' ? 'an expense' : 'income'}.`,
+        { category, kind },
+      );
+    }
+    if (CYCLE_REQUIRED_CATEGORIES.includes(category) && !entry.cycleId) {
+      throw badRequest(
+        'LEDGER_CYCLE_REQUIRED',
+        `"${category}" is a cost of one cycle's goods — choose the cycle it belongs to.`,
+        { category },
+      );
+    }
+    const reason =
+      dto.note === undefined ? entry.reason : dto.note.trim() || null;
+
+    const row = await this.prisma.financialTransaction.update({
+      where: { id },
+      data: { category, reason },
+      include: { cycle: { select: { id: true, code: true } }, paidBy: PAID_BY },
+    });
+    if (category !== entry.category || reason !== entry.reason) {
+      await this.audit.log({
+        actorUserId: userId,
+        action: 'UPDATE',
+        entityType: 'FinancialTransaction',
+        entityId: id,
+        beforeJson: { category: entry.category, note: entry.reason },
+        afterJson: { category, note: reason },
+      });
+    }
+    return { data: row };
   }
 
   /**

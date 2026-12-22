@@ -51,9 +51,12 @@ const dialog = (page: Page) => page.locator('[data-ledger-entry-dialog]');
 async function openNewEntry(page: Page, locale: Locale = 'en') {
   await page.getByRole('button', { name: messages(locale).ledger.create }).first().click();
   await expect(dialog(page)).toBeVisible();
+  // The day, the cycle and who paid are one line until asked for (option B).
+  await dialog(page).getByTestId('ledger-change').click();
 }
 
 async function pick(page: Page, id: string, option: RegExp | string) {
+  if (id === 'ledger-category') return dialog(page).locator('#ledger-category').getByRole('radio', { name: option }).click();
   await dialog(page).locator(`#${id}`).click();
   await page.getByRole('option', { name: option }).first().click();
 }
@@ -61,7 +64,7 @@ async function pick(page: Page, id: string, option: RegExp | string) {
 async function fill(page: Page, opts: { kind?: 'EXPENSE' | 'OTHER_INCOME'; category: string; amount: string; note?: string; locale?: Locale }) {
   const m = messages(opts.locale ?? 'en');
   const d = dialog(page);
-  await d.getByRole('radio', { name: new RegExp(opts.kind === 'OTHER_INCOME' ? m.ledger.kindIncome : m.ledger.kindExpense) }).click();
+  await d.locator(`[data-kind="${opts.kind ?? 'EXPENSE'}"]`).click();
   await pick(page, 'ledger-category', new RegExp(`^${esc((m.codes as any).ledgerCategory[opts.category])}$`));
   await d.locator('#ledger-amount').fill(opts.amount);
   if (opts.note) await d.locator('#ledger-note').fill(opts.note);
@@ -69,7 +72,7 @@ async function fill(page: Page, opts: { kind?: 'EXPENSE' | 'OTHER_INCOME'; categ
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const save = (page: Page, locale: Locale = 'en') =>
-  dialog(page).getByRole('button', { name: messages(locale).common.save, exact: true }).click();
+  dialog(page).getByRole('button', { name: new RegExp(`^${messages(locale).common.save}`) }).click();
 
 /** The list narrowed to one entry by its note, which the search reads. */
 async function findRow(page: Page, note: string) {
@@ -113,11 +116,9 @@ test.describe('Record money in or out (L6)', () => {
     await login(page);
     await openLedger(page);
     await openNewEntry(page);
-    await dialog(page).getByRole('radio', { name: new RegExp(en.ledger.kindIncome) }).click();
-    await dialog(page).locator('#ledger-category').click();
-    await expect(page.getByRole('option')).toHaveCount(3);
-    await expect(page.getByRole('option', { name: en.codes.ledgerCategory.rent })).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await dialog(page).locator('[data-kind="OTHER_INCOME"]').click();
+    await expect(dialog(page).locator('#ledger-category').getByRole('radio')).toHaveCount(3);
+    await expect(dialog(page).getByRole('radio', { name: en.codes.ledgerCategory.rent })).toHaveCount(0);
     await fill(page, { kind: 'OTHER_INCOME', category: 'interest', amount: '250', note });
     await save(page);
     await expect(dialog(page)).toHaveCount(0);
@@ -199,7 +200,7 @@ test.describe('Record money in or out (L6)', () => {
 
     await page.getByPlaceholder(en.ledger.search).fill('');
     await openNewEntry(page);
-    await expect(dialog(page).getByRole('radio', { name: new RegExp(en.ledger.kindExpense) })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog(page).locator('[data-kind="EXPENSE"]')).toHaveAttribute('aria-checked', 'true');
     await expect(dialog(page).locator('input[type="hidden"][name="category"]')).toHaveValue('');
     await expect(dialog(page).locator('#ledger-amount')).toHaveValue('');
     await expect(dialog(page).locator('#ledger-note')).toHaveValue('');
@@ -255,6 +256,34 @@ test.describe('Record money in or out (L6)', () => {
 
   // Owner 2026-10-14: "we don't need money accounts". Nothing on the ledger
   // names one any more — not a column, not a line in an entry's detail.
+  test('TC-L6-09: an entry recorded as Other is corrected to Server; the amount stays and the list says it (owner 2026-12-22)', async ({ page, request }) => {
+    const note = `L6-09 ${Date.now()}`;
+    await login(page);
+    await openLedger(page);
+    await openNewEntry(page);
+    await fill(page, { category: 'other_expense', amount: '900', note });
+    await save(page);
+    await expect(dialog(page)).toHaveCount(0);
+    const row = await findRow(page, note);
+    await row.getByRole('button').click();
+    const inspector = page.getByTestId('ledger-inspector').filter({ visible: true });
+    await inspector.getByRole('button', { name: en.ledger.edit, exact: true }).click();
+    const edit = page.locator('[data-ledger-edit-dialog]');
+    await edit.getByRole('radio', { name: en.codes.ledgerCategory.server, exact: true }).click();
+    await edit.getByRole('button', { name: en.common.save, exact: true }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(row).toContainText(en.codes.ledgerCategory.server);
+    await expect(row).toContainText('900.00');
+
+    // The money cannot ride along, and an undone entry stays as it is.
+    const { headers } = await apiCtx(request);
+    const found = (await (await request.get(`${API}/ledger?search=${encodeURIComponent(note)}`, { headers })).json()).data[0];
+    const patch = (data: object) => request.patch(`${API}/ledger/${found.id}`, { headers, data });
+    expect((await patch({ category: 'rent', amount: 1 })).status()).toBe(400);
+    await request.post(`${API}/ledger/${found.id}/reverse`, { headers, data: { reason: 'test undo' } });
+    expect((await (await patch({ category: 'rent' })).json()).error.code).toBe('LEDGER_EDIT_UNDONE');
+  });
+
   test('TC-L6-08: the ledger shows no money account — no column, no line in the detail', async ({ page, request }) => {
     const note = `L6-08 ${Date.now()}`;
     const { headers } = await apiCtx(request);
@@ -299,12 +328,10 @@ test.describe('Screenshots', () => {
 
         await openNewEntry(page, locale);
         await shot(page, `entry-expense-${tag}`);
-        await dialog(page).getByRole('radio', { name: new RegExp(m.ledger.kindIncome) }).click();
-        await dialog(page).locator('#ledger-category').click();
+        await dialog(page).locator('[data-kind="OTHER_INCOME"]').click();
         await page.waitForTimeout(300); // the cards' colour transition, so the shot is not mid-swap
         await shot(page, `entry-income-categories-${tag}`);
-        await page.keyboard.press('Escape');
-        await dialog(page).getByRole('radio', { name: new RegExp(m.ledger.kindExpense) }).click();
+        await dialog(page).locator('[data-kind="EXPENSE"]').click();
         await fill(page, { category: 'extra_freight', amount: '300', locale });
         await save(page, locale);
         await expect(page.getByTestId('ledger-refusal')).toBeInViewport();

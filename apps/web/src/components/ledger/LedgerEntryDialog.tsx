@@ -5,11 +5,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCan } from '@/lib/can';
-import { ArrowDownRight, ArrowUpRight, Loader2 } from '@/components/ui/icons';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Loader2 } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
-import { businessToday } from '@/lib/dates';
+import { businessToday, useDateFormat } from '@/lib/dates';
+import { useNumberFormat } from '@/lib/numbers';
 import { useAllRecords } from '@/lib/list-all';
 import { cycleChoices, useRemainderLabel, type CycleListRow } from '@/lib/cycle-options';
 import { useCurrencyRates } from '@/lib/currency-rates';
@@ -24,6 +25,8 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { MoneyInput } from '@/components/ui/money-input';
 import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
 import { useToast } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
+import { CategoryTiles } from './category-tiles';
 
 /** The Paid by picker's "the business" — what it opens on, and sends as nothing (§9 "Paid by"). */
 export const PAID_BY_BUSINESS = 'BUSINESS';
@@ -57,6 +60,10 @@ interface AccountHolder {
  *   The same expense; no business cash moves and his account is credited.
  *   Mounted fresh on every open, so a partner chosen and cancelled is never
  *   the next entry's payer.
+ *
+ * **Amount and tap** (option B, owner 2026-12-22): the amount first and large,
+ * what it was for as one tap, and the day, the cycle and who paid (which
+ * nearly always keep their usual answer) said in one line until "Change".
  *
  * The server checks every one of these again (rule 3); a refusal is shown
  * translated inside the dialog, which keeps everything as typed.
@@ -108,6 +115,11 @@ function LedgerEntryForm({
   const [cycleId, setCycleId] = useState('');
   const [note, setNote] = useState('');
   const [paidBy, setPaidBy] = useState(PAID_BY_BUSINESS);
+  const [currency, setCurrency] = useState('EGP');
+  // The usual answers, folded into one line until asked for.
+  const [detailsAsked, setDetailsAsked] = useState(false);
+  const { formatMoney } = useNumberFormat();
+  const { formatDate } = useDateFormat();
   const [refusal, setRefusal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
@@ -154,11 +166,15 @@ function LedgerEntryForm({
   const payerName = paidByOptions.find((o) => o.value === paidBy && paidBy !== PAID_BY_BUSINESS)?.label;
 
   const rule = MANUAL_ENTRY_KINDS[kind];
-  const categoryOptions = rule.categories.map((c) => ({
-    value: c,
-    label: codeLabel('ledgerCategory', c),
-  }));
   const cycleRequired = CYCLE_REQUIRED_CATEGORIES.includes(category);
+  // A category that needs its cycle asks for it; it is never folded away.
+  const showDetails = detailsAsked || cycleRequired;
+  const isToday = occurredOn === businessToday();
+  const usual = [
+    isToday ? t('dateToday') : formatDate(occurredOn),
+    ...(kind === 'EXPENSE' ? [payerName ? t('detailPaidBy', { partner: payerName }) : t('detailBusiness')] : []),
+    cycleOptions.find((c) => c.value === cycleId)?.label ?? t('detailNoCycle'),
+  ].join(' · ');
 
   const chooseKind = (next: ManualEntryKind) => {
     setKind(next);
@@ -243,7 +259,7 @@ function LedgerEntryForm({
       onClose={onClose}
       busy={() => submitting.current}
       onSubmit={(e) => void submit(e)}
-      bodyClassName="space-y-4"
+      bodyClassName="space-y-5"
       footer={
         <>
           <button
@@ -260,76 +276,32 @@ function LedgerEntryForm({
             className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
           >
             {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {tc('save')}
+            {Number(amount) > 0 ? t('saveAmount', { amount: formatMoney(amount, currency) }) : tc('save')}
           </button>
         </>
       }
     >
-      <fieldset>
-        <legend className="mb-2 block text-sm font-medium text-foreground">{t('whatIsIt')}</legend>
-        <div role="radiogroup" aria-label={t('whatIsIt')} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {kinds.map(({ key, title, hint, Icon, tone }) => {
-            const on = kind === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                data-kind={key}
-                onClick={() => chooseKind(key)}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-start transition-colors ${
-                  on ? 'border-primary bg-primary/5 ring-2 ring-primary/30' : 'border-border hover:bg-muted'
-                }`}
-              >
-                <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${tone}`} aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-foreground">{title}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
-                </span>
-              </button>
-            );
-          })}
+      <div>
+        <div role="radiogroup" aria-label={t('whatIsIt')} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          {kinds.map(({ key, title, Icon, tone }) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={kind === key}
+              data-kind={key}
+              onClick={() => chooseKind(key)}
+              className={cn(
+                'flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                kind === key ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Icon className={cn('size-5 shrink-0', tone)} aria-hidden="true" />
+              {title}
+            </button>
+          ))}
         </div>
-      </fieldset>
-
-      <div>
-        <label htmlFor="ledger-category" className="mb-1 block text-sm font-medium text-foreground">
-          {t('category')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <Select
-          id="ledger-category"
-          name="category"
-          required
-          value={category}
-          onChange={(v) => {
-            setCategory(v);
-            setRefusal(null);
-          }}
-          placeholder={t('chooseCategory')}
-          searchPlaceholder={tph('searchCategories')}
-          options={categoryOptions}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="ledger-amount" className="mb-1 block text-sm font-medium text-foreground">
-          {t('amount')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <MoneyInput
-          id="ledger-amount"
-          name="amount"
-          required
-          value={amount}
-          onChange={(raw) => {
-            setAmount(raw);
-            setRefusal(null);
-          }}
-          placeholder={tph('money')}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-start text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
-        />
+        <p className="mt-1.5 text-xs text-muted-foreground">{kinds.find((k) => k.key === kind)?.hint}</p>
       </div>
 
       <CurrencyRateFields
@@ -339,8 +311,66 @@ function LedgerEntryForm({
         currencyLabel={t('currency')}
         rateLabel={t('fxRate')}
         required
+        big
+        onCurrencyChange={setCurrency}
+        lead={
+          <div className="min-w-0">
+            <label htmlFor="ledger-amount" className="mb-1 block text-sm font-medium text-foreground">
+              {t('amount')}
+              <span aria-hidden="true" className="ms-1 text-destructive">*</span>
+            </label>
+            <MoneyInput
+              id="ledger-amount"
+              name="amount"
+              required
+              value={amount}
+              onChange={(raw) => {
+                setAmount(raw);
+                setRefusal(null);
+              }}
+              placeholder={tph('money')}
+              className="h-14 w-full rounded-lg border border-border bg-background px-3 text-start font-display text-3xl font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+        }
       />
 
+      <div>
+        <p className="mb-2 text-sm font-medium text-foreground">
+          {t('whatFor')}
+          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
+        </p>
+        <CategoryTiles
+          label={t('whatFor')}
+          categories={rule.categories}
+          value={category}
+          onChange={(c) => {
+            setCategory(c);
+            setRefusal(null);
+          }}
+        />
+      </div>
+
+      {!showDetails ? (
+        <div className="rounded-xl border border-border p-3">
+          <div className="flex items-center gap-3">
+            <CalendarDays aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <p data-testid="ledger-usual" className="min-w-0 flex-1 text-sm font-semibold text-foreground">{usual}</p>
+            <button
+              type="button"
+              data-testid="ledger-change"
+              onClick={() => setDetailsAsked(true)}
+              className="min-h-11 shrink-0 cursor-pointer rounded-lg px-3 text-sm font-semibold text-primary hover:bg-muted"
+            >
+              {t('changeDetails')}
+            </button>
+          </div>
+          {kind === 'EXPENSE' && !cycleId && (
+            <p data-testid="ledger-no-cycle-hint" className="mt-1 text-xs text-muted-foreground">{t('noCycleExpenseHint')}</p>
+          )}
+        </div>
+      ) : (
+      <>
       <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div data-ledger-date>
           <label className="mb-1 block text-sm font-medium text-foreground">
@@ -414,6 +444,9 @@ function LedgerEntryForm({
             </p>
           )}
         </div>
+      )}
+
+      </>
       )}
 
       <div>

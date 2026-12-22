@@ -346,4 +346,13 @@ suite('a new cycle’s default equal profit split (Postgres)', () => {
     expect(await refusal(add())).toBe('ALREADY_A_PARTICIPANT');
     expect(await split(cycle.id)).toEqual(fixed(4));
   });
+
+  it('cycles saved in the same moment each get their own code (one was a 500 until 2026-12-22)', async () => {
+    const made = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        cycles.create({ originType: 'CHINA' }, actor),
+      ),
+    );
+    expect(new Set(made.map((m) => m.data.code)).size).toBe(5);
+  });
 });

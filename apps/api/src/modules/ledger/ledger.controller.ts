@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Patch,
   Post,
   Param,
   Body,
@@ -11,7 +12,11 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { LedgerService, type LedgerFilters } from './ledger.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { CreateLedgerEntryDto, ReverseTransactionDto } from './dto/ledger.dto';
+import {
+  CreateLedgerEntryDto,
+  ReverseTransactionDto,
+  UpdateLedgerEntryDto,
+} from './dto/ledger.dto';
 import { RolesGuard, Roles } from '../../common/guards/roles.guard';
 
 @ApiTags('Ledger')
@@ -69,6 +74,17 @@ export class LedgerController {
   @ApiOperation({ summary: 'Record an expense or other income by hand' })
   create(@Body() body: CreateLedgerEntryDto, @CurrentUser() user: any) {
     return this.ledgerService.create(body, user.id);
+  }
+
+  /** Correct what an entry was for, or its note (§9, 2026-12-22). */
+  @Patch(':id')
+  @Roles('CORE_PARTNER')
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateLedgerEntryDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.ledgerService.update(id, dto, user.id);
   }
 
   @Post(':id/reverse')

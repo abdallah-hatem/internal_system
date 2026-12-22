@@ -4,7 +4,11 @@ import {
   takesRunningCosts,
 } from '../../common/running-cost-allocation';
 import { PrismaService } from '../../prisma/prisma.service';
-import { nextReferenceNumber, pad } from '../../common/references';
+import {
+  lockReferenceSeries,
+  nextReferenceNumber,
+  pad,
+} from '../../common/references';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
@@ -746,14 +750,17 @@ export class CyclesService {
    * piece of code. The code shown is the next free one at the time of asking;
    * a cycle created by someone else in between moves it on by one.
    */
-  async planCreate(data: {
-    code?: string;
-    originType?: string;
-    origin?: string;
-    currency?: string;
-    startedOn?: string;
-    participants?: unknown[];
-  }) {
+  async planCreate(
+    data: {
+      code?: string;
+      originType?: string;
+      origin?: string;
+      currency?: string;
+      startedOn?: string;
+      participants?: unknown[];
+    },
+    db: Pick<Prisma.TransactionClient, 'importCycle' | 'user'> = this.prisma,
+  ) {
     // Support both 'origin' and 'originType' field names
     const originType = data.originType || data.origin;
     if (!originType) {
@@ -780,7 +787,7 @@ export class CyclesService {
     let code = data.code;
     if (!code) {
       const year = new Date().getFullYear();
-      const last = await this.prisma.importCycle.findFirst({
+      const last = await db.importCycle.findFirst({
         // A remainder takes its parent's code plus " · R" and consumes no
         // number (§8, 2026-12-01).
         where: { code: { startsWith: `CYC-${year}` }, kind: 'MAIN' },
@@ -792,7 +799,7 @@ export class CyclesService {
 
     const defaultPartners =
       !data.participants || data.participants.length === 0
-        ? await this.prisma.user.findMany({
+        ? await db.user.findMany({
             where: { role: 'CORE_PARTNER', status: 'ACTIVE' },
             select: {
               id: true,
@@ -838,16 +845,21 @@ export class CyclesService {
     },
     actorId: string,
   ) {
-    const plan = await this.planCreate(data);
-
-    const cycle = await this.prisma.importCycle.create({
-      data: {
-        code: plan.code,
-        originType: plan.originType,
-        currency: plan.currency,
-        status: 'PLANNING',
-        startedOn: plan.startedOn,
-      },
+    // One cycle numbered at a time: two saved in the same moment both read the
+    // same last code, and the second was a 500 (found 2026-12-22).
+    const { plan, cycle } = await this.prisma.$transaction(async (tx) => {
+      await lockReferenceSeries(tx, 'import-cycle-code');
+      const plan = await this.planCreate(data, tx);
+      const cycle = await tx.importCycle.create({
+        data: {
+          code: plan.code,
+          originType: plan.originType,
+          currency: plan.currency,
+          status: 'PLANNING',
+          startedOn: plan.startedOn,
+        },
+      });
+      return { plan, cycle };
     });
 
     // The three partners fund a cycle equally unless someone says otherwise,

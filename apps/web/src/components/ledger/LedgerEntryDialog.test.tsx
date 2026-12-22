@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -75,17 +75,19 @@ function renderDialog(presetCategory?: string) {
 }
 
 const L = en.ledger;
-const card = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
+const card = (name: string) => within(screen.getByRole('radiogroup', { name: L.whatIsIt })).getByRole('radio', { name });
 const combo = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!;
 const hidden = (name: string) =>
   document.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`);
 const amountInput = () => document.querySelector<HTMLInputElement>('#ledger-amount')!;
-const save = () => screen.getByRole('button', { name: en.common.save });
+const save = () => screen.getByRole('button', { name: new RegExp(`^${en.common.save}`) });
 
 /** A label as a pattern: "Extra freight (for a cycle)" has parentheses. */
 const re = (label: string) => new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 async function pick(id: string, option: RegExp) {
+  if (id === 'ledger-category') return void fireEvent.click(within(combo(id)).getByRole('radio', { name: option }));
+  askDetails();
   fireEvent.click(combo(id));
   fireEvent.click(await screen.findByRole('option', { name: option }));
 }
@@ -94,7 +96,14 @@ function typeAmount(value: string) {
   fireEvent.change(amountInput(), { target: { value } });
   fireEvent.blur(amountInput());
 }
+/** The day, the cycle and who paid are folded into one line until "Change". */
+function askDetails() {
+  const change = screen.queryByTestId('ledger-change');
+  if (change) fireEvent.click(change);
+}
 async function optionsOf(id: string) {
+  if (id === 'ledger-category') return within(combo(id)).getAllByRole('radio').map((o) => o.textContent ?? '');
+  askDetails();
   fireEvent.click(combo(id));
   await screen.findAllByRole('option');
   const names = screen.getAllByRole('option').map((o) => o.textContent ?? '');
@@ -114,7 +123,7 @@ afterEach(() => {
 describe('what is it? — the kind cards', () => {
   it('two cards, no Inflow/Outflow radio and no type picker', () => {
     renderDialog();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(within(screen.getByRole('radiogroup', { name: L.whatIsIt })).getAllByRole('radio')).toHaveLength(2);
     expect(card(L.kindExpense)).toBeTruthy();
     expect(card(L.kindIncome)).toBeTruthy();
     expect(screen.queryByText(L.inflow)).toBeNull();
@@ -269,6 +278,7 @@ describe('currency, rate and date', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-10T23:30:00Z'));
     renderDialog();
+    askDetails();
     expect(hidden('occurredOn')?.value).toBe('2026-10-11');
   });
 
@@ -276,6 +286,7 @@ describe('currency, rate and date', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-11T10:00:00Z'));
     renderDialog();
+    askDetails();
     const trigger = document.querySelector<HTMLElement>('[data-ledger-date] button')!;
     fireEvent.click(trigger);
     const tomorrow = await screen.findByRole('gridcell', { name: /12/ }).catch(() => null);
@@ -333,7 +344,8 @@ describe('a refusal keeps the form', () => {
 describe('Escape', () => {
   it('inside an open picker closes the picker, not the form', async () => {
     const { onClose } = renderDialog();
-    fireEvent.click(combo('ledger-category'));
+    askDetails();
+    fireEvent.click(combo('ledger-paid-by'));
     await screen.findAllByRole('option');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
@@ -408,6 +420,7 @@ describe('the Fuel shortcut (§9, 2026-10-17)', () => {
 describe('Paid by (§9, owner 2026-10-26, built 2026-10-27)', () => {
   it('opens on the business; income has no payer at all, and coming back to an expense is the business again', async () => {
     renderDialog('fuel');
+    askDetails();
     expect(hidden('paidBy')?.value).toBe('BUSINESS');
     await pick('ledger-paid-by', /Shady/);
     expect(hidden('paidBy')?.value).toBe('u-shady');
@@ -446,5 +459,49 @@ describe('Paid by (§9, owner 2026-10-26, built 2026-10-27)', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(hidden('paidBy')?.value).toBe('u-shady');
     expect(post.mock.calls[0][1]).toMatchObject({ paidByUserId: 'u-shady', amount: 300 });
+  });
+});
+
+describe('amount and tap (option B, owner 2026-12-22)', () => {
+  it('Server is a category, sent as an expense', async () => {
+    renderDialog();
+    await pick('ledger-category', /^Server$/);
+    typeAmount('900');
+    fireEvent.click(save());
+    expect(post.mock.calls[0][1]).toMatchObject({ kind: 'EXPENSE', category: 'server', amount: 900 });
+  });
+
+  it('the usual answers are one line, and what is changed there is said and sent', async () => {
+    renderDialog('fuel');
+    expect(screen.getByTestId('ledger-usual').textContent).toBe(
+      [L.dateToday, L.detailBusiness, L.detailNoCycle].join(' · '),
+    );
+    expect(document.querySelector('#ledger-cycle')).toBeNull();
+    await pick('ledger-paid-by', /Shady/);
+    typeAmount('50');
+    fireEvent.click(save());
+    expect(post.mock.calls[0][1]).toMatchObject({ paidByUserId: 'u-shady' });
+  });
+
+  it('extra freight asks for its cycle at once, never behind "Change"', async () => {
+    renderDialog();
+    await pick('ledger-category', re(en.codes.ledgerCategory.extra_freight));
+    expect(combo('ledger-cycle')).toBeTruthy();
+  });
+
+  it('Save names what will be saved, in the currency typed', async () => {
+    renderDialog('fuel');
+    expect(save().textContent).toBe(en.common.save);
+    typeAmount('1500');
+    expect(save().textContent).toBe('Save · 1,500.00 EGP');
+  });
+
+  it('the arrows move the choice, as radios do', () => {
+    renderDialog('fuel');
+    const on = () => combo('ledger-category').querySelector<HTMLElement>('[aria-checked="true"]')!;
+    on().focus();
+    fireEvent.keyDown(on(), { key: 'ArrowRight' });
+    expect(hidden('category')?.value).toBe('packaging');
+    expect(document.activeElement).toBe(on());
   });
 });

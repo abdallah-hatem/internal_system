@@ -12,6 +12,12 @@
   --color-night-line: rgb(255 255 255 / 0.13);
   --color-night-tile: rgb(255 255 255 / 0.07);
   --color-night-red: #d8222c;
+  /* The toast: the night surface in both themes, so its colours are fixed too. */
+  --color-toast: #14161b;
+  --color-toast-success: #2fc98a;
+  --color-toast-error: #ff4952;
+  --color-toast-warning: #f2b04c;
+  --color-toast-info: #84abff;
   --color-night-scrim: rgb(0 0 0 / 0.6);
 }
 
@@ -485,35 +491,85 @@ input:is([inputmode="decimal"], [inputmode="numeric"], [type="number"]) {
 }
 
 /* Toast animation */
-@keyframes toast-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(1rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
+/* The race-stripe toast (components/ui/toast.tsx). It sits at the inline end
+   and drives in from there: from the right in English, the left in Arabic. */
 .toast-slide-in {
-  animation: toast-slide-in 0.3s ease-out;
+  --toast-from: 1;
+  animation: toast-drive-in 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
-
-/* The toast sits at the inline end, so in Arabic it enters from the left. */
-@keyframes toast-slide-in-rtl {
+[dir='rtl'] .toast-slide-in {
+  --toast-from: -1;
+}
+@keyframes toast-drive-in {
   from {
     opacity: 0;
-    transform: translateX(-1rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
+    transform: translateX(calc(60% * var(--toast-from)));
   }
 }
-
-[dir='rtl'] .toast-slide-in {
-  animation-name: toast-slide-in-rtl;
+.toast-stripes {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4rem;
+  overflow: hidden;
+}
+.toast-stripes i {
+  position: absolute;
+  inset-block: -6px;
+  inset-inline-start: 8px;
+  width: 11px;
+  background: currentColor;
+  transform: skewX(-16deg);
+  animation: toast-stripe 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.toast-stripes i:nth-child(2) {
+  inset-inline-start: 24px;
+  opacity: 0.72;
+  animation-delay: 0.07s;
+}
+.toast-stripes i:nth-child(3) {
+  inset-inline-start: 40px;
+  opacity: 0.42;
+  animation-delay: 0.14s;
+}
+@keyframes toast-stripe {
+  from {
+    transform: translateX(calc(24rem * var(--toast-from))) skewX(-16deg);
+  }
+}
+.toast-rev {
+  position: absolute;
+  inset-inline: 4.75rem 1rem;
+  bottom: 9px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, currentColor 0 9px, transparent 9px 12px);
+  animation: toast-rev linear both;
+}
+[dir='rtl'] .toast-rev {
+  animation-name: toast-rev-rtl;
+}
+@keyframes toast-rev {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes toast-rev-rtl {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-slide-in,
+  .toast-stripes i,
+  .toast-rev {
+    animation: none;
+  }
 }
 
 /* Never let Safari zoom the page when a field takes focus.
