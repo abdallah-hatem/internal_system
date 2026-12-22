@@ -68,10 +68,12 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   category and note can be corrected, never its money (§9); entry form B; race-stripe toast; two cycles saved in the same
   moment no longer collide (a 500 before, test fails without the lock).
 - **Delete the designs once this batch ships** (owner, 2026-12-22): every mockup, seen or not. Write the picks here first.
-- **Store banners:** the owner missed them on the live store. Four (Q58 Max, Headsets, Riding gear, Mounts) exist only in the
-  Mac's `motorcycle_parts_shopdemo` database, pictures in `internal_system_v2/apps/api/uploads/banners`; the live list was
-  never filled. Do not drop that database or folder until they are live. The live shop lists two products, both headsets,
-  so only the first two banners have something to open today.
+- **Store banners are on the live store** (owner, 2026-12-22: "push the 4 banners that we had"): Q58 Max, Headsets, Riding
+  gear (Helmets) and Mounts (Phone holders), saved through the app's own settings service, pictures in R2. The first two
+  show; the other two need the next release, which keeps a category's banner up while the category lists nothing (§24).
+- **A switch per store category** (owner, 2026-12-22) in Website CMS → Products: on by default, a category still comes by
+  itself with its first listed product. **Before its release, apply `20261222210000_category_shown_in_shop` to the review
+  database** (one new column, default on); `release.sh` stops at "Migration review required" otherwise.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While

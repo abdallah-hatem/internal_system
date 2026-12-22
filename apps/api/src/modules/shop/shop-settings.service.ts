@@ -156,12 +156,15 @@ export class ShopSettingsService {
         orderBy: { name: 'asc' },
       }),
       this.prisma.category.findMany({
-        where: {
-          slug: { not: null },
-          products: { some: LISTABLE },
-          ...(ids && { id: { in: ids } }),
+        where: { slug: { not: null }, ...(ids && { id: { in: ids } }) },
+        select: {
+          id: true,
+          name: true,
+          nameAr: true,
+          slug: true,
+          shownInShop: true,
+          _count: { select: { products: { where: LISTABLE } } },
         },
-        select: { id: true, name: true, nameAr: true, slug: true },
         orderBy: { name: 'asc' },
       }),
     ]);
@@ -169,9 +172,16 @@ export class ShopSettingsService {
       ...products.map(({ prices, ...p }) => ({
         ...p,
         kind: 'product',
+        listed: true,
         priceEgp: prices[0].amount.toFixed(2),
       })),
-      ...categories.map((c) => ({ ...c, kind: 'category', priceEgp: null })),
+      ...categories.map(({ _count, shownInShop, ...c }) => ({
+        ...c,
+        kind: 'category',
+        // Its page exists only while it is switched on with something on sale.
+        listed: shownInShop && _count.products > 0,
+        priceEgp: null,
+      })),
     ];
   }
 
@@ -187,7 +197,8 @@ export class ShopSettingsService {
       return [
         {
           ...row,
-          slug: target.slug,
+          // Empty: nothing to open yet, so the shop links to all products (§24).
+          slug: target.listed ? target.slug : '',
           priceEgp: target.priceEgp,
           titleEn: row.titleEn || target.name,
           titleAr: row.titleAr || target.nameAr || row.titleEn || target.name,

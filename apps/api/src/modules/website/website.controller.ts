@@ -97,6 +97,22 @@ export class WebsiteController {
     return this.website.updateProductWebsite(id, body, user.id);
   }
 
+  @Get('categories')
+  @ApiOperation({ summary: 'Categories, and whether the shop offers each' })
+  async listCategories() {
+    return { data: await this.website.listCategoriesForCms() };
+  }
+
+  @Patch('categories/:id')
+  @ApiOperation({ summary: 'Offer a category on the shop, or keep it off' })
+  async updateCategory(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+    @CurrentUser() user: { id: string },
+  ) {
+    return { data: await this.website.updateCategoryShop(id, body, user.id) };
+  }
+
   @Get('inquiries')
   @ApiOperation({ summary: 'List B2B website inquiries (CORE_PARTNER)' })
   listInquiries(@Query() query: { status?: string; search?: string }) {

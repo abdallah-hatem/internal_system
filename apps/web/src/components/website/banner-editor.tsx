@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ShopBanner } from '@/shared-contract/shop';
 import { CMS_INPUT, CmsField } from './cms-field';
 
-type Target = { id: string; kind: ShopBanner['kind']; name: string; nameAr: string | null };
+type Target = { id: string; kind: ShopBanner['kind']; name: string; nameAr: string | null; listed: boolean };
 const action = 'rounded-lg px-3 min-h-10 text-sm font-semibold bg-muted hover:bg-muted/70 disabled:opacity-40';
 export function BannerEditor({
   rows,
@@ -180,6 +180,7 @@ export function BannerEditor({
                 </CmsField>
               )}
               {targets.data && row.targetId && !target && <p className="text-sm text-warning">{t('hidden')}</p>}
+              {target?.listed === false && <p className="text-sm text-muted-foreground">{t('opensAll')}</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 {(['titleEn', 'titleAr'] as const).map((key) => (
                   <CmsField key={key} label={t(key)}>

@@ -71,6 +71,7 @@ describe('WebsiteService validation & abuse cases', () => {
         [],
       ].map((fileAssets) => ({ fileAssets, prices: [], inventoryBatches: [] })),
     );
+    prisma.product.findMany.mockResolvedValueOnce([]); // the ones the shop lists
     const { data } = await svc.listProductsForCms();
     expect(data.map((p) => p.primaryImageKey)).toEqual([
       'small',

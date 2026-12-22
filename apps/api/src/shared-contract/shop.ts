@@ -216,6 +216,7 @@ export type ShopSettings = z.infer<typeof shopSettingsSchema>;
 /** GET /public/shop/config — brand and hero come from the existing website settings. */
 export const shopConfigSchema = z.object({
   banners: z.array(shopBannerSchema.extend({
+    /** Empty when its category lists nothing yet: the banner opens all products. */
     slug: z.string(),
     priceEgp: moneyStringSchema.nullable(),
   })).optional(),

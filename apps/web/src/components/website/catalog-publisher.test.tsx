@@ -23,6 +23,7 @@ const product = (over: Partial<CmsProduct> = {}): CmsProduct => ({
   categoryName: 'Headsets',
   categoryNameAr: null,
   publishedOnWebsite: true,
+  inShop: true,
   websiteFeatured: false,
   websiteSortOrder: 0,
   websiteBadgeEn: null,
@@ -53,6 +54,13 @@ function show() {
 }
 
 describe('Website catalog', () => {
+  it('says why a published product is not in the store, and only then', async () => {
+    get.mockResolvedValue({ data: { data: [product({ inShop: false }), product({ id: 'b' }), product({ id: 'c', publishedOnWebsite: false, inShop: false })] } });
+    show();
+    await screen.findAllByTestId('cms-product-card');
+    expect(screen.getAllByTestId('cms-needs-price')).toHaveLength(1);
+  });
+
   it('uses one responsive grid with matching loading cards and direct editor links', async () => {
     show();
     expect(screen.getByTestId('catalog-cards-skeleton').children).toHaveLength(10);

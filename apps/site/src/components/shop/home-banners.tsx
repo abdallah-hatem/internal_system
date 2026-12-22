@@ -40,7 +40,7 @@ export function HomeBanners({
               key={banner.id}
               className="promo"
               data-tone={banner.tone}
-              href={`/${product ? 'p' : 'c'}/${encodeURIComponent(banner.slug)}`}
+              href={banner.slug ? `/${product ? 'p' : 'c'}/${encodeURIComponent(banner.slug)}` : '/products'}
             >
               <Image
                 src={process.env.NEXT_PUBLIC_MEDIA_URL

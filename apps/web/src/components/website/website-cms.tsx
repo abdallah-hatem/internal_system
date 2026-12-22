@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import type { ShopSettingsDraft } from '@/lib/shop-settings-form';
 import { CatalogPublisher } from './catalog-publisher';
+import { StoreCategories } from './store-categories';
 import { SITE_FIELDS, SITE_SETTINGS_KEY, SiteSettingsForm, type SiteSettings } from './site-settings-form';
 import { SHOP_SETTINGS_KEY, ShopSettingsForm } from './shop-settings-form';
 
@@ -124,7 +125,12 @@ export function WebsiteCms() {
         tabs={TABS.map((k) => ({ key: k, label: t(`tabs.${k}`) }))}
       />
 
-      {tab === 'catalog' && <CatalogPublisher />}
+      {tab === 'catalog' && (
+        <div className="space-y-4">
+          <StoreCategories />
+          <CatalogPublisher />
+        </div>
+      )}
 
       {tab === 'settings' &&
         (site.data ? (

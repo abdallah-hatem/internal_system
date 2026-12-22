@@ -6,6 +6,7 @@ import { SITE_SETTINGS_AUDIT_ID } from './site-settings-audit';
 import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
+import { LISTABLE } from '../shop/shop-catalogue.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 
 const PRICE_VISIBILITIES = new Set(['INHERIT', 'SHOW', 'HIDE']);
@@ -181,7 +182,7 @@ export class WebsiteService {
       ];
     }
 
-    const [settingsRes, products] = await Promise.all([
+    const [settingsRes, products, listed] = await Promise.all([
       this.getSettings(),
       this.prisma.product.findMany({
         where,
@@ -217,7 +218,9 @@ export class WebsiteService {
           },
         },
       }),
+      this.prisma.product.findMany({ where: LISTABLE, select: { id: true } }),
     ]);
+    const inShop = new Set(listed.map((p) => p.id));
 
     const showGlobally = settingsRes.data.showPricesGlobally;
     const rows = products.map((p) => {
@@ -240,6 +243,8 @@ export class WebsiteService {
         primaryImageKey:
           photo?.derivatives[0]?.objectKey ?? photo?.objectKey ?? null,
         publishedOnWebsite: p.publishedOnWebsite,
+        // Published and still not on the shop: it has no retail price.
+        inShop: inShop.has(p.id),
         websiteFeatured: p.websiteFeatured,
         websiteSortOrder: p.websiteSortOrder,
         websiteBadgeEn: p.websiteBadgeEn,
@@ -262,6 +267,59 @@ export class WebsiteService {
     });
 
     return { data: rows };
+  }
+
+  /** Every category, what it has on sale, and whether the shop may offer it (§24, 2026-12-22). */
+  async listCategoriesForCms() {
+    const rows = await this.prisma.category.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        nameAr: true,
+        shownInShop: true,
+        _count: { select: { products: { where: LISTABLE } } },
+      },
+    });
+    return rows.map(({ _count, ...c }) => ({
+      ...c,
+      listedProducts: _count.products,
+    }));
+  }
+
+  async updateCategoryShop(
+    id: string,
+    body: Record<string, unknown>,
+    actorId: string,
+  ) {
+    if (!isUuid(id)) throw notFound('category');
+    if (typeof body?.shownInShop !== 'boolean') {
+      throw badRequest(
+        'VALIDATION_FAILED',
+        'shownInShop must be true or false.',
+      );
+    }
+    const before = await this.prisma.category.findUnique({
+      where: { id },
+      select: { shownInShop: true },
+    });
+    if (!before) throw notFound('category');
+    const { shownInShop } = body;
+    if (before.shownInShop !== shownInShop) {
+      await this.prisma.category.update({
+        where: { id },
+        data: { shownInShop },
+      });
+      await this.audit.log({
+        actorUserId: actorId,
+        action: 'UPDATE',
+        entityType: 'Category',
+        entityId: id,
+        beforeJson: before,
+        afterJson: { shownInShop },
+      });
+    }
+    return { id, shownInShop };
   }
 
   async updateProductWebsite(

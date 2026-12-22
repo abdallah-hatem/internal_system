@@ -18,6 +18,17 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - The server matches English names, Arabic names and SKUs. It applies the same listing rules as the catalogue and handles filtering, sorting and pagination.
 - On catalogue and category pages, typing updates the grid and returns to page one while keeping the chosen category and sort. The compact sort menu offers featured, newest, lowest price first and highest price first.
 
+### Home banners
+
+- Up to eight, set by a core partner in Website CMS. Each opens a product or a category, with its own picture and titles.
+- A banner whose product is not listed is hidden. **DECIDED 2026-12-22** (owner: "push the 4 banners that we had"): a
+  category's banner always shows; while the category lists nothing it opens all products, and its own page once it does.
+- **Categories — DECIDED 2026-12-22** (owner: "I need to control what category shows in store, and also automatically show
+  the category of a published product"). A category appears by itself once one of its products is listed (active,
+  published, with a retail price) and leaves with the last one. Website CMS → Products has a switch per category, on by
+  default; off keeps it out of the shop's categories, its page and the sitemap. **GUESS:** its products stay on sale,
+  without naming the category. A published product with no retail price says so on its card.
+
 ### Product details and preview
 
 - Core partners edit bilingual summaries, full descriptions, features, ordered specifications, compatibility, installation and box contents. The readiness checklist guides editing and does not control publication.

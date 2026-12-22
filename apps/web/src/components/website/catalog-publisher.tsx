@@ -18,7 +18,7 @@ import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { localName } from '@/lib/localized-name';
 import { cn } from '@/lib/utils';
-import { CMS_INPUT } from './cms-field';
+import { CMS_INPUT, SwitchTrack } from './cms-field';
 
 export interface CmsProduct {
   id: string;
@@ -30,6 +30,8 @@ export interface CmsProduct {
   categoryName: string | null;
   categoryNameAr: string | null;
   publishedOnWebsite: boolean;
+  /** The shop really lists it: published, with a retail price. */
+  inShop: boolean;
   websiteFeatured: boolean;
   websiteSortOrder: number;
   websiteBadgeEn: string | null;
@@ -264,7 +266,11 @@ function Listing({ p }: { p: CmsProduct }) {
         })
       ).data.data,
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['website', 'products'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['website', 'products'] }),
+        // Publishing brings its category onto the shop, or takes it off.
+        qc.invalidateQueries({ queryKey: ['website', 'categories'] }),
+      ]);
       toast.success(t('catalog.saved'));
     },
     onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
@@ -299,6 +305,9 @@ function Listing({ p }: { p: CmsProduct }) {
       <div className="mx-4 mb-4">
         <SlugEditor key={p.slug ?? ''} product={p} pending={pending} onSave={(slug) => change({ slug })} />
       </div>
+      {p.publishedOnWebsite && !p.inShop && (
+        <p data-testid="cms-needs-price" className="mx-4 mb-4 text-xs font-semibold text-warning">{t('catalog.needsPrice')}</p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-border px-4 py-1">
         <button
           type="button" role="switch" aria-checked={p.publishedOnWebsite}
@@ -306,9 +315,7 @@ function Listing({ p }: { p: CmsProduct }) {
           onClick={() => change({ publishedOnWebsite: !p.publishedOnWebsite })}
           className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold disabled:cursor-wait"
         >
-          <span className={cn('flex h-5 w-9 rounded-full p-0.5', p.publishedOnWebsite ? 'justify-end bg-success' : 'bg-muted-foreground')}>
-            <span className="size-4 rounded-full bg-primary-foreground shadow-sm" />
-          </span>
+          <SwitchTrack on={p.publishedOnWebsite} />
           {t(p.publishedOnWebsite ? 'catalog.published' : 'catalog.hidden')}
         </button>
         <button

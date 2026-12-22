@@ -56,6 +56,7 @@
     "remove": "Remove",
     "destination": "Link to",
     "choose": "Choose a destination",
+    "opensAll": "No product is listed in this category yet, so the banner opens all products.",
     "hidden": "Unavailable in the store. This banner is hidden.",
     "image": "Upload image",
     "replace": "Replace image",
@@ -4192,7 +4193,20 @@
       "shop": "Shop"
     },
     "tabsLabel": "Website sections",
+    "categories": {
+      "title": "Categories in the store",
+      "hint": "A category appears by itself once one of its products is in the store. Turn one off to keep it out; its products stay on sale.",
+      "live": "{count, plural, one {In the store · # product} other {In the store · # products}}",
+      "waiting": "Appears with its first product",
+      "off": "Kept off the store",
+      "showOne": "Show {name} in the store",
+      "saved": "Category updated in the store",
+      "saveFailed": "The category was not changed.",
+      "loadError": "Could not load categories.",
+      "retry": "Try again"
+    },
     "catalog": {
+      "needsPrice": "Published, but not in the store yet: it has no retail price.",
       "search": "Search by name or SKU",
       "filter": "Shown on the site",
       "all": "All products",

@@ -57,3 +57,12 @@ export function CmsField({
     </div>
   );
 }
+
+/** The drawn part of a `role="switch"` button; the button says the state. */
+export function SwitchTrack({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden="true" className={cn('flex h-5 w-9 shrink-0 rounded-full p-0.5', on ? 'justify-end bg-success' : 'bg-muted-foreground')}>
+      <span className="size-4 rounded-full bg-primary-foreground shadow-sm" />
+    </span>
+  );
+}

@@ -27,6 +27,16 @@ export const LISTABLE: Prisma.ProductWhereInput = {
   prices: { some: { channel: 'B2C', effectiveTo: null, amount: { gt: 0 } } },
 };
 
+/**
+ * A category the shop offers: switched on (it is unless a partner turned it
+ * off) and holding something listed. The one definition of it.
+ */
+export const LISTED_CATEGORY: Prisma.CategoryWhereInput = {
+  slug: { not: null },
+  shownInShop: true,
+  products: { some: LISTABLE },
+};
+
 /** The current B2C price: the open row, newest first. */
 export const CURRENT_B2C_PRICE = {
   where: { channel: 'B2C', effectiveTo: null, amount: { gt: 0 } },
@@ -36,7 +46,15 @@ export const CURRENT_B2C_PRICE = {
 };
 
 const PRODUCT_INCLUDE = {
-  category: { select: { id: true, slug: true, name: true, nameAr: true } },
+  category: {
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      nameAr: true,
+      shownInShop: true,
+    },
+  },
   prices: CURRENT_B2C_PRICE,
   fileAssets: {
     where: { variant: 'ORIGINAL' as const },
@@ -64,7 +82,7 @@ export class ShopCatalogueService {
 
   async categories(): Promise<ShopCategory[]> {
     const rows = await this.prisma.category.findMany({
-      where: { slug: { not: null }, products: { some: LISTABLE } },
+      where: LISTED_CATEGORY,
       orderBy: { name: 'asc' },
       select: {
         id: true,
@@ -157,7 +175,8 @@ export class ShopCatalogueService {
       nameAr: r.nameAr,
       description: r.description,
       descriptionAr: r.descriptionAr,
-      category: r.category
+      // A category kept off the shop has no page, so its product names none.
+      category: r.category?.shownInShop
         ? {
             id: r.category.id,
             slug: r.category.slug ?? '',

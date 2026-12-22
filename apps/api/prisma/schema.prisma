@@ -124,6 +124,8 @@ model Category {
   /// The shop's URL for it (`/c/<slug>`, BUSINESS_LOGIC §24, 2026-12-17). Made from the English name when a category
   /// is created (the `categories_fill_slug` trigger, which Prisma cannot express), editable, unique.
   slug      String?  @unique
+  /// Off: the shop never offers this category, whatever is on sale in it (BUSINESS_LOGIC §24, 2026-12-22).
+  shownInShop Boolean @default(true) @map("shown_in_shop")
   parentId  String?  @map("parent_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
