@@ -51,6 +51,8 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   (`common/notification-kinds.ts`; a test fails when a raised event has none) and `POST /notifications/read` changes only
   the reader's own rows. The bell itself is unchanged. 114 browser tests around it pass, both unit suites too.
 - **Payments is back in the menu** (owner, 2026-12-22), above Ledger. Suppliers and Lenders stay out of it.
+- **0a895676 is live** (Analytics C, Login C, splash, store preview) since about 20:58 Cairo, 2026-12-22. The new `check.py` is on the
+  server and passes there; the signed-in preview on the live site is still to be looked at by the owner.
 - **CI for 0a895676 failed at lint** before any test ran: the redesigns removed old lint exceptions, and ESLint exits 2 while
   `eslint-suppressions.json` still lists them, though it prints "0 errors". Check `npm run lint`'s exit code before a push.
   Fixed on `feature/notifications-b`; the visual baselines still wait for a full CI run.
