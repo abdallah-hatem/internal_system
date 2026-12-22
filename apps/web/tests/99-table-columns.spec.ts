@@ -628,6 +628,8 @@ const DETAILS: {
       const m = messages(locale);
       await openNav(page, m.nav.inventory);
       await page.getByPlaceholder(m.inventory.search).fill(stamp);
+      // Only once the search has landed: before it, the first row is another product's.
+      await expect(page.getByRole('main').getByTestId('inventory-row').locator(`visible=true`).first()).toHaveAttribute('data-product', new RegExp(stamp));
       await page.getByTestId('inventory-row').first().locator('td').first().click();
       await expect(page.locator('main table table')).toBeVisible();
     },

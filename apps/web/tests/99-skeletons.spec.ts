@@ -96,6 +96,13 @@ test.beforeAll(async ({ request }) => {
   }
 });
 
+/**
+ * The dashboard greets by the part of the day, and its words set its height. A
+ * run that measured at 11:59 and landed at noon in Cairo saw "Good morning"
+ * become "Good afternoon" and every row move (CI, 2026-12-22, 10:00:10 UTC).
+ */
+const stopTheClock = (page: Page) => page.clock.setFixedTime(new Date());
+
 const skeletons = (page: Page) => page.locator('[data-skeleton]').filter({ visible: true });
 const skeletonRows = (page: Page) => page.getByTestId('skeleton-row').filter({ visible: true });
 
@@ -156,6 +163,8 @@ interface Screen {
   name: string;
   /** Rows a skeleton of this screen holds. */
   rows: number;
+  /** A response changed on its way, for a screen whose row height depends on what the run before left. */
+  rewrite?: (url: string, body: unknown) => unknown;
   /** From the dashboard, get the held screen on its way. */
   open: (page: Page, gate: Gate) => Promise<void>;
 }
@@ -181,7 +190,28 @@ const SCREENS: Screen[] = [
     },
   },
   { name: 'Inventory', rows: 6, open: viaNav(m.nav.inventory) },
-  { name: 'Sales', rows: CARD_PAGE_SIZE, open: viaNav(m.nav.sales) },
+  {
+    name: 'Sales',
+    rows: CARD_PAGE_SIZE,
+    open: viaNav(m.nav.sales),
+    // The first card is whichever shop an earlier spec sold to last, and a long
+    // name wraps to a second line ("ST08 1797932976547820 Shop", CI 2026-12-22):
+    // a one-line name on every card, as the skeleton traces.
+    rewrite: (url, body) => {
+      if (!/\/sales\/orders(\?|$)/.test(url)) return undefined;
+      const rename = (value: unknown): void => {
+        if (Array.isArray(value)) value.forEach(rename);
+        else if (value && typeof value === 'object') {
+          for (const [key, inner] of Object.entries(value)) {
+            if (key === 'customer' && inner && typeof inner === 'object') (inner as { displayName?: string }).displayName = CUSTOMER;
+            else rename(inner);
+          }
+        }
+      };
+      rename(body);
+      return body;
+    },
+  },
   { name: 'Customers', rows: CARD_PAGE_SIZE, open: viaNav(m.nav.customers) },
   { name: 'Ledger', rows: PAGE_SIZE, open: viaNav(m.nav.ledger) },
   {
@@ -205,6 +235,8 @@ const SCREENS: Screen[] = [
       await go(page, m.nav.cycles);
       const main = page.getByRole('main');
       await main.getByPlaceholder(m.cycles.search).fill(cycleCode);
+      // The search is written to the address once typing rests; a card tapped before that is navigated away from.
+      await expect(page).toHaveURL(new RegExp(`[?&]q=${cycleCode}(&|$)`), { timeout: 15000 });
       const desktop = main.getByTestId('cycle-card').filter({ hasText: cycleCode }).getByTestId('cycle-details');
       const target = (await desktop.isVisible()) ? desktop : main.getByText(cycleCode, { exact: true }).filter({ visible: true }).first();
       await expect(target).toBeVisible();
@@ -232,6 +264,7 @@ test.describe('Skeletons: the profit pill on a phone', () => {
     for (const locale of ['en', 'ar'] as const) {
       test(`TC-SKEL-21 the first tile lands at its skeleton's height whatever the profit, at ${width}px (${locale})`, async ({ page }) => {
         test.setTimeout(90_000);
+        await stopTheClock(page);
         await page.setViewportSize({ width, height: 844 });
         let profit = PROFITS[0];
         const gate = await gateApi(page, {
@@ -272,6 +305,7 @@ for (const viewport of [
     // 24–34px taller than the skeleton (CI 3/3, 2026-11-02). A tile's figure is
     // one line since, stepping down in size only as far as it must to fit.
     test(`TC-SKEL-01 the Dashboard shows its skeleton, not "Loading", at ${viewport.width}px`, async ({ page }) => {
+      await stopTheClock(page);
       const gate = await gateApi(page);
       gate.hold();
       await login(page);
@@ -282,7 +316,7 @@ for (const viewport of [
 
     for (const [i, screen] of SCREENS.entries()) {
       test(`TC-SKEL-${String(i + 2).padStart(2, '0')} ${screen.name} shows a traced skeleton at ${viewport.width}px`, async ({ page }) => {
-        const gate = await gateApi(page);
+        const gate = await gateApi(page, { rewrite: screen.rewrite });
         await login(page);
         await screen.open(page, gate);
         const box = await expectSkeleton(page, screen.rows);

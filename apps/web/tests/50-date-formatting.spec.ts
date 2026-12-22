@@ -71,7 +71,7 @@ test.describe('Dates on screen', () => {
     // Shipments is a tab of Cycles (2026-10-18), reached by clicking.
     await openView(page, 'shipments');
     await page.getByRole('main').getByPlaceholder(en.shipments.search).fill(code);
-    await expect(page.getByRole('main').getByTestId('cycle-card').filter({ hasText: code }).first()).toBeVisible();
+    await expect(page.getByRole('main').getByTestId('shipment-card').filter({ hasText: code }).first()).toBeVisible();
 
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(RAW_TIMESTAMP);

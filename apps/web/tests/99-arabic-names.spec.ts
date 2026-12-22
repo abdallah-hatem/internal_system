@@ -14,7 +14,7 @@
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { API, apiCtx, owedOrder, stockedProduct } from './support/fixtures';
-import { login, openNav, openView, messages, type Locale } from './support/ui';
+import { login, openNav, openView, messages, showAllSales, type Locale } from './support/ui';
 
 /** Letters only, so no figure in a name can match an assertion. */
 const stamp = () =>
@@ -56,7 +56,9 @@ test.describe('Arabic names — the office app', () => {
     await login(page);
     await openProducts(page);
     await page.getByTestId('create-action').click();
-    const productForm = page.getByRole('dialog').filter({ has: page.locator('input[name="nameAr"]') }).first();
+    // A page of its own since 2026-12-21, no longer a dialog.
+    await expect(page).toHaveURL(/\/products\/new(\?|$)/, { timeout: 15000 });
+    const productForm = page.locator('#product-create-form');
     await productForm.locator('input[name="name"]').fill(`${label} Part`);
 
     await page.locator('[data-quick-create="category"]').first().click();
@@ -167,12 +169,14 @@ test.describe('Arabic names — the office app', () => {
       await expect(rowNames(page)).toHaveCount(1);
       await expect(rowNames(page)).toContainText([label]);
       await page.getByRole('main').getByTestId('edit-action').filter({ visible: true }).first().click();
-      const form = page.getByRole('dialog').filter({ has: page.locator('input[name="nameAr"]') });
+      await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}\/edit/, { timeout: 15000 });
+      const form = page.locator('#product-edit-form');
       await expect(form).toBeVisible();
       return form;
     };
     const save = async (form: ReturnType<typeof page.locator>) => {
-      await form.getByRole('button', { name: messages('en').common.save, exact: true }).click();
+      // Save sits in the bar under the form; it leads back to the list, still searched.
+      await page.getByRole('main').getByRole('button', { name: messages('en').common.save, exact: true }).click();
       await expect(form).toHaveCount(0, { timeout: 15000 });
     };
 
@@ -219,6 +223,8 @@ test.describe('Arabic names — the office app', () => {
       const m = messages(locale);
       await login(page, locale);
       await openNav(page, m.nav.sales);
+      // Sales opens on Partially paid; nothing has been paid on this order.
+      await showAllSales(page, locale);
       await page.getByPlaceholder(m.sales.search).fill(order.orderNo);
       await page.locator(`[data-testid="sale-row"][data-order-no="${order.orderNo}"]`).press('Enter');
       await expect(page.getByRole('heading', { name: order.orderNo })).toBeVisible();
