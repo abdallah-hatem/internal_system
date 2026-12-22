@@ -39,8 +39,9 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   already failed stops the release. Watch CI after each push and fix what it finds. Delete the file to wait again.
 - **Payment screenshots and request photos in private R2** (owner, 2026-12-22): built on `feature/private-r2`, not pushed.
   The `sfmoto-private` bucket (no public access) and its key `sfmoto-private-api` exist; nine checks against the real bucket
-  passed. The key is in `~/.config/sf-store/r2-private.env` and the server's `api.env`. Until this is released such files
-  stay on the server's disk; there are none yet. The old product photos on that disk were deleted, all 54 identical in R2.
+  passed. The key is in `~/.config/sf-store/r2-private.env` and the server's `api.env`. Live since 18:23 Cairo
+  (18db7568); a dummy file saved, read and removed through the live API never touched the server's disk. CI for 18db7568,
+  which also covers the phone layout, passed at 19:09. The old product photos on that disk were deleted, all 54 identical in R2.
 - **The Coolify service is `sf-gateway`** now (was `sf-review`).
 - **The stuck phone header:** a `100vh` body behind the `100dvh` frame let iOS scroll the document and push the header
   off. Reproduced and fixed in the iPhone simulator (a copy of the frame, then the real app); guarded in `74-phone-nav`.
