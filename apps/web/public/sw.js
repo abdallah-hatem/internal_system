@@ -24,7 +24,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title ?? 'S&F System', {
       body: payload.body ?? '',
-      icon: '/icons/icon-192.png',
+      icon: '/icons/sf-icon-192.png',
       badge: '/icons/badge.png',
       // Same tag replaces rather than stacks, so five updates about one order
       // request leave one notification and not five.

@@ -8,8 +8,8 @@ import type { MetadataRoute } from 'next';
  * job somebody does standing in a shop, not at a desk. `display: standalone`
  * removes the browser chrome once it is added to a home screen.
  *
- * The icon is the S&F logo on black (owner, 2026-10-14), so the splash screen is
- * black to match it. The status bar is white, the colour of the top bar it sits
+ * The icon is the red-striped S&F Moto mark, as on the browser tab (owner, 2026-12-22), on near black, so the splash is
+ * near black to match it. The status bar is white, the colour of the top bar it sits
  * over — the same `themeColor` the layout declares.
  */
 export default function manifest(): MetadataRoute.Manifest {
@@ -19,14 +19,14 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Cycles, stock, sales and settlements.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#000000',
+    background_color: '#0a0d12',
     theme_color: '#ffffff',
     dir: 'auto',
     icons: [
-      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icons/sf-icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/sf-icon-512.png', sizes: '512x512', type: 'image/png' },
       {
-        src: '/icons/icon-512-maskable.png',
+        src: '/icons/sf-icon-512-maskable.png',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
       { url: '/icons/favicon-32.png', type: 'image/png', sizes: '32x32' },
       { url: '/sf-moto.svg', type: 'image/svg+xml', sizes: 'any' },
     ],
-    apple: '/icons/apple-touch-icon.png',
+    apple: '/icons/sf-apple-touch-icon.png',
   },
 };
 
