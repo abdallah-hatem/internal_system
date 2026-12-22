@@ -23,11 +23,31 @@ test.describe('Dashboard & Analytics Flow', () => {
   test('TC-DASH-01: Dashboard loads with KPI cards', async ({ page }) => {
     await login(page);
     await page.goto(`${BASE}/en/dashboard`);
-    await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible({ timeout: 10000 });
-    // Should have KPI sections
-    await page.waitForTimeout(2000);
-    const body = await page.textContent('body');
-    expect(body).toMatch(/Revenue|Profit|Cycle|Orders|Stock|Total|Active/i);
+    // Headed by a greeting since 2026-12-22 (the briefing).
+    await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)/ })).toBeVisible({ timeout: 10000 });
+    await expect(page).toHaveTitle('S&F Office');
+    for (const key of ['cashFromSales', 'receivables', 'netProfit', 'stock', 'activeCycles', 'revenue', 'collected', 'expenses']) {
+      await expect(page.getByTestId(`tile-${key}`)).toBeVisible();
+    }
+    // An open cycle is the business running as normal, not something to act on (owner 2026-12-22).
+    await expect(page.getByTestId('dashboard-right-now').getByTestId('tile-activeCycles')).toBeVisible();
+  });
+
+  test('TC-DASH-02: on a desktop the two sides of the briefing end level, with no gap', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    await page.goto(`${BASE}/en/dashboard`);
+    await expect(page.getByTestId('tile-revenue')).toBeVisible();
+    const box = (id: string) => page.getByTestId(id).boundingBox();
+    await expect
+      .poll(async () => {
+        const [attention, collect, figures] = [await box('needs-attention'), await box('to-collect'), await box('dashboard-figures')];
+        if (!attention || !collect || !figures) return 'not drawn';
+        const gap = Math.round(collect.y - (attention.y + attention.height));
+        const uneven = Math.round(Math.abs(collect.y + collect.height - (figures.y + figures.height)));
+        return `gap ${gap}, uneven ${uneven}`;
+      })
+      .toBe('gap 16, uneven 0');
   });
 
   test('TC-DASH-03: Dashboard shows top products section', async ({ page }) => {

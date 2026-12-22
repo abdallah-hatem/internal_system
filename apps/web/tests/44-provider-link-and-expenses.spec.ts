@@ -186,9 +186,11 @@ test.describe('The dashboard adds up', () => {
 
     // The heading is drawn before the tiles land (CI, 2026-11-02: the card read
     // "This month / Profit and loss" and nothing else), so wait for them.
-    for (const label of ['Revenue', 'Collected', 'Expenses', 'Net profit']) {
+    for (const label of ['Revenue', 'Collected', 'Expenses']) {
       await expect(month).toContainText(label);
     }
+    // The month's net profit is a headline since 2026-12-22, and its own label names the month.
+    await expect(page.getByTestId('dashboard-headlines')).toContainText(/Net profit · this month/i);
     const text = await month.innerText();
     // Cost of goods sold is not on the dashboard any more.
     expect(await page.locator('main').first().innerText()).not.toContain('Cost of Goods Sold');

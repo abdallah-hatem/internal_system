@@ -558,7 +558,7 @@ export default function DashboardPage() {
               {loadingDash ? (
                 <RowsSkeleton />
               ) : (
-                <div className={ROWS_CARD}>
+                <div data-testid="dashboard-figures" className={ROWS_CARD}>
                   <RowGroup testId="dashboard-right-now" title={t('rightNow')}>
                     {[...RIGHT_NOW_ROWS, ...ATTENTION_TILES.filter((key) => !active[key])].map(renderRow)}
                   </RowGroup>

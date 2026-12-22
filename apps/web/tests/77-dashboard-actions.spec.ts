@@ -111,14 +111,17 @@ test.describe('Dashboard tiles open their lists', () => {
     });
   }
 
-  test('TC-DASH-04: on a phone the tiles sit two to a row, each a full tap target', async ({ page }) => {
+  test('TC-DASH-04: on a phone the figures sit one under another, each a full tap target', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page);
+    // Rows since 2026-12-22 (the briefing); two to a row before.
+    await expect(tile(page, 'collected')).toBeVisible();
     const a = await tile(page, 'revenue').boundingBox();
-    const b = await tile(page, 'netProfit').boundingBox(); // beside Revenue since 2026-11-15
+    const b = await tile(page, 'collected').boundingBox();
     expect(a && b).toBeTruthy();
-    expect(Math.abs(a!.y - b!.y)).toBeLessThan(2); // same row
+    expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height - 1);
     expect(a!.height).toBeGreaterThanOrEqual(44);
+    expect(b!.height).toBeGreaterThanOrEqual(44);
     expect(page.viewportSize()!.width).toBeGreaterThanOrEqual(
       await page.evaluate(() => document.documentElement.scrollWidth),
     );

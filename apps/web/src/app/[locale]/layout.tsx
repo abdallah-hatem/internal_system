@@ -15,7 +15,7 @@ import '../globals.css';
 // Fonts: lib/fonts.ts (self-hosted, so the build fetches nothing).
 
 export const metadata: Metadata = {
-  title: 'S&F Apex Office',
+  title: 'S&F Office',
   description: 'Motorcycle Parts & Accessories Business Management System',
   icons: {
     icon: [

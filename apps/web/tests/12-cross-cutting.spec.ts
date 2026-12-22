@@ -170,7 +170,7 @@ test.describe('Cross-Cutting Concerns', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await login(page);
     await page.goto(`${BASE}/en/dashboard`);
-    await expect(page.getByRole('heading', { name: /Dashboard/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)/ })).toBeVisible({ timeout: 10000 });
   });
 
   // ── Empty States ────────────────────────────────────────────────────
