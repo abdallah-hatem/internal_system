@@ -1,4 +1,4 @@
-# Where things stand — 22 December 2026
+# Where things stand — 23 December 2026
 
 A snapshot for someone picking this up, or for you in three months. What the
 business does, what is built, what is live, and what is knowingly unfinished.
@@ -11,19 +11,19 @@ in the file's history.)
 
 ---
 
-## Update, 22 December 2026
+## Update, 23 December 2026
 
-Read this first. The sections below are the 8 November snapshot of the Vercel office and still describe the business
-correctly; where they differ from this, this wins.
+Read this first. The sections below began as the 8 November snapshot and still describe the business correctly; where
+they differ from this, this wins.
 
-**There are two separate systems, with separate databases:**
+**The business runs on its own server. The old office is only an old copy:**
 
 | | Branch | Runs on | State |
 |---|---|---|---|
-| The old office | `master` | Vercel, Neon Postgres | The old copy, to be retired (owner, 2026-12-23) |
+| The old office | `master` | Vercel, Neon Postgres | An old copy (owner, 2026-12-23). The three Vercel projects are paused, to be deleted; never copy Neon over the server |
 | The new office and the shop for riders | `prod` | Our own server (Contabo, through Coolify), its own Postgres | **The real books since 2026-12-23**: `admin.sfmotostore.com` opens with the office login; `sfmotostore.com` shows Coming Soon and checkout is closed |
 
-The new system started from a copy of the real data. Nothing typed in one reaches the other. The
+The new system started from a copy of the old one's data. Nothing typed in one reaches the other. The
 database is still named `sf-review-db`, and it is the real one: never reset, seed or replace it.
 
 **What `prod` adds:** the shop for riders (`apps/site`: catalogue, cart, InstaPay checked by hand, cash on delivery,
@@ -34,7 +34,7 @@ pictures are in a public R2 bucket and payment screenshots in a private one.
 **Before the shop can open:** retail prices (Y20 and Y20 MAX 2 are published without one), delivery fees and a courier,
 the InstaPay details, the shop's real WhatsApp number (Website CMS still holds a placeholder), a helmet picture without the AGV logo, and the owner's word to lift Coming Soon.
 
-How it is released: `docs/CONTABO_REVIEW.md`. Backups: `docs/CONTABO_BACKUPS.md`. Opening checks:
+How it is released: `docs/deployment.md`. The server: `docs/CONTABO_REVIEW.md`. Backups: `docs/CONTABO_BACKUPS.md`. Opening checks:
 `docs/STORE_OPERATIONS.md`. Day to day: `docs/BUILD_LOG.md`.
 
 ---
@@ -87,26 +87,27 @@ left at a shop free until it decides to buy, return or keep them.
 | **Core partners** | the office app — only the three partners use it (owner, 2026-10-18) |
 | **Admin support** | a role the code knows (sells, records payments, reads the books); the production logins are the three partners |
 | **Temporary investors** | participants on cycles they fund (Ahmad Eraiby and Mohammed Setta on CYC-2026-0001); they cannot sign in to the office (`OFFICE_NOT_FOR_INVESTORS`); the server's role guards stay |
-| **Shop owners** | the storefront — browse, ask to buy, ask us to import |
+| **Riders** | the public shop, once it opens: browse, order, pay by InstaPay or cash on delivery |
+| **Shop owners** | no app of their own since the old store was removed (2026-12-17); the partners record their orders |
 | **The assistant** | in the office (the chat button on every page) or Claude/ChatGPT over MCP, signed in as a partner: reads the books, records sales, payments, receipts, legs and lenders with a preview and a Confirm before every write |
 
 ---
 
 ## What is built
 
-Three apps in one repository. The two frontends never talk to each other and
-never share a token.
+Three apps in one repository. The two frontends never share a token.
 
 ```
 apps/api          NestJS 11 · Prisma 6 · PostgreSQL     the only thing with the database
 apps/web          Next.js 16 · English default, Arabic   the office app, "S&F System" (installable)
-apps/storefront   Next.js 16 · Arabic default, RTL       the shop-facing store
+apps/site         Next.js 16 · Arabic default, RTL       the public shop for riders
 ```
 
-910 commits · 37 migrations · 131 Playwright spec files plus API jest and web
-unit suites.
+About 1,480 commits · 63 migrations · 142 Playwright spec files (134 office, 8 shop) plus the API, office and shop unit
+suites, counted 2026-12-23.
 
-The office, by menu entry (13; related pages are tabs of one page):
+The office, by menu entry, as of November (the December redesign is in `docs/DESIGN.md`; Online orders and Website CMS
+came with it; related pages are tabs of one page):
 
 - **Dashboard** — two groups of tiles: Right now (cash on hand, to collect, owed to lenders, stock value, items in
   stock, low stock, active cycles) and This month (revenue, collected, net profit, expenses — the Profit and loss
@@ -129,8 +130,9 @@ The office, by menu entry (13; related pages are tabs of one page):
   contributions, withdrawals, payouts left in), **Analytics** (Profit and loss, top products, cycle comparison),
   **Settings | Exchange rates | Audit log**. Every office list searches, filters, sorts and pages on the server;
   the Sales list also filters by customer and branch. Notifications open from the bell — a sale, payment, return,
-  reversal or cancel by one partner reaches the others — and every one is pushed to the partners' phones in Arabic.
-  Requests (order/import requests from shops) exists but is hidden in production.
+  reversal or cancel by one partner reaches the others — and every one is pushed to the partners' phones, in
+  the language each phone was set up with.
+  Requests (order/import requests from shops) has no menu entry any more; only old alerts open it.
 
 The parts worth knowing about:
 
@@ -141,10 +143,10 @@ The parts worth knowing about:
   sold, a sale's branch — each lives once, after copies drifted (CLAUDE.md §11).
 - **Server-side guards and roles** on every money endpoint (CLAUDE.md §3, §12),
   with `scripts/check-data.sh` for records the business could not have produced.
-- **Serverless-shaped.** Files in Vercel Blob, daily cron jobs (hold sweep 03:00,
-  overdue instalments and samples reminder 05:00 UTC), one Prisma connection per
-  instance, the API in `iad1` beside the database. The office chat's model comes
-  from the API's environment (`AI_PROVIDER`, `AI_API_KEY`; the owner set Groq).
+- **One server.** Three containers behind a gateway, PostgreSQL beside them, files in Cloudflare R2 (public pictures,
+  private proofs). The API stays up, so its own timers run the jobs: unpaid shop orders every 5 minutes, holds every
+  30 minutes, overdue instalments and samples reminders daily. The office chat's model comes from the API's
+  environment (`AI_PROVIDER`, `AI_API_KEY`).
 
 ---
 
@@ -152,15 +154,19 @@ The parts worth knowing about:
 
 | | URL | |
 |---|---|---|
-| API | `internal-system-api.vercel.app` | Neon Postgres, private Blob store |
-| Office | `internal-system-web-three.vercel.app` | **not** `-web`, see below |
-| Store | `internal-system-store.vercel.app` | |
+| Office | `admin.sfmotostore.com` | opens with the office login |
+| Shop | `sfmotostore.com` | Coming Soon to visitors, behind a preview key; checkout closed |
+| API | `api.sfmotostore.com` | needs a key, except Claude's connection, which asks for a partner's login |
+| Pictures | `media.sfmotostore.com` | Cloudflare R2, public |
 
-> **The office app is at `-three`.** `internal-system-web.vercel.app` belongs to
-> a different Vercel account. It returns 200 on `/`, which is why it went
-> unnoticed for two sessions. Test on a route only this app has, never `/`.
+All of it runs from `prod` on our own server. Which commit is live: `/opt/sf/deployed.sha` there. How to ship:
+`docs/deployment.md` "Shipping a release". What changed lately: `docs/BUILD_LOG.md`.
 
-Production runs `origin/master` at `1daf16d5` (2026-11-08): partners can take part of their profit share before a cycle settles (profit draws); a running cost with no cycle (rent, fuel) is shared equally to every cycle running on its day, from Preparing to settlement approval, so investors bear their part; each cycle keeps its status history; the office chat runs on Gemini (`gemini-flash-lite-latest`) and answers again; Analytics' How it adds up no longer shows Cash paid out. 2026-11-06/07: the dashboard's Cash from sales tile with a profit pill and (i), Sales cash on Analytics, a credit note limited to what the order owes, batch movements with customer and price, Products oldest first, phone fixes, CI fixes. Before that, 2026-10-27 (evening): a new temporary investor from the Funding card's `+`, Change split
+### Before the move: the old office's last releases
+
+History. Everything from here to the end of this section is about the old Vercel office and its branches.
+
+It ran `origin/master` at `1daf16d5` (2026-11-08): partners can take part of their profit share before a cycle settles (profit draws); a running cost with no cycle (rent, fuel) is shared equally to every cycle running on its day, from Preparing to settlement approval, so investors bear their part; each cycle keeps its status history; the office chat runs on Gemini (`gemini-flash-lite-latest`) and answers again; Analytics' How it adds up no longer shows Cash paid out. 2026-11-06/07: the dashboard's Cash from sales tile with a profit pill and (i), Sales cash on Analytics, a credit note limited to what the order owes, batch movements with customer and price, Products oldest first, phone fixes, CI fixes. Before that, 2026-10-27 (evening): a new temporary investor from the Funding card's `+`, Change split
 saved on the server in one go, samples into the current order (migration `20261027120000_samples_into_order`) and the
 known-bugs batch (batch names in the order popup, ledger reverse 404, locked RET- numbers). Before that, `d87b68b`: customer branches and the Sales branch filter, migration
 `20261025120000_customer_branches` applied first; a walk-in looks up no branch. Earlier the same day the Funding card
@@ -174,9 +180,11 @@ Nothing is merged and waiting.
 
 **Not shipped:** Edit order on a confirmed order is saved on `feature/edit-order` (`4bdbf1e`, with its migration
 `20261026100000_sale_order_edits`) for possible later use; that migration must not reach production until the branch
-ships. How to ship: `docs/deployment.md` "Shipping a release".
+ships.
 
-### The data in production (2026-11-08)
+### The data as it was on 2026-11-08
+
+An old reading, kept for its reasons and dates. For today's figures open the office.
 
 Since 2026-10-27: **CYC-2026-0002** is IN_TRANSIT (Preparing 29 Oct, left 30 Oct); Mohamed Youssef paid its supplier 12,999.13 AED (197,586.78 EGP) and is owed 2,092.15 AED after three repayments (165,182 EGP, paid by the partners from their own money, recorded as advances — Abdallah 50,775, Shady 63,100, Fares 51,207 — not yet drawn into contributions; 100 EGP of the repayments is not matched by an advance). Cash from sales 164,200 EGP; customers owe 56,525, all on cycle 1 (Ahmad Zogmar 34,425, Koshary 17,450, Flesteeny 4,650). The Sameh test sale of 2026-11-06 was deleted (one-off script, backup first). Ahmad Zogmar holds 4 samples past their reminder. No running cost (expense with no cycle) stands.
 
@@ -248,25 +256,20 @@ Ordered by what would hurt first.
   fits 1280 (tight padding, Date no longer cut off at the left in Arabic, TC-COL-06.01); Analytics' Top Products
   fits its half of the page at 1280 and stacks below it (TC-COL-06.02). Fixed 2026-11-02, after CI: on Windows and Linux, whose scrollbars take room, every office card was 20px narrower than on the Mac — `html` reserved a 10px gutter for a bar the one-screen app frame never shows, beside `main`'s own — so Sales (972 in 954px) and Top Products (420 in 416) scrolled at 1280 and Shipments (1116 in 1114) at 1440; `html` keeps no gutter inside the app frame now, and the sales list is 956px (Order # 8rem, Actions 5rem, Customer from 6rem). The dashboard's Owed to lenders tile wrapped a line per two currencies plus two for the no-rate note, so the first row landed 34–50px taller than its skeleton; the currencies are one line cut at the edge, the note a warning sign with the full text on hover and to screen readers (owner chose this compact tile 2026-11-03). (The setup cycle's 5px Actions spill, seen then, is fixed 2026-11-04 above.) Fixed 2026-11-02: the Partners tab kept pre-payout figures after Mark paid (the first fix, refetchType 'all', joined the in-flight request instead of replacing it; refresh() now cancels it first). (Fixed 2026-11-01: CI's container name, and the web and
   storefront lockfiles that stopped `npm ci`.)
-- **Change split** writes each participant's share separately and only the dialog checks they add to 100 (the
-  server checks at settlement); one server-side save is queued.
-- **No screen creates a temporary investor** — Add investor picks only existing ones; queued.
-- **E2e not run since 2026-10-21.** The owner's rule since 2026-10-25 is unit and database tests only; the e2e
-  specs written for branches, server-side lists and partner accounts have not run. The full suite takes 4 h on the
-  Windows laptop; run it in parts.
-- **No rate limiting anywhere.** `POST /auth/portal/signup` is public; ten requests
+- **Browser tests run on GitHub only** (owner, 2026-12-22), on every push to `prod`. A release does not wait for them,
+  so read the result after each push. On the Mac, only small quick tests.
+- **No rate limiting in the API.** `POST /auth/portal/signup` is public; ten requests
   in a second all succeed. `@nestjs/throttler` is the fix; the limits are a
-  judgement call nobody has made.
-- **Nightly backup to R2 since 2026-11-11** (`nightly-backup.yml`, 30 days, each one restored into a throwaway database before upload — see how-to-run.md). Before that: **backups had never been tested.** Neon's restore window has not been checked
-  and no restore has been tried. Production is backed up only when the owner asks.
-  The plan is in BUILD_LOG "Queued, not started" (needs the owner's Neon access).
-- **Queued features**: samples into the current order, Confirm & paid in one step, Paid by on an expense, Edit order
+  judgement call nobody has made. The gateway limits two things only: ten wrong passwords close the login to an
+  address for 15 minutes, and Claude connections can be registered 30 times in 15 minutes.
+- **The missed-backup watch is not switched on.** The server backs itself up every night at 03:15 Cairo and restores each
+  database copy to prove it (`docs/CONTABO_BACKUPS.md`). The watch that alerts the partners' phones when a night is
+  missed is built, but its timer is off.
+- **Queued features**: Confirm & paid in one step, Paid by on an expense, Edit order
   (saved), selling on Amazon (§17, six questions open).
 - **Smaller**: `/inventory` returns every batch with no paging; system-written
-  ledger reasons are stored in English; no dark theme; the push language is always Arabic (nothing records a
-  partner's language); the daily cron makes the "six hours before a hold lapses"
-  warning unreliable (Hobby plan); the storefront's basket only shows on "My orders"
-  (§13, open); the storefront shows nothing of branches yet.
+  ledger reasons are stored in English; an old
+  phone-alert registration with no language falls back to Arabic.
 
 ---
 
@@ -274,13 +277,18 @@ Ordered by what would hurt first.
 
 ```bash
 cd /Users/abdallahhatem/Desktop/Projects/Personal/internal_system
-npm run dev                         # three titled windows: api :3001, web :3000, store :3002
+npm run db:up                       # the local database; then each server in its own terminal
+(cd apps/api && npm run start:dev)  # API :3001
+(cd apps/web && npm run dev)        # office :3000
+(cd apps/site && npm run dev)       # shop :3002
 npm run db:reset                    # rebuild the local database; restart the API afterwards (CLAUDE.md §8)
 (cd apps/api && npm run db:seed:history)   # optional: May–October 2026 of trading for Analytics
 scripts/check-data.sh               # records the business could not have produced; every count should be zero
 ```
 
-Branches: `master` is production, and `dev` was reset to it on 2026-10-27. Edit order lives only on
+`npm run dev` still tries to open the removed `apps/storefront` as its third window; start the shop as above.
+
+Branches: `prod` is production (CLAUDE.md §14). `master` and `dev` hold the old office. Edit order lives only on
 `feature/edit-order` (`4bdbf1e`); its migration must not reach production unless it ships.
 
 Agents get their own database and ports: `scripts/agent-env.sh <name>` and

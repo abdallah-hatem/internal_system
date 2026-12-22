@@ -333,8 +333,8 @@ the cost they left at — never as sold.
 active core partner gets "Samples at <shop> for 14 days" (`SAMPLES_AT_SHOP_REMINDER`, en + ar in
 `common/notification-messages.ts`, with the units and the order on the push's second line), linking to the order
 (`/sales?order=<id>`, which opens it). Once per order, ever: `samples_reminded_at` is claimed by an update only one run
-can win. Never before the 14th Cairo day, never for decided samples. It rides the daily job: Vercel's cron
-`GET /jobs/overdue-payments` (05:00 UTC) and the `@Cron` in `OverdueScheduler`. Through `NotificationsService`, so it is
+can win. Never before the 14th Cairo day, never for decided samples. It rides the daily job: the `@Cron` in
+`OverdueScheduler`, or `GET /jobs/overdue-payments` run by hand. Through `NotificationsService`, so it is
 pushed to phones too (§10).
 - GUESS: a partner who joins after the reminder went out is not told again (once per order, not per partner — unlike
   overdue instalments).

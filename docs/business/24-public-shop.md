@@ -105,8 +105,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   and cancels. The office list and detail say "stock no longer held — confirming re-checks it"; the buyer is shown no
   deadline for a cash order (only that we will call).
 - The deadline is the rule, not the job: a hold past its time is not counted against stock even before anything marks
-  it. The job marks it — an InstaPay order Expired, a cash order's units released — every 5 minutes on a long-lived
-  host; on Vercel the daily `GET /jobs/sweep-holds`, which this rides (the plan allows two crons, both used); and lazily
+  it. The job marks it — an InstaPay order Expired, a cash order's units released — every 5 minutes on the
+  server (`GET /jobs/sweep-holds` runs it by hand); and lazily
   whenever an order is read, a proof is sent, the office list is opened, or an order is placed.
 - GUESS: once a proof is sent the hold stops running while the office checks. "Payment not found" restarts it for
   another 20 minutes from the rejection.

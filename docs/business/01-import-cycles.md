@@ -416,8 +416,8 @@ copy and the stranded-drafts scripts are pinned to it by tests.
     anything ships. Its orders stay confirmed on the cancelled cycle. Nothing
     moves a cancelled cycle and nothing is recorded on its shipment.
   - A Preparing cycle is not open for new purchase orders (as Purchasing is) —
-    the stranded-drafts check (`scripts/confirm-stranded-orders.sh`,
-    `ship-prod.sh stranded`) counts a draft on a Preparing cycle as stranded.
+    the stranded-drafts check (`scripts/confirm-stranded-orders.sh`)
+    counts a draft on a Preparing cycle as stranded.
   - Badge violet; "Preparing" / «قيد التجهيز».
 
 ---

@@ -551,9 +551,10 @@ written. They wait, unanswered, and are all there when the page is switched
 back on.
 
 One flag, `apps/web/src/lib/features.ts` (`REQUESTS_ENABLED`):
-`NEXT_PUBLIC_FEATURE_REQUESTS=on` on the web project in Vercel turns it on in
-production (a redeploy applies it), `off` hides it everywhere, and unset means
-off when `NEXT_PUBLIC_VERCEL_ENV` is `production` and on otherwise. **GUESSED,
+since 2026-12-23 it is on unless the office is built with
+`NEXT_PUBLIC_FEATURE_REQUESTS=off`. Nothing in the menu leads there any more;
+old alerts still open it. (Before, on Vercel, it was off in production unless
+set to `on`.) **GUESSED,
 not asked:** the old addresses keep working in dev rather than being removed;
 the push alert the API still sends for a new request opens what the bell
 would (since 2026-10-18, §10): the tab when the page is on, the notifications

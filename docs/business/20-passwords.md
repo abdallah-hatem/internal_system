@@ -10,7 +10,7 @@ a one-character password.
 | Question | Rule | Status |
 |---|---|---|
 | What a password must be | At least **8 characters, with at least one letter and one digit**. Letters and digits of any script count (Arabic included); spaces count as characters. No symbol or capital required. Refused as `PASSWORD_TOO_WEAK`. | **GUESS** (recommended option, taken without asking): long enough to stop the trivial, short enough that partners do not write it down. The demo seed's `password123` passes. |
-| Where it applies | Every place a password is **set**: change password, a partner creating a user (`/auth/register`, `/users`), a shop signing up on the storefront, and `scripts/prod-reset-partners.sh`. One definition, `apps/api/src/common/password-rule.ts`; the office form and storefront carry copies that say so, the office copy pinned by a unit test. | DECIDED |
+| Where it applies | Every place a password is **set**: change password, a partner creating a user (`/auth/register`, `/users`), and a shop signing up (`/auth/portal/signup`). One definition, `apps/api/src/common/password-rule.ts`; the office form carries a copy that says so, pinned by a unit test. | DECIDED |
 | Signing in with an older, weaker password | Still works. The rule applies the next time the password is set, not at the door. | **GUESS** — refusing would lock out anyone set up before the rule. |
 | New password equal to the current one | Refused, `PASSWORD_SAME_AS_CURRENT`. Only this one is compared; there is no history of older passwords. | DECIDED (owner's brief) |
 | Wrong current password | Refused, `WRONG_CURRENT_PASSWORD`, shown in the reader's language through `useApiError()` — checked in Arabic by 99-change-password TC-PW-03. Nothing is changed. | DECIDED |
