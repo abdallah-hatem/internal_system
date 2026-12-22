@@ -46,7 +46,7 @@ Only generated product and banner WebP files go to sfmoto-media. Both interfaces
 
 ## Rollback and launch
 
-To suspend previews, route traffic to an isolated Coming Soon gateway without the app network. For a release rollback restore the prior image tags and compatible review snapshot. To undo the approved DNS change restore the two original proxied apex records and remove only the newly added admin and api records. Preserve all mail records.
+To suspend previews, route traffic to an isolated Coming Soon gateway without the app network. The server keeps only the three running images (owner 2026-12-22): a release that fails its checks puts the old ones back by itself, and once it passes they are deleted, so going back later means releasing the earlier commit again, with a compatible review snapshot. To undo the approved DNS change restore the two original proxied apex records and remove only the newly added admin and api records. Preserve all mail records.
 
 Before launch obtain owner approval, take a fresh backup and test restore, plan a final data sync with a write freeze, reconcile totals and media, configure production integrations and backups, test orders and notifications, and prepare a separate public routing policy. Never simply remove the preview gate from this copy.
 

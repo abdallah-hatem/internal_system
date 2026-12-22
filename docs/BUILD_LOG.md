@@ -11,7 +11,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Browser tab** reads "S&F Office".
 - **CI fix:** `select-focus.test.tsx` described the old touch behaviour and failed the b96c4d8d run.
 - **Verification:** 2,314 office and 150 store unit tests pass. 78 of 79 browser tests in the six specs around the dashboard pass. TC-SKEL-09 at 390px fails on b96c4d8d too; tapping a cycle at that width works, so the test needs fixing, not the app. The English ledger screenshot differs by 4 pixels, also before this work. Linux dashboard baselines were removed so CI takes new ones; look at them and commit them.
-- **Contabo:** b96c4d8d was released by a one-off owner-approved unit (`sf-once-b96c`) before its CI finished. Coolify metrics are on. Three Coolify applications (`sf-api`, `sf-shop`, `sf-office`) exist but have never been deployed; lighter images and the move to them are on `chore/coolify-apps`, not built yet.
+- **Contabo:** the one-off release of b96c4d8d failed at 02:31 Cairo and the old version came back by itself. Coolify's nightly cleanup (02:00 Cairo) had deleted its API image, built but not yet running. A one-off release now checks that all three images exist before it touches the site.
+- **Lighter images:** the API image holds no build packages, the shop and office images only the files Next.js traces, and builds share an npm cache. The store container's start command runs either kind of image, so a failed release can still go back.
+- **Only the three running images stay on the server** (owner). `release.sh` deletes older ones after a release passes its checks.
+- **Coolify:** metrics are on. Three applications (`sf-api`, `sf-shop`, `sf-office`) exist but have never been deployed; the move to them is on `chore/coolify-apps`.
 
 ### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
 

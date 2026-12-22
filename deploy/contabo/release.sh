@@ -82,4 +82,6 @@ trap 'trap - ERR INT TERM; touch "failed-$sha"; echo "Restoring previous release
 activate "$sha" "$work/assets" || false
 trap - ERR INT TERM
 echo "$sha" >deployed.sha
+# Only the three running images stay on the server (owner 2026-12-22): older copies go once the new ones passed.
+docker images 'localhost/sf-*' --format '{{.Repository}}:{{.Tag}}' | grep -E '^localhost/sf-(api|site|web):' | grep -v ':20261221$' | xargs -r docker rmi || echo "Old images left behind"
 echo "Deployed $sha"
