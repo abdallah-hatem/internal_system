@@ -3,6 +3,9 @@ import { api, isNotFound } from '@/lib/api';
 import type { Locale } from '@/i18n/routing';
 import { DraftProduct } from './draft-product';
 
+// Another page for every product, so never a ready-made one (the layout's `generateStaticParams`).
+export const dynamic = 'force-dynamic';
+
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function ProductPreview({ params, searchParams }: {

@@ -9,6 +9,9 @@ import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { pick } from '@/lib/localise';
 import { alternates } from '@/lib/seo';
 
+// It reads the address's search, sort and page, so it cannot be ready-made.
+export const dynamic = 'force-dynamic';
+
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 async function find(slug: string) {
