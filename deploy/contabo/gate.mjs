@@ -14,6 +14,13 @@ const hero = readFileSync('/preview/hero.png');
 const equal = (a,b) => typeof a === 'string' && Buffer.byteLength(a) === b.length &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+// The office is open without a preview pass, so its login is the only lock. The API does not limit guesses:
+// ten wrong passwords from one address close the login to it for 15 minutes.
+const TRIES = 10, WINDOW = 15*60_000;
+const wrong = new Map();
+const recent = ip => (wrong.get(ip) || []).filter(at => at > Date.now()-WINDOW);
+setInterval(() => { for (const ip of wrong.keys()) recent(ip).length || wrong.delete(ip); }, WINDOW).unref();
+
 http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Robots-Tag','noindex, nofollow');
@@ -33,6 +40,10 @@ http.createServer(async (req,res) => {
   const [exp,sig] = (cookies.find(c=>c.startsWith(name)) || '').slice(name.length).split('.');
   const now = Math.floor(Date.now()/1000);
   const valid = equal(req.headers['x-sf-preview'],key);
+  if (host === admin && req.url === '/__preview') {
+    res.setHeader('Location','/');
+    return send(302);
+  }
   if (req.url === '/__preview') {
     // Preserve Origin for the same-site form POST while keeping external referrals private.
     res.setHeader('Referrer-Policy','same-origin');
@@ -58,21 +69,28 @@ http.createServer(async (req,res) => {
     (path === '/api/account/apple' && req.method === 'POST'));
   const returning = (callback || (account && req.method === 'GET')) &&
     Number(until)>now && equal(proof,sign('return|'+path+'|'+until));
-  if (!valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
-    // A person opening any office page is sent to the key form: a pass lasts a day, and an empty 403 explained nothing.
-    if (host === admin && ['GET','HEAD'].includes(req.method) &&
-        (path === '/' || (!/^\/(api|uploads)\//.test(path) && /\btext\/html\b/.test(req.headers.accept || '')))) {
-      res.setHeader('Location','/__preview');
-      return send(302);
-    }
+  if (host !== admin && !valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
     if (host !== store || !['GET','HEAD'].includes(req.method) || req.url.startsWith('/api/')) return send(403);
     if (req.url === '/coming-soon.png') return send(200,hero,'image/png');
     return send(200,soon,'text/html; charset=utf-8');
   }
   const backend = host===api || req.url.startsWith('/api/v1/') || req.url.startsWith('/uploads/');
   if (backend && host===store && !/^\/api\/v1\/public\/shop\/(config|categories|products)([/?]|$)/.test(req.url)) return send(403);
+  // The catalogue is not public yet. The office reads only its banner pictures from here.
+  if (backend && host===admin && !valid && /^\/api\/v1\/+public(\/|$)/i.test(path) &&
+      !(['GET','HEAD'].includes(req.method) && /^\/api\/v1\/public\/shop\/banners\/[^/]+(\/[^/.]+)*$/.test(path))) return send(403);
   if (backend && !['GET','HEAD','OPTIONS'].includes(req.method) &&
       (host===store || /\/public\/shop/i.test(req.url))) return send(403);
+  const login = backend && req.method === 'POST' && /\/auth\/(portal\/)?login\/?$/i.test(path);
+  // The proxy in front adds the caller's own address last; anything before it is the caller's claim.
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+  if (login && recent(ip).length >= TRIES) {
+    res.setHeader('Retry-After','900');
+    return send(429, JSON.stringify({error:{code:'TOO_MANY_REQUESTS',message:'Too many wrong passwords. Try again in 15 minutes.'}}),'application/json');
+  }
+  // Counted before the answer, so guesses sent all at once count too; taken back unless the password was wrong.
+  const at = Date.now();
+  if (login) wrong.set(ip,[...recent(ip),at]);
   const headers = {...req.headers};
   for (const h of Object.keys(headers)) if (/^(x-sf-preview|forwarded|x-forwarded-.*|x-real-ip|connection|proxy-authorization)$/i.test(h)) delete headers[h];
   headers.cookie = cookies.filter(c=>!c.startsWith(name) && !c.startsWith(bridge)).join('; ');
@@ -80,6 +98,9 @@ http.createServer(async (req,res) => {
   headers['x-forwarded-host']=host;
   const proxy = http.request({hostname:backend?'sf-api':host===store?'sf-site':'sf-web',
     port:backend?3001:3000,method:req.method,path:req.url,headers},up=>{
+    if (login && up.statusCode !== 401) {
+      const left = recent(ip); left.splice(left.indexOf(at),1); wrong.set(ip,left);
+    }
     delete up.headers['cache-control'];
     delete up.headers['x-robots-tag'];
     const next = (target, seconds) => {

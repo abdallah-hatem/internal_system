@@ -7,7 +7,7 @@ The current office and its production database remain authoritative. This is an 
 | Address | Without a preview key | Intended reviewer |
 | --- | --- | --- |
 | https://sfmotostore.com | Bilingual Coming Soon page | Store key |
-| https://admin.sfmotostore.com | Redirect to /__preview | Staff key, then ordinary office sign-in |
+| https://admin.sfmotostore.com | Ordinary office sign-in (owner, 2026-12-22) | No key |
 | https://api.sfmotostore.com | HTTP 403 | Staff key and normal endpoint authorization |
 | http://127.0.0.1:18000 | Requires local SSH tunnel | Coolify owner |
 
@@ -15,7 +15,7 @@ Cloudflare holds three DNS-only A records pointing at the S&F Contabo VPS. The p
 
 ## Access and isolation
 
-The admin root redirects locked browsers to the key form. Protected paths still return 403. Open /__preview on the desired HTTPS hostname and enter its key. The form issues a signed host-only Secure, HttpOnly, SameSite=Strict cookie for 24 hours. For automated checks use X-SF-Preview on each request. Never use keys in URLs, screenshots or shared logs. Clear site data to end access early. Rotate the relevant key in gate.env and recreate the gateway to invalidate existing cookies. Keep the staff key private even when sharing storefront access.
+The office has no preview key since 2026-12-22: its own login is the lock, and the gateway closes that login to an address for 15 minutes after ten wrong passwords. The public catalogue endpoints stay refused there. The store and API addresses still need a key: open /__preview on that hostname and enter it. The form issues a signed host-only Secure, HttpOnly, SameSite=Strict cookie for 24 hours. For automated checks use X-SF-Preview on each request. Never use keys in URLs, screenshots or shared logs. Clear site data to end access early. Rotate the relevant key in gate.env and recreate the gateway to invalidate existing cookies. Keep the staff key private even when sharing storefront access.
 
 The local, ignored CONTABO.local.md records the tunnel command and credential locations. The Coolify owner signed in through Edge. Registration and management ports are private. The dedicated SSH key is pinned to the Contabo host. Password SSH is disabled in /etc/ssh/sshd_config.d/00-sf.conf. The sf-ingress systemd unit loads /etc/sf-ingress.nft before Docker. It permits inbound TCP 22/80/443 and UDP 443 plus address configuration and established traffic. Preserve console recovery before changing network or SSH rules.
 

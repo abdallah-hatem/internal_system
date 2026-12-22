@@ -42,18 +42,16 @@ def check(host, path, expected, key=None, page=False):
 assert b'COMING' in check(store, '/', [200])
 assert b'COMING' in check(store, '/en/products', [200], 'invalid')
 check(store, catalog, [403])
-check(staff, '/', [302])
-assert b'Private preview key' in check(staff, '/__preview', [200])
-check(staff, '/en/login', [403])
-# A person opening an office page is sent to the key form; its data stays refused.
-check(staff, '/en/dashboard', [302], page=True)
-check(staff, '/api/v1/customers', [403], page=True)
+# The office is open to its own login (owner 2026-12-22); its data still needs one, and nothing indexes it.
+check(staff, '/', [200, 302, 307, 308])
+check(staff, '/en/login', [200])
+check(staff, '/api/v1/customers', [401])
+check(staff, '/api/v1/analytics/dashboard', [401])
+check(staff, catalog, [403])
 check(api, config, [403])
-check(staff, '/en/login', [403], 'STORE_KEY')
 check(store, catalog, [403], 'STAFF_KEY')
 assert b'COMING<br>' not in check(store, '/en', [200], 'STORE_KEY')
 products = json.loads(check(store, catalog, [200], 'STORE_KEY'))['data']
 assert isinstance(products, list)
 print('Products in first page:', len(products))
 assert json.loads(check(api, config, [200], 'STAFF_KEY'))['data']['ordersOpen'] is False
-check(staff, '/', [200, 302, 307, 308], 'STAFF_KEY')
