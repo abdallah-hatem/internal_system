@@ -5,12 +5,13 @@ import { readFileSync } from 'node:fs';
 const store = 'sfmotostore.com';
 const admin = 'admin.' + store;
 const api = 'api.' + store;
-const {STORE_KEY, STAFF_KEY} = process.env;
+// Only a test sets the last three.
+const {STORE_KEY, STAFF_KEY, PREVIEW_DIR = '/preview', UPSTREAM, GATE_PORT = 8080} = process.env;
 if (![STORE_KEY, STAFF_KEY].every(k => /^[a-f0-9]{64}$/.test(k))) throw Error('Missing preview keys');
-const soon = readFileSync('/preview/soon.html');
-const icon = readFileSync('/preview/sf-moto.svg');
-const apple = readFileSync('/preview/sf-email-avatar.png');
-const hero = readFileSync('/preview/hero.png');
+const soon = readFileSync(PREVIEW_DIR+'/soon.html');
+const icon = readFileSync(PREVIEW_DIR+'/sf-moto.svg');
+const apple = readFileSync(PREVIEW_DIR+'/sf-email-avatar.png');
+const hero = readFileSync(PREVIEW_DIR+'/hero.png');
 const equal = (a,b) => typeof a === 'string' && Buffer.byteLength(a) === b.length &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -20,6 +21,27 @@ const TRIES = 10, WINDOW = 15*60_000;
 const wrong = new Map();
 const recent = ip => (wrong.get(ip) || []).filter(at => at > Date.now()-WINDOW);
 setInterval(() => { for (const ip of wrong.keys()) recent(ip).length || wrong.delete(ip); }, WINDOW).unref();
+
+// The API, the store or the office, by the name each has beside this gateway.
+const at = (name,port) => UPSTREAM ? {hostname:'127.0.0.1',port:UPSTREAM} : {hostname:name,port};
+
+// Who may see the store before it opens: the office staff who edit its products.
+const STAFF = ['CORE_PARTNER','ADMIN_SUPPORT'];
+const staffLogin = authorization => new Promise(done => {
+  const ask = http.get({...at('sf-api',3001),path:'/api/v1/auth/profile',headers:{authorization,'x-forwarded-proto':'https'},timeout:10_000},async up => {
+    try {
+      let body = '';
+      for await (const part of up) body += part;
+      // 401 goes back as it is: the office then renews its login and asks again.
+      done(up.statusCode === 401 ? 401 : up.statusCode === 200 && STAFF.includes(JSON.parse(body).data?.role) ? 200 : 403);
+    } catch { done(403); }
+  });
+  ask.on('timeout',()=>ask.destroy());
+  ask.on('error',()=>done(503));
+});
+// An office login becomes a ticket good for a minute; the store swaps it for its own day pass.
+const ticket = until => createHmac('sha256',STORE_KEY).update('office|'+until).digest('hex');
+const PREVIEW_PAGE = /^\/(en|ar)\/product-preview(\?slug=[\w.~%!'()*-]*)?$/;
 
 http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','private, no-store');
@@ -43,6 +65,28 @@ http.createServer(async (req,res) => {
   if (host === admin && req.url === '/__preview') {
     res.setHeader('Location','/');
     return send(302);
+  }
+  // The product editor shows the store in a frame, and the store still answers visitors with Coming Soon.
+  if (host === admin && req.url === '/__store-ticket') {
+    if (req.method !== 'POST') return send(405);
+    if (!/^Bearer \S+$/.test(req.headers.authorization || '')) return send(401);
+    const answer = await staffLogin(req.headers.authorization);
+    if (answer !== 200) return send(answer);
+    const until = now+60;
+    return send(200,JSON.stringify({ticket:until+'.'+ticket(until)}),'application/json');
+  }
+  if (host === store && req.url.startsWith('/__office?')) {
+    const asked = new URLSearchParams(req.url.slice('/__office?'.length));
+    const [until,proof] = (asked.get('ticket') || '').split('.');
+    const to = asked.get('to') || '';
+    if (req.method !== 'GET' || !PREVIEW_PAGE.test(to)) return send(400);
+    if (Number(until) > now && equal(proof,ticket(until))) {
+      const expiry = now+86400;
+      res.setHeader('Set-Cookie', name+expiry+'.'+sign(expiry)+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400');
+    }
+    // Without a good ticket the page itself answers: Coming Soon, or the preview for somebody already let in.
+    res.setHeader('Location',to);
+    return send(303);
   }
   if (req.url === '/__preview') {
     // Preserve Origin for the same-site form POST while keeping external referrals private.
@@ -89,17 +133,17 @@ http.createServer(async (req,res) => {
     return send(429, JSON.stringify({error:{code:'TOO_MANY_REQUESTS',message:'Too many wrong passwords. Try again in 15 minutes.'}}),'application/json');
   }
   // Counted before the answer, so guesses sent all at once count too; taken back unless the password was wrong.
-  const at = Date.now();
-  if (login) wrong.set(ip,[...recent(ip),at]);
+  const tried = Date.now();
+  if (login) wrong.set(ip,[...recent(ip),tried]);
   const headers = {...req.headers};
   for (const h of Object.keys(headers)) if (/^(x-sf-preview|forwarded|x-forwarded-.*|x-real-ip|connection|proxy-authorization)$/i.test(h)) delete headers[h];
   headers.cookie = cookies.filter(c=>!c.startsWith(name) && !c.startsWith(bridge)).join('; ');
   headers['x-forwarded-proto']='https';
   headers['x-forwarded-host']=host;
-  const proxy = http.request({hostname:backend?'sf-api':host===store?'sf-site':'sf-web',
-    port:backend?3001:3000,method:req.method,path:req.url,headers},up=>{
+  const proxy = http.request({...(backend?at('sf-api',3001):at(host===store?'sf-site':'sf-web',3000)),
+    method:req.method,path:req.url,headers},up=>{
     if (login && up.statusCode !== 401) {
-      const left = recent(ip); left.splice(left.indexOf(at),1); wrong.set(ip,left);
+      const left = recent(ip); left.splice(left.indexOf(tried),1); wrong.set(ip,left);
     }
     delete up.headers['cache-control'];
     delete up.headers['x-robots-tag'];
@@ -122,4 +166,4 @@ http.createServer(async (req,res) => {
   });
   proxy.on('error',()=>res.headersSent?res.destroy():send(503,'Preview temporarily unavailable'));
   req.pipe(proxy);
-}).listen(8080);
+}).listen(GATE_PORT);
