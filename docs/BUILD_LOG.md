@@ -17,6 +17,13 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Only the three running images stay on the server** (owner). `release.sh` deletes older ones after a release passes its checks.
 - **2bca5679 is live** on the review site since 11:26 Cairo, by a one-off release the owner approved without waiting for CI.
 - **Moved to Coolify applications** (owner, 12:10 Cairo): `sf-api`, `sf-shop` and `sf-office` build and run as separate applications from the one repo, each with its own Deployments page. The `sf-review` service holds only the gateway and owns the uploads volume, so never delete it. First builds took 13, 9 and 11 minutes. `check.py` passed before and after the old containers were removed. `release.sh` now queues the three deployments; its pieces were used in the move, but it has not yet done a full release, since that waits for CI to pass.
+- **CI run 51020764792 (12 browser and 20 screenshot tests failed), causes:** two real layout bugs — Inventory and ten
+  other sideways scrolls kept an empty 10px strip on Windows and Linux (now keyed on `overflow-x-auto` in globals.css),
+  and the cycle page on a phone landed 16px off its skeleton when a card's line wrapped. The rest were tests behind the
+  redesign: the product form is a page, shipments have their own card, Sales opens on Partially paid, a long shop name
+  from another spec, clicks before a search landed, and one that ran across noon in Cairo while the greeting changed.
+  The Linux screenshots had been taken on another machine, whose text is drawn slightly differently; retaken by CI.
+- **The preview gate** sends a person who opens an office page without a pass to the key form (it was an empty 403).
 
 ### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
 
