@@ -864,7 +864,7 @@ function SalesPageContent() {
 
       {/* Nothing sold yet: say what goes here, and offer the way to start. */}
       {noOrdersYet && (
-        <div className="rounded-xl border border-border bg-card">
+        <div>
           <EmptyState
             icon={ShoppingCart}
             title={t('noSales')}
@@ -877,7 +877,7 @@ function SalesPageContent() {
       {/* Option 1: 3-Column Order Cards Grid */}
       {!isLoading && !noOrdersYet && (
         orders.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card">
+          <div>
             <NoMatch
               filtered={narrowed}
               onClear={() =>

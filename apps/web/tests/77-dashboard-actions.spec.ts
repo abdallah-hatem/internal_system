@@ -16,7 +16,7 @@ import { apiCtx, giveStock, owedOrder, stockedProduct, EMAIL, PASSWORD } from '.
 import { WEB as BASE } from './support/env';
 import { messages, openNav } from './support/ui';
 
-const en = messages('en') as any;
+const en = messages('en') as { nav: { customers: string } };
 
 const PHONE = { width: 390, height: 844 };
 

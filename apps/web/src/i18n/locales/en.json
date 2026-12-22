@@ -86,6 +86,16 @@
     "dateFrom": "Pick start day",
     "dateTo": "Pick end day",
     "clearDates": "Clear dates",
+    "dateAny": "Any date",
+    "dateChoose": "Choose dates",
+    "datePresets": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "This week",
+      "month": "This month",
+      "lastMonth": "Last month"
+    },
+    "noMatchHint": "Try other words, or clear what is narrowing the list.",
     "back": "Back",
     "next": "Next",
     "confirm": "Confirm",

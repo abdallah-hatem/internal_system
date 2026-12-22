@@ -3,6 +3,7 @@ import { Inbox, type IconComponent } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { IdleGauge } from '@/components/ui/idle-gauge';
 
 /** The main button. `href` renders a locale-aware link; `onClick` a button. */
 export type EmptyStateAction =
@@ -24,6 +25,8 @@ export interface EmptyStateProps {
    * empty slot never falls back to a bare grey sentence.
    */
   size?: 'default' | 'compact';
+  /** The action undoes a filter rather than starting something: an outlined button. */
+  quietAction?: boolean;
   className?: string;
 }
 
@@ -50,6 +53,7 @@ export function EmptyState({
   action,
   icon,
   size = 'default',
+  quietAction = false,
   className,
 }: EmptyStateProps) {
   const compact = size === 'compact';
@@ -65,30 +69,28 @@ export function EmptyState({
         className,
       )}
     >
-      {iconNode && (
-        <div
-          aria-hidden="true"
-          className={cn(
-            'flex items-center justify-center rounded-full bg-muted text-muted-foreground',
-            compact ? 'size-9' : 'size-12',
-          )}
-        >
-          {iconNode}
-        </div>
-      )}
+      {iconNode &&
+        (compact ? (
+          <div aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            {iconNode}
+          </div>
+        ) : (
+          <IdleGauge>{iconNode}</IdleGauge>
+        ))}
       <div className="max-w-sm space-y-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className={compact ? 'text-sm font-medium text-foreground' : 'pt-2 text-lg font-bold text-foreground'}>{title}</p>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {action &&
         (action.href !== undefined ? (
-          <Button asChild size="sm" className="mt-1 min-h-11 cursor-pointer sm:min-h-9">
+          <Button asChild size="sm" variant={quietAction ? 'outline' : 'default'} className="mt-1 min-h-11 cursor-pointer sm:min-h-9">
             <Link href={action.href}>{action.label}</Link>
           </Button>
         ) : (
           <Button
             type="button"
             size="sm"
+            variant={quietAction ? 'outline' : 'default'}
             onClick={action.onClick}
             className="mt-1 min-h-11 cursor-pointer sm:min-h-9"
           >
@@ -104,7 +106,7 @@ function renderIcon(icon: IconComponent | ReactNode, compact: boolean): ReactNod
   // A lucide icon is a forwardRef component: an object (or function) with a render.
   if (typeof icon === 'function' || (typeof icon === 'object' && icon !== null && 'render' in icon)) {
     const Icon = icon as IconComponent;
-    return <Icon className={compact ? 'size-4' : 'size-6'} />;
+    return <Icon className={compact ? 'size-4' : 'size-5'} />;
   }
   return icon as ReactNode;
 }

@@ -1,4 +1,4 @@
-import { showAllSales } from './support/ui';
+import { showDateFields, showAllSales } from './support/ui';
 /**
  * ═══════════════════════════════════════════════════════════════════════
  *  TEST SUITE: Sales and Payments — a date range, and a CSV of what it shows
@@ -63,6 +63,7 @@ async function openAt(page: Page, name: string, iso: string) {
 
 /** Open a picker, step to the month, click the day — as a person picks one. */
 async function pickDate(page: Page, name: string, iso: string) {
+  await showDateFields(page, name.replace(/(From|To)$/, ''));
   const grid = await openAt(page, name, iso);
   await grid.locator(`[data-day="${iso}"]:not([data-outside])`).click();
   await expect(page.locator(`input[type="hidden"][name="${name}"]`)).toHaveValue(iso);
@@ -128,7 +129,9 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
 
     // The way back clears the dates and the search together.
     await page.getByRole('button', { name: en.common.clearSearchAndFilters }).first().click();
-    await expect(page.locator('input[type="hidden"][name="salesFrom"]')).toHaveValue('');
+    // Clearing puts the filter back to "Any date", its two fields away with it.
+    await expect(page.getByTestId('sales-date-menu')).toContainText(en.common.dateAny);
+    await expect(page.locator('input[type="hidden"][name="salesFrom"]')).toHaveCount(0);
     await expect(page.getByPlaceholder(en.sales.search)).toHaveValue('');
 
     await showAllSales(page);
@@ -234,6 +237,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     await page.goto('/ar/payments');
     await expect(page).toHaveURL(/\/ar\/payments$/, { timeout: 15000 });
 
+    await showDateFields(page, 'payments');
     await expect(page.locator('[data-date-picker="paymentsFrom"]')).toHaveAccessibleName(ar.common.dateFrom);
     await expect(page.locator('[data-date-picker="paymentsTo"]')).toHaveAccessibleName(ar.common.dateTo);
     await expect(page.getByTestId('payments-export')).toContainText(ar.common.export);

@@ -73,7 +73,10 @@ export function Select({
   className,
   id,
   listMinWidth,
+  searchable,
 }: {
+  /** Whether the list has a search box; by its length when not given. */
+  searchable?: boolean;
   name?: string;
   options: SelectOption[];
   value?: string;
@@ -119,7 +122,7 @@ export function Select({
   const commandRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number>();
 
-  const showSearch = options.length >= SEARCH_THRESHOLD;
+  const showSearch = searchable ?? options.length >= SEARCH_THRESHOLD;
 
   const selectedOption = useMemo(
     () => options.find((o) => o.value === selected),

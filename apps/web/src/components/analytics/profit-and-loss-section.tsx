@@ -339,6 +339,7 @@ export function ProfitAndLossSection() {
           </div>
           {period === 'custom' && (
             <DateRangeFilter
+              fieldsOnly
               idPrefix="pnl"
               value={custom}
               busy={isFetching && !isLoading}

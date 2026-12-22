@@ -10,8 +10,8 @@ import { EmptyState } from '@/components/ui/empty-state';
  *   <NoMatch onClear={() => setSearch('')} />
  *   <NoMatch filtered onClear={() => { setSearch(''); setStatus(''); }} />
  *
- * The same compact empty state every other "nothing here" uses, with the way
- * back: a button that clears what is hiding the rows (re-audit N7). It used to
+ * The same empty state every other "nothing here" uses, with the way
+ * back: a quiet button that clears what is hiding the rows (re-audit N7). It used to
  * be a bare sentence in each page's own grey, and getting the list back meant
  * finding the search box and deleting the text by hand.
  *
@@ -30,9 +30,10 @@ export function NoMatch({
   const tc = useTranslations('common');
   return (
     <EmptyState
-      size="compact"
       icon={Search}
       title={tc('noMatch')}
+      description={tc('noMatchHint')}
+      quietAction
       action={{ label: filtered ? tc('clearSearchAndFilters') : tc('clearSearch'), onClick: onClear }}
       className={className}
     />

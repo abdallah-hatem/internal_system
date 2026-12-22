@@ -1,7 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { weekStartOf } from '@/components/analytics/pnl-weeks';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Select } from '@/components/ui/select';
+import { businessToday } from '@/lib/dates';
+
 
 export interface DayRange {
   /** YYYY-MM-DD, or '' for open-ended. */
@@ -9,8 +14,37 @@ export interface DayRange {
   to: string;
 }
 
+const PRESETS = ['today', 'yesterday', 'week', 'month', 'lastMonth'] as const;
+type Preset = (typeof PRESETS)[number];
+
+const shift = (day: string, days: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The days a preset means today, in Cairo; the week starts on Saturday, as in Analytics. */
+export function presetRange(preset: Preset, today = businessToday()): DayRange {
+  const month = `${today.slice(0, 7)}-01`;
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'yesterday':
+      return { from: shift(today, -1), to: shift(today, -1) };
+    case 'week':
+      return { from: weekStartOf(today), to: today };
+    case 'month':
+      return { from: month, to: today };
+    case 'lastMonth': {
+      const to = shift(month, -1);
+      return { from: `${to.slice(0, 7)}-01`, to };
+    }
+  }
+}
+
 /**
- * A From / To pair of the shared date pickers, for filtering a list by day
+ * One menu, "Any date", with the usual ranges; the two day fields come only with
+ * "Choose dates" (owner 2026-12-22: "i dont like that the 2 date fields are
+ * always there"). `fieldsOnly` is for a page with its own menu (Analytics).
+ *
+ * The fields are a From / To pair of the shared date pickers, for filtering a list by day
  * (Sales, Payments — I1, 2026-10-11). Both ends are included, as the API reads
  * them (`common/dates.ts`, `instantRange` / `calendarRange`).
  *
@@ -27,6 +61,7 @@ export function DateRangeFilter({
   onChange,
   idPrefix,
   busy = false,
+  fieldsOnly = false,
 }: {
   value: DayRange;
   onChange: (next: DayRange) => void;
@@ -37,13 +72,61 @@ export function DateRangeFilter({
    * previous one (I2): a small busy sign here, never a blank list.
    */
   busy?: boolean;
+  fieldsOnly?: boolean;
 }) {
   const t = useTranslations('common');
+  const set = Boolean(value.from || value.to);
+  const [choice, setChoice] = useState<Preset | 'custom' | null>(null);
+  // Cleared from outside (Clear all): back to "Any date", the fields away with it.
+  const [wasSet, setWasSet] = useState(set);
+  if (wasSet !== set) {
+    setWasSet(set);
+    if (!set) setChoice(null);
+  }
+  const means = (p: Preset) => {
+    const r = presetRange(p);
+    return r.from === value.from && r.to === value.to;
+  };
+  // What was picked when it still says these days (on the 1st, "This month" is
+  // also "Today"); otherwise, say after a reload, the first that does.
+  const picked =
+    choice === 'custom'
+      ? 'custom'
+      : !set
+        ? 'any'
+        : choice && means(choice)
+          ? choice
+          : (PRESETS.find(means) ?? 'custom');
+  const fields = fieldsOnly || picked === 'custom';
 
   return (
-    // Side by side on a phone too: two full-width rows of date for one filter
-    // pushed the list a screen down.
+    // The fields are side by side on a phone too: two full-width rows of date
+    // for one filter pushed the list a screen down.
     <div className="relative grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" data-testid={`${idPrefix}-date-range`}>
+      {!fieldsOnly && (
+        <div data-testid={`${idPrefix}-date-menu`} className="col-span-2 sm:w-44">
+          <Select
+            searchable={false}
+            className="w-full"
+            value={picked}
+            onChange={(v) => {
+              if (v === 'custom') return setChoice('custom');
+              if (!v || v === 'any') {
+                setChoice(null);
+                return onChange({ from: '', to: '' });
+              }
+              setChoice(v as Preset);
+              onChange(presetRange(v as Preset));
+            }}
+            options={[
+              { value: 'any', label: t('dateAny') },
+              ...PRESETS.map((p) => ({ value: p, label: t(`datePresets.${p}`) })),
+              { value: 'custom', label: t('dateChoose') },
+            ]}
+          />
+        </div>
+      )}
+      {fields && <>
       <DatePicker
         className="min-w-0 sm:w-44"
         name={`${idPrefix}From`}
@@ -60,7 +143,8 @@ export function DateRangeFilter({
         placeholder={t('dateTo')}
         onChange={(to) => onChange({ ...value, to })}
       />
-      {(value.from || value.to) && (
+      </>}
+      {fields && set && (
         <button
           type="button"
           data-testid={`${idPrefix}-dates-clear`}

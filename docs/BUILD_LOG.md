@@ -79,6 +79,9 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   category column included.
 - **Clear all** (owner, 2026-12-22): on Customers it also undoes "Owes most" (it did nothing before), and on a phone the
   button is as wide as its words on every list, so a tap beside it does nothing.
+- **Empty lists and dates** (owner, 2026-12-22, about Sales): an empty or unmatched list shows a rev counter at rest with one
+  quiet button, no box (`idle-gauge.tsx`, every list). The date filter is one menu ("Any date", usual ranges, Choose dates);
+  its two fields come only with Choose dates (Sales, Payments, customer statement; Analytics keeps its own menu).
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While

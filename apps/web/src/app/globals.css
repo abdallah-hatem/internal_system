@@ -491,6 +491,22 @@ input:is([inputmode="decimal"], [inputmode="numeric"], [type="number"]) {
 }
 
 /* Toast animation */
+/* The empty list's rev counter (components/ui/idle-gauge.tsx): one sweep, then zero. */
+.gauge-needle {
+  transform-origin: 80px 82px;
+  animation: gauge-sweep 1.1s cubic-bezier(0.45, 0, 0.25, 1) 0.1s 1;
+}
+@keyframes gauge-sweep {
+  45% {
+    transform: rotate(165deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge-needle {
+    animation: none;
+  }
+}
+
 /* The race-stripe toast (components/ui/toast.tsx). It sits at the inline end
    and drives in from there: from the right in English, the left in Arabic. */
 .toast-slide-in {

@@ -107,7 +107,16 @@ export function day(n: number) {
 }
 
 /** Open a picker, step to the month, click the day — as a person picks one (as spec 95). */
+/** The day fields of a list's date filter come with "Choose dates" (2026-12-22). */
+export async function showDateFields(page: Page, prefix: string) {
+  const menu = page.getByTestId(`${prefix}-date-menu`).filter({ visible: true }).getByRole('combobox');
+  if ((await menu.count()) === 0 || (await page.locator(`[data-date-picker="${prefix}From"]`).filter({ visible: true }).count())) return;
+  await menu.click();
+  await page.getByRole('option').last().click();
+}
+
 export async function pickDate(page: Page, name: string, iso: string) {
+  await showDateFields(page, name.replace(/(From|To)$/, ''));
   await page.locator(`[data-date-picker="${name}"]`).filter({ visible: true }).first().click();
   const grid = page.getByRole('grid');
   await grid.waitFor({ state: 'visible' });

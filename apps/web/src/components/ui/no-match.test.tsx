@@ -53,14 +53,14 @@ function show(locale: 'en' | 'ar', ui: ReactNode) {
 }
 
 describe('NoMatch', () => {
-  it('a search with no matches shows the compact empty state, and Clear search brings every row back', () => {
+  it('a search with no matches shows the empty state, and Clear search brings every row back', () => {
     show('en', <List />);
     const box = screen.getByLabelText('search') as HTMLInputElement;
     fireEvent.change(box, { target: { value: 'zzzz-nothing' } });
 
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     const empty = document.querySelector('[data-slot="empty-state"]');
-    expect(empty?.getAttribute('data-size')).toBe('compact');
+    expect(empty?.getAttribute('data-size')).toBe('default');
     expect(screen.getByText('Nothing matches this search or filter')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
