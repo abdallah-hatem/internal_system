@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Three images from one file: target api, and target ui with APP=site or APP=web.
 # The final images hold only what runs. Build and test packages stay in the build stages.
+# release.sh clones with umask 077 and COPY keeps those modes, so everything copied into a final
+# image belongs to the user that runs it, and the build stops if that user cannot read a file.
 FROM node:22-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && apt-get clean
@@ -31,14 +33,15 @@ FROM base AS api
 WORKDIR /srv/apps/api
 COPY --from=prisma-cli /opt/prisma /opt/prisma
 COPY --from=packages-api /srv/apps/api/node_modules ./node_modules
-COPY --from=build-api /srv/apps/api/node_modules/.prisma ./node_modules/.prisma
-COPY --from=build-api /srv/apps/api/dist ./dist
-COPY apps/api/prisma ./prisma
-COPY apps/api/prisma.config.ts apps/api/package.json ./
+COPY --from=build-api --chown=node:node /srv/apps/api/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build-api --chown=node:node /srv/apps/api/dist ./dist
+COPY --chown=node:node apps/api/prisma ./prisma
+COPY --chown=node:node apps/api/prisma.config.ts apps/api/package.json ./
 # prisma.config.ts imports prisma/config: resolve it to the CLI above.
 RUN rm -rf node_modules/prisma && ln -s /opt/prisma/node_modules/prisma node_modules/prisma && mkdir uploads && chown node:node uploads
 ENV NODE_ENV=production PORT=3001 PATH=/opt/prisma/node_modules/.bin:$PATH
 USER node
+RUN test -z "$(find /srv /opt/prisma ! -readable -print -quit 2>&1)"
 EXPOSE 3001
 CMD ["node","dist/src/main.js"]
 
@@ -70,9 +73,10 @@ ARG APP
 COPY --from=build-ui --chown=node:node /srv/apps/${APP}/.next/standalone ./
 WORKDIR /srv/apps/${APP}
 COPY --from=build-ui --chown=node:node /srv/apps/${APP}/.next/static ./.next/static
-COPY --from=build-ui /srv/apps/${APP}/public ./public
+COPY --from=build-ui --chown=node:node /srv/apps/${APP}/public ./public
 RUN mkdir -p .next/cache && chown node:node .next/cache
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
 USER node
+RUN test -z "$(find /srv ! -readable -print -quit 2>&1)"
 EXPOSE 3000
 CMD ["node","server.js"]
