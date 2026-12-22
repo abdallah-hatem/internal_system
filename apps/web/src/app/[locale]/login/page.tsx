@@ -7,6 +7,7 @@ import { Link, useRouter } from '../../../i18n/navigation';
 import { useApiError } from '../../../lib/api-error';
 import { cn } from '@/lib/utils';
 import { ArrowRight, Eye, EyeOff, Loader2 } from '@/components/ui/icons';
+import { LanguageToggle } from '@/components/layout/language-toggle';
 import { BrandMark } from '@/components/layout/brand-mark';
 import { ValidatedForm } from '@/components/ui/validated-form';
 
@@ -88,24 +89,7 @@ export default function LoginPage() {
       />
       <div className="relative flex w-full flex-1 flex-col items-center gap-5 sm:flex-none sm:gap-7">
         <BrandMark size={44} showWordmark className="text-white" />
-        <nav aria-label={t('language')} className="flex gap-1 rounded-[8px] border border-white/15 bg-white/5 p-1">
-          {(['en', 'ar'] as const).map((l) => (
-            <Link
-              key={l}
-              href="/login"
-              locale={l}
-              lang={l}
-              aria-current={l === locale ? 'true' : undefined}
-              className={cn(
-                'grid h-9 min-w-11 place-items-center rounded-[5px] px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                l === locale ? 'bg-primary text-primary-foreground' : 'text-white/75 hover:text-white',
-              )}
-            >
-              {l === 'en' ? 'EN' : 'ع'}
-              <span className="sr-only">{l === 'en' ? 'English' : 'العربية'}</span>
-            </Link>
-          ))}
-        </nav>
+        <LanguageToggle dark onSelect={(l) => router.replace('/login', { locale: l })} />
 
         <ValidatedForm
           onSubmit={handleSubmit}

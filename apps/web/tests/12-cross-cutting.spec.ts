@@ -63,17 +63,19 @@ test.describe('Cross-Cutting Concerns', () => {
 
   test('TC-XCUT-03: Language switch button is visible', async ({ page }) => {
     await login(page);
-    const langBtn = page.getByRole('button', { name: /EN|AR|ENGLISH|ARABIC/i });
+    const langBtn = page.getByRole('button', { name: 'EN', exact: true });
     await expect(langBtn.first()).toBeVisible({ timeout: 5000 });
   });
 
   test('TC-XCUT-04: Language can be switched to Arabic', async ({ page }) => {
     await login(page);
-    // v2's switcher: a button naming the other language opens a two-item menu.
+    // One tap on the pill, no menu (2026-12-22), and the list keeps its filters.
+    await page.goto(`${BASE}/en/sales?q=abc`);
     const header = page.getByRole('banner');
-    await header.getByRole('button', { name: 'العربية' }).click();
-    await header.getByRole('button', { name: 'العربية' }).last().click();
-    await expect(page).toHaveURL(/\/ar\//);
+    await expect(header.getByRole('button', { name: 'EN', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await header.getByRole('button', { name: 'عربي' }).click();
+    await expect(page).toHaveURL(/\/ar\/sales\?q=abc/);
+    await expect(header.getByRole('button', { name: 'عربي' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   // ── Notifications ───────────────────────────────────────────────────

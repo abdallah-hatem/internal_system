@@ -202,7 +202,7 @@ test.describe('Phone navigation', () => {
     const dark = await page.locator('html').evaluate((h) => h.classList.contains('dark'));
     await page.getByTestId('drawer-theme').click();
     await expect.poll(() => page.locator('html').evaluate((h) => h.classList.contains('dark'))).toBe(!dark);
-    await page.getByTestId('drawer-language').click();
+    await page.getByTestId('drawer-language').locator('[aria-pressed="false"]').click();
     await expect(page).toHaveURL(/\/ar\/dashboard$/);
   });
 

@@ -69,7 +69,7 @@ describe('the top bar carries the logo where the sidebar is hidden', () => {
       renderShell(locale);
       const header = document.querySelector('header')!;
       const brand = within(header).getByTestId('topbar-brand');
-      const lang = within(header).getByText(locale === 'ar' ? 'English' : 'العربية');
+      const lang = within(header).getByText('EN');
       expect(brand.compareDocumentPosition(lang) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       cleanup();
     }

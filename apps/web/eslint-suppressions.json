@@ -14,7 +14,7 @@
       "count": 1
     },
     "local/no-raw-colors": {
-      "count": 6
+      "count": 1
     }
   },
   "src/app/[locale]/payments/page.tsx": {
@@ -69,9 +69,6 @@
   "src/components/layout/app-shell.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
-    },
-    "i18next/no-literal-string": {
-      "count": 2
     },
     "local/no-physical-direction": {
       "count": 2

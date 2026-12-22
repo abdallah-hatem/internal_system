@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth-context';
 import { useDrawnRole } from '../../lib/can';
 import { ToastProvider, ToastBridge } from '../ui/toast';
 import { NotificationBell } from './notification-bell';
+import { LanguageToggle } from './language-toggle';
 import { AccountMenu } from './account-menu';
 import {
   ArrowLeftRight,
@@ -18,7 +19,6 @@ import {
   Boxes,
   Building2,
   CalendarClock,
-  ChevronDown,
   CreditCard,
   Globe,
   Handshake,
@@ -161,7 +161,6 @@ export function AppShell({
   const { user, isLoading, logout } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [langOpen, setLangOpen] = useState(false);
   // On a phone the page's title slides under the sheet; the header then says
   // where you are. Read off the page's own h1, so it names a record too.
   const [scrolled, setScrolled] = useState({ path: '', text: '' });
@@ -212,7 +211,8 @@ export function AppShell({
     // persisted: switching language only worked because of the hard navigation
     // below, and any later redirect fell back to the default locale.
     document.cookie = `NEXT_LOCALE=${newLocale};path=/;max-age=31536000;samesite=lax`;
-    window.location.href = `/${newLocale}${pathname}`;
+    // The address keeps its filters: the same list, in the other language.
+    window.location.href = `/${newLocale}${pathname}${window.location.search}`;
   };
 
   // Login page renders without chrome
@@ -298,15 +298,9 @@ export function AppShell({
             </div>
             {/* The header has no room for these two on a phone. */}
             <div className="col-span-3 mt-1 grid grid-cols-2 gap-2 md:hidden">
-              <button
-                type="button"
-                data-testid="drawer-language"
-                onClick={() => switchLocale(locale === 'ar' ? 'en' : 'ar')}
-                className={PHONE_SETTING}
-              >
-                <Globe aria-hidden="true" className="size-5 text-night-muted" />
-                {locale === 'ar' ? 'English' : 'العربية'}
-              </button>
+              <div className="flex min-h-[50px] items-center">
+                <LanguageToggle dark testId="drawer-language" onSelect={switchLocale} />
+              </div>
               <button type="button" data-testid="drawer-theme" onClick={toggleTheme} className={PHONE_SETTING}>
                 {theme === 'dark' ? (
                   <Sun aria-hidden="true" className="size-5 text-night-muted" />
@@ -371,38 +365,11 @@ export function AppShell({
             {locale === 'ar' ? 'مكتب الشركاء' : 'Partner office'}
           </span>
 
-          {/* On a phone the bar also holds the chat's button: tighter gaps and
-              no chevron on the language switch keep the row inside 390px. */}
+          {/* On a phone the bar also holds the chat's button: tighter gaps keep the
+              row inside 390px. */}
           <div className="ms-auto flex items-center gap-1.5 sm:gap-2.5">
-            {/* Language Switcher */}
-            <div className="relative max-md:hidden">
-              <button
-                type="button"
-                onClick={() => setLangOpen(!langOpen)}
-                className="flex items-center gap-1.5 px-2 py-2 text-sm font-bold text-foreground hover:bg-muted rounded-[6px] sm:px-3"
-              >
-                <Globe className="h-4 w-4 text-muted-foreground" />
-                <span>{locale === 'ar' ? 'English' : 'العربية'}</span>
-                <ChevronDown className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" />
-              </button>
-              {langOpen && (
-                <div className="absolute end-0 mt-1 w-36 bg-popover border border-border rounded-[6px] shadow-lg z-50">
-                  <button
-                    type="button"
-                    onClick={() => { switchLocale('en'); setLangOpen(false); }}
-                    className={`w-full text-start px-4 py-2 text-sm hover:bg-muted ${locale === 'en' ? 'text-primary font-bold' : 'text-foreground'}`}
-                  >
-                    English
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { switchLocale('ar'); setLangOpen(false); }}
-                    className={`w-full text-start px-4 py-2 text-sm hover:bg-muted ${locale === 'ar' ? 'text-primary font-bold' : 'text-foreground'}`}
-                  >
-                    العربية
-                  </button>
-                </div>
-              )}
+            <div className="max-md:hidden">
+              <LanguageToggle onSelect={switchLocale} />
             </div>
 
             {/* The office chat's opener on a phone; from md up it floats. */}
