@@ -26,10 +26,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#191c22' },
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-  ],
+  // White like the page it opens on, whatever the system is set to.
+  themeColor: '#ffffff',
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -54,7 +52,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const brand = config ? pick(locale, config.brandNameEn, config.brandNameAr) : 'S&F';
 
   return (
-    <html {...htmlAttrs(locale)} className={fontVariables} data-theme="dark" suppressHydrationWarning>
+    <html {...htmlAttrs(locale)} className={fontVariables} data-theme="light" suppressHydrationWarning>
       <head>
         <BootScript />
       </head>

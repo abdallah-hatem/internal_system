@@ -21,7 +21,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   retries: 0,
   reporter: [['list']],
-  // THEME=light|dark picks the system theme the site follows until the buyer chooses (screenshots: SHOTS=<dir>).
+  // THEME=light|dark is the system's theme; the shop opens white under either until the buyer chooses (SHOTS=<dir>).
   use: { baseURL: STORE, trace: 'retain-on-failure', locale: 'ar-EG', colorScheme: process.env.THEME === 'light' ? 'light' : 'dark' },
   projects: [
     { name: 'api', testMatch: /mock-parity\.spec\.ts/ },

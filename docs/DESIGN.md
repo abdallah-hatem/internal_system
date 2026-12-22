@@ -9,7 +9,7 @@
 - Numbers come first: tabular lining figures everywhere money or quantities appear, so every column aligns digit for digit.
 
 ## Colour Roles
-- **Canvas & Surface:** Neutral cool-grey canvas in light mode with pure-white elevated panels; deep charcoal canvas in dark mode with graphite panels and clear hairline borders.
+- **Canvas & Surface:** Neutral cool-grey canvas in light mode with pure-white elevated panels; in dark mode the store's own charcoal canvas, panels and hairlines, so both apps are equally dark (owner 2026-12-22; `dark-matches-store.test.ts`), with the store's softer red for words.
 - **Primary (Racing Red):** Active navigation highlight, primary actions ("New invoice", "New cycle"), active route progress markers, and brand racing stripes.
 - **Accent (Cobalt Blue):** Focus rings, in-transit state badges, secondary sparklines, and interactive links.
 - **Profit & Loss:** Deep emerald green for profit/gains/in-customs; crimson rose for losses/overdue/destructive actions — WCAG AA compliant in both Light and Dark.
@@ -79,8 +79,8 @@ editable source is `night-ride.src.html`).
   "we never ask for a card number, password or OTP".
 - **Motion:** the rev sweep plays once on load; parallax by layer; all of it off under `prefers-reduced-motion`, where
   everything shows its final state.
-- **Both themes, with a switch (owner 2026-12-17: "both with a switch").** It follows the system setting until the
-  buyer picks one; the choice is remembered. Dark is the identity; light is the same dashboard in day mode — white dial,
+- **Both themes, with a switch (owner 2026-12-17: "both with a switch").** It opens white, whatever the
+  system is set to, until the buyer picks dark (owner 2026-12-22); the choice is remembered. Light is the same dashboard in day mode — white dial,
   ink segments, red redline and glow, red road grid on white (`docs/design/shop/night-ride-light-home.html`). Stock and
   lamp colours are darkened in light mode for contrast (green `#087A4B`, amber `#A35E00`).
 - **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية

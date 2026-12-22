@@ -4,7 +4,7 @@ import { fontVariables } from '@/lib/fonts';
 /** Outside any language (the proxy sends almost everything to /ar first): a bilingual 404. */
 export default function RootNotFound() {
   return (
-    <html lang="ar" dir="rtl" data-theme="dark" className={fontVariables}>
+    <html lang="ar" dir="rtl" data-theme="light" className={fontVariables}>
       <body>
         <main className="wrap center-page min-h-dvh">
           <span className="big" aria-hidden="true">

@@ -3,28 +3,22 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Icon } from '@/components/ui/icons';
-import { applyTheme, chooseTheme, resolveTheme, storedTheme, type Theme } from '@/lib/theme';
+import { applyTheme, chooseTheme, resolveTheme, type Theme } from '@/lib/theme';
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
-/** The theme changes when the system's does (until the buyer chooses) or when the switch is pressed. */
+/** The theme changes only when the switch is pressed. */
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
-  const mq = window.matchMedia('(prefers-color-scheme: light)');
-  const onSystem = () => {
-    if (!storedTheme()) onChange();
-  };
-  mq.addEventListener?.('change', onSystem);
   return () => {
     listeners.delete(onChange);
-    mq.removeEventListener?.('change', onSystem);
   };
 }
 
 /**
- * Night / day. Follows the system until the buyer presses it; after that the
- * choice is remembered and the system setting no longer moves it.
+ * Night / day. White until the buyer presses it; the choice is remembered, and
+ * the system setting never moves it.
  */
 export function ThemeSwitch() {
   const t = useTranslations('nav');

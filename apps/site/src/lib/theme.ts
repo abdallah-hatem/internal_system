@@ -1,10 +1,11 @@
 /**
- * Dark is the identity, light is the same dashboard in day mode. The page
- * follows the system until the buyer picks one; the pick is remembered.
+ * The shop opens white, whatever the phone or computer is set to (owner
+ * 2026-12-22), until the buyer picks dark; the pick is remembered.
  * THEME_INIT runs inline in <head> so the first paint is already right.
  */
 export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'sf-theme';
+export const DEFAULT_THEME: Theme = 'light';
 
 export function storedTheme(): Theme | null {
   try {
@@ -15,16 +16,8 @@ export function storedTheme(): Theme | null {
   }
 }
 
-export function systemTheme(): Theme {
-  try {
-    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  } catch {
-    return 'dark';
-  }
-}
-
 export function resolveTheme(): Theme {
-  return storedTheme() ?? systemTheme();
+  return storedTheme() ?? DEFAULT_THEME;
 }
 
 export function applyTheme(theme: Theme): void {
@@ -43,4 +36,4 @@ export function chooseTheme(theme: Theme): void {
 }
 
 /** The same logic as resolveTheme + applyTheme, as a string for the inline <head> script. */
-export const THEME_INIT = `(function(){try{var k='${THEME_STORAGE_KEY}',s=localStorage.getItem(k),t=(s==='light'||s==='dark')?s:(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');var e=document.documentElement;e.dataset.theme=t;e.style.colorScheme=t;}catch(_){document.documentElement.dataset.theme='dark';}})();`;
+export const THEME_INIT = `(function(){var t='${DEFAULT_THEME}';try{var s=localStorage.getItem('${THEME_STORAGE_KEY}');if(s==='light'||s==='dark')t=s;}catch(_){}var e=document.documentElement;e.dataset.theme=t;e.style.colorScheme=t;})();`;
