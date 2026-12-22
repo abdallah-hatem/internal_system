@@ -107,7 +107,8 @@ function PaymentsViews() {
 
   const show = (next: PaymentsView) => {
     if (next === view) return;
-    router.push(viewHref(pathname, searchParams, next), { scroll: false });
+    // Both views are in this page already, so the tab does not wait for the server.
+    window.history.pushState(null, '', viewHref(pathname, searchParams, next));
   };
 
   return (

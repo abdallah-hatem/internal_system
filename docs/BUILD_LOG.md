@@ -103,6 +103,12 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   be taken from business money like from the 4 partners shares … not recorded against all cycles"), asked after CYC-2026-0003
   showed -430: half of the domain (215) and server (645). Replaces the 2026-11-08 rule. A cost investors should also bear is
   put on its cycle. Being built on `feature/business-costs`; the 860 already shared to cycles 2 and 3 moves with it.
+- **A menu tap answers at once** (owner, 2026-12-23: "i click tab nothing happens for a 3 seconds"). Causes: pages waited for
+  the server with no loading state, none was fetched ahead, and the gateway sent `no-store` on built code, so the office
+  downloaded itself again on every opening. Now the tapped tab is marked at once, an outline shows after 120 ms, menu pages
+  are fetched ahead and kept, sub-tabs do not ask the server, and `/_next/static` is kept by the browser. Measured on
+  production builds with a 1.2 s server: 1.6 s before, 25 ms or less after; a tap right after opening is red at once and still waits
+  for the page. Tests: tab-tap.test, 45 TC-NAV-06/07.
 - **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things

@@ -15,7 +15,6 @@ import PaymentPlansRedirect from '../payment-plans/page';
 
 const nav = vi.hoisted(() => ({
   query: '',
-  push: vi.fn(),
   replace: vi.fn(),
   redirect: vi.fn(),
 }));
@@ -24,7 +23,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useSearchParams: () => new URLSearchParams(nav.query),
   usePathname: () => '/en/payments',
-  useRouter: () => ({ push: nav.push, replace: nav.replace }),
+  useRouter: () => ({ push: vi.fn(), replace: nav.replace }),
   useParams: () => ({ locale: 'en' }),
   redirect: nav.redirect,
 }));
@@ -64,9 +63,12 @@ function renderPage() {
   );
 }
 
+// The address changes in the browser alone: asking the server for it made the tab wait.
+const pushState = vi.spyOn(window.history, 'pushState').mockImplementation(() => undefined);
+
 beforeEach(() => {
   nav.query = '';
-  nav.push.mockReset();
+  pushState.mockClear();
   nav.replace.mockReset();
   nav.redirect.mockReset();
 });
@@ -85,7 +87,7 @@ describe('the Payments page tabs', () => {
   it('the Contracts tab writes ?view=contracts without moving the page', async () => {
     renderPage();
     fireEvent.click(await screen.findByTestId('tab-contracts'));
-    expect(nav.push).toHaveBeenCalledWith('/en/payments?view=contracts', { scroll: false });
+    expect(pushState).toHaveBeenCalledWith(null, '', '/en/payments?view=contracts');
   });
 
   it('opened with ?view=contracts it shows the contracts, and Payments takes the parameter off again', async () => {
@@ -98,7 +100,7 @@ describe('the Payments page tabs', () => {
     expect(nav.replace).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId('tab-payments'));
-    expect(nav.push).toHaveBeenCalledWith('/en/payments', { scroll: false });
+    expect(pushState).toHaveBeenCalledWith(null, '', '/en/payments');
   });
 
   it('the old ?view=plans opens Contracts and swaps the address for the new one, keeping the rest', async () => {
@@ -107,7 +109,7 @@ describe('the Payments page tabs', () => {
     expect(await screen.findByTestId('contracts-view')).toBeTruthy();
     expect(screen.getByTestId('tab-contracts').getAttribute('aria-selected')).toBe('true');
     expect(nav.replace).toHaveBeenCalledWith('/en/payments?view=contracts&x=1', { scroll: false });
-    expect(nav.push).not.toHaveBeenCalled();
+    expect(pushState).not.toHaveBeenCalled();
   });
 
   it('an unknown view opens Payments', async () => {
@@ -121,7 +123,7 @@ describe('the Payments page tabs', () => {
     nav.query = 'view=contracts';
     renderPage();
     fireEvent.click(await screen.findByTestId('tab-contracts'));
-    expect(nav.push).not.toHaveBeenCalled();
+    expect(pushState).not.toHaveBeenCalled();
   });
 });
 

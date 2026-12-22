@@ -3,12 +3,14 @@
 import { useTranslations, useLocale } from 'next-intl';
 import { Link, usePathname } from '../../i18n/navigation';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useAuth } from '../../lib/auth-context';
 import { useDrawnRole } from '../../lib/can';
 import { ToastProvider, ToastBridge } from '../ui/toast';
 import { NotificationBell } from './notification-bell';
 import { LanguageToggle } from './language-toggle';
+import { PageLoading } from './page-loading';
+import { useTappedPage } from './use-tapped-page';
 import { AccountMenu } from './account-menu';
 import {
   ArrowLeftRight,
@@ -104,7 +106,7 @@ function NavLink({
   item: NavItem;
   label: string;
   active: boolean;
-  onNavigate: () => void;
+  onNavigate: (event: MouseEvent) => void;
   /** A count waiting on the office (Online orders: proofs to check, calls to make). Nothing at zero. */
   badge?: number;
   badgeLabel?: string;
@@ -120,6 +122,9 @@ function NavLink({
     // itself, so the href must NOT carry it or it lands on /en/en/....
     <Link
       href={item.href}
+      // The whole page is fetched ahead, its code included, so the first visit
+      // is as quick as the second (owner 2026-12-23).
+      prefetch
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
       className={`
@@ -156,6 +161,7 @@ export function AppShell({
   const t = useTranslations('nav');
   const locale = useLocale();
   const pathname = usePathname();
+  const { shown, slow, onTap } = useTappedPage(pathname);
   const { theme, toggleTheme } = useTheme();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
@@ -274,8 +280,11 @@ export function AppShell({
                     key={item.key}
                     item={item}
                     label={t(item.key as any)}
-                    active={isActiveHref(pathname, item.href)}
-                    onNavigate={() => setSidebarOpen(false)}
+                    active={isActiveHref(shown, item.href)}
+                    onNavigate={(event) => {
+                      onTap(event, item.href);
+                      setSidebarOpen(false);
+                    }}
                     badge={item.key === 'onlineOrders' ? shopNeedsAction : undefined}
                     badgeLabel={t('needsAction', { count: shopNeedsAction })}
                   />
@@ -291,8 +300,11 @@ export function AppShell({
                   key={item.key}
                   item={item}
                   label={t(item.key as any)}
-                  active={isActiveHref(pathname, item.href)}
-                  onNavigate={() => setSidebarOpen(false)}
+                  active={isActiveHref(shown, item.href)}
+                  onNavigate={(event) => {
+                    onTap(event, item.href);
+                    setSidebarOpen(false);
+                  }}
                 />
               ))}
             </div>
@@ -396,7 +408,7 @@ export function AppShell({
           className="scrollbar-clean relative flex-1 overflow-y-auto md:px-6 md:pt-6 md:pb-20"
         >
           <div data-phone-page className="md:contents">
-            {children}
+            {slow ? <PageLoading /> : children}
           </div>
         </main>
       </div>
@@ -407,7 +419,8 @@ export function AppShell({
       <PhoneBar
         items={barItems}
         icons={NAV_ICONS}
-        pathname={pathname}
+        pathname={shown}
+        onTap={onTap}
         role={drawnRole}
       />
     </div>

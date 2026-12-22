@@ -2,7 +2,7 @@
 
 import type { ComponentType } from 'react';
 import { useTranslations } from 'next-intl';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { IconComponent } from '@/components/ui/icons';
 import { SideTabs, TabBar } from '@/components/ui/tab-bar';
 import { PAGE_VIEWS, viewOf, viewPath, type ViewPage, type ViewSlug } from '@/lib/page-views';
@@ -28,7 +28,6 @@ export function PageViews<P extends ViewPage>({
 }) {
   const t = useTranslations('nav');
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const view = viewOf(page, searchParams.get('view'));
   const View: ComponentType = views[view];
@@ -38,7 +37,9 @@ export function PageViews<P extends ViewPage>({
     if (next === view) return;
     // pathname carries the locale; viewPath's own page prefix is swapped for it.
     const query = viewPath(next).split('?')[1];
-    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    // The views are all in this page already: only the address changes, so there is
+    // no server to wait for (owner 2026-12-23). Next reads it back as the view.
+    window.history.pushState(null, '', query ? `${pathname}?${query}` : pathname);
   };
 
   if (side) {

@@ -146,6 +146,9 @@ http.createServer(async (req,res) => {
       const left = recent(ip); left.splice(left.indexOf(tried),1); wrong.set(ip,left);
     }
     delete up.headers['cache-control'];
+    // Built code carries its contents in its name, so a browser may keep it for good. Without
+    // this the office fetched all of itself again on every opening (owner 2026-12-23).
+    if (!backend && up.statusCode === 200 && path.startsWith('/_next/static/')) res.setHeader('Cache-Control','private, max-age=31536000, immutable');
     delete up.headers['x-robots-tag'];
     const next = (target, seconds) => {
       const end = now + seconds;

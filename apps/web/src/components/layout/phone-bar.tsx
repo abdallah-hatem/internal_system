@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Banknote, Plus, Ship, Tag, Users, type IconComponent } from '@/components/ui/icons';
 import { phoneActionsFor, type PhoneActionKey } from '@/components/dashboard/dashboard-model';
@@ -28,11 +28,14 @@ export function PhoneBar({
   items,
   icons,
   pathname,
+  onTap,
   role,
 }: {
   items: readonly NavItem[];
   icons: Record<string, IconComponent>;
+  /** The page marked: the one just tapped, else the one open. */
   pathname: string;
+  onTap: (event: MouseEvent, href: string) => void;
   role: string | undefined;
 }) {
   const t = useTranslations('nav');
@@ -55,6 +58,8 @@ export function PhoneBar({
               <li key={item.key} className="min-w-0">
                 <Link
                   href={item.href}
+                  prefetch
+                  onClick={(event) => onTap(event, item.href)}
                   aria-current={active ? 'page' : undefined}
                   className={`flex h-12 min-w-11 touch-manipulation select-none items-center justify-center gap-1.5 rounded-[16px] text-[13px] font-bold ${
                     active ? 'bg-night-red px-3 text-night-text max-[359px]:px-0' : 'text-night-soft active:text-night-text'

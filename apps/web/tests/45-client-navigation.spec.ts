@@ -57,6 +57,42 @@ test.describe('Sidebar navigation', () => {
     expect(await page.evaluate(() => (window as any).__navProbe)).toBe('alive');
   });
 
+  test('TC-NAV-06: a tap answers at once, however slow the server is', async ({ page }) => {
+    await login(page);
+    // Pages come three seconds late: the wait the owner reported (2026-12-23).
+    await page.route(/_rsc=/, async (route) => {
+      await new Promise((done) => setTimeout(done, 3000));
+      await route.continue().catch(() => undefined);
+    });
+    await page.reload();
+    const ledger = page.locator('aside a[href$="/ledger"]');
+    await expect(ledger).toBeVisible({ timeout: 15000 });
+    await page.waitForLoadState('load');
+    await ledger.click();
+    await expect(ledger).toHaveAttribute('aria-current', 'page', { timeout: 1000 });
+    await expect(page.locator('aside a[aria-current="page"]')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/en\/ledger/, { timeout: 20000 });
+    await expect(page.getByTestId('page-loading')).toHaveCount(0, { timeout: 20000 });
+    await expect(page.locator('main h1')).toBeVisible();
+  });
+
+  test('TC-NAV-07: the tabs inside a page switch without asking the server, and Back undoes it', async ({ page }) => {
+    await login(page);
+    await page.goto(`${BASE}/en/payments`);
+    const contracts = page.getByRole('tab', { name: 'Contracts' });
+    await expect(contracts).toBeVisible({ timeout: 15000 });
+    await page.waitForLoadState('load');
+    await page.route(/_rsc=/, async (route) => {
+      await new Promise((done) => setTimeout(done, 3000));
+      await route.continue().catch(() => undefined);
+    });
+    await contracts.click();
+    await expect(contracts).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+    await expect(page).toHaveURL(/view=contracts/);
+    await page.goBack();
+    await expect(page.getByRole('tab', { name: 'Payments' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('TC-NAV-02: the sidebar keeps its scroll position across tabs', async ({ page }) => {
     // The visible half of the same bug. A remounted sidebar starts at the top,
     // so anything below the fold had to be scrolled back to after every move.

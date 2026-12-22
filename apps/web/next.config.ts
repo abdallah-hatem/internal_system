@@ -11,6 +11,9 @@ const nextConfig = {
     ? { output: 'standalone' as const, outputFileTracingRoot: root, turbopack: { root } }
     : {}),
   reactStrictMode: true,
+  // A page holds no figures of its own (they come from the API each time), so one
+  // already fetched is kept instead of asked for again on every tap.
+  experimental: { staleTimes: { dynamic: 300, static: 1800 } },
   // The build type-checks the app, not its tests. Some unit tests import the
   // API's source to pin a shared rule (sale totals, low stock), and Vercel
   // installs only this app's packages, so the API's `@prisma/client` is not

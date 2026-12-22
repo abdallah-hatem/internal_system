@@ -1,6 +1,7 @@
 """Read-only checks against the review deployment. Never print keys or records."""
 import os
 import json
+import re
 from pathlib import Path
 import urllib.request
 import urllib.error
@@ -22,7 +23,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 opener = urllib.request.build_opener(NoRedirect)
 
 
-def check(host, path, expected, key=None, page=False):
+def check(host, path, expected, key=None, page=False, kept=False):
     req = urllib.request.Request('https://' + host + path)
     if page:
         req.add_header('Accept', 'text/html')
@@ -35,7 +36,7 @@ def check(host, path, expected, key=None, page=False):
     with response:
         print(host, path, response.status)
         assert response.status in expected
-        assert 'no-store' in response.headers.get('Cache-Control', '')
+        assert ('immutable' if kept else 'no-store') in response.headers.get('Cache-Control', '')
         return response.read()
 
 
@@ -44,7 +45,10 @@ assert b'COMING' in check(store, '/en/products', [200], 'invalid')
 check(store, catalog, [403])
 # The office is open to its own login (owner 2026-12-22); its data still needs one, and nothing indexes it.
 check(staff, '/', [200, 302, 307, 308])
-check(staff, '/en/login', [200])
+login = check(staff, '/en/login', [200]).decode()
+# Built code may be kept by a browser; a page or an answer from the API never.
+check(staff, re.search(r'/_next/static/[^"\\\\]+\.js', login)[0], [200], kept=True)
+check(staff, '/_next/static/chunks/missing.js', [404])
 check(staff, '/api/v1/customers', [401])
 check(staff, '/api/v1/analytics/dashboard', [401])
 check(staff, catalog, [403])
