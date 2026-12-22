@@ -93,7 +93,7 @@ function renderForm(locale: 'en' | 'ar' = 'en', onSaved = vi.fn()) {
   return { onSaved };
 }
 
-const lines = () => screen.getAllByTestId('sale-line');
+const lines = () => screen.queryAllByTestId('sale-line');
 const field = (root: HTMLElement, name: string) =>
   root.querySelector<HTMLInputElement>(`[data-field="${name}"]`);
 function typeInto(input: HTMLInputElement, value: string) {
@@ -102,14 +102,14 @@ function typeInto(input: HTMLInputElement, value: string) {
   fireEvent.blur(input);
 }
 function pickProduct() {
-  // Customer, channel, currency, then the line's product.
-  fireEvent.click(screen.getAllByRole('combobox')[3]);
+  fireEvent.click(screen.getByTestId('sale-product-search'));
   fireEvent.click(screen.getByRole('option', { name: /Piston kit/ }));
 }
 
 describe('New Order popup — "Samples — no charge yet"', () => {
   it('off: an ordinary sale (draft, create & confirm, discount, a total)', () => {
     renderForm();
+    pickProduct();
     const sw = screen.getByTestId('samples-switch');
     expect(sw.getAttribute('aria-checked')).toBe('false');
     expect(screen.getByRole('button', { name: en.sales.saveDraft })).toBeTruthy();
@@ -118,18 +118,21 @@ describe('New Order popup — "Samples — no charge yet"', () => {
     expect(screen.getByTestId('walk-in-switch')).toBeTruthy();
   });
 
-  it('on: amber with its explanation; prices optional, no discount, no draft, no walk-in, and the button reads "Leave samples"', () => {
+  it('on: amber with its explanation; prices optional, no discount, no draft, and the button reads "Leave samples"', () => {
     renderForm();
+    pickProduct();
     fireEvent.click(screen.getByTestId('samples-switch'));
     const sw = screen.getByTestId('samples-switch');
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(sw.className).toMatch(/accent/); // the warning palette: amber, not a sale yet
-    expect(sw.textContent).toContain(en.sales.samples.switchHint);
+    const note = screen.getByTestId('samples-note');
+    expect(note.className).toMatch(/warning/); // amber: not a sale yet
+    expect(note.textContent).toContain(en.sales.samples.switchHint);
     expect(screen.queryByRole('button', { name: en.sales.saveDraft })).toBeNull();
     expect(screen.getByTestId('sale-submit').textContent).toContain(en.sales.samples.leave);
     expect(within(lines()[0]).getByText(en.sales.samples.priceOptional)).toBeTruthy();
     expect(field(lines()[0], 'discount')).toBeNull();
-    expect(screen.queryByTestId('walk-in-switch')).toBeNull();
+    // One switch of three: samples on is walk-in off.
+    expect(screen.getByTestId('walk-in-switch').getAttribute('aria-checked')).toBe('false');
     expect(screen.getByTestId('order-total').textContent).toContain(en.sales.samples.noCharge);
     expect(screen.getByText(en.sales.samples.leftOn)).toBeTruthy();
   });
@@ -139,8 +142,10 @@ describe('New Order popup — "Samples — no charge yet"', () => {
     fireEvent.click(screen.getByTestId('walk-in-switch'));
     expect(screen.getByTestId('walk-in-switch').getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByTestId('samples-switch'));
-    // Back off, walk-in is off too and the customer is there again.
-    fireEvent.click(screen.getByTestId('samples-switch'));
+    expect(screen.getByTestId('walk-in-switch').getAttribute('aria-checked')).toBe('false');
+    // Back to a shop's order: the customer is there again.
+    expect(document.querySelector('input[type="hidden"][name="customerId"]')?.getAttribute('value')).toBe(SHOP.id);
+    fireEvent.click(screen.getByTestId('shop-order-switch'));
     expect(screen.getByTestId('walk-in-switch').getAttribute('aria-checked')).toBe('false');
   });
 
@@ -186,32 +191,21 @@ describe('New Order popup — "Samples — no charge yet"', () => {
     expect(screen.getByTestId('samples-switch').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('the switch box is readable: strong accent text on the pale box when on, the normal text colours when off — and no dark-mode swap to pale text', () => {
+  it('the note is readable: the normal text colour on amber, only its icon in the warning colour', () => {
     renderForm();
-    const sw = screen.getByTestId('samples-switch');
-    const [title, hint] = sw.querySelectorAll<HTMLElement>('span.block');
-    expect(title.textContent).toBe(en.sales.samples.switch);
-    expect(hint.textContent).toBe(en.sales.samples.switchHint);
-    // Off: the form's own text colours on the page's background.
-    expect(title.className).toContain('text-foreground');
-    expect(hint.className).toContain('text-muted-foreground');
-    fireEvent.click(sw);
-    // On: accent-900 (#7c2d12) on accent-50 (#fff7ed), 8.8:1 — both lines.
-    expect(sw.className).toContain('bg-accent-50');
-    for (const line of [title, hint]) {
-      expect(line.className).toContain('text-accent-900');
-      expect(line.className).not.toMatch(/text-accent-(?:[1-6]00)\b/);
-    }
-    // The office has one light palette; `dark:` follows the OS and turned the
-    // text pale on the pale box (the owner's screenshot).
-    expect(sw.outerHTML).not.toMatch(/dark:/);
+    expect(screen.queryByTestId('samples-note')).toBeNull();
+    fireEvent.click(screen.getByTestId('samples-switch'));
+    const note = screen.getByTestId('samples-note');
+    expect(note.className).toContain('bg-warning/10');
+    expect(note.className).toContain('text-foreground');
+    expect(note.querySelector('svg')!.getAttribute('class')).toContain('text-warning');
   });
 
   it('Arabic: the switch, its explanation and the button are Arabic', () => {
     renderForm('ar');
     fireEvent.click(screen.getByTestId('samples-switch'));
-    expect(screen.getByTestId('samples-switch').textContent).toContain(ar.sales.samples.switch);
-    expect(screen.getByTestId('samples-switch').textContent).toContain(ar.sales.samples.switchHint);
+    expect(screen.getByTestId('samples-switch').textContent).toBe(ar.sales.sheet.samples);
+    expect(screen.getByTestId('samples-note').textContent).toContain(ar.sales.samples.switchHint);
     expect(screen.getByTestId('sale-submit').textContent).toContain(ar.sales.samples.leave);
   });
 });
@@ -274,7 +268,7 @@ function renderCompleting(locale: 'en' | 'ar' = 'en', onSaved = vi.fn()) {
   );
   return { onSaved };
 }
-const productOf = (line: HTMLElement) => within(line).getAllByRole('combobox')[0].textContent;
+const productOf = (line: HTMLElement) => line.querySelector('bdi')!.textContent;
 
 describe('"They\'re buying" — the New Order popup, pre-filled from the samples', () => {
   it('opens on the shop, today and every line that went out, with its price; one button, "Complete sale", and the line saying what removing does', () => {
@@ -316,8 +310,7 @@ describe('"They\'re buying" — the New Order popup, pre-filled from the samples
       .find((l) => l.getAttribute('data-product-id') === BOLT.id)!;
     fireEvent.click(within(bolts).getByTestId('samples-return-line'));
     // And the shop takes two mirrors that were never samples.
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.sales.addItem) }));
-    fireEvent.click(within(lines()[2]).getAllByRole('combobox')[0]);
+    fireEvent.click(screen.getByTestId('sale-product-search'));
     fireEvent.click(screen.getByRole('option', { name: /Mirror/ }));
     typeInto(field(lines()[2], 'quantity')!, '2');
     typeInto(field(lines()[1], 'discount')!, '15');
@@ -348,13 +341,12 @@ describe('"They\'re buying" — the New Order popup, pre-filled from the samples
     renderCompleting();
     const piston = lines()[0];
     typeInto(field(piston, 'quantity')!, '6');
-    expect(field(piston, 'quantity')!.className).not.toContain('border-destructive');
+    expect(field(piston, 'quantity')!.getAttribute('aria-invalid')).toBeNull();
     typeInto(field(piston, 'quantity')!, '7');
-    expect(field(piston, 'quantity')!.className).toContain('border-destructive');
+    expect(field(piston, 'quantity')!.getAttribute('aria-invalid')).toBe('true');
     expect(piston.textContent).toContain(`6 ${en.sales.inStock}`);
     // The chain has none on the shelf, but its 3 out make it sellable in the picker.
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.sales.addItem) }));
-    fireEvent.click(within(lines()[3]).getAllByRole('combobox')[0]);
+    fireEvent.click(screen.getByTestId('sale-product-search'));
     const chain = screen.getByRole('option', { name: /Chain/ });
     expect(chain.getAttribute('aria-disabled')).not.toBe('true');
     expect(chain.textContent).toContain(`3 ${en.sales.inStock}`);

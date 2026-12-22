@@ -91,8 +91,7 @@ test.describe('Arabic search — the office', () => {
     await page.getByRole('button', { name: m.sales.create }).first().click();
     const form = page.getByTestId('sale-order-form');
     await expect(form).toBeVisible();
-    await form.getByTestId('sale-line').first().getByRole('combobox').first().click();
-    const search = page.locator('[cmdk-input]').filter({ visible: true });
+    const search = form.getByTestId('sale-product-search');
 
     await search.fill(`اطار امامي ${tag}`);
     await expect(page.getByRole('option', { name: new RegExp(tyre.name) })).toBeVisible();

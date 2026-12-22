@@ -61,7 +61,7 @@ function renderDialog(props: Partial<React.ComponentProps<typeof RecordPaymentDi
 const amountInput = () => document.querySelector<HTMLInputElement>('#payment-amount')!;
 const hidden = (name: string) =>
   document.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)!;
-const save = () => screen.getByRole('button', { name: 'Save' });
+const save = () => screen.getByRole('button', { name: 'Save payment' });
 
 function typeInto(input: HTMLInputElement, value: string) {
   fireEvent.focus(input);
@@ -166,7 +166,20 @@ describe('RecordPaymentDialog opened from an order', () => {
 
   it('methods read as words, the same as everywhere else', () => {
     renderDialog({ order: ORDER });
-    expect(screen.getByRole('combobox').textContent).toBe('Cash');
+    expect(screen.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([
+      'Cash',
+      'Bank transfer',
+      'Cheque',
+      'Mobile wallet',
+    ]);
+    expect((screen.getByRole('radio', { name: 'Cash' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('the method chosen is the one sent', () => {
+    renderDialog({ order: ORDER });
+    fireEvent.click(screen.getByRole('radio', { name: 'Cheque' }));
+    fireEvent.click(save());
+    expect(post.mock.calls[0][1]).toMatchObject({ method: 'CHEQUE' });
   });
 });
 
@@ -209,12 +222,107 @@ describe('RecordPaymentDialog opened from a customer', () => {
  * The dialog listened on the document, after Radix had already taken the
  * picker out of the page, so it could not tell the key was the picker's.
  */
+describe('Where it goes (owner 2026-12-22)', () => {
+  const OPEN = [
+    { id: 'o-new', orderNo: 'ORD-2', status: 'CONFIRMED', outstanding: '800', createdAt: '2026-06-01T09:00:00Z', branch: { id: 'b-2', name: 'Giza' } },
+    { id: 'o-old', orderNo: 'ORD-1', status: 'PARTIALLY_PAID', outstanding: '500', createdAt: '2026-01-01T09:00:00Z', branch: { id: 'b-1', name: 'Dokki' } },
+  ];
+  const shop = { id: 'c-shop', displayName: 'Nile Motors' };
+  const rows = () => screen.getAllByTestId('payment-goes-order').map((r) => [r.dataset.orderId, Number(r.dataset.cents)]);
+  const stillOwe = () => screen.getByTestId('payment-goes').lastElementChild!.textContent;
+
+  it('fills the oldest order, then the next, as the amount is typed', async () => {
+    orders = OPEN;
+    renderDialog({ customer: shop });
+    await waitFor(() => expect(rows()).toEqual([['o-old', 0], ['o-new', 0]]));
+    typeInto(amountInput(), '700.01');
+    expect(rows()).toEqual([['o-old', 50000], ['o-new', 20001]]);
+    expect(stillOwe()).toMatch(/599\.99/);
+    // Less than before takes it back off: the second visit is not the first plus.
+    typeInto(amountInput(), '10');
+    expect(rows()).toEqual([['o-old', 1000], ['o-new', 0]]);
+  });
+
+  it('one tap fills everything owed, or the oldest order alone; what is typed after it stands', async () => {
+    orders = OPEN;
+    renderDialog({ customer: shop });
+    fireEvent.click(await screen.findByTestId('payment-fill-all'));
+    expect(hidden('amount').value).toBe('1300.00');
+    fireEvent.click(screen.getByTestId('payment-fill-oldest'));
+    expect(hidden('amount').value).toBe('500.00');
+    typeInto(amountInput(), '42');
+    expect(hidden('amount').value).toBe('42');
+  });
+
+  it('a fill shows in the field though the caret is still in it (Safari does not move it on a tap)', async () => {
+    orders = OPEN;
+    renderDialog({ customer: shop });
+    const fill = await screen.findByTestId('payment-fill-all');
+    act(() => amountInput().focus());
+    fireEvent.change(amountInput(), { target: { value: '7' } });
+    fireEvent.click(fill);
+    expect(amountInput().value).toBe('1,300.00');
+    expect(hidden('amount').value).toBe('1300.00');
+  });
+
+  it('more than is owed says so, never fills an order past what it owes, and still asks the server', async () => {
+    orders = OPEN;
+    renderDialog({ customer: shop });
+    await screen.findByTestId('payment-fill-all');
+    typeInto(amountInput(), '5000');
+    expect(rows()).toEqual([['o-old', 50000], ['o-new', 80000]]);
+    expect(screen.getByTestId('payment-over').textContent).toMatch(/1,300\.00/);
+    expect(stillOwe()).toMatch(/ 0\.00|owe0\.00/);
+    fireEvent.click(save());
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('a branch: only its orders fill, and the customer still owes the rest', async () => {
+    orders = OPEN;
+    renderDialog({ customer: shop, branches: [{ id: 'b-1', name: 'Dokki', owed: '500' }, { id: 'b-2', name: 'Giza', owed: '800' }] as never });
+    await screen.findByTestId('payment-fill-all');
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: /Giza/ }));
+    expect(rows()).toEqual([['o-new', 0]]);
+    typeInto(amountInput(), '800');
+    expect(rows()).toEqual([['o-new', 80000]]);
+    expect(stillOwe()).toMatch(/500\.00/);
+  });
+
+  it('an order’s own payment goes on it, though an older one is unpaid', async () => {
+    orders = OPEN;
+    renderDialog({ order: { ...ORDER, id: 'o-new', orderNo: 'ORD-2' } });
+    await waitFor(() => expect(stillOwe()).toMatch(/500\.00/));
+    expect(rows()).toEqual([['o-new', 80000]]);
+  });
+
+  it('an order sold after the money came in takes none of it, and the refusal is said before saving', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-01T09:00:00Z'));
+    orders = OPEN;
+    renderDialog({ customer: shop });
+    await screen.findByTestId('payment-fill-all');
+    typeInto(amountInput(), '500');
+    expect(screen.queryByTestId('payment-blocked')).toBeNull();
+    typeInto(amountInput(), '501');
+    expect(rows()).toEqual([['o-old', 50000], ['o-new', 0]]);
+    expect(screen.getByTestId('payment-blocked').textContent).toMatch(/ORD-2/);
+  });
+
+  it('no customer: nothing to fill, and it says to choose one', () => {
+    renderDialog();
+    expect(screen.getByTestId('payment-goes').textContent).toMatch(/Choose a customer/);
+    expect(screen.queryByTestId('payment-fill-all')).toBeNull();
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe('Escape', () => {
-  it('inside the open method picker closes the picker, not the form', async () => {
+  it('inside the open date picker closes the picker, not the form', async () => {
     const { onClose } = renderDialog({ order: ORDER });
     typeInto(amountInput(), '500');
-    fireEvent.click(screen.getByRole('combobox'));
-    await screen.findAllByRole('option');
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!);
+    await screen.findByRole('grid');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
     expect(amountInput().value).toBe('500');

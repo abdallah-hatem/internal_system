@@ -184,12 +184,17 @@ function pickBranch(name: string) {
   fireEvent.click(screen.getByRole('option', { name: new RegExp(`^${name}`) }));
 }
 /** Wait for the branches and the samples to be on screen. */
-const ready = () => waitFor(() => expect(others()).not.toBeNull());
+const ready = async () => {
+  // One line until asked for, once both are on screen (owner 2026-12-22).
+  await waitFor(() => expect(screen.getByTestId('samples-at-shop-toggle').textContent).toMatch(/elsewhere|فروع أخرى/));
+  fireEvent.click(screen.getByTestId('samples-at-shop-toggle'));
+};
 
 describe('New Order — samples by branch', () => {
   it('the order on a branch holding none (the third branch): "No samples at Mokattam", every other branch collapsed under its count, nothing for Add all', async () => {
     renderForm();
     await ready();
+    expect(screen.getByTestId('samples-at-shop-toggle').textContent).toContain('none here · 7 elsewhere');
     expect(screen.getByTestId('samples-none-here').textContent).toBe('No samples at Mokattam.');
     expect(hereOrders()).toEqual([]);
     // Collapsed: the heading and its count, no rows.
@@ -273,7 +278,8 @@ describe('New Order — samples by branch', () => {
   it('a customer with no branches: no heading, no branch on the rows, Add all takes everything — as before', async () => {
     held[NILE.id] = [ON_OWNER, { ...AT_LS2, branch: null }];
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(screen.getAllByTestId('samples-at-shop-line')).toHaveLength(2));
+    fireEvent.click(await screen.findByTestId('samples-at-shop-toggle'));
+    expect(screen.getAllByTestId('samples-at-shop-line')).toHaveLength(2);
     expect(others()).toBeNull();
     expect(screen.queryByTestId('samples-none-here')).toBeNull();
     expect(rowText('ORD-0399')).toBe('1 × Chain');

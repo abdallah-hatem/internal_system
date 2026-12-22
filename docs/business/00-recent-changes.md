@@ -22,6 +22,7 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 - §24: a switch per category decides whether the store shows it, on by default; a category appears by itself with its
   first listed product. A banner for a category that lists nothing yet leads to all products.
 - Customers: emptying a phone or email on edit now clears it.
+- §4: Enter in New order never saves; a sale paid as it is confirmed no longer warns that its figures disagree.
 - §1: two cycles saved at the same moment each get their own number.
 
 ---

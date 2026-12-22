@@ -113,33 +113,54 @@ function pickShop(name: string) {
   fireEvent.click(screen.getByRole('option', { name: new RegExp(name) }));
 }
 const hint = () => screen.queryByTestId('samples-at-shop-hint');
+/** The samples are one line until asked for (owner 2026-12-22). */
+async function showHint() {
+  const toggle = await screen.findByTestId('samples-at-shop-toggle');
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+}
+
 
 describe('New Order — the shop holds samples', () => {
   it('picking a shop with one sample out says so above the lines, naming the samples order and the day', async () => {
     renderForm();
     expect(hint()).toBeNull();
     pickShop('Nile Motors');
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     // A heading per samples order and one row per product — not a sentence repeating the rows (owner, "tidy").
     expect(screen.getByTestId('samples-at-shop-heading').textContent).toMatch(/^ORD-0012 · left /);
     expect(hint()!.textContent).toContain('1 × Helmet');
     expect(hint()!.textContent).not.toContain('This shop holds');
     expect(hint()!.textContent).toContain(en.sales.samples.holdsAddHint);
-    // Above the lines: the hint comes before the first line in the document.
-    const firstLine = screen.getAllByTestId('sale-line')[0];
+    // Above the lines: the hint comes before the products in the document.
+    const firstLine = screen.getByTestId('sale-empty');
     expect(hint()!.compareDocumentPosition(firstLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('several products on one order and two open orders: each product with its units, each order on its own', async () => {
     held[NILE.id] = [ONE_HELMET, SEVERAL];
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(screen.getAllByTestId('samples-at-shop-order')).toHaveLength(2));
+    await showHint();
+    expect(screen.getAllByTestId('samples-at-shop-order')).toHaveLength(2);
     const [first, second] = screen.getAllByTestId('samples-at-shop-order');
     expect(first.textContent).toContain('ORD-0012 · left');
     expect(first.textContent).toContain('1 × Helmet');
     expect(second.textContent).toContain('ORD-0015 · left');
     expect(second.textContent).toContain('2 × Gloves');
     expect(second.textContent).toContain('3 × Helmet');
+  });
+
+  it('folded, it is one line with the units held, and the products are a tap away', async () => {
+    held[NILE.id] = [ONE_HELMET, SEVERAL];
+    renderForm({ initial: NILE.id });
+    const toggle = await screen.findByTestId('samples-at-shop-toggle');
+    expect(toggle.textContent).toContain('Samples at this shop: 6 units here');
+    expect(toggle.getAttribute('type')).toBe('button');
+    expect(screen.queryByTestId('samples-at-shop-line')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getAllByTestId('samples-at-shop-line')).toHaveLength(3);
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('samples-at-shop-line')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('a shop with no samples shows nothing', async () => {
@@ -156,7 +177,7 @@ describe('New Order — the shop holds samples', () => {
   it('switching shop never leaves the last shop\'s hint behind — not while the next one loads, and it comes back on the second visit', async () => {
     renderForm();
     pickShop('Nile Motors');
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
 
     // A shop whose answer has not come yet: Nile's hint must already be gone.
     pickShop('Slow Garage');
@@ -167,22 +188,22 @@ describe('New Order — the shop holds samples', () => {
     expect(hint()).toBeNull();
 
     pickShop('Nile Motors');
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     expect(hint()!.textContent).toContain('ORD-0012');
   });
 
   it('walk-in has no shop, so no hint; turning it off brings the shop\'s hint back', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(screen.getByTestId('walk-in-switch'));
     expect(hint()).toBeNull();
-    fireEvent.click(screen.getByTestId('walk-in-switch'));
-    await waitFor(() => expect(hint()).not.toBeNull());
+    fireEvent.click(screen.getByTestId('shop-order-switch'));
+    await showHint();
   });
 
   it('the hint never blocks: Create & confirm sends the order for the shop that holds samples, as typed', async () => {
     renderForm({ initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     fireEvent.click(screen.getAllByRole('combobox')[3]);
     fireEvent.click(screen.getByRole('option', { name: /Helmet/ }));
     const qty = screen.getAllByTestId('sale-line')[0].querySelector<HTMLInputElement>('[data-field="quantity"]')!;
@@ -202,7 +223,7 @@ describe('New Order — the shop holds samples', () => {
   it('the link hands the samples order over to "They\'re buying", and is a button that never submits the form', async () => {
     const onOpenSamples = vi.fn();
     renderForm({ initial: NILE.id, onOpenSamples });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     const link = screen.getByTestId('samples-at-shop-open');
     expect(link.textContent).toBe("They're buying — open ORD-0012");
     expect(link.getAttribute('type')).toBe('button');
@@ -231,7 +252,7 @@ describe('New Order — the shop holds samples', () => {
 
   it('in Arabic: the Arabic product name and heading', async () => {
     renderForm({ locale: 'ar', initial: NILE.id });
-    await waitFor(() => expect(hint()).not.toBeNull());
+    await showHint();
     expect(screen.getByTestId('samples-at-shop-heading').textContent).toContain('تُركت');
     expect(hint()!.textContent).toContain('خوذة');
     expect(hint()!.textContent).toContain(ar.sales.samples.holdsAddHint);

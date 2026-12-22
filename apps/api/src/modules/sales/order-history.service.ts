@@ -319,7 +319,18 @@ export class OrderHistoryService {
       }
     } else if (!order.samplesLeftAt && order.status !== 'DRAFT') {
       const confirmed = auditOf('CONFIRM');
-      const atMs = (confirmed?.occurredAt ?? order.createdAt).getTime() + 1;
+      // A walk-in sale and Confirm & paid take the money in the confirm's own
+      // step, so its audit row lands a few ms after the payment it was for.
+      // Nothing is paid on, sent back or cut before it is a sale (§4): replayed
+      // the other way round, a paid order seemed to owe its whole total.
+      const atMs = Math.min(
+        (confirmed?.occurredAt ?? order.createdAt).getTime() + 1,
+        ...[
+          ...order.paymentAllocations,
+          ...order.returns,
+          ...order.priceAdjustments,
+        ].map((e) => e.createdAt.getTime()),
+      );
       push({
         kind: 'CONFIRMED',
         date: businessDay(order.orderedAt),

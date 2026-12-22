@@ -146,8 +146,7 @@ test.describe('Arabic names — the office app', () => {
     await page.getByRole('button', { name: m.sales.create }).first().click();
     const form = page.getByTestId('sale-order-form');
     await expect(form).toBeVisible();
-    await form.getByTestId('sale-line').first().getByRole('combobox').first().click();
-    await page.locator('[cmdk-input]').filter({ visible: true }).fill(`تيل ${tag}`);
+    await form.getByTestId('sale-product-search').fill(`تيل ${tag}`);
     await expect(page.getByRole('option', { name: new RegExp(pads.name) })).toBeVisible();
     await expect(page.getByRole('option', { name: new RegExp(other.name) })).toHaveCount(0);
   });

@@ -122,7 +122,7 @@ const OPENERS: Opener[] = [
       await clickCreate(page, m.payments.create);
       return cardIn(page.locator('[data-record-payment-dialog]'));
     },
-    primary: (l) => messages(l).common.save,
+    primary: (l) => messages(l).payments.goes.savePayment,
   },
   {
     name: 'ledger entry',

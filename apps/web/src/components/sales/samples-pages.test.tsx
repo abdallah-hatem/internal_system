@@ -57,6 +57,9 @@ vi.mock('@/lib/api', () => ({
       if (url === '/customers') return page(data.customers);
       if (url === '/products') return page(data.products);
       if (url === '/products/p-1') return Promise.resolve({ data: { data: data.product } });
+      if (/^\/sales\/orders\/[^/]+\/history$/.test(url)) {
+        return Promise.resolve({ data: { data: { events: [], products: [], owes: '0.00', replayedOwes: '0.00' } } });
+      }
       const m = url.match(/^\/sales\/orders\/([^/]+)$/);
       if (m) return Promise.resolve({ data: { data: data.detail[m[1]] } });
       if (url === '/inventory') return Promise.resolve({ data: { data: data.inventory } });
@@ -172,6 +175,8 @@ describe('Sales — a samples order', () => {
     expect(panel.textContent).toContain('Left 10 days ago');
     expect(panel.textContent).toMatch(/Reminder/);
     expect(screen.getByTestId('samples-buying')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('order-more'));
+    expect(within(screen.getByTestId('order-more-menu')).getAllByRole('button')).toHaveLength(2);
     expect(screen.getByTestId('samples-returned')).toBeTruthy();
     expect(screen.getByTestId('samples-write-off')).toBeTruthy();
     // No sale's actions: no invoice, no payment, no cancel, no return.
@@ -185,6 +190,7 @@ describe('Sales — a samples order', () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
     fireEvent.click(saleRow(table, 'ORD-2026-00042'));
+    fireEvent.click(await screen.findByTestId('order-more'));
     fireEvent.click(await screen.findByTestId('samples-write-off'));
     expect(post).not.toHaveBeenCalled();
     expect((await screen.findByTestId('samples-write-off-cost')).textContent).toContain('500');
@@ -197,6 +203,7 @@ describe('Sales — a samples order', () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
     fireEvent.click(saleRow(table, 'ORD-2026-00042'));
+    fireEvent.click(await screen.findByTestId('order-more'));
     fireEvent.click(await screen.findByTestId('samples-returned'));
     fireEvent.click(await screen.findByTestId('samples-return-confirm'));
     await waitFor(() => expect(post).toHaveBeenCalled());
@@ -241,6 +248,9 @@ describe('Sales — a samples order', () => {
     const table = await screen.findByTestId('sales-table');
     fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     await screen.findByTestId('samples-buying');
+    // Nothing is behind a menu: what is left to do is on the bar.
+    expect(screen.queryByTestId('order-more')).toBeNull();
+    expect(screen.getByTestId('samples-returned')).toBeTruthy();
     expect(screen.queryByTestId('samples-write-off')).toBeNull();
   });
 
@@ -255,6 +265,8 @@ describe('Sales — a samples order', () => {
     expect(panel.textContent).toMatch(/came back/);
     expect(screen.queryByTestId('samples-buying')).toBeNull();
     expect(screen.queryByTestId('samples-returned')).toBeNull();
+    expect(screen.queryByTestId('order-more')).toBeNull();
+    expect(screen.queryByTestId('order-actions')).toBeNull();
   });
 
   it('a notification’s ?order= link opens that order', async () => {
@@ -270,6 +282,7 @@ describe('Sales — a samples order', () => {
     expect(badge.textContent).toBe('عينات · 5 وحدات');
     fireEvent.click(saleRow(table, 'ORD-2026-00042'));
     expect((await screen.findByTestId('samples-buying')).textContent).toContain(ar.sales.samples.buying);
+    fireEvent.click(screen.getByTestId('order-more'));
     expect(screen.getByTestId('samples-returned').textContent).toContain(ar.sales.samples.returned);
     expect(screen.getByTestId('samples-write-off').textContent).toContain(ar.sales.samples.writeOff);
   });

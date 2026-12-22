@@ -129,8 +129,7 @@ function chooseCustomer(name: string) {
 
 /** A product on the line, then Create & confirm; what was sent. */
 async function sendOrder() {
-  const line = screen.getAllByTestId('sale-line')[0];
-  fireEvent.click(within(line).getByRole('combobox'));
+  fireEvent.click(screen.getByTestId('sale-product-search'));
   fireEvent.click(screen.getByRole('option', { name: /Piston kit/ }));
   fireEvent.click(screen.getByRole('button', { name: en.sales.createAndConfirm }));
   // The mutation sends on the next tick.

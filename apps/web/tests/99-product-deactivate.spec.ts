@@ -364,7 +364,7 @@ test.describe('Switching a product off and on — the office app', () => {
     await page.getByRole('button', { name: m.sales.create }).first().click();
     const form = page.getByTestId('sale-order-form');
     await expect(form).toBeVisible();
-    await openPicker(page, form.getByTestId('sale-line').first().getByRole('combobox').first(), label);
+    await form.getByTestId('sale-product-search').fill(label);
 
     const left = page.getByRole('option', { name: new RegExp(stockedOff.name) });
     await expect(left).toBeVisible();

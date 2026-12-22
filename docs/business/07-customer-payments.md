@@ -216,3 +216,6 @@ largest payment, still owed to us, reversed.
 - **GUESS:** "Due in 14 days" includes today and day 14, and leaves out anything already overdue.
 
 Emptying a customer's phone or email on edit clears it (before, the old value was silently kept).
+
+Record payment shows which orders the money goes on as the amount is typed, by the server's own rule (oldest first,
+`common/payment-split.ts`; the office's copy is tested against it).

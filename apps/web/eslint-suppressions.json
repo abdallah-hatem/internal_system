@@ -41,10 +41,10 @@
   },
   "src/app/[locale]/sales/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 8
     },
     "local/no-raw-colors": {
-      "count": 48
+      "count": 22
     }
   },
   "src/components/cycles/CycleWizard.tsx": {

@@ -78,7 +78,7 @@ The owner picked these from mockups, which are deleted once built. This list is 
 | Settings | Side menu, rate cards with their last move, audit log as sentences by day, filters in dropdowns |
 | New order | One fast sheet, driven from the keyboard |
 | Record payment | Shows which orders the money goes to |
-| Order details | Option B, being built |
+| Order details | Total, paid and still owed on top; items beside what happened; one main button, the rest under More |
 | Customer form | The customer's card builds beside the form |
 | Ledger entry | Amount first, then tap a category |
 

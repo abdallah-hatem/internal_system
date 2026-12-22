@@ -159,7 +159,7 @@ async function openOrder(orderNo: string) {
 
 /** The popup's Items row for a product. */
 function lineOf(dialog: HTMLElement, name: string) {
-  return within(dialog).getAllByText(name)[0].closest('tr') as HTMLElement;
+  return within(dialog).getByRole('button', { name }).closest('li') as HTMLElement;
 }
 
 describe('an order’s Total is what it is worth now', () => {
@@ -182,32 +182,34 @@ describe('an order’s Total is what it is worth now', () => {
     const dialog = await openOrder('ORD-2026-00002');
     const sold = within(dialog).getAllByTestId('sold-at');
     expect(sold).toHaveLength(1);
-    expect(text(sold[0].parentElement)).toBe('24,950.00 EGPsold at 30,300.00 EGP');
+    expect(text(sold[0])).toContain('Sold at 30,300.00 EGP');
+    expect(text(within(dialog).getByTestId('order-worth'))).toBe('Total24,950.00EGP');
   });
 });
 
 describe('the popup’s Items: each line as it stands now', () => {
-  it('a lowered line: 1,150.00 “was 1,250.00”, worth 3,450.00 “sold at 5,000.00”, quantity 4 with “1 returned · 3 held”', async () => {
+  it('a lowered line: 1,250.00 → 1,150.00, worth 3,450.00 “sold at 5,000.00”, quantity 4 with “1 returned · 3 held”', async () => {
     renderPage();
     const dialog = await openOrder('ORD-2026-00002');
     const q58 = lineOf(dialog, 'Q58');
-    expect(text(within(q58).getByTestId('unit-price-now'))).toBe('1,150.00');
-    expect(text(within(q58).getByTestId('unit-price-was'))).toBe('was 1,250.00');
     expect(text(within(q58).getByTestId('line-sold-at'))).toBe('sold at 5,000.00 EGP');
     expect(text(within(q58).getByTestId('line-sold-at').parentElement)).toContain('3,450.00');
     expect(text(within(q58).getByTestId('line-held'))).toBe('1 returned · 3 held');
-    // The quantity column keeps what was sold.
-    const cells = within(q58).getAllByRole('cell');
-    expect(cells.map(text)).toContain('4');
-    // On a phone the figures under the name carry the price now too.
-    expect(text(within(q58).getByTestId('item-phone-figures'))).toContain('4 × 1,250.00 → 1,150.00');
+    // The quantity and price as sold, then the price now.
+    expect(text(within(q58).getByTestId('item-figures'))).toContain('4 × 1,250.00 → 1,150.00');
+    // Opened: started with, sent back, holds; the price then and now.
+    fireEvent.click(within(q58).getByTestId('order-item-toggle'));
+    const fact = (key: string) => text(within(q58).getByTestId(`item-${key}`));
+    expect(['startedWith', 'returned', 'holds', 'sold-at', 'price-now'].map(fact)).toEqual([
+      '4', '1', '3', '1,250.00 EGP', '1,150.00 EGP',
+    ]);
   });
 
   it('a line with a return but no cut: its price as sold, no “was”; worth now with “sold at”', async () => {
     renderPage();
     const dialog = await openOrder('ORD-2026-00002');
     const y20 = lineOf(dialog, 'Y20');
-    expect(within(y20).queryByTestId('unit-price-was')).toBeNull();
+    expect(text(within(y20).getByTestId('item-figures'))).toBe('12 × 900.00');
     expect(text(within(y20).getByTestId('line-sold-at'))).toBe('sold at 10,800.00 EGP');
     expect(text(within(y20).getByTestId('line-sold-at').parentElement)).toContain('9,000.00');
     expect(text(within(y20).getByTestId('line-held'))).toBe('2 returned · 10 held');
@@ -217,7 +219,7 @@ describe('the popup’s Items: each line as it stands now', () => {
     renderPage();
     const dialog = await openOrder('ORD-2026-00002');
     const z10 = lineOf(dialog, 'Z10');
-    expect(within(z10).queryByTestId('unit-price-was')).toBeNull();
+    expect(text(within(z10).getByTestId('item-figures'))).toBe('10 × 1,450.00');
     expect(within(z10).queryByTestId('line-sold-at')).toBeNull();
     expect(within(z10).queryByTestId('line-held')).toBeNull();
     expect(text(z10)).toContain('14,500.00');
@@ -246,9 +248,8 @@ describe('in Arabic', () => {
 
     const dialog = await openOrder('ORD-2026-00002');
     const q58 = lineOf(dialog, 'Q58');
-    const was = within(q58).getByTestId('unit-price-was');
-    expect(text(was)).toBe('كان 1,250.00');
-    expect(was.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');
+    const figures = within(q58).getByTestId('item-figures').querySelector('[dir="ltr"]')!;
+    expect(text(figures)).toBe('4 × 1,250.00 → 1,150.00');
     expect(text(within(q58).getByTestId('line-held'))).toBe('1 مرتجع · 3 لدى المحل');
   });
 });

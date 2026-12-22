@@ -123,7 +123,8 @@ function renderForm(
   return { onSaved };
 }
 
-const lines = () => screen.getAllByTestId('sale-line');
+const lines = () => screen.queryAllByTestId('sale-line');
+const search = () => screen.getByTestId('sale-product-search') as HTMLInputElement;
 const field = (line: HTMLElement, name: string) =>
   line.querySelector<HTMLInputElement>(`[data-field="${name}"]`)!;
 
@@ -138,6 +139,12 @@ function typeInto(input: HTMLInputElement, value: string) {
 function pick(nth: number, label: string) {
   fireEvent.click(screen.getAllByRole('combobox')[nth]);
   fireEvent.click(screen.getByRole('option', { name: new RegExp(label) }));
+}
+
+/** A second line of a product the order already has, at another price. */
+function pickAgain() {
+  fireEvent.click(search());
+  fireEvent.click(screen.getAllByRole('option', { name: en.sales.sheet.addAgain })[0]);
 }
 
 const amount = (cents: number) => formatAmount(cents / 100);
@@ -158,7 +165,6 @@ describe("the product picker names each product's category (owner 2026-10-27)", 
     category: { name: 'Intercoms', nameAr: 'إنتركم' },
   };
   const BARE: SaleFormProduct = { ...PISTON, id: 'p-bare', name: 'Bare part', sku: 'BP-1', category: null };
-  // The picker offers its search box once a list is long enough to need one.
   const FILLER: SaleFormProduct[] = Array.from({ length: 8 }, (_, i) => ({
     ...PISTON,
     id: `p-f${i}`,
@@ -173,7 +179,7 @@ describe("the product picker names each product's category (owner 2026-10-27)", 
     );
   });
 
-  const productPicker = () => screen.getAllByRole('combobox')[3]; // customer, channel, currency, then the line
+  const productPicker = search;
 
   it('under the name where the SKU was, in the reader\'s language; the name stands alone (owner 2026-10-29)', () => {
     renderForm(undefined, SHOP.id, 'en', [HEADSET, BARE]);
@@ -191,34 +197,10 @@ describe("the product picker names each product's category (owner 2026-10-27)", 
     expect(bare.textContent).not.toContain('BP-1');
   });
 
-  it('the list may be wider than a narrow field, never wider than the screen; other pickers keep their width (UI audit M2)', () => {
-    // A phone's line field is ~218px; jsdom measures nothing, so say so.
-    const spy = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(218);
-    try {
-      renderForm(undefined, SHOP.id, 'en', [HEADSET, BARE]);
-      fireEvent.click(productPicker());
-      const panel = document.querySelector<HTMLElement>('[data-slot="popover-content"]')!;
-      expect(panel.style.width).toBe('218px');
-      expect(panel.style.minWidth).toBe('min(18rem, calc(100vw - 1rem))');
-      expect(panel.style.maxWidth).toBe('calc(100vw - 1rem)');
-      fireEvent.keyDown(panel, { key: 'Escape' });
-      cleanup();
-
-      // The customer picker is not asked to grow: its list stays the field's width.
-      renderForm(undefined, SHOP.id, 'en', [HEADSET, BARE]);
-      fireEvent.click(screen.getAllByRole('combobox')[0]);
-      const customers = document.querySelector<HTMLElement>('[data-slot="popover-content"]')!;
-      expect(customers.style.width).toBe('218px');
-      expect(customers.style.minWidth).toBe('');
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
   it('the search still finds a product by its SKU, though the SKU is not shown', () => {
     renderForm(undefined, SHOP.id, 'en', [HEADSET, BARE, ...FILLER]);
     fireEvent.click(productPicker());
-    fireEvent.change(screen.getByPlaceholderText(en.placeholders.searchProducts), { target: { value: 'BP-1' } });
+    fireEvent.change(productPicker(), { target: { value: 'BP-1' } });
     expect(screen.getByRole('option', { name: /Bare part/ })).toBeTruthy();
     expect(screen.queryByRole('option', { name: /Y20 headset/ })).toBeNull();
   });
@@ -233,7 +215,7 @@ describe("the product picker names each product's category (owner 2026-10-27)", 
     renderForm(undefined, SHOP.id, 'en', [HEADSET, BARE, ...FILLER]);
     for (const term of ['Intercoms', 'إنتركم']) {
       fireEvent.click(productPicker());
-      fireEvent.change(screen.getByPlaceholderText(en.placeholders.searchProducts), { target: { value: term } });
+      fireEvent.change(productPicker(), { target: { value: term } });
       expect(screen.getByRole('option', { name: /Y20 headset/ })).toBeTruthy();
       expect(screen.queryByRole('option', { name: /Bare part/ })).toBeNull();
       fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
@@ -242,18 +224,21 @@ describe("the product picker names each product's category (owner 2026-10-27)", 
 });
 
 describe('SaleOrderForm', () => {
-  it('starts with one empty item row', () => {
+  it('starts with no line and the search ready for the first product', () => {
     renderForm();
-    expect(lines()).toHaveLength(1);
+    expect(lines()).toHaveLength(0);
+    expect(screen.getByTestId('sale-empty').textContent).toContain(en.sales.sheet.empty);
+    expect(search().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('The running total equals the server formula for the same lines, discounts included', () => {
     renderForm();
+    pick(3, 'Piston kit');
     typeInto(field(lines()[0], 'quantity'), '3');
     typeInto(field(lines()[0], 'unitPrice'), '33.33');
     typeInto(field(lines()[0], 'discount'), '0.99');
 
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
+    pickAgain();
     typeInto(field(lines()[1], 'quantity'), '1.255');
     typeInto(field(lines()[1], 'unitPrice'), '19.99');
     typeInto(field(lines()[1], 'discount'), '5');
@@ -275,9 +260,10 @@ describe('SaleOrderForm', () => {
     // lines owe 0.02; summing first and rounding once would show 0.01 — a
     // case where `qty * price` on screen and the stored order really differ.
     renderForm();
+    pick(3, 'Piston kit');
     typeInto(field(lines()[0], 'quantity'), '0.001');
     typeInto(field(lines()[0], 'unitPrice'), '5');
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
+    pickAgain();
     typeInto(field(lines()[1], 'quantity'), '0.001');
     typeInto(field(lines()[1], 'unitPrice'), '5');
 
@@ -291,6 +277,7 @@ describe('SaleOrderForm', () => {
 
   it('a discount larger than the line is flagged on the line before anything is sent', () => {
     renderForm();
+    pick(3, 'Piston kit');
     typeInto(field(lines()[0], 'quantity'), '1');
     typeInto(field(lines()[0], 'unitPrice'), '100');
     typeInto(field(lines()[0], 'discount'), '9999');
@@ -315,10 +302,12 @@ describe('SaleOrderForm', () => {
     expect(field(lines()[0], 'unitPrice').value).toBe('1,800');
   });
 
-  it('a typed price is not overwritten — not by choosing the product, nor by changing the channel', () => {
+  it('a typed price is not overwritten — not by adding another line, nor by changing the channel', () => {
     renderForm();
-    typeInto(field(lines()[0], 'unitPrice'), '1500');
     pick(3, 'Piston kit');
+    typeInto(field(lines()[0], 'unitPrice'), '1500');
+    pickAgain();
+    expect(field(lines()[1], 'unitPrice').value).toBe('1,800');
     expect(field(lines()[0], 'unitPrice').value).toBe('1,500');
 
     // A retail customer switches the channel to B2C; the typed price stays.
@@ -439,15 +428,15 @@ describe('SaleOrderForm', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('a line added after a refused submit does not bring the banner back before the next submit', () => {
+  it('taking the last line off after a refused submit does not bring the banner back before the next submit', () => {
     renderForm(vi.fn(), '');
     fireEvent.click(screen.getByRole('button', { name: en.sales.saveDraft }));
     pick(0, 'Nile Motors');
     pick(3, 'Piston kit');
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
+    fireEvent.click(screen.getByRole('button', { name: en.sales.removeItem }));
     expect(screen.queryByTestId('form-problem')).toBeNull();
 
-    // The second submit finds the new empty line and says so again.
+    // The second submit finds nothing on the order and says so again.
     fireEvent.click(screen.getByRole('button', { name: en.sales.saveDraft }));
     expect(screen.getByTestId('form-problem').textContent).toBe(
       en.validation.requiredNamed.replace('{fields}', en.sales.product),
@@ -467,7 +456,8 @@ describe('SaleOrderForm', () => {
         .filter((c) => c.parentElement?.querySelector('[data-slot="select-error"]'));
     const [customer, , , product] = screen.getAllByRole('combobox');
     expect(marked()).toEqual([customer, product]);
-    expect(within(lines()[0]).getByText(en.common.required)).toBeTruthy();
+    expect(product).toBe(search());
+    expect(product.getAttribute('aria-invalid')).toBe('true');
 
     pick(0, 'Nile Motors');
     expect(marked()).toEqual([product]);
@@ -483,6 +473,7 @@ describe('SaleOrderForm', () => {
 
   it('the remove button on a line is a button that does not submit', () => {
     renderForm();
+    pick(3, 'Piston kit');
     const remove = within(lines()[0]).getAllByRole('button', { name: en.sales.removeItem })[0];
     expect(remove.getAttribute('type')).toBe('button');
     fireEvent.click(remove);
@@ -495,7 +486,8 @@ describe('SaleOrderForm', () => {
 // With the switch on the pickers are: payment method, channel, currency, then
 // the line's product — the method takes the customer's place.
 describe('SaleOrderForm — walk-in', () => {
-  const walkInSwitch = () => screen.getByRole('switch', { name: en.sales.walkIn });
+  const walkInSwitch = () => screen.getByRole('radio', { name: en.sales.walkIn });
+  const turnOff = () => fireEvent.click(screen.getByTestId('shop-order-switch'));
   const turnOn = () => fireEvent.click(walkInSwitch());
   const customerPicker = () => document.querySelector('input[type="hidden"][name="customerId"]');
   const customerPlus = () => document.querySelector('[data-quick-create="customer"]');
@@ -543,8 +535,7 @@ describe('SaleOrderForm — walk-in', () => {
     turnOn();
     expect(field(lines()[0], 'unitPrice').value).toBe('2,100');
 
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
-    pick(4, 'Piston kit'); // the second line's product
+    pickAgain();
     expect(field(lines()[1], 'unitPrice').value).toBe('2,100');
   });
 
@@ -554,7 +545,7 @@ describe('SaleOrderForm — walk-in', () => {
     typeInto(field(lines()[0], 'unitPrice'), '1950');
     turnOn();
     expect(field(lines()[0], 'unitPrice').value).toBe('1,950');
-    fireEvent.click(walkInSwitch());
+    turnOff();
     expect(field(lines()[0], 'unitPrice').value).toBe('1,950');
   });
 
@@ -708,7 +699,7 @@ describe('SaleOrderForm — walk-in', () => {
     pick(3, 'Piston kit');
     turnOn();
     expect(field(lines()[0], 'unitPrice').value).toBe('2,100');
-    fireEvent.click(walkInSwitch());
+    turnOff();
 
     expect(customerPicker()?.getAttribute('value')).toBe(SHOP.id);
     expect(customerPlus()).toBeTruthy();
@@ -725,7 +716,7 @@ describe('SaleOrderForm — walk-in', () => {
     answer = () => Promise.resolve({ data: { data: { id: 'o2', orderNo: 'ORD-2', status: 'CONFIRMED' } } });
     const { onSaved } = renderForm();
     turnOn();
-    fireEvent.click(walkInSwitch());
+    turnOff();
     pick(3, 'Piston kit');
     fireEvent.click(screen.getByRole('button', { name: en.sales.createAndConfirm }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
@@ -740,8 +731,155 @@ describe('SaleOrderForm — walk-in', () => {
     renderForm(); // Nile Motors is B2B
     pick(1, en.sales.b2c);
     turnOn();
-    fireEvent.click(walkInSwitch());
+    turnOff();
     expect(comboText(1)).toContain(en.sales.b2c);
+  });
+});
+
+describe('SaleOrderForm — the fast sheet (owner 2026-12-22)', () => {
+  const HORN: SaleFormProduct = { ...PISTON, id: 'p-horn', name: 'Air horn', sku: 'AH-9' };
+  const HORN_BRACKET: SaleFormProduct = { ...PISTON, id: 'p-bracket', name: 'AH-9 bracket', sku: 'BR-1' };
+  const GONE: SaleFormProduct = { ...PISTON, id: 'p-gone', name: 'Air filter', sku: 'AF-1', status: 'ACTIVE' };
+  const key = (el: HTMLElement, k: string) => fireEvent.keyDown(el, { key: k });
+  const type = (value: string) => fireEvent.change(search(), { target: { value } });
+  const productIds = () => lines().map((l) => l.dataset.productId);
+
+  function renderSheet() {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <SaleOrderForm
+              customers={[{ ...SHOP, outstandingBalance: '6200.50' }]}
+              products={[GONE, HORN_BRACKET, HORN, PISTON]}
+              stock={[HORN, HORN_BRACKET, PISTON].map((p) => ({ productId: p.id, availableStock: 60 }))}
+              title="New sale"
+              onCancel={() => {}}
+              onSaved={() => {}}
+              initialCustomerId={SHOP.id}
+            />
+          </ToastProvider>
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+  }
+
+  it('type, Enter, quantity, Enter, next product — by keyboard alone, and Enter never sends the order', async () => {
+    renderSheet();
+    type('pis');
+    key(search(), 'Enter');
+    expect(productIds()).toEqual([PISTON.id]);
+    expect(document.activeElement).toBe(field(lines()[0], 'quantity'));
+    expect(search().value).toBe('');
+    key(field(lines()[0], 'quantity'), 'Enter');
+    expect(document.activeElement).toBe(search());
+    // Nothing typed: Enter adds nothing and sends nothing.
+    key(search(), 'Enter');
+    expect(lines()).toHaveLength(1);
+    // The event is stopped, so the browser never submits the form for it.
+    expect(key(search(), 'Enter')).toBe(false);
+    expect(key(field(lines()[0], 'unitPrice'), 'Enter')).toBe(false);
+    await act(async () => {});
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a whole SKU is that product, though another has it in its name first', () => {
+    renderSheet();
+    type('ah-9');
+    key(search(), 'Enter');
+    expect(productIds()).toEqual([HORN.id]);
+  });
+
+  it('nothing out of stock can be added — not by Enter, the arrows, nor a click', () => {
+    renderSheet();
+    type('air filter');
+    key(search(), 'Enter');
+    fireEvent.click(screen.getByRole('option', { name: /Air filter/ }));
+    expect(lines()).toHaveLength(0);
+    // With others in the list, the arrows step over it.
+    type('');
+    const marked = () => document.getElementById(search().getAttribute('aria-activedescendant')!)!.dataset.productId;
+    expect(marked()).toBe(HORN_BRACKET.id);
+    key(search(), 'ArrowUp');
+    expect(marked()).toBe(HORN_BRACKET.id);
+    key(search(), 'ArrowDown');
+    expect(marked()).toBe(HORN.id);
+  });
+
+  it('a product already on the order goes to its line, with what was typed on it; its own line is still one click', () => {
+    renderSheet();
+    pick(3, 'Piston kit');
+    typeInto(field(lines()[0], 'quantity'), '7');
+    typeInto(field(lines()[0], 'unitPrice'), '1500');
+    type('pis');
+    key(search(), 'Enter');
+    expect(lines()).toHaveLength(1);
+    expect(document.activeElement).toBe(field(lines()[0], 'quantity'));
+    expect(field(lines()[0], 'quantity').value).toBe('7');
+    pickAgain();
+    expect(productIds()).toEqual([PISTON.id, PISTON.id]);
+    expect(field(lines()[0], 'unitPrice').value).toBe('1,500');
+    expect(field(lines()[1], 'unitPrice').value).toBe('1,800');
+  });
+
+  it('− stops at one; + goes on from what was typed', () => {
+    renderSheet();
+    pick(3, 'Piston kit');
+    const less = screen.getByRole('button', { name: en.sales.sheet.less }) as HTMLButtonElement;
+    expect(less.disabled).toBe(true);
+    typeInto(field(lines()[0], 'quantity'), '4');
+    fireEvent.click(screen.getByRole('button', { name: en.sales.sheet.more }));
+    expect(field(lines()[0], 'quantity').value).toBe('5');
+    expect(screen.getByTestId('order-count').textContent).toBe('1 item · 5 pcs');
+  });
+
+  it('what the shop owes, and what it will owe after — not for a walk-in, samples, or another currency', () => {
+    renderSheet();
+    expect(screen.getByTestId('sale-owes').textContent).toContain('6,200.50');
+    expect(screen.queryByTestId('owes-after')).toBeNull();
+    pick(3, 'Piston kit');
+    expect(screen.getByTestId('owes-after').textContent).toContain('8,000.50');
+    pick(2, 'USD');
+    expect(screen.queryByTestId('owes-after')).toBeNull();
+    pick(2, 'EGP');
+    fireEvent.click(screen.getByTestId('samples-switch'));
+    expect(screen.queryByTestId('owes-after')).toBeNull();
+    fireEvent.click(screen.getByTestId('walk-in-switch'));
+    expect(screen.queryByTestId('owes-after')).toBeNull();
+    expect(screen.queryByTestId('sale-owes')).toBeNull();
+  });
+});
+
+describe('SaleOrderForm — on a phone', () => {
+  const original = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('639'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it('the fields fold to a line once the shop is known, and Change brings them back as they were', () => {
+    renderForm(vi.fn(), '');
+    expect(screen.queryByTestId('sale-buyer')).toBeNull();
+    pick(0, 'Nile Motors');
+    expect(screen.getByTestId('sale-buyer').textContent).toContain('Nile Motors');
+    expect(screen.queryByTestId('sale-fields')).toBeNull();
+    fireEvent.click(screen.getByTestId('sale-buyer-change'));
+    expect(screen.queryByTestId('sale-buyer')).toBeNull();
+    expect(document.querySelector('input[type="hidden"][name="customerId"]')?.getAttribute('value')).toBe(SHOP.id);
+  });
+
+  it('the draft is still the form’s first submit, so nothing can confirm by accident', () => {
+    renderForm();
+    const form = screen.getByTestId('sale-order-form').querySelector('form')!;
+    const first = Array.from(form.elements).find((el) => el instanceof HTMLButtonElement && el.type === 'submit');
+    expect(first?.textContent).toBe(en.sales.saveDraft);
   });
 });
 
@@ -764,7 +902,7 @@ describe('SaleOrderForm — selling below cost (L4, §4)', () => {
     expect(text(total())).toContain('600.00 EGP');
   });
 
-  it('it is the house warning — the amber accent token SettlementWarnings uses, a status, never the red refusal style', async () => {
+  it('it is the house warning — amber, the warning token, a status, never the red refusal style', async () => {
     renderForm();
     pick(3, 'Piston kit');
     const warning = await waitFor(() => {
@@ -772,10 +910,10 @@ describe('SaleOrderForm — selling below cost (L4, §4)', () => {
       expect(w).toBeTruthy();
       return w!;
     });
-    expect(warning.className).toMatch(/accent-50/);
+    expect(warning.className).toMatch(/bg-warning/);
     expect(warning.className).not.toMatch(/destructive|red-/);
     expect(warning.getAttribute('role')).toBe('status');
-    expect(total()!.className).toMatch(/accent-50/);
+    expect(total()!.className).toMatch(/bg-warning/);
   });
 
   it('live: raising the price clears it, a discount brings it back, the quantity moves the loss', async () => {
@@ -809,12 +947,10 @@ describe('SaleOrderForm — selling below cost (L4, §4)', () => {
   it('the total adds up every line below cost, and only those', async () => {
     renderForm();
     pick(3, 'Piston kit'); // 1 at 1,800: a loss of 200
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
-    pick(4, 'Piston kit');
+    pickAgain();
     typeInto(field(lines()[1], 'quantity'), '2');
     typeInto(field(lines()[1], 'unitPrice'), '1500'); // 2 at 1,500: a loss of 1,000
-    fireEvent.click(screen.getByRole('button', { name: /add item/i }));
-    pick(5, 'Piston kit');
+    pickAgain();
     typeInto(field(lines()[2], 'unitPrice'), '2500'); // above cost
 
     await waitFor(() => expect(text(total())).toContain('1,200.00 EGP'));
@@ -1011,8 +1147,9 @@ describe('SaleOrderForm — the default price (§3, owner 2026-10-18)', () => {
 
   it('a typed price is never overwritten by the default, and the hint goes', () => {
     renderForm(vi.fn(), SHOP.id, 'en', [CHAIN]);
-    typeInto(field(lines()[0], 'unitPrice'), '1650');
     pick(3, 'Chain kit');
+    typeInto(field(lines()[0], 'unitPrice'), '1650');
+    pick(1, en.sales.b2c);
     expect(field(lines()[0], 'unitPrice').value).toBe('1,650');
     expect(hint()).toBeNull();
   });

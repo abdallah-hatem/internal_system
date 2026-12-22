@@ -136,10 +136,20 @@ async function openOrder(orderNo: string) {
   fireEvent.click(table.querySelector<HTMLElement>(`[data-testid="sale-row"][data-order-no="${orderNo}"]`)!);
 }
 
+/** The actions beyond the bar's two. */
+async function openMore() {
+  fireEvent.click(await screen.findByTestId('order-more'));
+}
+/** Open an item on its stock and cost. */
+async function openItem(name = 'Q58') {
+  fireEvent.click(await screen.findByRole('button', { name }));
+}
+
 describe('the sale order popup', () => {
   it('a confirmed sale offers Adjust price, which opens the popup on its lines', async () => {
     renderPage();
     await openOrder('ORD-2026-00002');
+    await openMore();
     fireEvent.click(await screen.findByTestId('order-adjust-price'));
     const dialog = await screen.findByTestId('adjust-price-dialog');
     expect(dialog.textContent).toContain('ORD-2026-00002');
@@ -150,22 +160,27 @@ describe('the sale order popup', () => {
     renderPage();
     await openOrder('ORD-2026-00003');
     await screen.findByRole('button', { name: en.sales.confirm });
+    await openMore();
+    expect(await screen.findByRole('button', { name: en.sales.cancel })).toBeTruthy();
     expect(screen.queryByTestId('order-adjust-price')).toBeNull();
   });
 
-  it('the History tab shows the timeline ending on what the order owes; the next order opens on its details', async () => {
+  it('what happened sits beside the items, ending on what the order owes; the next order shows its own', async () => {
     renderPage();
     await openOrder('ORD-2026-00002');
-    fireEvent.click(await screen.findByTestId('tab-orderHistory'));
     const timeline = await screen.findByTestId('order-history');
     expect(within(timeline).getByTestId('history-owes').textContent).toContain('3,750.00');
     expect(within(timeline).getAllByText(en.sales.history.kinds.CONFIRMED).length).toBeGreaterThan(0);
-    expect(screen.queryByText(en.sales.allocations)).toBeNull();
+    await openItem();
+    expect(screen.getByTestId('order-item-open')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: en.common.close }));
     await openOrder('ORD-2026-00003');
-    expect(await screen.findByText(en.sales.allocations)).toBeTruthy();
-    expect(screen.getByTestId('tab-orderDetails').getAttribute('aria-selected')).toBe('true');
+    // A draft has nothing to add up to: it says so instead of two zeros.
+    expect(await screen.findByText(en.sales.noPaymentsDraftHint)).toBeTruthy();
+    expect(screen.queryByTestId('history-totals')).toBeNull();
+    // And nothing left open from the order before.
+    expect(screen.queryByTestId('order-item-open')).toBeNull();
   });
 
   it('an allocation names its batch by cycle and check-in day, not by a raw id (known bug, 2026-10-27)', async () => {
@@ -182,21 +197,11 @@ describe('the sale order popup', () => {
     data.detail['o-1'] = confirmed;
     renderPage();
     await openOrder('ORD-2026-00002');
+    await openItem();
     const batch = await screen.findByTestId('allocation-batch');
     expect(batch.textContent).toContain('CYC-2026-0001');
     expect(batch.textContent).toContain('checked in');
     expect(screen.queryByText(/#7f3c9a12/)).toBeNull();
-  });
-
-  it('the Items table fits a 320px phone: its phone minimum is within the ~256px the popup leaves (UI re-check 2, N2)', async () => {
-    renderPage();
-    await openOrder('ORD-2026-00002');
-    const header = await screen.findByRole('columnheader', { name: en.sales.lineTotal });
-    const style = header.closest('table')!.getAttribute('style') ?? '';
-    const phoneMin = style.match(/--dt-min-xs:\s*calc\(([^;]*)\)/)?.[1] ?? '';
-    const rem = phoneMin.split('+').reduce((sum, w) => sum + parseFloat(w), 0);
-    expect(rem).toBeGreaterThan(0);
-    expect(rem * 16).toBeLessThanOrEqual(256);
   });
 
   it('the batch line may wrap inside its column, so it never runs over the COGS beside it (UI audit H1)', async () => {
@@ -214,9 +219,11 @@ describe('the sale order popup', () => {
     data.detail['o-1'] = confirmed;
     renderPage();
     await openOrder('ORD-2026-00002');
+    await openItem();
     const batch = await screen.findByTestId('allocation-batch');
     // Nothing between the batch line and its row holds it on one line…
-    for (let el: HTMLElement | null = batch; el && !el.className.includes('bg-blue-50'); el = el.parentElement) {
+    const card = screen.getByTestId('allocation-row');
+    for (let el: HTMLElement | null = batch; el && el !== card; el = el.parentElement) {
       expect(el.className).not.toMatch(/whitespace-nowrap|\btruncate\b/);
     }
     // …but the cycle code itself stays whole, and so does the cost.
@@ -243,6 +250,7 @@ describe('the sale order popup', () => {
       data.detail['o-1'] = confirmed;
       renderPage(locale);
       await openOrder('ORD-2026-00002');
+      await openItem();
       const row = await screen.findByTestId('allocation-row');
       const rowClasses = row.className.split(/\s+/);
       // Stacked on a phone, one row again from sm up.
@@ -264,11 +272,11 @@ describe('the sale order popup', () => {
     },
   );
 
-  it('in Arabic the tabs are السجل and الطلب', async () => {
+  it('in Arabic the sections and the actions are Arabic', async () => {
     renderPage('ar');
     await openOrder('ORD-2026-00002');
-    expect((await screen.findByTestId('tab-orderHistory')).textContent).toBe('السجل');
-    expect(screen.getByTestId('tab-orderDetails').textContent).toBe('الطلب');
+    expect(await screen.findByText(ar.sales.details.happened)).toBeTruthy();
+    fireEvent.click(await screen.findByTestId('order-more'));
     expect((await screen.findByTestId('order-adjust-price')).textContent).toContain('تعديل السعر');
   });
 });

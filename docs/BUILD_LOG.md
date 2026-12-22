@@ -88,6 +88,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   Their rules and three guesses are in §7.
 - **CI for c2c7690e failed** on two tests that still described the old login and cycle pages (fixed in c558b43a) and on 18
   screenshots with old baselines, to refresh after this batch. No fault in the app.
+- **New order B, Record payment B, Order details B** built on `feature/office-sales` and merged here (2026-12-22). With
+  the whole batch together: 2,525 office and 1,370 API unit tests, types and lint pass. Not re-run since Order details
+  changed, so watch in CI: 104-customer-branches, 104-samples-hint, 99-arabic-search, 99-input-alignment, 99-product-deactivate.
+- **Old, not from this batch:** 13 of the 119 checks in `apps/web/unit/*.test.mjs` fail on c2c7690e too. CI does not run them.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things
   stand (the two systems), releases without CI, the rules index and its change list.

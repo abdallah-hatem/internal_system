@@ -107,7 +107,7 @@ test.describe('Create & confirm (BUSINESS_LOGIC §4)', () => {
     await login(page);
     await openSales(page);
     const form = await openNewOrder(page);
-    await expect(form.getByTestId('sale-line')).toHaveCount(1); // starts with one row
+    await expect(form.getByTestId('sale-line')).toHaveCount(0); // starts with none, the search ready
 
     await choose(page, combo(form, 0), customer.displayName);
     await fillLine(page, form, product.name, '10', '250');
@@ -311,8 +311,9 @@ test.describe('Create & confirm (BUSINESS_LOGIC §4)', () => {
     const form = await openNewOrder(page);
     await choose(page, combo(form, 0), customer.displayName);
     await fillLine(page, form, product.name, '3', '33.33', '0.99');
-    await form.getByRole('button', { name: en.sales.addItem }).click();
-    await choose(page, combo(form, 4), product.name);
+    // The same product again, on a line of its own at another price.
+    await combo(form, 3).click();
+    await page.getByRole('option', { name: en.sales.sheet.addAgain }).click();
     await input(line(form, 1), 'quantity').fill('7');
     await input(line(form, 1), 'unitPrice').fill('19.99');
     await input(line(form, 1), 'discount').fill('5');
@@ -337,15 +338,17 @@ test.describe('Create & confirm (BUSINESS_LOGIC §4)', () => {
     await openSales(page, ar);
     const form = await openNewOrder(page, ar);
     await choose(page, combo(form, 0), customer.displayName);
-    await choose(page, combo(form, 3), product.name);
+    // The fields have folded to one line: the search is the picker left.
+    await expect(form.getByTestId('sale-buyer')).toContainText(customer.displayName);
+    await choose(page, form.getByTestId('sale-product-search'), product.name);
     const row = line(form, 0);
     await input(row, 'quantity').fill('1250');
     await input(row, 'unitPrice').fill('12500.50');
     await input(row, 'discount').fill('1250.75');
-    await form.getByText(ar.sales.orderTotal).click(); // blur, so the money fields regroup
+    await form.getByTestId('order-total').click(); // blur, so the money fields regroup
 
     // The product sits on its own row above the numbers on a phone.
-    const productBox = (await combo(form, 3).boundingBox())!;
+    const productBox = (await row.getByText(product.name).boundingBox())!;
     const qtyBox = (await input(row, 'quantity').boundingBox())!;
     expect(qtyBox.y).toBeGreaterThan(productBox.y + productBox.height - 1);
 
@@ -411,14 +414,36 @@ test.describe('The sales list', () => {
     await expect(page.getByRole('heading', { name: order.orderNo })).toBeVisible();
   });
 
-  test('TC-CC-13: Enter in a field saves a draft — it never confirms a sale', async ({ page, request }) => {
-    const { headers, customer, product } = await shopAndStock(request, 'CC13', 10);
+  test('TC-CC-13: by keyboard alone — type, Enter, quantity, Enter, next product; Enter never saves nor confirms anything', async ({ page, request }) => {
+    const { headers, mk, customer, product } = await shopAndStock(request, 'CC13', 10);
+    const { product: second } = await stockedProduct(request, headers, mk, `CC13 Second ${Date.now()}`, 10);
     await login(page);
     await openSales(page);
     const form = await openNewOrder(page);
     await choose(page, combo(form, 0), customer.displayName);
-    await fillLine(page, form, product.name, '2', '100');
-    await input(line(form, 0), 'quantity').press('Enter');
+    const search = form.getByTestId('sale-product-search');
+    await search.click();
+    await page.keyboard.type(product.name);
+    await page.keyboard.press('Enter');
+    // The caret is in its quantity, what is there selected: typing replaces it.
+    await expect(input(line(form, 0), 'quantity')).toBeFocused();
+    await page.keyboard.type('2');
+    await page.keyboard.press('Enter');
+    await expect(search).toBeFocused();
+    await page.keyboard.type(second.name);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('3');
+    // From a price too, and from the search with nothing typed.
+    await input(line(form, 1), 'unitPrice').fill('100');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(form.getByTestId('sale-line')).toHaveCount(2);
+    await expect(input(line(form, 0), 'quantity')).toHaveValue('2');
+    await expect(input(line(form, 1), 'quantity')).toHaveValue('3');
+    await expect(form).toBeVisible();
+    expect(await ordersOf(request, headers, customer.id)).toHaveLength(0);
+
+    await form.getByRole('button', { name: en.sales.saveDraft }).click();
     await expect(form).toBeHidden();
     const orders = await ordersOf(request, headers, customer.id);
     expect(orders).toHaveLength(1);

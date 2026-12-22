@@ -1,10 +1,10 @@
 'use client';
 import { localName, otherName } from '@/lib/localized-name';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMutation } from '@tanstack/react-query';
-import { CheckCircle, Loader2, MinusCircle, PackageCheck, PackageOpen, Plus, Wallet } from '@/components/ui/icons';
+import { AlertTriangle, CheckCircle, Loader2, Minus, PackageCheck, PackageOpen, Plus, Store, Trash2, Undo2, Walk, Wallet, X } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { isOffered, isSellable } from '@/lib/product-status';
@@ -15,7 +15,10 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { Money } from '@/components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
 import { FieldWithQuickCreate } from '@/components/ui/quick-create';
-import { FieldMark, RowAction } from '@/components/ui/fields';
+import { statLabelFace } from '@/components/ui/stat-head';
+import { FieldMark } from '@/components/ui/fields';
+import { LatinText } from '@/components/ui/latin-text';
+import { ProductSearch, type SearchProduct } from '@/components/sales/product-search';
 import { invalidFields } from '@/components/ui/validated-form';
 import { useCodeLabel } from '@/lib/labels';
 import { PAYMENT_METHODS } from '@/components/payments/RecordPaymentDialog';
@@ -25,7 +28,9 @@ import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { BelowCostLine, BelowCostTotal } from '@/components/sales/below-cost';
 import { Dialog } from '@/components/ui/dialog';
 import { DatePicker } from '@/components/ui/date-picker';
-import { businessToday } from '@/lib/dates';
+import { businessToday, useDateFormat } from '@/lib/dates';
+import { useIsPhone } from '@/lib/use-phone';
+import { cn } from '@/lib/utils';
 import {
   SamplesAtShopHint,
   sampleBranchId,
@@ -41,6 +46,8 @@ export interface SaleFormCustomer {
   id: string;
   displayName: string;
   type: string;
+  /** What they owe now, in EGP, as the Customers list has it. Left out, nothing is said about it. */
+  outstandingBalance?: number | string | null;
 }
 
 export interface SaleFormProduct {
@@ -216,26 +223,32 @@ function newIdempotencyKey(): string {
 /**
  * The new-order form (UX #1, #2; BUSINESS_LOGIC §4).
  *
- * Starts with one empty line. Each line is a card on a phone — the product on
- * one row, quantity / price / discount on the next — so no input is squeezed
- * past the width of its own value in either language. A line total sits under
- * each card and the order total under the lines, both from `saleOrderTotals`,
- * the formula the server stores.
+ * **Fast sheet** (owner 2026-12-22, option B). The products are one table with
+ * a search line that is always ready at its foot (`ProductSearch`): type two
+ * letters, Enter, the quantity, Enter, the next product. Enter in a line never
+ * submits the order. Where the dialog is too narrow for the table, each line is
+ * a card and the search sits above them. The total and the buttons are in the
+ * dialog's footer, so they never move. Every figure is `saleOrderTotals`, the
+ * formula the server stores.
+ *
+ * What kind of order it is — for a shop, a walk-in, or samples — is one switch
+ * of three. On a phone the fields above the products fold to a line once the
+ * buyer is known.
  *
  * Two ways out: **Save as draft** (first, so Enter in a field never confirms a
  * sale) and **Create & confirm** (primary), which the server does in one
  * transaction.
  *
- * **Walk-in** (BUSINESS_LOGIC §4, 2026-10-11): a buyer who is not a shop. The
- * switch beside Customer hides the customer, fixes the channel to B2C (so
+ * **Walk-in** (BUSINESS_LOGIC §4, 2026-10-11): a buyer who is not a shop. It
+ * hides the customer, fixes the channel to B2C (so
  * untouched lines take the retail price; a typed price stays), and asks how
  * the money came in instead. There is no draft — the one button sells and
- * takes the payment, which the server does in one transaction. Turning it off
+ * takes the payment, which the server does in one transaction. Leaving it
  * puts back the channel that was there before; the customer was never cleared. A refusal leaves the form open with every line as typed and
  * the reason shown, translated, above the buttons.
  *
  * **Samples — no charge yet** (BUSINESS_LOGIC §4, samples at shops, owner
- * 2026-10-18): the amber switch above the fields. With it on the units leave
+ * 2026-10-18): amber, the colour of "not a sale yet". The units leave
  * the shelf and nothing is charged: prices are optional (one typed is noted
  * for the decision), there is no discount and no total, no draft, and the one
  * button reads "Leave samples". Samples go to a shop, so walk-in is not
@@ -302,6 +315,9 @@ export function SaleOrderForm({
   const tc = useTranslations('common');
   const tv = useTranslations('validation');
   const tb = useTranslations('branches');
+  const ts = useTranslations('sales.sheet');
+  const isPhone = useIsPhone();
+  const { formatDate } = useDateFormat();
   const locale = useLocale();
   const { formatNumber, formatAmount } = useNumberFormat();
   const apiError = useApiError();
@@ -317,7 +333,7 @@ export function SaleOrderForm({
   );
   const [currency, setCurrency] = useState(fromSamples?.currency ?? 'EGP');
   const [lines, setLines] = useState<Line[]>(() =>
-    fromSamples ? linesFromSamples(fromSamples, products) : [emptyLine()],
+    fromSamples ? linesFromSamples(fromSamples, products) : [],
   );
   /** Units that went out on the samples order, for the line under the title. */
   const unitsOut = fromSamples ? (fromSamples.items ?? []).reduce((s, i) => s + Number(i.quantity), 0) : 0;
@@ -387,7 +403,7 @@ export function SaleOrderForm({
   const dropSampleLines = () =>
     setLines((prev) => {
       const rest = prev.filter((l) => !l.fromSamples);
-      return rest.length === prev.length ? prev : rest.length ? rest : [emptyLine()];
+      return rest.length === prev.length ? prev : rest;
     });
 
   /**
@@ -509,7 +525,7 @@ export function SaleOrderForm({
   /**
    * Add to order (§4, owner 2026-10-27): a line of the product, at the units
    * the shop holds and the channel's price, tagged with its samples order.
-   * It edits like any line. The empty line a new order starts with gives way.
+   * It edits like any line.
    */
   const addFromSample = (order: ShopSamplesOrder, held: ShopSampleLine) => {
     setLines((prev) => {
@@ -522,7 +538,7 @@ export function SaleOrderForm({
         unitPrice: priceFor(held.productId, channel) ?? 0,
         fromSamples: { orderId: order.id, orderNo: order.orderNo, units, branch: order.branch ?? null },
       };
-      return [...prev.filter((l) => l.productId || l.fromSamples), line];
+      return [...prev, line];
     });
     setRefusal(null);
   };
@@ -536,10 +552,95 @@ export function SaleOrderForm({
   /** "They're buying": the units not on the sale, product by product. */
   const unbought = fromSamples ? notBought(fromSamples, lines) : [];
 
+  /** A phone folds the fields once the buyer is known, until Change is tapped. */
+  const [editing, setEditing] = useState(false);
+
+  /** What kind of order it is. The three share one set of lines. */
+  const kind = samples ? 'samples' : walkIn ? 'walkIn' : 'shop';
+  const chooseKind = (next: string) => {
+    if (next === kind) return;
+    if (next === 'samples') toggleSamples();
+    else {
+      if (samples) toggleSamples();
+      if ((next === 'walkIn') !== walkIn) toggleWalkIn();
+    }
+    setEditing(false);
+  };
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  const linesRef = useRef<HTMLUListElement>(null);
+  /** The line to put the caret in once it is on screen. */
+  const focusLine = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusLine.current) return;
+    const row = linesRef.current?.querySelector<HTMLElement>(`[data-line="${focusLine.current}"]`);
+    focusLine.current = null;
+    row?.scrollIntoView?.({ block: 'nearest' });
+    // A phone's keyboard would cover the line it was opened for: + and − are
+    // right there, so the caret waits to be asked.
+    if (isPhone) searchRef.current?.blur();
+    else row?.querySelector<HTMLInputElement>('[data-field="quantity"]')?.focus();
+  });
+
+  /** From the search line: a new line at the list price, or the line it is already on. */
+  const addProduct = (productId: string, again: boolean) => {
+    const there = again ? undefined : lines.find((l) => l.productId === productId);
+    if (there) {
+      focusLine.current = there.key;
+      setLines((prev) => [...prev]);
+      return;
+    }
+    const line = { ...emptyLine(), productId, unitPrice: priceFor(productId, channel) ?? 0 };
+    focusLine.current = line.key;
+    setLines((prev) => [...prev, line]);
+  };
+
+  /** Enter in a line goes on to the next product; it never submits the order. */
+  const lineEnter = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    searchRef.current?.focus();
+  };
+
+  const searchable: SearchProduct[] = products
+    // Switched off, it is sold from the shelf until the shelf is empty, then
+    // it leaves (§3, owner 2026-10-14).
+    .filter((p) => isSellable(p, stockFor(p.id)))
+    .map((p) => {
+      const available = stockFor(p.id);
+      const { category, label, keywords } = productPickerOption(p, locale);
+      return {
+        id: p.id,
+        label,
+        keywords,
+        sku: p.sku,
+        // The count belongs where the product is chosen, not in an error after
+        // the order is built. Tag last, so a hint in either language still
+        // starts with the category.
+        hint: `${category ? `${category} · ` : ''}${formatNumber(available)} ${t('inStock')}${isOffered(p) ? '' : ` · ${t('inactiveTag')}`}`,
+        price: priceFor(p.id, channel),
+        disabled: available <= 0,
+        onOrder: lines.filter((l) => l.productId === p.id).reduce((n, l) => n + (Number(l.quantity) || 0), 0),
+      };
+    });
+
+  const buyerKnown = walkIn || !!customerId;
+  const folded = isPhone && buyerKnown && !editing;
+  const customer = customers.find((c) => c.id === customerId);
+  /** What the shop owes now (EGP), as the Customers list says it. */
+  const owes =
+    !walkIn && customer?.outstandingBalance != null && Number.isFinite(Number(customer.outstandingBalance))
+      ? Number(customer.outstandingBalance)
+      : null;
+  const pieces = lines.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
+
+  // A refusal is written under the lines: on a long order that is off screen.
+  const alertRef = useCallback((el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' }), []);
+
   // What is still empty, from state — never a snapshot taken at submit.
   const missing = [
     !walkIn && !customerId && t('customer'),
-    lines.some((l) => !l.productId) && t('product'),
+    lines.length === 0 && t('product'),
   ].filter((f): f is string => !!f);
   // Once everything is filled the check is spent: a line added afterwards is
   // not nagged about until the next submit.
@@ -579,7 +680,8 @@ export function SaleOrderForm({
     if (missing.length > 0) {
       // Fires `invalid` on each empty picker, which marks it under itself.
       const invalid = invalidFields(e.currentTarget);
-      invalid[0]?.parentElement?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+      const first = invalid[0]?.parentElement?.querySelector<HTMLElement>('[role="combobox"]');
+      (first ?? searchRef.current)?.focus();
       setRefusal(null);
       setChecked(true);
       return;
@@ -653,339 +755,488 @@ export function SaleOrderForm({
     (mutation.variables?.confirm === true || mutation.variables?.samples === true || !!fromSamples);
   /** One button only: walk-in, samples, and completing samples have no draft. */
   const single = walkIn || samples || !!fromSamples;
-  const fieldClass =
-    'w-full min-w-0 rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-2';
+  const inputClass =
+    'h-11 w-full min-w-0 rounded-lg border bg-card px-2.5 text-start text-base tabular-nums text-foreground focus:outline-none focus:ring-2 @max-4xl:h-12 @max-4xl:pt-4 @4xl:h-9 @4xl:text-sm';
+  const fieldState = (bad: boolean) =>
+    bad ? 'border-destructive text-destructive focus:ring-destructive' : 'border-border focus:ring-ring';
+
+  const kindSwitch = !fromSamples && (
+    <div
+      role="radiogroup"
+      aria-label={ts('kind')}
+      className="grid w-full grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:flex sm:w-auto"
+    >
+      {(
+        [
+          { value: 'shop', label: ts('shopOrder'), icon: Store, testId: 'shop-order-switch' },
+          { value: 'walkIn', label: t('walkIn'), icon: Walk, testId: 'walk-in-switch' },
+          { value: 'samples', label: ts('samples'), icon: PackageOpen, testId: 'samples-switch' },
+        ] as const
+      ).map(({ value, label, icon: Icon, testId }) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={kind === value}
+          data-testid={testId}
+          onClick={() => chooseKind(value)}
+          className={cn(
+            'inline-flex min-h-11 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-sm:px-1.5 sm:min-h-8',
+            kind === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Icon className="size-4 shrink-0 max-sm:hidden" />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const draftButton = (className: string, label: string) => (
+    <button
+      type="submit"
+      form={formId}
+      onClick={() => (mode.current = 'draft')}
+      disabled={pending}
+      className={className}
+    >
+      {pending && !confirming && !paying && <Loader2 className="h-4 w-4 animate-spin" />}
+      {label}
+    </button>
+  );
 
   return (
     <Dialog
       title={title}
       onClose={onCancel}
-      size="lg"
+      size="xl"
+      sheet="full"
       busy={pending}
       // The test id names the whole dialog — fields, the refusal and the
       // actions in its fixed footer — as it named the form when they were all
       // inside it.
       cardProps={{ 'data-testid': 'sale-order-form' }}
+      headerEnd={
+        isPhone
+          ? !single &&
+            draftButton(
+              'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-semibold text-info hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50',
+              t('saveDraft'),
+            )
+          : kindSwitch
+      }
       footer={
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-row sm:justify-end sm:gap-3">
-              {/* On a phone: the sale on its own row, Cancel and the draft side
-                  by side under it — three full-width rows took a third of the
-                  screen from the form (owner 2026-10-17). */}
-              <button
-                type="button"
-                onClick={onCancel}
-                className={`min-h-11 rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted sm:min-h-0 ${single ? 'col-span-2' : ''}`}
-              >
-                {tc('cancel')}
-              </button>
-              {/* First in the DOM, so Enter in a field saves a draft rather than
-                  confirming a sale — implicit submission clicks the first submit.
-                  A walk-in has no draft (§4), so there it is not offered at all. */}
-              {!single && (
-                <button
-                  type="submit"
-                  form={formId}
-                  onClick={() => (mode.current = 'draft')}
-                  disabled={pending}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
-                >
-                  {pending && !confirming && !paying && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {t('saveDraft')}
-                </button>
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-3">
+          <div className="me-auto min-w-0 max-sm:flex max-sm:w-full max-sm:items-end max-sm:justify-between max-sm:gap-3">
+            <p data-testid="order-total" aria-label={t('orderTotal')} role="group" className="flex flex-wrap items-baseline gap-x-2 text-foreground">
+              {samples ? (
+                <span className="apex-heading text-xl font-extrabold text-warning">{t('samples.noCharge')}</span>
+              ) : (
+                <Money
+                  value={totals.subtotalCents / 100}
+                  currency={currency}
+                  className="font-display text-3xl leading-none font-extrabold whitespace-nowrap tabular-nums"
+                  currencyClassName="font-sans text-sm font-semibold text-muted-foreground"
+                />
               )}
-              <button
-                type="submit"
-                  form={formId}
-                onClick={() => (mode.current = 'confirm')}
-                disabled={pending}
-                data-testid="sale-submit"
-                className={`order-first ${single ? 'col-span-2' : ''} inline-flex min-h-11 cursor-pointer sm:order-none items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 ${
-                  samples
-                    ? 'bg-accent-600 text-primary-foreground hover:bg-accent-700'
-                    : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                }`}
-              >
-                {pending && confirming ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : fromSamples ? (
-                  <PackageCheck className="h-4 w-4" />
-                ) : samples ? (
-                  <PackageOpen className="h-4 w-4" />
-                ) : walkIn ? (
-                  <Wallet className="h-4 w-4" />
-                ) : (
-                  <CheckCircle className="h-4 w-4" />
-                )}
-                {fromSamples
-                  ? t('samples.complete')
-                  : samples
-                  ? t('samples.leave')
-                  : walkIn
+              {walkIn && (
+                <span
+                  data-testid="walk-in-paid-badge"
+                  className="rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold text-success"
+                >
+                  {t('paid')}
+                </span>
+              )}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground max-sm:text-end">
+              <span data-testid="order-count" className="whitespace-nowrap">{ts('count', { items: lines.length, pieces: formatNumber(pieces) })}</span>
+              {/* A shop's order in pounds: what it owes once this is confirmed. */}
+              {kind === 'shop' && owes !== null && currency === 'EGP' && lines.length > 0 && (
+                <span data-testid="owes-after" className="max-sm:block">
+                  <span className="max-sm:hidden"> · </span>
+                  {ts.rich('owesAfter', {
+                    amount: () => (
+                      <Money value={owes + totals.subtotalCents / 100} className="font-semibold whitespace-nowrap text-foreground" />
+                    ),
+                  })}
+                </span>
+              )}
+            </p>
+          </div>
+
+          {!isPhone && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+            >
+              {tc('cancel')}
+            </button>
+          )}
+          {/* The draft is the form's first submit in the DOM (on a phone, in the
+              header): implicit submission clicks the first, and Enter must never
+              confirm a sale. A walk-in and samples have no draft (§4). */}
+          {!isPhone &&
+            !single &&
+            draftButton(
+              'inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50',
+              t('saveDraft'),
+            )}
+          {/* Confirm & paid (§4, owner 2026-10-27): beside Create & confirm, and
+              like it never the first submit. Not on a walk-in sale, which is
+              already paid on confirm, nor on samples, which are not charged. */}
+          {!single && (
+            <button
+              type="submit"
+              form={formId}
+              onClick={() => (mode.current = 'paid')}
+              disabled={pending}
+              title={t('confirmAndPaidHint')}
+              data-testid="sale-submit-paid"
+              className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 max-sm:flex-1 max-sm:px-2 sm:min-h-10"
+            >
+              {pending && paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4 max-sm:hidden" />}
+              {t('confirmAndPaid')}
+            </button>
+          )}
+          <button
+            type="submit"
+            form={formId}
+            onClick={() => (mode.current = 'confirm')}
+            disabled={pending}
+            data-testid="sale-submit"
+            className={cn(
+              'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 max-sm:flex-1 max-sm:px-2 sm:min-h-10',
+              samples ? 'bg-warning text-background hover:bg-warning/90' : 'bg-primary text-primary-foreground hover:bg-primary/90',
+            )}
+          >
+            {pending && confirming ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : fromSamples ? (
+              <PackageCheck className="h-4 w-4" />
+            ) : samples ? (
+              <PackageOpen className="h-4 w-4" />
+            ) : walkIn ? (
+              <Wallet className="h-4 w-4" />
+            ) : (
+              <CheckCircle className="h-4 w-4 max-sm:hidden" />
+            )}
+            {fromSamples
+              ? t('samples.complete')
+              : samples
+                ? t('samples.leave')
+                : walkIn
                   ? t('sellAndTakePayment')
                   : t('createAndConfirm')}
-              </button>
-              {/* Confirm & paid (§4, owner 2026-10-27): beside Create & confirm,
-                  and like it never the first submit. Not on a walk-in sale,
-                  which is already paid on confirm, nor on samples, which are
-                  not charged. */}
-              {!single && (
-                <button
-                  type="submit"
-                  form={formId}
-                  onClick={() => (mode.current = 'paid')}
-                  disabled={pending}
-                  title={t('confirmAndPaidHint')}
-                  data-testid="sale-submit-paid"
-                  className="order-first inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:order-none sm:min-h-0"
-                >
-                  {pending && paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />}
-                  {t('confirmAndPaid')}
-                </button>
-              )}
-            </div>
-      }
-    >
-    <form id={formId} onSubmit={submit} noValidate className="space-y-4" data-sale-order-form="">
-      {fromSamples ? (
-        // Completing samples: say so, and what removing a line means.
-        <p
-          data-testid="samples-convert-note"
-          className="flex items-start gap-2 rounded-lg border border-accent-300 bg-accent-50 px-3 py-2.5 text-sm text-accent-900"
-        >
-          <PackageCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{t('samples.completeNote', { units: unitsOut })}</span>
-        </p>
-      ) : (
-        <SamplesSwitch
-          on={samples}
-          onToggle={toggleSamples}
-          label={t('samples.switch')}
-          hint={t('samples.switchHint')}
-        />
-      )}
-      <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          {/* The label row holds the switch and keeps the height of the other
-              labels; the switch's touch area reaches past it. */}
-          <div className="mb-1 flex h-5 items-center justify-between gap-2">
-            <label className="block text-sm font-medium text-foreground">
-              {walkIn ? t('paymentMethod') : t('customer')}
-              {!walkIn && <FieldMark required />}
-            </label>
-            {/* Samples go to a shop: no walk-in beside them. */}
-            {!samples && !fromSamples && <WalkInSwitch on={walkIn} onToggle={toggleWalkIn} label={t('walkIn')} />}
-          </div>
-          {walkIn ? (
-            <Select
-              name="paymentMethod"
-              value={method}
-              placeholder={tph('choosePaymentMethod')}
-              onChange={setMethod}
-              options={PAYMENT_METHODS.map((m) => ({ value: m, label: codeLabel('paymentMethod', m) }))}
-            />
-          ) : fromSamples ? (
-            // The samples were left with this shop: the sale is to it.
-            <Select
-              name="customerId"
-              required
-              disabled
-              value={customerId}
-              onChange={() => {}}
-              placeholder={tph('chooseCustomer')}
-              options={customers.map((c) => ({ value: c.id, label: c.displayName, hint: codeLabel('customerType', c.type) }))}
-            />
-          ) : (
-            <FieldWithQuickCreate entity="customer" onCreated={(c) => onCustomerChange(c.id, c)}>
-              <Select
-                name="customerId"
-                required
-                value={customerId}
-                onChange={(id) => onCustomerChange(id)}
-                placeholder={tph('chooseCustomer')}
-                searchPlaceholder={tph('searchCustomers')}
-                options={customers.map((c) => ({ value: c.id, label: c.displayName, hint: codeLabel('customerType', c.type) }))}
-              />
-            </FieldWithQuickCreate>
-          )}
-        </div>
-        {showBranchPicker && (
-          <div data-testid="sale-branch">
-            <label className="mb-1 block text-sm font-medium text-foreground">
-              {tb('column')}
-              <FieldMark optional />
-            </label>
-            <Select
-              name="branchId"
-              value={chosenBranch ?? ''}
-              onChange={(id) => setPickedBranch({ customerId, branchId: id })}
-              placeholder={tb('noBranch')}
-              options={openBranches.map((b) => ({
-                value: b.id,
-                label: b.isDefault ? `${b.name} · ${tb('defaultTag')}` : b.name,
-                hint: tb('owesAmount', { amount: formatAmount(b.owed) }),
-              }))}
-            />
-            <p data-testid="sale-branch-hint" className="mt-1 text-[11px] text-muted-foreground">
-              {defaultBranch ? (branchId === defaultBranch.id ? tb('pickedDefault') : null) : tb('noDefault')}
-            </p>
-          </div>
-        )}
-        <div>
-          <label htmlFor={`${formId}-ordered-on`} className="mb-1 block text-sm font-medium text-foreground">
-            {samples ? t('samples.leftOn') : t('saleDate')}
-            <FieldMark required />
-          </label>
-          <DatePicker
-            id={`${formId}-ordered-on`}
-            name="orderedOn"
-            required
-            disableFuture
-            // A sale from samples cannot predate the day they were left.
-            min={fromSamples?.leftOn}
-            value={orderedOn}
-            onChange={(day) => {
-              setOrderedOn(day || businessToday());
-              // A refusal about the stock on another day no longer applies.
-              setRefusal(null);
-            }}
-          />
-          {orderedOn < businessToday() && !samples && (
-            <p data-testid="back-dated-note" className="mt-1 text-[11px] text-muted-foreground">
-              {t('backDatedNote')}
-            </p>
-          )}
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">{t('channel')}</label>
-          <Select
-            name="channel"
-            value={channel}
-            placeholder={tph('chooseChannel')}
-            onChange={applyChannel}
-            // A walk-in buys at retail; the server refuses anything else.
-            disabled={walkIn}
-            options={[
-              { value: 'B2B', label: t('b2b') },
-              { value: 'B2C', label: t('b2c') },
-            ]}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">{t('currency')}</label>
-          <Select
-            name="currency"
-            value={currency}
-            placeholder={tph('chooseCurrency')}
-            onChange={setCurrency}
-            options={['EGP', 'USD', 'AED'].map((c) => ({ value: c, label: c }))}
-          />
-        </div>
-      </div>
-
-      {/* Leaving samples adds nothing from samples: the list is only the hint there. */}
-      <SamplesAtShopHint
-        orders={heldAtShop}
-        onOpen={onOpenSamples}
-        onAdd={samples ? undefined : addFromSample}
-        onAddAll={samples ? undefined : addAllSamples}
-        isAdded={isAdded}
-        orderBranch={orderBranch}
-      />
-
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">{t('items')}</h3>
-          <button
-            type="button"
-            onClick={() => setLines((prev) => [...prev, emptyLine()])}
-            className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 sm:min-h-0"
-          >
-            <Plus className="h-3.5 w-3.5" /> {t('addItem')}
           </button>
         </div>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate className="@container flex flex-col gap-4" data-sale-order-form="">
+        {isPhone && kindSwitch}
 
-        <ul className="space-y-3">
-          {lines.map((line, idx) => {
-            const inStock = line.productId ? stockFor(line.productId, line) : 0;
-            const overStock = !!line.productId && line.quantity > inStock;
-            const lineTotals = totals.lines[idx];
-            const discountTooLarge = lineTotals.discountCents > lineTotals.grossCents;
-            const listPrice = line.productId ? listFor(line.productId, channel) : null;
-            const list = listPrice ? Number(listPrice.amount) : null;
-            return (
-              <li
-                key={line.key}
-                data-testid="sale-line"
-                className="rounded-lg bg-muted p-3"
-              >
-                {/* Row 1 at every width: the product, and the way to remove it.
-                    Sharing a row with the numbers left the product ~75px on a
-                    desktop dialog, too narrow to read a name (UI audit #4). */}
-                <div className="field-row flex gap-2">
-                  <div className="min-w-0 flex-1">
-                    <label className="mb-1 block text-xs text-muted-foreground">
-                      {t('product')}
-                      <FieldMark required />
-                    </label>
-                    <Select
-                      required
-                      value={line.productId}
-                      onChange={(v) =>
-                        setLines((prev) =>
-                          prev.map((l) =>
-                            l.key === line.key
-                              ? {
-                                  ...l,
-                                  productId: v,
-                                  // List price only where nobody typed one.
-                                  unitPrice: l.priceTyped
-                                    ? l.unitPrice
-                                    : (priceFor(v, channel) ?? l.unitPrice),
-                                  // Another product is not the sample's (GUESS):
-                                  // the line becomes an ordinary one.
-                                  fromSamples: v === l.productId ? l.fromSamples : undefined,
-                                }
-                              : l,
-                          ),
+        {fromSamples ? (
+          // Completing samples: say so, and what removing a line means.
+          <Note testId="samples-convert-note" icon={PackageCheck}>
+            {t('samples.completeNote', { units: unitsOut })}
+          </Note>
+        ) : (
+          samples && (
+            <Note testId="samples-note" icon={PackageOpen}>
+              <b className="font-semibold">{t('samples.noCharge')}.</b> {t('samples.switchHint')}
+            </Note>
+          )
+        )}
+
+        {folded ? (
+          <div data-testid="sale-buyer" className="flex items-center gap-3 rounded-xl bg-muted px-3 py-2.5">
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-info/12 text-info">
+              {walkIn ? <Walk className="size-5" /> : <Store className="size-5" />}
+            </span>
+            <span className="min-w-0 flex-1 text-xs text-muted-foreground">
+              <span className="block text-sm font-semibold text-foreground">
+                {walkIn ? (
+                  `${t('walkIn')} · ${codeLabel('paymentMethod', method)}`
+                ) : (
+                  <>
+                    <LatinText>{customer?.displayName ?? '—'}</LatinText>
+                    {chosenBranch && (
+                      <>
+                        {' · '}
+                        <LatinText>{openBranches.find((b) => b.id === chosenBranch)?.name}</LatinText>
+                      </>
+                    )}
+                  </>
+                )}
+              </span>
+              {owes !== null && <Owes amount={owes} />}
+              <span className="block">
+                {[
+                  orderedOn === businessToday() ? ts('today') : formatDate(orderedOn),
+                  codeLabel('channel', channel),
+                  currency,
+                ].join(' · ')}
+              </span>
+            </span>
+            <button
+              type="button"
+              data-testid="sale-buyer-change"
+              onClick={() => setEditing(true)}
+              className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold text-info hover:bg-card"
+            >
+              {ts('change')}
+            </button>
+          </div>
+        ) : (
+          <div
+            data-testid="sale-fields"
+            className={cn(
+              'field-row grid grid-cols-2 gap-x-3 gap-y-4 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11',
+              showBranchPicker
+                ? '@4xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,0.75fr)_minmax(0,0.75fr)]'
+                : '@4xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,0.8fr)]',
+            )}
+          >
+            <div className="@max-4xl:col-span-2">
+              <label className="mb-1 block text-sm font-medium text-foreground">
+                {walkIn ? t('paymentMethod') : t('customer')}
+                {!walkIn && <FieldMark required />}
+              </label>
+              {walkIn ? (
+                <Select
+                  name="paymentMethod"
+                  value={method}
+                  placeholder={tph('choosePaymentMethod')}
+                  onChange={setMethod}
+                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: codeLabel('paymentMethod', m) }))}
+                />
+              ) : fromSamples ? (
+                // The samples were left with this shop: the sale is to it.
+                <Select
+                  name="customerId"
+                  required
+                  disabled
+                  value={customerId}
+                  onChange={() => {}}
+                  placeholder={tph('chooseCustomer')}
+                  options={customers.map((c) => ({ value: c.id, label: c.displayName, hint: codeLabel('customerType', c.type) }))}
+                />
+              ) : (
+                <FieldWithQuickCreate entity="customer" onCreated={(c) => onCustomerChange(c.id, c)}>
+                  <Select
+                    name="customerId"
+                    required
+                    value={customerId}
+                    onChange={(id) => onCustomerChange(id)}
+                    placeholder={tph('chooseCustomer')}
+                    searchPlaceholder={tph('searchCustomers')}
+                    options={customers.map((c) => ({ value: c.id, label: c.displayName, hint: codeLabel('customerType', c.type) }))}
+                  />
+                </FieldWithQuickCreate>
+              )}
+              {walkIn && (
+                <p data-testid="walk-in-paid" className="mt-1 text-xs text-muted-foreground">
+                  {t('walkInPaidBy', { method: codeLabel('paymentMethod', method) })}
+                </p>
+              )}
+              {owes !== null && (
+                <p className="mt-1 text-xs">
+                  <Owes amount={owes} />
+                </p>
+              )}
+            </div>
+            {showBranchPicker && (
+              <div data-testid="sale-branch" className="@max-4xl:col-span-2">
+                <label className="mb-1 block text-sm font-medium text-foreground">
+                  {tb('column')}
+                  <FieldMark optional />
+                </label>
+                <Select
+                  name="branchId"
+                  value={chosenBranch ?? ''}
+                  onChange={(id) => setPickedBranch({ customerId, branchId: id })}
+                  placeholder={tb('noBranch')}
+                  options={openBranches.map((b) => ({
+                    value: b.id,
+                    label: b.isDefault ? `${b.name} · ${tb('defaultTag')}` : b.name,
+                    hint: tb('owesAmount', { amount: formatAmount(b.owed) }),
+                  }))}
+                />
+                <p data-testid="sale-branch-hint" className="mt-1 text-xs text-muted-foreground">
+                  {defaultBranch ? (branchId === defaultBranch.id ? tb('pickedDefault') : null) : tb('noDefault')}
+                </p>
+              </div>
+            )}
+            <div className="@max-4xl:col-span-2">
+              <label htmlFor={`${formId}-ordered-on`} className="mb-1 block text-sm font-medium text-foreground">
+                {samples ? t('samples.leftOn') : t('saleDate')}
+                <FieldMark required />
+              </label>
+              <DatePicker
+                id={`${formId}-ordered-on`}
+                name="orderedOn"
+                required
+                disableFuture
+                // A sale from samples cannot predate the day they were left.
+                min={fromSamples?.leftOn}
+                value={orderedOn}
+                onChange={(day) => {
+                  setOrderedOn(day || businessToday());
+                  // A refusal about the stock on another day no longer applies.
+                  setRefusal(null);
+                }}
+              />
+              {orderedOn < businessToday() && !samples && (
+                <p data-testid="back-dated-note" className="mt-1 text-xs text-muted-foreground">
+                  {t('backDatedNote')}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-foreground">{t('channel')}</label>
+              <Select
+                name="channel"
+                value={channel}
+                placeholder={tph('chooseChannel')}
+                onChange={applyChannel}
+                // A walk-in buys at retail; the server refuses anything else.
+                disabled={walkIn}
+                options={[
+                  { value: 'B2B', label: t('b2b') },
+                  { value: 'B2C', label: t('b2c') },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-foreground">{t('currency')}</label>
+              <Select
+                name="currency"
+                value={currency}
+                placeholder={tph('chooseCurrency')}
+                onChange={setCurrency}
+                options={['EGP', 'USD', 'AED'].map((c) => ({ value: c, label: c }))}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Leaving samples adds nothing from samples: the list is only the hint there. */}
+        <SamplesAtShopHint
+          // Another shop's samples start folded again.
+          key={customerId}
+          folds
+          orders={heldAtShop}
+          onOpen={onOpenSamples}
+          onAdd={samples ? undefined : addFromSample}
+          onAddAll={samples ? undefined : addAllSamples}
+          isAdded={isAdded}
+          orderBranch={orderBranch}
+        />
+
+        <section
+          aria-label={t('items')}
+          onKeyDown={lineEnter}
+          className="flex flex-col @max-4xl:gap-3 @4xl:rounded-xl @4xl:border @4xl:border-border"
+        >
+          <div
+            aria-hidden="true"
+            className={cn(
+              'hidden rounded-t-[11px] bg-foreground px-3 py-2.5 font-bold text-background dark:bg-background dark:text-muted-foreground @4xl:grid',
+              statLabelFace(locale === 'ar'),
+              rowColumns(samples),
+            )}
+          >
+            <span>#</span>
+            <span>{t('product')}</span>
+            <span>{t('quantity')}</span>
+            <span>{samples ? t('samples.priceOptional') : t('unitPrice')}</span>
+            {!samples && (
+              <>
+                <span>{t('discount')}</span>
+                <span className="text-end">{t('total')}</span>
+              </>
+            )}
+            <span />
+          </div>
+
+          {lines.length === 0 && (
+            <p
+              data-testid="sale-empty"
+              className="px-4 py-6 text-center text-sm text-muted-foreground @max-4xl:rounded-xl @max-4xl:border @max-4xl:border-dashed @max-4xl:border-border"
+            >
+              <span className="@max-4xl:hidden">{ts('empty')}</span>
+              <span className="@4xl:hidden">{ts('emptyPhone')}</span>
+            </p>
+          )}
+
+          <ul ref={linesRef} className={cn('flex flex-col @max-4xl:gap-3', lines.length === 0 && 'hidden')}>
+            {lines.map((line, idx) => {
+              const inStock = stockFor(line.productId, line);
+              const overStock = line.quantity > inStock;
+              const lineTotals = totals.lines[idx];
+              const discountTooLarge = lineTotals.discountCents > lineTotals.grossCents;
+              const listPrice = listFor(line.productId, channel);
+              const list = listPrice ? Number(listPrice.amount) : null;
+              const product = products.find((p) => p.id === line.productId);
+              const name = product ? localName(product, locale) : line.productId;
+              const category = product ? localName(product.category, locale) : '';
+              const id = `${formId}-${line.key}`;
+              return (
+                <li
+                  key={line.key}
+                  data-testid="sale-line"
+                  data-line={line.key}
+                  data-product-id={line.productId}
+                  className={cn(
+                    'relative grid gap-x-2 gap-y-2.5 bg-card @max-4xl:rounded-xl @max-4xl:border @max-4xl:border-border @max-4xl:p-3',
+                    '@4xl:items-start @4xl:border-t @4xl:border-border @4xl:px-3 @4xl:py-2.5 @4xl:first:border-t-0',
+                    // A card: the quantity beside the line's total, the price beside
+                    // the discount, each wide enough for its longest value.
+                    'grid-cols-2',
+                    rowColumns(samples),
+                  )}
+                >
+                  <span aria-hidden="true" className="hidden pt-2 text-xs text-muted-foreground tabular-nums @4xl:block">
+                    {formatNumber(idx + 1)}
+                  </span>
+                  <div className="min-w-0 @max-4xl:col-span-full @max-4xl:pe-10">
+                    <p className="text-sm leading-snug font-semibold text-foreground">
+                      <LatinText>{name}</LatinText>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {category ? `${category} · ` : ''}
+                      {formatNumber(inStock)} {t('inStock')}
+                      {product && !isOffered(product) && ` · ${t('inactiveTag')}`}
+                      {list == null ? (
+                        <> · {t('noChannelPrice', { channel: codeLabel('channel', channel) })}</>
+                      ) : Number(line.unitPrice) !== list ? (
+                        <>
+                          {' · '}
+                          {codeLabel('channel', channel)}{' '}
+                          <span dir="ltr">{formatNumber(list, { maximumFractionDigits: 2 })}</span>
+                        </>
+                      ) : (
+                        listPrice?.source === 'DEFAULT' && (
+                          // The line holds the default: say where it came from.
+                          <>
+                            {' · '}
+                            <DefaultPriceHint price={listPrice} className="" />
+                          </>
                         )
-                      }
-                      placeholder={tph('chooseProduct')}
-                      searchPlaceholder={tph('searchProducts')}
-                      // A name and "category · N in stock" under it: wider
-                      // than the field on a phone (UI audit M2).
-                      listMinWidth="18rem"
-                      options={products
-                        // Switched off, it is sold from the shelf until the
-                        // shelf is empty, then it leaves (§3, owner 2026-10-14).
-                        .filter((p) => isSellable(p, stockFor(p.id, line)))
-                        .map((p) => {
-                        const available = stockFor(p.id, line);
-                        const { category, ...option } = productPickerOption(p, locale);
-                        return {
-                          value: p.id,
-                          ...option,
-                          // The count belongs where the product is chosen, not
-                          // in an error after the order is built.
-                          // Tag last, so a hint in either language still starts with the category
-                          // and lines up with its neighbours (the Arabic tag first flipped the line).
-                          hint: `${category ? `${category} · ` : ''}${formatNumber(available)} ${t('inStock')}${isOffered(p) ? '' : ` · ${t('inactiveTag')}`}`,
-                          disabled: available <= 0,
-                        };
-                      })}
-                    />
+                      )}
+                    </p>
                     {line.fromSamples &&
                       (() => {
                         const sample = line.fromSamples;
                         const tag = { orderNo: sample.orderNo, units: formatNumber(sample.units) };
                         // Another branch's samples (or the owner's, on a branch's
                         // order) say whose they are, so taking them is deliberate.
-                        const otherBranch =
-                          branchAware && sampleBranchId({ branch: sample.branch }) !== orderBranchId;
+                        const otherBranch = branchAware && sampleBranchId({ branch: sample.branch }) !== orderBranchId;
                         return (
                           <p
                             data-testid="sale-line-from-sample"
                             data-other-branch={otherBranch ? 'true' : undefined}
-                            className="mt-1 flex items-center gap-1 text-[11px] font-medium text-accent-900"
+                            className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning"
                           >
                             <PackageOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             <span className="min-w-0">
@@ -999,121 +1250,122 @@ export function SaleOrderForm({
                         );
                       })()}
                   </div>
-                  <RowAction labelClassName="mb-1 block text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-                      aria-label={t('removeItem')}
-                      title={t('removeItem')}
-                      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-destructive hover:text-destructive/80 sm:size-9"
-                    >
-                      <MinusCircle className="h-4 w-4" />
-                    </button>
-                  </RowAction>
-                </div>
 
-                {/* Row 2: quantity / price / discount, with room for their values. */}
-                <div
-                  className={`field-row mt-2 grid gap-2 ${
-                    samples
-                      ? 'grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)]'
-                      : 'grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)_minmax(0,1fr)]'
-                  }`}
-                >
-                  <div>
-                    <label className="mb-1 block text-xs text-muted-foreground">{t('quantity')}</label>
-                    <input
-                      type="number"
-                      placeholder={tph('quantitySmall')}
-                      data-field="quantity"
-                      value={line.quantity}
-                      onChange={(e) => update(line.key, { quantity: Number(e.target.value) })}
-                      {...selectOnFocus}
-                      className={`${fieldClass} ${
-                        overStock
-                          ? 'border-destructive focus:ring-destructive'
-                          : 'border-border focus:ring-ring'
-                      }`}
-                    />
+                  {/* Two big buttons and a number need the whole row on the narrowest phone. */}
+                  <div className="min-w-0 @max-[18rem]:col-span-full">
+                    <div
+                      className={cn(
+                        'flex h-12 overflow-hidden rounded-lg border bg-card focus-within:ring-2 @4xl:h-9',
+                        overStock ? 'border-destructive focus-within:ring-destructive' : 'border-border focus-within:ring-ring',
+                      )}
+                    >
+                      <Step
+                        label={ts('less')}
+                        icon={Minus}
+                        disabled={line.quantity <= 1}
+                        onClick={() => update(line.key, { quantity: Math.max(1, line.quantity - 1) })}
+                      />
+                      <label htmlFor={`${id}-qty`} className="sr-only">
+                        {t('quantity')}
+                      </label>
+                      <input
+                        id={`${id}-qty`}
+                        type="number"
+                        placeholder={tph('quantitySmall')}
+                        data-field="quantity"
+                        value={line.quantity}
+                        onChange={(e) => update(line.key, { quantity: Number(e.target.value) })}
+                        {...selectOnFocus}
+                        aria-invalid={overStock || undefined}
+                        className={cn(
+                          'min-w-0 flex-1 [appearance:textfield] border-x border-border bg-transparent px-2 text-base font-semibold tabular-nums outline-none! [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none @4xl:text-sm',
+                          overStock ? 'text-destructive' : 'text-foreground',
+                        )}
+                      />
+                      <Step label={ts('more')} icon={Plus} onClick={() => update(line.key, { quantity: line.quantity + 1 })} />
+                    </div>
                     {overStock && (
-                      <p className="mt-1 text-[11px] text-destructive">
+                      <p className="mt-1 text-xs text-destructive">
                         {formatNumber(inStock)} {t('inStock')}
                       </p>
                     )}
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-muted-foreground">
-                      {samples ? t('samples.priceOptional') : t('unitPrice')}
-                    </label>
+
+                  <LineField id={`${id}-price`} label={samples ? t('samples.priceOptional') : t('unitPrice')}>
                     <MoneyInput
+                      id={`${id}-price`}
                       placeholder={tph('money')}
                       data-field="unitPrice"
                       value={line.unitPrice || ''}
-                      onChange={(raw) =>
-                        update(line.key, { unitPrice: Number(raw), priceTyped: true })
-                      }
-                      className={`${fieldClass} border-border text-start focus:ring-ring`}
+                      onChange={(raw) => update(line.key, { unitPrice: Number(raw), priceTyped: true })}
+                      className={cn(inputClass, fieldState(false))}
                     />
-                    {line.productId && list == null && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {t('noChannelPrice', { channel: codeLabel('channel', channel) })}
-                      </p>
-                    )}
-                    {line.productId && list != null && Number(line.unitPrice) !== list && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {codeLabel('channel', channel)} <span dir="ltr">{formatNumber(list, { maximumFractionDigits: 2 })}</span>
-                      </p>
-                    )}
-                    {/* The line holds the default: say where it came from. */}
-                    {line.productId && list != null && Number(line.unitPrice) === list && (
-                      <DefaultPriceHint price={listPrice} className="mt-1 block text-[11px] text-muted-foreground" />
-                    )}
-                  </div>
+                  </LineField>
                   {!samples && (
-                  <div>
-                    <label className="mb-1 block text-xs text-muted-foreground">{t('discount')}</label>
-                    <MoneyInput
-                      placeholder={tph('discount')}
-                      data-field="discount"
-                      value={line.discount || ''}
-                      onChange={(raw) => update(line.key, { discount: Number(raw) })}
-                      aria-invalid={discountTooLarge || undefined}
-                      className={`${fieldClass} text-start ${
-                        discountTooLarge
-                          ? 'border-destructive focus:ring-destructive'
-                          : 'border-border focus:ring-ring'
-                      }`}
-                    />
-                    {discountTooLarge && (
-                      <p className="mt-1 text-[11px] text-destructive">{t('discountTooLarge')}</p>
-                    )}
-                  </div>
+                    <LineField id={`${id}-discount`} label={t('discount')}>
+                      <MoneyInput
+                        id={`${id}-discount`}
+                        placeholder={formatNumber(0)}
+                        data-field="discount"
+                        value={line.discount || ''}
+                        onChange={(raw) => update(line.key, { discount: Number(raw) })}
+                        aria-invalid={discountTooLarge || undefined}
+                        className={cn(inputClass, fieldState(discountTooLarge))}
+                      />
+                      {discountTooLarge && <p className="mt-1 text-xs text-destructive">{t('discountTooLarge')}</p>}
+                    </LineField>
                   )}
-                </div>
+                  {/* Samples have no line total: the order says "No charge yet" once. */}
+                  {!samples && (
+                    <p
+                      data-testid="line-total"
+                      className="text-end text-sm font-semibold whitespace-nowrap text-foreground tabular-nums @max-4xl:col-start-2 @max-4xl:row-start-2 @max-4xl:self-center @max-[18rem]:col-span-full @max-[18rem]:row-start-auto @max-[18rem]:flex @max-[18rem]:justify-between @4xl:pt-2"
+                    >
+                      <span className="block text-xs font-normal text-muted-foreground @4xl:sr-only">{t('lineTotal')} </span>
+                      <Money value={lineTotals.lineTotalCents / 100} currency={currency} />
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLines((prev) => prev.filter((l) => l.key !== line.key));
+                      if (!isPhone) searchRef.current?.focus();
+                    }}
+                    aria-label={t('removeItem')}
+                    title={t('removeItem')}
+                    className="flex size-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive @max-4xl:absolute @max-4xl:end-0.5 @max-4xl:top-0.5 @4xl:size-9 @4xl:text-destructive"
+                  >
+                    <X className="size-4.5 @4xl:hidden" />
+                    <Trash2 className="hidden size-4 @4xl:block" />
+                  </button>
+                  {!samples && !line.fromSamples && priceCheck?.lines[idx]?.belowCost && (
+                    <div className="col-span-full @4xl:ps-8">
+                      <BelowCostLine check={priceCheck.lines[idx]} className="" />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
 
-                {/* Samples have no line total: the order says "No charge yet" once. */}
-                {!samples && (
-                <div className="mt-2 flex items-center justify-between gap-2 text-sm">
-                  <span className="text-xs text-muted-foreground">{t('lineTotal')}</span>
-                  <span className="whitespace-nowrap font-medium text-foreground" data-testid="line-total">
-                    <Money value={lineTotals.lineTotalCents / 100} currency={currency} />
-                  </span>
-                </div>
-                )}
-                {!samples && !line.fromSamples && <BelowCostLine check={priceCheck?.lines[idx]} />}
-              </li>
-            );
-          })}
-        </ul>
+          {/* After the lines, as Tab goes; above them where they are cards, so it
+              stays in reach however long the order grows. */}
+          <div className="@max-4xl:order-first @max-4xl:sticky @max-4xl:-top-6 @max-4xl:z-10 @max-4xl:bg-card @max-4xl:py-1 @4xl:border-t @4xl:border-border">
+            <ProductSearch
+              products={searchable}
+              currency={currency}
+              onAdd={addProduct}
+              inputRef={searchRef}
+              invalid={checked && lines.length === 0}
+            />
+          </div>
+        </section>
 
         {/* "They're buying" (§4, owner 2026-10-27): what is removed or lowered
             stays a sample unless marked Returned. */}
         {fromSamples && unbought.length > 0 && (
-          <div
-            data-testid="samples-not-bought"
-            className="mt-3 rounded-lg border border-accent-300 bg-accent-50 px-3 py-2.5 text-sm text-accent-900"
-          >
-            <p className="font-medium">{t('samples.notBoughtTitle')}</p>
+          <Note testId="samples-not-bought" icon={Undo2}>
+            <p className="font-semibold">{t('samples.notBoughtTitle')}</p>
             <p className="text-xs">{t('samples.notBoughtHint')}</p>
             <ul className="mt-2 space-y-2">
               {unbought.map((p) => {
@@ -1125,9 +1377,10 @@ export function SaleOrderForm({
                   );
                 const name = product ? localName(product, locale) : p.productId;
                 const choice = (on: boolean) =>
-                  `min-h-11 cursor-pointer rounded-md px-3 py-1 text-xs font-medium sm:min-h-0 ${
-                    on ? 'bg-accent-600 text-primary-foreground' : 'text-accent-900 hover:bg-accent-100'
-                  }`;
+                  cn(
+                    'min-h-11 cursor-pointer rounded-md px-3 py-1 text-xs font-medium sm:min-h-8',
+                    on ? 'bg-warning text-background' : 'text-foreground hover:bg-muted',
+                  );
                 return (
                   <li
                     key={p.productId}
@@ -1138,7 +1391,7 @@ export function SaleOrderForm({
                     <span className="min-w-0 break-words">
                       {t('samples.notBoughtLine', { units: formatNumber(p.units), product: name })}
                     </span>
-                    <span role="radiogroup" aria-label={name} className="inline-flex rounded-lg border border-accent-400 bg-background p-0.5">
+                    <span role="radiogroup" aria-label={name} className="inline-flex rounded-lg border border-warning/40 bg-card p-0.5">
                       <button
                         type="button"
                         role="radio"
@@ -1164,152 +1417,99 @@ export function SaleOrderForm({
                 );
               })}
             </ul>
-          </div>
+          </Note>
         )}
 
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-          <span className="text-sm font-semibold text-foreground">{t('orderTotal')}</span>
-          <span className="flex items-center gap-2">
-            {walkIn && (
-              <span
-                data-testid="walk-in-paid-badge"
-                className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
-              >
-                {t('paid')}
-              </span>
-            )}
-            <span className="text-base font-bold text-foreground" data-testid="order-total">
-              {samples ? (
-                <span className="text-sm font-semibold text-accent-800">{t('samples.noCharge')}</span>
-              ) : (
-                <Money value={totals.subtotalCents / 100} currency={currency} />
-              )}
+        {!samples && <BelowCostTotal result={priceCheck} />}
+
+        {checked && missing.length > 0 ? (
+          <p ref={alertRef} role="alert" data-testid="form-problem" className={ALERT}>
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0">
+              {tv('requiredNamed', { fields: missing.join(locale === 'ar' ? '، ' : ', ') })}
             </span>
-          </span>
-        </div>
-        {walkIn && (
-          <p
-            data-testid="walk-in-paid"
-            className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground"
-          >
-            <Wallet className="h-3.5 w-3.5 shrink-0" />
-            {t('walkInPaidBy', { method: codeLabel('paymentMethod', method) })}
           </p>
+        ) : (
+          refusal && (
+            <p ref={alertRef} role="alert" className={ALERT}>
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0">{refusal}</span>
+            </p>
+          )
         )}
-        {!samples && <BelowCostTotal result={priceCheck} className="mt-2" />}
-      </div>
-
-      {checked && missing.length > 0 ? (
-        <p
-          role="alert"
-          data-testid="form-problem"
-          className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {tv('requiredNamed', { fields: missing.join(locale === 'ar' ? '، ' : ', ') })}
-        </p>
-      ) : (
-        refusal && (
-          <p
-            role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            {refusal}
-          </p>
-        )
-      )}
-    </form>
+      </form>
     </Dialog>
   );
 }
 
-/**
- * The samples switch (§4, samples at shops): amber, the colour of "not a sale
- * yet", with its one-line explanation under the label. A typed `button` with
- * `role="switch"`, so it never submits the form it sits in; the whole row is
- * the touch target.
- *
- * Both lines are accent-900 on accent-50 when on (8.8:1; WCAG AA asks 4.5).
- * No `dark:` variants: the office has one light palette whatever the OS says,
- * and Tailwind's `dark:` follows the OS — on a Mac in dark mode it swapped the
- * text for accent-200/300 while the box stayed pale, which is the unreadable
- * pale-orange-on-pale-orange the owner sent (1.2:1 and 1.5:1, 2026-10-18).
- */
-function SamplesSwitch({
-  on,
-  onToggle,
+const ALERT =
+  'flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive';
+
+/** The table's columns, one definition for its header and its lines. */
+const rowColumns = (samples: boolean) =>
+  samples
+    ? '@4xl:grid-cols-[1.5rem_minmax(0,1fr)_8.5rem_8.5rem_2.25rem] @4xl:gap-x-3'
+    : '@4xl:grid-cols-[1.5rem_minmax(0,1fr)_8.5rem_7rem_6.25rem_8.5rem_2.25rem] @4xl:gap-x-3';
+
+/** A line's field: named by the table's header, or inside its own box where a line is a card. */
+function LineField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <div className="relative min-w-0">
+      <label
+        htmlFor={id}
+        className="pointer-events-none absolute start-2.5 top-1 max-w-[calc(100%-1.25rem)] truncate text-[11px] leading-4 text-muted-foreground @4xl:sr-only"
+      >
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function Step({
   label,
-  hint,
+  icon: Icon,
+  onClick,
+  disabled,
 }: {
-  on: boolean;
-  onToggle: () => void;
   label: string;
-  hint: string;
+  icon: typeof Plus;
+  onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={on}
-      data-testid="samples-switch"
-      onClick={onToggle}
-      className={`flex w-full cursor-pointer touch-manipulation select-none items-start gap-3 rounded-lg border px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        on
-          ? 'border-accent-400 bg-accent-50'
-          : 'border-border bg-card hover:bg-muted'
-      }`}
+      // The keyboard types the number; Tab goes from it to the price.
+      tabIndex={-1}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="flex w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-50 @4xl:w-8"
     >
-      <span
-        aria-hidden
-        className={`relative mt-0.5 inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-          on ? 'bg-accent-500' : 'bg-muted-foreground/30'
-        }`}
-      >
-        <span
-          className={`inline-block size-3 rounded-full bg-background shadow transition-transform duration-150 ${
-            on ? 'translate-x-3.5 rtl:-translate-x-3.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-          }`}
-        />
-      </span>
-      <span className="min-w-0">
-        <span className={`block text-sm font-medium ${on ? 'text-accent-900' : 'text-foreground'}`}>
-          {label}
-        </span>
-        <span className={`block text-xs ${on ? 'text-accent-900' : 'text-muted-foreground'}`}>
-          {hint}
-        </span>
-      </span>
+      <Icon className="size-4" />
     </button>
   );
 }
 
-/**
- * The walk-in switch: a `button` with `role="switch"`, typed so it never
- * submits the form it sits in. The visible track is small enough to share the
- * label row; the `before:` layer stretches the touch area to 44px tall.
- */
-function WalkInSwitch({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
+function Owes({ amount }: { amount: number }) {
+  const ts = useTranslations('sales.sheet');
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      data-testid="walk-in-switch"
-      onClick={onToggle}
-      className="relative inline-flex cursor-pointer touch-manipulation select-none items-center gap-2 rounded-full text-xs font-medium text-foreground before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <span data-testid="sale-owes" className="block font-medium text-info">
+      {ts.rich('owes', { amount: () => <Money value={amount} className="whitespace-nowrap" /> })}
+    </span>
+  );
+}
+
+/** Amber, the colour of "not a sale yet" (§4, samples at shops). */
+function Note({ testId, icon: Icon, children }: { testId: string; icon: typeof Plus; children: ReactNode }) {
+  return (
+    <div
+      data-testid={testId}
+      className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-foreground"
     >
-      {label}
-      <span
-        aria-hidden
-        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-          on ? 'bg-primary' : 'bg-muted-foreground/30'
-        }`}
-      >
-        <span
-          className={`inline-block size-3 rounded-full bg-background shadow transition-transform duration-150 ${
-            on ? 'translate-x-3.5 rtl:-translate-x-3.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-          }`}
-        />
-      </span>
-    </button>
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
   );
 }

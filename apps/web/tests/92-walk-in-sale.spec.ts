@@ -306,7 +306,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await choose(page, combo(form, 3), product.name);
     await expect(inputOf(lineOf(form, 0), 'unitPrice')).toHaveValue(String(TRADE));
 
-    await form.getByRole('switch', { name: en.sales.walkIn }).click();
+    await form.getByRole('radio', { name: en.sales.walkIn }).click();
     await expect(form.locator('[data-quick-create="customer"]')).toHaveCount(0);
     await expect(form.getByText(shop.displayName)).toHaveCount(0);
     await expect(combo(form, 0)).toContainText(en.codes.paymentMethod.CASH);
@@ -328,10 +328,10 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await choose(page, combo(form, 3), product.name);
     await inputOf(lineOf(form, 0), 'unitPrice').fill('400');
 
-    const sw = form.getByRole('switch', { name: en.sales.walkIn });
+    const sw = form.getByRole('radio', { name: en.sales.walkIn });
     await sw.click();
     await expect(inputOf(lineOf(form, 0), 'unitPrice')).toHaveValue('400');
-    await sw.click();
+    await form.getByRole('radio', { name: en.sales.sheet.shopOrder }).click();
     await expect(inputOf(lineOf(form, 0), 'unitPrice')).toHaveValue('400');
     await expect(combo(form, 0)).toContainText(shop.displayName);
     await expect(combo(form, 1)).toContainText(en.sales.b2b);
@@ -343,7 +343,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await loginIn(page, 'en');
     await openSales(page);
     const form = await openNewOrder(page);
-    await form.getByRole('switch', { name: en.sales.walkIn }).click();
+    await form.getByRole('radio', { name: en.sales.walkIn }).click();
     await choose(page, combo(form, 0), en.codes.paymentMethod.MOBILE_WALLET);
     await choose(page, combo(form, 3), product.name);
     await inputOf(lineOf(form, 0), 'quantity').fill('2');
@@ -389,7 +389,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await loginIn(page, 'en');
     await openSales(page);
     const form = await openNewOrder(page);
-    await form.getByRole('switch', { name: en.sales.walkIn }).click();
+    await form.getByRole('radio', { name: en.sales.walkIn }).click();
     await choose(page, combo(form, 0), en.codes.paymentMethod.CHEQUE);
     await choose(page, combo(form, 3), product.name);
     await inputOf(lineOf(form, 0), 'quantity').fill('5');
@@ -398,7 +398,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     const alert = form.getByRole('alert');
     await expect(alert).toBeVisible();
     await expect(alert).not.toContainText('unexpected');
-    await expect(form.getByRole('switch', { name: en.sales.walkIn })).toHaveAttribute('aria-checked', 'true');
+    await expect(form.getByRole('radio', { name: en.sales.walkIn })).toHaveAttribute('aria-checked', 'true');
     await expect(combo(form, 0)).toContainText(en.codes.paymentMethod.CHEQUE);
     await expect(inputOf(lineOf(form, 0), 'quantity')).toHaveValue('5');
     await expect(inputOf(lineOf(form, 0), 'unitPrice')).toHaveValue(String(RETAIL));
@@ -413,6 +413,7 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await showAllSales(page);
     await page.getByPlaceholder(en.sales.search).fill(sold.body.data.orderNo);
     await page.locator(`[data-testid="sale-row"][data-order-no="${sold.body.data.orderNo}"]`).press('Enter');
+    await page.getByTestId('order-more').click();
     await page.getByRole('button', { name: en.sales.recordReturn }).click();
     const refund = page.getByRole('combobox').filter({ hasText: en.sales.cashRefund });
     await expect(refund).toBeVisible();
@@ -420,24 +421,28 @@ test.describe('Walk-in on the sale form (§4, W2)', () => {
     await expect(page.getByRole('option', { name: en.sales.creditNote })).toHaveCount(0);
   });
 
-  test('TC-WI-17: at 390px in Arabic the switch row fits, the sale button is the only primary, and nothing scrolls sideways', async ({ page, request }) => {
+  test('TC-WI-17: at 390px in Arabic the kinds fit one row, the sale button is the only primary, and nothing scrolls sideways', async ({ page, request }) => {
     const { product } = await pricedStock(request, 'WI17');
     await page.setViewportSize({ width: 390, height: 844 });
     await loginIn(page, 'ar');
     await openSales(page, ar);
     const form = await openNewOrder(page, ar);
-    const sw = form.getByRole('switch', { name: ar.sales.walkIn });
+    const sw = form.getByRole('radio', { name: ar.sales.walkIn });
     await sw.click();
     await expect(sw).toHaveAttribute('aria-checked', 'true');
-    await choose(page, combo(form, 3), product.name);
+    // The fields fold to a line saying how it is paid; Change opens them.
+    await expect(form.getByTestId('sale-buyer')).toContainText(ar.codes.paymentMethod.CASH);
+    await choose(page, form.getByTestId('sale-product-search'), product.name);
 
-    // The switch sits on the label row, at the row's end — the left in Arabic.
-    const swBox = (await sw.boundingBox())!;
-    const methodBox = (await combo(form, 0).boundingBox())!;
-    expect(swBox.y + swBox.height).toBeLessThanOrEqual(methodBox.y + 1);
-    expect(swBox.x).toBeLessThan(methodBox.x + methodBox.width / 2);
+    // The three kinds share one row, each a full touch target.
+    const boxes = await Promise.all(
+      ['shop-order-switch', 'walk-in-switch', 'samples-switch'].map(async (id) => (await form.getByTestId(id).boundingBox())!),
+    );
+    expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+    for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
     await expect(form.getByRole('button', { name: ar.sales.sellAndTakePayment })).toBeVisible();
     await expect(form.getByRole('button', { name: ar.sales.saveDraft })).toHaveCount(0);
+    await form.getByTestId('sale-buyer-change').click();
     await expect(form.getByTestId('walk-in-paid')).toContainText(ar.codes.paymentMethod.CASH);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

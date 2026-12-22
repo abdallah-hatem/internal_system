@@ -47,7 +47,9 @@ vi.mock('@/lib/api', () => ({
           data: { data: rows, meta: { nextCursor: null, page: 1, pageSize: 10, total: rows.length, totalPages: 1 } },
         });
       if (url === '/sales/orders') return page(data.orders);
-      if (/^\/sales\/orders\/[^/]+\/history$/.test(url)) return Promise.resolve({ data: { data: null } });
+      if (/^\/sales\/orders\/[^/]+\/history$/.test(url)) {
+        return Promise.resolve({ data: { data: { events: [], products: [], owes: '0.00', replayedOwes: '0.00' } } });
+      }
       // No shop here holds samples (it would otherwise read as an order with id "samples-at-shop").
       if (url.startsWith('/sales/orders/samples-at-shop')) return Promise.resolve({ data: { data: [] } });
       const m = url.match(/^\/sales\/orders\/([^/]+)$/);
@@ -163,7 +165,7 @@ describe('Confirm & paid in the order popup', () => {
     renderPage();
     await openOrder(orderNo);
     // The popup has drawn the order before anything is said about its buttons.
-    await screen.findByTestId('tab-orderDetails');
+    await screen.findByTestId('order-details');
     expect(screen.queryByTestId('order-confirm-paid')).toBeNull();
   });
 
@@ -243,17 +245,10 @@ function renderForm(onSaved = vi.fn()) {
   return { onSaved };
 }
 
-/** Open a picker (the nth combobox) and click an option by its label. */
-function pick(nth: number, label: string) {
-  fireEvent.click(screen.getAllByRole('combobox')[nth]);
-  fireEvent.click(screen.getByRole('option', { name: new RegExp(label) }));
-}
 const paidButton = () => screen.queryByTestId('sale-submit-paid') as HTMLButtonElement | null;
-/** The product picker is the last combobox before the lines' own. */
 function pickPiston() {
-  const boxes = screen.getAllByRole('combobox');
-  const productBox = boxes.findIndex((b) => b.closest('[data-testid="sale-line"]'));
-  pick(productBox, 'Piston kit');
+  fireEvent.click(screen.getByTestId('sale-product-search'));
+  fireEvent.click(screen.getByRole('option', { name: /Piston kit/ }));
 }
 
 describe('Confirm & paid in New Order', () => {
@@ -262,8 +257,8 @@ describe('Confirm & paid in New Order', () => {
     const submits = Array.from(screen.getByTestId('sale-order-form').querySelectorAll('button[type="submit"]'));
     expect(submits.map((b) => b.textContent?.trim())).toEqual([
       en.sales.saveDraft,
-      en.sales.createAndConfirm,
       en.sales.confirmAndPaid,
+      en.sales.createAndConfirm,
     ]);
   });
 
@@ -321,11 +316,11 @@ describe('Confirm & paid in New Order', () => {
   it('not offered on a walk-in sale (already paid on confirm) nor on samples (not charged)', () => {
     renderForm();
     expect(paidButton()).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: en.sales.walkIn }));
+    fireEvent.click(screen.getByRole('radio', { name: en.sales.walkIn }));
     expect(paidButton()).toBeNull();
-    fireEvent.click(screen.getByRole('switch', { name: en.sales.walkIn }));
+    fireEvent.click(screen.getByRole('radio', { name: en.sales.sheet.shopOrder }));
     expect(paidButton()).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: new RegExp(en.sales.samples.switch) }));
+    fireEvent.click(screen.getByRole('radio', { name: en.sales.sheet.samples }));
     expect(paidButton()).toBeNull();
   });
 });

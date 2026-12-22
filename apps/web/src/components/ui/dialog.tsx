@@ -63,6 +63,7 @@ const SIZES = {
   sm: 'max-w-md', // a confirmation, a single field
   md: 'max-w-xl', // a form
   lg: 'max-w-3xl', // a two-column form, a detail view, a table of lines
+  wide: 'max-w-4xl', // a form with what it does beside it
   xl: 'max-w-5xl', // wide tables
 } as const;
 
@@ -85,6 +86,17 @@ export interface DialogProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title
   /** When set, body and footer are one form, so the footer's submit and Enter submit it. */
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   size?: DialogSize;
+  /**
+   * The redesigned pop-ups (owner 2026-12-22): the title in the display face,
+   * and on a phone a sheet that rises from the foot of the screen instead of a
+   * floating card. `full` takes the whole height, so its footer never moves as
+   * the body grows; `fit` is as tall as what it holds.
+   */
+  sheet?: 'full' | 'fit';
+  /** Beside the title, on its line: a status. Not part of the dialog's name. */
+  titleEnd?: ReactNode;
+  /** In the header, before the X: a switch or a quiet action that never scrolls away. */
+  headerEnd?: ReactNode;
   /** A save in flight: Escape, the scrim and the X do nothing until it ends. */
   busy?: boolean | (() => boolean);
   /** The X in the header. A confirmation whose footer already says Cancel may drop it. */
@@ -105,6 +117,9 @@ export function Dialog({
   size = 'md',
   busy = false,
   showClose = true,
+  sheet,
+  titleEnd,
+  headerEnd,
   bodyClassName,
   cardProps,
   className,
@@ -171,6 +186,8 @@ export function Dialog({
       // reached the bottom edge — an empty strip on every phone (owner 2026-10-17).
       className={cn(
         'fixed inset-0 z-[60] flex items-center justify-center overflow-hidden p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]',
+        // The sheet reaches the foot of the screen; the card pads the indicator.
+        sheet && 'max-sm:items-end max-sm:px-0 max-sm:pt-[max(0.625rem,env(safe-area-inset-top,0px))] max-sm:pb-0',
         className,
       )}
     >
@@ -194,14 +211,25 @@ export function Dialog({
         className={cn(
           'relative flex max-h-full w-full max-w-[calc(100vw-2rem)] flex-col rounded-2xl bg-card text-card-foreground shadow-xl outline-none',
           SIZES[size],
+          sheet && 'max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:pb-[env(safe-area-inset-bottom,0px)]',
+          sheet === 'full' && 'max-sm:h-full',
           cardProps?.className,
         )}
       >
-        <div data-dialog-header="" className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-6 py-4">
+        <div data-dialog-header="" className={cn('flex shrink-0 justify-between gap-3 border-b border-border px-6 py-4', headerEnd ? 'items-center' : 'items-start')}>
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-foreground [overflow-wrap:anywhere]">
-              {title}
-            </h2>
+            <div className={titleEnd ? 'flex flex-wrap items-center gap-x-2.5 gap-y-1' : undefined}>
+              <h2
+                id={titleId}
+                className={cn(
+                  'text-foreground [overflow-wrap:anywhere]',
+                  sheet ? 'apex-heading text-2xl leading-tight font-extrabold rtl:text-xl' : 'text-lg font-semibold',
+                )}
+              >
+                {title}
+              </h2>
+              {titleEnd}
+            </div>
             {subtitle && (
               <p data-testid="dialog-subtitle" className="text-sm text-muted-foreground">
                 <LatinText truncate>{subtitle}</LatinText>
@@ -213,6 +241,7 @@ export function Dialog({
               </p>
             )}
           </div>
+          {headerEnd && <div className="ms-auto flex shrink-0 items-center">{headerEnd}</div>}
           {showClose && (
             <button
               type="button"

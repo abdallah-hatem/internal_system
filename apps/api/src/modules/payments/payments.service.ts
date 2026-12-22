@@ -20,7 +20,6 @@ import {
   businessDay,
   businessToday,
   calendarRange,
-  endOfBusinessDay,
 } from '../../common/dates';
 import { AuditService } from '../audit/audit.service';
 
@@ -30,6 +29,7 @@ import { OWED_STATUSES, owedBy } from '../../common/customer-balance';
 import { owedByOneBranch } from '../../common/customer-branches';
 import { isUuid } from '../../common/uuid';
 import { isSamplesStatus } from '../../common/samples';
+import { splitOldestFirst } from '../../common/payment-split';
 import type { Prisma } from '@prisma/client';
 
 /** The Payments list's orders; the first is the default. Each ends on `id`. */
@@ -490,24 +490,26 @@ export class PaymentsService {
       select: { id: true, outstanding: true, orderNo: true, orderedAt: true },
     });
     // Only orders sold on or before the day the money came in (§7a).
-    const until = endOfBusinessDay(paymentDay(payment.receivedOn));
+    const { parts, blockedBy } = splitOldestFirst(
+      open.map((order) => ({
+        id: order.id,
+        orderNo: order.orderNo,
+        orderedAt: order.orderedAt,
+        outstanding: Number(order.outstanding),
+        soldOn: businessDay(order.orderedAt),
+      })),
+      amount,
+      paymentDay(payment.receivedOn),
+    );
+    // What is left could only go on a sale made after this payment.
+    if (blockedBy) throw paymentBeforeOrder(blockedBy, payment.receivedOn);
     const done: { audit: unknown }[] = [];
-    // In cents, so 0.1 + 0.2 never leaves a 0.0000001 to allocate.
-    let left = Math.round(amount * 100);
-    for (const order of open) {
-      if (left <= 0) break;
-      if (order.orderedAt >= until) {
-        // What is left could only go on a sale made after this payment.
-        throw paymentBeforeOrder(order, payment.receivedOn);
-      }
-      const take = Math.min(left, Math.round(Number(order.outstanding) * 100));
-      if (take <= 0) continue;
+    for (const { order, cents } of parts) {
       done.push(
-        await this.allocateWithin(tx, payment, order.id, take / 100, {
+        await this.allocateWithin(tx, payment, order.id, cents / 100, {
           chosenByPayer: false,
         }),
       );
-      left -= take;
     }
     return done;
   }

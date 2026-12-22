@@ -729,3 +729,10 @@ pay". A shop that pays on the spot took two steps — Confirm, then Record payme
 - GUESS: in the popup it sits beside Confirm Order (both disabled while either runs); in New Order it is the last
   button, after Create & confirm, so Enter in a field still saves a draft.
 
+### The New order and Order details pop-ups — 2026-12-22 (owner picked option B of each)
+
+- **Enter in New order never saves or confirms.** It adds the product found, then moves on; only the buttons save.
+- **Paid on Order details leaves out reversed payments**, as the invoice does. After a cash refund, total less paid need
+  not equal what is still owed; the timeline beside it explains the difference.
+- **FIXED:** a sale paid in the same step as its confirm (walk-in, Confirm & paid) reads as confirmed, then paid. Its
+  history used to list the payment first and warn that the figures disagree. The stored figures were always right.
