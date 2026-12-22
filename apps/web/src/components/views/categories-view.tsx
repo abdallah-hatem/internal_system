@@ -439,7 +439,7 @@ export default function CategoriesPage() {
           onClose={() => setShowCreateModal(false)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setShowCreateModal(false)}
                 className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
@@ -471,7 +471,7 @@ export default function CategoriesPage() {
           onClose={() => setEditingCategory(null)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setEditingCategory(null)}
                 className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
@@ -517,7 +517,7 @@ export default function CategoriesPage() {
           onClose={() => setDeletingCategory(null)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setDeletingCategory(null)}
                 className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"

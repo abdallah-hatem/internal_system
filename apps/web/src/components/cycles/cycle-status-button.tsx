@@ -200,7 +200,7 @@ export function CycleStatusButton({ cycleId, status }: { cycleId: string; status
           busy={move.isPending}
           bodyClassName="space-y-4"
           footer={
-            <button
+            <button data-dialog-cancel=""
               type="button"
               onClick={closeStatus}
               disabled={move.isPending}

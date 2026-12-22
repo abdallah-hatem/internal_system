@@ -695,7 +695,7 @@ export default function LedgerPage() {
           }}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => {
                   setShowReverseModal(false);

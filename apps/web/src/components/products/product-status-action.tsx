@@ -112,7 +112,7 @@ export function ProductStatusAction({
           busy={change.isPending}
           footer={
             <>
-              <Button
+              <Button data-dialog-cancel=""
                 type="button"
                 variant="ghost"
                 onClick={() => setOpen(false)}

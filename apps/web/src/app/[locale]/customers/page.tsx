@@ -250,7 +250,7 @@ function CustomersPageContent() {
           onClose={() => setShowCreateModal(false)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setShowCreateModal(false)}
                 className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
@@ -283,7 +283,7 @@ function CustomersPageContent() {
           onClose={() => setEditingCustomer(null)}
           footer={
             <>
-              <button
+              <button data-dialog-cancel=""
                 type="button"
                 onClick={() => setEditingCustomer(null)}
                 className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"

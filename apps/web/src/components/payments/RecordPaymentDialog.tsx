@@ -353,7 +353,7 @@ function RecordPaymentForm({
       onSubmit={(e) => void submit(e)}
       footer={
         <>
-          <button
+          <button data-dialog-cancel=""
             type="button"
             onClick={onClose}
             disabled={pending}

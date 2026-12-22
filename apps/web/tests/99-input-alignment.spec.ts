@@ -155,7 +155,7 @@ for (const locale of ['en', 'ar'] as Locale[]) {
       await expect(po.locator(NUMERIC).nth(1)).toBeVisible();
       await expectStart(po, locale, 'New purchase order');
       await shot(page, `purchase-${tag}`);
-      await page.getByRole('button', { name: m.common.cancel, exact: true }).filter({ visible: true }).first().click();
+      await page.getByRole('dialog').getByRole('button', { name: m.common.close, exact: true }).click();
       await expect(po.locator(NUMERIC)).toHaveCount(0);
 
       // Import Cycles → New Cycle: the wizard's first step.

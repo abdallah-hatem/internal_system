@@ -202,7 +202,7 @@ export function AmountsForm<P extends AmountsParticipant>({
       </div>
 
       <div className="flex justify-end gap-3">
-        <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted">
+        <button data-dialog-cancel="" type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted">
           {tc('cancel')}
         </button>
         <button

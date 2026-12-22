@@ -365,7 +365,7 @@ function PaymentsPageContent() {
           onClose={() => { setShowAllocateModal(false); setSelectedPayment(null); }}
           footer={
             <>
-              <button type="button" onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
+              <button data-dialog-cancel="" type="button" onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
               <button type="submit"
                 form="payments-1-form" disabled={allocateMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
                 {allocateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -422,7 +422,7 @@ function PaymentsPageContent() {
           onClose={() => { setShowReverseModal(false); setSelectedPayment(null); }}
           footer={
             <>
-              <button type="button" onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
+              <button data-dialog-cancel="" type="button" onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
               <button type="submit"
                 form="payments-2-form" disabled={reverseMutation.isPending} className="px-4 py-2 text-sm bg-chip-destructive text-white rounded-lg hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-2">
                 {reverseMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
