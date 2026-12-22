@@ -42,7 +42,7 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   its own login also stopped the store pass, so the frame was a visitor. The gateway now gives a core partner's or admin
   support's login a one-minute ticket (`/__store-ticket`), and the store swaps it for the day pass (`/__office`, preview
   page only). Visitors still get Coming Soon. After its release, copy `deploy/contabo/check.py` to `/opt/sf` for the new checks.
-- **Design picks** (owner, 2026-12-22, in `docs/design/office/README.md`): Analytics C with today's Sales cash card, Login C,
+- **Design picks** (owner, 2026-12-22; the record is `docs/DESIGN.md`, "Which layout each page has"): Analytics C with today's Sales cash card, Login C,
   Notifications B, New cycle B, Settings B with a dropdown instead of the filter chips, Payments B.
 - **Analytics C and Login C are built** and pushed in 0a895676 at the owner's word (2026-12-22).
   Their Linux visual baselines must be refreshed from CI after the push. New cycle, Settings and Payments are next.
@@ -67,7 +67,8 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Ledger, toast and cycle numbers are built** (731d8dab on `feature/new-cycle-b`, not pushed): Server category; an entry's
   category and note can be corrected, never its money (§9); entry form B; race-stripe toast; two cycles saved in the same
   moment no longer collide (a 500 before, test fails without the lock).
-- **Delete the designs once this batch ships** (owner, 2026-12-22): every mockup, seen or not. Write the picks here first.
+- **The designs are deleted** (owner, 2026-12-22: "delete all even if something i did not see"): `docs/design`, the sample
+  pages in `docs/samples` and every screenshot. The picks are in `docs/DESIGN.md`; git history before this commit has the files.
 - **Store banners are on the live store** (owner, 2026-12-22: "push the 4 banners that we had"): Q58 Max, Headsets, Riding
   gear (Helmets) and Mounts (Phone holders), saved through the app's own settings service, pictures in R2. The first two
   show; the other two need the next release, which keeps a category's banner up while the category lists nothing (§24).
@@ -93,10 +94,13 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   changed, so watch in CI: 104-customer-branches, 104-samples-hint, 99-arabic-search, 99-input-alignment, 99-product-deactivate.
 - **Old, not from this batch:** 13 of the 119 checks in `apps/web/unit/*.test.mjs` fail on c2c7690e too. CI does not run them.
 - **The category column is on the review database** (2026-12-22, all 11 categories still shown) and the batch is pushed to `prod`.
+- **cd3b374b (the pop-ups batch) is live** since 23:19 Cairo, 2026-12-22; check.py passed and all four banners are served.
+  CI for it stopped at one new test that needed a user in an empty database; fixed in cb036b3f.
+- **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things
   stand (the two systems), releases without CI, the rules index and its change list.
-- **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
+- **Phone layout:** three mockups, since deleted. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While
   `/opt/sf/release-now` exists, `release.sh` releases a push as soon as it is built; CI still runs, and a run that has
@@ -368,7 +372,7 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
     2. **Re-audit (`shop/reaudit`) stopped unfinished** — rerun it on v2 after the MSA and login changes.
     3. Then one push of v2 and a fully green CI; final hand-over list (InstaPay details, delivery fees + courier,
        domain, email key, publish products with shop prices). No local servers at hand-over (owner).
-    4. Office mockups await the owner's picks (`docs/design/office/README.md`).
+    4. Office mockups await the owner's picks (since picked or deleted).
   - **Wave 5 (verify):** UI audit of the site and the office's new screens; break-ui; the flake and the theme toggle's
     English-only aria-label.
 - **2026-12-17 — on `v2` (Guided mode, local worktree `../internal_system_v2`, not pushed):**

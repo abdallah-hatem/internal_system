@@ -5,7 +5,7 @@ Full branches are now built from this design (branch `agent-branches-sample`; th
 "A customer with branches"). Differences from this sample: there is no credit limit (the app has none), the payments
 table has no "Went to" column, and a sale order's branch cannot be cleared — with none sent, it goes on the default.
 
-This was a sample only when written. The pages next to this file show how it could look:
+This was a sample only when written. The pages it describes were deleted on 2026-12-22:
 
 - `customer-page.html`: Ahmad Zogmar as the owner, with Mokattam, Master and LS2.
 - `new-order.html`: New Order for him, picking a branch.

@@ -32,7 +32,7 @@ layout each page has"). The old shop-facing store (`apps/storefront`) and its Re
 pictures are in a public R2 bucket and payment screenshots in a private one.
 
 **Before the shop can open:** retail prices (Y20 and Y20 MAX 2 are published without one), delivery fees and a courier,
-the InstaPay details, a helmet picture without the AGV logo, and the owner's word to lift Coming Soon.
+the InstaPay details, the shop's real WhatsApp number (Website CMS still holds a placeholder), a helmet picture without the AGV logo, and the owner's word to lift Coming Soon.
 
 How it is released: `docs/CONTABO_REVIEW.md`. Backups: `docs/CONTABO_BACKUPS.md`. Opening checks:
 `docs/STORE_OPERATIONS.md`. Day to day: `docs/BUILD_LOG.md`.

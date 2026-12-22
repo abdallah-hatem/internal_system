@@ -1,7 +1,6 @@
 /*
- * Night ride — component styles ported from docs/design/shop/night-ride.html
- * (dark) and night-ride-light-home.html (day). Colours come only from
- * tokens.css. The mockup's 900px container breakpoint is a media query here.
+ * Night ride: the shop's component styles, dark and day (docs/DESIGN.md).
+ * Colours come only from tokens.css.
  */
 html { background: var(--carbon); -webkit-text-size-adjust: 100%; }
 body {

@@ -60,7 +60,7 @@
 
 ## Which layout each page has
 
-The owner picked these from mockups, which are deleted once built. This list is the record.
+The owner picked these from mockups, since deleted. This list is the record.
 
 | Page | Layout |
 |---|---|
