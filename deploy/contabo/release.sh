@@ -93,7 +93,8 @@ trap restore ERR INT TERM
 # One at a time: two builds together can use up the server's memory.
 for app in "${apps[@]}"; do
   switched+=("$app")
-  deploy "$app" "$sha" || false
+  # A dropped download fails a whole build (2026-12-22), so a failed one gets a second try.
+  deploy "$app" "$sha" || { echo "Trying $app again"; deploy "$app" "$sha"; } || false
 done
 gate "$work/assets" || false
 trap - ERR INT TERM

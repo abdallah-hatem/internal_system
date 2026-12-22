@@ -23,6 +23,12 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   redesign: the product form is a page, shipments have their own card, Sales opens on Partially paid, a long shop name
   from another spec, clicks before a search landed, and one that ran across noon in Cairo while the greeting changed.
   The Linux screenshots had been taken on another machine, whose text is drawn slightly differently; retaken by CI.
+- **CI on 5d5f78b3 passed** (62 min, 2026-12-22 14:05 Cairo). The first release attempt failed while building the API: the
+  download of a Prisma engine dropped (ECONNRESET), and the script put 2bca5679 back. `release.sh` now gives a failed
+  build a second try; the release was started again at 14:59.
+- **The red tab no longer flashes** (owner, 2026-12-22): the old tab faded out while the new one faded in, so both were
+  half red for about 150 ms. Tabs, sidebar, phone bar, period and filter switches and page numbers now switch in one
+  frame. Guard: `tab-switch.test.tsx`. Committed, not pushed yet.
 - **The office is open to its own login** (owner, 2026-12-22 13:00 Cairo: "remove the key from the admin now"). The
   gate no longer asks for a pass on admin.sfmotostore.com. The API does not limit password guesses, so the gate closes
   the login to an address for 15 minutes after ten wrong ones. The store's Coming Soon, closed checkout and the API
