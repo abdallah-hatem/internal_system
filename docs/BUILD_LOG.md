@@ -102,7 +102,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Costs with no cycle belong to the partners, not to the cycles** (owner, 2026-12-22: "expenses un assigned to cycles should
   be taken from business money like from the 4 partners shares … not recorded against all cycles"), asked after CYC-2026-0003
   showed -430: half of the domain (215) and server (645). Replaces the 2026-11-08 rule. A cost investors should also bear is
-  put on its cycle. Being built on `feature/business-costs`; the 860 already shared to cycles 2 and 3 moves with it.
+  put on its cycle. Built and merged here, not pushed yet: each core partner's share comes off his next payout, oldest cost first;
+  no migration. Checked on the live entries: 860 is 215 for each of the four, undone costs and sales refunds count for
+  nothing, and the one leftovers move carried none of it. GUESSES, marked in §8: early profit is lowered by all he has
+  waiting, on every cycle; a partner who leaves keeps owing his share. API 3,576, web 2,533 tests passed.
 - **A menu tap answers at once** (owner, 2026-12-23: "i click tab nothing happens for a 3 seconds"). Causes: pages waited for
   the server with no loading state, none was fetched ahead, and the gateway sent `no-store` on built code, so the office
   downloaded itself again on every opening. Now the tapped tab is marked at once, an outline shows after 120 ms, menu pages
