@@ -44,6 +44,8 @@ Coolify builds and runs `sf-api`, `sf-shop` and `sf-office` as applications in S
 
 ## Image storage
 
+The store shows product photos straight from the media domain, which Cloudflare caches, at the stored size that fits (thumb 200, card 800, original 1600: `apps/site/src/lib/photo-loader.ts`; owner 2026-12-23). Its own server resizes only the hero picture and the InstaPay code.
+
 Only generated product and banner WebP files go to sfmoto-media. Both interfaces use https://media.sfmotostore.com. Public image links work even during preview, so keep proofs and customer requests on private storage. New uploads get unique names. Cache lifetimes are one day in browsers and seven days on Cloudflare. Purge deleted objects separately when immediate removal is required. Set NEXT_PUBLIC_MEDIA_URL in both frontend builds and supply the five R2 settings only to the API. Keep uploads backed up separately. The media bucket must never contain database backups.
 
 ### Private files

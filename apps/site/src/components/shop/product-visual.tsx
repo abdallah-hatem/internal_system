@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Icon } from '@/components/ui/icons';
+import { photoLoader } from '@/lib/photo-loader';
 
 export function ProductVisual({
   src,
@@ -22,7 +23,7 @@ export function ProductVisual({
   const t = useTranslations('product');
   const [failedSrc, setFailedSrc] = useState<string>();
   if (src && src !== failedSrc) {
-    return <Image src={src} alt={label} fill sizes={sizes} priority={priority} onLoad={onReady} onError={() => { setFailedSrc(src); onReady?.(); }} />;
+    return <Image loader={photoLoader} src={src} alt={label} fill sizes={sizes} priority={priority} onLoad={onReady} onError={() => { setFailedSrc(src); onReady?.(); }} />;
   }
   return (
     <span className="no-photo">
