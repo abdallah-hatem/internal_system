@@ -161,9 +161,10 @@ async function snap(page: Page, name: string, opts: { mask?: Locator[]; target?:
   // differs, so the comparison is near-exact.
   const options = { mask: opts.mask ?? [], threshold: PIXEL_THRESHOLD };
   if (opts.target) await expect(opts.target).toHaveScreenshot(`${name}.png`, options);
-  // Repeated Chromium renders vary by one antialiased edge pixel on
-  // the toolbar icon. Keep the strict colour threshold and dialog match.
-  else await expect(page).toHaveScreenshot(`${name}.png`, { ...options, maxDiffPixels: 1 });
+  // Repeated Chromium renders vary by a few antialiased edge pixels (three on
+  // the Ledger between two runs on one CI machine, 2026-12-22); the smallest
+  // real change measured moved over a hundred. The colour threshold stays strict.
+  else await expect(page).toHaveScreenshot(`${name}.png`, { ...options, maxDiffPixels: 10 });
 }
 
 for (const locale of LOCALES) {
