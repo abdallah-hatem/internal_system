@@ -47,10 +47,7 @@
       "count": 9
     },
     "local/no-raw-colors": {
-      "count": 49
-    },
-    "no-restricted-syntax": {
-      "count": 1
+      "count": 48
     }
   },
   "src/components/cycles/CycleWizard.tsx": {

@@ -1,6 +1,6 @@
 'use client';
 
-import type { MouseEvent, ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Ban, FileSignature } from '@/components/ui/icons';
@@ -13,6 +13,9 @@ import { useDateFormat } from '@/lib/dates';
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
 import { useToast } from '@/components/ui/toast';
 import { CustomerLink } from '@/components/ui/entity-link';
+import { Dialog } from '@/components/ui/dialog';
+import { FormActions } from '@/components/ui/fields';
+import { ValidatedForm } from '@/components/ui/validated-form';
 import { Money } from '@/components/ui/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -75,6 +78,7 @@ export function ContractsList({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const [cancelling, setCancelling] = useState<Plan | null>(null);
   const scoped = !!customerId;
 
   const { items, capped, isLoading, isError, error } = useAllRecords<Plan>(
@@ -87,6 +91,7 @@ export function ContractsList({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       api.post(`/payment-plans/${id}/cancel`, { reason }),
     onSuccess: () => {
+      setCancelling(null);
       addToast(t('cancelled'), 'success');
       void queryClient.invalidateQueries({ queryKey: ['paymentPlans'] });
       void queryClient.invalidateQueries({ queryKey: ['sale'] });
@@ -107,11 +112,6 @@ export function ContractsList({
     if (href) router.push(href);
   };
   const stop = (e: MouseEvent) => e.stopPropagation();
-
-  const cancel = (p: Plan) => {
-    const reason = window.prompt(t('cancelReason'));
-    if (reason && reason.trim().length >= 3) cancelMutation.mutate({ id: p.id, reason });
-  };
 
   /** The order number, opening the contract; or that there is none. */
   const contractCell = (p: Plan) =>
@@ -157,7 +157,7 @@ export function ContractsList({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          cancel(p);
+          setCancelling(p);
         }}
         disabled={cancelMutation.isPending}
         title={t('cancelPlan')}
@@ -380,7 +380,70 @@ export function ContractsList({
           )}
         </>
       )}
+      {cancelling && (
+        <CancelPlanDialog
+          plan={cancelling}
+          busy={cancelMutation.isPending}
+          onClose={() => setCancelling(null)}
+          onConfirm={(reason) => cancelMutation.mutate({ id: cancelling.id, reason })}
+        />
+      )}
     </div>
+  );
+}
+
+/** Why a plan is being cancelled: asked in the app's own dialog, which stays open when the API refuses. */
+function CancelPlanDialog({
+  plan,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  plan: Plan;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const t = useTranslations('contracts');
+  const tc = useTranslations('common');
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog
+      title={t('cancelPlan')}
+      onClose={onClose}
+      data-testid="cancel-plan-dialog"
+      footer={<FormActions form="cancel-plan-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={t('cancelPlan')} busy={busy} />}
+    >
+      <ValidatedForm
+        id="cancel-plan-form"
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onConfirm(reason.trim());
+        }}
+      >
+        <p className="text-sm text-muted-foreground">
+          <bdi>{plan.customer.displayName}</bdi>
+          {plan.saleOrder && <> · <bdi dir="ltr" className="font-mono">{plan.saleOrder.orderNo}</bdi></>}
+        </p>
+        <div>
+          <label htmlFor="cancel-plan-reason" className="mb-1 block text-sm font-medium text-foreground">
+            {t('cancelReason')}
+            <span className="ms-1 text-destructive">*</span>
+          </label>
+          <textarea
+            id="cancel-plan-reason"
+            name="reason"
+            required
+            minLength={3}
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+      </ValidatedForm>
+    </Dialog>
   );
 }
 

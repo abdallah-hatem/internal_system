@@ -214,6 +214,7 @@ function NotificationsPageContent() {
               <Checkbox
                 className="min-h-9 cursor-pointer text-muted-foreground"
                 checked={allChosen}
+                mixed={chosen.length > 0}
                 onChange={() => tick(unreadHere.map((n) => n.id), !allChosen)}
                 label={chosen.length > 0 ? ti('selected', { count: chosen.length }) : ti('selectAll')}
               />
@@ -309,13 +310,13 @@ function NotificationRow({
     >
       {unread ? (
         <Checkbox
-          className="relative z-10 -m-2.5 cursor-pointer p-2.5 pt-[1.15rem]"
+          className="relative z-10 -m-2.5 cursor-pointer p-2.5 pt-[1.1rem]"
           checked={ticked}
           onChange={(e) => onTick(e.target.checked)}
           label={<span className="sr-only">{ti('select', { title: text })}</span>}
         />
       ) : (
-        <span aria-hidden="true" className="w-4 shrink-0" />
+        <span aria-hidden="true" className="w-[18px] shrink-0" />
       )}
       <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full', TONE[n.kind ?? 'none'])}>
         <Icon className="size-[18px]" />
@@ -363,7 +364,7 @@ function NotificationRow({
 function NotificationRowSkeleton() {
   return (
     <div data-testid="skeleton-row" className="flex items-start gap-3 px-4 py-3.5">
-      <span className="w-4 shrink-0" />
+      <span className="w-[18px] shrink-0" />
       <Skeleton className="size-9 rounded-full" />
       <div className="min-w-0 flex-1">
         <SkeletonText className="w-3/4" />

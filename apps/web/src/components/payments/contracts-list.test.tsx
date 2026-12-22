@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AnchorHTMLAttributes } from 'react';
 import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
 import { ToastProvider } from '@/components/ui/toast';
+import { api } from '@/lib/api';
 import { ContractsList, contractStanding, type Plan } from './contracts-list';
 
 /**
@@ -172,12 +173,34 @@ describe('the Contracts list (every shop)', () => {
     expect(state.push).not.toHaveBeenCalled();
   });
 
-  it('cancelling a plan from its row does not open the contract', () => {
-    vi.spyOn(window, 'prompt').mockReturnValue(null);
+  it('cancelling a plan asks why in our own dialog, never the browser’s, and does not open the contract', async () => {
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null);
+    vi.mocked(api.post).mockReset().mockRejectedValueOnce({}).mockResolvedValue({ data: {} });
     renderList();
-    fireEvent.click(within(rowOf('ORD-2026-00001')).getByRole('button', { name: 'Cancel the instalment plan' }));
-    expect(window.prompt).toHaveBeenCalled();
+    const ask = () => fireEvent.click(within(rowOf('ORD-2026-00001')).getByRole('button', { name: 'Cancel the instalment plan' }));
+    ask();
+    expect(prompt).not.toHaveBeenCalled();
     expect(state.push).not.toHaveBeenCalled();
+    const dialog = screen.getByTestId('cancel-plan-dialog');
+    expect(dialog.textContent).toContain('ORD-2026-00001');
+
+    // Closed without an answer: nothing is cancelled.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('cancel-plan-dialog')).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+
+    ask();
+    const reason = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /why is this instalment plan/i });
+    // A plan is not cancelled for no reason, nor is a refused one forgotten.
+    expect([reason.required, reason.minLength, reason.value]).toEqual([true, 3, '']);
+    fireEvent.change(reason, { target: { value: '  Shop closed  ' } });
+    const form = document.getElementById('cancel-plan-form')!;
+    fireEvent.submit(form);
+    expect(await screen.findByText('Could not cancel the instalment plan')).toBeTruthy();
+    expect(reason.value).toBe('  Shop closed  ');
+    fireEvent.submit(form);
+    await waitFor(() => expect(screen.queryByTestId('cancel-plan-dialog')).toBeNull());
+    expect(vi.mocked(api.post).mock.calls[1]).toEqual(['/payment-plans/1/cancel', { reason: 'Shop closed' }]);
     // A completed plan has nothing to cancel.
     expect(within(rowOf('ORD-2026-00003')).queryByRole('button', { name: 'Cancel the instalment plan' })).toBeNull();
   });

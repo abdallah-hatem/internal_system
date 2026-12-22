@@ -54,7 +54,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **CI for 0a895676 failed at lint** before any test ran: the redesigns removed old lint exceptions, and ESLint exits 2 while
   `eslint-suppressions.json` still lists them, though it prints "0 errors". Check `npm run lint`'s exit code before a push.
   Fixed on `feature/notifications-b`; the visual baselines still wait for a full CI run.
-- **Pop-up mockups** (owner asked 2026-12-22, New order first) are being drawn in `docs/design/office/popups/`.
+- **No native controls** (owner, 2026-12-22, about the inbox's checkbox): the shared Checkbox is drawn in the app's red, the
+  sales return form uses it, and cancelling an instalment plan asks why in our own dialog instead of `window.prompt`.
+- **Pop-up mockups** (owner asked 2026-12-22): five in `docs/design/office/popups/` (`index.html` first): new order, record
+  payment, order details, customer, expense, each A (today), B, C. Waiting for his picks.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While

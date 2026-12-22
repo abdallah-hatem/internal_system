@@ -14,6 +14,9 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   `paginate()`. A new list sends page/pageSize/search/filters to the API from the URL; never `paginate()` or
   `matchesName` over a loaded list. — 2026-10-25
 
+- No native controls at all: checkbox, radio, `<select>`, date picker, `window.prompt/confirm/alert`. A kit component that
+  only wraps the browser's own control still counts: the shared Checkbox did, and the owner saw it ("feels native, i said
+  no native elements", 2026-12-22). Draw it (`appearance-none`); `checkbox.test.tsx` guards the rest.
 - Never a native `<select>`, `<option>` or browser date picker. Use the shared
   `components/ui/select.tsx` (Radix Popover + cmdk) and `date-picker.tsx`. The owner
   rejected the native controls once for the admin panel and again when an agent used a

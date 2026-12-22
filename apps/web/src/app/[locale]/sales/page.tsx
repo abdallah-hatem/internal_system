@@ -1,5 +1,6 @@
 'use client';
 import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
+import { Checkbox } from '@/components/ui/checkbox';
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
 import { fetchAll, useAllRecords } from '@/lib/list-all';
@@ -1619,18 +1620,14 @@ function SalesPageContent() {
                     />
                   </div>
                   {Number(returnQty[it.id] ?? 0) > 0 && (
-                    <label className="mt-2 flex items-center gap-2 text-xs text-gray-600">
-                      <input
-                        type="checkbox"
-                        checked={returnRestock[it.id] !== false}
-                        onChange={(e) =>
-                          setReturnRestock((r) => ({ ...r, [it.id]: e.target.checked }))
-                        }
-                      />
-                      {/* Unchecked means damaged: refunded, but written off
-                          rather than put back on the shelf. */}
-                      {t('putBackInStock')}
-                    </label>
+                    // Unchecked means damaged: refunded, but written off
+                    // rather than put back on the shelf.
+                    <Checkbox
+                      className="mt-2 text-xs text-muted-foreground"
+                      checked={returnRestock[it.id] !== false}
+                      onChange={(e) => setReturnRestock((r) => ({ ...r, [it.id]: e.target.checked }))}
+                      label={t('putBackInStock')}
+                    />
                   )}
                 </div>
               ))}
