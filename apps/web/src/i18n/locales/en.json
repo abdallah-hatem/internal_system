@@ -1090,7 +1090,14 @@
       "label": "Payments views",
       "payments": "Payments",
       "contracts": "Contracts"
-    }
+    },
+    "payment": "Payment",
+    "openPayment": "Open the payment from {customer}",
+    "dayCount": "{count, plural, one {{n} payment} other {{n} payments}}",
+    "appliedTo": "Applied to",
+    "appliedReversed": "Reversed: it pays for nothing, and its orders owe the money again.",
+    "notOnOrder": "Not on an order yet",
+    "loadFailed": "Could not load the payment"
   },
   "ledger": {
     "netMovement": "Net cash movement",
@@ -1992,7 +1999,6 @@
     "allPaid": "All paid",
     "overdue": "Overdue",
     "noContract": "No contract (older plan)",
-    "overdueBanner": "Behind across all contracts:",
     "none": "No contracts yet",
     "noneForShop": "No contracts for this shop",
     "emptyHint": "A contract is made from a sale's Contract button: open a confirmed sale on Sales and press Contract.",
@@ -2001,7 +2007,18 @@
     "cancelPlan": "Cancel the instalment plan",
     "cancelReason": "Why is this instalment plan being cancelled?",
     "cancelled": "Instalment plan cancelled",
-    "cancelFailed": "Could not cancel the instalment plan"
+    "cancelFailed": "Could not cancel the instalment plan",
+    "summaryLabel": "Contracts in figures",
+    "stillToCollect": "Still to collect",
+    "contractCount": "{count, plural, one {{n} contract} other {{n} contracts}}",
+    "openCount": "{n} open",
+    "shopsBehind": "{count, plural, =0 {No shop is behind} one {{n} shop behind} other {{n} shops behind}}",
+    "dueSoon": "Due in {n} days",
+    "instalmentCount": "{count, plural, =0 {No instalments} one {{n} instalment} other {{n} instalments}}",
+    "instalmentsPaid": "{paid} of {total} instalments paid",
+    "agreedOn": "from {date}",
+    "recordPayment": "Record payment",
+    "cancelShort": "Cancel plan"
   },
   "errors": {
     "IMAGE_REQUIRED": "Choose an image to upload.",
@@ -3581,8 +3598,14 @@
     "customersSub": "shops with an account",
     "topPayer": "Paid the most",
     "allTime": "all time",
-    "paymentsLabel": "Largest payment",
-    "largestPayment": "Largest payment"
+    "paymentsLabel": "Payments in figures",
+    "largestPayment": "Largest payment",
+    "inThisMonth": "In this month",
+    "sinceDay": "Since {day}",
+    "stillOwed": "Still owed to us",
+    "acrossCustomers": "{count, plural, =0 {No customer owes anything} one {{n} customer} other {{n} customers}}",
+    "reversed": "Reversed",
+    "reversedCount": "{count, plural, =0 {None of this month's payments} one {{n} payment received this month} other {{n} payments received this month}}"
   },
   "documents": {
     "downloadPdf": "Download PDF",

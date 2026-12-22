@@ -34,8 +34,14 @@ import type { Prisma } from '@prisma/client';
 
 /** The Payments list's orders; the first is the default. Each ends on `id`. */
 const PAYMENT_SORTS = {
-  newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  // By the day the money arrived, so a day's payments stand together in the
+  // day book (owner 2026-12-22); within a day, the last one entered first.
+  newest: [{ receivedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<string, Prisma.PaymentOrderByWithRelationInput[]>;
+
+/** Pounds before any other currency, which keep their own order. */
+const poundsFirst = (a: { currency: string }, b: { currency: string }) =>
+  Number(b.currency === 'EGP') - Number(a.currency === 'EGP');
 
 /** A payment's day: `receivedOn` is a date column, UTC midnight of the day. */
 const paymentDay = (receivedOn: Date) => receivedOn.toISOString().slice(0, 10);
@@ -118,7 +124,52 @@ export class PaymentsService {
         }),
       count: () => this.prisma.payment.count({ where }),
     });
-    return { data: rows, meta };
+    // A page of the list says what each of its days holds in full; a caller
+    // walking cursors (the export, the assistant) has every row itself.
+    const days =
+      meta.page === undefined ? undefined : await this.dayTotals(where, rows);
+    return { data: rows, meta: { ...meta, ...(days ? { days } : {}) } };
+  }
+
+  /**
+   * The days on a page, each with its count and what stands of it, over every
+   * payment the filter matches — not the page's own rows: a day can begin on
+   * one page and end on the next, and must read the same on both. A reversed
+   * payment is counted, as it is listed, and is in no total. Currencies are
+   * kept apart.
+   */
+  private async dayTotals(
+    where: Prisma.PaymentWhereInput,
+    rows: { receivedOn: Date }[],
+  ) {
+    const shown = [...new Set(rows.map((r) => paymentDay(r.receivedOn)))];
+    if (shown.length === 0) return [];
+    const groups = await this.prisma.payment.groupBy({
+      by: ['receivedOn', 'status', 'currency'],
+      where: {
+        AND: [
+          where,
+          { receivedOn: { in: shown.map((d) => new Date(`${d}T00:00:00Z`)) } },
+        ],
+      },
+      _count: { _all: true },
+      _sum: { amount: true },
+      orderBy: { currency: 'asc' },
+    });
+    return shown.map((day) => {
+      const own = groups.filter((g) => paymentDay(g.receivedOn) === day);
+      return {
+        day,
+        count: own.reduce((n, g) => n + g._count._all, 0),
+        totals: own
+          .filter((g) => g.status === 'RECORDED')
+          .map((g) => ({
+            currency: g.currency,
+            amount: g._sum.amount?.toFixed(2) ?? '0.00',
+          }))
+          .sort(poundsFirst),
+      };
+    });
   }
 
   async findById(id: string) {

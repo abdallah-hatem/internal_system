@@ -369,9 +369,11 @@ const cardIds: Partial<Record<NavKey, string>> = {
   purchases: 'purchase-card', shipments: 'shipment-card',
   // Sentences by day since 2026-12-22, not a table.
   auditLogs: 'audit-row',
+  // The day book since 2026-12-22 (Payments B): rows under their days, not a table.
+  payments: 'payment-row',
 };
 /** Rows drawn while loading: a grid of cards holds 9, a list of rows its page of 10. */
-const cardSkeletons: Partial<Record<NavKey, number>> = { auditLogs: 10 };
+const cardSkeletons: Partial<Record<NavKey, number>> = { auditLogs: 10, payments: 10 };
 
 async function cardLayout(page: Page, id: string) {
   const cards = page.getByRole('main').getByTestId(id).filter({ visible: true });
@@ -581,6 +583,8 @@ const DETAILS: {
    * table is still built that way.
    */
   contentSized?: true;
+  /** Cards rather than a table: the test id of one. */
+  cards?: string;
 }[] = [
   {
     name: "an order's lines",
@@ -672,13 +676,14 @@ const DETAILS: {
   {
     // A 7-figure contract, "4,000,000.00 EGP" (67-assistant-read-tools leaves
     // one, overdue, so it lists first late in a full run), spilled 12px out of
-    // Total and Paid at 8.5rem; both are 10.5rem since 2026-11-02, as Sales' is.
+    // Total and Paid at 8.5rem (2026-11-02). Cards since 2026-12-22: nothing may spill out of one.
     name: 'the contracts',
+    cards: 'contract-card',
     open: async (page, locale) => {
       // Contracts are the second tab of Payments (2026-10-16; Instalment plans until 2026-10-17).
       await page.goto(`/${locale}/payments`);
       await page.getByTestId('tab-contracts').click();
-      await expect(page.getByTestId('contract-row').filter({ hasText: orderNo }).first()).toBeVisible();
+      await expect(page.getByTestId('contract-card').filter({ hasText: orderNo }).first()).toBeVisible();
     },
   },
   {
@@ -703,6 +708,11 @@ for (const locale of ['en', 'ar'] as const) {
       test(`TC-COL-04.${String(i + 1).padStart(2, '0')} ${detail.name}: every title on one line and every cell inside its column (${locale})`, async ({ page }) => {
         await login(page, locale);
         await detail.open(page, locale);
+        if (detail.cards) {
+          await checkCards(page, detail.cards);
+          await shot(page, `detail-${i + 1}-${locale}-1440`);
+          return;
+        }
         expect(await headerProblems(page), 'TC-COL-02').toEqual([]);
         expect(await cellProblems(page), 'TC-COL-03').toEqual([]);
         if (detail.contentSized) {

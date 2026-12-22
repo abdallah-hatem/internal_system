@@ -1579,10 +1579,36 @@ export class AnalyticsService {
   }
 
   /**
-   * The Payments tab's card (owner 2026-10-22): the largest payment standing
-   * (not reversed), and who paid it. A tie falls to the earlier one.
+   * The Payments tab's cards. The largest payment standing (not reversed), and
+   * who paid it (owner 2026-10-22); a tie falls to the earlier one. And this
+   * calendar month in Cairo by the day received (owner 2026-12-22): what came
+   * in and stands — the dashboard's Collected this month, each currency on its
+   * own — and what was received this month and has since been reversed.
    */
-  async getPaymentSummary() {
+  async getPaymentSummary(now = new Date()) {
+    const month = thisMonthPeriod(now);
+    const groups = await this.prisma.payment.groupBy({
+      by: ['status', 'currency'],
+      where: { receivedOn: calendarRange(month.from, month.to) },
+      _count: { _all: true },
+      _sum: { amount: true },
+      orderBy: { currency: 'asc' },
+    });
+    const monthOf = (status: string) => {
+      const own = groups.filter((g) => g.status === status);
+      return {
+        count: own.reduce((n, g) => n + g._count._all, 0),
+        totals: own
+          .map((g) => ({
+            currency: g.currency,
+            amount: new Prisma.Decimal(g._sum.amount ?? 0).toFixed(2),
+          }))
+          .sort(
+            (a, b) =>
+              Number(b.currency === 'EGP') - Number(a.currency === 'EGP'),
+          ),
+      };
+    };
     const largest = await this.prisma.payment.findFirst({
       where: { status: 'RECORDED' },
       orderBy: [
@@ -1615,6 +1641,12 @@ export class AnalyticsService {
               customer: largest.customer,
             }
           : null,
+        month: {
+          from: month.from,
+          to: month.to,
+          received: monthOf('RECORDED'),
+          reversed: monthOf('REVERSED'),
+        },
       },
     };
   }

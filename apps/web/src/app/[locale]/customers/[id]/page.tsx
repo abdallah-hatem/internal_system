@@ -708,7 +708,7 @@ export default function CustomerPage() {
       {/* Tab Content: Contracts */}
       {activeTab === 'contracts' && (
         <div data-testid="customer-contracts" className="print:hidden">
-          <ContractsList customerId={id} variant="cards" />
+          <ContractsList customerId={id} />
         </div>
       )}
 

@@ -37,8 +37,14 @@ const PLAN_INCLUDE = {
   // The sale a contract plan was agreed for (§7, 2026-10-16), so the plans
   // list can name it and open its contract.
   // Its outstanding is what a contract plan's progress is read from (paidToward).
-  saleOrder: { select: { id: true, orderNo: true, outstanding: true } },
+  // Its status is what recording a payment on it from the contract asks for.
+  saleOrder: {
+    select: { id: true, orderNo: true, outstanding: true, status: true },
+  },
 } satisfies Prisma.PaymentPlanInclude;
+
+/** How far ahead "due soon" looks, in days. */
+const DUE_SOON_DAYS = 14;
 
 /** Midnight today, for anything that needs a Date rather than a day. */
 function startOfToday() {
@@ -581,9 +587,13 @@ export class PaymentPlansService {
   }
 
   /** Every active plan, evaluated as of today. */
-  private async evaluateActive() {
+  private evaluateActive() {
+    return this.evaluateWhere({ status: 'ACTIVE' });
+  }
+
+  private async evaluateWhere(where: Prisma.PaymentPlanWhereInput) {
     const plans = await this.prisma.paymentPlan.findMany({
-      where: { status: 'ACTIVE' },
+      where,
       include: PLAN_INCLUDE,
     });
     return Promise.all(
@@ -615,6 +625,41 @@ export class PaymentPlansService {
           remainingEgp: p.remainingEgp,
           nextDueOn: p.nextDueOn,
         })),
+      },
+    };
+  }
+
+  /**
+   * What the contracts come to, over every one the list shows (a cancelled
+   * plan is not one): still to collect, behind, and falling due in the next
+   * fourteen days, today included (owner 2026-12-22). Read through the same
+   * evaluation as each contract's card, so the cards add up to it. What is
+   * overdue is not also "due soon".
+   */
+  async summary() {
+    const plans = await this.evaluateWhere({ status: { not: 'CANCELLED' } });
+    const sum = (values: Prisma.Decimal[]) =>
+      values.reduce((s, v) => s.add(v), D(0)).toFixed(2);
+    const until = new Date(`${businessToday()}T00:00:00Z`);
+    until.setUTCDate(until.getUTCDate() + DUE_SOON_DAYS);
+    const overdue = plans.filter((p) => p.isOverdue);
+    const soon = plans.flatMap((p) =>
+      p.instalments.filter(
+        (i) =>
+          (i.state === 'DUE' || i.state === 'UPCOMING') &&
+          dayOf(i.dueOn) <= dayOf(until),
+      ),
+    );
+    return {
+      data: {
+        contracts: plans.length,
+        open: plans.filter((p) => p.remainingEgp.gt(0)).length,
+        remainingEgp: sum(plans.map((p) => p.remainingEgp)),
+        overdueEgp: sum(overdue.map((p) => p.overdueEgp)),
+        shopsBehind: new Set(overdue.map((p) => p.plan.customerId)).size,
+        dueSoonDays: DUE_SOON_DAYS,
+        dueSoonEgp: sum(soon.map((i) => i.outstandingEgp)),
+        dueSoonInstalments: soon.length,
       },
     };
   }

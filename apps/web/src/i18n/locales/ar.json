@@ -1090,7 +1090,14 @@
       "label": "عرض المدفوعات",
       "payments": "المدفوعات",
       "contracts": "العقود"
-    }
+    },
+    "payment": "دفعة",
+    "openPayment": "فتح دفعة {customer}",
+    "dayCount": "{count, plural, one {دفعة واحدة} two {دفعتان} few {{n} دفعات} many {{n} دفعة} other {{n} دفعة}}",
+    "appliedTo": "خُصّصت إلى",
+    "appliedReversed": "معكوسة: لا تسدد شيئًا، وعاد المبلغ مستحقًا على طلباتها.",
+    "notOnOrder": "غير مخصص لطلب بعد",
+    "loadFailed": "تعذر تحميل الدفعة"
   },
   "ledger": {
     "netMovement": "صافي الحركة النقدية",
@@ -1992,7 +1999,6 @@
     "allPaid": "مدفوع بالكامل",
     "overdue": "متأخر",
     "noContract": "بلا عقد (خطة قديمة)",
-    "overdueBanner": "إجمالي المتأخر عبر العقود:",
     "none": "لا توجد عقود بعد",
     "noneForShop": "لا توجد عقود لهذا المحل",
     "emptyHint": "يُنشأ العقد من زر «العقد» في أمر البيع: افتح بيعًا مؤكدًا في المبيعات واضغط «العقد».",
@@ -2001,7 +2007,18 @@
     "cancelPlan": "إلغاء خطة التقسيط",
     "cancelReason": "ما سبب إلغاء خطة التقسيط هذه؟",
     "cancelled": "تم إلغاء خطة التقسيط",
-    "cancelFailed": "تعذر إلغاء خطة التقسيط"
+    "cancelFailed": "تعذر إلغاء خطة التقسيط",
+    "summaryLabel": "العقود بالأرقام",
+    "stillToCollect": "المتبقي للتحصيل",
+    "contractCount": "{count, plural, one {عقد واحد} two {عقدان} few {{n} عقود} many {{n} عقدًا} other {{n} عقد}}",
+    "openCount": "المفتوح منها {n}",
+    "shopsBehind": "{count, plural, =0 {لا يوجد محل متأخر} one {محل واحد متأخر} two {محلان متأخران} few {{n} محلات متأخرة} many {{n} محلًا متأخرًا} other {{n} محل متأخر}}",
+    "dueSoon": "يستحق خلال {n} يومًا",
+    "instalmentCount": "{count, plural, =0 {لا أقساط} one {قسط واحد} two {قسطان} few {{n} أقساط} many {{n} قسطًا} other {{n} قسط}}",
+    "instalmentsPaid": "الأقساط المسددة: {paid} من {total}",
+    "agreedOn": "من {date}",
+    "recordPayment": "تسجيل دفعة",
+    "cancelShort": "إلغاء الخطة"
   },
   "errors": {
     "IMAGE_REQUIRED": "اختر صورة لرفعها.",
@@ -3581,8 +3598,14 @@
     "customersSub": "محلات لها حساب",
     "topPayer": "الأكثر دفعًا",
     "allTime": "على الإطلاق",
-    "paymentsLabel": "أكبر دفعة",
-    "largestPayment": "أكبر دفعة"
+    "paymentsLabel": "المدفوعات بالأرقام",
+    "largestPayment": "أكبر دفعة",
+    "inThisMonth": "الوارد هذا الشهر",
+    "sinceDay": "منذ {day}",
+    "stillOwed": "المستحق لنا",
+    "acrossCustomers": "{count, plural, =0 {لا يوجد مستحق على أي عميل} one {على عميل واحد} two {على عميلين} few {على {n} عملاء} many {على {n} عميلًا} other {على {n} عميل}}",
+    "reversed": "المعكوس",
+    "reversedCount": "{count, plural, =0 {لا شيء من دفعات هذا الشهر} one {دفعة واحدة من هذا الشهر} two {دفعتان من هذا الشهر} few {{n} دفعات من هذا الشهر} many {{n} دفعة من هذا الشهر} other {{n} دفعة من هذا الشهر}}"
   },
   "documents": {
     "downloadPdf": "تنزيل PDF",

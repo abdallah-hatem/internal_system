@@ -1,13 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Boxes, DollarSign, HandCoins, Package, ShoppingCart, TrendingUp, Users, Wallet } from '@/components/ui/icons';
+import { Banknote, Boxes, DollarSign, HandCoins, Package, RotateCcw, ShoppingCart, TrendingUp, Users, Wallet } from '@/components/ui/icons';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Money } from '@/components/ui/money';
 import { SummaryStrip, SUMMARY_MAX, type SummaryCard } from '@/components/ui/summary-strip';
 import { STAT_CURRENCY } from '@/components/ui/stat-head';
 import { mostProfitableCycles } from '@/components/analytics/analytics-top';
+import { useToCollect } from '@/components/dashboard/to-collect';
 import { useNumberFormat } from '@/lib/numbers';
 import { useDateFormat } from '@/lib/dates';
 import { useCodeLabel } from '@/lib/labels';
@@ -321,45 +322,115 @@ export interface PaymentSummaryData {
     method: string | null;
     customer: { id: string; displayName: string; isWalkIn?: boolean } | null;
   } | null;
+  /** This calendar month in Cairo, by the day received. */
+  month: { from: string; to: string; received: MonthOfPayments; reversed: MonthOfPayments };
+}
+
+interface MonthOfPayments {
+  count: number;
+  totals: { currency: string; amount: string }[];
+}
+
+/** The first currency big, any other beside it in words: dirhams are never added to pounds. */
+function bigFirst(totals: readonly { currency: string; amount: string }[]) {
+  const [first = { currency: 'EGP', amount: '0' }, ...rest] = totals;
+  return { first, rest };
 }
 
 /**
- * Payments: the largest payment standing, and who paid it (owner 2026-10-22).
- * Under the `payments` key so a payment recorded or reversed refreshes it.
+ * Payments (owner 2026-12-22, design B): what came in this month, the largest
+ * payment standing and who paid it (owner 2026-10-22), what is still owed — the
+ * dashboard's To collect, one query — and what was received this month and
+ * reversed. Under the `payments` key so a payment recorded or reversed refreshes it.
  */
 export function PaymentsSummary() {
   const t = useTranslations('tabSummary');
   const ts = useTranslations('sales');
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
   const { data, isLoading } = useQuery({
     queryKey: ['payments', 'payment-summary'],
     queryFn: () => api.get('/analytics/payment-summary').then(rows<PaymentSummaryData>),
   });
+  const owed = useToCollect();
+  const figure = (amount: number | string, currency = 'EGP') => ({
+    value: <Money value={amount} currency={currency} currencyClassName={STAT_CURRENCY} />,
+    fit: { text: formatNumber(Number(amount), { minimumFractionDigits: 2 }), currency: true },
+  });
+  const day = (d: string) => formatDate(`${d}T12:00:00Z`);
   const p = data?.largest;
-  const cards: SummaryCard[] = p
-    ? [
-        {
-          key: 'largest-payment',
-          label: t('largestPayment'),
-          subject: p.customer?.isWalkIn ? ts('walkInCustomer') : (p.customer?.displayName ?? '—'),
-          value: <Money value={p.amount} currency={p.currency} currencyClassName={STAT_CURRENCY} />,
-          sub: [formatDate(`${p.receivedOn}T12:00:00Z`), p.method ? codeLabel('paymentMethod', p.method) : null]
-            .filter(Boolean)
-            .join(' · '),
-          href: p.customer && !p.customer.isWalkIn ? `/customers/${p.customer.id}` : undefined,
-          icon: Wallet,
-          tone: 'money',
-        },
-      ]
-    : [];
+  const month = data?.month;
+  const cards: SummaryCard[] = [];
+  if (month) {
+    const { first, rest } = bigFirst(month.received.totals);
+    cards.push({
+      key: 'in-this-month',
+      label: t('inThisMonth'),
+      ...figure(first.amount, first.currency),
+      sub: (
+        <>
+          {t('sinceDay', { day: day(month.from) })}
+          {rest.map((r) => <span key={r.currency}> + <Money value={r.amount} currency={r.currency} /></span>)}
+        </>
+      ),
+      icon: Banknote,
+      tone: 'money',
+    });
+  }
+  if (p) {
+    cards.push({
+      key: 'largest-payment',
+      label: t('largestPayment'),
+      ...figure(p.amount, p.currency),
+      sub: (
+        <>
+          <bdi>{p.customer?.isWalkIn ? ts('walkInCustomer') : (p.customer?.displayName ?? '—')}</bdi>
+          {' · '}
+          <bdi>{day(p.receivedOn)}</bdi>
+          {p.method && ` · ${codeLabel('paymentMethod', p.method)}`}
+        </>
+      ),
+      href: p.customer && !p.customer.isWalkIn ? `/customers/${p.customer.id}` : undefined,
+      icon: Wallet,
+      tone: 'money',
+    });
+  }
+  if (owed.data) {
+    cards.push({
+      key: 'still-owed',
+      label: t('stillOwed'),
+      ...figure(owed.data.totalOwed),
+      sub: t('acrossCustomers', { count: owed.data.customers, n: formatNumber(owed.data.customers) }),
+      icon: HandCoins,
+      tone: 'owed',
+    });
+  }
+  if (month) {
+    const { first, rest } = bigFirst(month.reversed.totals);
+    cards.push({
+      key: 'reversed',
+      label: t('reversed'),
+      ...figure(first.amount, first.currency),
+      sub: (
+        <>
+          {t('reversedCount', { count: month.reversed.count, n: formatNumber(month.reversed.count) })}
+          {rest.map((r) => <span key={r.currency}> + <Money value={r.amount} currency={r.currency} /></span>)}
+        </>
+      ),
+      icon: RotateCcw,
+      tone: 'loss',
+    });
+  }
   return (
     <SummaryStrip
       cards={cards}
-      isLoading={isLoading}
+      isLoading={isLoading || owed.isLoading}
       label={t('paymentsLabel')}
       testId="payments-summary"
-      skeletonCount={1}
+      max={4}
+      skeletonCount={4}
+      skeletonSubject={false}
     />
   );
 }
