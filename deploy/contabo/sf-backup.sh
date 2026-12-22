@@ -59,7 +59,7 @@ settings="settings-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.gpg"
 docker exec coolify-db pg_dump -U coolify -d coolify -Fc --no-owner --no-privileges >"$dir/coolify.dump"
 tar -czf - -C / opt/sf/api.env opt/sf/db.env opt/sf/gate.env opt/sf/site.env opt/sf/service.id \
   opt/sf/release.sh opt/sf/check.py opt/sf/coolify-deploy.php data/coolify/source/.env data/coolify/services \
-  data/coolify/applications data/coolify/proxy/dynamic data/coolify/ssh etc/sf-backup/backup-r2.env \
+  data/coolify/applications data/coolify/proxy/dynamic data/coolify/ssh etc/sf-backup/backup-r2.env etc/sf-ingress.nft \
   usr/local/lib/sf-backup/sf-backup.sh usr/local/lib/sf-backup/sf-backup-watch.sh \
   $(cd / && ls etc/systemd/system/sf-*.service etc/systemd/system/sf-*.timer) -C "$dir" coolify.dump |
   crypt --cipher-algo AES256 --compress-algo none --symmetric -o "$dir/$settings"

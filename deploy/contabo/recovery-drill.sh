@@ -234,7 +234,7 @@ service=$(cat "$s/opt/sf/service.id" 2>/dev/null || true)
 for file in opt/sf/{api.env,db.env,gate.env,site.env,service.id,release.sh,check.py,coolify-deploy.php} \
   data/coolify/source/.env "data/coolify/services/$service/docker-compose.yml" data/coolify/proxy/dynamic/sf-review.yaml \
   etc/sf-backup/backup-r2.env usr/local/lib/sf-backup/{sf-backup.sh,sf-backup-watch.sh} coolify.dump \
-  etc/systemd/system/sf-{release,backup,backup-watch}.{service,timer} etc/systemd/system/sf-ingress.service; do
+  etc/systemd/system/sf-{release,backup,backup-watch}.{service,timer} etc/systemd/system/sf-ingress.service etc/sf-ingress.nft; do
   need "$file"
 done
 for folder in data/coolify/ssh data/coolify/applications; do
