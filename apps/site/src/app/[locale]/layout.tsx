@@ -9,6 +9,7 @@ import { SearchProvider } from '@/components/layout/header-search';
 import { Header } from '@/components/layout/header';
 import { MaintenanceGate } from '@/components/layout/maintenance-gate';
 import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
+import { TapFeedback } from '@/components/layout/tap-feedback';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
 import { api } from '@/lib/api';
@@ -58,6 +59,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       </head>
       <body>
         <NextIntlClientProvider>
+          <TapFeedback />
           {!config ? (
             <ShopDown />
           ) : config.maintenanceMode ? (

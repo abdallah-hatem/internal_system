@@ -82,3 +82,31 @@ export function OrderSkeleton() {
     </div>
   );
 }
+
+export function AccountSkeleton() {
+  return (
+    <div className="wrap account-page shop-loading" aria-hidden="true">
+      <div className="mx-auto grid max-w-3xl gap-5 py-8">
+        <span className="placeholder h-9 w-1/2" />
+        <div className="card placeholder h-24" />
+        <div className="card skeleton-stack">
+          <span className="placeholder h-5 w-1/3" />
+          {[1, 2, 3].map(n => <span key={n} className="placeholder h-14" />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CheckoutSkeleton() {
+  return (
+    <div className="wrap checkout-page shop-loading" aria-hidden="true">
+      <span className="placeholder mb-4 block h-6" />
+      <span className="placeholder mb-4 block h-9 w-1/2" />
+      <div className="card placeholder mb-4 h-20" />
+      <div className="card skeleton-stack">
+        {[1, 2, 3, 4].map(n => <span key={n} className="placeholder h-14" />)}
+      </div>
+    </div>
+  );
+}

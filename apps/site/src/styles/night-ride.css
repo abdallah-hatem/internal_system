@@ -66,6 +66,11 @@ html[lang="en"] .money .cur { font-family: var(--latin); }
 @media (hover: hover) { .lang a:hover::before { background: var(--line); } }
 .hd-search { display: none; }
 .redline { height: 3px; background: linear-gradient(90deg, transparent, var(--red) 18%, var(--red-hi) 50%, var(--red) 82%, transparent); box-shadow: 0 0 14px 1px var(--glow); position: sticky; top: 62px; z-index: 29; }
+/* A tapped page on its way (tap-feedback.tsx). It waits a moment, so a page that is already here never flashes it. */
+.tap-line { position: fixed; inset: env(safe-area-inset-top, 0px) 0 auto; height: 3px; z-index: 60; pointer-events: none; background: var(--red); box-shadow: 0 0 10px var(--glow); transform: scaleX(0); transform-origin: left; animation: tap-line 8s cubic-bezier(.05,.75,.2,1) .12s forwards; }
+[dir="rtl"] .tap-line { transform-origin: right; }
+@keyframes tap-line { to { transform: scaleX(.94); } }
+@media (prefers-reduced-motion: reduce) { .tap-line { animation: none; transform: none; } }
 @media (min-width: 900px) {
   .hd-in { height: 76px; gap: 36px; }
   .redline { top: 76px; }

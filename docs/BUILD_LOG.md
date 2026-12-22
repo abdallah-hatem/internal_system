@@ -109,6 +109,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   are fetched ahead and kept, sub-tabs do not ask the server, and `/_next/static` is kept by the browser. Measured on
   production builds with a 1.2 s server: 1.6 s before, 25 ms or less after; a tap right after opening is red at once and still waits
   for the page. Tests: tab-tap.test, 45 TC-NAV-06/07.
+- **The store answers a tap at once too** (owner, 2026-12-23: "we need same thing in store as well"): the tapped tab is marked
+  and a red line runs along the top until any page arrives (`tap-feedback.tsx`, gives up after 15 s); account and checkout have
+  loading outlines; home, cart, track and delivery are fetched whole ahead. Product and category pages have no loading file on
+  purpose: a missing one must stay a real 404. Tests: tap-feedback.test, tests/tap-feedback.spec.ts.
 - **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things

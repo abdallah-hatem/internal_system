@@ -19,7 +19,7 @@ export function CartButton({ current }: { current?: 'page' }) {
     last.current = shown;
   }, [shown, mounted]);
   return (
-    <Link href="/cart" aria-current={current} className="ib" aria-label={t('cart', { count: shown })} data-testid="cart-link">
+    <Link href="/cart" prefetch aria-current={current} className="ib" aria-label={t('cart', { count: shown })} data-testid="cart-link">
       <Icon name="cart" />
       <span className="only-ph">{t('bag')}</span>
       {shown > 0 && (
