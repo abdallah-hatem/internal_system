@@ -4397,9 +4397,9 @@
     "tabsLabel": "Website sections",
     "categories": {
       "title": "Categories in the store",
-      "hint": "A category appears by itself once one of its products is in the store. Turn one off to keep it out; its products stay on sale.",
+      "hint": "A switch that is on lets a category into the store. It shows there once one of its products is published with a retail price. Turn one off to keep it out; its products stay on sale.",
       "live": "{count, plural, one {In the store · # product} other {In the store · # products}}",
-      "waiting": "Appears with its first product",
+      "waiting": "Not in the store yet: no published product with a retail price",
       "off": "Kept off the store",
       "showOne": "Show {name} in the store",
       "saved": "Category updated in the store",

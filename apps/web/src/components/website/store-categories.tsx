@@ -6,6 +6,7 @@ import { Skeleton, SkeletonRegion, repeat } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
+import { cn } from '@/lib/utils';
 import { localName } from '@/lib/localized-name';
 import { SwitchTrack } from './cms-field';
 
@@ -81,7 +82,7 @@ export function StoreCategories() {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-card-foreground" title={name}>{name}</span>
-                  <span className={c.shownInShop && c.listedProducts ? 'block text-xs text-success' : 'block text-xs text-muted-foreground'}>{status(c)}</span>
+                  <span className={cn('block text-xs', !c.shownInShop ? 'text-muted-foreground' : c.listedProducts ? 'text-success' : 'text-warning')}>{status(c)}</span>
                 </span>
                 <SwitchTrack on={c.shownInShop} />
               </button>
