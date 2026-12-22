@@ -74,6 +74,11 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **A switch per store category** (owner, 2026-12-22) in Website CMS → Products: on by default, a category still comes by
   itself with its first listed product. **Before its release, apply `20261222210000_category_shown_in_shop` to the review
   database** (one new column, default on); `release.sh` stops at "Migration review required" otherwise.
+- **c2c7690e (New cycle B) is live** since about 21:55 Cairo, 2026-12-22; check.py passed.
+- **Ship everything once the pop-ups are finished** (owner, 2026-12-22): no further approval needed for this batch, the
+  category column included.
+- **Clear all** (owner, 2026-12-22): on Customers it also undoes "Owes most" (it did nothing before), and on a phone the
+  button is as wide as its words on every list, so a tap beside it does nothing.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While

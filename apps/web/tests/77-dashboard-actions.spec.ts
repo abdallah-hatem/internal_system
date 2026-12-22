@@ -14,7 +14,9 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { apiCtx, giveStock, owedOrder, stockedProduct, EMAIL, PASSWORD } from './support/fixtures';
 import { WEB as BASE } from './support/env';
-import { login, messages, openNav } from './support/ui';
+import { messages, openNav } from './support/ui';
+
+const en = messages('en') as any;
 
 const PHONE = { width: 390, height: 844 };
 
@@ -105,6 +107,10 @@ test.describe('Dashboard tiles open their lists', () => {
       await byBalance.click();
       await expect(byBalance).toHaveAttribute('aria-pressed', 'true');
       if (search) await page.getByPlaceholder(/search/i).fill(search);
+      // On a phone it is as wide as its words: beside it is empty page, not the button (owner 2026-12-22).
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect((await clear.boundingBox())!.width).toBeLessThan(150);
+      await page.setViewportSize({ width: 1280, height: 800 });
       await clear.click();
       await expect(byBalance).toHaveAttribute('aria-pressed', 'false');
       await expect(page).not.toHaveURL(/sort=|q=/);

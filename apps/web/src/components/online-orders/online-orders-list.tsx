@@ -143,7 +143,7 @@ export function OnlineOrdersList() {
         {list.filtered && (
           <button
             onClick={list.clear}
-            className="min-h-10 cursor-pointer px-1 text-sm font-bold text-primary hover:underline"
+            className="self-start sm:self-auto min-h-10 cursor-pointer px-1 text-sm font-bold text-primary hover:underline"
           >
             {tc('clearAll')}
           </button>

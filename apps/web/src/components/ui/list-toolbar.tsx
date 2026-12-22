@@ -89,7 +89,7 @@ function ClearAllButton({ onClear, label }: { onClear: () => void; label?: strin
       type="button"
       data-testid="clear-all-filters"
       onClick={onClear}
-      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+      className="self-start sm:self-auto inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
     >
       <X className="size-3.5" />
       {label ?? tc('clearAll')}
