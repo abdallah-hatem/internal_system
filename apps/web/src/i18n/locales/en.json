@@ -1489,6 +1489,7 @@
     "IMPORT_REQUEST_DECLINED": "About {productName}",
     "LENDER_INSTALMENT_OVERDUE": "Repayment to {lender} due {dueOn} on {reference} is late — {amount} {currency} outstanding",
     "SAMPLES_AT_SHOP_REMINDER": "Samples at {shop} for {days} days",
+    "BACKUP_MISSED": "Last night’s backup did not finish",
     "SALE_RECORDED": "{by} sold to {shop} — {orderNo}, {total} EGP",
     "PAYMENT_RECORDED": "{by} recorded {amount} EGP from {shop} ({method})",
     "SALE_RETURNED_CREDIT": "{by} recorded a return from {shop} on {orderNo} — {refund} EGP off what they owe",

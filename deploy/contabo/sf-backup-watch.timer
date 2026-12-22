@@ -1,0 +1,10 @@
+[Unit]
+Description=S&F backup watch at 09:00 Cairo
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 Africa/Cairo
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

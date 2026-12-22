@@ -349,6 +349,8 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
       lenders as unknown as LendersService,
       sales as unknown as SalesService,
       {} as ShopScheduler,
+      {} as PrismaService,
+      {} as NotificationsService,
     );
     return { jobs, plans, lenders, sales };
   }

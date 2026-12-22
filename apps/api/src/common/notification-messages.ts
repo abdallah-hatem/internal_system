@@ -133,6 +133,19 @@ export const NOTIFICATION_MESSAGES = {
     },
   },
 
+  // ── The server itself (owner 2026-12-23) ─────────────────────────────
+  // The night's backup did not finish; its own watch asks for this at 09:00.
+  BACKUP_MISSED: {
+    en: {
+      title: 'Last night’s backup did not finish',
+      body: 'The office works as usual, but its newest data is not saved elsewhere yet.',
+    },
+    ar: {
+      title: 'لم يكتمل النسخ الاحتياطي الليلة الماضية',
+      body: 'المكتب يعمل كالمعتاد، لكن أحدث البيانات لم تُحفظ في مكان آخر بعد.',
+    },
+  },
+
   // ── What another partner did (owner 2026-10-25: a sale, a payment, a
   // return, a payment reversed, an order cancelled reach the other partners;
   // common/partner-news.ts) ──────────────────────────────────────────────

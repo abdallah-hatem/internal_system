@@ -38,11 +38,11 @@ export class OverdueScheduler {
       // Samples at a shop for 14 days (§4, samples at shops) — same job.
       const samples = await this.sales.notifySamplesReminders();
       const sent = notifications + lent.notifications + samples.notifications;
-      if (sent > 0) {
-        this.log.log(
-          `${overdueInstalments + lent.overdueInstalments} overdue instalment(s); ${sent} notification(s) sent`,
-        );
-      }
+      // Said even when there was nothing to send: a morning with no line is a
+      // morning it did not run.
+      this.log.log(
+        `daily check ran: ${overdueInstalments + lent.overdueInstalments} overdue instalment(s); ${sent} notification(s) sent`,
+      );
     } catch (err) {
       // A scheduled job that throws takes nothing down here, but it does fill
       // the log with an unhandled rejection and tells nobody what failed.

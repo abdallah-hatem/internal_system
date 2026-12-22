@@ -6,6 +6,8 @@ import { PaymentPlansService } from '../payment-plans/payment-plans.service';
 import { LendersService } from '../lenders/lenders.service';
 import { SalesService } from '../sales/sales.service';
 import { ShopScheduler } from '../shop/shop.scheduler';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import { Surface } from '../../common/surface';
 import { unauthorized } from '../../common/api-error';
 
@@ -38,6 +40,8 @@ export class JobsController {
     private lenders: LendersService,
     private sales: SalesService,
     private shop: ShopScheduler,
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
   ) {}
 
   /**
@@ -85,6 +89,35 @@ export class JobsController {
       lenders,
       samples,
     };
+  }
+
+  /**
+   * The night's backup did not finish (owner 2026-12-23). The server's own
+   * watch (`deploy/contabo/sf-backup-watch.sh`) asks for this each morning it
+   * finds no fresh checked backup; the active core partners hear of it on the
+   * bell and their phones. Asked again within 12 hours it stays quiet.
+   */
+  @Get('backup-missed')
+  async backupMissed(@Headers('authorization') authorization?: string) {
+    this.assertScheduled(authorization, 'the backup alert');
+    const told = await this.prisma.notification.findFirst({
+      where: {
+        code: 'BACKUP_MISSED',
+        createdAt: { gt: new Date(Date.now() - 12 * 60 * 60 * 1000) },
+      },
+      select: { id: true },
+    });
+    if (told) return { ok: true, notifications: 0 };
+    const partners = await this.prisma.user.findMany({
+      where: { role: 'CORE_PARTNER', status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (partners.length === 0) return { ok: true, notifications: 0 };
+    await this.notifications.createForMultipleUsers(
+      partners.map((u) => u.id),
+      { eventType: 'BACKUP_MISSED', code: 'BACKUP_MISSED', params: {} },
+    );
+    return { ok: true, notifications: partners.length };
   }
 
   /**

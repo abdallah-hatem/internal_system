@@ -43,6 +43,21 @@ const staffLogin = authorization => new Promise(done => {
 const ticket = until => createHmac('sha256',STORE_KEY).update('office|'+until).digest('hex');
 const PREVIEW_PAGE = /^\/(en|ar)\/product-preview(\?slug=[\w.~%!'()*-]*)?$/;
 
+// Claude's connection to the office (owner 2026-12-23): it signs in with a partner's own office login and holds
+// no preview pass. Only these addresses, only on the API's own name; the API asks for the login or its token itself.
+const CLAUDE = {
+  '/mcp': ['GET','POST','DELETE'],
+  '/.well-known/oauth-protected-resource': ['GET'],
+  '/.well-known/oauth-protected-resource/mcp': ['GET'],
+  '/.well-known/oauth-authorization-server': ['GET'],
+  '/oauth/register': ['POST'],
+  '/oauth/authorize': ['GET','POST'],
+  '/oauth/token': ['POST'],
+  '/oauth/revoke': ['POST'],
+};
+// Anyone may ask to register a connection, and each one is a stored row: 30 in 15 minutes from everybody together.
+let registered = [];
+
 http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Robots-Tag','noindex, nofollow');
@@ -113,7 +128,14 @@ http.createServer(async (req,res) => {
     (path === '/api/account/apple' && req.method === 'POST'));
   const returning = (callback || (account && req.method === 'GET')) &&
     Number(until)>now && equal(proof,sign('return|'+path+'|'+until));
-  if (host !== admin && !valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
+  const claude = host === api && Object.hasOwn(CLAUDE,path);
+  if (claude && !CLAUDE[path].includes(req.method)) return send(405);
+  if (claude && path === '/oauth/register') {
+    registered = registered.filter(at => at > Date.now()-WINDOW);
+    if (registered.length >= 30) return send(429);
+    registered.push(Date.now());
+  }
+  if (host !== admin && !claude && !valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
     if (host !== store || !['GET','HEAD'].includes(req.method) || req.url.startsWith('/api/')) return send(403);
     if (req.url === '/coming-soon.png') return send(200,hero,'image/png');
     return send(200,soon,'text/html; charset=utf-8');
@@ -125,7 +147,7 @@ http.createServer(async (req,res) => {
       !(['GET','HEAD'].includes(req.method) && /^\/api\/v1\/public\/shop\/banners\/[^/]+(\/[^/.]+)*$/.test(path))) return send(403);
   if (backend && !['GET','HEAD','OPTIONS'].includes(req.method) &&
       (host===store || /\/public\/shop/i.test(req.url))) return send(403);
-  const login = backend && req.method === 'POST' && /\/auth\/(portal\/)?login\/?$/i.test(path);
+  const login = backend && req.method === 'POST' && (/\/auth\/(portal\/)?login\/?$/i.test(path) || path === '/oauth/authorize');
   // The proxy in front adds the caller's own address last; anything before it is the caller's claim.
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
   if (login && recent(ip).length >= TRIES) {

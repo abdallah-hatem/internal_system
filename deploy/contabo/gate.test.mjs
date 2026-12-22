@@ -1,0 +1,87 @@
+// node --test deploy/contabo/gate.test.mjs — the gateway against a stand-in for what is behind it.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'gate-'));
+const seen = [];
+let up, gate, port;
+const listen = server => new Promise(done => server.listen(0, '127.0.0.1', () => done(server.address().port)));
+const ask = (host, path, { method = 'GET', headers = {}, body } = {}) => new Promise((done, fail) => {
+  const req = http.request({ hostname: '127.0.0.1', port, path, method, headers: { host, ...headers } }, async res => {
+    let text = '';
+    for await (const part of res) text += part;
+    done({ status: res.statusCode, text });
+  });
+  req.on('error', fail);
+  req.end(body);
+});
+const API = 'api.sfmotostore.com', ADMIN = 'admin.sfmotostore.com', STORE = 'sfmotostore.com';
+
+before(async () => {
+  for (const f of ['soon.html', 'sf-moto.svg', 'sf-email-avatar.png', 'hero.png']) writeFileSync(join(dir, f), f);
+  up = http.createServer((req, res) => {
+    seen.push(req.method + ' ' + req.url);
+    req.resume();
+    res.writeHead(req.headers['x-test-wrong'] ? 401 : 200).end('behind');
+  });
+  const behind = await listen(up);
+  const free = http.createServer();
+  port = await listen(free);
+  await new Promise(done => free.close(done));
+  const key = 'a'.repeat(64);
+  gate = spawn(process.execPath, [new URL('gate.mjs', import.meta.url).pathname], {
+    stdio: 'inherit',
+    env: { ...process.env, STORE_KEY: key, STAFF_KEY: 'b'.repeat(64), PREVIEW_DIR: dir, UPSTREAM: behind, GATE_PORT: port },
+  });
+  for (let i = 0; i < 50; i++) {
+    try { await ask(API, '/'); return; } catch { await new Promise(r => setTimeout(r, 100)); }
+  }
+  throw Error('the gateway did not start');
+});
+after(() => { gate?.kill(); up?.close(); rmSync(dir, { recursive: true }); });
+
+test("Claude's own addresses go through on the API's name without a preview key", async () => {
+  for (const [method, path] of [['POST', '/mcp'], ['GET', '/mcp'], ['DELETE', '/mcp'], ['GET', '/.well-known/oauth-protected-resource/mcp'],
+    ['GET', '/.well-known/oauth-authorization-server'], ['POST', '/oauth/register'], ['GET', '/oauth/authorize?client_id=x'],
+    ['POST', '/oauth/token'], ['POST', '/oauth/revoke']]) {
+    assert.equal((await ask(API, path, { method })).text, 'behind', method + ' ' + path);
+  }
+});
+
+test('nothing beside them does', async () => {
+  for (const path of ['/', '/api/v1/customers', '/api/v1/public/shop/products', '/mcp/', '/mcp/x', '/MCP', '//mcp', '/mcp/../api/v1/customers',
+    '/mcp%2f..%2fapi/v1/customers', '/oauth', '/oauth/', '/oauth/clients', '/.well-known/x', '/toString', '/__proto__', '/constructor']) {
+    const before = seen.length;
+    assert.equal((await ask(API, path)).status, 403, path);
+    assert.equal(seen.length, before, path + ' reached the API');
+  }
+  assert.equal((await ask(API, '/mcp', { method: 'PUT' })).status, 405);
+  assert.equal((await ask(API, '/oauth/token')).status, 405);
+});
+
+test('they are nowhere else: the shop still says Coming Soon', async () => {
+  assert.equal((await ask(STORE, '/mcp')).text, 'soon.html');
+  assert.equal((await ask(STORE, '/oauth/authorize', { method: 'POST' })).status, 403);
+  assert.equal((await ask('evil.example', '/mcp')).status, 404);
+});
+
+test('ten wrong passwords on its sign-in page close it, and the office login with it, to that address', async () => {
+  const from = { 'x-forwarded-for': '203.0.113.9' };
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await ask(API, '/oauth/authorize', { method: 'POST', headers: { ...from, 'x-test-wrong': '1' } })).status, 401);
+  }
+  assert.equal((await ask(API, '/oauth/authorize', { method: 'POST', headers: from })).status, 429);
+  assert.equal((await ask(ADMIN, '/api/v1/auth/login', { method: 'POST', headers: from })).status, 429);
+  assert.equal((await ask(API, '/oauth/authorize', { method: 'POST', headers: { 'x-forwarded-for': '203.0.113.10' } })).status, 200);
+});
+
+test('registering is capped for everybody together', async () => {
+  let last;
+  for (let i = 0; i < 31; i++) last = await ask(API, '/oauth/register', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.' + i } });
+  assert.equal(last.status, 429);
+});

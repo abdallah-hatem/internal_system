@@ -1489,6 +1489,7 @@
     "IMPORT_REQUEST_DECLINED": "بخصوص {productName}",
     "LENDER_INSTALMENT_OVERDUE": "تأخر سداد {lender} المستحق {dueOn} على {reference} — المتبقي {amount} {currency}",
     "SAMPLES_AT_SHOP_REMINDER": "عينات عند {shop} منذ {days} يوماً",
+    "BACKUP_MISSED": "لم يكتمل النسخ الاحتياطي الليلة الماضية",
     "SALE_RECORDED": "{by} باع لـ {shop} — {orderNo}، {total} جنيه",
     "PAYMENT_RECORDED": "{by} سجّل {amount} جنيه من {shop} ({method})",
     "SALE_RETURNED_CREDIT": "{by} سجّل مرتجعًا من {shop} على {orderNo} — خُصم {refund} جنيه من المستحق",

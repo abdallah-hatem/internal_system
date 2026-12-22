@@ -54,6 +54,37 @@ docker exec "$check" psql -XAt -U postgres -d verify -c \
   'select exists(select from users) and exists(select from products) and exists(select from _prisma_migrations) and exists(select from financial_transactions)' | grep -qx t
 echo "Restore verified: $restored tables and nonempty core records"
 docker rm -fv "$check" >/dev/null
+# What the database does not hold (owner 2026-12-23): the server's settings, and the pictures.
+settings="settings-$(date -u +%Y%m%dT%H%M%SZ).tar.gz.gpg"
+docker exec coolify-db pg_dump -U coolify -d coolify -Fc --no-owner --no-privileges >"$dir/coolify.dump"
+tar -czf - -C / opt/sf/api.env opt/sf/db.env opt/sf/gate.env opt/sf/site.env opt/sf/service.id \
+  opt/sf/release.sh opt/sf/check.py opt/sf/coolify-deploy.php data/coolify/source/.env data/coolify/services \
+  data/coolify/applications data/coolify/proxy/dynamic data/coolify/ssh etc/sf-backup/backup-r2.env \
+  usr/local/lib/sf-backup/sf-backup.sh usr/local/lib/sf-backup/sf-backup-watch.sh \
+  $(cd / && ls etc/systemd/system/sf-*.service etc/systemd/system/sf-*.timer) -C "$dir" coolify.dump |
+  crypt --cipher-algo AES256 --compress-algo none --symmetric -o "$dir/$settings"
+r2 copyto --immutable "$dir/$settings" "$remote/$settings"
+r2 copyto "$remote/$settings" "$dir/settings.gpg"
+crypt --decrypt "$dir/settings.gpg" | tar -tzf - >"$dir/settings.list"
+for need in opt/sf/api.env data/coolify/source/.env coolify.dump; do grep -qx "$need" "$dir/settings.list"; done
+echo "Settings verified: $(wc -l <"$dir/settings.list") files"
+# Copied, never deleted there: a picture removed from the office by mistake is still in the backup.
+media() (
+  set -a
+  source /opt/sf/api.env
+  export RCLONE_CONFIG_PUB_TYPE=s3 RCLONE_CONFIG_PUB_PROVIDER=Cloudflare RCLONE_CONFIG_PUB_NO_CHECK_BUCKET=true
+  export RCLONE_CONFIG_PUB_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" RCLONE_CONFIG_PUB_REGION=auto
+  case $1 in
+    public) from=$R2_BUCKET RCLONE_CONFIG_PUB_ACCESS_KEY_ID=$R2_ACCESS_KEY_ID RCLONE_CONFIG_PUB_SECRET_ACCESS_KEY=$R2_SECRET_ACCESS_KEY ;;
+    private) from=$R2_PRIVATE_BUCKET RCLONE_CONFIG_PUB_ACCESS_KEY_ID=$R2_PRIVATE_ACCESS_KEY_ID RCLONE_CONFIG_PUB_SECRET_ACCESS_KEY=$R2_PRIVATE_SECRET_ACCESS_KEY ;;
+  esac
+  r2 copy --size-only "pub:$from" "r2:sfmoto-contabo-backups/media/$1"
+  r2 check --one-way --size-only "pub:$from" "r2:sfmoto-contabo-backups/media/$1"
+  echo "Pictures verified ($1): $(r2 lsf -R --files-only "r2:sfmoto-contabo-backups/media/$1" | wc -l) files"
+)
+media public
+media private
+r2 delete "$remote/" --max-depth 1 --include 'settings-????????T??????Z.tar.gz.gpg' --min-age 30d
 r2 delete "$remote/" --max-depth 1 --include 'sf-????????T??????Z.dump.gpg' --min-age 30d
 echo "$name" > /var/lib/sf-backup/latest-verified
 echo "Backup complete: $name"

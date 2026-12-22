@@ -1,0 +1,9 @@
+[Unit]
+Description=S&F alert when the nightly backup did not finish
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/sf-backup/sf-backup-watch.sh
+TimeoutStartSec=2min
