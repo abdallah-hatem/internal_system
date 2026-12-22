@@ -4397,9 +4397,9 @@
     "tabsLabel": "Website sections",
     "categories": {
       "title": "Categories in the store",
-      "hint": "A switch that is on lets a category into the store. It shows there once one of its products is published with a retail price. Turn one off to keep it out; its products stay on sale.",
+      "hint": "A switch that is on lets a category into the store. It shows there once one of its products is published and has a price. Turn one off to keep it out; its products stay on sale.",
       "live": "{count, plural, one {In the store · # product} other {In the store · # products}}",
-      "waiting": "Not in the store yet: no published product with a retail price",
+      "waiting": "Not in the store yet: publish one of its products",
       "off": "Kept off the store",
       "showOne": "Show {name} in the store",
       "saved": "Category updated in the store",
@@ -4408,7 +4408,7 @@
       "retry": "Try again"
     },
     "catalog": {
-      "needsPrice": "Published, but not in the store yet: it has no retail price.",
+      "needsPrice": "Published, but not in the store yet: it has no price. Set a retail price, or receive it into stock and it takes landed cost + 20%.",
       "search": "Search by name or SKU",
       "filter": "Shown on the site",
       "all": "All products",

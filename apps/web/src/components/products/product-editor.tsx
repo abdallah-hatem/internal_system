@@ -128,7 +128,7 @@ export function ProductEditor({ record, preview = false }: { record?: RecordData
     badgeEn: record?.websiteBadgeEn ?? null,
     badgeAr: record?.websiteBadgeAr ?? null,
     images: [...images, ...external].slice(0, 4),
-    priceEgp: record?.b2cPrice?.source === 'SET' ? Number(record.b2cPrice.amount).toFixed(2) : undefined,
+    priceEgp: record?.b2cPrice && Number(record.b2cPrice.amount) > 0 ? Number(record.b2cPrice.amount).toFixed(2) : undefined,
   };
   const validFeatures = (v: string[]) =>
     v.length > 0 && v.length <= 12 && v.every((line) => line.length <= 240);

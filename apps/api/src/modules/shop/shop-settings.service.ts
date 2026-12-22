@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isUuid } from '../../common/uuid';
 import { processImage } from '../files/image-pipeline';
 import { storageForEnvironment } from '../files/storage';
-import { LISTABLE, CURRENT_B2C_PRICE } from './shop-catalogue.service';
+import { among, shopPrices } from './shop-catalogue.service';
 import { Injectable } from '@nestjs/common';
 import type { SiteSettings } from '@prisma/client';
 
@@ -143,15 +143,16 @@ export class ShopSettingsService {
   }
 
   async bannerTargets(ids?: string[]) {
+    // All of them: a category counts its products whatever was asked for.
+    const prices = await shopPrices(this.prisma);
     const [products, categories] = await Promise.all([
       this.prisma.product.findMany({
-        where: { ...LISTABLE, ...(ids && { id: { in: ids } }) },
+        where: { AND: [among(prices), ids ? { id: { in: ids } } : {}] },
         select: {
           id: true,
           name: true,
           nameAr: true,
           slug: true,
-          prices: CURRENT_B2C_PRICE,
         },
         orderBy: { name: 'asc' },
       }),
@@ -163,17 +164,17 @@ export class ShopSettingsService {
           nameAr: true,
           slug: true,
           shownInShop: true,
-          _count: { select: { products: { where: LISTABLE } } },
+          _count: { select: { products: { where: among(prices) } } },
         },
         orderBy: { name: 'asc' },
       }),
     ]);
     return [
-      ...products.map(({ prices, ...p }) => ({
+      ...products.map((p) => ({
         ...p,
         kind: 'product',
         listed: true,
-        priceEgp: prices[0].amount.toFixed(2),
+        priceEgp: prices.get(p.id)!,
       })),
       ...categories.map(({ _count, shownInShop, ...c }) => ({
         ...c,

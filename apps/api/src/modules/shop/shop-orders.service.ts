@@ -22,7 +22,7 @@ import {
   type PublicShopOrder,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
-import { CURRENT_B2C_PRICE, LISTABLE } from './shop-catalogue.service';
+import { shopPrices } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
@@ -277,20 +277,12 @@ export class ShopOrdersService {
         select: {
           id: true,
           name: true,
-          prices: CURRENT_B2C_PRICE,
         },
       });
-      const listable = new Set(
-        (
-          await tx.product.findMany({
-            where: { AND: [LISTABLE, { id: { in: ids } }] },
-            select: { id: true },
-          })
-        ).map((p) => p.id),
-      );
+      const prices = await shopPrices(tx, { id: { in: ids } });
       for (const id of ids) {
         const p = products.find((x) => x.id === id);
-        if (!p || !listable.has(id)) {
+        if (!p || !prices.has(id)) {
           // A product that does not exist reads the same as one not for sale:
           // the buyer can do nothing different about either.
           throw badRequest(
@@ -317,9 +309,9 @@ export class ShopOrdersService {
         }
       }
 
-      // The server's B2C price now. Whatever the cart said is not read.
+      // The server's price now: retail, else the default. Whatever the cart said is not read.
       const lines = products.map((p) => {
-        const unit = D(p.prices[0].amount);
+        const unit = D(prices.get(p.id)!);
         const qty = wanted.get(p.id)!;
         return {
           productId: p.id,

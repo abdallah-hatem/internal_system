@@ -5,6 +5,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { notFound } from '../../common/api-error';
 import { availableByProduct } from '../../common/available-stock';
+import { listPricesFor } from '../../common/default-price';
 import { resolveStockBand } from '../website/website.service';
 import {
   productContentSchema,
@@ -14,36 +15,56 @@ import {
 } from '../../shared-contract/shop';
 import { parseOrRefuse } from './zod-refusal';
 
-/**
- * What a product needs to be on the shop (BUSINESS_LOGIC §24, 2026-12-17):
- * active, published, an address, and a current B2C price. The one definition —
- * the catalogue lists by it and placing an order refuses by it, so a product
- * the site shows is a product the site can sell, and the other way round.
- */
-export const LISTABLE: Prisma.ProductWhereInput = {
+/** Active, published, with an address: on the shop as soon as it has a price. */
+const PUBLISHED: Prisma.ProductWhereInput = {
   status: 'ACTIVE',
   publishedOnWebsite: true,
   slug: { not: null },
-  prices: { some: { channel: 'B2C', effectiveTo: null, amount: { gt: 0 } } },
 };
+
+type Db = Pick<Prisma.TransactionClient, 'product' | 'inventoryBatch'>;
 
 /**
- * A category the shop offers: switched on (it is unless a partner turned it
- * off) and holding something listed. The one definition of it.
+ * What the shop sells and for how much (BUSINESS_LOGIC §24). The one
+ * definition: the catalogue lists by it, checkout refuses and charges by it.
+ *
+ * The price is the office's retail price, else the default, landed + 20%
+ * (owner 2026-12-23; `common/default-price.ts`). A product with neither was
+ * never costed, and one set at 0 is not for sale: neither is listed. The price
+ * leaves here as a figure only, never saying it is a default: that would hand
+ * the public the landed cost.
  */
-export const LISTED_CATEGORY: Prisma.CategoryWhereInput = {
-  slug: { not: null },
-  shownInShop: true,
-  products: { some: LISTABLE },
-};
+export async function shopPrices(
+  db: Db,
+  narrow: Prisma.ProductWhereInput = {},
+): Promise<Map<string, string>> {
+  const products = await db.product.findMany({
+    where: { AND: [PUBLISHED, narrow] },
+    select: {
+      id: true,
+      prices: {
+        where: { channel: 'B2C', effectiveTo: null },
+        orderBy: { effectiveFrom: 'desc' },
+        select: {
+          channel: true,
+          currency: true,
+          amount: true,
+          effectiveTo: true,
+        },
+      },
+    },
+  });
+  const listed = new Map<string, string>();
+  for (const [id, { B2C }] of await listPricesFor(db, products)) {
+    if (B2C && Number(B2C.amount) > 0) listed.set(id, B2C.amount);
+  }
+  return listed;
+}
 
-/** The current B2C price: the open row, newest first. */
-export const CURRENT_B2C_PRICE = {
-  where: { channel: 'B2C', effectiveTo: null, amount: { gt: 0 } },
-  orderBy: { effectiveFrom: 'desc' as const },
-  take: 1,
-  select: { amount: true },
-};
+/** The listed products, as a filter. */
+export const among = (prices: Map<string, unknown>) => ({
+  id: { in: [...prices.keys()] },
+});
 
 const PRODUCT_INCLUDE = {
   category: {
@@ -55,7 +76,6 @@ const PRODUCT_INCLUDE = {
       shownInShop: true,
     },
   },
-  prices: CURRENT_B2C_PRICE,
   fileAssets: {
     where: { variant: 'ORIGINAL' as const },
     orderBy: [{ isPrimary: 'desc' as const }, { createdAt: 'asc' as const }],
@@ -81,15 +101,21 @@ export class ShopCatalogueService {
   constructor(private prisma: PrismaService) {}
 
   async categories(): Promise<ShopCategory[]> {
+    const listed = among(await shopPrices(this.prisma));
     const rows = await this.prisma.category.findMany({
-      where: LISTED_CATEGORY,
+      // Switched on (it is unless a partner turned it off) and holding something listed.
+      where: {
+        slug: { not: null },
+        shownInShop: true,
+        products: { some: listed },
+      },
       orderBy: { name: 'asc' },
       select: {
         id: true,
         slug: true,
         name: true,
         nameAr: true,
-        _count: { select: { products: { where: LISTABLE } } },
+        _count: { select: { products: { where: listed } } },
       },
     });
     return rows.map((c) => ({
@@ -109,8 +135,7 @@ export class ShopCatalogueService {
    */
   async list(query: unknown, imageBase: string) {
     const q = parseOrRefuse(shopProductQuerySchema, query);
-    const where: Prisma.ProductWhereInput = { AND: [LISTABLE] };
-    const and = where.AND as Prisma.ProductWhereInput[];
+    const and: Prisma.ProductWhereInput[] = [];
     if (q.category) and.push({ category: { slug: q.category } });
     if (q.featured) and.push({ websiteFeatured: true });
     if (q.search) {
@@ -122,11 +147,12 @@ export class ShopCatalogueService {
         ],
       });
     }
+    const prices = await shopPrices(this.prisma, { AND: and });
     const rows = await this.prisma.product.findMany({
-      where,
+      where: among(prices),
       include: PRODUCT_INCLUDE,
     });
-    const price = (r: Row) => Number(r.prices[0]?.amount ?? 0);
+    const price = (r: Row) => Number(prices.get(r.id));
     const sorters: Record<typeof q.sort, (a: Row, b: Row) => number> = {
       featured: (a, b) =>
         Number(b.websiteFeatured) - Number(a.websiteFeatured) ||
@@ -140,7 +166,7 @@ export class ShopCatalogueService {
     const total = rows.length;
     const page = rows.slice((q.page - 1) * q.pageSize, q.page * q.pageSize);
     return {
-      data: await this.present(page, imageBase),
+      data: await this.present(page, prices, imageBase),
       meta: {
         page: q.page,
         pageSize: q.pageSize,
@@ -151,18 +177,23 @@ export class ShopCatalogueService {
   }
 
   async bySlug(slug: string, imageBase: string): Promise<ShopProduct> {
+    const prices = await shopPrices(this.prisma, { slug });
     const row = await this.prisma.product.findFirst({
-      where: { AND: [LISTABLE, { slug }] },
+      where: among(prices),
       include: PRODUCT_INCLUDE,
     });
     if (!row) throw notFound('product');
-    const [product] = await this.present([row], imageBase);
+    const [product] = await this.present([row], prices, imageBase);
     // Keep the long copy off cards, search suggestions and carts.
     const content = productContentSchema.safeParse(row.content);
     return { ...product, content: content.success ? content.data : null };
   }
 
-  private async present(rows: Row[], imageBase: string) {
+  private async present(
+    rows: Row[],
+    prices: Map<string, string>,
+    imageBase: string,
+  ) {
     const available = await availableByProduct(
       this.prisma,
       rows.map((r) => r.id),
@@ -191,7 +222,7 @@ export class ShopCatalogueService {
         Number(available.get(r.id) ?? 0),
         r.minStock ? Number(r.minStock) : null,
       ),
-      priceEgp: r.prices[0].amount.toFixed(2),
+      priceEgp: prices.get(r.id)!,
       images: [
         ...r.fileAssets.map((a) => {
           const key = a.derivatives[0]?.objectKey ?? a.objectKey;

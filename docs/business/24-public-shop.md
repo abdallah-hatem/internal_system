@@ -25,9 +25,9 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   category's banner always shows; while the category lists nothing it opens all products, and its own page once it does.
 - **Categories — DECIDED 2026-12-22** (owner: "I need to control what category shows in store, and also automatically show
   the category of a published product"). A category appears by itself once one of its products is listed (active,
-  published, with a retail price) and leaves with the last one. Website CMS → Products has a switch per category, on by
+  published, with a price) and leaves with the last one. Website CMS → Products has a switch per category, on by
   default; off keeps it out of the shop's categories, its page and the sitemap. **GUESS:** its products stay on sale,
-  without naming the category. A published product with no retail price says so on its card.
+  without naming the category. A published product with no price says so on its card.
 
 ### Product details and preview
 
@@ -43,13 +43,17 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 ### What can be bought
 
-- **DECIDED:** a product is on the shop when it is **active**, **published** on the website, and has a **current B2C
-  price** (a `product_prices` row, channel `B2C`, still open: `effective_to` empty, above zero). One definition
-  (`LISTABLE` in `modules/shop/shop-catalogue.service.ts`): the catalogue lists by it and checkout refuses by it
-  (`PRODUCT_UNAVAILABLE`, never a 500). The default price (landed + 20%, §3) is **not** a shop price — GUESS: a price
-  the office never set is not shown to the public.
-- **DECIDED:** the price charged is the server's B2C price at the moment the order is placed. The cart's price is never
-  read. Each line keeps the price it was placed at; a price changed afterwards does not change the order.
+- **DECIDED:** a product is on the shop when it is **active**, **published** on the website, and has a **price**: the
+  retail (B2C) price the office set, else its default price, landed cost + 20% (§3). **Owner 2026-12-23**, replacing the
+  guess that a default was not a shop price: "for each product there is one right ? it should be like that too". A
+  product never received has no landed cost, so no default, and is not listed; nor is one whose retail price is set at 0.
+  One definition (`shopPrices` in `modules/shop/shop-catalogue.service.ts`): the catalogue lists by it and checkout
+  refuses by it (`PRODUCT_UNAVAILABLE`, never a 500). The shop never says a price is a default: "landed + 20%" would hand
+  the public the landed cost.
+- A default follows the landed cost of what is on the shelf, so it can move when stock arrives or sells. Setting a retail
+  price fixes it.
+- **DECIDED:** the price charged is the server's price, by the same rule, at the moment the order is placed. The cart's
+  price is never read. Each line keeps the price it was placed at; a price changed afterwards does not change the order.
 - **DECIDED:** the stock shown is a band — In stock / Only a few left / Out of stock — never a count. Worked out from what
   can be sold now (verified batches less every live hold, a shop order's included), with the website's band rule
   (low at the product's minimum, else 5).

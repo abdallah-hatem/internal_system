@@ -10,6 +10,7 @@ import { ReturnsService } from '../returns/returns.service';
 import { SalesService } from '../sales/sales.service';
 import type { ShopEmailService } from './shop-email.service';
 import { ShopOfficeService } from './shop-office.service';
+import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
 import { SHOP_HOLD_MINUTES } from '../../shared-contract/shop';
@@ -433,6 +434,89 @@ suite('shop orders (Postgres)', () => {
         where: { id: product },
         data: { publishedOnWebsite: false },
       });
+    });
+
+    it('sells at the retail price, else at landed + 20%, and never says which (owner 2026-12-23)', async () => {
+      await seedShopSettings(prisma);
+      const catalogue = new ShopCatalogueService(
+        prisma as unknown as PrismaService,
+      );
+      const product = await productWithStock(3);
+      const never = await prisma.product.create({
+        data: { name: `Never received ${randomUUID()}`, sku: randomUUID() },
+      });
+      const publish = (id: string, on: boolean) =>
+        prisma.product.update({
+          where: { id },
+          data: { publishedOnWebsite: on },
+        });
+      const retail = (amount: number) =>
+        prisma.productPrice.create({
+          data: {
+            productId: product,
+            channel: 'B2C',
+            currency: 'EGP',
+            amount,
+            effectiveFrom: new Date(Date.now() - DAY),
+          },
+        });
+      const buy = async (id: string, qty = 2) =>
+        (
+          await orders.place(
+            {
+              idempotencyKey: randomUUID(),
+              locale: 'en',
+              buyer: { name: 'Rider', phone: '01012345678' },
+              address: { governorate: 'CAI', city: 'Nasr City', line: '12 St' },
+              paymentMethod: 'COD',
+              lines: [{ productId: id, qty }],
+            },
+            '',
+          )
+        ).order;
+      await prisma.inventoryBatch.updateMany({
+        where: { productId: product },
+        data: { landedUnitCostEgp: 801.67 },
+      });
+      await publish(product, true);
+      await publish(never.id, true);
+      try {
+        // Nothing set: 801.67 × 1.2 = 962.004, in whole pounds.
+        const { slug } = await prisma.product.findUniqueOrThrow({
+          where: { id: product },
+        });
+        const shown = await catalogue.bySlug(slug!, '');
+        expect(shown.priceEgp).toBe('962.00');
+        expect(JSON.stringify(shown)).not.toMatch(/default|landed|markup/i);
+        const all = await catalogue.list({ pageSize: 48 }, '');
+        expect(all.data.map((p) => p.id)).toContain(product);
+        // Charged what is shown.
+        expect((await buy(product, 1)).subtotalEgp).toBe('962.00');
+
+        // Never received: no landed cost to go by, so not for sale.
+        expect(all.data.map((p) => p.id)).not.toContain(never.id);
+        await expect(buy(never.id, 1)).rejects.toMatchObject({
+          response: { code: 'PRODUCT_UNAVAILABLE' },
+        });
+
+        // A price the office sets wins, below the default too.
+        const set = await retail(700);
+        expect((await catalogue.bySlug(slug!, '')).priceEgp).toBe('700.00');
+        expect((await buy(product, 1)).subtotalEgp).toBe('700.00');
+
+        // Set at nothing: off the shop, not back to the default.
+        await prisma.productPrice.update({
+          where: { id: set.id },
+          data: { amount: 0 },
+        });
+        await expect(catalogue.bySlug(slug!, '')).rejects.toBeTruthy();
+        await expect(buy(product, 1)).rejects.toMatchObject({
+          response: { code: 'PRODUCT_UNAVAILABLE' },
+        });
+      } finally {
+        await publish(product, false);
+        await publish(never.id, false);
+      }
     });
 
     it('checkout holds the units for 20 minutes, on the order and on the hold', async () => {

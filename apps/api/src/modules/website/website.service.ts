@@ -6,7 +6,7 @@ import { SITE_SETTINGS_AUDIT_ID } from './site-settings-audit';
 import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { isUuid } from '../../common/uuid';
-import { LISTABLE } from '../shop/shop-catalogue.service';
+import { among, shopPrices } from '../shop/shop-catalogue.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 
 const PRICE_VISIBILITIES = new Set(['INHERIT', 'SHOW', 'HIDE']);
@@ -218,9 +218,8 @@ export class WebsiteService {
           },
         },
       }),
-      this.prisma.product.findMany({ where: LISTABLE, select: { id: true } }),
+      shopPrices(this.prisma),
     ]);
-    const inShop = new Set(listed.map((p) => p.id));
 
     const showGlobally = settingsRes.data.showPricesGlobally;
     const rows = products.map((p) => {
@@ -243,8 +242,8 @@ export class WebsiteService {
         primaryImageKey:
           photo?.derivatives[0]?.objectKey ?? photo?.objectKey ?? null,
         publishedOnWebsite: p.publishedOnWebsite,
-        // Published and still not on the shop: it has no retail price.
-        inShop: inShop.has(p.id),
+        // Published and still not on the shop: it has no price to sell at.
+        inShop: listed.has(p.id),
         websiteFeatured: p.websiteFeatured,
         websiteSortOrder: p.websiteSortOrder,
         websiteBadgeEn: p.websiteBadgeEn,
@@ -271,6 +270,7 @@ export class WebsiteService {
 
   /** Every category, what it has on sale, and whether the shop may offer it (§24, 2026-12-22). */
   async listCategoriesForCms() {
+    const listed = among(await shopPrices(this.prisma));
     const rows = await this.prisma.category.findMany({
       orderBy: { name: 'asc' },
       select: {
@@ -278,7 +278,7 @@ export class WebsiteService {
         name: true,
         nameAr: true,
         shownInShop: true,
-        _count: { select: { products: { where: LISTABLE } } },
+        _count: { select: { products: { where: listed } } },
       },
     });
     return rows.map(({ _count, ...c }) => ({
