@@ -135,12 +135,13 @@ export class AnalyticsController {
     return this.analyticsService.getCustomerSummary();
   }
 
-  /** The Payments tab's card: the largest payment standing, and who paid it. */
+  /** The Payments tab's cards: the largest payment standing, and this month's. */
   @Get('payment-summary')
   @UseGuards(RolesGuard)
   @Roles('CORE_PARTNER', 'ADMIN_SUPPORT')
   @ApiOperation({
-    summary: 'The largest payment not reversed, and who paid it',
+    summary:
+      'The largest payment not reversed and who paid it; received and reversed this month',
   })
   getPaymentSummary() {
     return this.analyticsService.getPaymentSummary();

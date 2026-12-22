@@ -6,7 +6,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { api } from '../../lib/api';
 import { Select } from '../ui/select';
 import { TextareaField } from '../ui/textarea-field';
-import { InputField, FieldLabel } from '../ui/fields';
+import { ChoiceCards } from '../ui/choice-cards';
+import type { DialogSize } from '../ui/dialog';
+import { Store, User } from '../ui/icons';
+import { CustomerCardPreview } from '../customers/customer-card';
+import { InputField, FieldLabel, FieldMark } from '../ui/fields';
 import { FieldWithQuickCreate } from '../ui/quick-create';
 import { localName, otherName } from '../../lib/localized-name';
 import { countryOptions, isCountryCode } from '../../lib/countries';
@@ -38,6 +42,8 @@ export interface EntityForm {
   /** Translation namespace the labels come from. */
   namespace: string;
   titleKey: string;
+  /** Its dialog's width, on the tab and behind the `+` alike; the dialog's own default when not said. */
+  dialogSize?: DialogSize;
   Fields: (props: { record?: any }) => React.ReactElement;
   toPayload: (fd: FormData) => Record<string, unknown>;
 }
@@ -132,32 +138,65 @@ function ProviderFields({ record }: { record?: any }) {
 }
 
 // ─── Customer ─────────────────────────────────────────────────────────
-const CUSTOMER_TYPES = ['B2B', 'B2C'] as const;
+const CUSTOMER_TYPES = [
+  { value: 'B2B', label: 'typeShop', hint: 'typeShopHint', icon: Store },
+  { value: 'B2C', label: 'typeRider', hint: 'typeRiderHint', icon: User },
+] as const;
 
+/**
+ * The form, with the customer's own card building beside it (owner 2026-12-22,
+ * design B). The inputs keep their values themselves; what is typed is only
+ * listened to, for the card.
+ */
 function CustomerFields({ record }: { record?: any }) {
   const t = useTranslations('customers');
   const tph = useTranslations('placeholders');
+  const [type, setType] = useState<string>(record?.type ?? 'B2B');
+  const [typed, setTyped] = useState<Record<string, string>>({
+    displayName: record?.displayName ?? '',
+    phone: record?.phone ?? '',
+    email: record?.email ?? '',
+  });
   return (
-    <>
-      <InputField
-        label={t('name')}
-        name="displayName"
-        defaultValue={record?.displayName}
-        required
-        placeholder={tph('customerName')}
-      />
-      <FieldLabel label={t('type')} required>
-        <Select
-          name="type"
+    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_17rem]">
+      <div
+        className="min-w-0 space-y-4"
+        onInput={(e) => {
+          const { name, value } = e.target as HTMLInputElement;
+          if (name in typed) setTyped((now) => ({ ...now, [name]: value }));
+        }}
+      >
+        <InputField
+          label={t('name')}
+          name="displayName"
+          defaultValue={record?.displayName}
           required
-          defaultValue={record?.type ?? 'B2B'}
-          placeholder={tph('chooseCustomerType')}
-          options={CUSTOMER_TYPES.map((v) => ({ value: v, label: t(v.toLowerCase()) }))}
+          placeholder={tph('customerName')}
         />
-      </FieldLabel>
-      <InputField label={t('phone')} name="phone" type="tel" defaultValue={record?.phone} placeholder={tph('phone')} />
-      <InputField label={t('email')} name="email" type="email" defaultValue={record?.email} placeholder={tph('email')} />
-    </>
+        <ChoiceCards
+          name="type"
+          legend={<>{t('type')}<FieldMark required /></>}
+          required
+          value={type}
+          onChange={setType}
+          options={CUSTOMER_TYPES.map((c) => ({ value: c.value, label: t(c.label), description: t(c.hint), icon: c.icon }))}
+        />
+        <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
+          <InputField label={t('phone')} name="phone" type="tel" defaultValue={record?.phone ?? undefined} placeholder={tph('phone')} />
+          <InputField label={t('email')} name="email" type="email" defaultValue={record?.email ?? undefined} placeholder={tph('email')} />
+        </div>
+      </div>
+      <CustomerCardPreview
+        customer={{
+          ...record,
+          displayName: typed.displayName,
+          type,
+          phone: typed.phone.trim(),
+          email: typed.email.trim(),
+          outstandingBalance: record?.outstandingBalance ?? 0,
+        }}
+      />
+    </div>
   );
 }
 
@@ -342,6 +381,7 @@ export const ENTITY_FORMS = {
     queryKey: ['customers'],
     namespace: 'customers',
     titleKey: 'create',
+    dialogSize: 'lg',
     Fields: CustomerFields,
     toPayload: (fd) => ({
       displayName: fd.get('displayName'),

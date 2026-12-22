@@ -3,7 +3,8 @@
 import type { ComponentType } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { TabBar } from '@/components/ui/tab-bar';
+import type { IconComponent } from '@/components/ui/icons';
+import { SideTabs, TabBar } from '@/components/ui/tab-bar';
 import { PAGE_VIEWS, viewOf, viewPath, type ViewPage, type ViewSlug } from '@/lib/page-views';
 
 /**
@@ -18,9 +19,12 @@ import { PAGE_VIEWS, viewOf, viewPath, type ViewPage, type ViewSlug } from '@/li
 export function PageViews<P extends ViewPage>({
   page,
   views,
+  side,
 }: {
   page: P;
   views: Record<ViewSlug<P>, ComponentType>;
+  /** Each view's icon, when the tabs are a menu down the side instead of a row. */
+  side?: Record<ViewSlug<P>, IconComponent>;
 }) {
   const t = useTranslations('nav');
   const searchParams = useSearchParams();
@@ -36,6 +40,27 @@ export function PageViews<P extends ViewPage>({
     const query = viewPath(next).split('?')[1];
     router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
+
+  if (side) {
+    return (
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+        <div data-cockpit="tabs" className="min-w-0 lg:sticky lg:top-0 lg:w-60 lg:shrink-0">
+          <SideTabs
+            label={t(defs[0].navKey)}
+            value={view}
+            onChange={show}
+            tabs={defs.map((d) => {
+              const key = d.slug as ViewSlug<P>;
+              return { key, label: t(d.navKey), icon: side[key] };
+            })}
+          />
+        </div>
+        <div role="tabpanel" aria-labelledby={`tab-${view}`} className="min-w-0 flex-1">
+          <View />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

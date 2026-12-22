@@ -197,9 +197,11 @@ test.describe('Tab summaries', () => {
     await login(page);
     await page.goto('/en/payments');
     const shown = cards(page, 'payments-summary');
-    await expect(shown).toHaveCount(1, { timeout: 15000 });
-    await expect(shown.first()).toContainText(`Big payer ${stamp}`);
-    await expect(shown.first()).toContainText(new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 }).format(top + 1000));
+    // Four since 2026-12-22 (Payments B): this month, the largest, still owed, reversed.
+    await expect(shown).toHaveCount(4, { timeout: 15000 });
+    const largest = shown.filter({ hasText: en.tabSummary.largestPayment });
+    await expect(largest).toContainText(`Big payer ${stamp}`);
+    await expect(largest).toContainText(new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 }).format(top + 1000));
   });
 
   test('TC-TABSUM-08: the ledger names who recorded each row', async ({ page, request }) => {

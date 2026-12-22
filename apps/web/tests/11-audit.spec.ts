@@ -90,8 +90,11 @@ test.describe('Audit Logs Flow', () => {
     await login(page);
     await page.goto(`${BASE}/en/audit-logs`);
     await page.waitForTimeout(2000);
-    const body = await page.textContent('body');
-    expect(body).toMatch(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s+\d{4}/);
+    // Grouped by day since 2026-12-22: "Tuesday 22 December 2026" over its
+    // rows, each with its time.
+    const day = page.getByTestId('audit-day').first();
+    await expect(day.getByRole('heading')).toHaveText(/^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+ \d{4}$/);
+    await expect(day.getByTestId('audit-row').first()).toContainText(/\d{1,2}:\d{2} [AP]M/);
   });
 
   test('TC-AUDIT-07: Audit log search/filter works', async ({ page }) => {
@@ -103,6 +106,31 @@ test.describe('Audit Logs Flow', () => {
       await searchInput.fill('CYCLE');
       await page.waitForTimeout(500);
     }
+  });
+
+  test('TC-AUDIT-09: the action dropdown narrows every page on the server, and the address keeps it', async ({ page, request }) => {
+    const auth = await request.post(`${API}/auth/login`, { data: { email: EMAIL, password: PASSWORD } });
+    const headers = { Authorization: `Bearer ${(await auth.json()).data.accessToken}` };
+    const name = `Audit action ${Date.now()}`;
+    const made = await request.post(`${API}/suppliers`, { headers, data: { name, country: 'CN' } });
+    const id = (await made.json()).data.id;
+    await request.put(`${API}/suppliers/${id}`, { headers, data: { name, country: 'TR' } });
+
+    await login(page);
+    await page.goto(`${BASE}/en/settings?view=audit-logs`);
+    await page.getByTestId('audit-action-filter').getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Updated', exact: true }).click();
+    await expect(page).toHaveURL(/action=UPDATE/);
+    await page.reload();
+    const rows = page.getByTestId('audit-row');
+    await expect(rows.first()).toBeVisible();
+    // Every row is an update, and the newest is the one just made, told with its change.
+    expect(new Set(await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-action'))))).toEqual(new Set(['UPDATE']));
+    const mine = rows.filter({ hasText: name });
+    await expect(mine).toHaveCount(1);
+    await expect(mine.getByTestId('audit-sentence')).toHaveText(`Abdallah updated a supplier ${name}`);
+    await expect(mine.getByTestId('audit-lead')).toContainText('Country');
+    await request.delete(`${API}/suppliers/${id}`, { headers });
   });
 
   test('TC-AUDIT-08: Audit log detail is accessible', async ({ page }) => {

@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 import { badRequest, notFound } from '../../common/api-error';
+import { lastRateMoves } from '../../common/repositories/rate-moves';
 import {
   BASE_CURRENCY,
   parseCurrencyCode,
@@ -62,11 +63,35 @@ export class CurrencyRatesService {
     private audit: AuditService,
   ) {}
 
+  /** Every rate, each with its last move: what it was before, and since when. */
   async findAll() {
     const rates = await this.prisma.currencyRate.findMany({
       orderBy: { code: 'asc' },
     });
-    return { data: rates };
+    const moves = new Map(
+      (
+        await lastRateMoves(
+          this.prisma,
+          rates.map((r) => auditIdFor(r.code)),
+        )
+      ).map((m) => [m.entityId, m]),
+    );
+    return {
+      data: rates.map((r) => {
+        const move = moves.get(auditIdFor(r.code));
+        // A rate written outside the page (a seed) leaves no trail. A move
+        // that did not end at the rate shown is not the move that made it.
+        const led =
+          move &&
+          (move.to === null
+            ? r.rateToEgp === null
+            : r.rateToEgp !== null && r.rateToEgp.eq(move.to));
+        return {
+          ...r,
+          lastMove: led ? { from: move.from, at: move.at } : null,
+        };
+      }),
+    };
   }
 
   /**

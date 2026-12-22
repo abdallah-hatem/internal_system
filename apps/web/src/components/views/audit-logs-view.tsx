@@ -11,63 +11,42 @@ import { useState, type ReactNode } from 'react';
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
 import { Select } from '@/components/ui/select';
 import { ListToolbar } from '@/components/ui/list-toolbar';
-import { Eye } from '@/components/ui/icons';
 import { useCodeLabel } from '@/lib/labels';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
 import { Dialog } from '@/components/ui/dialog';
 import { AuditChanges, auditChanges } from '@/components/audit/audit-changes';
-import { AuditRecord, useAuditRecordName, type AuditRecordRef } from '@/components/audit/audit-record';
+import { AuditRecord } from '@/components/audit/audit-record';
+import { AuditFeed, type AuditLog } from '@/components/audit/audit-feed';
+import { AUDIT_ACTIONS } from '@/components/audit/audit-actions';
 import { AUDIT_ENTITY_TYPES } from '@/components/audit/audit-entity-types';
 import { EVERYONE, useAuditActors } from '@/components/audit/audit-actors';
 import { useSearchParams } from 'next/navigation';
 
-// ─── Types ────────────────────────────────────────────────────────────
-interface AuditLog extends AuditRecordRef {
-  id: string;
-  actorUserId?: string;
-  actor?: { email: string; displayName?: string | null } | null;
-  action: string;
-  entityType: string;
-  entityId: string;
-  beforeJson?: any;
-  afterJson?: any;
-  ipAddress?: string;
-  userAgent?: string;
-  occurredAt: string;
-}
-
-const ACTION_COLORS: Record<string, string> = {
-  CREATE: 'bg-green-100 text-green-700',
-  UPDATE: 'bg-blue-100 text-blue-700',
-  DELETE: 'bg-red-100 text-red-700',
-  READ: 'bg-gray-100 text-gray-600',
-  REVERSE: 'bg-orange-100 text-orange-700',
-  LOGIN: 'bg-purple-100 text-purple-700',
-};
-
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand. Change one, change the other.
-
-function AuditLogCardSkeleton() {
+// ─── Skeleton ─────────────────────────────────────────────────────────
+/** A day's card before it arrives, traced from audit-feed.tsx: change one, change the other. */
+function FeedSkeleton() {
   return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <Skeleton className="h-5 w-16 rounded-full" />
-        <SkeletonText size="xs" className="w-20" />
+    <SkeletonGroup>
+      <SkeletonText className="w-48" lineClassName="mb-2" />
+      <div className="divide-y divide-border rounded-xl border border-border bg-card">
+        {repeat(PAGE_SIZE, (i) => (
+          <div key={i} data-testid="skeleton-row" className="flex items-start gap-3 px-3 py-3 sm:px-4">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 pt-1.5">
+              <SkeletonText className="w-3/4" />
+            </div>
+            <SkeletonText size="xs" className="w-14" lineClassName="pt-2" />
+          </div>
+        ))}
       </div>
-      <SkeletonText className="w-28" lineClassName="mb-1" />
-      <SkeletonText size="xs" className="w-40" />
-    </div>
+    </SkeletonGroup>
   );
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────
 export default function AuditLogsPage() {
   const codeLabel = useCodeLabel();
-  const recordName = useAuditRecordName();
   const { formatDate } = useDateFormat();
   const t = useTranslations('auditLogs');
   const tph = useTranslations('placeholders');
@@ -89,14 +68,14 @@ export default function AuditLogsPage() {
   const typed = (searchParams.get('q') ?? '').trim();
   const labels = typed
     ? [
-        ...Object.keys(ACTION_COLORS).filter((a) => searchFinds(codeLabel('auditAction', a), typed)),
+        ...AUDIT_ACTIONS.filter((a) => searchFinds(codeLabel('auditAction', a), typed)),
         ...AUDIT_ENTITY_TYPES.filter((e) => searchFinds(codeLabel('entityType', e), typed)),
       ].join(',')
     : '';
   const list = useServerList<AuditLog>({
     queryKey: 'audit-logs',
     path: '/audit-logs',
-    filters: { entity: 'entityType' },
+    filters: { entity: 'entityType', action: 'action' },
     fixed: {
       ...(actor ? { actorUserId: actor } : {}),
       ...(labels ? { labels } : {}),
@@ -105,6 +84,7 @@ export default function AuditLogsPage() {
   });
   const { rows: logs, isLoading, reloading } = list;
   const entityFilter = list.get('entity');
+  const actionFilter = list.get('action');
 
   const { data: logDetail } = useQuery({
     queryKey: ['audit-log', viewingLog?.id],
@@ -125,83 +105,48 @@ export default function AuditLogsPage() {
       />
     ) : (
       <NoMatch
-        filtered={!!entityFilter || !!actor}
-        // The person too, in the same write as the search and the type.
+        filtered={!!entityFilter || !!actionFilter || !!actor}
+        // The person too, in the same write as the search, the action and the type.
         onClear={() => list.clearWith(['actor'])}
       />
     );
 
   const detail = (logDetail as AuditLog) ?? viewingLog;
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Timestamp, actor, action, record type, the record by name, actions
-  // (components/ui/data-table.tsx). The timestamp fits "Dec 28, 2026, 12:59 PM";
-  // a long action or record type is cut with the whole of it on hover; the
-  // actor takes what is left.
-  const columns: Column<AuditLog>[] = [
-    {
-      // "10 أغسطس 2026، 12:58 ص" is 147px at text-xs in Plex Arabic: 10.5rem held 136 (2026-11-04).
-      key: 'timestamp', header: t('timestamp'), width: '11.5rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' },
-      cell: (log) => formatDate(log.occurredAt, { includeTime: true }),
-    },
-    {
-      key: 'actor', header: t('actor'), width: 'auto', kind: 'name', className: 'text-gray-700',
-      title: (log) => nameOf(log), cell: (log) => <span data-testid="audit-actor">{nameOf(log)}</span>,
-    },
-    {
-      key: 'action', header: t('action'), width: '10rem', skeleton: { kind: 'pill', share: 'w-2/3' },
-      cell: (log) => (
-        <CellBadge className={ACTION_COLORS[log.action] ?? 'bg-gray-100 text-gray-600'} title={codeLabel('auditAction', log.action)}>
-          {codeLabel('auditAction', log.action)}
-        </CellBadge>
-      ),
-    },
-    {
-      key: 'entity', header: t('entity'), width: '10rem', kind: 'label', className: 'text-gray-600',
-      title: (log) => codeLabel('entityType', log.entityType), skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (log) => codeLabel('entityType', log.entityType),
-    },
-    {
-      key: 'record', header: t('record'), width: '14rem', kind: 'name', className: 'text-foreground',
-      title: (log) => recordName(log), skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: (log) => <AuditRecord log={log} />,
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '5.5rem', skeleton: { kind: 'buttons', count: 1 },
-      cell: (log) => (
-        <button
-          onClick={() => setViewingLog(log)}
-          className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-          title={tc('view')}
-        >
-          <Eye className="h-4 w-4" />
-        </button>
-      ),
-    },
-  ];
-
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
-      </div>
+      <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
 
-      {/* Search + Filters */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
-        <Select
-          className="w-full sm:w-52"
-          value={entityFilter}
-          onChange={(v) => list.set('entity', v || null)}
-          clearable
-          placeholder={tph('allRecordTypes')}
-          searchPlaceholder={tph('searchTypes')}
-          options={AUDIT_ENTITY_TYPES.map((type) => ({ value: type, label: codeLabel('entityType', type) }))}
-        />
+      {/* Search, then what narrows it: what was done, to what, by whom. The
+          actions were chips in the design; a list of forty is a dropdown
+          (owner 2026-12-22). */}
+      <ListToolbar
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        searchClassName="sm:grow sm:basis-56"
+      >
+        <div data-testid="audit-action-filter" className="w-full sm:w-44">
+          <Select
+            value={actionFilter}
+            onChange={(v) => list.set('action', v || null)}
+            clearable
+            placeholder={t('allActions')}
+            searchPlaceholder={t('searchActions')}
+            options={AUDIT_ACTIONS.map((a) => ({ value: a, label: codeLabel('auditAction', a) }))}
+          />
+        </div>
+        <div data-testid="audit-type-filter" className="w-full sm:w-44">
+          <Select
+            value={entityFilter}
+            onChange={(v) => list.set('entity', v || null)}
+            clearable
+            placeholder={tph('allRecordTypes')}
+            searchPlaceholder={tph('searchTypes')}
+            options={AUDIT_ENTITY_TYPES.map((type) => ({ value: type, label: codeLabel('entityType', type) }))}
+          />
+        </div>
         {/* Who did it: the office's people by name, not by email. */}
-        <div data-testid="audit-actor-filter" className="w-full sm:w-52">
+        <div data-testid="audit-actor-filter" className="w-full sm:w-44">
           <Select
             value={actor || EVERYONE}
             onChange={(next) => list.set('actor', next === EVERYONE ? null : next)}
@@ -211,52 +156,16 @@ export default function AuditLogsPage() {
         </div>
       </ListToolbar>
 
-
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
-      {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      <DataTable
-        className="hidden md:block"
-        columns={columns}
-        rows={logs}
-        rowKey={(log) => log.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={emptyList}
-      />
-
-      {/* Mobile Cards */}
-      {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <AuditLogCardSkeleton key={i} />)}
-        </SkeletonGroup>
-      )}
-      {!isLoading && (
-        <div aria-busy={reloading} className="md:hidden space-y-3">
-          {logs.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">{emptyList}</div>
-          ) : (
-            logs.map((log) => (
-              <div
-                key={log.id}
-                onClick={() => setViewingLog(log)}
-                className="bg-white rounded-xl border border-gray-200 p-4 cursor-pointer hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${ACTION_COLORS[log.action] ?? 'bg-gray-100 text-gray-600'}`}>
-                    {codeLabel('auditAction', log.action)}
-                  </span>
-                  <span className="text-xs text-gray-400">{formatDate(log.occurredAt)}</span>
-                </div>
-                <p className="text-sm font-medium text-foreground mb-1">
-                  <AuditRecord log={log} />
-                </p>
-                <p className="text-xs text-muted-foreground mb-1">{codeLabel('entityType', log.entityType)}</p>
-                <p className="text-xs text-muted-foreground">{nameOf(log)}</p>
-              </div>
-            ))
-          )}
+      {isLoading ? (
+        <>
+          <LoadingStatus />
+          <FeedSkeleton />
+        </>
+      ) : logs.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card">{emptyList}</div>
+      ) : (
+        <div aria-busy={reloading}>
+          <AuditFeed logs={logs} nameOf={nameOf} onOpen={setViewingLog} />
         </div>
       )}
 
@@ -300,8 +209,8 @@ export default function AuditLogsPage() {
 
             {detail.userAgent && (
               <div>
-                <h4 className="text-sm font-medium text-gray-700 mb-1">{t('userAgent')}</h4>
-                <p className="text-xs text-gray-500 break-all">{detail.userAgent}</p>
+                <h4 className="text-sm font-medium text-foreground mb-1">{t('userAgent')}</h4>
+                <p className="text-xs text-muted-foreground break-all">{detail.userAgent}</p>
               </div>
             )}
           </div>
@@ -314,8 +223,8 @@ export default function AuditLogsPage() {
 function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <span className="text-gray-500 text-xs">{label}</span>
-      <p className="font-medium text-gray-900">{value}</p>
+      <span className="text-muted-foreground text-xs">{label}</span>
+      <p className="font-medium text-foreground">{value}</p>
     </div>
   );
 }

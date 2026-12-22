@@ -79,6 +79,8 @@ async function openSettings(page: Page, locale: 'en' | 'ar' = 'en') {
   const name = locale === 'ar' ? 'الإعدادات' : 'Settings';
   await page.getByRole('link', { name, exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/settings$`));
+  // The form opens in its own row since 2026-12-22 (Settings design B).
+  await page.getByTestId('password-toggle').click();
 }
 
 const labels = {

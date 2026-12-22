@@ -1,5 +1,6 @@
 'use client';
 
+import { initials } from '@/lib/initials';
 import { LatinText } from '@/components/ui/latin-text';
 import { useAllRecords } from '@/lib/list-all';
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
@@ -97,17 +98,6 @@ const PAYMENT_STATUS_COLORS: Record<string, string> = {
   RECORDED: 'bg-success/12 text-success',
   REVERSED: 'bg-warning/15 text-warning',
 };
-
-function customerInitials(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return '?';
-  if (/[\u0600-\u06FF]/.test(trimmed)) {
-    const words = trimmed.split(/\s+/).filter((w) => w.length > 1);
-    return (words[0] ?? trimmed)[0] ?? '?';
-  }
-  const words = trimmed.replace(/[—\-–&.]/g, ' ').split(/\s+/).filter(Boolean);
-  return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')).toUpperCase() || trimmed[0].toUpperCase();
-}
 
 const SECTION_SKELETON_ROWS = 4;
 
@@ -242,7 +232,7 @@ export default function CustomerPage() {
                 aria-hidden="true"
                 className={`flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${avatarTone}`}
               >
-                {customerInitials(customer.displayName)}
+                {initials(customer.displayName)}
               </span>
               <div className="min-w-0">
                 <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">
@@ -718,7 +708,7 @@ export default function CustomerPage() {
       {/* Tab Content: Contracts */}
       {activeTab === 'contracts' && (
         <div data-testid="customer-contracts" className="print:hidden">
-          <ContractsList customerId={id} variant="cards" />
+          <ContractsList customerId={id} />
         </div>
       )}
 

@@ -5,7 +5,7 @@
  *  Tests: list customers, create, view detail, edit
  */
 import { test, expect } from '@playwright/test';
-import { WEB as BASE } from './support/env';
+import { WEB as BASE, API } from './support/env';
 
 const EMAIL = 'abdallah@motoparts.com';
 const PASSWORD = 'password123';
@@ -99,5 +99,39 @@ test.describe('Customers Management Flow', () => {
     const editButtons = page.getByRole('button', { name: /Edit/i });
     const count = await editButtons.count();
     expect(count).toBeGreaterThan(0);
+  });
+
+  test('TC-CUST-10: the card beside the form is the card the list then shows; editing a phone away takes it away', async ({ page, request }) => {
+    const auth = await request.post(`${API}/auth/login`, { data: { email: EMAIL, password: PASSWORD } });
+    const headers = { Authorization: `Bearer ${(await auth.json()).data.accessToken}` };
+    const name = `Live card ${Date.now()}`;
+    await login(page);
+    await page.goto(`${BASE}/en/customers?new=1`);
+    const dialog = page.getByRole('dialog');
+    const preview = dialog.getByTestId('customer-preview');
+    await dialog.locator('input[name="displayName"]').fill(name);
+    await dialog.locator('input[name="phone"]').fill('01055501234');
+    await dialog.getByTestId('choice-card').filter({ hasText: 'Rider (B2C)' }).click();
+    await expect(preview).toContainText(name);
+    await expect(preview).toContainText('01055501234');
+    await expect(preview.getByText('B2C', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByPlaceholder('Search customers by name, phone or email').fill(name);
+    const card = page.getByTestId('customer-card').filter({ hasText: name });
+    await expect(card).toContainText('01055501234');
+    await expect(card.getByText('B2C', { exact: true })).toBeVisible();
+
+    // The second visit: the form holds what was saved, and an emptied phone goes.
+    await card.getByRole('button', { name: 'Edit' }).click();
+    await expect(dialog.locator('input[name="type"][value="B2C"]')).toBeChecked();
+    await dialog.locator('input[name="phone"]').fill('');
+    await expect(preview).not.toContainText('01055501234');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(card).not.toContainText('01055501234');
+    const found = await (await request.get(`${API}/customers?page=1&search=${encodeURIComponent(name)}`, { headers })).json();
+    expect(found.data[0].phone).toBeNull();
   });
 });

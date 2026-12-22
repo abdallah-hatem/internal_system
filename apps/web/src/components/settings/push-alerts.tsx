@@ -190,7 +190,7 @@ export function PushAlerts() {
       onClick={status === 'on' ? disable : enable}
       disabled={busy}
       data-push={status}
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
     >
       {busy ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -204,14 +204,14 @@ export function PushAlerts() {
   );
 
   return (
-    <section className="bg-white rounded-xl border border-gray-200 p-6" data-testid="push-alerts">
-      <h2 className="text-sm font-semibold text-gray-900 mb-1">{t('title')}</h2>
-      <p className="text-sm text-gray-500 mb-4">{t('deviceScope')}</p>
+    <section className="bg-card rounded-xl border border-border p-6" data-testid="push-alerts">
+      <h2 className="text-sm font-semibold text-foreground mb-1">{t('title')}</h2>
+      <p className="text-sm text-muted-foreground mb-4">{t('deviceScope')}</p>
 
       <div className="space-y-3">
         {status === 'unsupported' ? (
-          <p className="flex items-start gap-2 text-sm text-gray-600">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <span>{t('unsupported')}</span>
           </p>
         ) : status === 'homeScreenFirst' || status === 'blocked' ? (
@@ -221,7 +221,7 @@ export function PushAlerts() {
           </>
         ) : (
           <>
-            <p className="text-sm text-gray-600">{status === 'on' ? t('on') : t('intro')}</p>
+            <p className="text-sm text-muted-foreground">{status === 'on' ? t('on') : t('intro')}</p>
             <div className="flex flex-wrap gap-2">
               {button}
               {status === 'on' && (

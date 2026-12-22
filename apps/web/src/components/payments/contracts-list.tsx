@@ -3,7 +3,7 @@
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Ban, FileSignature } from '@/components/ui/icons';
+import { Ban, FileSignature, Wallet } from '@/components/ui/icons';
 
 import { Link, useRouter } from '@/i18n/navigation';
 import { api } from '@/lib/api';
@@ -19,7 +19,10 @@ import { ValidatedForm } from '@/components/ui/validated-form';
 import { Money } from '@/components/ui/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
+import { CellBadge } from '@/components/ui/data-table';
+import { RecordPaymentDialog } from './RecordPaymentDialog';
+import { useNumberFormat } from '@/lib/numbers';
+import { cn } from '@/lib/utils';
 
 type InstalmentState = 'PAID' | 'DUE' | 'OVERDUE' | 'UPCOMING';
 
@@ -31,7 +34,7 @@ export interface Plan {
   agreedOn: string;
   customer: { id: string; displayName: string; phone?: string | null };
   /** The sale the contract was signed for (§7, 2026-10-16); null for an older plan. */
-  saleOrder?: { id: string; orderNo: string } | null;
+  saleOrder?: { id: string; orderNo: string; status?: string; outstanding?: number | string } | null;
   instalments: { id: string; dueOn: string; state: InstalmentState }[];
   totalEgp: number | string;
   paidEgp: number | string;
@@ -54,23 +57,18 @@ export function contractStanding(p: Pick<Plan, 'isOverdue' | 'remainingEgp'>): C
 const SKELETON_ROWS = 4;
 
 /**
- * Contracts, one row each (owner, 2026-10-17: "replace payment plans with
+ * Contracts, one card each (owner, 2026-10-17: "replace payment plans with
  * contracts, where I can see the contract for this shop"). A contract is a sale
- * with its instalment plan (§7); the row opens its page, where it is printed,
+ * with its instalment plan (§7); the card opens its page, where it is printed,
  * downloaded and shared.
  *
- * The same list in two places: every shop's on Payments' Contracts tab, and one
- * shop's on that shop's page (`customerId`). A plan agreed before contracts
+ * In two places: every shop's on Payments' Contracts tab, as progress cards
+ * with a mark for each instalment (owner 2026-12-22, Payments B), and one
+ * shop's on that shop's page (`customerId`), a wide row each. A plan agreed before contracts
  * existed has no sale and so no contract page: it is still listed — it is money
  * owed — and says it has no contract (§7, 2026-10-17).
  */
-export function ContractsList({
-  customerId,
-  variant = 'table',
-}: {
-  customerId?: string;
-  variant?: 'table' | 'cards';
-}) {
+export function ContractsList({ customerId }: { customerId?: string }) {
   const t = useTranslations('contracts');
   const tc = useTranslations('common');
   const { formatDate } = useDateFormat();
@@ -79,6 +77,7 @@ export function ContractsList({
   const queryClient = useQueryClient();
   const { addToast } = useToast();
   const [cancelling, setCancelling] = useState<Plan | null>(null);
+  const [paying, setPaying] = useState<Plan | null>(null);
   const scoped = !!customerId;
 
   const { items, capped, isLoading, isError, error } = useAllRecords<Plan>(
@@ -104,7 +103,6 @@ export function ContractsList({
   const list = (Array.isArray(items) ? items : []).filter((p) => !scoped || p.customer?.id === customerId);
   // Whoever is behind comes first — this is a collections list.
   const rows = [...list].sort((a, b) => Number(b.isOverdue) - Number(a.isOverdue));
-  const totalOverdue = list.reduce((s, p) => s + Number(p.overdueEgp), 0);
 
   const contractHref = (p: Plan) => (p.saleOrder ? `/sales/${p.saleOrder.id}/contract` : null);
   const open = (p: Plan) => {
@@ -168,39 +166,6 @@ export function ContractsList({
       </button>
     ) : null;
 
-  const columns: Column<Plan>[] = [
-    ...(scoped
-      ? []
-      : [
-          {
-            key: 'shop',
-            header: t('shop'),
-            width: 'auto',
-            kind: 'name' as const,
-            title: (p: Plan) => p.customer.displayName,
-            cell: (p: Plan) => (
-              <span onClick={stop} className="font-medium text-foreground">
-                <CustomerLink id={p.customer.id} name={p.customer.displayName} />
-              </span>
-            ),
-          },
-        ]),
-    { key: 'contract', header: t('contract'), width: scoped ? 'auto' : '10rem', kind: 'plain', cell: contractCell },
-    // Total and Paid are sized as the Sales list's Total is: a 7-figure
-    // contract, "4,000,000.00 EGP", spilled 12px out of 8.5rem (2026-11-02), and
-    // 10.5rem carries "99,999,999.00 EGP".
-    { key: 'total', header: t('total'), width: '10.5rem', kind: 'value', align: 'end', className: 'text-foreground', cell: (p) => <Money value={p.totalEgp} /> },
-    { key: 'paid', header: t('paid'), width: '10.5rem', kind: 'value', align: 'end', className: 'text-muted-foreground', cell: (p) => <Money value={p.paidEgp} /> },
-    {
-      // The due date is text-sm: "10 أغسطس 2026" is 105px in Plex Arabic, and 8.5rem held 104 (2026-11-04);
-      // 112px in Cairo, v2's Arabic face (2026-12-17), so 9.25rem.
-      key: 'next', header: t('nextDue'), width: '9.25rem', kind: 'plain', align: 'end',
-      skeleton: { kind: 'text', share: 'w-3/4' },
-      cell: nextCell,
-    },
-    { key: 'actions', header: <span className="sr-only">{tc('actions')}</span>, width: '4rem', align: 'end', skeleton: { kind: 'buttons', count: 1 }, cell: actionsCell },
-  ];
-
   if (isError) {
     return (
       <p role="alert" data-testid="contracts-error" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -221,22 +186,13 @@ export function ContractsList({
 
   return (
     <div className="space-y-4" data-testid="contracts">
-      {!scoped && totalOverdue > 0 && (
-        <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
-          <p className="text-sm text-destructive">
-            {t('overdueBanner')} <Money value={totalOverdue} className="font-semibold" />
-          </p>
-        </div>
-      )}
-
       <ListCapNotice capped={capped} count={items.length} />
 
       {!isLoading && rows.length === 0 ? (
-        <div className={scoped && variant !== 'cards' ? '' : 'rounded-xl border border-dashed border-border bg-card'} data-testid="contracts-empty">
+        <div className="rounded-xl border border-dashed border-border bg-card" data-testid="contracts-empty">
           {empty}
         </div>
-      ) : variant === 'cards' ? (
+      ) : scoped ? (
         isLoading ? (
           <SkeletonRegion className="space-y-3">
             {repeat(SKELETON_ROWS, (i) => (
@@ -321,64 +277,46 @@ export function ContractsList({
           </ul>
         )
       ) : (
-        <>
-          <DataTable
-            className="hidden md:block"
-            frame={scoped ? 'none' : 'card'}
-            density={scoped ? 'compact' : 'normal'}
-            autoMin="9rem"
-            columns={columns}
-            rows={rows}
-            rowKey={(p) => p.id}
-            isLoading={isLoading}
-            skeletonRows={SKELETON_ROWS}
-            onRowClick={open}
-            rowClassName={(p) => (p.saleOrder ? undefined : 'cursor-default')}
-            rowProps={(p) => ({
-              'data-testid': 'contract-row',
-              'data-standing': contractStanding(p),
-            })}
-            caption={t('title')}
-          />
-
-          {/* On a phone, a card per contract: the same figures, stacked. */}
-          {isLoading ? (
-            <SkeletonRegion className="space-y-2 md:hidden">
-              {repeat(SKELETON_ROWS, (i) => <ContractCardSkeleton key={i} />)}
-            </SkeletonRegion>
-          ) : (
-            <ul className="space-y-2 md:hidden">
-              {rows.map((p) => (
-                <li
-                  key={p.id}
-                  data-testid="contract-card"
-                  data-standing={contractStanding(p)}
-                  onClick={() => open(p)}
-                  className={`rounded-xl border bg-card p-4 ${p.saleOrder ? 'cursor-pointer' : ''} ${p.isOverdue ? 'border-destructive/30' : 'border-border'}`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      {!scoped && (
-                        <p className="truncate font-medium text-foreground" onClick={stop}>
-                          <CustomerLink id={p.customer.id} name={p.customer.displayName} truncate />
-                        </p>
-                      )}
-                      <div className="mt-0.5">{contractCell(p)}</div>
-                    </div>
-                    <div className="shrink-0 text-end">{nextCell(p)}</div>
-                  </div>
-                  <div className="mt-3 flex items-end justify-between gap-3 text-xs text-muted-foreground">
-                    <span>
-                      {t('paid')} <Money value={p.paidEgp} className="text-foreground" /> {t('of')}{' '}
-                      <Money value={p.totalEgp} className="text-foreground" />
-                    </span>
-                    {actionsCell(p)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        isLoading ? (
+          <SkeletonRegion className={GRID}>
+            {repeat(SKELETON_ROWS, (i) => <ProgressCardSkeleton key={i} />)}
+          </SkeletonRegion>
+        ) : (
+          <ul className={GRID}>
+            {rows.map((p) => (
+              <ProgressCard
+                key={p.id}
+                plan={p}
+                contract={contractCell(p)}
+                next={nextCell(p)}
+                onOpen={() => open(p)}
+                onPay={() => setPaying(p)}
+                onCancel={() => setCancelling(p)}
+              />
+            ))}
+          </ul>
+        )
+      )}
+      {paying && (
+        // On the contract's own sale: what is paid toward a contract is what
+        // that sale stops owing. An older plan covers the shop's whole balance.
+        <RecordPaymentDialog
+          open
+          onClose={() => setPaying(null)}
+          {...(paying.saleOrder?.status
+            ? {
+                order: {
+                  id: paying.saleOrder.id,
+                  orderNo: paying.saleOrder.orderNo,
+                  status: paying.saleOrder.status,
+                  outstanding: paying.saleOrder.outstanding ?? paying.remainingEgp,
+                  customerId: paying.customer.id,
+                  customer: paying.customer,
+                  currency: 'EGP',
+                },
+              }
+            : { customer: paying.customer })}
+        />
       )}
       {cancelling && (
         <CancelPlanDialog
@@ -447,18 +385,145 @@ function CancelPlanDialog({
   );
 }
 
-/** A phone card, traced: shop and order number over the paid line; the next due at the end. */
-function ContractCardSkeleton() {
+const GRID = 'grid gap-4 md:grid-cols-2';
+
+const TOP_RULE: Record<ContractStanding, string> = {
+  overdue: 'border-t-chip-destructive',
+  paid: 'border-t-chip-success',
+  open: 'border-t-chip-info',
+};
+const MARK: Record<InstalmentState, string> = {
+  PAID: 'bg-success',
+  OVERDUE: 'bg-destructive',
+  DUE: 'bg-warning',
+  UPCOMING: 'border border-border bg-muted',
+};
+
+/** How much of a contract is paid, as a whole percent from 0 to 100. Never 100 while anything is left. */
+export function paidPercent(p: Pick<Plan, 'totalEgp' | 'paidEgp' | 'remainingEgp'>): number {
+  const total = Number(p.totalEgp);
+  if (!(total > 0)) return 0;
+  const pct = Math.min(100, Math.max(0, Math.round((Number(p.paidEgp) / total) * 100)));
+  return pct === 100 && Number(p.remainingEgp) > 0 ? 99 : pct;
+}
+
+/** A contract and how far along it is: a mark for each instalment, in its state. */
+function ProgressCard({
+  plan: p,
+  contract,
+  next,
+  onOpen,
+  onPay,
+  onCancel,
+}: {
+  plan: Plan;
+  contract: ReactNode;
+  next: ReactNode;
+  onOpen: () => void;
+  onPay: () => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations('contracts');
+  const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
+  const standing = contractStanding(p);
+  const paidCount = p.instalments.filter((i) => i.state === 'PAID').length;
+  const act = (run: () => void) => (e: MouseEvent) => {
+    e.stopPropagation();
+    run();
+  };
   return (
-    <div data-testid="skeleton-row" className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <SkeletonText className="w-2/3" />
-          <SkeletonText size="xs" className="w-1/3" />
+    <li
+      data-testid="contract-card"
+      data-standing={standing}
+      onClick={onOpen}
+      className={cn(
+        'flex flex-col overflow-hidden rounded-xl border border-t-[3px] border-border bg-card transition-all',
+        TOP_RULE[standing],
+        p.saleOrder && 'cursor-pointer hover:shadow-md',
+      )}
+    >
+      <div className="flex-1 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex min-w-0 text-sm font-bold text-foreground">
+              <span className="flex min-w-0" onClick={(e) => e.stopPropagation()}>
+                <CustomerLink id={p.customer.id} name={p.customer.displayName} truncate />
+              </span>
+            </p>
+            <div className="mt-1">{contract}</div>
+          </div>
+          <div className="shrink-0 text-end">{next}</div>
         </div>
-        <SkeletonText lineClassName="justify-end" className="w-20" />
+        <div className="mt-4 flex items-baseline justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">
+            {t('paid')} <Money value={p.paidEgp} className="font-bold text-foreground" /> {t('of')} <Money value={p.totalEgp} />
+          </span>
+          <bdi dir="ltr" className="font-bold tabular-nums text-foreground">{formatNumber(paidPercent(p))}%</bdi>
+        </div>
+        <div
+          role="img"
+          data-testid="contract-marks"
+          aria-label={t('instalmentsPaid', { paid: formatNumber(paidCount), total: formatNumber(p.instalments.length) })}
+          className="mt-2 flex gap-1"
+        >
+          {p.instalments.map((i) => (
+            <span key={i.id} data-state={i.state} title={formatDate(i.dueOn)} className={cn('h-2 min-w-0 flex-1 rounded-sm', MARK[i.state])} />
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
+          <span>{t('instalmentCount', { count: p.instalments.length, n: formatNumber(p.instalments.length) })}</span>
+          <span>{t('agreedOn', { date: formatDate(p.agreedOn) })}</span>
+        </div>
       </div>
-      <SkeletonText size="xs" className="w-1/2" lineClassName="mt-3" />
+      {(standing !== 'paid' || p.status === 'ACTIVE') && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/40 px-3 py-2">
+          {standing !== 'paid' && (
+            <button
+              type="button"
+              onClick={act(onPay)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted max-[359px]:px-2 max-[359px]:text-xs sm:min-h-9"
+            >
+              <Wallet className="size-4" />
+              {t('recordPayment')}
+            </button>
+          )}
+          {p.status === 'ACTIVE' && (
+            <button
+              type="button"
+              onClick={act(onCancel)}
+              aria-label={t('cancelPlan')}
+              className="ms-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 max-[359px]:px-2 max-[359px]:text-xs sm:min-h-9"
+            >
+              <Ban className="size-4" />
+              {t('cancelShort')}
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Traced from the card above: change one, change the other. */
+function ProgressCardSkeleton() {
+  return (
+    <div data-testid="skeleton-row" className="rounded-xl border border-t-[3px] border-border bg-card">
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <SkeletonText className="w-2/3" />
+            <SkeletonText size="xs" className="mt-1 w-1/3" />
+          </div>
+          <SkeletonText lineClassName="justify-end" className="w-20" />
+        </div>
+        <SkeletonText lineClassName="mt-4" className="w-3/5" />
+        <Skeleton className="mt-2 h-2 w-full rounded-sm" />
+        <SkeletonText size="xs" lineClassName="mt-2" className="w-24" />
+      </div>
+      <div className="border-t border-border bg-muted/40 px-3 py-2">
+        <Skeleton className="h-11 w-36 rounded-lg sm:h-9" />
+      </div>
     </div>
   );
 }

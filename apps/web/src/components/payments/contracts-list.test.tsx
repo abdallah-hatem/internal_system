@@ -7,10 +7,10 @@ import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
 import { ToastProvider } from '@/components/ui/toast';
 import { api } from '@/lib/api';
-import { ContractsList, contractStanding, type Plan } from './contracts-list';
+import { ContractsList, contractStanding, paidPercent, type Plan } from './contracts-list';
 
 /**
- * Contracts replace payment plans (owner, 2026-10-17): one row per contract,
+ * Contracts replace payment plans (owner, 2026-10-17): one card per contract,
  * opening that contract; the same list on a shop's page, narrowed to the shop.
  */
 
@@ -118,11 +118,11 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const rows = () => screen.getAllByTestId('contract-row');
+const rows = () => screen.getAllByTestId('contract-card');
 const rowOf = (orderOrShop: string) => rows().find((r) => r.textContent?.includes(orderOrShop))!;
 
 describe('the Contracts list (every shop)', () => {
-  it('one row per contract: shop, order number, total, paid, next due date and amount', () => {
+  it('one card per contract: shop, order number, total, paid and how much of it, next due date and amount', () => {
     renderList();
     expect(rows()).toHaveLength(4);
     const row = rowOf('ORD-2026-00001');
@@ -131,9 +131,39 @@ describe('the Contracts list (every shop)', () => {
     expect(text).toContain('25,200.00');
     expect(text).toContain('8,400.00');
     expect(text).toMatch(/21.*Nov|Nov.*21|21\/11\/2026/);
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['Shop', 'Contract', 'Contract total', 'Paid', 'Next due']),
-    );
+    expect(text).toMatch(/Paid 8,400\.00.*of 25,200\.00.*33%/);
+    expect(text).toContain('from Oct 16, 2026');
+  });
+
+  it('a mark for each instalment in its state, said aloud as how many are paid', () => {
+    state.plans = [plan('9', 'Marks', null, {
+      instalments: (['PAID', 'PAID', 'OVERDUE', 'DUE', 'UPCOMING'] as const).map((s, i) => ({ id: `i${i}`, dueOn: '2026-12-01', state: s })),
+    })];
+    renderList();
+    const marks = screen.getByTestId('contract-marks');
+    expect([...marks.children].map((m) => m.getAttribute('data-state'))).toEqual(['PAID', 'PAID', 'OVERDUE', 'DUE', 'UPCOMING']);
+    expect(marks.getAttribute('aria-label')).toBe('2 of 5 instalments paid');
+    expect(rows()[0].textContent).toContain('5 instalments');
+  });
+
+  it('Record payment is on the contract’s own sale, up to what it owes; an older plan’s is on the shop; a paid one offers none', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { data: [] } });
+    state.plans = [
+      { ...NOUR, saleOrder: { id: 'sale-1', orderNo: 'ORD-2026-00001', status: 'PARTIALLY_PAID', outstanding: '16800.00' } },
+      NOUR_PAID,
+      OLD_UNLINKED,
+    ];
+    renderList();
+    const record = (text: string) => within(rowOf(text)).queryByRole('button', { name: 'Record payment' });
+    expect(record('ORD-2026-00003')).toBeNull();
+    fireEvent.click(record('ORD-2026-00001')!);
+    expect(state.push).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('ORD-2026-00001 owes');
+    expect(dialog.textContent).toContain('16,800.00');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(record('Cairo Bikes')!);
+    expect(screen.getByRole('dialog').textContent).toContain('Applied to the oldest unpaid orders first.');
   });
 
   it('a row opens its own contract — the sale it was signed for, not another', () => {
@@ -153,7 +183,6 @@ describe('the Contracts list (every shop)', () => {
     expect(row.getAttribute('data-standing')).toBe('overdue');
     expect(row.textContent).toContain('Overdue');
     expect(row.textContent).toContain('3,000.00');
-    expect(screen.getByText(/Behind across all contracts/)).toBeTruthy();
   });
 
   it('a contract paid in full says All paid, not a next due date', () => {
@@ -218,7 +247,7 @@ describe('the Contracts list (every shop)', () => {
     renderList();
     expect(screen.getAllByTestId('skeleton-row').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('contracts-empty')).toBeNull();
-    expect(screen.queryByTestId('contract-row')).toBeNull();
+    expect(screen.queryByTestId('contract-card')).toBeNull();
   });
 
   it("an API refusal is said in words, from its code — not a blank list", () => {
@@ -233,7 +262,7 @@ describe('the Contracts list (every shop)', () => {
 });
 
 describe("a shop's contracts", () => {
-  it('asks the API for this shop only, and shows no shop column', () => {
+  it('asks the API for this shop only, and does not repeat the shop’s name', () => {
     state.plans = [NOUR, NOUR_PAID];
     renderList({ customerId: 'c-Al Nour Motors' });
     expect(state.calls[0]).toEqual({
@@ -242,7 +271,7 @@ describe("a shop's contracts", () => {
       params: { customerId: 'c-Al Nour Motors' },
     });
     expect(rows()).toHaveLength(2);
-    expect(screen.queryByRole('columnheader', { name: 'Shop' })).toBeNull();
+    expect(screen.getByTestId('contracts').textContent).not.toContain('Al Nour Motors');
   });
 
   it("never shows another shop's contract, whatever reached it", () => {
@@ -264,17 +293,15 @@ describe("a shop's contracts", () => {
     state.plans = [DELTA_OVERDUE];
     renderList({ customerId: 'c-Al Nour Motors' });
     expect(screen.getByTestId('contracts-empty').textContent).toContain('No contracts for this shop');
-    expect(screen.queryByTestId('contract-row')).toBeNull();
+    expect(screen.queryByTestId('contract-card')).toBeNull();
     expect(screen.queryByTestId('contract-card')).toBeNull();
   });
 });
 
 describe('in Arabic, right to left', () => {
-  it('headers, states and the no-contract label are Arabic; order numbers stay left to right', () => {
+  it('labels, states and the no-contract label are Arabic; order numbers stay left to right', () => {
     renderList({}, 'ar');
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
-      expect.arrayContaining(['المحل', 'العقد', 'إجمالي العقد', 'المدفوع', 'الاستحقاق القادم']),
-    );
+    expect(rowOf('ORD-2026-00001').textContent).toMatch(/المدفوع.*من.*تسجيل دفعة.*إلغاء الخطة/);
     expect(rowOf('ORD-2026-00003').textContent).toContain('مدفوع بالكامل');
     expect(rowOf('Delta Spares').textContent).toContain('متأخر');
     expect(within(rowOf('Cairo Bikes')).getByTestId('contract-none').textContent).toBe('بلا عقد (خطة قديمة)');
@@ -291,5 +318,19 @@ describe('contractStanding', () => {
     [{ isOverdue: false, remainingEgp: '0.01' }, 'open'],
   ] as const)('%o → %s', (p, expected) => {
     expect(contractStanding(p)).toBe(expected);
+  });
+});
+
+describe('paidPercent', () => {
+  it.each([
+    ['0', '100', '100', 0],
+    ['33.33', '100', '66.67', 33],
+    // Nearly there is not there.
+    ['99.99', '100', '0.01', 99],
+    ['100', '100', '0', 100],
+    ['150', '100', '0', 100],
+    ['0', '0', '0', 0],
+  ])('%s of %s → %s%%', (paidEgp, totalEgp, remainingEgp, expected) => {
+    expect(paidPercent({ paidEgp, totalEgp, remainingEgp })).toBe(expected);
   });
 });

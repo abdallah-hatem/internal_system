@@ -8,7 +8,7 @@ import { api } from '../../lib/api';
 import { useToast } from './toast';
 import { useApiError } from '../../lib/api-error';
 import { FormActions } from './fields';
-import { ENTITY_FORMS, type EntityName } from '../entities/entity-forms';
+import { ENTITY_FORMS, type EntityForm, type EntityName } from '../entities/entity-forms';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { Dialog } from '@/components/ui/dialog';
 
@@ -102,7 +102,7 @@ function QuickCreateModal({
   onClose: () => void;
   onCreated: (record: any) => void;
 }) {
-  const config = ENTITY_FORMS[entity];
+  const config: EntityForm = ENTITY_FORMS[entity];
   const t = useTranslations(config.namespace);
   const tc = useTranslations('common');
   const toast = useToast();
@@ -136,6 +136,7 @@ function QuickCreateModal({
   return (
     <Dialog
       data-quick-create-dialog={entity}
+      size={config.dialogSize}
       title={t(config.titleKey)}
       onClose={onClose}
       busy={create.isPending}

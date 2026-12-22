@@ -49,6 +49,16 @@ export class PaymentPlansController {
     return this.plans.overdueSummary();
   }
 
+  @Get('summary')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER', 'ADMIN_SUPPORT')
+  @ApiOperation({
+    summary: 'Still to collect, overdue and due soon across every contract',
+  })
+  summary() {
+    return this.plans.summary();
+  }
+
   @Get(':id')
   @UseGuards(RolesGuard)
   @Roles('CORE_PARTNER', 'ADMIN_SUPPORT')

@@ -4,17 +4,15 @@ import { NoMatch } from '@/components/ui/no-match';
 import { fetchAll, useAllRecords } from '@/lib/list-all';
 import { useServerList } from '@/lib/server-list';
 import { Select } from '../../../components/ui/select';
-import { CustomerLink } from '../../../components/ui/entity-link';
 import { Money } from '../../../components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
 
 import { useTranslations } from 'next-intl';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { useToast } from '../../../components/ui/toast';
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useSyncExternalStore } from 'react';
 import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
-import { useDateFormat } from '../../../lib/dates';
 import { useCodeLabel } from '../../../lib/labels';
 import { TextareaField } from '../../../components/ui/textarea-field';
 import { MoneyInput } from '../../../components/ui/money-input';
@@ -24,8 +22,7 @@ import {
   canTakePayment,
 } from '../../../components/payments/RecordPaymentDialog';
 import {
-  Plus, Eye, Loader2,
-  ArrowRightLeft, RotateCcw, Download,
+  Plus, Loader2, Download,
 } from '@/components/ui/icons';
 import { DateRangeFilter, type DayRange } from '@/components/ui/date-range-filter';
 import { downloadCsv, datedFilename } from '@/lib/export-csv';
@@ -33,27 +30,17 @@ import { downloadCsv, datedFilename } from '@/lib/export-csv';
 import { useApiError } from '../../../lib/api-error';
 import { useOpenFromQuery } from '../../../lib/open-from-query';
 import { ValidatedForm } from '@/components/ui/validated-form';
-import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, CellBadge, type Column } from '@/components/ui/data-table';
+import { LoadingStatus } from '@/components/ui/skeleton';
 import { Dialog } from '@/components/ui/dialog';
 import { TabBar } from '@/components/ui/tab-bar';
 import { ContractsList } from '@/components/payments/contracts-list';
+import { ContractsSummary } from '@/components/payments/contracts-summary';
+import { DayBook, DayBookSkeleton, type Payment, type PaymentDay } from '@/components/payments/day-book';
+import { PaymentPane, PaymentPaneSkeleton } from '@/components/payments/payment-pane';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ListToolbar } from '@/components/ui/list-toolbar';
 import { PaymentsSummary } from '@/components/summary/tab-summaries';
 // ─── Types ────────────────────────────────────────────────────────────
-interface Payment {
-  id: string;
-  customerId: string;
-  customer?: { displayName: string };
-  amount: number;
-  currency: string;
-  method: string;
-  reference?: string;
-  receivedOn: string;
-  status: string;
-}
-
 interface SaleOrder {
   id: string;
   orderNo: string;
@@ -61,39 +48,6 @@ interface SaleOrder {
   status: string;
   outstanding: number;
   currency: string;
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  RECORDED: 'bg-green-100 text-green-700',
-  REVERSED: 'bg-red-100 text-red-700',
-};
-
-
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`; the phone card below is traced by hand, keeping the Allocate /
-// Reverse footer a recorded payment has. Change one, change the other.
-
-function PaymentCardSkeleton() {
-  return (
-    <div data-testid="skeleton-row" className="bg-card rounded-xl border border-border p-4">
-      <div className="flex items-center justify-between mb-2">
-        <SkeletonText size="base" className="w-36" />
-        <Skeleton className="h-5 w-16 rounded-full" />
-      </div>
-      <div className="flex items-center gap-3 mb-2">
-        <SkeletonText className="w-20" />
-        <SkeletonText className="w-16" />
-      </div>
-      <div className="flex items-center justify-between">
-        <SkeletonText size="xs" className="w-20" />
-        <SkeletonText size="xs" className="w-16" />
-      </div>
-      <div className="flex items-center gap-2 mt-3 pt-2 border-t border-muted">
-        {repeat(2, (i) => <Skeleton key={i} className="h-6 w-20 rounded" />)}
-      </div>
-    </div>
-  );
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────
@@ -174,6 +128,7 @@ function PaymentsViews() {
               <h2 className="text-lg font-semibold text-foreground">{tk('title')}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{tk('subtitle')}</p>
             </div>
+            <ContractsSummary />
             <ContractsList />
           </div>
         ) : (
@@ -193,13 +148,14 @@ function PaymentsPageContent() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const codeLabel = useCodeLabel();
-  const { formatDate } = useDateFormat();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAllocateModal, setShowAllocateModal] = useState(false);
   const [showReverseModal, setShowReverseModal] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [viewingPayment, setViewingPayment] = useState<Payment | null>(null);
+  /** The payment chosen in the book: open beside it on a wide screen, in a dialog below that. */
+  const [chosen, setChosen] = useState<Payment | null>(null);
+  const wide = useWide();
 
   // ── Queries ───────────────────────────────────────────────────────
   // One page, searched, filtered and paged by the API (owner 2026-10-25):
@@ -219,12 +175,12 @@ function PaymentsPageContent() {
   const clearFilters = list.clear;
   const { items: orders } = useAllRecords(['sales'], '/sales/orders');
 
-  const { data: paymentDetail } = useQuery({
-    queryKey: ['payment', viewingPayment?.id],
-    queryFn: () =>
-      api.get(`/payments/${viewingPayment!.id}`).then((r) => r.data.data ?? r.data),
-    enabled: !!viewingPayment,
-  });
+  // The row as the list has it now: a payment reversed from the pane reads
+  // Reversed there too. Beside the list the first one is open until another is
+  // chosen, and again once a search or another page has taken the chosen one away.
+  const current = payments.find((p) => p.id === chosen?.id);
+  const beside = current ?? payments[0];
+  const days = (list.meta as { days?: PaymentDay[] } | undefined)?.days ?? [];
 
   // `?new=1` — the dashboard's "Record payment" — opens the same form the button does.
   useOpenFromQuery(() => setShowCreateModal(true));
@@ -233,12 +189,17 @@ function PaymentsPageContent() {
   // Recording is `RecordPaymentDialog` — the customer page's form, applied to
   // the oldest unpaid orders first. Allocate stays for older payments recorded
   // before that, which may still hold money attached to no order.
+  /** Everything a payment's money shows in: the book, what shops owe, their orders and contracts. */
+  const refresh = () => {
+    for (const key of ['payments', 'payment', 'sales', 'sale', 'customer', 'customers', 'customerBranches', 'paymentPlans', 'analytics']) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
   const allocateMutation = useMutation({
     mutationFn: (data: any) => api.post(`/payments/${selectedPayment!.id}/allocations`, data),
     onSuccess: () => {
       toast(t('allocated'), 'success');
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      queryClient.invalidateQueries({ queryKey: ['payment'] });
+      refresh();
       setShowAllocateModal(false);
       setSelectedPayment(null);
     },
@@ -251,8 +212,7 @@ function PaymentsPageContent() {
     mutationFn: (data: any) => api.post(`/payments/${selectedPayment!.id}/reverse`, data),
     onSuccess: () => {
       toast(t('reversedToast'), 'success');
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      refresh();
       setShowReverseModal(false);
       setSelectedPayment(null);
     },
@@ -277,7 +237,7 @@ function PaymentsPageContent() {
       { header: t('customer'), value: (p) => p.customer?.displayName ?? '' },
       { header: t('amount'), value: (p) => Number(p.amount) },
       { header: t('currency'), value: (p) => p.currency },
-      { header: t('method'), value: (p) => codeLabel('paymentMethod', p.method) },
+      { header: t('method'), value: (p) => p.method ? codeLabel('paymentMethod', p.method) : '' },
       { header: t('reference'), value: (p) => p.reference ?? '' },
       { header: t('status'), value: (p) => codeLabel('paymentStatus', p.status) },
     ]);
@@ -301,85 +261,23 @@ function PaymentsPageContent() {
     });
   };
 
-  // ── Columns ───────────────────────────────────────────────────────
-  // Customer, amount, currency, method, received, reference, status, actions
-  // (components/ui/data-table.tsx). Each fixed column fits its title in
-  // English and Arabic; the amount fits "-123,456.00 EGP"; the customer
-  // takes what is left.
-  const columns: Column<Payment>[] = [
-    {
-      key: 'customer', header: t('customer'), width: 'auto', kind: 'name',
-      title: (p) => p.customer?.displayName, className: 'text-gray-900 font-medium',
-      cell: (p) => <CustomerLink id={p.customerId} name={p.customer?.displayName} />,
-    },
-    {
-      // The amount carries its own currency: without it a USD payment
-      // rendered as "… EGP" beside a USD column. End-aligned, as money is.
-      key: 'amount', header: t('amount'), width: '9rem', kind: 'value', align: 'end',
-      className: 'text-gray-900 font-medium', skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (p) => <Money value={p.amount} currency={p.currency} />,
-    },
-    {
-      key: 'currency', header: t('currency'), width: '6rem', kind: 'value', className: 'text-gray-600',
-      skeleton: { kind: 'text', share: 'w-1/3' },
-      cell: (p) => p.currency,
-    },
-    {
-      key: 'method', header: t('method'), width: '8rem', kind: 'label', className: 'text-gray-600',
-      title: (p) => codeLabel('paymentMethod', p.method), skeleton: { kind: 'text', share: 'w-2/3' },
-      cell: (p) => codeLabel('paymentMethod', p.method),
-    },
-    {
-      key: 'receivedOn', header: t('receivedOn'), width: '8rem', kind: 'value', className: 'text-gray-500 text-xs',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' },
-      cell: (p) => formatDate(p.receivedOn),
-    },
-    {
-      key: 'reference', header: t('reference'), width: '9rem', kind: 'label', className: 'text-gray-500 font-mono text-xs',
-      title: (p) => p.reference, skeleton: { kind: 'text', size: 'xs', share: 'w-1/2' },
-      cell: (p) => (p.reference ? <bdi dir="ltr">{p.reference}</bdi> : '—'),
-    },
-    {
-      key: 'status', header: t('status'), width: '7.5rem', skeleton: { kind: 'pill', share: 'w-3/4' },
-      cell: (p) => (
-        <CellBadge className={STATUS_COLORS[p.status] ?? 'bg-gray-100 text-gray-600'}>
-          {codeLabel('paymentStatus', p.status)}
-        </CellBadge>
-      ),
-    },
-    {
-      key: 'actions', header: tc('actions'), width: '8rem', skeleton: { kind: 'buttons', count: 3 },
-      cell: (payment) => (
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setViewingPayment(payment)}
-            className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-            title={tc('view')}
-          >
-            <Eye className="h-4 w-4" />
-          </button>
-          {payment.status === 'RECORDED' && (
-            <>
-              <button
-                onClick={() => { setSelectedPayment(payment); setShowAllocateModal(true); }}
-                className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                title={t('allocate')}
-              >
-                <ArrowRightLeft className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => { setSelectedPayment(payment); setShowReverseModal(true); }}
-                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                title={t('reverse')}
-              >
-                <RotateCcw className="h-4 w-4" />
-              </button>
-            </>
-          )}
-        </div>
-      ),
-    },
-  ];
+  const pane = (p: Payment) => (
+    <PaymentPane
+      payment={p}
+      onAllocate={() => { setSelectedPayment(p); setShowAllocateModal(true); }}
+      onReverse={() => { setSelectedPayment(p); setShowReverseModal(true); }}
+    />
+  );
+  const empty =
+    search || dated ? (
+      <NoMatch filtered={dated} onClear={clearFilters} />
+    ) : (
+      <EmptyState
+        title={t('empty')}
+        description={t('emptyHint')}
+        action={{ label: t('create'), onClick: () => setShowCreateModal(true) }}
+      />
+    );
 
   // ── Render ────────────────────────────────────────────────────────
   return (
@@ -387,7 +285,7 @@ function PaymentsPageContent() {
       <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -410,7 +308,7 @@ function PaymentsPageContent() {
         </div>
       </div>
 
-      {/* The largest payment, and who paid it (owner 2026-10-22). */}
+      {/* This month, the largest payment, what is owed and what was reversed (owner 2026-12-22). */}
       <PaymentsSummary />
       </PhoneCluster>
       <PhoneSheet>
@@ -429,95 +327,21 @@ function PaymentsPageContent() {
       </ListToolbar>
 
 
-      {/* Loading: the table's own header over skeleton rows, skeleton cards on a phone. */}
       {isLoading && <LoadingStatus />}
-
-      {/* Desktop Table — the shared one (components/ui/data-table.tsx). */}
-      <DataTable
-        testId="payments-table"
-        className="hidden md:block"
-        columns={columns}
-        rows={payments}
-        rowKey={(p) => p.id}
-        isLoading={isLoading}
-        stale={reloading}
-        empty={
-          search || dated ? (
-            <NoMatch filtered={dated} onClear={clearFilters} />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className={isLoading || beside ? 'min-w-0' : 'min-w-0 xl:col-span-2'}>
+          {isLoading ? (
+            <DayBookSkeleton rows={PAGE_SIZE} />
           ) : (
-            <EmptyState
-              title={t('empty')}
-              description={t('emptyHint')}
-              action={{ label: t('create'), onClick: () => setShowCreateModal(true) }}
-            />
-          )
-        }
-      />
-
-      {/* Mobile Cards */}
-      {isLoading && (
-        <SkeletonGroup className="md:hidden space-y-3">
-          {repeat(PAGE_SIZE, (i) => <PaymentCardSkeleton key={i} />)}
-        </SkeletonGroup>
-      )}
-      {!isLoading && (
-        <div data-testid="payments-cards" aria-busy={reloading} className="md:hidden space-y-3">
-          {payments.length === 0 ? (
-            <div className="bg-white rounded-xl border border-gray-200">
-              {search || dated ? (
-                <NoMatch filtered={dated} onClear={clearFilters} />
-              ) : (
-                <EmptyState
-                  title={t('empty')}
-                  description={t('emptyHint')}
-                  action={{ label: t('create'), onClick: () => setShowCreateModal(true) }}
-                />
-              )}
-            </div>
-          ) : (
-            payments.map((payment) => (
-              <div
-                key={payment.id}
-                className="bg-white rounded-xl border border-gray-200 p-4 cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => setViewingPayment(payment)}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <p className="font-medium text-gray-900">
-                    <CustomerLink id={payment.customerId} name={payment.customer?.displayName} />
-                  </p>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[payment.status] ?? 'bg-gray-100 text-gray-600'}`}>
-                    {codeLabel('paymentStatus', payment.status)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-sm mb-2">
-                  <span className="font-medium text-gray-900"><Money value={payment.amount} currency={payment.currency} /></span>
-                  <span className="text-gray-500">{codeLabel('paymentMethod', payment.method)}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs text-gray-500">
-                  <span>{formatDate(payment.receivedOn)}</span>
-                  <span className="font-mono">{payment.reference ? <bdi dir="ltr">{payment.reference}</bdi> : '—'}</span>
-                </div>
-                {payment.status === 'RECORDED' && (
-                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-gray-100">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setSelectedPayment(payment); setShowAllocateModal(true); }}
-                      className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 px-2 py-1 rounded"
-                    >
-                      <ArrowRightLeft className="h-3.5 w-3.5" /> {t('allocate')}
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setSelectedPayment(payment); setShowReverseModal(true); }}
-                      className="flex items-center gap-1 text-xs text-red-600 hover:text-red-700 px-2 py-1 rounded"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> {t('reverse')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))
+            <DayBook payments={payments} days={days} selectedId={beside?.id} onSelect={setChosen} busy={reloading} empty={empty} />
           )}
         </div>
-      )}
+        {wide && (isLoading || beside) && (
+          <aside aria-label={t('payment')} className="sticky top-24 min-w-0 overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-success bg-card">
+            {beside ? pane(beside) : <PaymentPaneSkeleton />}
+          </aside>
+        )}
+      </div>
 
       {/* Pagination */}
       {!isLoading && list.total > 0 && (
@@ -540,7 +364,7 @@ function PaymentsPageContent() {
           onClose={() => { setShowAllocateModal(false); setSelectedPayment(null); }}
           footer={
             <>
-              <button type="button" onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+              <button type="button" onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
               <button type="submit"
                 form="payments-1-form" disabled={allocateMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
                 {allocateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -550,14 +374,14 @@ function PaymentsPageContent() {
           }
         >
           <ValidatedForm id="payments-1-form" onSubmit={handleAllocate} className="space-y-4">
-            <p className="text-sm text-gray-600">
-              {t('customer')}: <span className="font-medium text-gray-900">{selectedPayment.customer?.displayName ?? '—'}</span>
+            <p className="text-sm text-muted-foreground">
+              {t('customer')}: <span className="font-medium text-foreground">{selectedPayment.customer?.displayName ?? '—'}</span>
             </p>
-            <p className="text-sm text-gray-600">
-              {t('amount')}: <span className="font-medium text-gray-900"><Money value={selectedPayment.amount} currency={selectedPayment.currency} /></span>
+            <p className="text-sm text-muted-foreground">
+              {t('amount')}: <span className="font-medium text-foreground"><Money value={selectedPayment.amount} currency={selectedPayment.currency} /></span>
             </p>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('selectOrder')}</label>
+              <label className="block text-sm font-medium text-foreground mb-1">{t('selectOrder')}</label>
               <Select
                 name="saleId"
                 required
@@ -581,10 +405,10 @@ function PaymentsPageContent() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                {t('allocateAmount')}<span className="ms-1 text-red-500">*</span>
+              <label className="mb-1 block text-sm font-medium text-foreground">
+                {t('allocateAmount')}<span className="ms-1 text-destructive">*</span>
               </label>
-              <MoneyInput name="allocateAmount" required placeholder={tph('money')} className="w-full rounded-lg border border-gray-200 px-3 py-2 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              <MoneyInput name="allocateAmount" required placeholder={tph('money')} className="w-full rounded-lg border border-border px-3 py-2 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500" />
             </div>
           </ValidatedForm>
         </Dialog>
@@ -597,9 +421,9 @@ function PaymentsPageContent() {
           onClose={() => { setShowReverseModal(false); setSelectedPayment(null); }}
           footer={
             <>
-              <button type="button" onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+              <button type="button" onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
               <button type="submit"
-                form="payments-2-form" disabled={reverseMutation.isPending} className="px-4 py-2 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 inline-flex items-center gap-2">
+                form="payments-2-form" disabled={reverseMutation.isPending} className="px-4 py-2 text-sm bg-chip-destructive text-white rounded-lg hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-2">
                 {reverseMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('reverse')}
               </button>
@@ -607,30 +431,21 @@ function PaymentsPageContent() {
           }
         >
           <ValidatedForm id="payments-2-form" onSubmit={handleReverse} className="space-y-4">
-            <p className="text-sm text-gray-600">
-              {t('customer')}: <span className="font-medium text-gray-900">{selectedPayment.customer?.displayName ?? '—'}</span>
+            <p className="text-sm text-muted-foreground">
+              {t('customer')}: <span className="font-medium text-foreground">{selectedPayment.customer?.displayName ?? '—'}</span>
             </p>
-            <p className="text-sm text-gray-600">
-              {t('amount')}: <span className="font-medium text-gray-900"><Money value={selectedPayment.amount} currency={selectedPayment.currency} /></span>
+            <p className="text-sm text-muted-foreground">
+              {t('amount')}: <span className="font-medium text-foreground"><Money value={selectedPayment.amount} currency={selectedPayment.currency} /></span>
             </p>
             <TextareaField label={t('reverseReason')} name="reason" required minLength={3} placeholder={tph('reverseReason')} />
           </ValidatedForm>
         </Dialog>
       )}
 
-      {/* ─── View Payment Detail ───────────────────────────────────── */}
-      {viewingPayment && (
-        <Dialog title={`${t('customer')}: ${viewingPayment.customer?.displayName ?? '—'}`} onClose={() => setViewingPayment(null)}>
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <Detail label={t('customer')} value={viewingPayment.customer?.displayName ?? '—'} />
-              <Detail label={t('amount')} value={<Money value={viewingPayment.amount} currency={viewingPayment.currency} />} />
-              <Detail label={t('method')} value={codeLabel('paymentMethod', viewingPayment.method)} />
-              <Detail label={t('receivedOn')} value={formatDate(viewingPayment.receivedOn)} />
-              <Detail label={t('reference')} value={viewingPayment.reference ?? '—'} />
-              <Detail label={t('status')} value={codeLabel('paymentStatus', viewingPayment.status)} />
-            </div>
-          </div>
+      {/* ─── The chosen payment, where there is no room beside the book ── */}
+      {!wide && current && !showAllocateModal && !showReverseModal && (
+        <Dialog title={t('payment')} onClose={() => setChosen(null)}>
+          <div className="-mx-[1.125rem] -my-6">{pane(current)}</div>
         </Dialog>
       )}
       </PhoneSheet>
@@ -639,11 +454,17 @@ function PaymentsPageContent() {
 }
 
 
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <span className="text-gray-500 text-xs">{label}</span>
-      <p className="font-medium text-gray-900">{value}</p>
-    </div>
+const WIDE = '(min-width: 80rem)';
+
+/** Whether there is room for the payment beside the book (xl). One place shows it, never two. */
+function useWide() {
+  return useSyncExternalStore(
+    (changed) => {
+      const media = window.matchMedia?.(WIDE);
+      media?.addEventListener('change', changed);
+      return () => media?.removeEventListener('change', changed);
+    },
+    () => window.matchMedia?.(WIDE).matches ?? true,
+    () => true,
   );
 }

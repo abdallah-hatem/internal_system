@@ -201,3 +201,18 @@ reads — `GET /customers/to-collect?limit=` (1–20, default 5). A row opens th
 Customers sorted by balance. Nobody owing shows "Nobody owes you anything right now". Owner chose the
 card from a mock; "upcoming" by due date was not used because only plan shops have due dates.
 
+
+### The day book and the contract cards (2026-12-22, owner picked Payments B)
+
+Payments are listed by the **day received**, then the time entered; the assistant's list and the CSV follow the same
+order. Each day shows its count and its total per currency over every matching payment, so a day split across two pages
+says the same total on both. **A reversed payment is counted but is in no total.** Four figures sit above: in this month,
+largest payment, still owed to us, reversed.
+
+- **GUESS:** "Reversed" means payments *received* this month that were later reversed; a payment does not store the day
+  it was reversed.
+- **GUESS:** Record payment on a contract card pays that contract's own sale, not the shop's oldest order. A plan with no
+  sale of its own still pays the oldest order first.
+- **GUESS:** "Due in 14 days" includes today and day 14, and leaves out anything already overdue.
+
+Emptying a customer's phone or email on edit clears it (before, the old value was silently kept).

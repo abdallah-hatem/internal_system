@@ -154,23 +154,13 @@ function nameOf(o: Json): string | null {
   return null;
 }
 
-export function AuditChanges({
-  entityType,
-  before,
-  after,
-}: {
-  entityType: string;
-  before?: unknown;
-  after?: unknown;
-}) {
+/** How one record's audited fields and values read, for the detail and for the feed's one line. */
+export function useAuditValues(entityType: string, before?: unknown, after?: unknown) {
   const t = useTranslations('auditLogs');
   const tc = useTranslations('common');
   const codeLabel = useCodeLabel();
   const { formatNumber, formatAmount, formatMoney } = useNumberFormat();
   const { formatDate } = useDateFormat();
-
-  const changes = auditChanges(before, after);
-  if (changes.length === 0) return null;
 
   const record = { ...asObject(before), ...asObject(after) };
   const currency = typeof record.currency === 'string' ? record.currency : null;
@@ -210,6 +200,40 @@ export function AuditChanges({
     }
     return String(value);
   };
+
+  return { fieldName, show };
+}
+
+/**
+ * The one change worth reading at a glance: the status when it moved, else the
+ * first field with an old and a new value of its own. A field only one side
+ * recorded is left to the detail, and so is a pointer to another record.
+ */
+export function leadChange(before: unknown, after: unknown): Change | null {
+  const plain = (v: unknown) => v === null || typeof v !== 'object';
+  const b = asObject(before);
+  const a = asObject(after);
+  if (!b || !a) return null;
+  const readable = auditChanges(b, a).filter(
+    (c) => c.key in b && c.key in a && plain(c.from) && plain(c.to) && !isIdField(c.key, c.from) && !isIdField(c.key, c.to),
+  );
+  return readable.find((c) => c.key === 'status') ?? readable[0] ?? null;
+}
+
+export function AuditChanges({
+  entityType,
+  before,
+  after,
+}: {
+  entityType: string;
+  before?: unknown;
+  after?: unknown;
+}) {
+  const t = useTranslations('auditLogs');
+  const { fieldName, show } = useAuditValues(entityType, before, after);
+
+  const changes = auditChanges(before, after);
+  if (changes.length === 0) return null;
 
   return (
     <dl data-testid="audit-changes" className="divide-y divide-border rounded-lg border border-border">
