@@ -10,6 +10,7 @@ import { ToastProvider, ToastBridge } from '../ui/toast';
 import { NotificationBell } from './notification-bell';
 import { LanguageToggle } from './language-toggle';
 import { PageLoading } from './page-loading';
+import { PullToRefresh } from './pull-to-refresh';
 import { useTappedPage } from './use-tapped-page';
 import { AccountMenu } from './account-menu';
 import {
@@ -402,6 +403,7 @@ export function AppShell({
             over the header's dark (globals.css, "Phone layout"), padded by the
             dock's height so its last row can always be scrolled clear. From md
             up the padding clears the floating chat button. */}
+        <PullToRefresh page={mainRef} />
         <main
           ref={mainRef}
           onScroll={onPageScroll}

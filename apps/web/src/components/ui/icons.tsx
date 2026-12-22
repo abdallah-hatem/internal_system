@@ -7,6 +7,7 @@
 import { forwardRef, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import {
   Pulse as PhActivity,
+  ArrowClockwise,
   ArrowCounterClockwise,
   ArrowDownRight as PhArrowDownRight,
   ArrowLeft as PhArrowLeft,
@@ -206,6 +207,7 @@ export const Layers = icon(Stack, 'layers');
 export const LayoutDashboard = icon(SquaresFour, 'layout-dashboard');
 export const Loader2 = icon(CircleNotch, 'loader2');
 export const LogOut = icon(SignOut, 'log-out');
+export const RefreshCw = icon(ArrowClockwise, 'refresh-cw');
 export const Mail = icon(EnvelopeSimple, 'mail');
 export const MapPin = icon(PhMapPin, 'map-pin');
 export const Menu = icon(List, 'menu');

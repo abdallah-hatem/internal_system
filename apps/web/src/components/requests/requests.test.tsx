@@ -13,6 +13,8 @@ import ar from '@/i18n/locales/ar.json';
  */
 
 const flags = vi.hoisted(() => ({ requests: true }));
+// It has its own tests, with the data it refreshes.
+vi.mock('@/components/layout/pull-to-refresh', () => ({ PullToRefresh: () => null }));
 vi.mock('@/lib/features', () => ({
   get REQUESTS_ENABLED() {
     return flags.requests;

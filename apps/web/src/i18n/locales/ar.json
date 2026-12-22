@@ -74,6 +74,7 @@
   },
   "common": {
     "appName": "نظام S&F",
+    "refreshing": "جارٍ التحديث…",
     "loading": "جاري التحميل...",
     "save": "حفظ",
     "cancel": "إلغاء",

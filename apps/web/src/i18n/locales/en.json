@@ -74,6 +74,7 @@
   },
   "common": {
     "appName": "S&F System",
+    "refreshing": "Refreshing…",
     "loading": "Loading...",
     "save": "Save",
     "cancel": "Cancel",

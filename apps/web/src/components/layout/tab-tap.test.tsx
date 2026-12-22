@@ -11,6 +11,8 @@ import en from '@/i18n/locales/en.json';
  * is the server not having answered yet.
  */
 let pathname = '/dashboard';
+// It has its own tests, with the data it refreshes.
+vi.mock('@/components/layout/pull-to-refresh', () => ({ PullToRefresh: () => null }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
