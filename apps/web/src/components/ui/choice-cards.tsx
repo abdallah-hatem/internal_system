@@ -34,6 +34,7 @@ export function ChoiceCards({
   onChange,
   required,
   columns = 'sm:grid-cols-2',
+  compact,
   className,
 }: {
   name: string;
@@ -45,6 +46,8 @@ export function ChoiceCards({
   required?: boolean;
   /** Grid columns from sm up, written whole for Tailwind. A phone stacks them unless a class says otherwise. */
   columns?: string;
+  /** One line each, small icon, no tick: a short set of one-word choices, two to a row on a phone. */
+  compact?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -57,7 +60,7 @@ export function ChoiceCards({
       <legend id={`${id}-legend`} className="mb-2 block text-sm font-medium text-foreground">
         {legend}
       </legend>
-      <div role="radiogroup" aria-labelledby={`${id}-legend`} className={cn('grid grid-cols-1 gap-3', columns)}>
+      <div role="radiogroup" aria-labelledby={`${id}-legend`} className={cn('grid grid-cols-1 gap-3', compact && 'gap-2', columns)}>
         {options.map((o) => {
           const checked = value === o.value;
           const Icon = o.icon;
@@ -71,6 +74,7 @@ export function ChoiceCards({
               data-checked={checked}
               className={cn(
                 'relative flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border bg-card p-3 text-start transition-colors sm:p-4',
+                compact && 'items-center gap-2.5 rounded-lg px-3 py-2 sm:px-3 sm:py-2',
                 'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40',
                 checked ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40 hover:bg-muted/40',
                 invalid && 'border-destructive',
@@ -90,7 +94,10 @@ export function ChoiceCards({
                 onInvalid={() => setInvalid(true)}
                 className="peer sr-only"
               />
-              {(Icon || o.mark) && (
+              {compact && Icon && (
+                <Icon className={cn('size-4.5 shrink-0', checked ? 'text-primary' : 'text-muted-foreground')} />
+              )}
+              {!compact && (Icon || o.mark) && (
                 <span
                   aria-hidden="true"
                   className={cn(
@@ -102,12 +109,14 @@ export function ChoiceCards({
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-foreground">{o.label}</span>
+                <span className={cn('block font-semibold text-foreground', compact && 'text-sm leading-tight')}>{o.label}</span>
                 {o.description && <span className="mt-0.5 block text-xs text-muted-foreground">{o.description}</span>}
               </span>
-              <CheckCircle
-                className={cn('size-5 shrink-0 text-primary transition-opacity', checked ? 'opacity-100' : 'opacity-0')}
-              />
+              {!compact && (
+                <CheckCircle
+                  className={cn('size-5 shrink-0 text-primary transition-opacity', checked ? 'opacity-100' : 'opacity-0')}
+                />
+              )}
             </label>
           );
         })}

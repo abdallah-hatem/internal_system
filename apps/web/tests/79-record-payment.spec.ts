@@ -253,19 +253,44 @@ test.describe('At the API', () => {
   });
 });
 
+test.describe('Where it goes (owner 2026-12-22)', () => {
+  test('TC-RP-11: what the form shows each order getting is what the server puts on it', async ({ page, request }) => {
+    const { headers, customer, older, newer } = await shopOwingTwo(request, 'RP11');
+    await login(page);
+    await page.goto(`/en/customers/${customer.id}`);
+    await page.getByRole('button', { name: en.payments.create }).first().click();
+    const row = (id: string) => dialog(page).locator(`[data-testid="payment-goes-order"][data-order-id="${id}"]`);
+    await expect(row(older.id)).toHaveAttribute('data-cents', '0');
+    await amountField(page).fill('450.5');
+    await expect(row(older.id)).toHaveAttribute('data-cents', '30000');
+    await expect(row(newer.id)).toHaveAttribute('data-cents', '15050');
+    await dialog(page).getByRole('button', { name: en.payments.goes.savePayment }).click();
+    await expect(dialog(page)).toBeHidden();
+    expect(await outstandingOf(request, headers, older.id)).toBe(0);
+    expect(await outstandingOf(request, headers, newer.id)).toBe(649.5);
+
+    // The second visit reads what is owed now, not what was.
+    await page.getByRole('button', { name: en.payments.create }).first().click();
+    await expect(row(newer.id)).toBeVisible();
+    await expect(row(older.id)).toHaveCount(0);
+    await dialog(page).getByTestId('payment-fill-all').click();
+    await expect(amountField(page)).toHaveValue('649.50');
+  });
+});
+
 // L7 (found by L6): Escape inside an open picker closed the whole payment form.
 test.describe('Escape in the payment form (L7)', () => {
-  test('TC-RP-10: Escape inside the open method picker closes the picker and keeps the form and what was typed; the next Escape closes the form', async ({ page, request }) => {
+  test('TC-RP-10: Escape inside the open date picker closes the picker and keeps the form and what was typed; the next Escape closes the form', async ({ page, request }) => {
     const { newer } = await shopOwingTwo(request, 'RP10');
     await login(page);
     await openOrder(page, newer.orderNo);
     await page.getByTestId('order-record-payment').click();
     await expect(dialog(page)).toBeVisible();
     await amountField(page).fill('250');
-    await dialog(page).getByRole('combobox').first().click();
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await dialog(page).locator('[aria-haspopup="dialog"]').click();
+    await expect(page.getByRole('grid')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('option')).toHaveCount(0);
+    await expect(page.getByRole('grid')).toHaveCount(0);
     await expect(dialog(page)).toBeVisible();
     await expect(amountField(page)).toHaveValue(/250/);
     await page.keyboard.press('Escape');

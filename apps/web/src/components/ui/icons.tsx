@@ -58,7 +58,10 @@ import {
   List,
   MagnifyingGlass,
   MapPin as PhMapPin,
+  DeviceMobile,
+  Minus as PhMinus,
   MinusCircle as PhMinusCircle,
+  PersonSimpleWalk,
   Money,
   Moon as PhMoon,
   Package as PhPackage,
@@ -166,6 +169,7 @@ export const CalendarDays = icon(CalendarBlank, 'calendar-days');
 export const Check = icon(PhCheck, 'check', 'bold');
 export const CheckCheck = icon(Checks, 'check-check');
 export const CheckCircle = icon(PhCheckCircle, 'check-circle');
+export const Smartphone = icon(DeviceMobile, 'smartphone');
 export const Star = icon(PhStar, 'star');
 export const CheckCircle2 = icon(SealCheck, 'check-circle2');
 export const ChevronDown = icon(CaretDown, 'chevron-down');
@@ -203,6 +207,7 @@ export const Mail = icon(EnvelopeSimple, 'mail');
 export const MapPin = icon(PhMapPin, 'map-pin');
 export const Menu = icon(List, 'menu');
 export const MessageCircle = icon(ChatCircleDots, 'message-circle');
+export const Minus = icon(PhMinus, 'minus', 'bold');
 export const MinusCircle = icon(PhMinusCircle, 'minus-circle');
 export const Moon = icon(PhMoon, 'moon');
 export const Package = icon(PhPackage, 'package');
@@ -241,6 +246,7 @@ export const Undo2 = icon(ArrowCounterClockwise, 'undo2');
 export const Unplug = icon(Plugs, 'unplug');
 export const User = icon(PhUser, 'user');
 export const Users = icon(UsersThree, 'users');
+export const Walk = icon(PersonSimpleWalk, 'walk');
 export const Wallet = icon(PhWallet, 'wallet');
 export const Warehouse = icon(PhWarehouse, 'warehouse');
 export const X = icon(PhX, 'x', 'bold');
