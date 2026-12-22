@@ -1513,9 +1513,16 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
     await draws.exit(w.p.cycle.id, onParent.id, {}, actor);
   });
 
-  it('S36 (review 3) — a running cost dated while R sells takes no part on R; a cost recorded on R still lands on it', async () => {
+  it('S36 — a cost with no cycle dated while R sells moves neither R nor its parent; the partners pay it from the parent’s payout before R is funded', async () => {
     const w = await world();
     const r = (await keep(w)).data!;
+    const profits = async () =>
+      Promise.all(
+        [w.p.cycle.id, r.id].map(async (id) =>
+          (await settlements.project(id))!.pnl.grossProfit.toFixed(2),
+        ),
+      );
+    const before = await profits();
     const rent = (await ledger.create(
       {
         kind: 'EXPENSE',
@@ -1526,14 +1533,23 @@ suite('a cycle keeps its slow tail open as a remainder (Postgres)', () => {
       },
       actor,
     )) as { data: { id: string } };
-    const parts = await prisma.runningCostAllocation.findMany({
+    expect(await profits()).toEqual(before);
+    expect(
+      await prisma.runningCostAllocation.count({
+        where: { costEntryId: rent.data.id },
+      }),
+    ).toBe(0);
+    const shares = await prisma.runningCostShare.findMany({
       where: { costEntryId: rent.data.id },
     });
-    expect(parts.some((p) => p.cycleId === r.id)).toBe(false);
-    expect(parts.some((p) => p.cycleId === w.p.cycle.id)).toBe(true);
-    expect(parts.reduce((s, p) => s.add(p.amountEgp), D(0)).toFixed(2)).toBe(
+    expect(shares.reduce((s, x) => s.add(x.amount), D(0)).toFixed(2)).toBe(
       '3000.00',
     );
+    expect(
+      shares.some((s) =>
+        w.p.participants.some((p) => p.investorUserId === s.partnerUserId),
+      ),
+    ).toBe(false);
   });
 
   it('review 4 — R approved or paid only while its parent stays paid (rechecked under its lock at Approve and Mark paid)', async () => {

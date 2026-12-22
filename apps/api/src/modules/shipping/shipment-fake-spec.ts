@@ -340,7 +340,7 @@ export function fakePrisma(db: Store) {
         return after(c);
       },
       // Analytics' cycle profitability: the shape it selects, no more. A
-      // status asked for (the cycles taking running costs, §8) is honoured.
+      // status asked for is honoured.
       findMany: ({ where }: Row = {}) =>
         after(
           db.cycles
@@ -992,10 +992,9 @@ export function fakePrisma(db: Store) {
       deleteMany: () => after({ count: 0 }),
       findMany: () => after([]),
     },
-    // Running costs shared to selling cycles (§8, 2026-11-08): none here.
+    // Running costs shared to cycles before 2026-12-22 (§8): none here.
     runningCostAllocation: {
       findMany: () => after([]),
-      createMany: ({ data }: Row) => after({ count: data.length }),
       deleteMany: () => after({ count: 0 }),
     },
     // Profit taken before settlement (§8, 2026-11-08): none in these worlds.

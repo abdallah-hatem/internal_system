@@ -184,28 +184,24 @@ describe('each participant’s lines', () => {
     expect(cents(amounts(i).reduce((s, x) => s + x, 0))).toBe(cents(total(i)));
   });
 
-  // §8, 2026-11-08: running costs are a cost inside the cycle now; an open
-  // settlement no longer promises a deduction from anyone's payout.
-  it('before it is paid it says "to be paid", with no running-cost line taken off', () => {
-    const open = { ...BREAKDOWN.participants[0], runningCostsEgp: '0.00', runningCostsFrom: null, runningCostsTo: null, runningCostsStatus: 'none' as const, paidEgp: '54189.00' };
-    renderIn('en', { ...BREAKDOWN, participants: [open] }, 'APPROVED');
+  it('before it is paid it says "to be paid" and that running costs are what paying today would take', () => {
+    renderIn('en', {
+      ...BREAKDOWN,
+      participants: [{ ...BREAKDOWN.participants[0], runningCostsStatus: 'projected' }],
+    }, 'APPROVED');
     const a = screen.getByTestId('breakdown-p-a');
-    expect(labels(a).some((l) => l?.startsWith(en.settlementsPage.runningCostsLine))).toBe(false);
-    expect(a.textContent).not.toContain('If paid today');
+    expect(within(a).getByText(en.settlementsPage.runningCostsProjected)).toBeTruthy();
     expect(a.querySelector('[data-total] [data-label]')!.textContent).toBe(en.settlementsPage.wouldBePaid);
     expect(cents(amounts(a).reduce((s, x) => s + x, 0))).toBe(cents(total(a)));
   });
 
-  it('a stray "projected" figure from an older API is not shown as a deduction', () => {
-    renderIn('en', {
-      ...BREAKDOWN,
-      participants: [{ ...BREAKDOWN.participants[0], runningCostsStatus: 'projected', runningCostsFrom: null, runningCostsTo: null }],
-    }, 'DRAFT');
-    const a = screen.getByTestId('breakdown-p-a');
-    expect(labels(a).some((l) => l?.startsWith(en.settlementsPage.runningCostsLine))).toBe(false);
+  it('nothing waiting: no running-cost line', () => {
+    const none = { ...BREAKDOWN.participants[0], runningCostsEgp: '0.00', runningCostsFrom: null, runningCostsTo: null, runningCostsStatus: 'none' as const, paidEgp: '54189.00' };
+    renderIn('en', { ...BREAKDOWN, participants: [none] }, 'APPROVED');
+    expect(labels(screen.getByTestId('breakdown-p-a')).some((l) => l?.startsWith(en.settlementsPage.runningCostsLine))).toBe(false);
   });
 
-  it('an old settlement paid the old way keeps its running-cost line; reversed, it says it was put back', () => {
+  it('reversed, it keeps its running-cost line and says it was put back', () => {
     renderIn('en', {
       ...BREAKDOWN,
       participants: [{ ...BREAKDOWN.participants[0], runningCostsStatus: 'released' }],
@@ -216,7 +212,7 @@ describe('each participant’s lines', () => {
   });
 });
 
-describe('running costs shared to the cycle (§8, 2026-11-08)', () => {
+describe('a cycle settled while running costs were shared to cycles (2026-11-08 to 2026-12-22) keeps its line', () => {
   // 1,200 rent and 300 fuel shared to this cycle while it sold: 1,500 more
   // cost, 35,150 profit; the cost lines still come to the expenses figure.
   const SHARED: PayoutBreakdown = {
@@ -235,7 +231,7 @@ describe('running costs shared to the cycle (§8, 2026-11-08)', () => {
     renderIn('en', SHARED);
     const cycle = screen.getByTestId('breakdown-cycle');
     expect(labels(cycle).slice(-2)).toEqual([
-      'Rent — running cost shared to this cycle',
+      'Rent — running cost shared to this cycle before 22 Dec 2026',
       en.settlementsPage.costShared.replace('{category}', en.codes.ledgerCategory.fuel),
     ]);
     // A cost: it comes off the profit, like a charge.

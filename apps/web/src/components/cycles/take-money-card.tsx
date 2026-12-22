@@ -48,6 +48,8 @@ export interface TakeProfitRoom {
   feeReceivedEgp?: string;
   takenEgp: string;
   owedEgp: string;
+  /** A core partner's waiting share of costs with no cycle: his next payout takes it, so it is kept back here (§8, 2026-12-22). */
+  runningCostsEgp?: string;
   availableEgp: string;
 }
 
@@ -349,6 +351,11 @@ export function TakeMoneyCard({ cycleId }: { cycleId: string }) {
                 {p.profit && num(p.profit.owedEgp) > 0 && (
                   <p data-testid="take-owes" className="mt-1.5 text-xs text-destructive">
                     {t.rich('owes', { amount: () => <Money value={p.profit!.owedEgp} /> })}
+                  </p>
+                )}
+                {p.profit && num(p.profit.runningCostsEgp) > 0 && (
+                  <p data-testid="take-running-costs" className="mt-1.5 text-xs text-muted-foreground">
+                    {t.rich('runningCostsKept', { amount: () => <Money value={p.profit!.runningCostsEgp!} /> })}
                   </p>
                 )}
               </li>

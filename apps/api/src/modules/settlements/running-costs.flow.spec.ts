@@ -3,8 +3,7 @@ import { ROLES_KEY } from '../../common/guards/roles.guard';
 
 /**
  * Who may pay out, reverse and read running costs (review, 2026-10-12). The
- * running costs themselves are shared to the selling cycles since 2026-11-08
- * (§8): `running-cost-allocation.db.spec.ts` holds that behaviour.
+ * running costs themselves (§8, 2026-12-22) are in `running-costs.db.spec.ts`.
  */
 describe('who may pay out or reverse (review, 2026-10-12)', () => {
   const roles = (name: 'markPaid' | 'reverse' | 'runningCosts') =>

@@ -90,8 +90,7 @@ suite('shop orders (Postgres)', () => {
     productId = await productWithStock(100);
   });
   afterAll(async () => {
-    // A selling cycle left behind takes a share of every running cost later
-    // suites record (§8): closed, as quietRunningCosts closes them.
+    // Not left selling for later suites, as quietRunningCosts closes theirs.
     await prisma.importCycle.update({
       where: { id: cycleId },
       data: { status: 'CLOSED' },

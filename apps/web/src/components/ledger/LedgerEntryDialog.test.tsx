@@ -230,17 +230,17 @@ describe('extra freight and the cycle', () => {
   });
 });
 
-describe('an expense with no cycle says it is a running cost (§8, 2026-11-08)', () => {
+describe('an expense with no cycle says whose cost it is (§8, 2026-12-22)', () => {
   const hint = () => screen.queryByTestId('ledger-no-cycle-hint');
 
-  it('rent with no cycle: shared to the cycles running, borne by everyone — no word of partners’ payouts', async () => {
+  it('rent with no cycle: the core partners’, from their payouts — no cycle’s, no investor’s', async () => {
     renderDialog();
     fireEvent.click(card(L.kindExpense));
     await pick('ledger-category', re(en.codes.ledgerCategory.rent));
     expect(hint()?.textContent).toBe(L.noCycleExpenseHint);
-    expect(L.noCycleExpenseHint).toMatch(/cycles running/);
-    expect(L.noCycleExpenseHint).toMatch(/investors too/);
-    expect(L.noCycleExpenseHint).not.toMatch(/payout/);
+    expect(L.noCycleExpenseHint).toMatch(/core partners share it equally/);
+    expect(L.noCycleExpenseHint).toMatch(/investors do not pay/);
+    expect(L.noCycleExpenseHint).toMatch(/choose that cycle/);
   });
 
   it('charged to a cycle, it is that cycle’s cost: the hint goes', async () => {

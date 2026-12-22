@@ -24,7 +24,7 @@ import { showAllSales } from './support/ui';
  *    no column is scrolled out of sight at 1440.
  *
  *  The tables that are not lists (an order's lines, an invoice, a statement,
- *  a cycle's goods and shipment, a settlement, a lender's
+ *  a cycle's goods and shipment, a settlement, the running costs, a lender's
  *  repayments, a plan's instalments, a product's batches) get TC-COL-02 and
  *  TC-COL-03 the same way (TC-COL-04); the invoice and the statement also fit
  *  A4 on paper with every column shown (TC-COL-05). The sales list,
@@ -135,7 +135,7 @@ async function build(request: APIRequestContext) {
   setupCycleCode = (await mk('cycles', { originType: 'UAE_DIRECT', currency: 'EGP' })).code;
 }
 
-// Running costs a test here records are undone after it, so they do not move into the cycles later specs build (§8, 2026-11-09).
+// Running costs a test here records are undone after it, so they do not come out of payouts later specs make (§8, 2026-12-22).
 ownRunningCosts(test, 'all');
 
 test.beforeAll(async ({ request }) => {
@@ -533,8 +533,7 @@ type Messages = ReturnType<typeof messages>;
 const BIGGEST: { name: string; nav: NavKey; placeholder: (m: Messages) => string; find: () => string; shows: (locale: Locale) => (string | RegExp)[]; widths?: number[] }[] = [
   { name: 'Customers: an 8-digit balance', nav: 'customers', placeholder: (m) => m.customers.search, find: () => BIG_SHOP, shows: () => [BIG_SHOP, /19,847,808\.93/] },
   { name: 'Cycles: an 8-digit profit', nav: 'cycles', placeholder: (m) => m.cycles.search, find: () => bigCycleCode, shows: () => [bigCycleCode, /\d\d,\d{3},\d{3}\.\d\d/] },
-  // Its own loss less its part of the running costs shared to it (§8, 2026-11-08: the August rent below waited for
-  // the cycles paid for since, this one among them), so the digits after the first few are not fixed — the width is.
+  // Its own loss, and nothing of the rents: a cost with no cycle is no cycle's (§8, 2026-12-22).
   { name: 'Cycles: a 7-digit loss', nav: 'cycles', placeholder: (m) => m.cycles.search, find: () => lossCycleCode, shows: () => [lossCycleCode, /-4,\d{3},\d{3}\.\d\d/] },
   { name: 'Cycles: a cycle still in setup', nav: 'cycles', placeholder: (m) => m.cycles.search, find: () => setupCycleCode, shows: (l) => [setupCycleCode, messages(l).cycles.continueSetup] },
   // The search by amount also finds other rows holding those digits; the August one is measured with them.
@@ -661,6 +660,13 @@ const DETAILS: {
       await page.locator(`[data-testid="settlement-choice"][data-cycle="${settledCode}"]`).first().click();
       const card = page.locator(`[data-testid="settlement-card"][data-cycle="${settledCode}"]`);
       await expect(card.locator('table')).toBeVisible();
+    },
+  },
+  {
+    name: 'the running costs',
+    open: async (page, locale) => {
+      await openNav(page, messages(locale).nav.partners);
+      await expect(page.getByTestId('running-costs-partners')).toBeVisible();
     },
   },
   {

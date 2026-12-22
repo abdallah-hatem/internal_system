@@ -310,7 +310,9 @@ describe('a partner who may no longer come in', () => {
   });
 
   it('deactivating a user from Users revokes every sign-in they hold', async () => {
-    const target = addUser();
+    // Office staff: a core partner leaving also fixes the running costs' shares
+    // (running-costs.db.spec.ts), which is not this table's business.
+    const target = addUser({ role: 'ADMIN_SUPPORT' });
     const other = addUser();
     await sessions.issue(target.id);
     await sessions.issue(target.id);

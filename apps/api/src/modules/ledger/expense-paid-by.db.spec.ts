@@ -391,18 +391,19 @@ suite('"Paid by" on an expense (Postgres)', () => {
     const cash1 = await cashPosition(prisma);
     expect(cash1.cashOnHand.sub(cash0.cashOnHand).toString()).toBe('-300');
 
-    // Shared to the cycles selling, or waiting, exactly as the business's own
-    // fuel is (§8, 2026-11-08) — never the old partners-only shares.
-    const parts = async (id: string) =>
+    // The core partners', equally, whoever paid it (§8, 2026-12-22) — and on
+    // no cycle.
+    const shares = async (id: string) =>
       (
-        await prisma.runningCostAllocation.findMany({
+        await prisma.runningCostShare.findMany({
           where: { costEntryId: id },
-          orderBy: { cycleId: 'asc' },
+          orderBy: { partnerUserId: 'asc' },
         })
-      ).map((s) => [s.cycleId, s.amountEgp.toFixed(2)]);
-    expect(await parts(mine.id)).toEqual(await parts(theirs.id));
+      ).map((s) => [s.partnerUserId, s.amount.toFixed(2)]);
+    expect((await shares(mine.id)).length).toBeGreaterThan(0);
+    expect(await shares(mine.id)).toEqual(await shares(theirs.id));
     expect(
-      await prisma.runningCostShare.count({
+      await prisma.runningCostAllocation.count({
         where: { costEntryId: { in: [mine.id, theirs.id] } },
       }),
     ).toBe(0);

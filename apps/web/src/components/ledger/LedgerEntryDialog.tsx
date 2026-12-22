@@ -411,8 +411,8 @@ function LedgerEntryForm({
           {cycleRequired && (
             <p className="mt-1 text-xs text-muted-foreground">{t('cycleRequiredHint')}</p>
           )}
-          {/* An expense with no cycle is a running cost: shared to the cycles
-              selling, borne by everyone in them (§8, owner 2026-11-08). */}
+          {/* An expense with no cycle is the business's own: the core partners
+              share it, no cycle and no investor bears it (§8, owner 2026-12-22). */}
           {!cycleRequired && kind === 'EXPENSE' && !cycleId && (
             <p data-testid="ledger-no-cycle-hint" className="mt-1 text-xs text-muted-foreground">
               {t('noCycleExpenseHint')}

@@ -1830,7 +1830,9 @@ export class AnalyticsService {
     // (2026-12-01: cycle 2's 304.71 exchange gain, repaid while it was still
     // purchasing).
     const stockless = cycles.filter((c) => c.inventoryBatches.length === 0);
-    // Each cycle's part of the running costs (§8, 2026-11-08).
+    // The part of the running costs a settled cycle's settlement took while
+    // they were shared to cycles (§8, 2026-11-08 to 2026-12-22). No other
+    // cycle has one: a cost with no cycle is the partners'.
     const sharedByCycle = await sharedRunningCosts(
       this.prisma,
       cycles.map((c) => c.id),
@@ -1973,8 +1975,7 @@ export class AnalyticsService {
       // as settlement reads them (L6, rule 11). This figure used to leave
       // them out, so a cycle's page and its settlement disagreed by exactly
       // the cycle's expenses.
-      // And its part of the running costs (§8, 2026-11-08), as settlement
-      // reads it.
+      // And, on a settled cycle, the running costs its settlement took (§8).
       const expenses = netOperatingExpenseEgp(cycle.financialTransactions)
         .add(sharedByCycle.get(cycle.id)?.totalEgp ?? 0)
         // Costs carried with leftovers (§8, 2026-12-01), as settlement reads them.

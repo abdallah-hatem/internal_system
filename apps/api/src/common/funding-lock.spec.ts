@@ -151,6 +151,8 @@ function world() {
         rows.forEach((r) => Object.assign(r, data));
         return { count: rows.length };
       },
+      // No running cost was ever shared to a cycle in these worlds (§8).
+      deleteMany: async () => ({ count: 0 }),
       // Capital taken back early, read when a contribution is lowered (§8,
       // 2026-11-08): a sum over the matching rows, null over none.
       aggregate: async (args: Row) => {

@@ -37,8 +37,9 @@ const fixed = (v: Prisma.Decimal) => v.toFixed(2);
  * - `exchange`: repaying friends at a moved rate (§18).
  * - `recovery`: money a supplier or shipper gave back (§6).
  * - `otherIncome`: other income credited to the cycle (§9).
- * - `shared`: its part of the running costs recorded with no cycle while it
- *   was selling — rent, fuel, packaging (§8, 2026-11-08), by category.
+ * - `shared`: history — its part of the running costs, by category, where its
+ *   settlement took one while they were shared to cycles (§8, 2026-11-08 to
+ *   2026-12-22). A cost with no cycle is the partners' now.
  * - `carriedOut` / `carriedIn`: part of one of the lines above that leftovers
  *   moved to another cycle took with them (§8, owner 2026-12-01) — negative
  *   on the giving cycle ("carried to B"), positive on the taking one
@@ -93,7 +94,7 @@ export function cycleCostLines(input: {
   /** Goods damaged in storage (§3, 2026-11-28): its own line, "Damaged in storage". */
   damagedInStorageEgp?: Prisma.Decimal;
   exchangeDifferenceEgp: Prisma.Decimal;
-  /** Its part of the running costs, by category (§8, 2026-11-08). */
+  /** Running costs its settlement took, by category (§8; history). */
   sharedByCategory?: Map<string, Prisma.Decimal>;
   /** Costs carried out with leftovers, or in with them (§8, 2026-12-01). */
   carried?: CycleCostLine[];
