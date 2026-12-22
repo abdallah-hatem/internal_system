@@ -35,6 +35,7 @@
 - **Headline figures swipe** sideways in one row (`phone-swipe`), about three quarters of the width each, so the next one shows.
 - **The dock** floats at the foot: five places, the open one red with its short name (icon only below 360px), and the red add button beside it. The red moves at once, never faded. Anything pinned to the foot of a page sits above it: `5.25rem + --phone-bar-inset`.
 - **Add** opens a sheet with what the reader's role may create. Each line lands on the list that owns the form, with `?new=1`.
+- **Popups are a floating deck** (owner 2026-12-23): the page steps back and the card rides up with a gap all round, red stripes before its title. Drag its header down, tap the X or tap outside to close. One main button has the width; mark a hand-written Cancel `data-dialog-cancel` and it is not shown on a phone. All of it is in `components/ui/dialog.tsx` and "Floating deck" in `globals.css`; a new popup gets it by using `Dialog`.
 - **The menu** opens from the header as a grid of every page, with language, theme and Log out, which the phone header does not hold.
 - **The header names the page** once its title has scrolled away. Give an `h1` a `data-short-title` when its text is too long for that.
 - **Nothing behind the frame scrolls.** `html` and `body` are held at the frame's height. A `100vh` body behind a `100dvh` frame let iOS push the header off the screen.
