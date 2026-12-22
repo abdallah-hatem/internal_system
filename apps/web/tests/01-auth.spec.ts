@@ -31,12 +31,21 @@ const storedToken = (page: Page) =>
   page.evaluate(() => window.localStorage.getItem('token'));
 
 test.describe('Authentication', () => {
-  test('TC-AUTH-01: the login form renders', async ({ page }) => {
+  test('TC-AUTH-01: the login asks for the email, then the password, and the keyboard alone can do it', async ({ page }) => {
     await page.goto(`${BASE}/en/login`);
-    await expect(emailBox(page)).toBeVisible();
-    await expect(passwordBox(page)).toBeVisible();
-    await expect(loginButton(page)).toBeVisible();
+    const step = page.getByTestId('login-step');
+    await expect(step).toHaveText('Step 1 of 2');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await expect(loginButton(page)).toHaveCount(0);
+    await emailBox(page).click();
+    await page.keyboard.type(VALID_EMAIL);
+    await page.keyboard.press('Enter');
+    await expect(step).toHaveText('Step 2 of 2');
+    await expect(passwordBox(page)).toBeFocused();
     await expect(passwordBox(page)).toHaveAttribute('type', 'password');
+    await page.keyboard.type(VALID_PASSWORD);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/en\/dashboard/, { timeout: 10000 });
   });
 
   test('TC-AUTH-02: valid credentials reach the dashboard and store a token', async ({ page }) => {

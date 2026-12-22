@@ -191,9 +191,17 @@
     "login": "تسجيل الدخول",
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
-    "loginTitle": "تسجيل الدخول إلى حسابك",
     "loginSubtitle": "نظام إدارة قطع الدراجات",
-    "loginFailed": "تعذّر تسجيل دخولك."
+    "loginFailed": "تعذّر تسجيل دخولك.",
+    "step": "الخطوة {step} من 2",
+    "emailQuestion": "ما بريدك الإلكتروني؟",
+    "passwordQuestion": "أدخل كلمة المرور",
+    "continue": "متابعة",
+    "change": "تغيير",
+    "changeEmail": "تغيير البريد الإلكتروني، {email}",
+    "showPassword": "إظهار كلمة المرور",
+    "hidePassword": "إخفاء كلمة المرور",
+    "language": "اللغة"
   },
   "exchangeResult": {
     "label": "ربح / خسارة سعر الصرف",

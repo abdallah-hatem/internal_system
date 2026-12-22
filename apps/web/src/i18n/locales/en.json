@@ -191,9 +191,17 @@
     "login": "Login",
     "email": "Email",
     "password": "Password",
-    "loginTitle": "Sign in to your account",
     "loginSubtitle": "Motorcycle Parts Management System",
-    "loginFailed": "Could not sign you in."
+    "loginFailed": "Could not sign you in.",
+    "step": "Step {step} of 2",
+    "emailQuestion": "What is your email?",
+    "passwordQuestion": "Enter your password",
+    "continue": "Continue",
+    "change": "Change",
+    "changeEmail": "Change the email, {email}",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "language": "Language"
   },
   "exchangeResult": {
     "label": "Rate gain / loss",
