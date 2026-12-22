@@ -71,28 +71,26 @@ const attention = () => screen.getByTestId('needs-attention');
 const title = (id: string) => within(screen.getByTestId(id)).getByTestId('attention-title').textContent;
 
 describe('Needs attention lists what the server says needs doing', () => {
-  it('low stock, overdue, lenders, cycles — in that order, each opening its list', async () => {
+  it('low stock, overdue, lenders — in that order, each opening its list', async () => {
     page();
     await screen.findByTestId('attention-overdue');
     const links = within(attention()).getAllByRole('link');
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/inventory?stock=low', '/customers?sort=balance', '/lenders', '/cycles']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/inventory?stock=low', '/customers?sort=balance', '/lenders']);
     expect(title('tile-lowStockAlerts')).toBe('7 products below their minimum stock');
     expect(title('attention-overdue')).toBe('2 customers are overdue — 42.50 EGP');
     expect(title('tile-owedToLenders')).toBe('Owed to lenders: 2,600.00 EGP');
-    expect(title('tile-activeCycles')).toBe('3 active cycles');
-    expect(screen.getByTestId('attention-count').textContent).toBe('4');
+    expect(screen.getByTestId('attention-count').textContent).toBe('3');
     // The first to chase is the API's first row, not whoever owes the most.
     expect(within(screen.getByTestId('attention-overdue')).getByTestId('attention-sub').textContent).toContain('Shop 1');
   });
 
   it('one of each reads singular; Arabic counts in Arabic', async () => {
-    answers.dash = { ...KPIS, lowStockAlerts: 1, activeCycles: 1 };
+    answers.dash = { ...KPIS, lowStockAlerts: 1 };
     answers.collect = { ...COLLECT, totalOverdue: '30.00', rows: [row(1, '30.00'), row(2, '0.00')], customers: 2 };
     page();
     await screen.findByTestId('attention-overdue');
     expect(title('tile-lowStockAlerts')).toBe('1 product below its minimum stock');
     expect(title('attention-overdue')).toContain('1 customer is overdue');
-    expect(title('tile-activeCycles')).toBe('1 active cycle');
     cleanup();
     answers.dash = { ...KPIS, lowStockAlerts: 2 };
     answers.collect = COLLECT;
@@ -124,6 +122,16 @@ describe('Needs attention lists what the server says needs doing', () => {
     expect(attention().contains(el)).toBe(true);
     expect(el.textContent).toContain('1,000.00 HKD');
     expect(within(el).getByTestId('owed-to-lenders-no-rate')).toBeTruthy();
+  });
+
+  it('active cycles are normal running: a Right now row, and alone they need no attention (owner 2026-12-22)', async () => {
+    answers.dash = { ...NOTHING, activeCycles: 3 };
+    answers.collect = CLEAR;
+    page();
+    expect(attention().contains(await screen.findByText('Nothing needs attention'))).toBe(true);
+    const el = within(screen.getByTestId('dashboard-right-now')).getByTestId('tile-activeCycles');
+    expect(within(el).getByTestId('stat-figure').textContent).toBe('3');
+    expect(el.getAttribute('href')).toBe('/cycles');
   });
 
   it('nothing to do: says so, with no count, and the zero figures stay on the page as rows with their links', async () => {

@@ -29,7 +29,7 @@ const ITEM = 'flex min-h-11 items-center gap-3 py-3';
 
 /**
  * What needs doing (dashboard option B, owner 2026-12-22): low stock, overdue
- * customers, what lenders are owed, cycles still running. Only what the server
+ * customers, what lenders are owed. Only what the server
  * said is listed. A slot that is loading or failed says so in its place, and
  * "Nothing needs attention" is shown only when every answer is in.
  */
@@ -59,8 +59,7 @@ export function NeedsAttention({ slots, loading = false }: { slots: readonly Att
       {loading ? (
         <SkeletonGroup className="divide-y divide-border">
           {repeat(ATTENTION_SKELETON_ROWS, (i) => (
-            // The last, active cycles, is short enough for one line on a phone; the others take two.
-            <AttentionItemSkeleton key={i} short={i === ATTENTION_SKELETON_ROWS - 1} />
+            <AttentionItemSkeleton key={i} />
           ))}
         </SkeletonGroup>
       ) : shown.length === 0 ? (
@@ -140,13 +139,13 @@ function AttentionRow({ item }: { item: AttentionItem }) {
 }
 
 /** An item that has not arrived: the icon, the title over its detail, the way there. */
-function AttentionItemSkeleton({ short = false }: { short?: boolean }) {
+function AttentionItemSkeleton() {
   return (
     <div data-testid="skeleton-row" className={ITEM}>
       <Skeleton className="size-9 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1">
         <SkeletonText className="w-3/5" />
-        {!short && <SkeletonText lineClassName="sm:hidden" className="w-2/5" />}
+        <SkeletonText lineClassName="sm:hidden" className="w-2/5" />
         <SkeletonText size="xs" className="w-2/5" />
       </div>
       <Skeleton className="h-3 w-16 shrink-0 rounded" />

@@ -291,10 +291,7 @@
       "overdueAction": "Chase",
       "lenders": "Owed to lenders: <amount></amount>",
       "lendersAction": "Lenders",
-      "cycles": "{count, plural, one {{n} active cycle} other {{n} active cycles}}",
-      "cyclesSub": "Not closed yet",
-      "cyclesAction": "Cycles",
-      "figuresUnknown": "Low stock, lenders and cycles could not be checked.",
+      "figuresUnknown": "Low stock and lenders could not be checked.",
       "overdueUnknown": "Overdue customers could not be checked."
     }
   },

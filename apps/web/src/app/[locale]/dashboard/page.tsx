@@ -99,8 +99,14 @@ interface TopProduct {
 
 /** Three headlines across once their group has the room, the first a little wider; one under another on a phone. */
 const HEADLINE_GRID = 'grid gap-3 sm:gap-4 @[44rem]:grid-cols-[1.25fr_1fr_1fr]';
-/** Needs attention beside the rest from a laptop up; under each other before that. */
-const BRIEFING_GRID = 'grid items-start gap-4 @[56rem]:grid-cols-[1.4fr_1fr]';
+/**
+ * From a laptop up: what to act on over who to chase, beside the figures. The
+ * last card of each side grows, so the two end level and a short card never
+ * leaves a gap beside a tall one (owner 2026-12-22). One column before that,
+ * with the figures ahead of who to chase.
+ */
+const BRIEFING_GRID = 'flex flex-col gap-4 @[56rem]:grid @[56rem]:grid-cols-[1.4fr_1fr]';
+const ACT_ON_COLUMN = 'contents @[56rem]:flex @[56rem]:min-w-0 @[56rem]:flex-col @[56rem]:gap-4';
 
 /**
  * One headed group of rows. The heading is what tells a reader whether a
@@ -146,36 +152,31 @@ function RowGroup({
 
 const ROWS_CARD = 'min-w-0 space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-5';
 
-/**
- * The figures before they arrive: the headline tiles, Needs attention and the
- * rows, under their real headings and in the same grids. The page renders the
- * one "Loading" announcement beside it.
- */
-function FiguresSkeleton() {
+/** The headline figures before they arrive, in the same grid. The page renders the one "Loading" announcement. */
+function HeadlinesSkeleton() {
+  return (
+    <div className="@container">
+      <SkeletonGroup className={HEADLINE_GRID}>
+        {HEADLINE_TILES.map((key) => (
+          <StatTileSkeleton key={key} size="headline" sub badge={key === 'netProfit' ? false : 'wide'} />
+        ))}
+      </SkeletonGroup>
+    </div>
+  );
+}
+
+/** The rows before they arrive, under their real headings. */
+function RowsSkeleton() {
   const t = useTranslations('dashboard');
   return (
-    <>
-      <div className="@container">
-        <SkeletonGroup className={HEADLINE_GRID}>
-          {HEADLINE_TILES.map((key) => (
-            <StatTileSkeleton key={key} size="headline" sub badge={key === 'netProfit' ? false : 'wide'} />
-          ))}
-        </SkeletonGroup>
-      </div>
-      <div className="@container">
-        <div className={BRIEFING_GRID}>
-          <NeedsAttention slots={[]} loading />
-          <div className={ROWS_CARD}>
-            <RowGroup testId="dashboard-right-now" title={t('rightNow')} skeleton>
-              {RIGHT_NOW_ROWS.map((key) => <FigureRowSkeleton key={key} sub />)}
-            </RowGroup>
-            <RowGroup testId="dashboard-this-month" title={t('thisMonth')} withPnlLink skeleton>
-              {THIS_MONTH_ROWS.map((key) => <FigureRowSkeleton key={key} />)}
-            </RowGroup>
-          </div>
-        </div>
-      </div>
-    </>
+    <div className={ROWS_CARD}>
+      <RowGroup testId="dashboard-right-now" title={t('rightNow')} skeleton>
+        {RIGHT_NOW_ROWS.map((key) => <FigureRowSkeleton key={key} sub={key === 'stock'} />)}
+      </RowGroup>
+      <RowGroup testId="dashboard-this-month" title={t('thisMonth')} withPnlLink skeleton>
+        {THIS_MONTH_ROWS.map((key) => <FigureRowSkeleton key={key} />)}
+      </RowGroup>
+    </div>
   );
 }
 
@@ -417,7 +418,6 @@ export default function DashboardPage() {
   const active: Record<(typeof ATTENTION_TILES)[number], boolean> = {
     lowStockAlerts: Number(data.lowStockAlerts) > 0,
     owedToLenders: Number(data.owedToLenders?.totalEgp ?? 0) > 0 || owedLines.some((l) => Number(l.owed) > 0),
-    activeCycles: Number(data.activeCycles) > 0,
   };
   const attentionItem = (key: (typeof ATTENTION_TILES)[number], title: React.ReactNode, sub: React.ReactNode, action: string): AttentionSlot =>
     active[key]
@@ -465,12 +465,6 @@ export default function DashboardPage() {
           figures.owedToLenders.sub,
           ta('lendersAction'),
         ),
-        attentionItem(
-          'activeCycles',
-          ta('cycles', { count: Number(data.activeCycles), n: formatNumber(data.activeCycles) }),
-          ta('cyclesSub'),
-          ta('cyclesAction'),
-        ),
       ]
     : [{ problem: ta('figuresUnknown') }, overdueItem()];
 
@@ -481,7 +475,13 @@ export default function DashboardPage() {
           <>
             <DashboardGreeting />
             <LoadingStatus />
-            <FiguresSkeleton />
+            <HeadlinesSkeleton />
+            <div className="@container">
+              <div className={BRIEFING_GRID}>
+                <NeedsAttention slots={[]} loading />
+                <RowsSkeleton />
+              </div>
+            </div>
           </>
         ) : (
           <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
@@ -506,47 +506,58 @@ export default function DashboardPage() {
       {/* The briefing (option B, owner 2026-12-22): three headline figures, what
           needs doing, then the rest as rows — each a link to its list. */}
       {loadingDash ? (
-        <FiguresSkeleton />
+        <HeadlinesSkeleton />
+      ) : dashData ? (
+        <div className="@container">
+          <div data-testid="dashboard-headlines" className={HEADLINE_GRID}>
+            {HEADLINE_TILES.map((key) => {
+              const f = figures[key];
+              return (
+                <StatTile
+                  key={key}
+                  size="headline"
+                  testId={`tile-${key}`}
+                  label={f.label}
+                  value={f.value}
+                  icon={f.icon}
+                  tone={f.tone}
+                  href={tileHref(key, role)}
+                  sub={f.sub}
+                  badge={f.badge}
+                />
+              );
+            })}
+          </div>
+        </div>
       ) : (
-        <>
-          {dashData ? (
-            <div className="@container">
-              <div data-testid="dashboard-headlines" className={HEADLINE_GRID}>
-                {HEADLINE_TILES.map((key) => {
-                  const f = figures[key];
-                  return (
-                    <StatTile
-                      key={key}
-                      size="headline"
-                      testId={`tile-${key}`}
-                      label={f.label}
-                      value={f.value}
-                      icon={f.icon}
-                      tone={f.tone}
-                      href={tileHref(key, role)}
-                      sub={f.sub}
-                      badge={f.badge}
-                    />
-                  );
-                })}
-              </div>
+        <div
+          role="alert"
+          data-testid="dashboard-error"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-border bg-card p-4 text-sm text-destructive sm:p-5"
+        >
+          {t('figuresError')}
+          <Button type="button" variant="outline" className="min-h-11 cursor-pointer bg-card" onClick={() => void refetchDash()}>
+            {t('tryAgain')}
+          </Button>
+        </div>
+      )}
+
+      {/* What to act on and who to chase beside the figures, what sells across the full width below. */}
+      <div className="@container">
+        <div className={BRIEFING_GRID}>
+          <div className={ACT_ON_COLUMN}>
+            <div className="order-1 min-w-0 @[56rem]:order-none">
+              <NeedsAttention slots={slots} loading={loadingDash} />
             </div>
-          ) : (
-            <div
-              role="alert"
-              data-testid="dashboard-error"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-border bg-card p-4 text-sm text-destructive sm:p-5"
-            >
-              {t('figuresError')}
-              <Button type="button" variant="outline" className="min-h-11 cursor-pointer bg-card" onClick={() => void refetchDash()}>
-                {t('tryAgain')}
-              </Button>
+            <div className="order-3 min-w-0 @[56rem]:order-none @[56rem]:flex-1 *:h-full">
+              <ToCollect />
             </div>
-          )}
-          <div className="@container">
-            <div className={dashData ? BRIEFING_GRID : undefined}>
-              <NeedsAttention slots={slots} />
-              {dashData && (
+          </div>
+          {(loadingDash || dashData) && (
+            <div className="order-2 min-w-0 @[56rem]:order-none *:h-full">
+              {loadingDash ? (
+                <RowsSkeleton />
+              ) : (
                 <div className={ROWS_CARD}>
                   <RowGroup testId="dashboard-right-now" title={t('rightNow')}>
                     {[...RIGHT_NOW_ROWS, ...ATTENTION_TILES.filter((key) => !active[key])].map(renderRow)}
@@ -557,66 +568,61 @@ export default function DashboardPage() {
                 </div>
               )}
             </div>
-          </div>
-        </>
-      )}
-
-      {/* Who to chase beside what sells (owner, 2026-10-15). */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ToCollect />
-
-        <section data-testid="top-products" className="relative rounded-[10px] border border-border bg-card p-5 sm:p-6">
-          <h2 className="apex-heading mb-4 flex items-center gap-2 text-lg font-extrabold text-card-foreground">
-            <Route aria-hidden="true" className="size-5 text-primary" />
-            {t('topProducts')}
-          </h2>
-          {loadingProducts ? (
-            <SkeletonGroup as="ul" className="divide-y divide-border">
-              {repeat(5, (i) => <TopProductRowSkeleton key={i} />)}
-            </SkeletonGroup>
-          ) : !topProducts ? (
-            <p role="alert" className="text-sm text-destructive">{t('topProductsError')}</p>
-          ) : productList.length === 0 ? (
-            <EmptyState icon={Package} title={t('topProductsEmpty')} className="py-6" />
-          ) : (
-            <ul className="divide-y divide-border">
-              {productList.map((item) => {
-                // Ranked by units sold, which come first and set the bar; the
-                // revenue sits beside it, smaller (owner 2026-10-18: "top 5
-                // sold products, as in qty not revenue"). The Units/Revenue
-                // toggle was removed 2026-12-01 (owner: "the toggle is useless
-                // since it shows the same details").
-                const measure = (p: TopProduct) => p.totalQuantitySold;
-                const top = Math.max(...productList.map(measure), 0);
-                const share = top > 0 ? Math.round((measure(item) / top) * 100) : 0;
-                const units = <span data-testid="top-product-units">{t('sold', { count: item.totalQuantitySold })}</span>;
-                const revenue = <span data-testid="top-product-revenue"><Money value={item.revenueEgp} /></span>;
-                return (
-                  <li key={item.productId} data-testid="top-product" className="py-2.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <LatinText truncate className="min-w-0 text-sm font-medium text-card-foreground">{nameOf(item)}</LatinText>
-                      <span className="flex-shrink-0 text-sm font-semibold text-card-foreground">{units}</span>
-                    </div>
-                    <div className="mt-1.5 flex items-center gap-3">
-                      <div
-                        role="progressbar"
-                        aria-label={item.name}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={share}
-                        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
-                      >
-                        <div data-testid="top-product-bar" className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
-                      </div>
-                      <span className="flex-shrink-0 text-xs text-muted-foreground">{revenue}</span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
           )}
-        </section>
+        </div>
       </div>
+
+      <section data-testid="top-products" className="relative rounded-[10px] border border-border bg-card p-5 sm:p-6">
+        <h2 className="apex-heading mb-4 flex items-center gap-2 text-lg font-extrabold text-card-foreground">
+          <Route aria-hidden="true" className="size-5 text-primary" />
+          {t('topProducts')}
+        </h2>
+        {loadingProducts ? (
+          <SkeletonGroup as="ul" className="divide-y divide-border">
+            {repeat(5, (i) => <TopProductRowSkeleton key={i} />)}
+          </SkeletonGroup>
+        ) : !topProducts ? (
+          <p role="alert" className="text-sm text-destructive">{t('topProductsError')}</p>
+        ) : productList.length === 0 ? (
+          <EmptyState icon={Package} title={t('topProductsEmpty')} className="py-6" />
+        ) : (
+          <ul className="divide-y divide-border">
+            {productList.map((item) => {
+              // Ranked by units sold, which come first and set the bar; the
+              // revenue sits beside it, smaller (owner 2026-10-18: "top 5
+              // sold products, as in qty not revenue"). The Units/Revenue
+              // toggle was removed 2026-12-01 (owner: "the toggle is useless
+              // since it shows the same details").
+              const measure = (p: TopProduct) => p.totalQuantitySold;
+              const top = Math.max(...productList.map(measure), 0);
+              const share = top > 0 ? Math.round((measure(item) / top) * 100) : 0;
+              const units = <span data-testid="top-product-units">{t('sold', { count: item.totalQuantitySold })}</span>;
+              const revenue = <span data-testid="top-product-revenue"><Money value={item.revenueEgp} /></span>;
+              return (
+                <li key={item.productId} data-testid="top-product" className="py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <LatinText truncate className="min-w-0 text-sm font-medium text-card-foreground">{nameOf(item)}</LatinText>
+                    <span className="flex-shrink-0 text-sm font-semibold text-card-foreground">{units}</span>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-3">
+                    <div
+                      role="progressbar"
+                      aria-label={item.name}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={share}
+                      className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+                    >
+                      <div data-testid="top-product-bar" className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+                    </div>
+                    <span className="flex-shrink-0 text-xs text-muted-foreground">{revenue}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

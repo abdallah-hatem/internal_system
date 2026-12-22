@@ -228,12 +228,12 @@ the tile layouts, the order and the phone's "See more" of 2026-11-06 and 2026-10
   evening, Cairo time; GUESS: the hours).
 - **Three headline figures:** Cash from sales (profit pill, "Paid in"), To collect (the "profit to come" pill Analytics'
   Sales cash already shows, and how much of it is overdue), and **Net profit · this month** with the month's revenue under it.
-- **Needs attention:** low stock, overdue customers, owed to lenders, active cycles, each only while above zero and each
-  a link. Overdue is To collect's own total; the number of customers says "at least" when more may be overdue than the
+- **Needs attention:** low stock, overdue customers and owed to lenders, each only while above zero and each
+  a link. Active cycles are not here: an open cycle is the business running as normal (owner 2026-12-22). Overdue is To collect's own total; the number of customers says "at least" when more may be overdue than the
   five the card reads. GUESS: "Start with <shop>" names To collect's first row.
-- **Each figure has one place.** Low stock, owed to lenders and active cycles at zero are rows under Right now, reading
+- **Each figure has one place.** Low stock and owed to lenders at zero are rows under Right now, reading
   zero. A lender's currency with no rate still needs attention, though it adds nothing to the pounds.
-- **Right now** holds Stock (its units in words under it, then samples at shops); **This month** holds Revenue, Collected
+- **Right now** holds Stock (its units in words under it, then samples at shops) and Active cycles; **This month** holds Revenue, Collected
   and Expenses with the Profit and loss link. A phone shows every figure.
 - **Loading or failed is never zero.** Figures that fail to load show an error with Try again instead of 0.00; "Nothing
   needs attention" and "Nothing overdue" appear only once the server has answered; Top products that fail to load no

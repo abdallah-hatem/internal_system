@@ -471,9 +471,9 @@ describe('the headlines, then Right now, then This month', () => {
     renderPage();
     await tile('revenue');
     expect(keysIn('dashboard-headlines')).toEqual(['cashFromSales', 'receivables', 'netProfit']);
-    // KPIS: 3 low, 2 active cycles, nothing owed to lenders — so that one is a row reading zero.
-    expect(keysIn('needs-attention')).toEqual(['lowStockAlerts', 'activeCycles']);
-    expect(keysIn('dashboard-right-now')).toEqual(['stock', 'owedToLenders']);
+    // KPIS: 3 low, nothing owed to lenders — so that one is a row reading zero. Active cycles are always a row.
+    expect(keysIn('needs-attention')).toEqual(['lowStockAlerts']);
+    expect(keysIn('dashboard-right-now')).toEqual(['stock', 'activeCycles', 'owedToLenders']);
     expect(keysIn('dashboard-this-month')).toEqual(['revenue', 'collected', 'expenses']);
     const order = ['dashboard-headlines', 'needs-attention', 'dashboard-right-now', 'dashboard-this-month'].map((id) => screen.getByTestId(id));
     for (let i = 1; i < order.length; i++) {
@@ -544,7 +544,7 @@ describe('the headlines, then Right now, then This month', () => {
     expect(screen.getByTestId('dashboard-pnl-link').textContent).toContain(ar.analytics.pnl.title);
   });
 
-  it('the skeleton traces the briefing: three headlines, four items, a row and three rows, under the real headings', async () => {
+  it('the skeleton traces the briefing: three headlines, three items, two rows and three rows, under the real headings', async () => {
     get.mockImplementation((url: string) => {
       if (url.startsWith('/analytics/dashboard')) return new Promise(() => {});
       return Promise.resolve({ data: { data: [] } });
@@ -554,8 +554,8 @@ describe('the headlines, then Right now, then This month', () => {
     const rn = await screen.findByTestId('dashboard-right-now');
     const month = screen.getByTestId('dashboard-this-month');
     const attention = screen.getByTestId('needs-attention');
-    expect(rowsIn(attention)).toHaveLength(4);
-    expect(rowsIn(rn)).toHaveLength(1);
+    expect(rowsIn(attention)).toHaveLength(3);
+    expect(rowsIn(rn)).toHaveLength(2);
     expect(rowsIn(month)).toHaveLength(3);
     expect(within(attention).getByRole('heading', { name: 'Needs attention' })).toBeTruthy();
     expect(within(rn).getByRole('heading', { name: 'Right now' })).toBeTruthy();

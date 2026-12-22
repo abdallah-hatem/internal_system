@@ -291,10 +291,7 @@
       "overdueAction": "متابعة",
       "lenders": "المستحق للمُقرضين: <amount></amount>",
       "lendersAction": "المُقرضون",
-      "cycles": "{count, plural, one {دورة نشطة واحدة} two {دورتان نشطتان} few {{n} دورات نشطة} many {{n} دورة نشطة} other {{n} دورة نشطة}}",
-      "cyclesSub": "لم تُغلق بعد",
-      "cyclesAction": "الدورات",
-      "figuresUnknown": "تعذّر التحقق من المخزون والمُقرضين والدورات.",
+      "figuresUnknown": "تعذّر التحقق من المخزون والمُقرضين.",
       "overdueUnknown": "تعذّر التحقق من العملاء المتأخرين."
     }
   },

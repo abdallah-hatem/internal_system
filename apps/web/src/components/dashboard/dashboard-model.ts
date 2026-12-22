@@ -69,14 +69,17 @@ export const HEADLINE_TILES = ['cashFromSales', 'receivables', 'netProfit'] as c
 
 /**
  * Listed under Needs attention while there is something to act on. At nothing
- * (no low stock, nothing owed, no active cycle) the figure is a Right now row
+ * (no low stock, nothing owed) the figure is a Right now row
  * instead, reading its zero, so it never leaves the page. Overdue customers
  * are listed there too, from To collect's own totals.
  */
-export const ATTENTION_TILES = ['lowStockAlerts', 'owedToLenders', 'activeCycles'] as const satisfies readonly TileKey[];
+export const ATTENTION_TILES = ['lowStockAlerts', 'owedToLenders'] as const satisfies readonly TileKey[];
 
-/** Always a row under Right now. */
-export const RIGHT_NOW_ROWS = ['stock'] as const satisfies readonly TileKey[];
+/**
+ * Always a row under Right now. An open cycle is the business running as
+ * normal, not something to act on (owner 2026-12-22).
+ */
+export const RIGHT_NOW_ROWS = ['stock', 'activeCycles'] as const satisfies readonly TileKey[];
 
 /**
  * This month's rows: this calendar month in Cairo, from the API's `month`
