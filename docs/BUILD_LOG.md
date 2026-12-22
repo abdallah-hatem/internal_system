@@ -96,6 +96,9 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **The category column is on the review database** (2026-12-22, all 11 categories still shown) and the batch is pushed to `prod`.
 - **cd3b374b (the pop-ups batch) is live** since 23:19 Cairo, 2026-12-22; check.py passed and all four banners are served.
   CI for it stopped at one new test that needed a user in an empty database; fixed in cb036b3f.
+- **Phone alerts work on the new server** (owner approved, 2026-12-22): it had no VAPID keys, so only the bell rang. Keys are in
+  `~/.config/sf-store/push-vapid.env` and the server's `api.env`. Each partner turns alerts on again, in the app installed
+  from admin.sfmotostore.com; the old office's registrations do not carry over.
 - **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things

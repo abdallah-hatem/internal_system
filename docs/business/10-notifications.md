@@ -59,7 +59,7 @@ notification was only a row.
   the same values; the storefront's request alerts set their own tags
   (`order-request-<id>` and the like).
 - Push needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` on the API (set in
-  production 2026-10-16); with either missing, push is off with a warning in the
+  production 2026-10-16, on the new server 2026-12-22, a separate pair); with either missing, push is off with a warning in the
   log and the bell still works. `VAPID_SUBJECT` defaults to a placeholder
   mailto (`push.service.ts`).
 
