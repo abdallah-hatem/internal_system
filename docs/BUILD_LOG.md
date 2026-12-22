@@ -58,8 +58,20 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   Fixed on `feature/notifications-b`; the visual baselines still wait for a full CI run.
 - **No native controls** (owner, 2026-12-22, about the inbox's checkbox): the shared Checkbox is drawn in the app's red, the
   sales return form uses it, and cancelling an instalment plan asks why in our own dialog instead of `window.prompt`.
-- **Pop-up mockups** (owner asked 2026-12-22): five in `docs/design/office/popups/` (`index.html` first): new order, record
-  payment, order details, customer, expense, each A (today), B, C. Waiting for his picks.
+- **7ba19078 is live** (Payments in the menu, Notifications B, own checkbox) since about 21:35 Cairo, 2026-12-22; check.py
+  passed. **c2c7690e (New cycle B) is pushed** at his "ok ship whats finished"; its release follows. Before the push: 94
+  browser tests, 2,413 web unit tests, types, lint and build.
+- **Pop-up picks** (owner, 2026-12-22): New order B, Record payment B, Order details B, Customer B, Ledger entry B, the toast
+  B ("Race stripes"). His words for the batch: "finish and ship". New order, Order details and Record payment are being
+  built on `feature/office-sales`; Settings B, Customer B and Payments B (the day book) on `feature/office-money`.
+- **Ledger, toast and cycle numbers are built** (731d8dab on `feature/new-cycle-b`, not pushed): Server category; an entry's
+  category and note can be corrected, never its money (§9); entry form B; race-stripe toast; two cycles saved in the same
+  moment no longer collide (a 500 before, test fails without the lock).
+- **Delete the designs once this batch ships** (owner, 2026-12-22): every mockup, seen or not. Write the picks here first.
+- **Store banners:** the owner missed them on the live store. Four (Q58 Max, Headsets, Riding gear, Mounts) exist only in the
+  Mac's `motorcycle_parts_shopdemo` database, pictures in `internal_system_v2/apps/api/uploads/banners`; the live list was
+  never filled. Do not drop that database or folder until they are live. The live shop lists two products, both headsets,
+  so only the first two banners have something to open today.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While
