@@ -248,7 +248,7 @@ test.describe('Phone navigation', () => {
     await page.waitForLoadState('networkidle');
     await page.locator('main').evaluate((m) => m.scrollTo(0, 300));
     await page.waitForTimeout(200);
-    await expect(page.getByTestId('topbar-brand').locator('svg').first()).toBeVisible();
+    await expect(page.getByTestId('topbar-brand').getByRole('img')).toBeVisible();
     await expect(page.getByTestId('phone-page-title')).toBeHidden();
   });
 });
