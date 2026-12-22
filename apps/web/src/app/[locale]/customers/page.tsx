@@ -163,6 +163,9 @@ function CustomersPageContent() {
   });
   const { rows: customers, isLoading, reloading } = list;
   const byBalance = list.sort === 'balance';
+  // "Owes most" is what brings Clear all up on its own, so it goes too
+  // (owner 2026-12-22: the button did nothing).
+  const clearAll = () => list.clearWith(['sort']);
   const hasActiveFilter = Boolean(list.search || byBalance);
 
   // ── Mutations ─────────────────────────────────────────────────────
@@ -200,7 +203,7 @@ function CustomersPageContent() {
         action={{ label: t('create'), onClick: () => setShowCreateModal(true) }}
       />
     ) : (
-      <NoMatch filtered={byBalance} onClear={list.clear} />
+      <NoMatch filtered={byBalance} onClear={clearAll} />
     );
 
   // ── Handlers ──────────────────────────────────────────────────────
@@ -289,7 +292,7 @@ function CustomersPageContent() {
           <button
             type="button"
             data-testid="customers-clear-all"
-            onClick={list.clear}
+            onClick={clearAll}
             className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />

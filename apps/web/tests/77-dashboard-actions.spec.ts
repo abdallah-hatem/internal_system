@@ -14,6 +14,7 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { apiCtx, giveStock, owedOrder, stockedProduct, EMAIL, PASSWORD } from './support/fixtures';
 import { WEB as BASE } from './support/env';
+import { login, messages, openNav } from './support/ui';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -93,6 +94,23 @@ test.describe('Dashboard tiles open their lists', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText(big.displayName);
     await expect(rows.nth(1)).toContainText(small.displayName);
+  });
+
+  test('Customers: Clear all undoes "Owes most" on its own, and with a search beside it', async ({ page }) => {
+    await login(page);
+    await openNav(page, en.nav.customers);
+    const byBalance = page.getByTestId('balance-sort');
+    const clear = page.getByTestId('customers-clear-all');
+    for (const search of ['', 'zzz']) {
+      await byBalance.click();
+      await expect(byBalance).toHaveAttribute('aria-pressed', 'true');
+      if (search) await page.getByPlaceholder(/search/i).fill(search);
+      await clear.click();
+      await expect(byBalance).toHaveAttribute('aria-pressed', 'false');
+      await expect(page).not.toHaveURL(/sort=|q=/);
+      await expect(page.getByPlaceholder(/search/i)).toHaveValue('');
+      await expect(clear).toHaveCount(0);
+    }
   });
 
   for (const [key, path] of [
