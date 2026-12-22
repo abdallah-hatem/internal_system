@@ -1,4 +1,5 @@
 import { mediaStorage } from './r2';
+import { privateStorage } from './r2-private';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
@@ -135,11 +136,14 @@ export class VercelBlobStorage implements StorageAdapter {
   }
 }
 
-// Public catalogue images can use R2 independently of protected attachments.
+// Catalogue images go to the public bucket, buyers' files to the private one.
+// Either falls back to the host's own storage when it is not set up.
 export function storageForEnvironment(): StorageAdapter {
   return mediaStorage(
-    process.env.BLOB_READ_WRITE_TOKEN
-      ? new VercelBlobStorage()
-      : new LocalDiskStorage(),
+    privateStorage(
+      process.env.BLOB_READ_WRITE_TOKEN
+        ? new VercelBlobStorage()
+        : new LocalDiskStorage(),
+    ),
   );
 }

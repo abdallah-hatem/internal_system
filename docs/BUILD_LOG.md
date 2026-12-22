@@ -37,6 +37,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While
   `/opt/sf/release-now` exists, `release.sh` releases a push as soon as it is built; CI still runs, and a run that has
   already failed stops the release. Watch CI after each push and fix what it finds. Delete the file to wait again.
+- **Payment screenshots and request photos in private R2** (owner, 2026-12-22): built on `feature/private-r2`, not pushed.
+  Waits for the owner to make the `sfmoto-private` bucket and a key for it. Until then such files stay on the server's
+  disk; there are none yet. The old product photos on that disk were deleted, all 54 identical in R2.
+- **The Coolify service is `sf-gateway`** now (was `sf-review`).
 - **The stuck phone header:** a `100vh` body behind the `100dvh` frame let iOS scroll the document and push the header
   off. Reproduced and fixed in the iPhone simulator (a copy of the frame, then the real app); guarded in `74-phone-nav`.
 - **The office is open to its own login** (owner, 2026-12-22 13:00 Cairo: "remove the key from the admin now"). The

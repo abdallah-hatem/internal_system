@@ -46,6 +46,14 @@ Coolify builds and runs `sf-api`, `sf-shop` and `sf-office` as applications in S
 
 Only generated product and banner WebP files go to sfmoto-media. Both interfaces use https://media.sfmotostore.com. Public image links work even during preview, so keep proofs and customer requests on private storage. New uploads get unique names. Cache lifetimes are one day in browsers and seven days on Cloudflare. Purge deleted objects separately when immediate removal is required. Set NEXT_PUBLIC_MEDIA_URL in both frontend builds and supply the five R2 settings only to the API. Keep uploads backed up separately. The media bucket must never contain database backups.
 
+### Private files
+
+Buyers' payment screenshots and shops' request photos go to a second bucket, `sfmoto-private`, with no public address (`apps/api/src/modules/files/r2-private.ts`). They open only through the API's guarded routes. It uses `R2_ACCOUNT_ID` plus `R2_PRIVATE_BUCKET`, `R2_PRIVATE_ACCESS_KEY_ID` and `R2_PRIVATE_SECRET_ACCESS_KEY`, in the API's settings only. Its key must open that bucket and nothing else. Never enable r2.dev or a custom domain on it.
+
+- The API does not start on half of these settings, or when the private bucket is the public one. With none of them it keeps such files on the server's disk, which the nightly backup does not cover: set them before orders open.
+- A failed save is an error to the buyer, never a quiet copy on disk. Nothing in the app deletes a payment screenshot.
+- The 54 product photos left in the `sf-uploads` volume were deleted on 2026-12-22 (owner), after each was compared byte for byte with its copy in R2. The volume is empty. Keep it until the private bucket is in use.
+
 ## Redeployment
 
 1. Use the S&F host guard in the local notes. Keep /opt/sf private. db.env belongs to PostgreSQL. api.env, site.env and gate.env are read-only container mounts. Keep the ticket secret identical only between API and site. Use independent signing keys for all other purposes.
