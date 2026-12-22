@@ -33,7 +33,9 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **The phone app has the new logo** (owner, 2026-12-22). The installed app's icons still held the old mark. New file
   names make phones fetch them; an app already on a home screen must be removed and added again. Guard: `app-icons.test.ts`.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
-  with A's floating bar. Being built on `feature/phone-layout`.
+  with A's floating bar. Built on `feature/phone-layout`, not merged or pushed; rules in `docs/DESIGN.md` → Phone layout.
+- **The stuck phone header:** a `100vh` body behind the `100dvh` frame let iOS scroll the document and push the header
+  off. Reproduced and fixed in the iPhone simulator (a copy of the frame, then the real app); guarded in `74-phone-nav`.
 - **The office is open to its own login** (owner, 2026-12-22 13:00 Cairo: "remove the key from the admin now"). The
   gate no longer asks for a pass on admin.sfmotostore.com. The API does not limit password guesses, so the gate closes
   the login to an address for 15 minutes after ten wrong ones. The store's Coming Soon, closed checkout and the API

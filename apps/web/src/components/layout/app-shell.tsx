@@ -341,11 +341,11 @@ export function AppShell({
           <Link
             href="/dashboard"
             data-testid="topbar-brand"
-            className="flex items-center gap-2 text-foreground lg:hidden"
+            // Its own layer: iOS left a sliver of the slanted mark behind when the
+            // page's title took its place.
+            className={`flex items-center gap-2 text-foreground transform-gpu lg:hidden ${scrolledTitle ? 'max-md:hidden' : ''}`}
           >
-            <span className={scrolledTitle ? 'hidden' : 'contents'}>
-              <BrandMark size={24} showWordmark />
-            </span>
+            <BrandMark size={24} showWordmark />
           </Link>
           {scrolledTitle && (
             <span

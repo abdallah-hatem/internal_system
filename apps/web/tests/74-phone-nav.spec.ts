@@ -241,4 +241,14 @@ test.describe('Phone navigation', () => {
     await expect(page).toHaveURL(/\/inventory$/);
     await expect(title).toHaveCount(0);
   });
+
+  test('on a tablet the brand stays in the header however far the page is scrolled', async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 700 });
+    await login(page);
+    await page.waitForLoadState('networkidle');
+    await page.locator('main').evaluate((m) => m.scrollTo(0, 300));
+    await page.waitForTimeout(200);
+    await expect(page.getByTestId('topbar-brand').locator('svg').first()).toBeVisible();
+    await expect(page.getByTestId('phone-page-title')).toBeHidden();
+  });
 });
