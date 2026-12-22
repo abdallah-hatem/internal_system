@@ -28,13 +28,16 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'x@y.z', role: state.role }, isLoading: false }),
 }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => {
+  const { useAddress } = await import('@/test/address');
+  return {
   useParams: () => ({ cycleId: 'c-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   // The Settlements tab keeps its chosen cycle in the address (2026-10-20).
   usePathname: () => '/en/partners',
-  useSearchParams: () => new URLSearchParams('view=settlements'),
-}));
+  useSearchParams: () => useAddress('view=settlements'),
+  };
+});
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));

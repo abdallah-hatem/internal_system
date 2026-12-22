@@ -93,6 +93,27 @@ test.describe('Sidebar navigation', () => {
     await expect(page.getByRole('tab', { name: 'Payments' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('TC-NAV-08: the tabs inside a cycle switch without asking the server, and Back undoes it', async ({ page }) => {
+    await login(page);
+    await page.goto(`${BASE}/en/cycles`);
+    await page.getByTestId('cycle-card').first().click();
+    const money = page.getByTestId('tab-money');
+    await expect(money).toBeVisible({ timeout: 15000 });
+    await page.waitForLoadState('load');
+    let asked = 0;
+    await page.route(/_rsc=/, async (route) => {
+      if (route.request().url().includes('tab=')) asked++;
+      await new Promise((done) => setTimeout(done, 3000));
+      await route.continue().catch(() => undefined);
+    });
+    await money.click();
+    await expect(money).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+    await expect(page).toHaveURL(/tab=money/);
+    await page.goBack();
+    await expect(page.getByTestId('tab-overview')).toHaveAttribute('aria-selected', 'true', { timeout: 1000 });
+    expect(asked).toBe(0);
+  });
+
   test('TC-NAV-02: the sidebar keeps its scroll position across tabs', async ({ page }) => {
     // The visible half of the same bug. A remounted sidebar starts at the top,
     // so anything below the fold had to be scrolled back to after every move.

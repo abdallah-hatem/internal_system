@@ -23,12 +23,15 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'x@y.z', role: 'TEMP_INVESTOR' }, isLoading: false }),
 }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => {
+  const { useAddress } = await import('@/test/address');
+  return {
   useParams: () => ({ cycleId: 'c-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/en/cycles/c-1/details',
-  useSearchParams: () => new URLSearchParams(),
-}));
+  useSearchParams: () => useAddress(),
+  };
+});
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));

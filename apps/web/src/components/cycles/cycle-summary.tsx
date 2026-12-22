@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useState, type KeyboardEvent } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, type KeyboardEvent } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,6 @@ const QUERY_TABS = new Set<CycleDetailTab>(['shipment', 'money', 'stock', 'timel
 
 export function useCycleDetailTab(remainder = false): [CycleDetailTab, (next: CycleDetailTab) => void] {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname() ?? '';
   const urlKey = searchParams?.get('tab') ?? '';
   const urlTab =
@@ -34,28 +33,22 @@ export function useCycleDetailTab(remainder = false): [CycleDetailTab, (next: Cy
         ? (urlKey as CycleDetailTab)
         : 'overview';
 
-  // URL-keyed optimistic tab override so tab clicks respond cleanly even in tests with mocked router.push,
-  // while Back/Forward or URL changes automatically snap back to urlTab.
-  const [override, setOverride] = useState<{ forUrl: string; tab: CycleDetailTab } | null>(null);
-  // Discard the pending selection once navigation commits, including on browser Back.
-  if (override && override.forUrl !== urlTab) setOverride(null);
-  const tab = override?.forUrl === urlTab ? override.tab : urlTab;
-
   const setTab = useCallback(
     (next: CycleDetailTab) => {
-      setOverride({ forUrl: urlTab, tab: next });
       const q = new URLSearchParams(searchParams?.toString() ?? '');
       q.delete('page');
       q.delete('part');
       if (next === 'overview') q.delete('tab');
       else q.set('tab', next);
       const qs = q.toString();
-      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      // Only the address changes, so there is no server to wait for (owner
+      // 2026-12-23). Next reads it back as the tab; Back returns to the last one.
+      window.history.pushState(null, '', qs ? `${pathname}?${qs}` : pathname);
     },
-    [urlTab, searchParams, pathname, router],
+    [searchParams, pathname],
   );
 
-  return [tab, setTab];
+  return [urlTab, setTab];
 }
 
 export function CycleTabs({

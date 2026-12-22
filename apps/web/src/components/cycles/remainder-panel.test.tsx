@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { address } from '@/test/address';
 import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
 import { ToastProvider } from '@/components/ui/toast';
@@ -25,14 +26,17 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'x@y.z', role: state.role }, isLoading: false }),
 }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => {
+  const { useAddress } = await import('@/test/address');
+  return {
   useRouter: () => ({
     push: (to: string, opts?: unknown) => state.pushes.push({ to, opts }),
     replace: vi.fn(),
   }),
   usePathname: () => '/en/cycles/c-1/details',
-  useSearchParams: () => new URLSearchParams(state.search),
-}));
+  useSearchParams: () => useAddress(state.search),
+  };
+});
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
@@ -211,7 +215,7 @@ describe('the remainder page (spec 12)', () => {
     await panel();
     expect(screen.getByTestId('tab-money').getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByTestId('tab-overview'));
-    expect(state.pushes.at(-1)?.to).toBe('/en/cycles/c-1/details');
+    expect(address()).toBe('/en/cycles/c-1/details');
   });
 
   it('a written-off sample is lost, not sold: 24 kept = 19 on the shelf + 3 sold + 1 written off + 1 damaged', () => {

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { address } from '@/test/address';
 import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
 import CycleDetailsPage from '@/app/[locale]/cycles/[cycleId]/details/page';
@@ -21,12 +22,15 @@ vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'p1@sf.com', role: 'CORE_PARTNER' }, isLoading: false }),
 }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async () => {
+  const { useAddress } = await import('@/test/address');
+  return {
   useParams: () => ({ cycleId: state.child ? 'rem-1' : 'c-1', locale: 'en' }),
   useRouter: () => ({ push: (to: string) => state.pushes.push(to), replace: (to: string) => state.pushes.push(to) }),
   usePathname: () => '/en/cycles/c-1/details',
-  useSearchParams: () => new URLSearchParams(state.search),
-}));
+  useSearchParams: () => useAddress(state.search),
+  };
+});
 
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
@@ -355,11 +359,11 @@ describe('Cycle Details Option B layout', () => {
 
     fireEvent.click(screen.getByTestId('tab-shipment'));
     expect(screen.getByTestId('tab-shipment').getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => expect(state.pushes).toContain('/en/cycles/c-1/details?tab=shipment'));
+    expect(address()).toBe('/en/cycles/c-1/details?tab=shipment');
 
     fireEvent.click(screen.getByTestId('tab-stock'));
     expect(await screen.findByTestId('batch-remaining')).toBeTruthy();
-    await waitFor(() => expect(state.pushes).toContain('/en/cycles/c-1/details?tab=stock'));
+    expect(address()).toBe('/en/cycles/c-1/details?tab=stock');
 
     fireEvent.click(screen.getByTestId('tab-timeline'));
     expect(await screen.findByTestId('timeline-card')).toBeTruthy();

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { ShopSettings } from '@/shared-contract/shop';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Skeleton, SkeletonText, SkeletonRegion, repeat } from '@/components/ui/skeleton';
@@ -85,7 +85,6 @@ export function WebsiteCms() {
   const tss = useTranslations('shopSettings');
   const apiError = useApiError();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const asked = searchParams.get('tab');
   const tab: TabKey = TABS.includes(asked as TabKey) ? (asked as TabKey) : 'catalog';
@@ -94,7 +93,8 @@ export function WebsiteCms() {
     if (next === 'catalog') qs.delete('tab');
     else qs.set('tab', next);
     const s = qs.toString();
-    router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
+    // Only the address changes, so there is no server to wait for (owner 2026-12-23).
+    window.history.replaceState(null, '', s ? `${pathname}?${s}` : pathname);
   };
 
   const [siteDraft, setSiteDraft] = useState<SiteSettings | null>(null);

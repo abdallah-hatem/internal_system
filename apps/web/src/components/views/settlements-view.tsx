@@ -12,7 +12,7 @@ import type { AxiosError } from 'axios';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
@@ -74,7 +74,6 @@ export default function SettlementsPage() {
   // The cycle to calculate lives in the address (`?view=settlements&cycle=<id>`), so the
   // Settlement button on a cycle's page lands here with that cycle already chosen
   // (owner 2026-10-19). A cycle picked here stays picked when the address names none.
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const urlCycle = searchParams.get('cycle') ?? '';
@@ -86,7 +85,8 @@ export default function SettlementsPage() {
     if (next) q.set('cycle', next);
     else q.delete('cycle');
     const query = q.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    // Only the address changes, so there is no server to wait for (owner 2026-12-23).
+    window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname);
   };
   const [focusedId, setFocusedId] = useState('');
   const [warnings, setWarnings] = useState<SettlementWarning[]>([]);
