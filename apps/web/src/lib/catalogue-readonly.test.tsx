@@ -228,7 +228,7 @@ describe('the standalone product editor', () => {
     const full = screen.getByRole('textbox', { name: en.productEditor.full });
     fireEvent.change(full, { target: { value: 'Draft copy' } });
     fireEvent.click(screen.getByRole('button', { name: en.productEditor.preview }));
-    const frame = screen.getByTitle(en.productEditor.preview) as HTMLIFrameElement;
+    const frame = (await screen.findByTitle(en.productEditor.preview)) as HTMLIFrameElement;
     const post = vi.spyOn(frame.contentWindow!, 'postMessage');
     const ready = { data: { type: 'sf:preview-ready' }, source: frame.contentWindow };
     fireEvent(window, new MessageEvent('message', { ...ready, origin: 'https://other.example' }));

@@ -38,6 +38,14 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   with a splash (the icon's mark, no figures, nothing cached). The worker is registered in the installed app only.
   iPhone simulator, 1.5 s per page: about 5 s of black before, the splash after about half a second now. The first launch
   after the release still has no splash: that launch installs it.
+- **Store preview in the product editor showed Coming Soon** (owner, 2026-12-22): built, not pushed. Opening the office to
+  its own login also stopped the store pass, so the frame was a visitor. The gateway now gives a core partner's or admin
+  support's login a one-minute ticket (`/__store-ticket`), and the store swaps it for the day pass (`/__office`, preview
+  page only). Visitors still get Coming Soon. After its release, copy `deploy/contabo/check.py` to `/opt/sf` for the new checks.
+- **Design picks** (owner, 2026-12-22, in `docs/design/office/README.md`): Analytics C with today's Sales cash card, Login C,
+  Notifications B, New cycle B, Settings B with a dropdown instead of the filter chips.
+- **Analytics C and Login C are built** on `feature/login-c` (on top of the splash and the store preview), not pushed.
+  Their Linux visual baselines must be refreshed from CI after the push. Notifications, New cycle and Settings are next.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While
