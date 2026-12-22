@@ -44,16 +44,24 @@ src="$work/src"
 docker exec sf-review-db psql -X -U sf -d sf -Atc 'select migration_name from _prisma_migrations where finished_at is not null and rolled_back_at is null' | LC_ALL=C sort >"$work/applied"
 find "$src/apps/api/prisma/migrations" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | LC_ALL=C sort >"$work/required"
 diff -u "$work/applied" "$work/required" || { echo 'Migration review required'; exit 1; }
-apps=(api site web)
-for app in "${apps[@]}"; do
-  args=(--target api)
-  if [[ $app != api ]]; then
-    host=sfmotostore.com
-    if [[ $app == web ]]; then host=admin.sfmotostore.com; fi
-    args=(--target ui --build-arg NEXT_PUBLIC_MEDIA_URL=https://media.sfmotostore.com --build-arg "APP=$app" --build-arg "NEXT_PUBLIC_API_URL=https://$host/api/v1" --build-arg NEXT_PUBLIC_SITE_URL=https://sfmotostore.com)
-  fi
-  docker build -f "$src/deploy/contabo/Dockerfile" "${args[@]}" --label "org.opencontainers.image.revision=$sha" -t "localhost/sf-$app:$sha" "$src"
-done
+apps=(sf-api sf-shop sf-office)
+# Coolify builds and starts each app, so every release has its own page, log and history there.
+deploy() {
+  local app=$1 commit=$2 rollback=${3:-0} id state
+  id=$(docker exec -e APP_NAME="$app" -e SHA="$commit" -e ROLLBACK="$rollback" coolify \
+    php artisan tinker --execute "$(cat coolify-deploy.php)" | sed -n 's/.*deployment=\([a-z0-9]*\).*/\1/p')
+  [[ -n $id ]] || { echo "$app was not queued"; return 1; }
+  echo "$app deployment $id"
+  for _ in {1..480}; do
+    state=$(docker exec coolify-db psql -X -U coolify -d coolify -Atc "select status from application_deployment_queues where deployment_uuid='$id'")
+    case $state in
+      finished) return 0 ;;
+      queued|in_progress) sleep 5 ;;
+      *) echo "$app deployment ended as $state"; return 1 ;;
+    esac
+  done
+  echo "$app deployment timed out"; return 1
+}
 mkdir "$work/assets"
 for asset in deploy/contabo/{gate.mjs,soon.html} apps/site/public/{sf-moto.svg,images/sf-email-avatar.png,images/hero-headset.png}; do
   [[ $(realpath "$src/$asset") == "$src/$asset" ]]
@@ -62,26 +70,38 @@ done
 mv "$work/assets/hero-headset.png" "$work/assets/hero.png"
 [[ $(tip) == "$sha" && $(ci_status) == success && ! -e paused ]] || exit 0
 cp -a preview "$work/previous"
-for app in "${apps[@]}"; do
-  docker tag "$(docker inspect "sf-$app-$service" --format '{{.Image}}')" "localhost/sf-$app:previous"
-done
-activate() {
-  local version=$1 assets=$2
-  for app in "${apps[@]}"; do
-    docker tag "localhost/sf-$app:$version" "localhost/sf-$app:20261221" || return 1
-  done
-  cp "$assets"/* preview/ || return 1
-  "${compose[@]}" up -d --pull never --no-build --force-recreate sf-api sf-web sf-site sf-gate || return 1
+previous=$(cat deployed.sha)
+switched=()
+gate() {
+  cp "$1"/* preview/ || return 1
+  "${compose[@]}" up -d --pull never --no-build --force-recreate sf-gate || return 1
   for attempt in {1..15}; do
     sleep 5
     python3 check.py && return 0
   done
   return 1
 }
-trap 'trap - ERR INT TERM; touch "failed-$sha"; echo "Restoring previous release"; activate previous "$work/previous" || echo "Rollback needs attention"; exit 1' ERR INT TERM
-activate "$sha" "$work/assets" || false
+restore() {
+  trap - ERR INT TERM
+  touch "failed-$sha"
+  echo "Restoring previous release"
+  for app in "${switched[@]}"; do deploy "$app" "$previous" 1 || echo "$app rollback needs attention"; done
+  gate "$work/previous" || echo "Rollback needs attention"
+  exit 1
+}
+trap restore ERR INT TERM
+# One at a time: two builds together can use up the server's memory.
+for app in "${apps[@]}"; do
+  switched+=("$app")
+  deploy "$app" "$sha" || false
+done
+gate "$work/assets" || false
 trap - ERR INT TERM
 echo "$sha" >deployed.sha
 # Only the three running images stay on the server (owner 2026-12-22): older copies go once the new ones passed.
-docker images 'localhost/sf-*' --format '{{.Repository}}:{{.Tag}}' | grep -E '^localhost/sf-(api|site|web):' | grep -v ':20261221$' | xargs -r docker rmi || echo "Old images left behind"
+for app in "${apps[@]}"; do
+  id=$(docker exec coolify-db psql -X -U coolify -d coolify -Atc "select uuid from applications where name='$app'")
+  [[ $id =~ ^[a-z0-9]{20,}$ ]] || continue
+  docker images "$id" --format '{{.Repository}}:{{.Tag}}' | grep -v ":$sha$" | xargs -r docker rmi || echo "Old $app images left behind"
+done
 echo "Deployed $sha"

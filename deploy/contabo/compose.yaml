@@ -1,3 +1,5 @@
+# Only the preview gateway. The API, store and office are Coolify applications (coolify-apps.php).
+# sf-uploads belongs to this service and is mounted by the sf-api application: never delete it with the service.
 services:
   sf-gate:
     image: node:22-alpine
@@ -8,31 +10,6 @@ services:
       - /opt/sf/preview:/preview:ro
       - /opt/sf/gate.env:/run/keys:ro
     networks: [sf-review, coolify]
-    restart: unless-stopped
-  sf-api:
-    image: localhost/sf-api:20261221
-    pull_policy: never
-    command: ["node", "--env-file=/run/keys", "dist/src/main.js"]
-    volumes:
-      - /opt/sf/api.env:/run/keys:ro
-      - sf-uploads:/srv/apps/api/uploads
-    networks: [sf-review]
-    restart: unless-stopped
-  sf-site:
-    image: localhost/sf-site:20261221
-    pull_policy: never
-    # server.js is the traced image. The other branch starts an image from before it, so a rollback still runs.
-    command: ["sh", "-c", "if [ -f server.js ]; then exec node --env-file=/run/keys server.js; else exec node --env-file=/run/keys node_modules/next/dist/bin/next start -H 0.0.0.0 -p 3000; fi"]
-    volumes:
-      - /opt/sf/site.env:/run/keys:ro
-    networks: [sf-review]
-    restart: unless-stopped
-  sf-web:
-    image: localhost/sf-web:20261221
-    pull_policy: never
-    environment:
-      NEXT_PUBLIC_API_URL: https://admin.sfmotostore.com/api/v1
-    networks: [sf-review]
     restart: unless-stopped
 networks:
   sf-review:

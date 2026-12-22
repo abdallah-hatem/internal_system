@@ -29,7 +29,18 @@ The VPS checks the public GitHub repository every three minutes with `sf-release
 
 Install the reviewed release.sh and check.py from deploy/contabo in /opt/sf, and both sf-release unit files in /etc/systemd/system. Run systemctl daemon-reload and systemctl enable --now sf-release.timer. Changes to these installed scripts and Compose infrastructure need separate review and installation. Run bash /opt/sf/release.sh --check for CI status. Inspect journalctl -u sf-release and /opt/sf/deployed.sha for results. Pause with /opt/sf/paused and remove that file to resume.
 
-The script compares migration names with the review database before building. Resolve migration changes manually against the copy. Builds use per-commit tags and update the existing local Compose tags only after rechecking the branch. Failed HTTP checks trigger an attempt to restore the previous images and gateway files. Inspect failed-<commit> before retrying. Service restarts can briefly interrupt previews. Switch the review-specific checks and database guard deliberately at launch.
+The script compares migration names with the review database before building. Resolve migration changes manually against the copy. Coolify builds each application at the released commit. A failed build or HTTP check returns the applications to the previous commit and restores the gateway files. Inspect failed-<commit> before retrying. Service restarts can briefly interrupt previews. Switch the review-specific checks and database guard deliberately at launch.
+
+### Builds in Coolify
+
+Coolify builds and runs `sf-api`, `sf-shop` and `sf-office` as applications in SF Moto, from the `prod` branch. Each has its own Deployments page with status, live log and history. The `sf-review` service keeps only the preview gateway. `release.sh` still decides when to release: it waits for CI, checks that checkout is closed and that no migration is missing, then queues the three deployments one after another and runs `check.py`. If anything fails it returns every app it touched to the previous commit. After a release passes, older images are deleted, so going back later rebuilds the earlier commit.
+
+- Auto deploy is off and the applications have no domain. The gateway reaches them on the `sf-review` network as `sf-api`, `sf-site` and `sf-web`. Never add a domain to them: that would bypass the preview lock.
+- The Deploy button in Coolify skips the CI, checkout and migration checks. Let the release timer deploy.
+- The apps switch one at a time, so for some minutes a new API can serve the previous store and office. Keep API changes compatible with the release before.
+- Secrets stay in `/opt/sf/*.env` and are mounted at `/run/keys`. Coolify stores only the public build settings.
+- `coolify-apps.php` creates or updates the applications. `coolify-deploy.php` queues one deployment. Install both, `health.mjs` and `release.sh` in /opt/sf.
+- Server CPU and memory graphs are under Servers, localhost, Metrics. They keep seven days.
 
 ## Image storage
 
@@ -39,7 +50,7 @@ Only generated product and banner WebP files go to sfmoto-media. Both interfaces
 
 1. Use the S&F host guard in the local notes. Keep /opt/sf private. db.env belongs to PostgreSQL. api.env, site.env and gate.env are read-only container mounts. Keep the ticket secret identical only between API and site. Use independent signing keys for all other purposes.
 2. Sync only the allowlisted source under /opt/sf/build. Include the site mock/data.ts file for fixture type checking. The Dockerfile ignore list excludes environment files, private notes and keys. Build from the repository root with deploy/contabo/Dockerfile. Use target api, and target ui with APP=site or APP=web. Set NEXT_PUBLIC_SITE_URL=https://sfmotostore.com and NEXT_PUBLIC_API_URL to the corresponding frontend origin plus /api/v1 at build time. SSR uses the internal API hostname. Do not publish these images.
-3. Use a new immutable local tag per release. Tag completed images as localhost/sf-api, localhost/sf-site and localhost/sf-web with matching versions in deploy/contabo/compose.yaml. Keep pull_policy set to never. Review build logs in /opt/sf. The following manual procedure is for recovery.
+3. Use a new immutable local tag per release. Since 2026-12-22 the images are built by the Coolify applications (Builds in Coolify, above), and deploy/contabo/compose.yaml holds only the gateway. Review build logs in /opt/sf. The following manual procedure is for recovery.
 4. Back up the review DB first. Run Prisma migrate deploy only in an API container on sf-review with /opt/sf/api.env. Verify the default site_settings row exists with shop_orders_open=false before switching routes. Never run seed or reset.
 5. Mount deploy/contabo/gate.mjs and soon.html under /opt/sf/preview with apps/site/public/images/hero-headset.png copied as hero.png. Copy apps/site/public/sf-moto.svg and apps/site/public/images/sf-email-avatar.png into that directory too. The gateway serves the tab and touch icons even when the store is closed. Use the Coolify service compose definition and the external networks in deploy/contabo/compose.yaml. Keep all app ports unpublished. Apply deploy/contabo/routes.yaml under /data/coolify/proxy/dynamic/sf-review.yaml only after verifying the gateway.
 6. Check HTTP redirects, trusted HTTPS, the public page, a deep link, missing and invalid keys, preview access, office login page, catalog data and checkout closure. Review logs without printing secrets or customer data.

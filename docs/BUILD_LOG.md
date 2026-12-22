@@ -15,7 +15,8 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **The release of 9c0ab990 failed at 03:27 Cairo** and the old version came back. `release.sh` clones with umask 077, so the store image could not read its own `public` folder and never started. Files in the images now belong to the user that runs them, and a build stops if one is unreadable. The next one-off release also starts the new store and office beside the live ones before switching.
 - **Lighter images:** the API image holds no build packages, the shop and office images only the files Next.js traces, and builds share an npm cache. The store container's start command runs either kind of image, so a failed release can still go back.
 - **Only the three running images stay on the server** (owner). `release.sh` deletes older ones after a release passes its checks.
-- **Coolify:** metrics are on. Three applications (`sf-api`, `sf-shop`, `sf-office`) exist but have never been deployed; the move to them is on `chore/coolify-apps`.
+- **2bca5679 is live** on the review site since 11:26 Cairo, by a one-off release the owner approved without waiting for CI.
+- **Moved to Coolify applications** (owner, 12:10 Cairo): `sf-api`, `sf-shop` and `sf-office` build and run as separate applications from the one repo, each with its own Deployments page. The `sf-review` service holds only the gateway and owns the uploads volume, so never delete it. First builds took 13, 9 and 11 minutes. `check.py` passed before and after the old containers were removed. `release.sh` now queues the three deployments; its pieces were used in the move, but it has not yet done a full release, since that waits for CI to pass.
 
 ### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
 
