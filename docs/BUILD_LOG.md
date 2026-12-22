@@ -32,6 +32,12 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   frame. Guard: `tab-switch.test.tsx`.
 - **The phone app has the new logo** (owner, 2026-12-22). The installed app's icons still held the old mark. New file
   names make phones fetch them; an app already on a home screen must be removed and added again. Guard: `app-icons.test.ts`.
+- **Installed app opens on a splash (`feature/app-splash`, not pushed):** the owner saw 3 to 4 seconds of black. `/` went to
+  `/en`, which rendered the layout and only then went to `/en/dashboard` (about 3 s of it live), and `/ar` landed in English.
+  `src/middleware.ts` now goes there in one step in the reader's language, and `public/sw.js` answers the start address
+  with a splash (the icon's mark, no figures, nothing cached). The worker is registered in the installed app only.
+  iPhone simulator, 1.5 s per page: about 5 s of black before, the splash after about half a second now. The first launch
+  after the release still has no splash: that launch installs it.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While

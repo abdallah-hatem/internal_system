@@ -55,6 +55,7 @@ import {
   type NavItem,
 } from './nav-model';
 import { BRAND_NAME, BrandMark } from './brand-mark';
+import { isStandalone } from '@/lib/push';
 import { useShopNeedsActionCount } from '@/components/online-orders/use-shop-counts';
 
 
@@ -196,6 +197,13 @@ export function AppShell({
       router.replace(`/${locale}/login`);
     }
   }, [user, isLoading, router, isLoginPage, locale]);
+
+  // The installed app opens on the worker's splash, so it needs the worker whether or
+  // not this person takes alerts. A browser tab has its own loading bar and gets none.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator) || !isStandalone()) return;
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  }, []);
 
   const switchLocale = (newLocale: string) => {
     // next-intl reads NEXT_LOCALE. Writing `locale` meant the choice was never

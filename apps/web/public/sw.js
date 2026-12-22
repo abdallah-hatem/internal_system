@@ -1,8 +1,9 @@
 /**
  * The service worker for the office app.
  *
- * Push only. The storefront's worker caches its shell so the catalogue opens
- * offline; this one caches nothing at all, and that is the point — every
+ * Push, and the splash an installed app opens on. The storefront's worker caches
+ * its shell so the catalogue opens offline; this one caches nothing at all, and
+ * that is the point — every
  * screen here is a balance, a landed cost or a settlement figure. A cached
  * page showing yesterday's numbers is worse than a page that will not load,
  * because nothing on screen would say which it was.
@@ -10,6 +11,48 @@
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+/**
+ * The splash: what the installed app shows while the dashboard is on its way
+ * (owner, 2026-12-22 — the phone showed 3 to 4 seconds of black).
+ *
+ * Only the start address, `/`, is answered here, and only with this page: the
+ * mark of the app icon and no figure at all. It asks for the dashboard at once,
+ * and the browser keeps it on screen until the dashboard has something to paint.
+ * The language is the one the reader last chose, as `src/middleware.ts` reads it.
+ */
+const SPLASH = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>S&amp;F Office</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d12">
+<style>
+html,body{height:100%;margin:0;background:#0a0d12}
+body{display:grid;place-items:center}
+svg{width:132px;height:auto}
+path{animation:rev 1.2s ease-in-out infinite}
+path:nth-of-type(2){animation-delay:.12s}
+path:nth-of-type(3){animation-delay:.24s}
+@keyframes rev{0%,60%,100%{opacity:1}30%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){path{animation:none}}
+</style></head><body>
+<svg viewBox="2 8 28 16" role="img" aria-label="S&amp;F"><path fill="#ff3345" d="M8 8h5L7 24H2z"/><path fill="#ff3345" d="M16 8h5l-6 16h-5z"/><path fill="#fff" d="M24 8h6l-6 16h-6z"/></svg>
+<script>
+var c=document.cookie.match(/(?:^|; )NEXT_LOCALE=(en|ar)(?:;|$)/);
+var l=c?c[1]:(/^ar/i.test(navigator.language||'')?'ar':'en');
+location.replace('/'+l+'/dashboard');
+</script></body></html>`;
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.mode !== 'navigate' || request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.pathname !== '/') return;
+  event.respondWith(
+    new Response(SPLASH, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    }),
+  );
+});
 
 self.addEventListener('push', (event) => {
   if (!event.data) return;
