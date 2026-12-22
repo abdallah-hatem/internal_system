@@ -8,11 +8,11 @@ import { DatePicker } from '../ui/date-picker';
 import { useCurrencyRates } from '../../lib/currency-rates';
 import { CurrentRateHint } from '../ui/currency-rate-fields';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ShippingCostFields, readShippingCostFields } from '../shipping/ShippingCostFields';
+import { ShippingCostFields, readShippingCostFields, type LegCost } from '../shipping/ShippingCostFields';
 import { api } from '../../lib/api';
 import { useToast } from '../ui/toast';
 import { selectOnFocus } from '../../lib/select-on-focus';
@@ -22,6 +22,7 @@ import { businessToday, useDateFormat } from '../../lib/dates';
 import { useCodeLabel } from '../../lib/labels';
 import { statusesToWalk, WIZARD_STATUSES } from './wizard-walk';
 import { expectedLegsOf, legCostStart } from './leg-plan';
+import { CycleSoFar, type OrderSoFar } from './cycle-so-far';
 import { statusMoveOf, useAnnounceStatusMove, type CycleStatusMove } from '../shipment/status-move';
 import {
   useCycleWizardDraft,
@@ -30,7 +31,7 @@ import {
   type CycleWizardDraft,
   type WizardLineItem,
 } from '../../stores/cycle-wizard-draft';
-import { ArrowLeft, CheckCircle2, Loader2, Plus, Route, Ship, ShoppingCart, Truck, X } from '@/components/ui/icons';
+import { Check, Loader2, Plus, Route, Ship, ShoppingCart, Truck, X } from '@/components/ui/icons';
 
 import { useApiError } from '../../lib/api-error';
 import { FieldWithQuickCreate } from '../ui/quick-create';
@@ -38,6 +39,8 @@ import { RowAction } from '../ui/fields';
 import { BackLink } from '../ui/back-link';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '../ui/skeleton';
 import { ValidatedForm } from '@/components/ui/validated-form';
+import { cn } from '@/lib/utils';
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -102,7 +105,7 @@ type LineItem = WizardLineItem;
  */
 function WizardSkeleton() {
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+    <div className="space-y-5">
       <SkeletonRegion className="space-y-6">
         <div className="bg-card rounded-xl border border-border p-4 sm:p-6">
           <div className="flex items-start justify-between gap-2">
@@ -153,7 +156,6 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
   const announce = useAnnounceStatusMove();
 
   // Wizard state
-  const [currentStep, setCurrentStep] = useState(0);
   const [cycleId, setCycleId] = useState<string | null>(existingCycleId ?? null);
   const [cycleCode, setCycleCode] = useState<string | null>(null);
   const [originType, setOriginType] = useState<string>('');
@@ -180,16 +182,53 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
   const [isCreatingLegs, setIsCreatingLegs] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
 
-  // Track the furthest step reached so step buttons allow both forward and backward navigation
-  const [maxStepReached, setMaxStepReached] = useState(0);
+  // The step opened by the save just made: brought into view, once.
+  const [justSaved, setJustSaved] = useState<number | null>(null);
+  const sections = useRef<(HTMLElement | null)[]>([]);
+  const showStep = (idx: number) => sections.current[idx]?.scrollIntoView({ block: 'start' });
+  useEffect(() => {
+    if (justSaved === null) return;
+    showStep(justSaved);
+    setJustSaved(null);
+  }, [justSaved]);
+
+  // The legs' costs as typed, for the summary beside the form.
+  const [legCosts, setLegCosts] = useState<LegCost[] | null>(null);
 
   // Resume loading state
   const [isResuming, setIsResuming] = useState(!!existingCycleId);
 
-  // Track the furthest step reached so the progress bar allows forward+backward navigation
-  useEffect(() => {
-    setMaxStepReached((prev) => Math.max(prev, currentStep));
-  }, [currentStep]);
+  // ---------------------------------------------------------------------------
+  // The cycle as the server holds it
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Read for a new cycle too, once step 1 has created it: the orders and legs
+   * it already has are what steps 2 and 3 show, whichever way the wizard was
+   * opened.
+   */
+  const {
+    data: cycle,
+    isLoading: isLoadingCycle,
+    refetch: refetchCycle,
+  } = useQuery({
+    queryKey: ['cycle', cycleId],
+    queryFn: () => api.get(`/cycles/${cycleId}`).then((r) => r.data.data ?? r.data),
+    enabled: !!cycleId,
+  });
+
+  /** Every order on the cycle — a resumed cycle can hold more than one. */
+  const savedOrders: any[] = Array.isArray(cycle?.purchaseOrders) ? cycle.purchaseOrders : [];
+
+  /**
+   * The step being filled in follows from what is saved: no cycle, no order,
+   * then the shipping. All three are on one page (New cycle B, owner
+   * 2026-12-22), so there is no going back to a step, and none can be open
+   * before the one above it is saved.
+   */
+  const currentStep = !cycleId ? 0 : !poId && savedOrders.length === 0 ? 1 : LAST_STEP;
+  // The leg form reads the saved legs once, as it opens: it waits for them.
+  const legsReady = currentStep === LAST_STEP && !!cycle;
 
   // ---------------------------------------------------------------------------
   // Draft persistence (new cycles only)
@@ -216,7 +255,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
   const currentDraft: CycleWizardDraft = {
     currentStep,
-    maxStepReached,
+    maxStepReached: currentStep,
     cycleId,
     cycleCode,
     poId,
@@ -258,16 +297,12 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
      * So the cycle is confirmed to still exist before any of it is applied.
      * If it has gone, the draft is worthless — there is nothing to resume.
      */
-    const apply = () => {
+    const apply = (saved?: { purchaseOrders?: { id: string }[] }) => {
       setShowRestoredNotice(true);
-      // A draft written by an older wizard may stand on a step that no longer
-      // exists — the success screen, or the Funding step (removed 2026-10-18);
-      // the shipping step is the last.
-      setCurrentStep(Math.min(draft.currentStep, LAST_STEP));
-      setMaxStepReached(Math.min(draft.maxStepReached ?? 0, LAST_STEP));
       setCycleId(draft.cycleId);
       setCycleCode(draft.cycleCode);
-      setPoId(draft.poId);
+      // An order deleted since is not on the cycle: its step is open again.
+      setPoId(saved?.purchaseOrders?.some((o) => o.id === draft.poId) ? draft.poId : null);
       setPoReference(draft.poReference);
       setLegIds(draft.legIds ?? {});
       setOriginType(draft.originType);
@@ -287,8 +322,8 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
     let cancelled = false;
     api
       .get(`/cycles/${draft.cycleId}`)
-      .then(() => {
-        if (!cancelled) apply();
+      .then((r) => {
+        if (!cancelled) apply(r.data.data ?? r.data);
       })
       .catch(() => {
         // The cycle is gone. Drop the draft rather than restoring a wizard
@@ -319,7 +354,6 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
     isNewWizard,
     draftHydrated,
     currentStep,
-    maxStepReached,
     cycleId,
     cycleCode,
     poId,
@@ -332,28 +366,6 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
     poOrderedOn,
     lineItems,
   ]);
-
-  // ---------------------------------------------------------------------------
-  // The cycle as the server holds it
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Read for a new cycle too, once step 1 has created it: the orders and legs
-   * it already has are what steps 2 and 3 show, whichever way the wizard was
-   * opened.
-   */
-  const {
-    data: cycle,
-    isLoading: isLoadingCycle,
-    refetch: refetchCycle,
-  } = useQuery({
-    queryKey: ['cycle', cycleId],
-    queryFn: () => api.get(`/cycles/${cycleId}`).then((r) => r.data.data ?? r.data),
-    enabled: !!cycleId,
-  });
-
-  /** Every order on the cycle — a resumed cycle can hold more than one. */
-  const savedOrders: any[] = Array.isArray(cycle?.purchaseOrders) ? cycle.purchaseOrders : [];
 
   // The currency the purchase order step is showing: the one already chosen on
   // this order, or failing that the cycle's own.
@@ -372,10 +384,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
   }, [effectivePoCurrency, rates]);
 
   /**
-   * Where a resumed cycle opens.
-   *
-   * Decided from everything the cycle holds — every order and every leg, not
-   * the first of each. A cycle past the wizard's reach (being received, sold
+   * A resumed cycle's ids, once it is read. A cycle past the wizard's reach (being received, sold
    * or settled) opens on its own page instead: there is nothing left here for
    * it, and the old success screen only said so after a click.
    */
@@ -399,10 +408,6 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
       setPoReference(orders[0].reference);
     }
     setLegIds(Object.fromEntries(legs.map((l: any) => [l.sequence, l.id])));
-
-    const step = orders.length === 0 ? 1 : legs.length === 0 ? 2 : LAST_STEP;
-    setCurrentStep(step);
-    setMaxStepReached(step);
     setIsResuming(false);
   }, [cycle, isResuming, locale, router]);
 
@@ -433,8 +438,8 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
       const result = res.data.data ?? res.data;
       setCycleId(result.id);
       setCycleCode(result.code);
-      setCurrentStep(1);
       refreshCycleCaches();
+      setJustSaved(1);
       toast.success(t('cycleCreated'));
     },
     onError: (err: any) => {
@@ -448,8 +453,8 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
       const result = res.data.data ?? res.data;
       setPoId(result.id);
       setPoReference(result.reference);
-      setCurrentStep(2);
       refreshCycleCaches();
+      setJustSaved(2);
       // Step 2 shows the saved order from here on, and step 3 seeds its piece
       // counts from it.
       void refetchCycle();
@@ -469,12 +474,6 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
     const fd = new FormData(e.currentTarget);
     setOriginType(fd.get('originType') as string);
 
-    // If cycle already exists (navigating back from step 2+), just advance
-    if (cycleId) {
-      setCurrentStep(1);
-      return;
-    }
-
     // No start date is asked for: a cycle starts when it is set up, and the
     // API dates it today when the field is omitted. Leaving it blank was
     // already what nearly every cycle did.
@@ -487,13 +486,6 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
   const handleStep2Submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-
-    // The order was saved a moment ago and the list of orders has not caught
-    // up yet: there is nothing new to create.
-    if (poId) {
-      setCurrentStep(2);
-      return;
-    }
 
     // Require at least one line item
     if (lineItems.length === 0) {
@@ -555,23 +547,39 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
    */
   const savingLegsRef = useRef(false);
 
+  /** The cost of each leg as its form reads now. */
+  const readLegCosts = () => {
+    const form = legFormRef.current;
+    if (!form) return;
+    const fields = readForm(form);
+    setLegCosts(
+      legPlan.map((leg) =>
+        Object.fromEntries(COST_FIELDS.map((k) => [k, fields[`leg${leg.sequence}_${k}`]])) as LegCost,
+      ),
+    );
+  };
+
   useEffect(() => {
-    if (currentStep !== 2) {
+    if (!legsReady) {
       legBaselineRef.current = null;
       return;
     }
     // After the children have rendered their hidden inputs.
     const id = window.setTimeout(() => {
-      if (legFormRef.current) legBaselineRef.current = readForm(legFormRef.current);
+      if (!legFormRef.current) return;
+      legBaselineRef.current = readForm(legFormRef.current);
+      readLegCosts();
     }, 0);
     return () => window.clearTimeout(id);
-  }, [currentStep]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening of the step; readLegCosts reads the form
+  }, [legsReady]);
 
   const rememberLegFields = () => {
     if (!cycleId) return;
     // A tick later: a date or option picked by click lands in its hidden input
     // on the render after the event.
     window.setTimeout(() => {
+      readLegCosts();
       const form = legFormRef.current;
       const baseline = legBaselineRef.current;
       if (!form || !baseline || savingLegsRef.current) return;
@@ -778,14 +786,11 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
   const handleStartAnother = () => {
     forgetDraft();
-    setCurrentStep(0);
-    // `originType` and `maxStepReached` were the two fields this reset forgot,
-    // and `draftIsWorthKeeping` returns true on `originType` alone — so the
+    // `originType` was a field this reset forgot, and `draftIsWorthKeeping` returns true on `originType` alone — so the
     // save effect below, which fires on any of these, wrote the draft straight
     // back after it had just been discarded. "Start over" has to leave nothing
     // that counts as a draft, or it is a button that appears to work.
     setOriginType('');
-    setMaxStepReached(0);
     setCycleId(null);
     setCycleCode(null);
     setPoId(null);
@@ -838,6 +843,13 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
   // A switched-off product takes no new purchase-order line (§3, 2026-10-14).
   const productList: any[] = Array.isArray(products) ? offeredOnly(products) : [];
 
+  // The cycle's own currency: what step 1 chose, not what one order was paid in.
+  const cycleCurrency: string = cycle?.currency ?? poCurrency;
+  const ordersSoFar: OrderSoFar[] =
+    savedOrders.length > 0
+      ? savedOrders.map((po) => ({ supplier: po.supplier?.name, currency: po.currency, fxRateToEgp: po.fxRateToEgp, lines: po.items ?? [] }))
+      : [{ supplier: supplierList.find((x) => x.id === poSupplierId)?.name, currency: effectivePoCurrency, fxRateToEgp: poFxRate, lines: lineItems }];
+
   const isStep1Loading = createCycleMutation.isPending;
   const isStep2Loading = createPoMutation.isPending;
   const isStep3Loading = isCreatingLegs;
@@ -857,7 +869,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
   // ---------------------------------------------------------------------------
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+    <div className="space-y-5">
       {/* A cycle that exists has a page of its own, and the list now opens
           that page; this is the way back to it without finishing the wizard.
           Leaving keeps what was typed — the draft store holds it. */}
@@ -875,9 +887,9 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
       {showRestoredNotice && (
         <div
           data-testid="wizard-draft-restored"
-          className="flex items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+          className="flex items-center justify-between gap-4 rounded-xl border border-warning/40 bg-warning/12 px-4 py-3"
         >
-          <p className="text-sm text-amber-900">
+          <p className="text-sm text-foreground">
             {t('draftRestored')}
           </p>
           <button
@@ -886,82 +898,74 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               forgetDraft();
               handleStartAnother();
             }}
-            className="shrink-0 text-sm font-medium text-amber-900 underline hover:no-underline"
+            className="shrink-0 text-sm font-medium text-foreground underline hover:no-underline"
           >
             {t('draftDiscard')}
           </button>
         </div>
       )}
 
-      {/* Progress Bar */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-        <div className="flex items-start justify-between gap-2 relative">
-          {/* Connector line (background) */}
-          <div className="absolute top-5 start-0 end-0 h-0.5 bg-gray-200 z-0" />
-
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="text-2xl font-bold text-foreground">{existingCycleId ? t('setUpCycle') : t('newCycle')}</h1>
+        <nav aria-label={t('steps')} className="flex flex-wrap gap-x-4 gap-y-1">
           {STEPS.map((step, idx) => {
-            const isCompleted = idx < currentStep;
-            const isCurrent = idx === currentStep;
-            const isClickable = idx <= maxStepReached;
-
+            const Icon = step.icon;
+            const open = idx <= currentStep;
             return (
               <button
-                key={idx}
+                key={step.titleKey}
                 type="button"
-                onClick={() => isClickable && setCurrentStep(idx)}
-                disabled={!isClickable}
-                aria-current={isCurrent ? 'step' : undefined}
-                className={`relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2 ${
-                  isClickable ? 'cursor-pointer' : 'cursor-default'
-                }`}
+                onClick={() => showStep(idx)}
+                disabled={!open}
+                aria-current={idx === currentStep ? 'step' : undefined}
+                className={cn(
+                  'inline-flex min-h-9 items-center gap-1.5 rounded-md text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  idx === currentStep ? 'font-semibold text-primary' : open ? 'text-foreground hover:underline' : 'cursor-not-allowed text-muted-foreground',
+                )}
               >
-                <div
-                  className={`h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
-                    isCompleted
-                      ? 'bg-green-500 text-white'
-                      : isCurrent
-                        ? 'bg-primary-600 text-white ring-4 ring-primary-100'
-                        : 'bg-gray-200 text-gray-500'
-                  }`}
-                >
-                  {isCompleted ? (
-                    <CheckCircle2 className="h-5 w-5" />
-                  ) : (
-                    idx + 1
-                  )}
-                </div>
-                <span
-                  className={`max-w-full text-center text-xs font-medium leading-tight text-balance break-words ${
-                    // Four labels cannot sit side by side on a narrow phone, so
-                    // there only the current step's label shows. The others stay
-                    // for screen readers and return from the sm breakpoint.
-                    isCurrent ? '' : 'sr-only sm:not-sr-only'
-                  } ${
-                    isCurrent ? 'text-primary-600' : isCompleted ? 'text-green-600' : 'text-gray-400'
-                  }`}
-                >
-                  {t(step.titleKey)}
-                </span>
+                <Icon className="size-4" />
+                {t(step.titleKey)}
               </button>
             );
           })}
-        </div>
+        </nav>
       </div>
 
-      {/* Step Content */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-        {/* Step 1 — Cycle Info */}
-        {currentStep === 0 && (
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <CycleSoFar
+        code={cycleCode}
+        originType={originType || cycle?.originType || ''}
+        currency={cycleCurrency}
+        rate={rates[cycleCurrency]}
+        orders={ordersSoFar}
+        legs={legCosts ?? (cycle?.shippingLegs?.length ? cycle.shippingLegs : legPlan.map(() => ({})))}
+      />
+      <div className="min-w-0 space-y-5">
+        <Step refs={sections} idx={0} current={currentStep} title={t('cycleInformation')} waits="">
+        {currentStep > 0 ? (
+          // Saved: these are the cycle's now, and nothing changes them, so they
+          // are not offered as a form whose edits would quietly not be sent.
+          <dl data-testid="wizard-saved-info" className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <dt className="text-xs text-muted-foreground">{t('originType')}</dt>
+              <dd className="mt-0.5 font-medium text-foreground">
+                {(originType || cycle?.originType) === 'UAE_DIRECT' ? t('routeUaeDirect') : t('routeChina')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{t('currency')}</dt>
+              <dd className="mt-0.5 font-medium text-foreground">{cycleCurrency || '—'}</dd>
+            </div>
+          </dl>
+        ) : (
           <ValidatedForm onSubmit={handleStep1Submit} className="space-y-5">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('cycleInformation')}</h2>
-
             {/* Cards, not dropdowns (owner 2026-10-24): two routes, three
                 currencies, each seen at once. Real radios underneath, so the
                 form, the keyboard and a screen reader work as before. */}
             <ChoiceCards
               name="originType"
               required
-              legend={<>{t('originType')} <span className="text-red-500">*</span></>}
+              legend={<>{t('originType')} <span className="text-destructive">*</span></>}
               value={originType || cycle?.originType || ''}
               onChange={setOriginType}
               options={[
@@ -973,7 +977,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
             <ChoiceCards
               name="currency"
               required
-              legend={<>{t('currency')} <span className="text-red-500">*</span></>}
+              legend={<>{t('currency')} <span className="text-destructive">*</span></>}
               value={effectivePoCurrency}
               onChange={setPoCurrency}
               // Stacked on a phone: three side by side left no room for the rate.
@@ -993,7 +997,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               <button
                 type="submit"
                 disabled={isStep1Loading}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {isStep1Loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('saveAndContinueBtn')}
@@ -1002,19 +1006,15 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
           </ValidatedForm>
         )}
 
-        {/* Step 2 — the orders already on the cycle.
+        </Step>
 
-            Every one of them, not the first. They are saved records, so they
-            are shown as they are rather than offered as a form whose edits the
-            wizard would then quietly not send. */}
-        {currentStep === 1 && savedOrders.length > 0 && (
-          <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">{t('purchaseOrder')}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t('savedOrdersHint')}</p>
-            </div>
-
-            <div className="space-y-3">
+        <Step refs={sections} idx={1} current={currentStep} title={t('purchaseOrder')} waits={t('orderWaits')}>
+        {/* The orders already on the cycle: every one of them, not the first.
+            They are saved records, so they are shown as they are rather than
+            offered as a form whose edits would then quietly not be sent. */}
+        {currentStep > 1 && (
+          <div className="space-y-3">
+            {savedOrders.length === 0 && <SkeletonText className="w-48" />}
               {savedOrders.map((po: any) => (
                 <div
                   key={po.id}
@@ -1050,41 +1050,22 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                   </ul>
                 </div>
               ))}
-            </div>
-
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => setCurrentStep(0)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted"
-              >
-                <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t('back')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentStep(2)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
-              >
-                {t('continue')}
-              </button>
-            </div>
           </div>
         )}
 
-        {/* Step 2 — Purchase Order.
+        {/* The order's form.
 
             No remount key on the form. It existed to make the pickers pick up
             a value loaded from an existing order, which controlled inputs do
             on their own — and remounting cleared whatever else had been typed:
             choosing a currency wiped the supplier chosen a moment earlier. */}
-        {currentStep === 1 && savedOrders.length === 0 && (
+        {currentStep === 1 && (
           <ValidatedForm onSubmit={handleStep2Submit} className="space-y-5">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('purchaseOrder')}</h2>
 
             <div className="field-row grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('supplier')} <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-foreground mb-1">
+                  {t('supplier')} <span className="text-destructive">*</span>
                 </label>
                 <FieldWithQuickCreate
                   entity="supplier"
@@ -1108,8 +1089,8 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('currency')} <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-foreground mb-1">
+                  {t('currency')} <span className="text-destructive">*</span>
                 </label>
                 <Select
                   name="currency"
@@ -1133,8 +1114,8 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
 
             <div className="field-row grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('fxRateToEgp')} <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-foreground mb-1">
+                  {t('fxRateToEgp')} <span className="text-destructive">*</span>
                 </label>
                 <input
                   type="number"
@@ -1144,9 +1125,9 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                   placeholder={tph('fxRate')}
                   value={poFxRate}
                   onChange={(e) => setPoFxRate(e.target.value)}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {effectivePoCurrency && rates[effectivePoCurrency] != null
                     ? <CurrentRateHint currency={effectivePoCurrency} rate={rates[effectivePoCurrency]} />
                     : effectivePoCurrency
@@ -1156,8 +1137,8 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('orderedDate')} <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-foreground mb-1">
+                  {t('orderedDate')} <span className="text-destructive">*</span>
                 </label>
                 {/* Today in Cairo unless changed (§7a); an order cannot be
                     dated forward, so neither can the picker. */}
@@ -1174,18 +1155,18 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
             {/* Line Items */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold text-gray-900">{t('lineItems')}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('lineItems')}</h3>
                 <button
                   type="button"
                   onClick={addLineItem}
-                  className="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-700 font-medium"
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:opacity-80 font-medium"
                 >
                   <Plus className="h-3.5 w-3.5" /> {t('addItem')}
                 </button>
               </div>
 
               {lineItems.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-4 border border-dashed border-gray-200 rounded-lg">
+                <p className="text-sm text-muted-foreground text-center py-4 border border-dashed border-border rounded-lg">
                   {t('noItemsYet')}
                 </p>
               ) : (
@@ -1194,10 +1175,10 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                     <div
                       key={idx}
                       data-testid="wizard-line-item"
-                      className="field-row flex flex-wrap gap-2 bg-gray-50 rounded-lg p-3 sm:flex-nowrap"
+                      className="field-row flex flex-wrap gap-2 bg-muted/50 rounded-lg p-3 sm:flex-nowrap"
                     >
                       <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-                        <label className="block text-xs text-gray-500 mb-1">
+                        <label className="block text-xs text-muted-foreground mb-1">
                           {t('product')}
                         </label>
                         <FieldWithQuickCreate
@@ -1221,7 +1202,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                       </div>
 
                       <div className="min-w-0 flex-1 sm:w-20 sm:flex-none">
-                        <label className="block text-xs text-gray-500 mb-1">
+                        <label className="block text-xs text-muted-foreground mb-1">
                           {t('qty')}
                         </label>
                         <input
@@ -1235,12 +1216,12 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                           {...selectOnFocus}
                           required
                           min="1"
-                          className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          className="w-full border border-border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
 
                       <div className="min-w-0 flex-1 sm:w-24 sm:flex-none">
-                        <label className="block text-xs text-gray-500 mb-1">
+                        <label className="block text-xs text-muted-foreground mb-1">
                           {t('unitPrice')}
                         </label>
                         <MoneyInput
@@ -1249,12 +1230,12 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                           value={item.unitPrice || ''}
                           onChange={(raw) => updateLineItem(idx, 'unitPrice', Number(raw))}
                           required
-                          className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          className="w-full rounded-lg border border-border px-2 py-1.5 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
 
                       <div className="min-w-0 flex-1 sm:w-20 sm:flex-none">
-                        <label className="block text-xs text-gray-500 mb-1">
+                        <label className="block text-xs text-muted-foreground mb-1">
                           {t('discount')}
                         </label>
                         <MoneyInput
@@ -1262,16 +1243,16 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                           placeholder={tph('discount')}
                           value={item.discount || ''}
                           onChange={(raw) => updateLineItem(idx, 'discount', Number(raw))}
-                          className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          className="w-full rounded-lg border border-border px-2 py-1.5 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                       </div>
 
-                      <RowAction labelClassName="block text-xs text-gray-500 mb-1">
+                      <RowAction labelClassName="block text-xs text-muted-foreground mb-1">
                         <button
                           type="button"
                           onClick={() => removeLineItem(idx)}
                           aria-label={t('removeItem')}
-                          className="p-1.5 text-red-400 hover:text-red-600"
+                          className="p-1.5 text-destructive hover:opacity-80"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -1282,18 +1263,11 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => setCurrentStep(0)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t('back')}
-              </button>
+            <div className="flex justify-end pt-2">
               <button
                 type="submit"
                 disabled={isStep2Loading}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {isStep2Loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('saveAndContinueBtn')}
@@ -1302,10 +1276,14 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
           </ValidatedForm>
         )}
 
-        {/* Step 3 — Shipping Legs. Every date here is optional: a cycle set up
+        </Step>
+
+        <Step refs={sections} idx={2} current={currentStep} title={t('shipping')} waits={t('shippingWaits')}>
+        {/* Every date here is optional: a cycle set up
             the day it is ordered has none yet, and finishing then leaves it in
             Purchasing. */}
-        {currentStep === 2 && (
+        {currentStep === LAST_STEP && !legsReady && <SkeletonText className="w-48" />}
+        {legsReady && (
           <ValidatedForm
             ref={legFormRef}
             onSubmit={handleStep3Submit}
@@ -1314,14 +1292,9 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
             onKeyUp={rememberLegFields}
             className="space-y-6"
           >
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">{t('shipping')}</h2>
-              <p className="text-sm text-gray-500 mt-1">
-                {originType === 'UAE_DIRECT'
-                  ? t('oneLegNote')
-                  : t('twoLegNote')}
-              </p>
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {originType === 'UAE_DIRECT' ? t('oneLegNote') : t('twoLegNote')}
+            </p>
 
             {legPlan.map((leg) => {
               const prefix = `leg${leg.sequence}_`;
@@ -1335,19 +1308,19 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                   // A card from sm up; on a phone a section under a rule, so the
                   // fields keep the step card's full width instead of losing
                   // another border and padding on each side.
-                  className="space-y-4 border-t border-gray-200 pt-4 sm:rounded-xl sm:border sm:p-4"
+                  className="space-y-4 border-t border-border pt-4 sm:rounded-xl sm:border sm:p-4"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-white text-xs font-semibold">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold">
                       {leg.sequence}
                     </span>
-                    <h3 className="text-sm font-semibold text-gray-900">{leg.label}</h3>
+                    <h3 className="text-sm font-semibold text-foreground">{leg.label}</h3>
                   </div>
 
                   <div className="field-row grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t('shippingProvider')} <span className="text-red-500">*</span>
+                      <label className="block text-sm font-medium text-foreground mb-1">
+                        {t('shippingProvider')} <span className="text-destructive">*</span>
                       </label>
                       <FieldWithQuickCreate
                         entity="provider"
@@ -1375,24 +1348,24 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                       </FieldWithQuickCreate>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-foreground mb-1">
                         {t('trackingReference')}{' '}
-                        <span className="text-gray-400 text-xs font-normal">{t('optional')}</span>
+                        <span className="text-muted-foreground text-xs font-normal">{t('optional')}</span>
                       </label>
                       <input
                         type="text"
                         name={`${prefix}trackingRef`}
                         defaultValue={typedLeg(`${prefix}trackingRef`) ?? existing?.trackingRef ?? ''}
                         placeholder={tph('trackingRef')}
-                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                     </div>
                   </div>
 
                   <div className="field-row grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t('origin')} <span className="text-red-500">*</span>
+                      <label className="block text-sm font-medium text-foreground mb-1">
+                        {t('origin')} <span className="text-destructive">*</span>
                       </label>
                       <input
                         type="text"
@@ -1400,12 +1373,12 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                         required
                         defaultValue={typedLeg(`${prefix}origin`) ?? existing?.origin ?? leg.origin}
                         placeholder={tph('origin')}
-                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t('destination')} <span className="text-red-500">*</span>
+                      <label className="block text-sm font-medium text-foreground mb-1">
+                        {t('destination')} <span className="text-destructive">*</span>
                       </label>
                       <input
                         type="text"
@@ -1415,16 +1388,16 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                           typedLeg(`${prefix}destination`) ?? existing?.destination ?? leg.destination
                         }
                         placeholder={tph('destination')}
-                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                     </div>
                   </div>
 
                   <div className="field-row grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-foreground mb-1">
                         {t('departedOn')}{' '}
-                        <span className="text-gray-400 text-xs font-normal">{t('optional')}</span>
+                        <span className="text-muted-foreground text-xs font-normal">{t('optional')}</span>
                       </label>
                       <DatePicker
                         name={`${prefix}departedOn`}
@@ -1435,9 +1408,9 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                      <label className="block text-sm font-medium text-foreground mb-1">
                         {t('arrivedOn')}{' '}
-                        <span className="text-gray-400 text-xs font-normal">{t('optional')}</span>
+                        <span className="text-muted-foreground text-xs font-normal">{t('optional')}</span>
                       </label>
                       <DatePicker
                         name={`${prefix}arrivedOn`}
@@ -1463,18 +1436,11 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                 far as its dates allow, and receiving is on the cycle page. */}
             <p className="text-sm text-muted-foreground">{t('finishHint')}</p>
 
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => setCurrentStep(1)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <ArrowLeft className="h-4 w-4 rtl:rotate-180" /> {t('back')}
-              </button>
+            <div className="flex justify-end pt-2">
               <button
                 type="submit"
                 disabled={isStep3Loading || isFinishing}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {isStep3Loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('finish')}
@@ -1482,8 +1448,64 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
             </div>
           </ValidatedForm>
         )}
-
+        </Step>
+      </div>
       </div>
     </div>
+  );
+}
+
+/** One of the page's three cards: saved, being filled in, or waiting for the one above. */
+function Step({
+  refs,
+  idx,
+  current,
+  title,
+  waits,
+  children,
+}: {
+  refs: RefObject<(HTMLElement | null)[]>;
+  idx: number;
+  current: number;
+  title: string;
+  /** What this step will ask, said while it waits. */
+  waits: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations('wizard');
+  const state = idx < current ? 'saved' : idx === current ? 'open' : 'waiting';
+  return (
+    <section
+      ref={(el) => {
+        refs.current[idx] = el;
+      }}
+      data-testid={`wizard-step-${idx + 1}`}
+      data-state={state}
+      aria-labelledby={`wizard-step-${idx + 1}-title`}
+      className="scroll-mt-20 rounded-xl border border-border bg-card p-4 sm:p-6"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={`wizard-step-${idx + 1}-title`} className={cn('flex items-center gap-2.5 text-lg font-semibold', state === 'waiting' ? 'text-muted-foreground' : 'text-foreground')}>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
+              state === 'saved' ? 'bg-success/12 text-success' : state === 'open' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {state === 'saved' ? <Check className="size-4" /> : idx + 1}
+          </span>
+          {title}
+        </h2>
+        {state === 'saved' && (
+          <span className="rounded-full bg-success/12 px-2.5 py-0.5 text-xs font-medium text-success">{t('saved')}</span>
+        )}
+      </div>
+      {state === 'waiting' ? (
+        <p className="mt-2 text-sm text-muted-foreground">{waits}</p>
+      ) : (
+        <div className="mt-5">{children}</div>
+      )}
+    </section>
   );
 }

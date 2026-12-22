@@ -26,6 +26,34 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** A leg's cost as typed, whatever is filled in so far. */
+export interface LegCost {
+  costBasis?: string | null;
+  ratePerUnit?: unknown;
+  chargeablePieces?: unknown;
+  chargeableWeightKg?: unknown;
+  amount?: unknown;
+  currency?: string | null;
+  fxRateToEgp?: unknown;
+}
+
+/**
+ * What a leg comes to, in its own currency and in pounds. `egp` is null when a
+ * foreign currency has no rate: it used to be counted one to one, so 1,000
+ * dollars read as 1,000 pounds until somebody typed the rate.
+ */
+export function legCostOf(leg: LegCost): { native: number; egp: number | null } {
+  const native =
+    leg.costBasis === 'PER_WEIGHT'
+      ? num(leg.ratePerUnit) * num(leg.chargeableWeightKg)
+      : leg.costBasis === 'FLAT'
+        ? num(leg.amount)
+        : num(leg.ratePerUnit) * num(leg.chargeablePieces);
+  if (!leg.currency || leg.currency === 'EGP') return { native, egp: native };
+  const fx = num(leg.fxRateToEgp);
+  return { native, egp: fx > 0 ? native * fx : null };
+}
+
 /**
  * Cost capture for a single shipping leg.
  *
@@ -98,13 +126,15 @@ export function ShippingCostFields({
     setFx((prev) => (prev ? prev : String(known)));
   }, [currency, rates]);
 
-  const native =
-    basis === 'PER_PIECE'
-      ? num(rate) * num(pieces)
-      : basis === 'PER_WEIGHT'
-        ? num(rate) * num(weight)
-        : num(amount);
-  const egp = native * (currency === 'EGP' ? 1 : num(fx) || 1);
+  const { native, egp } = legCostOf({
+    costBasis: basis,
+    ratePerUnit: rate,
+    chargeablePieces: pieces,
+    chargeableWeightKg: weight,
+    amount,
+    currency,
+    fxRateToEgp: fx,
+  });
 
   const input =
     'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
@@ -275,7 +305,7 @@ export function ShippingCostFields({
             bracketed amount broke across lines in RTL. */}
         <span className="flex flex-wrap items-baseline justify-end gap-x-2 text-sm font-semibold text-gray-900">
           <bdi className="whitespace-nowrap">
-            {formatMoney(egp)}
+            {egp === null ? '—' : formatMoney(egp)}
           </bdi>
           {currency !== 'EGP' && (
             <bdi className="whitespace-nowrap text-xs font-normal text-gray-500">

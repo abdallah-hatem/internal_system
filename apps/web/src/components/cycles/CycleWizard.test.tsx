@@ -129,6 +129,9 @@ function renderWizard(existingCycleId?: string) {
   );
 }
 
+/** Where each of the three steps stands, top to bottom. */
+const states = () => [1, 2, 3].map((n) => screen.getByTestId(`wizard-step-${n}`).dataset.state);
+
 const transitions = () =>
   writes.filter((w) => w.url.endsWith('/transition')).map((w) => (w.body as Body).status);
 
@@ -444,31 +447,89 @@ describe('the purchase order step', () => {
     expect(screen.getAllByTestId('wizard-line-item')).toHaveLength(1);
   });
 
-  it('a typed quantity survives going back a step and returning', async () => {
+  it('waits for the cycle, and is the only step open once it is saved', async () => {
     cycle = chinaCycle({ purchaseOrders: [], shippingLegs: [] });
     renderWizard('cyc-1');
-    const qty = await waitFor(() => {
-      const el = document.querySelector<HTMLInputElement>('input[data-field="orderedQty"]');
+    await waitFor(() => expect(states()).toEqual(['saved', 'open', 'waiting']));
+    // The step above is the cycle's now: said, not offered as a form.
+    expect(document.querySelector('input[name="originType"]')).toBeNull();
+    expect(screen.getByTestId('wizard-saved-info').textContent).toContain('China → UAE → Egypt');
+    expect(document.querySelector('[data-testid^="wizard-leg-"]')).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Shipping Leg/ }).disabled).toBe(true);
+  });
+
+  it('an order with no product, or no quantity, is not sent', async () => {
+    cycle = chinaCycle({ purchaseOrders: [], shippingLegs: [] });
+    renderWizard('cyc-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Save & Continue' }));
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(writes).toEqual([]);
+    expect(states()[1]).toBe('open');
+  });
+});
+
+describe('a new cycle, on one page', () => {
+  it('opens on step 1 with the other two waiting; saving it opens the next, below it', async () => {
+    cycle = chinaCycle({ id: 'new', purchaseOrders: [], shippingLegs: [] });
+    renderWizard();
+    expect(states()).toEqual(['open', 'waiting', 'waiting']);
+    expect(document.querySelector('input[name="supplierId"]')).toBeNull();
+    // Nothing chosen: refused on the page, nothing created.
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Continue' }));
+    expect(writes).toEqual([]);
+
+    fireEvent.click(document.querySelector('input[name="originType"][value="CHINA"]')!);
+    fireEvent.click(document.querySelector('input[name="currency"][value="USD"]')!);
+    expect(screen.getByTestId('cycle-so-far').textContent).toContain('China → UAE → Egypt');
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Continue' }));
+    await waitFor(() => expect(states()).toEqual(['saved', 'open', 'waiting']));
+    expect(writes).toEqual([{ method: 'POST', url: '/cycles', body: { originType: 'CHINA', currency: 'USD' } }]);
+  });
+
+  it('a refused save leaves step 1 open with what was chosen', async () => {
+    refuse = () => ({ response: { data: { error: { code: 'X', message: 'cycle refused' } } } });
+    renderWizard();
+    fireEvent.click(document.querySelector('input[name="originType"][value="UAE_DIRECT"]')!);
+    fireEvent.click(document.querySelector('input[name="currency"][value="AED"]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Continue' }));
+    expect(await screen.findByText(/cycle refused/)).toBeTruthy();
+    expect(states()).toEqual(['open', 'waiting', 'waiting']);
+    expect(document.querySelector<HTMLInputElement>('input[name="originType"][value="UAE_DIRECT"]')!.checked).toBe(true);
+  });
+});
+
+describe('This cycle, beside the form', () => {
+  const figure = (id: string) => screen.getByTestId(id).textContent;
+
+  it('adds up every saved order at its own rate, and the saved legs', async () => {
+    cycle = chinaCycle({
+      purchaseOrders: [
+        { ...order(1, 'PO-1', 'Brake pad'), fxRateToEgp: '50' },
+        { ...order(2, 'PO-2', 'Chain'), fxRateToEgp: '40' },
+      ],
+    });
+    renderWizard('cyc-1');
+    // 40 × 12.50 = 500 USD each: 25,000 + 20,000.
+    await waitFor(() => expect(figure('so-far-order')).toContain('45,000.00 EGP'));
+    expect(figure('so-far-order')).toContain('1,000.00 USD');
+    await waitFor(() => expect(figure('so-far-shipping')).toContain('200.00 EGP'));
+    expect(figure('so-far-shipping')).toContain('2 of 2 legs priced');
+  });
+
+  it('follows a leg’s cost as it is typed; an unpriced leg is waiting, not free', async () => {
+    cycle = chinaCycle({ shippingLegs: [] });
+    renderWizard('cyc-1');
+    const amount = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>('input[data-field="leg1_amount"]');
       expect(el).toBeTruthy();
       return el!;
     });
-    fireEvent.change(qty, { target: { value: '37' } });
-    fireEvent.change(document.querySelector('input[name="fxRateToEgp"]')!, {
-      target: { value: '48.25' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByText('Cycle Information');
-    fireEvent.click(screen.getByRole('button', { name: /Purchase Order/ }));
-
-    await waitFor(() =>
-      expect(
-        document.querySelector<HTMLInputElement>('input[data-field="orderedQty"]')!.value,
-      ).toBe('37'),
-    );
-    expect(document.querySelector<HTMLInputElement>('input[name="fxRateToEgp"]')!.value).toBe(
-      '48.25',
-    );
+    expect(figure('so-far-shipping')).toContain('0 of 2 legs priced');
+    expect(figure('so-far-shipping')).toContain('—');
+    await waitFor(() => expect(document.querySelector<HTMLInputElement>('input[name="leg1_fxRateToEgp"]')!.value).toBe('50.5'));
+    fireEvent.change(amount, { target: { value: '100' } });
+    await waitFor(() => expect(figure('so-far-shipping')).toContain('5,050.00 EGP'));
+    expect(figure('so-far-shipping')).toContain('1 of 2 legs priced');
   });
 });
 
@@ -492,19 +553,7 @@ describe('the shipping step', () => {
     await act(() => new Promise((r) => setTimeout(r, 10)));
   }
 
-  it('a typed value survives going back to the order and forward again', async () => {
-    cycle = chinaCycle({ shippingLegs: [] });
-    renderWizard('cyc-1');
-    await typeTracking('TRK-TYPED');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findAllByTestId('wizard-saved-order');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-
-    await waitFor(() => expect(tracking()?.value).toBe('TRK-TYPED'));
-  });
-
-  it('leaving the wizard and coming back keeps it too', async () => {
+  it('leaving the wizard and coming back keeps what was typed', async () => {
     cycle = chinaCycle({ shippingLegs: [] });
     const first = renderWizard('cyc-1');
     await typeTracking('TRK-LEFT');
@@ -575,9 +624,9 @@ describe('the shipping step', () => {
     expect(costOf('leg2_')).toEqual({ currency: 'EGP', basis: 'FLAT', fx: '1' });
   });
 
-  it('a currency picked is never put back: leg 1 moved to CNY survives going back and forward', async () => {
+  it('a currency picked is never put back: leg 1 moved to CNY survives leaving and coming back', async () => {
     cycle = chinaCycle({ shippingLegs: [] });
-    renderWizard('cyc-1');
+    const first = renderWizard('cyc-1');
     await waitFor(() => expect(costOf('leg1_').currency).toBe('USD'));
     await act(() => new Promise((r) => setTimeout(r, 10)));
     const picker = screen.getAllByRole('combobox').find((b) => b.textContent?.includes('USD'))!;
@@ -588,9 +637,8 @@ describe('the shipping step', () => {
     fireEvent.keyUp(fx, { key: '1' });
     await act(() => new Promise((r) => setTimeout(r, 10)));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findAllByTestId('wizard-saved-order');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    first.unmount();
+    renderWizard('cyc-1');
     await waitFor(() => expect(costOf('leg1_').currency).toBe('CNY'));
     expect(costOf('leg1_').fx).toBe('7.1');
   });

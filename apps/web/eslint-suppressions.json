@@ -57,9 +57,6 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 1
     },
-    "local/no-raw-colors": {
-      "count": 70
-    },
     "react-hooks/set-state-in-effect": {
       "count": 3
     }
