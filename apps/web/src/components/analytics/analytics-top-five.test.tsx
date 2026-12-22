@@ -123,26 +123,12 @@ function renderPage() {
 
 const productSection = () => screen.getByRole('heading', { name: en.analytics.topProducts }).closest('section')!;
 const cycleSection = () => screen.getByRole('heading', { name: en.analytics.cycleProfitability }).closest('section')!;
-// The desktop table; a phone has its own list of the same rows (UI audit M1),
-// checked to agree with the table wherever both show.
-const productTable = () => within(productSection()).queryByTestId('top-products-table');
-const productCards = () => within(productSection()).queryByTestId('top-products-cards');
-const namesIn = (el: HTMLElement | null) =>
-  el ? within(el).queryAllByText(/^Product \d+$/).map((e) => e.textContent) : [];
-const shownProducts = () => {
-  const table = namesIn(productTable());
-  expect(namesIn(productCards())).toEqual(table);
-  return table;
-};
-const cycleTable = () => within(cycleSection()).queryByTestId('cycle-profitability-table');
-const cycleCards = () => within(cycleSection()).queryByTestId('cycle-profitability-cards');
-const cycleCodesIn = (el: HTMLElement | null) =>
-  el ? within(el).queryAllByText(/^CYC-/).map((e) => e.textContent) : [];
-const shownCycles = () => {
-  const table = cycleCodesIn(cycleTable());
-  expect(cycleCodesIn(cycleCards())).toEqual(table);
-  return table;
-};
+// One ranked list each, the same on a phone and a desktop (Analytics C, owner 2026-12-22).
+const productRows = () => within(productSection()).queryAllByTestId('top-product-row');
+const shownProducts = () => productRows().map((r) => within(r).getByText(/^Product \d+$/).textContent);
+const cycleRows = () => within(cycleSection()).queryAllByTestId('cycle-profit-row');
+const shownCycles = () => cycleRows().map((r) => within(r).getByText(/^CYC-/).textContent);
+const barOf = (row: HTMLElement) => row.querySelector<HTMLElement>('[data-bar]')!;
 
 // Eight products whose order differs by units and by revenue, plus three that sold nothing.
 const EIGHT = [
@@ -186,7 +172,7 @@ describe('Analytics — Top products shows five', () => {
     await waitFor(() => expect(shownProducts()).toEqual(['Product 1', 'Product 2']));
   });
 
-  it('nothing sold at all is the empty state, not a table of zeros', async () => {
+  it('nothing sold at all is the empty state, not a list of zeros', async () => {
     products = NOTHING_SOLD;
     cycles = [];
     renderPage();
@@ -231,68 +217,63 @@ describe('Analytics — Cycle profitability shows the five most profitable', () 
 });
 
 describe('Analytics — loading shows five rows in each list', () => {
-  it('the products table and the cycle list each trace five rows', async () => {
+  it('the products list and the cycle list each trace five rows', async () => {
     products = [];
     cycles = [];
     let release!: () => void;
     hold = new Promise<void>((r) => (release = r));
     renderPage();
     expect(within(productSection()).getAllByTestId('skeleton-row')).toHaveLength(5);
-    expect(within(productSection()).getAllByTestId('skeleton-card')).toHaveLength(5);
     expect(within(cycleSection()).getAllByTestId('skeleton-row')).toHaveLength(5);
     release();
   });
 });
 
 /**
- * UI audit M1 (2026-11-06): at 375 the card has 293px and the table needs
- * 26.25rem, so Revenue sat past the card's edge in a sideways scroll with no
- * cue ("145,21(" at the edge). A phone gets a row per product instead — the
- * name on top, the three figures under it — and the table waits for md.
- * jsdom has no layout, so this pins the structure that makes it fit.
+ * UI audit M1 (2026-11-06): on a phone the old table put Revenue past the
+ * card's edge in a sideways scroll with no cue. The rows wrap instead: each
+ * figure stays whole under its own label.
  */
-describe('Analytics — Top products on a phone', () => {
+describe('Analytics — the ranked rows', () => {
   const BIG = [product(1, 337, 145_210), product(2, 9, 23_685_158.93)];
 
-  it('the table is for md and up; a phone gets the stacked list instead', async () => {
+  it('every product shows its quantity, whole revenue and margin, each under its label; no table to scroll', async () => {
     products = BIG;
     cycles = [];
     renderPage();
-    await waitFor(() => expect(productCards()).not.toBeNull());
-    const tableBox = productTable()!.closest('div.hidden')!;
-    expect(tableBox.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'md:block']));
-    expect(productCards()!.className.split(' ')).toContain('md:hidden');
-    // The list is not a table: nothing in it can scroll sideways.
-    expect(productCards()!.querySelector('table, .overflow-x-auto')).toBeNull();
-  });
-
-  it('every row shows its revenue whole, with the quantity and margin, each under its label', async () => {
-    products = BIG;
-    cycles = [];
-    renderPage();
-    await waitFor(() => expect(within(productCards()!).getAllByTestId('top-product-card')).toHaveLength(2));
-    const [first, second] = within(productCards()!).getAllByTestId('top-product-card');
-    expect(within(first).getByText('Product 1')).toBeTruthy();
+    await waitFor(() => expect(productRows()).toHaveLength(2));
+    const [first, second] = productRows();
     expect(within(first).getByText('SKU-1')).toBeTruthy();
-    const revenue = within(first).getByTestId('top-product-card-revenue');
+    const revenue = within(first).getByTestId('top-product-revenue');
     expect(revenue.textContent).toBe('145,210.00 EGP');
-    // Never wraps mid-figure; a narrow phone moves the whole figure down instead.
     expect(revenue.className).toContain('whitespace-nowrap');
     expect(revenue.closest('dl')!.className).toContain('flex-wrap');
-    expect(within(second).getByTestId('top-product-card-revenue').textContent).toBe('23,685,158.93 EGP');
-    const labels = within(first).getAllByRole('term').map((e) => e.textContent);
-    expect(labels).toEqual([en.analytics.quantitySold, en.analytics.revenue, en.analytics.margin]);
-    const values = within(first).getAllByRole('definition').map((e) => e.textContent);
-    expect(values).toEqual(['337', '145,210.00 EGP', '100.0%']);
+    expect(within(second).getByTestId('top-product-revenue').textContent).toBe('23,685,158.93 EGP');
+    expect(within(first).getAllByRole('term').map((e) => e.textContent)).toEqual([en.analytics.quantitySold, en.analytics.revenue, en.analytics.margin]);
+    expect(within(first).getAllByRole('definition').map((e) => e.textContent)).toEqual(['337', '145,210.00 EGP', '100.0%']);
+    expect(productSection().querySelector('table, .overflow-x-auto')).toBeNull();
   });
 
-  it('switching to revenue reorders the phone list too, not only the table', async () => {
-    products = [...EIGHT];
+  it('the bars measure what the list is ranked by: units first, revenue after the switch', async () => {
+    products = [product(1, 100, 50), product(2, 25, 200)];
     cycles = [];
     renderPage();
-    await waitFor(() => expect(shownProducts().length).toBeGreaterThan(0));
+    await waitFor(() => expect(productRows()).toHaveLength(2));
+    expect(productRows().map((r) => barOf(r).style.width)).toEqual(['100%', '25%']);
     fireEvent.click(within(productSection()).getByRole('radio', { name: en.dashboard.byRevenue }));
-    await waitFor(() => expect(namesIn(productCards())[0]).toBe('Product 3'));
-    expect(namesIn(productCards())).toEqual(['Product 3', 'Product 5', 'Product 8', 'Product 1', 'Product 4']);
+    await waitFor(() => expect(shownProducts()).toEqual(['Product 2', 'Product 1']));
+    expect(productRows().map((r) => barOf(r).style.width)).toEqual(['100%', '25%']);
+  });
+
+  it('a losing cycle is red with its size as a bar, a cycle at zero has no bar, and none is wider than the row', async () => {
+    products = [];
+    cycles = [cycle('CYC-01', 500), cycle('CYC-02', -1_000), cycle('CYC-03', 0)];
+    renderPage();
+    await waitFor(() => expect(shownCycles()).toEqual(['CYC-01', 'CYC-03', 'CYC-02']));
+    const [won, even, lost] = cycleRows();
+    expect([won, even, lost].map((r) => barOf(r).style.width)).toEqual(['50%', '0%', '100%']);
+    expect(barOf(won).className).toContain('bg-success');
+    expect(barOf(lost).className).toContain('bg-destructive');
+    expect(within(lost).getByText(/1,000\.00/).closest('.text-destructive')).not.toBeNull();
   });
 });

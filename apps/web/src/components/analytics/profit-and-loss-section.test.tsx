@@ -7,6 +7,7 @@ import en from '@/i18n/locales/en.json';
 import AnalyticsPage from '@/app/[locale]/analytics/page';
 import {
   ProfitAndLossSection,
+  chartBars,
   isQuietPeriod,
   periodParams,
   waterfallRows,
@@ -156,7 +157,7 @@ function renderIn(locale: 'en' | 'ar' = 'en', what: 'section' | 'page' = 'sectio
 
 const line = (key: string) => screen.getByTestId('pnl-waterfall').querySelector<HTMLElement>(`[data-line="${key}"]`);
 const amountOf = (key: string) => line(key)!.querySelector('[data-amount]')!;
-const barOf = (key: string) => line(key)!.querySelector<HTMLElement>('[data-wf-bar]');
+const barOf = (key: string) => line(key)!.querySelector<HTMLElement>('[data-bar]')!;
 const breakdownCalls = () => get.mock.calls.filter(([url]) => url === '/analytics/profit-and-loss/breakdown').map(([, p]) => p);
 /** Opens the tiles folded behind "Show all (N)". */
 const showAll = () => fireEvent.click(screen.getByTestId('pnl-buckets-more'));
@@ -655,12 +656,58 @@ describe('by period', () => {
     expect(tiles().map((t) => t.getAttribute('data-bucket'))).toEqual(['2026-08-01', '2026-08-08', '2026-08-15', '2026-08-22']);
   });
 
-  it('the tiles wrap in a grid — nothing scrolls sideways, so no tile is ever cut at the card’s edge', async () => {
+  it('every column shares the card’s width — nothing scrolls sideways, however many there are', async () => {
+    reply = () => Promise.resolve({ ...PNL, granularity: 'week', buckets: bucketsOf('week', 20) });
     renderIn();
     const strip = await screen.findByTestId('pnl-buckets');
-    expect(strip.className).toContain('grid');
-    expect(strip.className).toContain('auto-fill');
+    showAll();
     expect(strip.className).not.toMatch(/overflow-x/);
+    for (const li of strip.children) expect(li.className.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'flex-1']));
+    // Twenty names do not fit: some hide, and the newest always keeps its own.
+    const names = tiles().map((c) => c.firstElementChild!.firstElementChild!.className);
+    expect(names.some((c) => c.includes('invisible'))).toBe(true);
+    expect(names.at(-1)).not.toContain('invisible');
+  });
+
+  it('the bars: one scale for sales and net profit, a loss red and under the line, sales never below it', async () => {
+    reply = () =>
+      Promise.resolve({
+        ...PNL,
+        granularity: 'week',
+        buckets: [
+          bucket('2026-08-01', '2026-08-01', '2026-08-07', 3_000, 1_000),
+          bucket('2026-08-08', '2026-08-08', '2026-08-14', 0, -1_000),
+          bucket('2026-08-15', '2026-08-15', '2026-08-21', 0, 0),
+        ],
+      });
+    renderIn();
+    await screen.findByTestId('pnl-buckets');
+    const at = (i: number, which: 'sales' | 'net') => {
+      const el = tiles()[i].querySelector<HTMLElement>(`[data-bar="${which}"]`)!;
+      return { bottom: el.style.bottom, height: el.style.height, red: el.className.includes('bg-destructive') };
+    };
+    // From −1,000 to 3,000: the zero line is a quarter of the way up.
+    expect(at(0, 'sales')).toEqual({ bottom: '25%', height: '75%', red: false });
+    expect(at(0, 'net')).toEqual({ bottom: '25%', height: '25%', red: false });
+    expect(at(1, 'net')).toEqual({ bottom: '0%', height: '25%', red: true });
+    expect(at(1, 'sales').height).toBe('0%');
+    expect(at(2, 'net').height).toBe('0%');
+    expect(screen.getByTestId('pnl-chart-top').textContent).toBe('3,000');
+    // The bars and the lines behind them are one height, at every width.
+    const heights = (el: Element) => el.className.split(' ').filter((c) => /(^|:)h-/.test(c));
+    const lines = screen.getByTestId('pnl-chart-top').parentElement!;
+    for (const c of tiles()) {
+      const plot = c.querySelector('[data-bar="net"]')!.parentElement!;
+      expect(heights(plot)).toEqual(heights(lines));
+      expect(heights(plot).filter((h) => h.startsWith('@')).every((h) => h.includes('/chart:'))).toBe(true);
+    }
+  });
+
+  it('all zero, or nothing but losses, still draws: no bar off the chart, no NaN', () => {
+    expect(chartBars([{ salesEgp: 0, netProfitEgp: 0 }])).toEqual({ hi: 0, zero: 0, bars: [{ sales: { bottom: 0, height: 0 }, net: { bottom: 0, height: 0 } }] });
+    const lost = chartBars([{ salesEgp: 0, netProfitEgp: -400 }]);
+    expect(lost.zero).toBe(100);
+    expect(lost.bars[0].net).toEqual({ bottom: 0, height: 100 });
   });
 
   it('a tile opens that bucket’s breakdown; another tile after closing opens its own', async () => {
@@ -725,15 +772,31 @@ describe('the section in its place', () => {
     expect(get).toHaveBeenCalledWith('/analytics/profit-and-loss', { from: '2026-10-01', to: '2026-10-31' });
   });
 
-  it('while it loads: a skeleton in the new shape — the net line, the waterfall rows, the expenses beside the tiles — and no spinner', async () => {
+  it('each line of How it adds up draws its bar where the cascade puts it; a loss marks zero', async () => {
+    renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    for (const r of waterfallRows(PNL).rows) {
+      expect(parseFloat(barOf(r.key).style.insetInlineStart)).toBeCloseTo(r.start, 3);
+      expect(parseFloat(barOf(r.key).style.width)).toBeCloseTo(Math.max(0.6, r.width), 3);
+    }
+    expect(document.querySelector('[data-zero]')).toBeNull();
+    cleanup();
+    reply = () => Promise.resolve({ ...PNL, salesEgp: 100, cogsEgp: 60, grossProfitEgp: 40, expensesEgp: 140, recoveredEgp: 0, otherIncomeEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -100 });
+    renderIn();
+    await screen.findByTestId('pnl-waterfall');
+    expect(barOf('net').className).toContain('bg-destructive');
+    expect(document.querySelectorAll('[data-zero]')).toHaveLength(waterfallRows({ ...PNL, salesEgp: 100, cogsEgp: 60, grossProfitEgp: 40, expensesEgp: 140, recoveredEgp: 0, otherIncomeEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -100 }).rows.length);
+  });
+
+  it('while it loads: a skeleton in the new shape — the chart beside the figures, the waterfall rows — and no spinner', async () => {
     reply = () => new Promise(() => {});
     renderIn();
     const skeleton = await screen.findByTestId('pnl-skeleton');
     expect(skeleton.getAttribute('aria-hidden')).toBe('true');
-    expect(skeleton.children).toHaveLength(3);
+    expect(skeleton.children).toHaveLength(2);
     expect(within(skeleton).getByTestId('pnl-skeleton-hero')).toBeTruthy();
     expect(within(skeleton).getByTestId('pnl-skeleton-waterfall').querySelectorAll('[data-skeleton-line]')).toHaveLength(5);
-    expect(within(skeleton).getByTestId('pnl-skeleton-tiles').querySelectorAll('[data-skeleton-tile]')).toHaveLength(4);
+    expect(within(skeleton).getByTestId('pnl-skeleton-chart').querySelectorAll('[data-skeleton-column]')).toHaveLength(5);
     expect(document.querySelector('.animate-spin')).toBeNull();
     expect(screen.queryByTestId('pnl-net')).toBeNull();
   });

@@ -28,7 +28,7 @@ import { showAllSales } from './support/ui';
  *  repayments, a plan's instalments, a product's batches) get TC-COL-02 and
  *  TC-COL-03 the same way (TC-COL-04); the invoice and the statement also fit
  *  A4 on paper with every column shown (TC-COL-05). The sales list,
- *  Analytics' Top Products, Cycles and Customers also show every column at
+ *  Cycles and Customers also show every column at
  *  1280 (TC-COL-06). The widest rows there are — an 8-digit balance and profit,
  *  a 7-digit loss, a cycle still in setup, a date in August — are found by
  *  search and measured at 1280 and 1440 (TC-COL-07). Every date cell on every
@@ -410,7 +410,6 @@ const LISTS: { name: string; nav: NavKey; columns: number }[] = [
   { name: 'Cycles', nav: 'cycles', columns: 7 },
   { name: 'Lenders', nav: 'lenders', columns: 4 },
   { name: 'Audit logs', nav: 'auditLogs', columns: 6 },
-  { name: 'Analytics top products', nav: 'analytics', columns: 4 },
 ];
 
 // Arabic is drawn in IBM Plex Sans Arabic on every OS since 2026-11-02 (before,
@@ -482,12 +481,10 @@ for (const locale of ['en', 'ar'] as const) {
  * A laptop at 1280: the lists that ran out of room there (2026-11-02, seen in
  * the visual baselines) — the sales list was 1096px in a 974px card, so in
  * Arabic its Date column was cut off at the left edge (in English, at the
- * right); Analytics' Top Products, half the page, was 456px in 426 and lost its
- * Margin column. Every column in sight, every title and cell inside it: TC-COL-06.
+ * right). Every column in sight, every title and cell inside it: TC-COL-06.
  */
 const AT_1280: { name: string; nav: NavKey }[] = [
   { name: 'Sales', nav: 'sales' },
-  { name: 'Analytics top products', nav: 'analytics' },
   // 1060px of columns in a 954px card cut its Actions off (2026-11-02).
   { name: 'Cycles', nav: 'cycles' },
   { name: 'Customers', nav: 'customers' },

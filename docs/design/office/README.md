@@ -8,13 +8,13 @@ How they were made: `BRIEF.md`.
 | Group | Page | B | C | Pick |
 |---|---|---|---|---|
 | Overview | [shell](overview/shell.html) | 72px icon rail, breadcrumb + jump search; phone: raised + (moves Customers/Cycles to More) | group rail + section panel; phone: page chips, More grid | |
-| Overview | [login](overview/login.html) | split screen with brand half, language/theme before sign-in | two steps (email, then password), big fields | |
+| Overview | [login](overview/login.html) | split screen with brand half, language/theme before sign-in | two steps (email, then password), big fields | C (One step at a time) |
 | Overview | [dashboard](overview/dashboard.html) | briefing: 3 headline figures, "Needs attention", rest as rows | timing board: every figure a row on two boards | B (Briefing) |
-| Overview | [analytics](overview/analytics.html) | a tab per report, P&L periods side by side | chart first: bars, waterfall, ranked bars | |
-| Overview | [notifications](overview/notifications.html) | inbox with filters and day groups | list + detail; sheet on phone | |
+| Overview | [analytics](overview/analytics.html) | a tab per report, P&L periods side by side | chart first: bars, waterfall, ranked bars | C (Chart first), with today's Sales cash card instead of the strip |
+| Overview | [notifications](overview/notifications.html) | inbox with filters and day groups | list + detail; sheet on phone | B (Inbox with filters) |
 | Importing | [cycles](importing/cycles.html) | pipeline board: stage lanes, legs by status | list with preview beside it | |
 | Importing | [cycle detail](importing/cycle-detail.html) | big figures + stage track, then tabs | the cycle as its route, with a "ready to settle?" checklist | B |
-| Importing | [new cycle](importing/new-cycle.html) | all 3 steps on one page, running total | accordion, saved steps fold to one line | |
+| Importing | [new cycle](importing/new-cycle.html) | all 3 steps on one page, running total | accordion, saved steps fold to one line | B (One page + live summary) |
 | Importing | [suppliers](importing/suppliers.html) | directory cards, contact buttons | list + full profile | |
 | Catalogue | [products](catalogue/products.html) | dense table, categories as a tree | category rail + preview; categories master–detail | |
 | Catalogue | [product detail](catalogue/product-detail.html) | stat strip + tabs, batch master–detail | profile column, batch lanes, price-history chart | |
@@ -30,4 +30,4 @@ How they were made: `BRIEF.md`.
 | Money | [lender detail](money/lender-detail.html) | one timeline with what we owe after each step | orders down the side, plan as a schedule | |
 | Money | [ledger](money/ledger.html) | each day split In / Out with the net | grouped by category, bars | D (Statement), with cash movement and selected entry details |
 | Money | [partners](money/partners.html) | partners side by side as columns; settlements as a board | All cards and individual profiles, settlement waterfall | C for Partners & Investors and [Settlements](money/partners.html#settlements), core partners only in the profile picker |
-| Money | [settings](money/settings.html) | side menu, rate cards, audit log as sentences | one page, rates in place + converter, diff audit log | |
+| Money | [settings](money/settings.html) | side menu, rate cards, audit log as sentences | one page, rates in place + converter, diff audit log | B, with the filter chips replaced by a dropdown |
