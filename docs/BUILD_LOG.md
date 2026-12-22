@@ -99,6 +99,10 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Phone alerts work on the new server** (owner approved, 2026-12-22): it had no VAPID keys, so only the bell rang. Keys are in
   `~/.config/sf-store/push-vapid.env` and the server's `api.env`. Each partner turns alerts on again, in the app installed
   from admin.sfmotostore.com; the old office's registrations do not carry over.
+- **Costs with no cycle belong to the partners, not to the cycles** (owner, 2026-12-22: "expenses un assigned to cycles should
+  be taken from business money like from the 4 partners shares … not recorded against all cycles"), asked after CYC-2026-0003
+  showed -430: half of the domain (215) and server (645). Replaces the 2026-11-08 rule. A cost investors should also bear is
+  put on its cycle. Being built on `feature/business-costs`; the 860 already shared to cycles 2 and 3 moves with it.
 - **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things
