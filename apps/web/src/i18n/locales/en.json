@@ -166,7 +166,6 @@
     },
     "suppliers": "Suppliers",
     "requests": "Requests",
-    "more": "More",
     "phoneBar": "Main navigation",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
@@ -184,7 +183,9 @@
     "lenders": "Lenders",
     "fxRates": "Exchange rates",
     "onlineOrders": "Online orders",
-    "needsAction": "{count} need action"
+    "needsAction": "{count} need action",
+    "add": "Add",
+    "addTitle": "What are you adding?"
   },
   "auth": {
     "login": "Login",
@@ -239,7 +240,8 @@
       "newSale": "New sale",
       "recordPayment": "Record payment",
       "newCycle": "New cycle",
-      "recordFuel": "Fuel"
+      "recordFuel": "Fuel",
+      "newCustomer": "New customer"
     },
     "topProducts": "Top products",
     "topProductsEmpty": "No sales yet",

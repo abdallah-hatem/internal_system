@@ -19,7 +19,7 @@ export type NavItem = {
   /**
    * The roles allowed to see the entry. Absent means every signed-in role —
    * which is what the sidebar has applied to every entry so far. Narrowing an
-   * entry here narrows it in the sidebar, the phone bar and "More" at once.
+   * entry here narrows it in the sidebar, the phone bar and its menu at once.
    */
   roles?: readonly string[];
   /**
@@ -119,7 +119,7 @@ export const SYSTEM_ITEMS: readonly NavItem[] = [
 
 /**
  * The five places a phone reaches in one tap, in this order; everything else
- * is under "More". They are the daily flow on a phone: look at the day, sell,
+ * is in the menu. They are the daily flow on a phone: look at the day, sell,
  * see who owes, check the shelf, follow the shipments.
  */
 export const PHONE_BAR_KEYS = ['dashboard', 'sales', 'customers', 'inventory', 'cycles'] as const;
@@ -181,7 +181,3 @@ export function isActiveHref(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** "More" is lit when the page is somewhere the bar does not reach itself. */
-export function isMoreActive(pathname: string, barItems: readonly NavItem[]) {
-  return !barItems.some((i) => isActiveHref(pathname, i.href));
-}

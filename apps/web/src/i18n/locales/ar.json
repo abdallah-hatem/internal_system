@@ -166,7 +166,6 @@
     },
     "suppliers": "المورّدون",
     "requests": "طلبات المحلات",
-    "more": "المزيد",
     "phoneBar": "التنقل الرئيسي",
     "openMenu": "فتح القائمة",
     "closeMenu": "إغلاق القائمة",
@@ -184,7 +183,9 @@
     "lenders": "المُقرضون",
     "fxRates": "أسعار الصرف",
     "onlineOrders": "طلبات المتجر",
-    "needsAction": "{count} تحتاج إجراء"
+    "needsAction": "{count} تحتاج إجراء",
+    "add": "إضافة",
+    "addTitle": "ماذا تريد أن تضيف؟"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -239,7 +240,8 @@
       "newSale": "بيع جديد",
       "recordPayment": "تسجيل دفعة",
       "newCycle": "دورة جديدة",
-      "recordFuel": "بنزين"
+      "recordFuel": "بنزين",
+      "newCustomer": "عميل جديد"
     },
     "topProducts": "المنتجات الأكثر مبيعًا",
     "topProductsEmpty": "لا توجد مبيعات بعد",

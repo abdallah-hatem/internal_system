@@ -1,4 +1,5 @@
 'use client';
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { fetchAll, useAllRecords } from '@/lib/list-all';
 import { useServerList } from '@/lib/server-list';
@@ -383,6 +384,7 @@ function PaymentsPageContent() {
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
@@ -410,7 +412,8 @@ function PaymentsPageContent() {
 
       {/* The largest payment, and who paid it (owner 2026-10-22). */}
       <PaymentsSummary />
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + days received */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -630,6 +633,7 @@ function PaymentsPageContent() {
           </div>
         </Dialog>
       )}
+      </PhoneSheet>
     </div>
   );
 }

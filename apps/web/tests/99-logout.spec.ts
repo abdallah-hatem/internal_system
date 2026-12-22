@@ -7,7 +7,7 @@
  *  the query cache behind.
  *
  *  Everything is reached by clicking, as a person does — the header's
- *  account menu on a wide screen, "More" on a phone.
+ *  account menu on a wide screen, the menu on a phone.
  */
 import { test, expect, Page } from '@playwright/test';
 import { PASSWORD } from './support/fixtures';
@@ -184,12 +184,12 @@ test.describe('Signing out', () => {
     expect(await token(page)).toBeNull();
   });
 
-  test('TC-OUT-07: on a phone (390), Log out is in the More menu', async ({ page }) => {
+  test('TC-OUT-07: on a phone (390), Log out is in the menu', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await openLogin(page);
     await signIn(page, PARTNER_A);
 
-    await page.getByTestId('phone-bar').getByRole('button', { name: 'More' }).click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
     const out = page.getByTestId('drawer-logout');
     await expect(out).toBeVisible();
     await expect(out).toHaveAttribute('type', 'button');
@@ -200,12 +200,12 @@ test.describe('Signing out', () => {
     expect(await token(page)).toBeNull();
   });
 
-  test('TC-OUT-08: on a phone in Arabic, More → Log out lands on the Arabic login page', async ({ page }) => {
+  test('TC-OUT-08: on a phone in Arabic, menu → Log out lands on the Arabic login page', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await openLogin(page, 'ar');
     await signIn(page, PARTNER_A, 'ar');
 
-    await page.getByTestId('phone-bar').getByRole('button', { name: 'المزيد' }).click();
+    await page.getByTestId('open-menu').filter({ visible: true }).first().click();
     await page.getByTestId('drawer-logout').click();
     await expect(page).toHaveURL(/\/ar\/login$/);
   });

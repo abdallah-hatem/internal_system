@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { Suspense, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
@@ -332,6 +333,7 @@ function InventoryPageContent() {
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
@@ -351,7 +353,8 @@ function InventoryPageContent() {
 
       {/* The Products tab's two cards (owner 2026-10-22). */}
       <StockSummary testId="inventory-summary" />
-
+      </PhoneCluster>
+      <PhoneSheet>
       {canReceive && showReceive && <ReceiveStockList />}
 
       {/* Search and filters: category, stock, samples (owner 2026-12-01) */}
@@ -722,6 +725,7 @@ function InventoryPageContent() {
           pageSize={list.pageSize}
         />
       )}
+      </PhoneSheet>
     </div>
   );
 }

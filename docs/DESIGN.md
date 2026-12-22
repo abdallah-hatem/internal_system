@@ -27,7 +27,18 @@
 ## Motion & Responsiveness
 - Subtle 160ms transitions for hover/active/theme states; respect `prefers-reduced-motion`.
 - Full RTL mirroring for Arabic (`dir="rtl"`), including sidebar position, route progress tracks, and directional icons.
-- Desktop (`≥ 1160px`): persistent 228px dark sidebar + 69px header. Tablet/Mobile (`< 1160px`): compact top bar with drawer trigger, brand mark, language toggle, and theme toggle; 2×2 KPI grid on phones (`390px`).
+- Desktop (`≥ 1160px`): persistent 228px dark sidebar + 69px header. Tablet (`768–1159px`): compact top bar with drawer trigger, brand mark, language toggle, and theme toggle. Phone (`< 768px`): the phone layout below.
+
+## Phone layout (owner, 2026-12-22: "the dashboard cluster, with the app bar from A")
+
+- **Dark above, sheet below.** The header, a page's title and its headline figures are dark in both themes. Everything else is a sheet with 24px shoulders that slides up over them. Wrap the two parts of a page in [PhoneCluster and PhoneSheet](../apps/web/src/components/layout/phone-cluster.tsx); a page with neither is all sheet. The look is one block in `globals.css` ("Phone layout"); do not restyle it per page.
+- **Headline figures swipe** sideways in one row (`phone-swipe`), about three quarters of the width each, so the next one shows.
+- **The dock** floats at the foot: five places, the open one red with its short name (icon only below 360px), and the red add button beside it. The red moves at once, never faded. Anything pinned to the foot of a page sits above it: `5.25rem + --phone-bar-inset`.
+- **Add** opens a sheet with what the reader's role may create. Each line lands on the list that owns the form, with `?new=1`.
+- **The menu** opens from the header as a grid of every page, with language, theme and Log out, which the phone header does not hold.
+- **The header names the page** once its title has scrolled away. Give an `h1` a `data-short-title` when its text is too long for that.
+- **Nothing behind the frame scrolls.** `html` and `body` are held at the frame's height. A `100vh` body behind a `100dvh` frame let iOS push the header off the screen.
+- Named colours for the dark: `night-*`.
 
 ## Pagination
 

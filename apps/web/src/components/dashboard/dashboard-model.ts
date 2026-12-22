@@ -111,6 +111,20 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
   { key: 'newCycle', href: '/cycles/new', roles: CYCLE_ROLES },
 ];
 
+/** What the phone's add button offers: the quick actions, and a new customer (owner, 2026-12-22). */
+export type PhoneActionKey = QuickActionKey | 'newCustomer';
+const [NEW_SALE, RECORD_PAYMENT, NEW_CYCLE] = QUICK_ACTIONS;
+const PHONE_ACTIONS: readonly { key: PhoneActionKey; href: string; roles: readonly string[] }[] = [
+  NEW_SALE,
+  RECORD_PAYMENT,
+  { key: 'newCustomer', href: '/customers?new=1', roles: SELLING_ROLES },
+  NEW_CYCLE,
+];
+
+export function phoneActionsFor(role: string | undefined) {
+  return PHONE_ACTIONS.filter((a) => allows(a.roles, role));
+}
+
 export function allows(roles: readonly string[] | undefined, role: string | undefined): boolean {
   if (!roles) return true;
   return role !== undefined && roles.includes(role);

@@ -275,7 +275,7 @@ export function ShopSettingsForm({
       </Panel>
 
       {/* Pinned while the long form scrolls: Save is never only at the end. */}
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-[10px] border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+      <div className="sticky bottom-0 max-md:bottom-[calc(5.25rem+var(--phone-bar-inset))] z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-[10px] border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
         {refusal && (
           <p role="alert" data-testid="shop-settings-error" className="me-auto text-sm font-medium text-destructive">
             {refusal}

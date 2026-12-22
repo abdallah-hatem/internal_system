@@ -1,84 +1,137 @@
 'use client';
 
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Menu } from '@/components/ui/icons';
-import { Link } from '../../i18n/navigation';
-import { isActiveHref, isMoreActive, type NavItem } from './nav-model';
+import { Banknote, Plus, Ship, Tag, Users, type IconComponent } from '@/components/ui/icons';
+import { phoneActionsFor, type PhoneActionKey } from '@/components/dashboard/dashboard-model';
+import { Link } from '@/i18n/navigation';
+import { useEscapeToClose } from '@/lib/use-escape-to-close';
+import { isActiveHref, type NavItem } from './nav-model';
 
-type Icon = React.ComponentType<{ className?: string }>;
+const ACTION_ICONS: Record<PhoneActionKey, IconComponent> = {
+  newSale: Tag,
+  recordPayment: Banknote,
+  newCustomer: Users,
+  newCycle: Ship,
+};
 
 /**
- * The phone's way around the app: the five daily places one tap away, and
- * "More" for the rest — which opens the same grouped menu the sidebar shows.
+ * The phone's dock (owner, 2026-12-22, option A's bar): five places one tap
+ * away on a dark bar floating over the page, the open one in red with its
+ * name, and the add button beside it. Every other page is behind the menu
+ * button in the header.
  *
- * Below `md` only. It is fixed to the foot of the screen, so the shell pads the
- * page by its height (plus the home-indicator inset) or the last row and a
- * page's own buttons would sit underneath it. Modals open at z-50, above it.
- *
- * The order follows the document's direction: under Arabic the row lays out
- * right to left, so Dashboard is at the right-hand edge where a reader starts.
+ * The red moves at once, never faded (owner, same day). Below 360px the open
+ * place keeps its icon only, so five 44px targets still fit.
  */
 export function PhoneBar({
   items,
   icons,
   pathname,
-  menuOpen,
-  onMore,
+  role,
 }: {
   items: readonly NavItem[];
-  icons: Record<string, Icon>;
+  icons: Record<string, IconComponent>;
   pathname: string;
-  menuOpen: boolean;
-  onMore: () => void;
+  role: string | undefined;
 }) {
   const t = useTranslations('nav');
-  const moreActive = menuOpen || isMoreActive(pathname, items);
-  const cell = `
-    flex min-h-14 flex-col items-center justify-center gap-0.5 px-1
-    text-[11px] font-medium leading-tight cursor-pointer select-none
-    touch-manipulation
-  `;
-  const tone = (active: boolean) =>
-    active ? 'text-primary' : 'text-muted-foreground active:text-foreground';
+  const [adding, setAdding] = useState(false);
+  const actions = phoneActionsFor(role);
 
   return (
-    <nav
-      aria-label={t('phoneBar')}
-      data-testid="phone-bar"
-      data-print-hide
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[var(--phone-bar-inset)] md:hidden"
-    >
-      <ul className="flex">
-        {items.map((item) => {
-          const Icon = icons[item.key];
-          const active = !menuOpen && isActiveHref(pathname, item.href);
-          return (
-            <li key={item.key} className="min-w-0 flex-1">
-              <Link
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={`${cell} ${tone(active)}`}
-              >
-                {Icon && <Icon className="h-5 w-5" />}
-                <span className="max-w-full truncate">{t(`short.${item.key}` as never)}</span>
-              </Link>
-            </li>
-          );
-        })}
-        <li className="min-w-0 flex-1">
+    <>
+      <nav
+        aria-label={t('phoneBar')}
+        data-testid="phone-bar"
+        data-print-hide
+        className="fixed inset-x-3 bottom-[calc(0.75rem+var(--phone-bar-inset))] z-30 flex gap-2 md:hidden"
+      >
+        <ul className="flex h-[60px] min-w-0 flex-1 items-center justify-between rounded-[22px] bg-[var(--phone-dock)] px-1.5 shadow-[0_10px_26px_-8px_rgb(0_0_0/0.6)] ring-1 ring-night-line ring-inset">
+          {items.map((item) => {
+            const Icon = icons[item.key];
+            const active = isActiveHref(pathname, item.href);
+            return (
+              <li key={item.key} className="min-w-0">
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex h-12 min-w-11 touch-manipulation select-none items-center justify-center gap-1.5 rounded-[16px] text-[13px] font-bold ${
+                    active ? 'bg-night-red px-3 text-night-text max-[359px]:px-0' : 'text-night-soft active:text-night-text'
+                  }`}
+                >
+                  {Icon && <Icon className="size-[22px] shrink-0" />}
+                  <span className={active ? 'truncate max-[359px]:sr-only' : 'sr-only'}>
+                    {t(`short.${item.key}` as never)}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {actions.length > 0 && (
           <button
             type="button"
-            onClick={onMore}
-            data-testid="open-menu"
-            aria-expanded={menuOpen}
+            data-testid="phone-add"
+            aria-label={t('add')}
             aria-haspopup="dialog"
-            className={`${cell} w-full ${tone(moreActive)}`}
+            aria-expanded={adding}
+            onClick={() => setAdding(true)}
+            className="flex size-[60px] shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[22px] bg-night-red text-night-text shadow-[0_10px_24px_-8px_rgb(216_34_44/0.7)] active:scale-95"
           >
-            <Menu className="h-5 w-5" />
-            <span className="max-w-full truncate">{t('more')}</span>
+            <Plus className="size-6" />
           </button>
-        </li>
-      </ul>
-    </nav>
+        )}
+      </nav>
+      {adding && <AddSheet actions={actions} onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+/** What the add button opens: each line lands on the list that owns the form. */
+function AddSheet({ actions, onClose }: { actions: ReturnType<typeof phoneActionsFor>; onClose: () => void }) {
+  const t = useTranslations('nav');
+  const td = useTranslations('dashboard');
+  useEscapeToClose(onClose);
+  return (
+    <div data-print-hide className="md:hidden">
+      <div data-testid="phone-add-scrim" className="fixed inset-0 z-[45] bg-night-scrim" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('addTitle')}
+        data-testid="phone-add-sheet"
+        className="phone-sheet-in fixed inset-x-0 bottom-0 z-50 rounded-t-[24px] bg-card px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] pt-3 text-card-foreground"
+      >
+        <button
+          type="button"
+          autoFocus
+          onClick={onClose}
+          aria-label={t('closeMenu')}
+          className="mx-auto -mt-3 flex h-7 w-20 cursor-pointer items-center justify-center rounded-full"
+        >
+          <span aria-hidden="true" className="h-[5px] w-10 rounded-full bg-border" />
+        </button>
+        <h2 className="apex-heading mb-1 text-2xl font-extrabold">{t('addTitle')}</h2>
+        <ul className="divide-y divide-border">
+          {actions.map((action) => {
+            const Icon = ACTION_ICONS[action.key];
+            return (
+              <li key={action.key}>
+                <Link
+                  href={action.href}
+                  onClick={onClose}
+                  data-testid={`phone-add-${action.key}`}
+                  className="flex min-h-[60px] touch-manipulation items-center gap-3.5 text-base font-bold active:text-primary"
+                >
+                  <Icon aria-hidden="true" className="size-6 text-muted-foreground" />
+                  {td(`actions.${action.key}`)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
   );
 }

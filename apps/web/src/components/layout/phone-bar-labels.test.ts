@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * The phone bar has six equal cells; at 320px each holds about 45px of 11px
- * text. "Dashboard", "Customers" and "Inventory" (nine letters) were cut to
+ * The phone bar names only the open place, beside four icons and the add
+ * button. A long name would push the icons under 44px. Before the dock, "Dashboard", "Customers" and "Inventory" (nine letters) were cut to
  * "Dashb…", "Custo…", "Invent…" there, and "Dashboa…" even at 375 (UI audit
  * 2026-11, M14), while "Cycles" fitted. Arabic letters are narrower: every
  * Arabic label, eight letters at most, showed whole at 320. jsdom measures no
@@ -17,8 +17,8 @@ const bar = readFileSync(join(__dirname, 'phone-bar.tsx'), 'utf8');
 
 describe('phone bar labels fit a 320px phone', () => {
   for (const [locale, messages] of [['en', en], ['ar', ar]] as const) {
-    it(`${locale}: every label, More included, is ${LIMIT[locale]} letters or fewer`, () => {
-      const labels = [...Object.values(messages.nav.short), messages.nav.more];
+    it(`${locale}: every label is ${LIMIT[locale]} letters or fewer`, () => {
+      const labels = Object.values(messages.nav.short);
       expect(Object.keys(messages.nav.short).sort()).toEqual(['customers', 'cycles', 'dashboard', 'inventory', 'sales']);
       for (const label of labels) {
         expect(label.trim()).not.toBe('');

@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
 
@@ -218,6 +219,7 @@ export default function CategoriesPage() {
 
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
@@ -233,7 +235,8 @@ export default function CategoriesPage() {
           </button>
         )}
       </div>
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search Toolbar */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -555,6 +558,7 @@ export default function CategoriesPage() {
           </div>
         </Dialog>
       )}
+      </PhoneSheet>
     </div>
   );
 }

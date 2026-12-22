@@ -1,4 +1,5 @@
 'use client';
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
 import { fetchAll, useAllRecords } from '@/lib/list-all';
@@ -776,6 +777,7 @@ function SalesPageContent() {
 
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
@@ -803,7 +805,8 @@ function SalesPageContent() {
 
       {/* The sale that brought in the most and the largest one (owner 2026-10-18). */}
       <SalesSummary onOpen={(id) => void openOrderById(id).catch((e) => addToast(apiError(e, tc('error')), 'error'))} />
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + Buyer + Status Dropdown + Dates */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -1651,6 +1654,7 @@ function SalesPageContent() {
           </ValidatedForm>
         </Dialog>
       )}
+      </PhoneSheet>
     </div>
   );
 }

@@ -49,7 +49,7 @@ export function AccountMenu() {
           type="button"
           aria-label={t('accountMenu')}
           data-testid="account-menu-trigger"
-          className="flex cursor-pointer items-center gap-2 rounded-lg ps-3 pe-1 py-1 border-s border-border hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary-500"
+          className="flex cursor-pointer items-center gap-2 rounded-lg ps-3 pe-1 py-1 border-s border-border max-md:border-0 max-md:ps-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary-500"
         >
           {/* Was a hardcoded "A / Admin / Core Partner", so every partner
               saw the same name and could not tell whose session they were
@@ -109,7 +109,7 @@ function AccountMenuSkeleton() {
     <div
       data-testid="account-menu-skeleton"
       aria-hidden="true"
-      className="skeleton-appear flex items-center gap-2 rounded-lg ps-3 pe-1 py-1 border-s border-border"
+      className="skeleton-appear flex items-center gap-2 rounded-lg ps-3 pe-1 py-1 border-s border-border max-md:border-0 max-md:ps-1"
     >
       <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
       <span className="hidden sm:block">

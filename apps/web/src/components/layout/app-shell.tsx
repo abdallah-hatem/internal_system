@@ -3,7 +3,7 @@
 import { useTranslations, useLocale } from 'next-intl';
 import { Link, usePathname } from '../../i18n/navigation';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../lib/auth-context';
 import { useDrawnRole } from '../../lib/can';
 import { ToastProvider, ToastBridge } from '../ui/toast';
@@ -24,6 +24,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   Package,
   Route,
   Scale,
@@ -32,14 +33,17 @@ import {
   ShoppingBag,
   ShoppingCart,
   Store,
+  Sun,
   Tag,
   Truck,
   Users,
   X,
+  type IconComponent,
 } from '@/components/ui/icons';
 
 import { PhoneBar } from './phone-bar';
 import { ThemeToggle } from './theme-toggle';
+import { useTheme } from '../../lib/theme-context';
 import { AssistantChat, AssistantChatBarButton } from '@/components/assistant/assistant-chat';
 import { ENABLED_FEATURES } from '../../lib/features';
 import {
@@ -53,11 +57,10 @@ import {
 import { BRAND_NAME, BrandMark } from './brand-mark';
 import { useShopNeedsActionCount } from '@/components/online-orders/use-shop-counts';
 
-type Icon = React.ComponentType<{ className?: string }>;
 
 /** The icon for each nav key. What the menu holds, and who sees it, lives in
  *  `nav-model.ts`; only the drawing is decided here. */
-const NAV_ICONS: Record<string, Icon> = {
+const NAV_ICONS: Record<string, IconComponent> = {
   dashboard: LayoutDashboard,
   analytics: BarChart3,
   cycles: Route,
@@ -82,6 +85,10 @@ const NAV_ICONS: Record<string, Icon> = {
   fxRates: ArrowLeftRight,
   settings: Settings,
 };
+
+/** A setting in the phone's menu sheet: language, light or dark. */
+const PHONE_SETTING =
+  'flex min-h-[50px] cursor-pointer items-center gap-2.5 rounded-[14px] border border-night-line bg-[var(--phone-dock)] px-3.5 text-start text-sm font-semibold text-night-soft active:bg-night-tile';
 
 function NavLink({
   item,
@@ -114,9 +121,11 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       className={`
         flex items-center gap-3 rounded-[6px] px-3 py-2.5 text-sm font-semibold
+        max-md:min-h-[82px] max-md:min-w-0 max-md:flex-col max-md:items-start max-md:justify-between max-md:gap-1.5
+        max-md:rounded-[14px] max-md:p-3 max-md:text-[13px] max-md:leading-tight relative
         ${active
           ? 'bg-[#D8222C] text-white shadow-xs'
-          : 'text-[#CCD0D9] hover:bg-white/10 hover:text-white'}
+          : 'text-[#CCD0D9] hover:bg-white/10 hover:text-white max-md:bg-night-tile'}
       `}
     >
       <Icon className={`h-[18px] w-[18px] flex-shrink-0 ${active ? 'text-white' : 'text-[#9BA3B4]'}`} />
@@ -125,7 +134,7 @@ function NavLink({
         <span
           data-testid={`nav-badge-${item.key}`}
           aria-label={badgeLabel}
-          className={`ms-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 tabular-nums ${
+          className={`ms-auto min-w-5 max-md:absolute max-md:end-2.5 max-md:top-2.5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 tabular-nums ${
             active ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
           }`}
         >
@@ -144,17 +153,32 @@ export function AppShell({
   const t = useTranslations('nav');
   const locale = useLocale();
   const pathname = usePathname();
+  const { theme, toggleTheme } = useTheme();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  // One reading of the role for every surface, so the sidebar, "More" and the
+  // On a phone the page's title slides under the sheet; the header then says
+  // where you are. Read off the page's own h1, so it names a record too.
+  const [scrolled, setScrolled] = useState({ path: '', text: '' });
+  const mainRef = useRef<HTMLElement>(null);
+  const onPageScroll = () => {
+    const main = mainRef.current;
+    if (!main) return;
+    main.style.setProperty('--cluster-fade', String(Math.max(0, 1 - main.scrollTop / 170)));
+    const h1 = main.scrollTop > 48 ? main.querySelector('h1') : null;
+    // The dashboard's h1 is a greeting, too long for the header: it names itself.
+    setScrolled({ path: pathname, text: h1?.dataset.shortTitle ?? h1?.textContent?.trim() ?? '' });
+  };
+  // One reading of the role for every surface, so the sidebar, the phone menu and the
   // phone bar cannot disagree about what this person may open.
   const drawnRole = useDrawnRole();
   const groups = navForRole(drawnRole, NAV_GROUPS, ENABLED_FEATURES);
   const systemItems = systemForRole(drawnRole);
   const barItems = phoneBarItems(drawnRole, NAV_GROUPS, ENABLED_FEATURES);
+  // Another page's title is never carried onto this one.
+  const scrolledTitle = scrolled.path === pathname ? scrolled.text : '';
   const isLoginPage = pathname.includes('/login');
   const shopNeedsAction = useShopNeedsActionCount(
     !isLoginPage && !isLoading && Boolean(user) && groups.some((g) => g.items.some((i) => i.key === 'onlineOrders')),
@@ -201,15 +225,18 @@ export function AppShell({
       <ToastBridge />
       <div data-app-frame className="relative flex h-dvh overflow-hidden bg-background text-foreground" dir={locale === 'ar' ? 'rtl' : 'ltr'}>
       {sidebarOpen && (
-        <div data-print-hide data-testid="drawer-scrim" className="fixed inset-x-0 bottom-0 top-16 bg-black/50 z-[45] lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div data-print-hide data-testid="drawer-scrim" className="fixed inset-x-0 bottom-0 top-0 md:top-16 bg-black/50 z-[45] lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       {/* Apex Obsidian Sidebar (--apex-sidebar) — never on paper (globals.css, print). */}
       <aside data-print-hide className={`
         fixed lg:static inset-y-0 ${locale === 'ar' ? 'right-0' : 'left-0'}
         w-[232px] bg-[var(--apex-sidebar)] text-white border-e border-white/10 z-50
+        max-md:inset-x-0 max-md:top-auto max-md:w-full max-md:rounded-t-[24px] max-md:border-0 max-md:bg-[var(--phone-dock)]
         transform transition-transform duration-200 ease-in-out
-        ${sidebarOpen ? 'translate-x-0' : locale === 'ar' ? 'translate-x-full lg:translate-x-0' : '-translate-x-full lg:translate-x-0'}
+        ${sidebarOpen
+          ? 'translate-x-0 translate-y-0'
+          : `max-md:translate-y-full ${locale === 'ar' ? 'md:translate-x-full lg:translate-x-0' : 'md:-translate-x-full lg:translate-x-0'}`}
       `}>
         <div className="flex items-center justify-between h-[69px] px-4 border-b border-white/10">
           <Link href="/dashboard" className="flex items-center gap-2 text-white">
@@ -225,13 +252,13 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="scrollbar-clean flex h-[calc(100dvh-69px)] flex-col overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+        <nav className="scrollbar-clean flex h-[calc(100dvh-69px)] flex-col overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] max-md:grid max-md:h-auto max-md:max-h-[calc(88dvh-69px)] max-md:grid-cols-3 max-md:gap-2">
           {groups.map((group) => (
-            <div key={group.key} className="mb-4">
-              <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+            <div key={group.key} className="mb-4 max-md:contents">
+              <p className="max-md:sr-only px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                 {t(`groups.${group.key}` as any)}
               </p>
-              <div className="space-y-0.5">
+              <div className="max-md:contents md:space-y-0.5">
                 {group.items.map((item) => (
                   <NavLink
                     key={item.key}
@@ -247,8 +274,8 @@ export function AppShell({
             </div>
           ))}
 
-          <div className="mt-auto border-t border-white/15 pt-3">
-            <div className="space-y-0.5">
+          <div className="mt-auto border-t border-white/15 pt-3 max-md:contents">
+            <div className="max-md:contents md:space-y-0.5">
               {systemItems.map((item) => (
                 <NavLink
                   key={item.key}
@@ -259,6 +286,26 @@ export function AppShell({
                 />
               ))}
             </div>
+            {/* The header has no room for these two on a phone. */}
+            <div className="col-span-3 mt-1 grid grid-cols-2 gap-2 md:hidden">
+              <button
+                type="button"
+                data-testid="drawer-language"
+                onClick={() => switchLocale(locale === 'ar' ? 'en' : 'ar')}
+                className={PHONE_SETTING}
+              >
+                <Globe aria-hidden="true" className="size-5 text-night-muted" />
+                {locale === 'ar' ? 'English' : 'العربية'}
+              </button>
+              <button type="button" data-testid="drawer-theme" onClick={toggleTheme} className={PHONE_SETTING}>
+                {theme === 'dark' ? (
+                  <Sun aria-hidden="true" className="size-5 text-night-muted" />
+                ) : (
+                  <Moon aria-hidden="true" className="size-5 text-night-muted" />
+                )}
+                {theme === 'dark' ? t('lightMode') : t('darkMode')}
+              </button>
+            </div>
             <button
               type="button"
               data-testid="drawer-logout"
@@ -268,7 +315,7 @@ export function AppShell({
                 setSigningOut(true);
                 void logout();
               }}
-              className="lg:hidden mt-1 flex w-full cursor-pointer items-center gap-3 rounded-[6px] px-3 py-2.5 text-start text-sm font-semibold text-[#CCD0D9] hover:bg-white/10 hover:text-white disabled:cursor-wait disabled:opacity-70"
+              className="lg:hidden col-span-3 mt-1 flex w-full cursor-pointer items-center gap-3 rounded-[6px] px-3 py-2.5 text-start text-sm font-semibold text-[#CCD0D9] hover:bg-white/10 hover:text-white disabled:cursor-wait disabled:opacity-70"
             >
               <LogOut aria-hidden="true" className="h-[18px] w-[18px] flex-shrink-0 rtl:-scale-x-100" />
               <span>{t('logout')}</span>
@@ -280,13 +327,13 @@ export function AppShell({
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Apex Top bar (69px) */}
-        <header data-print-hide className="h-[69px] bg-card border-b border-border flex items-center justify-between px-4 lg:px-7">
+        <header data-print-hide data-cockpit="header" className="h-[69px] shrink-0 bg-card border-b border-border flex items-center justify-between px-4 lg:px-7 max-md:h-[calc(56px+env(safe-area-inset-top,0px))] max-md:border-0 max-md:ps-2 max-md:pe-3 max-md:pt-[env(safe-area-inset-top,0px)]">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
             data-testid="open-menu"
             aria-label={t('openMenu')}
-            className="hidden md:flex lg:hidden -ms-2 h-10 w-10 cursor-pointer items-center justify-center rounded-[6px] border border-border bg-card text-muted-foreground hover:text-foreground"
+            className="flex lg:hidden h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-foreground md:-ms-2 md:h-10 md:w-10 md:border md:border-border md:bg-card md:text-muted-foreground md:hover:text-foreground"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -296,8 +343,19 @@ export function AppShell({
             data-testid="topbar-brand"
             className="flex items-center gap-2 text-foreground lg:hidden"
           >
-            <BrandMark size={24} showWordmark />
+            <span className={scrolledTitle ? 'hidden' : 'contents'}>
+              <BrandMark size={24} showWordmark />
+            </span>
           </Link>
+          {scrolledTitle && (
+            <span
+              data-testid="phone-page-title"
+              aria-hidden="true"
+              className="apex-heading min-w-0 truncate text-xl font-extrabold text-foreground md:hidden"
+            >
+              {scrolledTitle}
+            </span>
+          )}
 
           <span className="hidden lg:inline-flex items-center gap-2 text-sm font-bold text-foreground">
             {locale === 'ar' ? 'مكتب الشركاء' : 'Partner office'}
@@ -307,7 +365,7 @@ export function AppShell({
               no chevron on the language switch keep the row inside 390px. */}
           <div className="ms-auto flex items-center gap-1.5 sm:gap-2.5">
             {/* Language Switcher */}
-            <div className="relative">
+            <div className="relative max-md:hidden">
               <button
                 type="button"
                 onClick={() => setLangOpen(!langOpen)}
@@ -341,7 +399,9 @@ export function AppShell({
             <AssistantChatBarButton />
 
             {/* Apex Light/Dark Theme Toggle */}
-            <ThemeToggle />
+            <div className="max-md:hidden">
+              <ThemeToggle />
+            </div>
 
             <NotificationBell />
 
@@ -349,14 +409,18 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Page content */}
-        {/* Below md the page is padded by the phone bar's height and the
-            home-indicator inset, so the last row and a page's own buttons
-            can always be scrolled clear of the bar. Nothing else floats over
-            a phone's page: the chat opens from the top bar there. From md up
-            the padding clears the floating chat button. */}
-        <main className="scrollbar-clean relative flex-1 overflow-y-auto px-4 pt-4 pb-[calc(5rem+var(--phone-bar-inset))] sm:px-6 sm:pt-6 md:pb-20">
-          {children}
+        {/* Page content. On a phone the page is a sheet with rounded shoulders
+            over the header's dark (globals.css, "Phone layout"), padded by the
+            dock's height so its last row can always be scrolled clear. From md
+            up the padding clears the floating chat button. */}
+        <main
+          ref={mainRef}
+          onScroll={onPageScroll}
+          className="scrollbar-clean relative flex-1 overflow-y-auto md:px-6 md:pt-6 md:pb-20"
+        >
+          <div data-phone-page className="md:contents">
+            {children}
+          </div>
         </main>
       </div>
 
@@ -367,8 +431,7 @@ export function AppShell({
         items={barItems}
         icons={NAV_ICONS}
         pathname={pathname}
-        menuOpen={sidebarOpen}
-        onMore={() => setSidebarOpen((open) => !open)}
+        role={drawnRole}
       />
     </div>
     </ToastProvider>

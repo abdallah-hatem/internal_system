@@ -56,7 +56,7 @@ async function expectStart(scope: Locator, locale: Locale, what: string) {
   expect(found.filter((f) => !f.endsWith(`:${want}`)), `${what} (${locale})`).toEqual([]);
 }
 
-/** The menu as a person uses it: the sidebar at 1440; on a phone the bar, or More and the menu. */
+/** The menu as a person uses it: the sidebar at 1440; on a phone the bar, or the header's menu. */
 async function go(page: Page, locale: Locale, name: string, phone: boolean) {
   const m = messages(locale);
   if (phone) {
@@ -65,9 +65,7 @@ async function go(page: Page, locale: Locale, name: string, phone: boolean) {
     if ((await inBar.count()) > 0) {
       await inBar.click();
     } else {
-      // In Arabic, More sits bottom-left — under the dev server's own Next.js
-      // badge, which takes the pointer. Not part of the app; tap past it.
-      await bar.getByRole('button', { name: m.nav.more, exact: true }).dispatchEvent('click');
+      await page.getByTestId('open-menu').filter({ visible: true }).first().click();
       const link = page.locator('aside').getByRole('link', { name, exact: true });
       await link.scrollIntoViewIfNeeded();
       await link.click();

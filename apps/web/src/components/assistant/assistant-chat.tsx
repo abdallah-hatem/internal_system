@@ -73,7 +73,7 @@ export function AssistantChatBarButton() {
       onClick={openChat}
       aria-label={t('open')}
       title={t('open')}
-      className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] bg-primary text-primary-foreground transition-colors hover:bg-primary/90 md:hidden print:hidden"
+      className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-foreground active:bg-muted md:hidden print:hidden"
     >
       <Bot className="h-5 w-5" />
     </button>

@@ -1,4 +1,5 @@
 'use client';
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { useAllRecords } from '@/lib/list-all';
 import { cycleChoices, useRemainderLabel, type CycleListRow } from '@/lib/cycle-options';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -274,6 +275,7 @@ export default function SettlementsPage() {
   };
   return (
     <div className="space-y-5">
+      <PhoneCluster className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Scale className="h-6 w-6 text-primary" /> {t('title')}
@@ -323,7 +325,8 @@ export default function SettlementsPage() {
       <SettlementWarnings warnings={warnings} />
 
       <ListCapNotice capped={capped} count={settlements.length} />
-
+      </PhoneCluster>
+      <PhoneSheet className="space-y-5">
       {isLoading ? (
         <SettlementsSkeleton showSplit={may.calculate} />
       ) : !list.length ? (
@@ -482,6 +485,7 @@ export default function SettlementsPage() {
           onClose={() => setStockPrompt(null)}
         />
       )}
+      </PhoneSheet>
     </div>
   );
 }

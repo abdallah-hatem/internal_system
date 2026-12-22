@@ -203,7 +203,7 @@ function EditorScreen({ productId }: Props) {
       </ValidatedForm>
       {/* Center on the editor column and reserve room for the final fields. */}
       <div className="flex h-16 justify-center print:hidden">
-        <footer className="fixed bottom-[calc(4rem+var(--phone-bar-inset))] z-20 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card p-2 shadow-lg md:bottom-2 [&_button]:flex-1 [&_button]:justify-center">
+        <footer className="fixed bottom-[calc(5.25rem+var(--phone-bar-inset))] z-20 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card p-2 shadow-lg md:bottom-2 [&_button]:flex-1 [&_button]:justify-center">
           <FormActions
             form={formId}
             onCancel={cancel}

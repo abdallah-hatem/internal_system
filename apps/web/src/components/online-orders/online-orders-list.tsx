@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -91,12 +92,15 @@ export function OnlineOrdersList() {
   const period = list.get('period');
   return (
     <div className="mx-auto max-w-7xl space-y-5">
+      <PhoneCluster className="space-y-5">
       <OnlineOrdersSummary
         status={status}
         counts={list.meta?.counts as OrderCounts | undefined}
         onFilter={(value) => list.set('status', value)}
         loading={list.isLoading && !list.meta}
       />
+      </PhoneCluster>
+      <PhoneSheet className="space-y-5">
       <div className="flex flex-wrap items-center gap-2.5">
         <SearchField
           value={list.search}
@@ -309,6 +313,7 @@ export function OnlineOrdersList() {
       {openId && hydrated && (
         <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} />
       )}
+      </PhoneSheet>
     </div>
   );
 }

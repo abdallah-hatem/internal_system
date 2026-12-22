@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { useLocale, useTranslations } from 'next-intl';
 import { useTopProductsBy } from '@/components/dashboard/top-products-by';
 import { Segmented } from '@/components/ui/segmented';
@@ -184,11 +185,13 @@ export default function AnalyticsPage() {
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
       </div>
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Loading: every section keeps its frame and heading; its body is traced. */}
       {isLoading && <LoadingStatus />}
 
@@ -384,6 +387,7 @@ export default function AnalyticsPage() {
           </>
         )}
       </section>
+      </PhoneSheet>
     </div>
   );
 }

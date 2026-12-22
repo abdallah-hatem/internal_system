@@ -1,4 +1,5 @@
 'use client';
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 
 import { useTranslations } from 'next-intl';
@@ -138,8 +139,9 @@ export default function PartnersPage() {
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-5">
+      <PhoneCluster className="space-y-5">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="font-display text-2xl font-extrabold uppercase text-foreground">{t('title')}</h1>
+        <h1 className="text-2xl font-extrabold text-foreground">{t('title')}</h1>
         {/* One row per participation rather than per person: a partner on four
             cycles is four lines, which is what anyone checking the figures
             against a cycle needs. The per-person totals are the sum. */}
@@ -176,7 +178,8 @@ export default function PartnersPage() {
           {tc('export')}
         </button>
       </div>
-
+      </PhoneCluster>
+      <PhoneSheet className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           id="partner-picker"
@@ -324,6 +327,7 @@ export default function PartnersPage() {
         ))}
       {/* Keep the same instance while participation loads so an open period picker stays open. */}
       {!current && !isError && (isLoading || corePartners.length > 0) && <RunningCostsSection />}
+      </PhoneSheet>
     </div>
   );
 }

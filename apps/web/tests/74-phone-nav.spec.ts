@@ -3,8 +3,8 @@
  *  TEST SUITE: Getting around on a phone
  * ═══════════════════════════════════════════════════════════════════════
  *  Below 768px the app had only a hamburger in the corner and a search box
- *  that did nothing. Now a bar at the foot holds the five daily places, and
- *  "More" opens the full grouped menu. The search box is gone everywhere.
+ *  that did nothing. Now a dock at the foot holds the five daily places and the
+ *  add button, and the header's menu button opens every other page. The search box is gone everywhere.
  *
  *  Everything here is reached by clicking, as a person does: a page.goto()
  *  between steps is a full load, which would hide a bar that only works on
@@ -26,6 +26,8 @@ async function login(page: Page, locale: 'en' | 'ar' = 'en') {
 }
 
 const bar = (page: Page) => page.getByTestId('phone-bar');
+const menuButton = (page: Page) => page.getByTestId('open-menu').filter({ visible: true }).first();
+const add = (page: Page) => page.getByTestId('phone-add');
 
 test.describe('Phone navigation', () => {
   test('on a phone, the bar is visible and Sales is reached by tapping it', async ({ page }) => {
@@ -39,11 +41,12 @@ test.describe('Phone navigation', () => {
   });
 
   // Short labels: the full names were cut to "Dashb…", "Custo…" at 320px (UI audit 2026-11, M14).
-  test('the bar holds exactly Dashboard, Sales, Customers, Inventory, Cycles and More', async ({ page }) => {
+  test('the bar holds exactly Dashboard, Sales, Customers, Inventory, Cycles and Add', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page);
     await expect(bar(page).getByRole('link')).toHaveText(['Home', 'Sales', 'Clients', 'Stock', 'Cycles']);
-    await expect(bar(page).getByRole('button', { name: 'More' })).toBeVisible();
+    await expect(add(page)).toBeVisible();
+    await expect(menuButton(page)).toBeVisible();
   });
 
   test('every bar target is at least 44px tall', async ({ page }) => {
@@ -58,33 +61,32 @@ test.describe('Phone navigation', () => {
     }
   });
 
-  test('More opens the full grouped menu, and a link in it navigates and closes it', async ({ page }) => {
+  test('the menu button opens every page, and a link in it navigates and closes it', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page);
     const ledger = page.locator('aside').getByRole('link', { name: 'Ledger' });
     await expect(ledger).not.toBeInViewport();
-    await bar(page).getByRole('button', { name: 'More' }).click();
+    await menuButton(page).click();
     await expect(ledger).toBeInViewport();
-    await expect(page.locator('aside').getByText('Money', { exact: true })).toBeInViewport();
     await ledger.click();
     await expect(page).toHaveURL(/\/en\/ledger$/);
     await expect(ledger).not.toBeInViewport();
   });
 
-  test('More the second time: closed from the menu, it opens again', async ({ page }) => {
+  test('the menu the second time: closed, it opens again', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page);
     // A link from the top of the menu. Settings sits at its foot, and the menu
     // has outgrown a 844px screen (order and import requests joined it), so
     // Settings is scrolled out of sight inside the open drawer — it read as
-    // "More did not open" when the drawer was open all along.
+    // "the menu did not open" when the drawer was open all along.
     const cycles = page.locator('aside').getByRole('link', { name: 'Import Cycles' });
     await expect(page.locator('aside a[href$="/suppliers"], aside a[href$="/lenders"]')).toHaveCount(0);
-    await bar(page).getByRole('button', { name: 'More' }).click();
+    await menuButton(page).click();
     await expect(cycles).toBeInViewport();
     await page.getByRole('button', { name: 'Close menu' }).click();
     await expect(cycles).not.toBeInViewport();
-    await bar(page).getByRole('button', { name: 'More' }).click();
+    await menuButton(page).click();
     await expect(cycles).toBeInViewport();
   });
 
@@ -93,7 +95,8 @@ test.describe('Phone navigation', () => {
     await login(page);
     const main = page.locator('main');
     await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-    const last = main.locator(':scope > *').last();
+    // The sheet itself runs to the foot of the screen; what is in it must clear the dock.
+    const last = main.locator('[data-phone-sheet] > *').last();
     const lastBox = await last.boundingBox();
     const barBox = await bar(page).boundingBox();
     expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(barBox!.y);
@@ -127,7 +130,7 @@ test.describe('Phone navigation', () => {
   test('the back link on a detail page is at least 44px tall on a phone', async ({ page }) => {
     await page.setViewportSize(PHONE);
     await login(page);
-    await bar(page).getByRole('button', { name: 'More' }).click();
+    await menuButton(page).click();
     await page.locator('aside').getByRole('link', { name: 'Products' }).click();
     await expect(page).toHaveURL(/\/en\/products$/);
     // The reference seed has products; v2 shows each as a card that opens on a tap.
@@ -137,5 +140,105 @@ test.describe('Phone navigation', () => {
     // by the loaded page's, so a box read the moment one appears can be null.
     const back = page.getByTestId('back-link');
     await expect.poll(async () => (await back.boundingBox())?.height ?? 0, { timeout: 15000 }).toBeGreaterThanOrEqual(44);
+  });
+
+  for (const width of [320, 390]) {
+    for (const locale of ['en', 'ar'] as const) {
+      test(`${width}px ${locale}: every dock target is 44px both ways, and none leaves the screen`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 700 });
+        await login(page, locale);
+        for (const key of ['customers', 'inventory']) {
+          await bar(page).locator(`a[href$="/${key}"]`).click();
+          await expect(page).toHaveURL(new RegExp(`/${key}$`));
+          const boxes = await bar(page).locator('a, button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+          for (const b of boxes) {
+            expect(b.width).toBeGreaterThanOrEqual(44);
+            expect(b.height).toBeGreaterThanOrEqual(44);
+            expect(b.left).toBeGreaterThanOrEqual(0);
+            expect(b.right).toBeLessThanOrEqual(width);
+          }
+        }
+      });
+    }
+  }
+
+  test('Add opens the form it names, and does so again the second time', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await login(page);
+    for (let visit = 0; visit < 2; visit++) {
+      await add(page).click();
+      await page.getByTestId('phone-add-newCustomer').click();
+      await expect(page).toHaveURL(/\/en\/customers$/);
+      await expect(page.getByTestId('phone-add-sheet')).toHaveCount(0);
+      const form = page.getByRole('dialog');
+      await expect(form).toBeVisible();
+      // Nothing typed the first time may wait in the form the second time.
+      const name = form.locator('input[type="text"], input:not([type])').first();
+      await expect(name).toHaveValue('');
+      await name.fill('Left behind');
+      await form.getByRole('button', { name: 'Cancel' }).click();
+      await expect(form).toHaveCount(0);
+    }
+  });
+
+  test('the add sheet closes on Escape and on a tap outside, and goes nowhere', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await login(page);
+    const sheet = page.getByTestId('phone-add-sheet');
+    await add(page).click();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await add(page).click();
+    await page.getByTestId('phone-add-scrim').click({ position: { x: 100, y: 100 } });
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/en\/dashboard$/);
+  });
+
+  test('the menu switches language and theme, which the phone header no longer holds', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await login(page);
+    await menuButton(page).click();
+    const dark = await page.locator('html').evaluate((h) => h.classList.contains('dark'));
+    await page.getByTestId('drawer-theme').click();
+    await expect.poll(() => page.locator('html').evaluate((h) => h.classList.contains('dark'))).toBe(!dark);
+    await page.getByTestId('drawer-language').click();
+    await expect(page).toHaveURL(/\/ar\/dashboard$/);
+  });
+
+  // Owner, 2026-12-22: "the header sometimes stuck up when scrolling".
+  test('the header stays at the top however far and however hard the page is scrolled', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await login(page);
+    await bar(page).getByRole('link', { name: 'Sales' }).click();
+    await expect(page.getByRole('heading', { name: 'Sales Orders' })).toBeVisible();
+    const top = () => page.locator('header').first().evaluate((h) => h.getBoundingClientRect().top);
+    // What a phone does when its toolbars fold away: the document is taller
+    // than the frame, and a swipe or a focused field asks it to scroll.
+    await page.addStyleTag({ content: 'body{padding-bottom:120px}' });
+    for (const y of [0, 400, 5000]) {
+      await page.locator('main').evaluate((m, to) => m.scrollTo(0, to), y);
+      await page.mouse.move(195, 400);
+      await page.mouse.wheel(0, 900);
+      await page.waitForTimeout(150);
+      expect(await top()).toBe(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
+  });
+
+  test('scrolled, the header names the page; back at the top it shows the brand', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await login(page);
+    await bar(page).getByRole('link', { name: 'Sales' }).click();
+    const title = page.getByTestId('phone-page-title');
+    await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    await expect(title).toHaveCount(0);
+    await page.locator('main').evaluate((m) => m.scrollTo(0, 300));
+    await expect(title).toHaveText('Sales Orders');
+    // Leaving for another page must not carry the old name along.
+    await bar(page).getByRole('link', { name: 'Stock' }).click();
+    await expect(page).toHaveURL(/\/inventory$/);
+    await expect(title).toHaveCount(0);
   });
 });

@@ -1,4 +1,5 @@
 'use client';
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { Money } from '../../../components/ui/money';
 import { Select } from '../../../components/ui/select';
@@ -444,6 +445,7 @@ export default function LedgerPage() {
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -491,6 +493,8 @@ export default function LedgerPage() {
       </div>
 
       <StatementSummary data={summary} failed={statement.isError} busy={statement.isPlaceholderData} />
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + Filters */}
       <ListToolbar
         search={{
@@ -760,6 +764,7 @@ export default function LedgerPage() {
           </div>
         </Dialog>
       )}
+      </PhoneSheet>
     </div>
   );
 }

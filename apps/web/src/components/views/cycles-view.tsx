@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -238,6 +239,7 @@ export default function CyclesPage() {
 
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
@@ -253,7 +255,8 @@ export default function CyclesPage() {
           </Link>
         )}
       </div>
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + Solid Dropdown Filters (no status pill strip) */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -453,6 +456,7 @@ export default function CyclesPage() {
           pageSize={list.pageSize}
         />
       )}
+      </PhoneSheet>
     </div>
   );
 }

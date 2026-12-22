@@ -57,8 +57,8 @@ describe('the phone bar and the page under it read one inset', () => {
   it('the bar keeps clear of the indicator without the whole 34pt band, and the page pads by the same value', () => {
     const css = src('../../app/globals.css');
     expect(css).toMatch(/--phone-bar-inset:\s*max\(0\.25rem,\s*calc\(env\(safe-area-inset-bottom, 0px\) - 1rem\)\)/);
-    expect(src('../layout/phone-bar.tsx')).toContain('pb-[var(--phone-bar-inset)]');
-    expect(src('../layout/app-shell.tsx')).toMatch(/pb-\[calc\([\d.]+rem\+var\(--phone-bar-inset\)\)\]/); // how far: chat-button-room.test.ts
-    expect(src('../layout/phone-bar.tsx')).not.toContain('pb-[env(safe-area-inset-bottom');
+    expect(src('../layout/phone-bar.tsx')).toContain('bottom-[calc(0.75rem+var(--phone-bar-inset))]');
+    expect(css).toMatch(/\[data-phone-page\] \{[^}]*calc\([\d.]+rem \+ var\(--phone-bar-inset\)\)/); // how far: chat-button-room.test.ts
+    expect(src('../layout/phone-bar.tsx')).not.toMatch(/data-testid="phone-bar"[\s\S]{0,200}env\(safe-area-inset-bottom/);
   });
 });

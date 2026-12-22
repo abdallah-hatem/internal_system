@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
@@ -10,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
+import { useOpenFromQuery } from '@/lib/open-from-query';
 import { Suspense, useState } from 'react';
 import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
@@ -148,6 +150,8 @@ function CustomersPageContent() {
   const { toast } = useToast();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // `?new=1` — the phone's add button — opens the same form the button does.
+  useOpenFromQuery(() => setShowCreateModal(true));
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [payingCustomer, setPayingCustomer] = useState<Customer | null>(null);
 
@@ -230,6 +234,7 @@ function CustomersPageContent() {
   // ── Render ────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
@@ -245,7 +250,8 @@ function CustomersPageContent() {
 
       {/* How many customers, and who has paid the most */}
       <CustomersSummary />
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + Sort toggle + Clear all */}
       <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
         <div
@@ -557,6 +563,7 @@ function CustomersPageContent() {
             : undefined
         }
       />
+      </PhoneSheet>
     </div>
   );
 }

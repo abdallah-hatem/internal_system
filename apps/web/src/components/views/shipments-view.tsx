@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAllRecords } from '@/lib/list-all';
@@ -134,6 +135,7 @@ export default function ShipmentsPage() {
 
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="apex-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
@@ -151,7 +153,8 @@ export default function ShipmentsPage() {
           </button>
         )}
       </div>
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + Cycle & Status filters */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -313,6 +316,7 @@ export default function ShipmentsPage() {
           onDone={closeEdit}
         />
       )}
+      </PhoneSheet>
     </div>
   );
 }

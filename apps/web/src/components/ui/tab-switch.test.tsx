@@ -29,7 +29,7 @@ describe('switching tabs', () => {
 
   it.each([
     ['sidebar', 'layout/app-shell.tsx', "aria-current={active ? 'page' : undefined}"],
-    ['phone bar', 'layout/phone-bar.tsx', 'const cell = `'],
+    ['phone bar', 'layout/phone-bar.tsx', "aria-current={active ? 'page' : undefined}"],
     ['cycle tabs', 'cycles/cycle-summary.tsx', 'border-b-2 px-4 py-2.5 text-sm font-semibold'],
     ['Analytics periods', 'analytics/profit-and-loss-section.tsx', 'rounded-[4px] px-3 py-1.5 text-xs font-bold'],
     ['list filters', 'ui/list-toolbar.tsx', 'rounded-lg px-3 py-1.5 text-xs font-medium'],

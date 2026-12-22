@@ -5,6 +5,14 @@
   --color-banner-copy: #fff;
   --color-banner-red: #bf1022;
   --color-banner-dark: #07080a;
+  /* On the phone's dark, the same in both themes ("Phone layout" below). */
+  --color-night-text: #fff;
+  --color-night-soft: #c3cad6;
+  --color-night-muted: #9ba3b4;
+  --color-night-line: rgb(255 255 255 / 0.13);
+  --color-night-tile: rgb(255 255 255 / 0.07);
+  --color-night-red: #d8222c;
+  --color-night-scrim: rgb(0 0 0 / 0.6);
 }
 
 /* Inside the off-screen sheet a PDF is drawn from (components/ui/document-
@@ -147,6 +155,10 @@
 
     --background: 216 20% 96%;
     --foreground: 223 16% 9%;
+    /* The phone's dark: header, cluster and dock. */
+    --phone-night: #14161B;
+    --phone-panel: #21242C;
+    --phone-dock: #14161B;
     --phone-bar-inset: max(0.25rem, calc(env(safe-area-inset-bottom, 0px) - 1rem));
   }
 
@@ -171,6 +183,9 @@
     --apex-soft: color-mix(in srgb, #FF4952 12%, #272B33);
     --apex-skeleton: #3B4352;
     --apex-sidebar: #1E2127;
+    --phone-night: #101216;
+    --phone-panel: #1D2026;
+    --phone-dock: #0B0D10;
     --apex-violet: #AE9CFF;
     --apex-amber: #F2B04C;
   }
@@ -683,4 +698,139 @@ form [aria-invalid="true"][data-validated] {
 }
 [data-paging] .skeleton-appear {
   animation: none;
+}
+
+/* ── Phone layout ("Dashboard cluster" with the floating dock, owner 2026-12-22) ──
+ *
+ * The header and a page's title and figures are dark in both themes; the rest
+ * is a sheet with rounded shoulders that slides up over them. Below md only.
+ *
+ * The page behind the frame is held still. `body` asks for 100vh, which on a
+ * phone is the height with the browser's toolbars away, while the frame is
+ * 100dvh: the difference was scrollable, so a swipe could push the whole frame
+ * up and leave the header off the top of the screen (owner, same day: "the
+ * header sometimes stuck up when scrolling").
+ */
+@media screen {
+  html:has([data-app-frame]),
+  html:has([data-app-frame]) body {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+@media screen and (max-width: 767.98px) {
+  main:has(> [data-phone-page]) {
+    background: var(--phone-night);
+  }
+
+  [data-phone-page] {
+    min-height: 100%;
+    padding: 1.25rem 1rem calc(6rem + var(--phone-bar-inset));
+    border-radius: 24px 24px 0 0;
+    background: var(--apex-canvas);
+  }
+
+  /* A page with a cluster is dark above its sheet, and the sheet is the light part. */
+  [data-phone-page]:has([data-phone-sheet]) {
+    padding: 0.5rem 1rem 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  [data-phone-sheet] {
+    position: relative;
+    z-index: 1;
+    min-height: calc(100dvh - 56px - env(safe-area-inset-top, 0px));
+    margin-inline: -1rem;
+    padding: 1.125rem 1rem calc(6rem + var(--phone-bar-inset));
+    border-radius: 24px 24px 0 0;
+    background: var(--apex-canvas);
+  }
+
+  /* The dark theme's colours, in both themes, for what sits on the dark. */
+  [data-cockpit="header"],
+  [data-phone-page]:has([data-phone-sheet]) [data-cockpit] {
+    --apex-canvas: var(--phone-night);
+    --apex-surface: var(--phone-panel);
+    --apex-border: rgb(255 255 255 / 0.12);
+    --apex-text: #f5f7fa;
+    --apex-muted: #b4bdca;
+    --apex-accent: #84abff;
+    --apex-profit: #54dba6;
+    --apex-loss: #ff8593;
+    --apex-violet: #ae9cff;
+    --apex-amber: #f2b04c;
+    --apex-tint: rgb(255 255 255 / 0.08);
+    --apex-skeleton: #3b4352;
+    color: var(--apex-text);
+  }
+
+  [data-cockpit="header"] {
+    background: var(--phone-night);
+  }
+
+  [data-cockpit] :is(.text-gray-900, .text-gray-800) {
+    color: var(--apex-text);
+  }
+
+  [data-cockpit="header"] :is(.text-gray-400, .text-gray-500) {
+    color: var(--apex-muted);
+  }
+
+  [data-phone-page]:has([data-phone-sheet]) [data-cockpit] {
+    position: sticky;
+    top: 0.5rem;
+    opacity: var(--cluster-fade, 1);
+  }
+
+  /* Under a row of tabs the cluster holds its place below them. */
+  [data-cockpit="tabs"] ~ * [data-cockpit="cluster"] {
+    top: 4.75rem;
+  }
+
+  /* The title and its buttons share a line, and wrap where they do not fit. */
+  [data-cockpit="cluster"] > .flex-col:first-child {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* Headline figures: a row to swipe, each card most of the width. */
+  [data-cockpit] .phone-swipe {
+    display: flex;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+
+  [data-cockpit] .phone-swipe::-webkit-scrollbar {
+    display: none;
+  }
+
+  [data-cockpit] .phone-swipe > * {
+    flex: 0 0 74%;
+    border-radius: 18px;
+    scroll-snap-align: start;
+  }
+
+  .phone-sheet-in {
+    animation: phone-sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes phone-sheet-in {
+    from {
+      transform: translateY(60%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .phone-sheet-in {
+      animation: none;
+    }
+  }
 }

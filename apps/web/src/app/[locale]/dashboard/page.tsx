@@ -1,5 +1,6 @@
 'use client';
 import { LatinText } from '@/components/ui/latin-text';
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 
 import { useTranslations } from 'next-intl';
 import { useLocalName } from '@/lib/localized-name';
@@ -97,8 +98,9 @@ interface TopProduct {
 
 // ─── Skeletons ────────────────────────────────────────────────────────
 
-/** Three headlines across once their group has the room, the first a little wider; one under another on a phone. */
-const HEADLINE_GRID = 'grid gap-3 sm:gap-4 @[44rem]:grid-cols-[1.25fr_1fr_1fr]';
+/** Three headlines across once their group has the room, the first a little wider; one under another below that; on a phone they swipe sideways in the dark cluster. */
+const HEADLINE_GRID =
+  'phone-swipe grid gap-3 sm:gap-4 @[44rem]:grid-cols-[1.25fr_1fr_1fr]';
 /**
  * From a laptop up: what to act on over who to chase, beside the figures. The
  * last card of each side grows, so the two end level and a short card never
@@ -473,15 +475,17 @@ export default function DashboardPage() {
       <div className="space-y-6">
         {view === 'loading' ? (
           <>
-            <DashboardGreeting />
-            <LoadingStatus />
-            <HeadlinesSkeleton />
-            <div className="@container">
+            <PhoneCluster>
+              <DashboardGreeting />
+              <LoadingStatus />
+              <HeadlinesSkeleton />
+            </PhoneCluster>
+            <PhoneSheet className="@container">
               <div className={BRIEFING_GRID}>
                 <NeedsAttention slots={[]} loading />
                 <RowsSkeleton />
               </div>
-            </div>
+            </PhoneSheet>
           </>
         ) : (
           <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
@@ -492,11 +496,12 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Four actions do not fit beside the title until the screen is wide; below
           that they take their own row rather than leave one button alone on a second line. */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <DashboardGreeting name={user?.displayName || user?.partner?.displayName} />
-        <div className="lg:shrink-0">
+        <div className="max-md:hidden lg:shrink-0">
           <QuickActions role={role} />
         </div>
       </div>
@@ -542,6 +547,8 @@ export default function DashboardPage() {
         </div>
       )}
 
+      </PhoneCluster>
+      <PhoneSheet>
       {/* What to act on and who to chase beside the figures, what sells across the full width below. */}
       <div className="@container">
         <div className={BRIEFING_GRID}>
@@ -623,6 +630,7 @@ export default function DashboardPage() {
           </ul>
         )}
       </section>
+      </PhoneSheet>
     </div>
   );
 }

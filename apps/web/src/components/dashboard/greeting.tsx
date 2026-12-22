@@ -34,6 +34,7 @@ const everyMinute = (tick: () => void) => {
  */
 export function DashboardGreeting({ name }: { name?: string | null }) {
   const t = useTranslations('dashboard');
+  const tn = useTranslations('nav');
   const locale = useLocale();
   const clock = useSyncExternalStore(everyMinute, inBrowser, onServer);
   const [, day, part] = clock.split('|') as [string, string, DayPart];
@@ -49,6 +50,7 @@ export function DashboardGreeting({ name }: { name?: string | null }) {
         {formatLongDay(day, locale)}
       </p>
       <h1
+        data-short-title={tn('dashboard')}
         suppressHydrationWarning
         className="text-3xl font-extrabold tracking-tight text-foreground [overflow-wrap:anywhere] sm:text-4xl"
       >

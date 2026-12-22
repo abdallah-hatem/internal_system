@@ -39,12 +39,14 @@ export function PageViews<P extends ViewPage>({
 
   return (
     <div className="space-y-6">
+      <div data-cockpit="tabs">
       <TabBar
         label={t(defs[0].navKey)}
         value={view}
         onChange={show}
         tabs={defs.map((d) => ({ key: d.slug as ViewSlug<P>, label: t(d.navKey) }))}
       />
+      </div>
       <div role="tabpanel" aria-labelledby={`tab-${view}`}>
         <View />
       </div>

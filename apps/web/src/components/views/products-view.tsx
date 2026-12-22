@@ -1,5 +1,6 @@
 'use client';
 
+import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from '@/components/products/product-image';
 import { NoMatch } from '@/components/ui/no-match';
 import { Select } from '@/components/ui/select';
@@ -266,6 +267,7 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6">
+      <PhoneCluster>
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{t('title')}</h1>
@@ -283,7 +285,8 @@ export default function ProductsPage() {
 
       {/* Summary KPI cards */}
       <ProductsSummary filters={cardFilters} />
-
+      </PhoneCluster>
+      <PhoneSheet>
       {/* Search + Filters */}
       <ListToolbar
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
@@ -455,6 +458,7 @@ export default function ProductsPage() {
           pageSize={list.pageSize}
         />
       )}
+      </PhoneSheet>
     </div>
   );
 }
