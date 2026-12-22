@@ -106,6 +106,11 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   no migration. Checked on the live entries: 860 is 215 for each of the four, undone costs and sales refunds count for
   nothing, and the one leftovers move carried none of it. GUESSES, marked in §8: early profit is lowered by all he has
   waiting, on every cycle; a partner who leaves keeps owing his share. API 3,576, web 2,533 tests passed.
+- **The VPS office is the real one now** (owner, 2026-12-23: "i updated a cycle on prod not on vercel so now the new one is
+  the vps one"). `sf-review-db` holds the real books; Vercel and Neon are the old copy, to be retired. Compared read-only
+  that night: nothing on Neon is missing here (same 140 ledger entries, 16 orders, 21 payments; the VPS also has
+  CYC-2026-0003 in transit). Still tied to Vercel: a partner signed in there on 2026-12-22, the claude.ai connector, the
+  office chat key (`AI_*` and `PUBLIC_BASE_URL` are not on the VPS), the nightly Neon backup, three Vercel projects.
 - **A menu tap answers at once** (owner, 2026-12-23: "i click tab nothing happens for a 3 seconds"). Causes: pages waited for
   the server with no loading state, none was fetched ahead, and the gateway sent `no-store` on built code, so the office
   downloaded itself again on every opening. Now the tapped tab is marked at once, an outline shows after 120 ms, menu pages

@@ -20,11 +20,11 @@ correctly; where they differ from this, this wins.
 
 | | Branch | Runs on | State |
 |---|---|---|---|
-| The office in daily use | `master` | Vercel, Neon Postgres | Unchanged; the real books |
-| The new office and the shop for riders | `prod` | Our own server (Contabo, through Coolify), its own Postgres | In review: `admin.sfmotostore.com` opens with the office login; `sfmotostore.com` shows Coming Soon and checkout is closed |
+| The old office | `master` | Vercel, Neon Postgres | The old copy, to be retired (owner, 2026-12-23) |
+| The new office and the shop for riders | `prod` | Our own server (Contabo, through Coolify), its own Postgres | **The real books since 2026-12-23**: `admin.sfmotostore.com` opens with the office login; `sfmotostore.com` shows Coming Soon and checkout is closed |
 
-The new system started from a copy of the real data. Nothing typed in one reaches the other, and the review database is
-never promoted. Moving the business over is a step of its own, not planned yet.
+The new system started from a copy of the real data. Nothing typed in one reaches the other. The
+database is still named `sf-review-db`, and it is the real one: never reset, seed or replace it.
 
 **What `prod` adds:** the shop for riders (`apps/site`: catalogue, cart, InstaPay checked by hand, cash on delivery,
 tracking), Online orders and Website CMS in the office, and a new design for every main page (`docs/DESIGN.md`, "Which
