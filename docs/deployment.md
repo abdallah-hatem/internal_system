@@ -1,6 +1,6 @@
 # Deployment environments
 
-The Vercel office and its database remain live. The [Contabo review stack](CONTABO_REVIEW.md) runs independently. The VPS follows the prod branch after CI passes. See [store operations](STORE_OPERATIONS.md) for domain, mail and launch checks.
+The Vercel office and its database remain live. The [Contabo review stack](CONTABO_REVIEW.md) runs independently. The VPS follows the `prod` branch and releases each push without waiting for CI (owner, 2026-12-22). See [store operations](STORE_OPERATIONS.md) for domain, mail and launch checks.
 
 ## Vercel deployment reference
 

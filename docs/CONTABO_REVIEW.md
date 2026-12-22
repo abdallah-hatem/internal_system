@@ -25,7 +25,7 @@ The public schema was copied with pg_dump custom format and restored in a transa
 
 ## Git and deployments
 
-The VPS checks the public GitHub repository every three minutes with `sf-release.timer`. Only a successful CI push run for the current `prod` commit can trigger a release. GitHub holds no VPS key. Keep write access to this branch limited to trusted maintainers. The service uses the Coolify-generated Compose project. PostgreSQL and the uploads volume persist across releases.
+The VPS checks the public GitHub repository every three minutes with `sf-release.timer`. Since 2026-12-22 (owner) a push is released as soon as it is built, without waiting for CI, while `/opt/sf/release-now` exists; a CI run that has already failed still stops it. Delete that file to wait for CI again. GitHub holds no VPS key. Keep write access to this branch limited to trusted maintainers. The service uses the Coolify-generated Compose project. PostgreSQL and the uploads volume persist across releases.
 
 Install the reviewed release.sh and check.py from deploy/contabo in /opt/sf, and both sf-release unit files in /etc/systemd/system. Run systemctl daemon-reload and systemctl enable --now sf-release.timer. Changes to these installed scripts and Compose infrastructure need separate review and installation. Run bash /opt/sf/release.sh --check for CI status. Inspect journalctl -u sf-release and /opt/sf/deployed.sha for results. Pause with /opt/sf/paused and remove that file to resume.
 

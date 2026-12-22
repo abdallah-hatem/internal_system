@@ -85,6 +85,12 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **Language switch** (owner, 2026-12-22: "make language switcher a toggle like the store"): EN | عربي as one pill in the
   header, the phone menu and the login (`language-toggle.tsx`); one tap, and the page keeps its filters.
 - **Settings B, Customer B, Payments B** built on `feature/office-money` and merged here (2026-12-22).
+  Their rules and three guesses are in §7.
+- **CI for c2c7690e failed** on two tests that still described the old login and cycle pages (fixed in c558b43a) and on 18
+  screenshots with old baselines, to refresh after this batch. No fault in the app.
+- **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
+- **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things
+  stand (the two systems), releases without CI, the rules index and its change list.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
   with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While

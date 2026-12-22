@@ -40,6 +40,48 @@
 - **Nothing behind the frame scrolls.** `html` and `body` are held at the frame's height. A `100vh` body behind a `100dvh` frame let iOS push the header off the screen.
 - Named colours for the dark: `night-*`.
 
+## Controls and lists (owner, 2026-12-22)
+
+- **Nothing native.** No browser checkbox, radio, select, date picker, `alert`, `confirm` or `prompt`. Use the shared
+  Checkbox, `Select`, `DatePicker` and our own dialogs.
+- **An empty list** is a rev counter at rest ([IdleGauge](../apps/web/src/components/ui/idle-gauge.tsx), through
+  `EmptyState` and `NoMatch`): the needle sweeps once and settles on zero, then a short title, a line of help and one
+  button. No box around it. Red button when it starts something; outlined when it only clears a search or filter. The
+  dial is never mirrored. Small slots inside a card or a picker keep the plain icon (`size="compact"`).
+- **Dates are one menu** ([DateRangeFilter](../apps/web/src/components/ui/date-range-filter.tsx)): Any date, Today,
+  Yesterday, This week (from Saturday), This month, Last month, Choose dates. The two day fields show only with Choose
+  dates. Analytics has its own period menu and uses the fields alone (`fieldsOnly`).
+- **Clear all** undoes everything that narrows or reorders the list, sort included. On a phone it is as wide as its
+  words, never the full row.
+- **Language** is one pill, EN | عربي, the one in use red ([LanguageToggle](../apps/web/src/components/layout/language-toggle.tsx)):
+  in the header, the phone menu and the login, the same as the shop's. English stays on the left in both languages, and
+  the page keeps its filters.
+- **The toast is "Race stripes":** a dark plate with stripes in its tone, driving in from the inline end.
+
+## Which layout each page has
+
+The owner picked these from mockups, which are deleted once built. This list is the record.
+
+| Page | Layout |
+|---|---|
+| Login | One step at a time: email, then password |
+| Dashboard | Briefing: three headline figures, Needs attention, the rest as rows |
+| Analytics | Chart first, figures beside it, both lists as ranked bars; today's Sales cash card kept |
+| Notifications | Inbox: filters by kind with counts, grouped by day |
+| Cycle page | Big figures and the stage track, then tabs |
+| New cycle | All steps on one page with a running total; a step's name scrolls to it |
+| Inventory | Batches by cycle with value and age |
+| Sales, Customers | Cards; a customer's page is a tabbed account |
+| Payments | Day book: a total per day, the chosen payment in a side pane (a dialog below 1280px). Contracts are progress cards |
+| Ledger | Statement with cash movement and the selected entry's details |
+| Partners, Settlements | All cards and individual profiles, settlement waterfall |
+| Settings | Side menu, rate cards with their last move, audit log as sentences by day, filters in dropdowns |
+| New order | One fast sheet, driven from the keyboard |
+| Record payment | Shows which orders the money goes to |
+| Order details | Option B, being built |
+| Customer form | The customer's card builds beside the form |
+| Ledger entry | Amount first, then tap a category |
+
 ## Pagination
 
 - Use Previous, numbered pages and Next. Mirror the arrows in Arabic. Disable unavailable directions and mark the current page with `aria-current="page"`. Selecting the current page leaves the view in place.
@@ -75,8 +117,7 @@
 ## Public shop (`apps/site`): "Night ride" — owner 2026-12-17
 
 Picked by the owner from four directions (A Pit lane, B Clean catalogue, C Rider culture, D Night ride): "go with the
-night ride design I love it". The mockup is kept in `docs/design/shop/night-ride.html` (one self-contained page; its
-editable source is `night-ride.src.html`).
+night ride design I love it". The mockup is deleted; the shop itself (`apps/site`) is the reference.
 
 - **Idea:** the shop is a motorcycle's TFT dashboard at night. The featured product sits in a rev-counter ring, with its
   price in the speed readout's place; a red road grid and speed streaks give depth; best sellers are A's P1…P6 timing
@@ -92,7 +133,7 @@ editable source is `night-ride.src.html`).
   everything shows its final state.
 - **Both themes, with a switch (owner 2026-12-17: "both with a switch").** It opens white, whatever the
   system is set to, until the buyer picks dark (owner 2026-12-22); the choice is remembered. Light is the same dashboard in day mode — white dial,
-  ink segments, red redline and glow, red road grid on white (`docs/design/shop/night-ride-light-home.html`). Stock and
+  ink segments, red redline and glow, red road grid on white. Stock and
   lamp colours are darkened in light mode for contrast (green `#087A4B`, amber `#A35E00`).
 - **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية
   not موتوسيكل, نتصل بك not هنكلّمك. A label that grows in MSA is shortened rather than left to wrap a button

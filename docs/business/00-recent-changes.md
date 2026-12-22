@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; on `feature/dashboard-briefing`, not merged, guesses marked).
+Last updated 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,19 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**Payments, ledger, shop categories and customers** — 2026-12-22, owner's picks and requests. On
+`feature/new-cycle-b`, not live yet.
+
+- §7: payments are listed by the day received, with a total per day; a reversed payment is counted but is in no total.
+  A contract card's Record payment pays that contract's own sale (GUESS), as are "Reversed" and "Due in 14 days".
+- §9: a Server category; what a manual entry was for (category and note) can be corrected, its money never.
+- §24: a switch per category decides whether the store shows it, on by default; a category appears by itself with its
+  first listed product. A banner for a category that lists nothing yet leads to all products.
+- Customers: emptying a phone or email on edit now clears it.
+- §1: two cycles saved at the same moment each get their own number.
 
 ---
 

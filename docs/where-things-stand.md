@@ -1,4 +1,4 @@
-# Where things stand — 8 November 2026
+# Where things stand — 22 December 2026
 
 A snapshot for someone picking this up, or for you in three months. What the
 business does, what is built, what is live, and what is knowingly unfinished.
@@ -8,6 +8,34 @@ on *state*. Where they disagree, the rules file wins and this one is stale.
 `docs/BUILD_LOG.md` carries the day-to-day: current stage, what waits on the
 owner, what is queued next. (Earlier snapshots — 9 September, 21 October — are
 in the file's history.)
+
+---
+
+## Update, 22 December 2026
+
+Read this first. The sections below are the 8 November snapshot of the Vercel office and still describe the business
+correctly; where they differ from this, this wins.
+
+**There are two separate systems, with separate databases:**
+
+| | Branch | Runs on | State |
+|---|---|---|---|
+| The office in daily use | `master` | Vercel, Neon Postgres | Unchanged; the real books |
+| The new office and the shop for riders | `prod` | Our own server (Contabo, through Coolify), its own Postgres | In review: `admin.sfmotostore.com` opens with the office login; `sfmotostore.com` shows Coming Soon and checkout is closed |
+
+The new system started from a copy of the real data. Nothing typed in one reaches the other, and the review database is
+never promoted. Moving the business over is a step of its own, not planned yet.
+
+**What `prod` adds:** the shop for riders (`apps/site`: catalogue, cart, InstaPay checked by hand, cash on delivery,
+tracking), Online orders and Website CMS in the office, and a new design for every main page (`docs/DESIGN.md`, "Which
+layout each page has"). The old shop-facing store (`apps/storefront`) and its Requests page are gone from it. Product
+pictures are in a public R2 bucket and payment screenshots in a private one.
+
+**Before the shop can open:** retail prices (Y20 and Y20 MAX 2 are published without one), delivery fees and a courier,
+the InstaPay details, a helmet picture without the AGV logo, and the owner's word to lift Coming Soon.
+
+How it is released: `docs/CONTABO_REVIEW.md`. Backups: `docs/CONTABO_BACKUPS.md`. Opening checks:
+`docs/STORE_OPERATIONS.md`. Day to day: `docs/BUILD_LOG.md`.
 
 ---
 

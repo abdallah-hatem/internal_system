@@ -221,8 +221,8 @@ option B: "finish and ship"), on `feature/cash-profit`, not merged.**
   one line: "+12,345,678 profit" still fits one line at 320. Longer than that (e.g. "+5,011,430 profit to come"
   on Analytics at 320) its words wrap inside the tile, never past it. From `sm` up nothing changed.
 
-**The dashboard as a briefing — DECIDED 2026-12-22 (owner picked option B of `docs/design/office/overview/dashboard.html`),
-on `feature/dashboard-briefing`, not merged.** Layout only: every figure keeps its source, meaning and link. It supersedes
+**The dashboard as a briefing — DECIDED 2026-12-22 (owner picked option B, "Briefing"),
+live since 2026-12-22.** Layout only: every figure keeps its source, meaning and link. It supersedes
 the tile layouts, the order and the phone's "See more" of 2026-11-06 and 2026-10-23 below; what each figure *is* stands.
 - **Heading:** today's date in Cairo and a greeting by the partner's name (morning to noon, afternoon to 17:00, then
   evening, Cairo time; GUESS: the hours).
