@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
+import { CoinsIcon, History, User } from '@/components/ui/icons';
 import { PageViews } from '@/components/ui/page-views';
 import SettingsView from '@/components/views/settings-view';
 import { ExchangeRates } from '@/components/fx-rates/exchange-rates';
@@ -10,7 +11,11 @@ import AuditLogsView from '@/components/views/audit-logs-view';
 export default function Page() {
   return (
     <Suspense fallback={null}>
-      <PageViews page="settings" views={{ settings: SettingsView, 'fx-rates': ExchangeRates, 'audit-logs': AuditLogsView }} />
+      <PageViews
+        page="settings"
+        views={{ settings: SettingsView, 'fx-rates': ExchangeRates, 'audit-logs': AuditLogsView }}
+        side={{ settings: User, 'fx-rates': CoinsIcon, 'audit-logs': History }}
+      />
     </Suspense>
   );
 }

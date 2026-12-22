@@ -61,15 +61,17 @@ test.describe('Arabic everywhere', () => {
     // The audit log is a tab of Settings (2026-10-18).
     await openView(page, 'audit-logs', 'ar');
 
-    const firstRow = page.locator('table tbody tr').first();
-    await expect(firstRow).toBeVisible();
-    // The action chip: "إنشاء", never the raw CREATE.
-    await expect(page.locator('table').getByText(ar.codes.auditAction.CREATE).first()).toBeVisible();
-    await expect(page.locator('table')).not.toContainText('CREATE');
-    // The entity reads as a word too.
-    await expect(page.locator('table').getByText(ar.codes.entityType.ImportCycle).first()).toBeVisible();
+    // Sentences under their day since 2026-12-22: "إنشاء دورة CYC-… بواسطة …",
+    // the action and the record type as words, never the raw codes.
+    const day = page.getByTestId('audit-day').first();
+    await expect(day).toBeVisible();
+    await expect(
+      day.getByTestId('audit-sentence').filter({ hasText: `${ar.codes.auditAction.CREATE} ${ar.codes.entityType.ImportCycle}` }).first(),
+    ).toBeVisible();
+    await expect(day).not.toContainText('CREATE');
+    await expect(day).not.toContainText('ImportCycle');
 
-    const when = (await firstRow.locator('td').first().innerText()).trim();
+    const when = (await day.getByRole('heading').innerText()).trim();
     expect(when).toMatch(ARABIC_MONTHS);
     expect(when).not.toMatch(ENGLISH_MONTH);
   });

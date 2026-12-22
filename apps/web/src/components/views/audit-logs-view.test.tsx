@@ -65,7 +65,7 @@ const USERS = [
   { id: INVESTOR, email: 'ivo@x.test', role: 'TEMP_INVESTOR', partner: { displayName: 'Investor Ivo' } },
 ];
 
-const row = (id: string, actorUserId: string | null, entityType: string, entityLabel: string) => {
+const row = (id: string, actorUserId: string | null, entityType: string, entityLabel: string | null, over: Record<string, unknown> = {}) => {
   const u = USERS.find((x) => x.id === actorUserId);
   return {
     id,
@@ -77,10 +77,11 @@ const row = (id: string, actorUserId: string | null, entityType: string, entityL
     entityId: id,
     entityLabel,
     occurredAt: '2026-10-18T09:00:00Z',
+    ...over,
   };
 };
 
-const ROWS = [
+let ROWS = [
   row('r1', OWNER, 'SaleOrder', 'ORD-2026-00001'),
   row('r2', FARES, 'Payment', 'PAY-FARES'),
   row('r3', SHADY, 'SaleOrder', 'ORD-2026-00003'),
@@ -89,6 +90,8 @@ const ROWS = [
   // Someone the users list no longer has, and the API could not name.
   row('r6', GHOST, 'SaleOrder', 'ORD-GHOST'),
 ];
+
+const SEEDED = ROWS;
 
 const gets: { url: string; params: Record<string, unknown> }[] = [];
 vi.mock('@/lib/api', () => ({
@@ -104,6 +107,7 @@ vi.mock('@/lib/api', () => ({
         const data = ROWS.filter(
           (r) =>
             (!params.entityType || r.entityType === params.entityType) &&
+            (!params.action || r.action === params.action) &&
             (!params.actorUserId || r.actorUserId === params.actorUserId) &&
             (!term ||
               [r.actor?.email, r.actor?.displayName, r.entityLabel].some((v) => v?.toLowerCase().includes(term))),
@@ -140,15 +144,16 @@ function renderIn(locale: 'en' | 'ar' = 'en') {
   );
 }
 
-/** The actor column of the desktop table, top to bottom. */
+/** Who each sentence names, top to bottom. */
 const actors = () => screen.queryAllByTestId('audit-actor').map((c) => c.textContent);
-/** The records the table shows, by the label they read as. */
+/** The records the feed shows, by the label they read as. */
 const records = () =>
   [...document.querySelectorAll('[data-testid="audit-actor"]')].map(
-    (c) => c.closest('tr')!.textContent!.match(/ORD-[\w-]+|PAY-\w+/)![0],
+    (c) => c.closest('[data-testid="audit-sentence"]')!.textContent!.match(/ORD-[\w-]+|PAY-\w+/)![0],
   );
 const whoTrigger = () => within(screen.getByTestId('audit-actor-filter')).getByRole('combobox');
-const typeTrigger = () => screen.getAllByRole('combobox').find((c) => !screen.getByTestId('audit-actor-filter').contains(c))!;
+const typeTrigger = () => within(screen.getByTestId('audit-type-filter')).getByRole('combobox');
+const actionTrigger = () => within(screen.getByTestId('audit-action-filter')).getByRole('combobox');
 
 async function pickWho(name: string) {
   fireEvent.click(whoTrigger());
@@ -163,6 +168,12 @@ async function pickType(label: string) {
   fireEvent.click(option!);
 }
 
+async function pickAction(label: string) {
+  fireEvent.click(actionTrigger());
+  const option = (await screen.findAllByRole('option')).find((o) => o.textContent === label);
+  fireEvent.click(option!);
+}
+
 const allLoaded = () => waitFor(() => expect(records()).toHaveLength(ROWS.length));
 
 beforeEach(() => {
@@ -173,6 +184,7 @@ beforeEach(() => {
   nav.set('view=audit-logs');
   nav.replace.mockReset();
   gets.length = 0;
+  ROWS = SEEDED;
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -299,5 +311,101 @@ describe('the audit log’s Who filter', () => {
     await waitFor(() => expect(screen.queryByTestId('audit-detail-actor')).toBeNull());
     fireEvent.click(viewButtons()[4]);
     expect((await screen.findByTestId('audit-detail-actor')).textContent).toBe('System');
+  });
+});
+
+describe('the audit log read as sentences', () => {
+  const sentences = () => screen.getAllByTestId('audit-sentence').map((p) => p.textContent);
+  const seed = (...rows: ReturnType<typeof row>[]) => {
+    ROWS = rows;
+  };
+  const loaded = () => waitFor(() => expect(screen.getAllByTestId('audit-row')).toHaveLength(ROWS.length));
+
+  it('says who did what to which record, in each language', async () => {
+    seed(
+      row('r1', FARES, 'SaleOrder', 'ORD-1', { action: 'CONFIRM' }),
+      row('r2', null, 'ImportCycle', 'CYC-1', { action: 'TRANSITION' }),
+      row('r3', SHADY, 'CurrencyRate', 'CNY', { action: 'UPDATE' }),
+    );
+    renderIn();
+    await loaded();
+    expect(sentences()).toEqual(['Fares confirmed a sale order ORD-1', 'System moved a cycle CYC-1', 'Shady updated an exchange rate CNY']);
+    cleanup();
+    renderIn('ar');
+    await loaded();
+    expect(sentences()[0]).toBe('تأكيد طلب بيع ORD-1 بواسطة Fares');
+  });
+
+  it('a record that is gone is named by its type once, not twice; an action nobody has worded still reads', async () => {
+    seed(row('r1', FARES, 'Category', null, { action: 'DELETE' }), row('r2', FARES, 'Payment', 'PAY-1', { action: 'SOMETHING_NEW' }));
+    renderIn();
+    await loaded();
+    expect(sentences()[0]!.trim()).toBe('Fares deleted a category');
+    expect(sentences()[1]).toBe('Fares: SOMETHING_NEW, a payment PAY-1');
+  });
+
+  it('shows the status when it moved, over any other field, and counts the rest', async () => {
+    seed(
+      row('r1', FARES, 'SaleOrder', 'ORD-1', {
+        action: 'UPDATE',
+        beforeJson: { discount: '0', status: 'DRAFT', total: '100' },
+        afterJson: { discount: '5', status: 'CONFIRMED', total: '95' },
+      }),
+      // Nothing changed, and a pointer to another record: no line to read.
+      row('r2', FARES, 'Product', 'P-1', { action: 'UPDATE', beforeJson: { name: 'A' }, afterJson: { name: 'A' } }),
+      row('r3', FARES, 'Product', 'P-2', { action: 'UPDATE', beforeJson: { categoryId: OWNER }, afterJson: { categoryId: SHADY } }),
+      // A field only one side recorded is not "gone": it is left to the detail.
+      row('r4', FARES, 'Payment', 'PAY-1', { action: 'REVERSE', beforeJson: { amount: '10' }, afterJson: { reason: 'typo' } }),
+    );
+    renderIn();
+    await loaded();
+    const leads = screen.getAllByTestId('audit-lead');
+    expect(leads).toHaveLength(1);
+    expect(leads[0].textContent).toBe('Status:DraftConfirmed+2 more changes');
+  });
+
+  it('groups by the day in Cairo, not in UTC: 11 PM UTC is already tomorrow', async () => {
+    seed(
+      row('r1', FARES, 'SaleOrder', 'ORD-1', { occurredAt: '2026-10-17T23:30:00Z' }),
+      row('r2', FARES, 'SaleOrder', 'ORD-2', { occurredAt: '2026-10-17T09:00:00Z' }),
+      row('r3', FARES, 'SaleOrder', 'ORD-3', { occurredAt: '2026-10-17T08:00:00Z' }),
+    );
+    renderIn();
+    await loaded();
+    const days = screen.getAllByTestId('audit-day');
+    expect(days.map((d) => [d.dataset.day, within(d).getAllByTestId('audit-row').length])).toEqual([['2026-10-18', 1], ['2026-10-17', 2]]);
+    expect(within(days[0]).getByRole('heading').textContent).toBe('Sunday 18 October 2026');
+  });
+
+  it('the action is a dropdown: it narrows with the person, writes the address, and Clear takes both out', async () => {
+    seed(
+      row('r1', FARES, 'SaleOrder', 'ORD-1', { action: 'CONFIRM' }),
+      row('r2', FARES, 'SaleOrder', 'ORD-2', { action: 'CANCEL' }),
+      row('r3', SHADY, 'SaleOrder', 'ORD-3', { action: 'CONFIRM' }),
+    );
+    renderIn();
+    await loaded();
+    await pickAction(en.codes.auditAction.CONFIRM);
+    await waitFor(() => expect(records()).toEqual(['ORD-1', 'ORD-3']));
+    await pickWho('Shady');
+    await waitFor(() => expect(records()).toEqual(['ORD-3']));
+    expect(gets.at(-1)?.params).toMatchObject({ action: 'CONFIRM', actorUserId: SHADY });
+    expect(nav.query).toContain('action=CONFIRM');
+    await pickType(en.codes.entityType.Payment);
+    fireEvent.click((await screen.findAllByRole('button', { name: en.common.clearSearchAndFilters }))[0]);
+    await loaded();
+    expect(nav.query).toBe('view=audit-logs');
+  });
+
+  it('a click on the row opens the detail; a click on the record’s link does not', async () => {
+    seed(row('r1', FARES, 'SaleOrder', 'ORD-1', { entityHref: '/sales?order=1' }));
+    renderIn();
+    await loaded();
+    const link = within(screen.getByTestId('audit-row')).getByRole('link');
+    link.addEventListener('click', (e) => e.preventDefault());
+    fireEvent.click(link);
+    expect(screen.queryByTestId('audit-detail-actor')).toBeNull();
+    fireEvent.click(screen.getByTestId('audit-row'));
+    expect((await screen.findByTestId('audit-detail-actor')).textContent).toBe('Fares');
   });
 });

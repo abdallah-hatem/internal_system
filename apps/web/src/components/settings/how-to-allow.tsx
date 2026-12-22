@@ -19,7 +19,7 @@ export function HowToAllow({ reason }: { reason: 'install' | 'blocked' }) {
   const steps = stepsFor(reason, family).map((key) => t(key));
 
   return (
-    <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+    <div className="rounded-xl bg-warning/10 p-3 text-sm text-foreground">
       <p className="font-medium">
         {reason === 'install' ? t('installToGetAlerts') : t('alertsBlockedTitle')}
       </p>

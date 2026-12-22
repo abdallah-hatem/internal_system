@@ -90,8 +90,36 @@ describe('the exchange-rate page', () => {
     await waitFor(() => expect(rowOf('AED')).toBeTruthy());
     expect(within(rowOf('AED')).getByTestId('rate-value').textContent).toBe('13.85');
     expect(rowOf('AED').textContent).toMatch(/Oct 14, 2026/);
-    expect(rowOf('CNY').textContent).toContain(en.fxRates.noRate);
+    expect(rowOf('CNY').textContent).toContain(en.fxRates.noRateNote);
+    expect(within(rowOf('CNY')).getByTestId('rate-value').textContent).toBe('—');
+    expect(rowOf('CNY').textContent).toContain('Chinese Yuan');
     expect(screen.getByTestId('prefill-only').textContent).toBe(en.fxRates.prefillOnly);
+  });
+
+  it.each([
+    ['rose', '13.7800', '0.07', en.fxRates.rose],
+    ['fell', '14.0000', '0.15', en.fxRates.fell],
+    ['rose', '13.8499', '0.0001', en.fxRates.rose],
+  ])('a rate that %s says by how much and since when', async (way, from, by, words) => {
+    state.rows = [{ ...ROWS[0], lastMove: { from, at: '2026-10-02T09:00:00.000Z' } }];
+    renderPage();
+    await waitFor(() => expect(rowOf('AED')).toBeTruthy());
+    const move = within(rowOf('AED')).getByTestId('rate-move');
+    expect(move.querySelector('[data-move]')!.getAttribute('data-move')).toBe(way);
+    expect(move.textContent).toBe(`${words}${by}since Oct 2, 2026`);
+  });
+
+  it('a first rate moved from nothing: it says so, never "up by 13.85"', async () => {
+    state.rows = [{ ...ROWS[0], lastMove: { from: null, at: '2026-10-02T09:00:00.000Z' } }];
+    renderPage();
+    await waitFor(() => expect(rowOf('AED')).toBeTruthy());
+    expect(within(rowOf('AED')).getByTestId('rate-move').textContent).toBe('First set on Oct 2, 2026');
+  });
+
+  it('the pound comes first, wherever the API put it', async () => {
+    renderPage();
+    await waitFor(() => expect(rowOf('AED')).toBeTruthy());
+    expect(screen.getAllByTestId('rate-row').map((c) => c.dataset.code)).toEqual(['EGP', 'AED', 'CNY']);
   });
 
   it('EGP is the base currency: no edit offered', async () => {
@@ -176,6 +204,7 @@ describe('the exchange-rate page', () => {
     renderPage();
     await waitFor(() => expect(rowOf('AED')).toBeTruthy());
     expect(screen.queryByTestId('add-currency')).toBeNull();
+    expect(screen.queryByTestId('add-currency-tile')).toBeNull();
     expect(screen.queryAllByTestId('edit-rate')).toHaveLength(0);
   });
 });

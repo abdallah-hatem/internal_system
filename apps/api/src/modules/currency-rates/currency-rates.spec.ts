@@ -50,6 +50,8 @@ function build() {
   ];
   const audit = { log: jest.fn(async () => undefined) };
   const prisma = {
+    // The last moves come from SQL: currency-rates.db.spec.ts.
+    $queryRaw: async () => [],
     currencyRate: {
       findMany: async () => rows.map((r) => ({ ...r })),
       findUnique: async ({ where }: { where: { code: string } }) => {

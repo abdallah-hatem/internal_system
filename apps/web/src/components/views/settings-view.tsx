@@ -1,36 +1,37 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { api, REFRESH_KEY } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/components/ui/toast';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
-  Settings as SettingsIcon, User, ShieldCheck, Globe, Loader2, Check,
+  ShieldCheck, Globe, Loader2, Check, Moon, type IconComponent,
 } from '@/components/ui/icons';
+import { Segmented } from '@/components/ui/segmented';
+import { LatinText } from '@/components/ui/latin-text';
+import { initials } from '@/lib/initials';
+import { useTheme } from '@/lib/theme-context';
 import { PushAlerts } from '@/components/settings/push-alerts';
 import { AssistantConnections } from '@/components/settings/assistant-connections';
 import { useCodeLabel } from '@/lib/labels';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { useApiError } from '@/lib/api-error';
 import { PASSWORD_MIN_LENGTH, isStrongPassword } from '@/lib/password-rule';
-import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/components/ui/skeleton';
 
 // ─── Skeletons ────────────────────────────────────────────────────────
-/**
- * The profile's three read-only fields before the profile arrives, traced:
- * a text-sm label over a 38px input (py-2, a 20px line, a 1px border).
- */
-function ProfileFieldsSkeleton() {
+/** The identity card before the profile arrives, traced: the circle, the name, the email and the role's pill. */
+function IdentitySkeleton() {
   return (
-    <SkeletonRegion className="space-y-4">
-      {repeat(3, (i) => (
-        <div key={i} data-testid="skeleton-row">
-          <SkeletonText lineClassName="mb-1" className="w-24" />
-          <Skeleton className="h-[38px] w-full rounded-lg" />
-        </div>
-      ))}
+    <SkeletonRegion className="flex items-center gap-4">
+      <Skeleton data-testid="skeleton-row" className="size-16 shrink-0 rounded-full" />
+      <div className="min-w-0 flex-1">
+        <SkeletonText size="xl" className="w-40" />
+        <SkeletonText className="w-56 max-w-full" />
+        <Skeleton className="mt-1.5 h-5 w-24 rounded-full" />
+      </div>
     </SkeletonRegion>
   );
 }
@@ -39,10 +40,12 @@ function ProfileFieldsSkeleton() {
 export default function SettingsPage() {
   const codeLabel = useCodeLabel();
   const t = useTranslations('settings');
-  const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
+  const locale = useLocale();
+  const { theme, setTheme } = useTheme();
   const { user } = useAuth();
   const { toast } = useToast();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
 
   // ── Profile query ─────────────────────────────────────────────────
@@ -111,161 +114,187 @@ export default function SettingsPage() {
     });
   };
 
-  const switchLocale = (newLocale: string) => {
+  const switchLocale = (newLocale: 'en' | 'ar') => {
+    if (newLocale === locale) return;
     document.cookie = `locale=${newLocale};path=/;max-age=31536000`;
     window.location.href = `/${newLocale}/settings`;
   };
 
   const profileData = profile ?? user;
 
+  const name = profileData?.partner?.displayName ?? profileData?.displayName ?? '';
+
   // ── Render ────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6 max-w-2xl">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
+
+      {/* Who is signed in. Only this waits for the profile; the rest of the page does not need it. */}
+      <section
+        data-testid="settings-identity"
+        aria-label={t('profile')}
+        className="rounded-xl border border-t-[3px] border-border border-t-chip-primary bg-card p-4 sm:p-6"
+      >
+        {loadingProfile ? (
+          <IdentitySkeleton />
+        ) : (
+          <div className="flex flex-wrap items-center gap-4">
+            <span
+              aria-hidden="true"
+              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-2xl font-bold text-primary"
+            >
+              {initials(name || (profileData?.email ?? ''))}
+            </span>
+            <div className="min-w-0 flex-1 basis-40">
+              {name && <p className="break-words text-xl font-bold text-foreground"><LatinText>{name}</LatinText></p>}
+              <p className="break-all text-sm text-muted-foreground"><LatinText dir="ltr">{profileData?.email ?? ''}</LatinText></p>
+              {profileData?.role && (
+                <span className="mt-1.5 inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                  {codeLabel('role', profileData.role)}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground sm:max-w-60">{t('profileSetBy')}</p>
+          </div>
+        )}
+      </section>
+
+      <div className="divide-y divide-border rounded-xl border border-border bg-card">
+        <SettingRow icon={Globe} title={t('language')} hint={t('languageHint')}>
+          <Segmented
+            label={t('language')}
+            testId="settings-language"
+            value={locale === 'ar' ? 'ar' : 'en'}
+            onChange={switchLocale}
+            options={[
+              { value: 'en', label: t('english') },
+              { value: 'ar', label: t('arabic') },
+            ]}
+            className={SWITCH}
+          />
+        </SettingRow>
+
+        <SettingRow icon={Moon} title={t('appearance')} hint={t('appearanceHint')}>
+          <Segmented
+            label={t('appearance')}
+            testId="settings-theme"
+            value={theme}
+            onChange={setTheme}
+            options={[
+              { value: 'light', label: t('light') },
+              { value: 'dark', label: t('dark') },
+            ]}
+            className={SWITCH}
+          />
+        </SettingRow>
+
+        <div>
+          <SettingRow icon={ShieldCheck} title={t('password')} hint={t('passwordHint')}>
+            <button
+              type="button"
+              data-testid="password-toggle"
+              aria-expanded={passwordOpen}
+              aria-controls="password-form"
+              onClick={() => setPasswordOpen((open) => !open)}
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted sm:min-h-9"
+            >
+              {passwordOpen ? tc('close') : t('changePassword')}
+            </button>
+          </SettingRow>
+          {passwordOpen && (
+            <div id="password-form" className="max-w-xl px-4 pb-5 sm:px-6">
+              <ValidatedForm onSubmit={handlePasswordChange} className="space-y-4">
+                <PasswordInput
+                  id="currentPassword"
+                  label={t('currentPassword')}
+                  placeholder={t('currentPasswordPlaceholder')}
+                  autoComplete="current-password"
+                  value={pw.currentPassword}
+                  onChange={editPw('currentPassword')}
+                  error={pwErrors.currentPassword}
+                />
+                <PasswordInput
+                  id="newPassword"
+                  label={t('newPassword')}
+                  placeholder={t('newPasswordPlaceholder')}
+                  autoComplete="new-password"
+                  value={pw.newPassword}
+                  onChange={editPw('newPassword')}
+                  error={pwErrors.newPassword}
+                  hint={t('passwordRule', { min: PASSWORD_MIN_LENGTH })}
+                />
+                <PasswordInput
+                  id="confirmPassword"
+                  label={t('confirmPassword')}
+                  placeholder={t('confirmPasswordPlaceholder')}
+                  autoComplete="new-password"
+                  value={pw.confirmPassword}
+                  onChange={editPw('confirmPassword')}
+                  error={pwErrors.confirmPassword}
+                />
+
+                {passwordSuccess && (
+                  <div className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
+                    <Check className="h-4 w-4" />
+                    {t('passwordChanged')}
+                  </div>
+                )}
+
+                {passwordMutation.isError && (
+                  <div
+                    role="alert"
+                    data-testid="password-refusal"
+                    className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  >
+                    {apiError(passwordMutation.error, tc('error'))}
+                  </div>
+                )}
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={passwordMutation.isPending}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 sm:min-h-0"
+                  >
+                    {passwordMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {t('changePassword')}
+                  </button>
+                </div>
+              </ValidatedForm>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Only the profile's own fields wait for the profile; the rest of the page does not need it. */}
-        <>
-          {/* Profile Section */}
-          <section className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <User className="h-5 w-5 text-gray-400" />
-              {t('profile')}
-            </h2>
-            {loadingProfile ? (
-              <ProfileFieldsSkeleton />
-            ) : (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('displayName')}</label>
-                <input
-                  type="text"
-                  value={profileData?.partner?.displayName ?? profileData?.displayName ?? ''}
-                  placeholder={tph('personName')}
-                  readOnly
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('email')}</label>
-                <input
-                  type="email"
-                  value={profileData?.email ?? ''}
-                  placeholder={tph('email')}
-                  readOnly
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('role')}</label>
-                <input
-                  type="text"
-                  value={profileData?.role ? codeLabel('role', profileData.role) : ''}
-                  placeholder={tph('role')}
-                  readOnly
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600"
-                />
-              </div>
-            </div>
-            )}
-          </section>
+      {/* Alerts on this device */}
+      <PushAlerts />
 
-          {/* Language Section */}
-          <section className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <Globe className="h-5 w-5 text-gray-400" />
-              {t('language')}
-            </h2>
-            <div className="flex gap-3">
-              <button
-                onClick={() => switchLocale('en')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-card hover:bg-gray-50 transition-colors"
-              >
-                🇬🇧 {t('english')}
-              </button>
-              <button
-                onClick={() => switchLocale('ar')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-gray-200 bg-card hover:bg-gray-50 transition-colors"
-              >
-                🇪🇬 {t('arabic')}
-              </button>
-            </div>
-          </section>
+      {/* Claude connections — only a core partner can connect Claude */}
+      {profileData?.role === 'CORE_PARTNER' && <AssistantConnections />}
+    </div>
+  );
+}
 
-          {/* Alerts on this device */}
-          <PushAlerts />
+/** The two switches: a card's surface, and a thumb's height on a phone. */
+const SWITCH = 'bg-card text-sm [&>button]:min-h-11 [&>button]:px-4 sm:[&>button]:min-h-9';
 
-          {/* Claude connections — only a core partner can connect Claude */}
-          {profileData?.role === 'CORE_PARTNER' && <AssistantConnections />}
-
-          {/* Security Section */}
-          <section className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-gray-400" />
-              {t('security')}
-            </h2>
-            <ValidatedForm onSubmit={handlePasswordChange} className="space-y-4">
-              <PasswordInput
-                id="currentPassword"
-                label={t('currentPassword')}
-                placeholder={t('currentPasswordPlaceholder')}
-                autoComplete="current-password"
-                value={pw.currentPassword}
-                onChange={editPw('currentPassword')}
-                error={pwErrors.currentPassword}
-              />
-              <PasswordInput
-                id="newPassword"
-                label={t('newPassword')}
-                placeholder={t('newPasswordPlaceholder')}
-                autoComplete="new-password"
-                value={pw.newPassword}
-                onChange={editPw('newPassword')}
-                error={pwErrors.newPassword}
-                hint={t('passwordRule', { min: PASSWORD_MIN_LENGTH })}
-              />
-              <PasswordInput
-                id="confirmPassword"
-                label={t('confirmPassword')}
-                placeholder={t('confirmPasswordPlaceholder')}
-                autoComplete="new-password"
-                value={pw.confirmPassword}
-                onChange={editPw('confirmPassword')}
-                error={pwErrors.confirmPassword}
-              />
-
-              {passwordSuccess && (
-                <div className="flex items-center gap-2 text-sm text-green-600 bg-green-50 rounded-lg px-3 py-2">
-                  <Check className="h-4 w-4" />
-                  {t('passwordChanged')}
-                </div>
-              )}
-
-              {passwordMutation.isError && (
-                <div
-                  role="alert"
-                  data-testid="password-refusal"
-                  className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2"
-                >
-                  {apiError(passwordMutation.error, tc('error'))}
-                </div>
-              )}
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={passwordMutation.isPending}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
-                >
-                  {passwordMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {t('changePassword')}
-                </button>
-              </div>
-            </ValidatedForm>
-          </section>
-        </>
+/** One setting: its icon, its name over a line saying what it changes, and its control at the end. */
+function SettingRow({
+  icon: Icon, title, hint, children,
+}: {
+  icon: IconComponent;
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
+      <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0 flex-1 basis-40">
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      {children}
     </div>
   );
 }
@@ -290,7 +319,7 @@ function PasswordInput({
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <label htmlFor={id} className="block text-sm font-medium text-foreground mb-1">{label}</label>
       <input
         id={id}
         type="password"
@@ -302,15 +331,15 @@ function PasswordInput({
         onChange={onChange}
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
-        className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 ${
-          error ? 'border-red-400' : 'border-gray-200'
+        className={`w-full border bg-card text-foreground rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary ${
+          error ? 'border-destructive' : 'border-border'
         }`}
       />
       {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-gray-500">{hint}</p>
+        <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">{hint}</p>
       )}
       {error && (
-        <p id={`${id}-error`} data-testid={`${id}-error`} className="mt-1 text-xs text-red-600">{error}</p>
+        <p id={`${id}-error`} data-testid={`${id}-error`} className="mt-1 text-xs text-destructive">{error}</p>
       )}
     </div>
   );

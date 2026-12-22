@@ -367,7 +367,11 @@ type NavKey = keyof ReturnType<typeof messages>['nav'];
 const cardIds: Partial<Record<NavKey, string>> = {
   sales: 'sale-row', customers: 'customer-card', cycles: 'cycle-card',
   purchases: 'purchase-card', shipments: 'shipment-card',
+  // Sentences by day since 2026-12-22, not a table.
+  auditLogs: 'audit-row',
 };
+/** Rows drawn while loading: a grid of cards holds 9, a list of rows its page of 10. */
+const cardSkeletons: Partial<Record<NavKey, number>> = { auditLogs: 10 };
 
 async function cardLayout(page: Page, id: string) {
   const cards = page.getByRole('main').getByTestId(id).filter({ visible: true });
@@ -438,7 +442,7 @@ for (const locale of ['en', 'ar'] as const) {
         const cardId = cardIds[list.nav];
         if (cardId) {
           const loading = await cardLayout(page, 'skeleton-row');
-          expect(loading).toHaveLength(9);
+          expect(loading).toHaveLength(cardSkeletons[list.nav] ?? 9);
           await shot(page, `${list.nav}-${locale}-1440-loading`);
           gate.release();
           const loaded = await checkCards(page, cardId);
