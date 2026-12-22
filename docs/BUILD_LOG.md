@@ -33,13 +33,14 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
 - **The phone app has the new logo** (owner, 2026-12-22). The installed app's icons still held the old mark. New file
   names make phones fetch them; an app already on a home screen must be removed and added again. Guard: `app-icons.test.ts`.
 - **Phone layout:** three mockups in `docs/design/office/mobile-layout.html`. The owner picked B's dark figures cluster
-  with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once; rules in `docs/DESIGN.md` → Phone layout.
+  with A's floating bar. The owner approved the push on 2026-12-22, after 3d7764c8 (icon, tab switch) went live, then asked for it at once, and it is live since 17:54; rules in `docs/DESIGN.md` → Phone layout.
 - **Releases no longer wait for CI** (owner, 2026-12-22: "make that the default action until i say otherwise"). While
   `/opt/sf/release-now` exists, `release.sh` releases a push as soon as it is built; CI still runs, and a run that has
   already failed stops the release. Watch CI after each push and fix what it finds. Delete the file to wait again.
 - **Payment screenshots and request photos in private R2** (owner, 2026-12-22): built on `feature/private-r2`, not pushed.
-  Waits for the owner to make the `sfmoto-private` bucket and a key for it. Until then such files stay on the server's
-  disk; there are none yet. The old product photos on that disk were deleted, all 54 identical in R2.
+  The `sfmoto-private` bucket (no public access) and its key `sfmoto-private-api` exist; nine checks against the real bucket
+  passed. The key is in `~/.config/sf-store/r2-private.env` and the server's `api.env`. Until this is released such files
+  stay on the server's disk; there are none yet. The old product photos on that disk were deleted, all 54 identical in R2.
 - **The Coolify service is `sf-gateway`** now (was `sf-review`).
 - **The stuck phone header:** a `100vh` body behind the `100dvh` frame let iOS scroll the document and push the header
   off. Reproduced and fixed in the iPhone simulator (a copy of the frame, then the real app); guarded in `74-phone-nav`.
