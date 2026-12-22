@@ -13,7 +13,7 @@ import { ConfigService } from '@nestjs/config';
  *
  * Every provider listed speaks the same OpenAI-style chat-completions request
  * with function calling, so one adapter serves them all; switching is three
- * settings on the API's Vercel project, no code change:
+ * settings in the API's environment, no code change:
  *
  *   AI_PROVIDER  gemini | groq | openai | openrouter   (or any, with AI_BASE_URL)
  *   AI_API_KEY   the provider's key

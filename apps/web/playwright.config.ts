@@ -5,15 +5,6 @@ import { API_IS_LOCAL, WEB } from './tests/support/env';
 const REMOTE = !API_IS_LOCAL;
 
 /**
- * The production specs (56, 60, 61, 62) talk to the live system by hard-coded
- * URL, and 62 writes there. They used to run in every local full-suite run:
- * on 2026-10-10 a local run's browser half sold a test part in production.
- * They now run only when asked for: `PRODUCTION_CHECKS=1` (or a remote
- * `API_BASE`), never as a side effect of testing a laptop.
- */
-const PRODUCTION_CHECKS = process.env.PRODUCTION_CHECKS === '1' || REMOTE;
-
-/**
  * The visual-regression specs (`visual*.spec.ts`) compare screens with
  * committed baselines, and those baselines are per-OS (`-darwin` here,
  * `-linux` in CI): fonts and anti-aliasing differ. They run only when asked
@@ -24,7 +15,6 @@ const VISUAL = process.env.VISUAL === '1';
 export default defineConfig({
   testDir: './tests',
   testIgnore: [
-    ...(PRODUCTION_CHECKS ? [] : ['**/56-production.spec.ts', '**/60-production-audit.spec.ts', '**/61-production-browser.spec.ts', '**/62-production-stock-flow.spec.ts']),
     ...(VISUAL ? [] : ['**/visual*.spec.ts']),
   ],
 
@@ -71,31 +61,9 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      // Anything with `production` anywhere in the name, not only at the end.
-      // The previous pattern required the file to *end* with
-      // `production.spec.ts`, so `60-production-audit` and
-      // `62-production-stock-flow` fell through and ran against localhost —
-      // where they assert things only true of the deployed system, and one of
-      // them was never in the production project at all, so it had only ever
-      // run against the wrong target.
       // A project's testIgnore replaces the top-level one rather than adding
       // to it, so the visual opt-in is repeated here.
-      testIgnore: [/production.*\.spec\.ts$/, ...(VISUAL ? [] : [/visual.*\.spec\.ts$/])],
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      // Against the deployed URLs, and excluded from the default run: it costs
-      // a network round trip per assertion and depends on data that lives in
-      // production. `npx playwright test --project=production`.
-      //
-      // It exists because three failures this week were invisible to every
-      // other test here — they only happen in a compiled CommonJS bundle on a
-      // host with no disk, which is a thing localhost never is.
-      name: 'production',
-      // Matched by convention rather than by listing each file: the list had
-      // already fallen behind by one, and a production test that silently runs
-      // nowhere is worse than one that fails.
-      testMatch: /production.*\.spec\.ts$/,
+      testIgnore: VISUAL ? [] : [/visual.*\.spec\.ts$/],
       use: { ...devices['Desktop Chrome'] },
     },
   ],

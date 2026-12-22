@@ -3,7 +3,7 @@
  *
  * OAuth and MCP clients are handed absolute URLs — where the protected
  * resource's metadata lives, where to sign in — so the API has to name itself.
- * Behind Vercel the request arrives at an internal host over plain http, and
+ * Behind a proxy the request arrives at an internal host over plain http, and
  * only the forwarded headers say what the client actually dialled.
  *
  * `PUBLIC_BASE_URL` wins when set, and should be set in production: forwarded

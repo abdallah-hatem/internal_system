@@ -966,7 +966,7 @@ export class SalesService {
    *
    * The key is stored on the order, unique per creator, the way a payment
    * stores its key (`PaymentsService.create`). It lived in a map in this
-   * process, which does not hold on Vercel: the retry lands on another
+   * process, which does not hold with more than one instance: the retry lands on another
    * instance that never saw the first. Two requests that both read "not there
    * yet" are settled by the index — the loser's insert fails, its transaction
    * rolls back, and it answers with the winner's order.

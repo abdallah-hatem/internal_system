@@ -145,9 +145,8 @@ export class PushService {
    * three partners must not ask the database three times — and none at all
    * when push is not configured. Nobody with no subscription is sent anything.
    *
-   * Bounded in time. The request that raised the notification awaits this (on
-   * Vercel, work left running after the response is sent may simply be cut
-   * off), so every device is tried at once, each send gives up after
+   * Bounded in time. The request that raised the notification awaits this,
+   * so every device is tried at once, each send gives up after
    * `SEND_TIMEOUT_MS`, and the whole thing returns by `DEADLINE_MS` whatever the
    * push services are doing. A device that has not answered by then is left
    * alone: counted neither delivered nor failed.

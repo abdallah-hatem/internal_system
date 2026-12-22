@@ -118,12 +118,12 @@ describe('POST /mcp — who gets in', () => {
     config = {};
     const res = await post()
       .set('X-Forwarded-Proto', 'https')
-      .set('X-Forwarded-Host', 'motoparts-api.vercel.app')
+      .set('X-Forwarded-Host', 'api.example.com')
       .send(INITIALIZE);
 
     expect(res.status).toBe(401);
     expect(res.headers['www-authenticate']).toBe(
-      'Bearer resource_metadata="https://motoparts-api.vercel.app/.well-known/oauth-protected-resource"',
+      'Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource"',
     );
   });
 

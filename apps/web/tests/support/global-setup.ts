@@ -2,29 +2,6 @@ import { acquireRunLock, assertLocalDatabase, snapshot, resetToSeed } from './da
 import { API_IS_LOCAL, DB_NAME } from './env';
 
 /**
- * Is this run only about the deployed system?
- *
- * `--project=production` audits Neon over HTTPS and never opens a local
- * connection, so snapshotting the developer's Postgres is at best pointless and
- * at worst a hard stop: with Docker down the whole run died in globalSetup on a
- * `pg_dump` for a database nothing was going to read.
- *
- * Read from argv rather than from the config Playwright hands in. `FullConfig`
- * lists every project defined in the file, not the ones selected — measured, it
- * reports ["chromium","production","storefront"] under `--project=production` —
- * so a check against it would have skipped the snapshot for every run.
- */
-function productionOnly(): boolean {
-  const argv = process.argv.slice(2);
-  const chosen: string[] = [];
-  argv.forEach((arg, i) => {
-    if (arg.startsWith('--project=')) chosen.push(arg.slice('--project='.length));
-    else if (arg === '--project' && argv[i + 1]) chosen.push(argv[i + 1]);
-  });
-  return chosen.length > 0 && chosen.every((name) => name === 'production');
-}
-
-/**
  * Is the run aimed somewhere other than the developer's own API?
  *
  * `API_BASE` points the flow suites at the deployed system. Snapshotting and
@@ -44,7 +21,7 @@ function aimedElsewhere(): boolean {
  * cost a diagnosis before establishing the code was fine.
  */
 export default async function globalSetup() {
-  if (productionOnly() || aimedElsewhere()) {
+  if (aimedElsewhere()) {
     console.log('  [db] not aimed at the local database — it is left untouched');
     return;
   }

@@ -668,7 +668,7 @@ export class PaymentPlansService {
    * Tell every active core partner about each instalment that has fallen
    * behind — once per instalment, ever (BUSINESS_LOGIC §7, DECIDED 2026-10-11).
    *
-   * Run daily by the scheduler (`GET /jobs/overdue-payments` on Vercel, the
+   * Run daily by the scheduler (`GET /jobs/overdue-payments` by hand, the
    * `@Cron` on a host with a process). It used to run only when somebody
    * opened `GET /payment-plans/overdue`, telling only that person, at most once
    * per plan per day — and the office app never opens it.

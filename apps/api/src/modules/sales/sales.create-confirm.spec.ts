@@ -682,7 +682,7 @@ describe('POST /sales/orders with confirm: true', () => {
   });
 
   it('a repeated key returns the same order and creates no second — even on another server instance', async () => {
-    // Vercel: the retry lands on an instance that never saw the first request.
+    // Two instances: the retry lands on an instance that never saw the first request.
     // Two services over one database stand in for that; a key kept in memory
     // would let the second instance sell the goods again.
     const { service, db } = build({ [PISTON]: 60 });

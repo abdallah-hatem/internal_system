@@ -76,7 +76,7 @@ describe('every cycle status, everywhere', () => {
     ).toEqual(['PREPARING', 'ARRIVED_UAE', 'IN_TRANSIT_TO_EGYPT']);
   });
 
-  it('the stranded-drafts scripts count every status after Purchasing but Cancelled', () => {
+  it('the stranded-drafts script counts every status after Purchasing but Cancelled', () => {
     // Orders are confirmed on leaving Purchasing (§15): a draft on a cycle in
     // any of these is stranded.
     const before = BEFORE_SHIPPING as readonly string[];
@@ -89,12 +89,5 @@ describe('every cycle status, everywhere', () => {
     );
     const shPast = /^PAST="([^"]+)"/m.exec(sh)![1].replace(/'/g, '').split(',');
     expect(shPast).toEqual(placed);
-
-    const prod = readFileSync(join(repo, 'scripts', 'ship-prod.sh'), 'utf8');
-    const prodPast = /const PAST = `\(\$\{\[([^\]]+)\]/
-      .exec(prod)![1]
-      .replace(/["\s]/g, '')
-      .split(',');
-    expect(prodPast).toEqual(placed);
   });
 });

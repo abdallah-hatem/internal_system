@@ -144,10 +144,10 @@ describe('No assistant tool keeps the receipt image', () => {
   });
 
   it('no assistant tool writes a stored file', () => {
-    // The only ways this API stores a file: the files module and Vercel Blob.
+    // The only ways this API stores a file: the files module and its buckets.
     // Nothing the assistant ships may reach for either, or for the disk.
     const STORES =
-      /@vercel\/blob|modules\/files|files\.service|FilesService|writeFile|createWriteStream/;
+      /@aws-sdk|modules\/files|files\.service|FilesService|writeFile|createWriteStream/;
     const source = (dir: string): string[] =>
       readdirSync(dir).flatMap((name) => {
         const p = join(dir, name);

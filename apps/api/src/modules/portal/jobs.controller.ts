@@ -12,19 +12,10 @@ import { Surface } from '../../common/surface';
 import { unauthorized } from '../../common/api-error';
 
 /**
- * The sweep, reachable over HTTP so a scheduler outside the process can run it.
+ * The scheduled jobs, reachable over HTTP so the server can run one by hand.
  *
- * `@Cron` needs a process that stays alive between ticks. On a serverless host
- * there is no such process — a function exists for the length of a request and
- * is then gone — so the decorator registers a job that never fires. Nothing
- * fails and nothing logs: holds simply stop expiring, and the office stops
- * being warned six hours before stock goes back on the shelf.
- *
- * So the schedule moves out of the app and into the platform, and this is the
- * door it knocks on. `vercel.json` declares the timetable; the decorator still
- * runs the same sweep on a host that has a real process, and running both is
- * harmless — the sweep is idempotent, and `holdWarnedAt` already exists to stop
- * a second pass re-warning about the same request.
+ * The `@Cron` decorators run them on their own; running one here as well is
+ * harmless, each is idempotent.
  *
  * Not in Swagger: it is not part of the API anyone builds against.
  */
@@ -45,20 +36,17 @@ export class JobsController {
   ) {}
 
   /**
-   * GET, because that is what Vercel Cron sends.
-   *
    * Public in the routing sense and not public in fact: without the shared
    * secret this is an unauthenticated endpoint that mutates reservations and
    * sends notifications, and anyone who found the URL could fire it in a loop.
-   * Vercel sends `Authorization: Bearer $CRON_SECRET` on every scheduled
-   * request when that variable is set.
+   * The caller sends `Authorization: Bearer $CRON_SECRET`.
    */
   @Get('sweep-holds')
   async sweepHolds(@Headers('authorization') authorization?: string) {
     this.assertScheduled(authorization, 'the sweep');
     await this.holds.sweep();
     // The public shop's unpaid orders past their 20 minutes, and cash orders' lapsed holds
-    // (§24) ride the same call: Vercel's plan allows two crons, both used.
+    // (§24) ride the same call.
     const shop = await this.shop.sweep();
     return { ok: true, ranAt: new Date().toISOString(), shop };
   }
@@ -69,9 +57,7 @@ export class JobsController {
    * once per instalment. Idempotent — a second call the same day, or the
    * `@Cron` on a long-lived host running too, sends nothing new.
    *
-   * Unlike the sweep, a failure here is not swallowed: Vercel records the
-   * status of a cron request, and a 500 there is the only place a failed
-   * morning check would show.
+   * Unlike the sweep, a failure here is not swallowed: whoever asked is told.
    */
   @Get('overdue-payments')
   async overduePayments(@Headers('authorization') authorization?: string) {
@@ -80,7 +66,7 @@ export class JobsController {
     // A friend's overdue instalment rides the same morning call (§18).
     const lenders = await this.lenders.notifyOverdue();
     // Samples left at a shop for 14 days (§4, samples at shops, 2026-10-18)
-    // ride it too: Vercel's plan allows two crons and both are used.
+    // ride it too.
     const samples = await this.sales.notifySamplesReminders();
     return {
       ok: true,

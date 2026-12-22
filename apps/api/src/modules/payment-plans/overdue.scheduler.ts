@@ -8,10 +8,9 @@ import { SalesService } from '../sales/sales.service';
 /**
  * The daily overdue check (BUSINESS_LOGIC §7, DECIDED 2026-10-11).
  *
- * Same arrangement as the holds sweep (`portal/holds.scheduler.ts`): on
- * Vercel there is no process for `@Cron` to live in, so `vercel.json` calls
- * `GET /jobs/overdue-payments` once a day instead; on a host with a real
- * process this decorator runs it. Both running is harmless — an instalment is
+ * Same arrangement as the holds sweep (`portal/holds.scheduler.ts`): this
+ * decorator runs it, and `GET /jobs/overdue-payments` runs it by hand. Both
+ * running is harmless — an instalment is
  * notified once per partner, ever, however often the check runs.
  *
  * 05:00 UTC is 07:00 or 08:00 in Cairo: the morning, after the day turned, so
@@ -32,8 +31,7 @@ export class OverdueScheduler {
     try {
       const { overdueInstalments, notifications } =
         await this.plans.notifyOverdue();
-      // A friend's plan (§18) is checked by the same job: Vercel's Hobby
-      // plan allows two crons and both are used.
+      // A friend's plan (§18) is checked by the same job.
       const lent = await this.lenders.notifyOverdue();
       // Samples at a shop for 14 days (§4, samples at shops) — same job.
       const samples = await this.sales.notifySamplesReminders();
