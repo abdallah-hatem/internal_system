@@ -218,7 +218,7 @@ export function FormActions({
         type="submit"
         form={form}
         disabled={busy || disabled}
-        className="racing bg-primary-600 text-white justify-center hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
+        className="racing bg-primary text-primary-foreground justify-center hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
       >
         {busy && <Loader2 className="h-4 w-4 animate-spin" />}
         {submitLabel}

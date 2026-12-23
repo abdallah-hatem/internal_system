@@ -46,6 +46,11 @@ describe('the Racing main button', () => {
     expect(small).toEqual([]);
   });
 
+  it('they are all one red: the deep one and the bright one side by side at night read as two kinds of button', () => {
+    const other = reds.filter(({ classes }) => classes.includes('racing') && (classes.includes('bg-primary-600') || classes.includes('text-white'))).map(({ f }) => f);
+    expect(other).toEqual([]);
+  });
+
   it.each([false, true])("a pop-up's main button is Racing (deletes something: %s)", (destructive) => {
     render(<DialogPrimary label="Save" destructive={destructive} />);
     expect(screen.getByRole('button', { name: 'Save' }).className.split(' ')).toContain('racing');

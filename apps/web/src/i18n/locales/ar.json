@@ -140,7 +140,7 @@
     "print": "طباعة",
     "brand": "S&F",
     "searchList": "اكتب لتصفية القائمة",
-    "filters": "الفلاتر",
+    "filters": "التصفية",
     "sortBy": "الترتيب",
     "resultsCount": "{count, plural, =0 {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {{n} نتائج} many {{n} نتيجة} other {{n} نتيجة}}",
     "showResults": "{count, plural, =0 {لا نتائج} one {عرض نتيجة واحدة} two {عرض نتيجتين} few {عرض {n} نتائج} other {عرض {n} نتيجة}}",

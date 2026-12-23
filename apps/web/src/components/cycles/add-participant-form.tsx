@@ -158,7 +158,7 @@ export function AddParticipantForm({
         </button>
         <button
           type="submit" disabled={pending}
-          className="racing inline-flex items-center justify-center gap-2 bg-primary-600 text-primary-foreground hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
+          className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
         >
           {pending && <Loader2 className="h-4 w-4 animate-spin" />}
           {tc('save')}
