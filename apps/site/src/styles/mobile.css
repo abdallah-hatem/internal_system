@@ -124,6 +124,7 @@
   .performance-product .stage .no-photo .ic { width: 22px; height: 22px; }
   .performance-product .pdp-gal:has(.photo) { grid-column: 1 / -1; }
   .performance-product .pdp-gal:has(.photo) .stage { aspect-ratio: 1.5; }
+  .performance-product .pdp-gal:has(.photo) .stage[data-tall="true"] { aspect-ratio: 1; max-height: none; }
   .performance-product .pdp-gal:not(:has(.photo)) .tag { display: none; }
   .performance-product .p-price { grid-column: 2; grid-row: 2; padding: 0; margin: 0; border: 0; }
   .performance-product .qty { grid-column: 3; grid-row: 2; height: 46px; }

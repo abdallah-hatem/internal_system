@@ -62,3 +62,29 @@ it('takes photos from where they are kept, small for the row and large for the s
   expect(srcs).toContain(`${media}b-thumb.webp`);
   expect(srcs).toContain(`${media}a-original.webp`);
 });
+
+const six = ['/a.png', '/b.png', '/c.png', '/d.png', '/e.png', '/f.png'];
+const stage = () => screen.getByRole('group');
+
+it('shows every picture the office added, past the fourth, and stops at twelve', () => {
+  const { unmount } = renderIntl(<Gallery name="Y30" images={six} tag={null} />, 'en');
+  expect(screen.getAllByRole('button')).toHaveLength(6);
+  pick(5);
+  expect(screen.getByRole('img').getAttribute('src')).toContain('f.png');
+  unmount();
+  renderIntl(<Gallery name="Y30" images={Array.from({ length: 30 }, (_, n) => `/${n}.png`)} tag={null} />, 'en');
+  expect(screen.getAllByRole('button')).toHaveLength(12);
+});
+
+it('opens a detail picture edge to edge, and the stage keeps its height when the first comes back', () => {
+  renderIntl(<Gallery name="Y30" images={six} tag={null} />, 'en');
+  expect(stage()).toHaveAttribute('data-full', 'false');
+  expect(stage()).toHaveAttribute('data-tall', 'false');
+  pick(4);
+  expect(stage()).toHaveAttribute('data-full', 'true');
+  expect(stage()).toHaveAttribute('data-tall', 'true');
+  pick(0);
+  expect(stage()).toHaveAttribute('data-full', 'false');
+  // Shrinking again would move the row from under the finger.
+  expect(stage()).toHaveAttribute('data-tall', 'true');
+});
