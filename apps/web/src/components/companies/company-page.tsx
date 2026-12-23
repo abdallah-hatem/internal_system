@@ -6,6 +6,7 @@ import { ConfirmDialog, type Confirmation } from '@/components/ui/confirm-dialog
 import { EmptyState } from '@/components/ui/empty-state';
 import { Plus } from '@/components/ui/icons';
 import { ListToolbar } from '@/components/ui/list-toolbar';
+import { LoadError } from '@/components/ui/load-error';
 import { NoMatch } from '@/components/ui/no-match';
 import { ViewPanel, ViewTabs } from '@/components/ui/page-views';
 import { Pagination } from '@/components/ui/pagination';
@@ -83,6 +84,8 @@ export function CompanyPage<T extends { id: string }>({
                 ))}
               </SkeletonGroup>
             </>
+          ) : list.error && list.rows.length === 0 ? (
+            <LoadError onRetry={() => void list.refetch()} />
           ) : list.rows.length === 0 ? (
             <div className="rounded-xl border border-border bg-card">
               {/* Nothing at all says what goes here and offers the first one;

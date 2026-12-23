@@ -39,6 +39,7 @@ const financing = (id: string, reference: string, amount: string, removedAt: str
   removedAt,
   repaid: '0',
   owed: removedAt ? '0' : amount,
+  repaidPercent: 0,
   paidEgp: '0',
   exchangeDiffEgp: '0',
   repayments: [],
@@ -50,7 +51,13 @@ vi.mock('@/lib/api', () => ({
   api: {
     get: () =>
       Promise.resolve({
-        data: { data: { id: 'l-mohammed', name: 'Mohammed', phone: null, notes: null, owed: [{ currency: 'AED', owed: '8302.60' }], financings } },
+        data: {
+          data: {
+            id: 'l-mohammed', name: 'Mohammed', phone: null, notes: null, owed: [{ currency: 'AED', owed: '8302.60' }], repaidPercent: 0, repaid: [],
+            repaidEgp: '0.00', exchangeDiffEgp: '0.00', lastRepaidOn: null, overdueAmounts: [], overdueSince: null, nextDue: null,
+            owedToday: { totalEgp: '114991.01', missingRate: false }, financings,
+          },
+        },
       }),
     post: vi.fn(),
   },

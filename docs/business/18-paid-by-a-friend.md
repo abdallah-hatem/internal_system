@@ -200,6 +200,8 @@ debt, a repayment or a plan changed. What the new figures mean was not said, so:
 | Lost to the rate | The exchange differences of the repayments standing, added up. A gain says "Gained on the rate". | follows |
 | Which debt a repayment is for | Opened from a lender's card or the top of their page, when more than one of their payments is still owed the form asks which. It is never chosen quietly. | GUESS |
 | Agreeing a plan | Two, three or four equal parts, or your own. Equal parts are a month apart from a month today, and the last takes the odd piastre, so together they are exactly what is owed. Every day and amount can be changed. | GUESS |
+| What a repayment will clear | Shown while it is typed, before it is saved: what the pounds clear at that day's rate, what is owed after, and what the rate costs or gains. The same arithmetic as the server's (`common/lender-math.ts`), copied for the web in `lib/lender-repayment.ts` and held to it by a test that runs both. The server still decides. | follows (§18) |
+| Amounts offered | "Pay it all" is the server's own figure. "Next instalment" is what is left of the plan's next one, never more than is owed, at the rate typed; it is not offered when it would be all of it. | GUESS |
 
 `common/lender-standing.ts` is the one definition of the first, third and fourth; `GET /lenders` and `GET /lenders/:id`
 send them beside what they already sent.

@@ -375,7 +375,7 @@ const cardIds: Partial<Record<NavKey, string>> = {
   suppliers: 'supplier-card', providers: 'provider-card', lenders: 'lender-card',
 };
 /** Rows drawn while loading: a grid of cards holds 9 unless said, a list of rows its page of 10. */
-const cardSkeletons: Partial<Record<NavKey, number>> = { auditLogs: 10, payments: 10, suppliers: 12, providers: 12 };
+const cardSkeletons: Partial<Record<NavKey, number>> = { auditLogs: 10, payments: 10, suppliers: 12, providers: 12, lenders: 3 };
 
 async function cardLayout(page: Page, id: string) {
   const cards = page.getByRole('main').getByTestId(id).filter({ visible: true });
@@ -451,8 +451,10 @@ for (const locale of ['en', 'ar'] as const) {
           gate.release();
           const loaded = await checkCards(page, cardId);
           for (const [index, card] of loaded.entries()) {
-            expect(card.x).toBe(loading[index].x);
-            expect(card.width).toBe(loading[index].width);
+            // A list that is not paged (lenders) may hold more than was traced: the rows repeat.
+            const traced = loading[index % loading.length];
+            expect(card.x).toBe(traced.x);
+            expect(card.width).toBe(traced.width);
           }
           await shot(page, `${list.nav}-${locale}-1440-loaded`);
           return;
@@ -672,12 +674,14 @@ const DETAILS: {
     },
   },
   {
+    // Rows on the payment they repaid since 2026-12-24, not a table.
     name: "a lender's repayments",
+    cards: 'financing-card',
     open: async (page, locale) => {
       const m = messages(locale);
       await page.goto(`${BASE}/${locale}/lenders`);
       await page.getByPlaceholder(m.lenders.search).fill(stamp);
-      await page.getByTestId('lender-row').first().getByRole('link').first().click();
+      await page.getByTestId('lender-card').first().getByRole('link').first().click();
       await expect(page.getByTestId('repayment-row').first()).toBeVisible();
     },
   },
