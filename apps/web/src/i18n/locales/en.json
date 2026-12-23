@@ -2453,6 +2453,8 @@
     "LIST_SEARCH_TOO_LONG": "A search can be at most {max} characters (this one has {length}).",
     "BRANCH_NOT_THIS_CUSTOMER": "The branch {branch} belongs to another customer.",
     "BRANCH_ARCHIVED": "The branch {branch} is archived: it takes no new orders.",
+    "CUSTOMER_NAME_REQUIRED": "A customer needs a name.",
+    "CUSTOMER_TYPE_INVALID": "A customer is either a shop (B2B) or a person (B2C).",
     "BRANCH_NAME_TAKEN": "This customer already has a branch called {branch}.",
     "BRANCH_NAME_REQUIRED": "A branch needs a name.",
     "BRANCH_NAME_TOO_LONG": "A branch name can be at most {max} characters.",

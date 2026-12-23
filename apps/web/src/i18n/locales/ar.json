@@ -2453,6 +2453,8 @@
     "LIST_SEARCH_TOO_LONG": "يمكن أن يكون البحث {max} حرفًا على الأكثر (هذا البحث {length} حرفًا).",
     "BRANCH_NOT_THIS_CUSTOMER": "الفرع {branch} تابع لعميل آخر.",
     "BRANCH_ARCHIVED": "الفرع {branch} مؤرشف: لا يستقبل طلبات جديدة.",
+    "CUSTOMER_NAME_REQUIRED": "العميل يحتاج إلى اسم.",
+    "CUSTOMER_TYPE_INVALID": "العميل إما متجر (B2B) أو فرد (B2C).",
     "BRANCH_NAME_TAKEN": "لدى هذا العميل فرع باسم {branch} بالفعل.",
     "BRANCH_NAME_REQUIRED": "الفرع يحتاج إلى اسم.",
     "BRANCH_NAME_TOO_LONG": "اسم الفرع لا يزيد عن {max} حرفاً.",

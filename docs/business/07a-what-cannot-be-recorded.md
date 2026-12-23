@@ -107,3 +107,6 @@ select the default branch" and "not required because default to the default".
   owner with no default (above). A return's credit note lowers what its own order owes (§5), so it stays on that
   order's branch.
 
+**A customer without a name or a kind (2026-12-23).** Adding a customer needs a name (`CUSTOMER_NAME_REQUIRED`) and a kind,
+shop or person (`CUSTOMER_TYPE_INVALID`); an edit may leave either out and keeps what is stored, but cannot blank them.
+Before, the server answered with an unexpected error, and an edit could save a name of nothing but spaces.

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/require-await, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unnecessary-type-assertion -- an in-memory stand-in for Prisma answers loosely-shaped query objects */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/require-await, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unnecessary-type-assertion -- an in-memory stand-in for Prisma answers loosely-shaped query objects */
 // Money in the fake database is Prisma's own Decimal, as the service expects.
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- the fake store holds real Decimals
 import { Prisma } from '@prisma/client';
@@ -164,5 +164,94 @@ describe('CustomersService.findAll — outstanding balance', () => {
   it('nobody owing anything → every row 0.00', async () => {
     const { byId } = await balances([]);
     expect([...byId.values()]).toEqual(['0.00', '0.00', '0.00', '0.00']);
+  });
+});
+
+describe('a customer needs a name and a kind', () => {
+  /** Only what create and update touch; `saved` is what reached the database. */
+  const make = () => {
+    const saved: any[] = [];
+    const db = {
+      customer: {
+        findUnique: async () => customer(OWING, 'Nile Motors', '2026-01-04'),
+        create: async ({ data }: { data: object }) => {
+          saved.push(data);
+          return data;
+        },
+        update: async ({ data }: { data: object }) => {
+          saved.push(data);
+          return data;
+        },
+      },
+    };
+    const service = new CustomersService(
+      db as unknown as PrismaService,
+      { log: async () => undefined } as unknown as AuditService,
+      {} as PaymentPlansService,
+    );
+    return { service, saved };
+  };
+  const refusal = async (p: Promise<unknown>) => {
+    try {
+      await p;
+    } catch (e: any) {
+      return { status: e.getStatus?.(), code: e.getResponse?.().code };
+    }
+    return 'accepted';
+  };
+  const NO_NAME = { status: 400, code: 'CUSTOMER_NAME_REQUIRED' };
+  const BAD_TYPE = { status: 400, code: 'CUSTOMER_TYPE_INVALID' };
+
+  it.each([undefined, null, '', '   ', 7, {}])(
+    'new customer named %p → refused, nothing saved',
+    async (displayName) => {
+      const { service, saved } = make();
+      const body = { type: 'B2B', displayName } as any;
+      expect(await refusal(service.create(body, 'u'))).toEqual(NO_NAME);
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it('no body at all → refused, not a crash', async () => {
+    const { service } = make();
+    const none = undefined as any;
+    expect(await refusal(service.create(none, 'u'))).toEqual(NO_NAME);
+  });
+
+  it.each([undefined, null, 'SHOP', 'b2b', 'toString'])(
+    'new customer of type %p → refused, nothing saved',
+    async (type) => {
+      const { service, saved } = make();
+      const body = { type, displayName: 'Nile' } as any;
+      expect(await refusal(service.create(body, 'u'))).toEqual(BAD_TYPE);
+      expect(saved).toEqual([]);
+    },
+  );
+
+  it.each([
+    [{ displayName: null }, NO_NAME],
+    [{ displayName: '  ' }, NO_NAME],
+    [{ type: null }, BAD_TYPE],
+    [{ type: 'SHOP' }, BAD_TYPE],
+  ])('editing to %p → refused, nothing saved', async (body, expected) => {
+    const { service, saved } = make();
+    expect(await refusal(service.update(OWING, body as any, 'u'))).toEqual(
+      expected,
+    );
+    expect(saved).toEqual([]);
+  });
+
+  it('an edit that leaves the name and type out keeps them', async () => {
+    const { service, saved } = make();
+    await service.update(OWING, { phone: '01000000000' }, 'u');
+    expect(saved[0]).toMatchObject({ phone: '01000000000' });
+    expect(saved[0].displayName).toBeUndefined();
+    expect(saved[0].type).toBeUndefined();
+  });
+
+  it('a good customer is saved, spaces around the name dropped', async () => {
+    const { service, saved } = make();
+    await service.create({ type: 'B2C', displayName: ' Nile ' }, 'u');
+    expect(saved[0]).toMatchObject({ type: 'B2C', displayName: 'Nile' });
   });
 });

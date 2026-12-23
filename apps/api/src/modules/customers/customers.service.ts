@@ -48,6 +48,26 @@ const CUSTOMER_SORTS = {
   balance: [{ createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<string, Prisma.CustomerOrderByWithRelationInput[]>;
 
+/** The name, trimmed. Without one the database refused it as an unexpected error. */
+function customerName(raw: unknown): string {
+  const name = typeof raw === 'string' ? raw.trim() : '';
+  if (!name) {
+    throw badRequest('CUSTOMER_NAME_REQUIRED', 'A customer needs a name.');
+  }
+  return name;
+}
+
+function customerType(raw: unknown): CustomerType {
+  const type = CUSTOMER_TYPES.find((t) => t === raw);
+  if (!type) {
+    throw badRequest(
+      'CUSTOMER_TYPE_INVALID',
+      'A customer is either a shop (B2B) or a person (B2C).',
+    );
+  }
+  return type;
+}
+
 @Injectable()
 export class CustomersService {
   constructor(
@@ -287,10 +307,12 @@ export class CustomersService {
     },
     actorId: string,
   ) {
+    const displayName = customerName(data?.displayName);
+    const type = customerType(data?.type);
     const customer = await this.prisma.customer.create({
       data: {
-        type: data.type,
-        displayName: data.displayName,
+        type,
+        displayName,
         phone: data.phone,
         email: data.email,
         // Verified, because a person in the office just created it.
@@ -366,13 +388,19 @@ export class CustomersService {
     if (!existing) throw notFound('customer');
     assertNotWalkIn(existing);
 
+    // Left out keeps what is stored; sent, it has to be a real one.
+    const displayName =
+      data?.displayName === undefined
+        ? undefined
+        : customerName(data.displayName);
+    const type = data?.type === undefined ? undefined : customerType(data.type);
     const updated = await this.prisma.customer.update({
       where: { id },
       data: {
-        type: data.type,
-        displayName: data.displayName,
-        phone: data.phone,
-        email: data.email,
+        type,
+        displayName,
+        phone: data?.phone,
+        email: data?.email,
       },
     });
 
