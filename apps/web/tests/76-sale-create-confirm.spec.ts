@@ -18,7 +18,7 @@ import { API, EMAIL, PASSWORD, apiCtx, investorSession, stockedProduct } from '.
 import en from '../src/i18n/locales/en.json';
 import ar from '../src/i18n/locales/ar.json';
 import { WEB as BASE } from './support/env';
-import { showAllSales } from './support/ui';
+import { showAllSales, openFilters } from './support/ui';
 
 type Messages = typeof en;
 
@@ -381,11 +381,12 @@ test.describe('The sales list', () => {
     await openSales(page);
     // Since 2026-10-28 Sales opens on Confirmed + Partially paid, not All
     // (BUSINESS_LOGIC §3); All is still the first chip, and a click chooses it.
-    const picker = page.getByTestId('sales-status-filter').getByRole('combobox');
-    await expect(picker).toContainText(en.sales.partiallyPaid);
-    await picker.click();
-    await expect(page.getByRole('option').first()).toHaveText(en.sales.all);
-    await expect(page.getByRole('option', { name: en.sales.owing, exact: true })).toBeVisible();
+    await expect(page.getByTestId('list-count')).toContainText(en.sales.partiallyPaid);
+    await openFilters(page);
+    const status = page.getByTestId('sales-status-filter');
+    await expect(status.getByRole('button', { name: en.sales.partiallyPaid, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(status.getByRole('button').first()).toHaveText(en.sales.all);
+    await expect(status.getByRole('button', { name: en.sales.owing, exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await showAllSales(page);
 

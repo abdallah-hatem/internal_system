@@ -20,7 +20,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import en from '../src/i18n/locales/en.json';
 import { API, apiCtx, owedOrder, stockedProduct } from './support/fixtures';
-import { login, openNav, showAllSales } from './support/ui';
+import { login, openNav, showAllSales, openFilters, closeFilters, pickFilter } from './support/ui';
 import { WEB } from './support/env';
 
 test.describe.configure({ timeout: 300_000 });
@@ -235,9 +235,9 @@ test.describe('Sales: filter by customer (owner 2026-10-25)', () => {
 
     // The second visit: a refresh keeps the shop chosen, and the picker says so.
     await page.reload();
-    // In main: a reload streams the page, and its hidden copy holds a second picker for a moment.
-    await expect(page.getByRole('main').getByTestId('sales-customer-filter')).toContainText(f.many.displayName);
     await expect(table.getByTestId('sale-row')).toHaveCount(3);
+    await openFilters(page);
+    await expect(page.getByTestId('sales-customer-filter')).toContainText(f.many.displayName);
 
     // Walk-in is a choice of its own.
     await pickCustomer(page, en.sales.walkInCustomer);
@@ -248,9 +248,11 @@ test.describe('Sales: filter by customer (owner 2026-10-25)', () => {
     await expect(table.getByTestId('sale-row').first()).toContainText(en.sales.walkInCustomer);
 
     // Clear: every shop again.
+    await openFilters(page);
     await page.getByTestId('sales-customer-filter').getByRole('button', { name: 'Clear' }).dispatchEvent('pointerdown');
     await expect(page).not.toHaveURL(/customer=/);
     await expect(page.getByTestId('sales-customer-filter')).toContainText(en.placeholders.allCustomers);
+    await closeFilters(page);
   });
 
   test('TC-SL-07 UI: a shop\'s New Order still opens the form on that shop, and the list underneath is that shop\'s', async ({ page, request }) => {
@@ -304,10 +306,10 @@ test.describe('Sales: filter by branch, for a customer with branches (§7, owner
     await login(page);
     await openNav(page, en.nav.sales);
     await showAllSales(page);
+    await openFilters(page);
     await expect(page.getByTestId('sales-branch-filter')).toHaveCount(0);
     await pickCustomer(page, shop.displayName);
-    await page.getByTestId('sales-branch-filter').getByRole('combobox').click();
-    await page.getByRole('option', { name: 'Master' }).click();
+    await pickFilter(page, 'sales-branch-filter', 'Master');
     await expect(page).toHaveURL(new RegExp(`[?&]branch=${master.id}(&|$)`));
     const table = page.getByTestId('sales-table');
     await expect(table.getByTestId('sale-row')).toHaveCount(9);
@@ -315,22 +317,25 @@ test.describe('Sales: filter by branch, for a customer with branches (§7, owner
     await expect(table.getByTestId('sale-branch-cell').filter({ hasText: 'Mokattam' })).toHaveCount(0);
 
     // "On the owner": the two from before the branches.
-    await page.getByTestId('sales-branch-filter').getByRole('combobox').click();
-    await page.getByRole('option', { name: en.branches.noBranch }).click();
+    await pickFilter(page, 'sales-branch-filter', en.branches.noBranch);
     await expect(table.getByTestId('sale-row')).toHaveCount(2);
 
     // Another customer: the branch goes with the old one, and no refusal shows.
     await pickCustomer(page, plain.displayName);
     await expect(page).not.toHaveURL(/[?&]branch=/);
+    await openFilters(page);
     await expect(page.getByTestId('sales-branch-filter')).toHaveCount(0);
+    await closeFilters(page);
     await expect(page.getByTestId('sales-range-error')).toHaveCount(0);
   });
 });
 
 /** Open the Sales list's customer picker, type the name, choose it. */
 async function pickCustomer(page: Page, name: string) {
+  await openFilters(page);
   await page.getByTestId('sales-customer-filter').getByRole('combobox').click();
   const search = page.getByPlaceholder(en.placeholders.searchCustomers);
   if (await search.isVisible()) await search.fill(name);
   await page.getByRole('option', { name, exact: false }).first().click();
+  await closeFilters(page);
 }

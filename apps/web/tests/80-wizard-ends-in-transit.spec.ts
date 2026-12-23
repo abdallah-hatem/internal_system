@@ -352,7 +352,7 @@ test.describe('The cycle list', () => {
     await login(page, 'ar');
     await page.getByRole('link', { name: 'دورات الاستيراد', exact: true }).first().click();
     await expect(page).toHaveURL(/\/ar\/cycles$/, { timeout: 15000 });
-    await expect(page.locator('#cycle-status-filter')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('list-filters').filter({ visible: true })).toBeVisible({ timeout: 15000 });
 
     const body = await page.locator('main').innerText();
     expect(body).not.toContain('Click to resume');

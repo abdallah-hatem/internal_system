@@ -7,7 +7,7 @@
  *  money is rendered through one component so Decimal values arriving as
  *  strings still format. All three are easy to regress silently.
  */
-import { pickCard } from './support/ui';
+import { pickCard, openFilters } from './support/ui';
 import { test, expect, Page } from '@playwright/test';
 import { WEB as BASE } from './support/env';
 
@@ -32,7 +32,8 @@ test.describe('Searchable select', () => {
   async function openCategories(page: Page) {
     await login(page);
     await page.goto(`${BASE}/en/products`);
-    await page.getByRole('main').locator(CATEGORY_FILTER).click();
+    await openFilters(page);
+    await page.locator(CATEGORY_FILTER).click();
     await expect(page.getByRole('listbox')).toBeVisible();
   }
 
@@ -87,7 +88,7 @@ test.describe('Searchable select', () => {
 
   test('TC-UI-04: arrow keys and Enter pick an option without the mouse', async ({ page }) => {
     await openCategories(page);
-    const trigger = page.getByRole('main').locator(CATEGORY_FILTER); // `id` lands on the trigger button
+    const trigger = page.locator(CATEGORY_FILTER); // `id` lands on the trigger button
 
     // "Parts" leaves more than one match, so ArrowDown has somewhere to go.
     await panelSearch(page).fill('Parts');
@@ -100,7 +101,7 @@ test.describe('Searchable select', () => {
 
   test('TC-UI-05: Escape closes the list and keeps the previous value', async ({ page }) => {
     await openCategories(page);
-    const trigger = page.getByRole('main').locator(CATEGORY_FILTER); // `id` lands on the trigger button
+    const trigger = page.locator(CATEGORY_FILTER); // `id` lands on the trigger button
 
     await panelSearch(page).fill('Parts');
     await page.keyboard.press('ArrowDown');
@@ -262,26 +263,30 @@ test.describe('Select — short lists', () => {
     expect(await page.locator('select').count()).toBe(0);
   });
 
-  async function productStatus(page: Page) {
+  /** A short list: who did it, on the audit log — everyone and the office's few people. */
+  async function auditPerson(page: Page) {
     await login(page);
-    await page.goto(`${BASE}/en/products`);
-    // While the page streams in, a hidden copy can sit beside the one on screen.
-    const filter = page.locator('#status-filter').filter({ visible: true });
-    await expect(filter).toContainText('Active');
+    await page.goto(`${BASE}/en/settings?view=audit-logs`);
+    await openFilters(page);
+    const filter = page.getByTestId('audit-actor-filter').getByRole('combobox');
+    await expect(filter).toContainText('Everyone');
     return filter;
   }
 
   test('TC-UI-15: a short list opens without a search box', async ({ page }) => {
-    await (await productStatus(page)).click();
+    await (await auditPerson(page)).click();
 
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
-    // Searching three statuses is slower than reading them.
+    const people = await page.getByRole('listbox').getByRole('option').count();
+    expect(people).toBeGreaterThan(1);
+    expect(people).toBeLessThan(8);
+    // Searching a few names is slower than reading them.
     expect(await page.locator('[data-slot="command-input"]').count()).toBe(0);
   });
 
   test('TC-UI-16: a long list still gets its search box', async ({ page }) => {
     await login(page);
     await page.goto(`${BASE}/en/products`);
+    await openFilters(page);
     await page.locator('#category-filter').click();
 
     expect(await page.getByRole('listbox').getByRole('option').count()).toBeGreaterThan(3);
@@ -289,7 +294,7 @@ test.describe('Select — short lists', () => {
   });
 
   test('TC-UI-17: without a search box the arrow keys still work', async ({ page }) => {
-    const filter = await productStatus(page);
+    const filter = await auditPerson(page);
     // Nothing inside the panel is tabbable when there is no search input, so
     // this is really a test that focus lands somewhere cmdk can hear.
     await filter.click();
@@ -297,7 +302,8 @@ test.describe('Select — short lists', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
 
-    await expect(page.locator('#status-filter').filter({ hasText: 'Inactive' })).toBeVisible();
+    await expect(filter).not.toContainText('Everyone');
+    await expect(page).toHaveURL(/[?&]actor=/);
   });
 
   test('TC-UI-19: an empty required picker blocks submit and says why', async ({ page }) => {

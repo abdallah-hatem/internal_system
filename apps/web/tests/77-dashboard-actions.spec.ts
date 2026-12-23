@@ -14,7 +14,7 @@
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { apiCtx, giveStock, owedOrder, stockedProduct, EMAIL, PASSWORD } from './support/fixtures';
 import { WEB as BASE } from './support/env';
-import { messages, openNav } from './support/ui';
+import { messages, openNav, sortBy } from './support/ui';
 
 const en = messages('en') as { nav: { customers: string } };
 
@@ -88,7 +88,7 @@ test.describe('Dashboard tiles open their lists', () => {
     await login(page);
     await tile(page, 'receivables').click();
     await expect(page).toHaveURL(/\/en\/customers\?sort=balance/);
-    await expect(page.getByTestId('balance-sort')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('list-sort')).toHaveAttribute('data-value', 'balance');
 
     // Narrowed to this test's two shops: the bigger debt is above the smaller.
     await page.getByPlaceholder(/search/i).fill(`${stamp}`);
@@ -101,18 +101,16 @@ test.describe('Dashboard tiles open their lists', () => {
   test('Customers: Clear all undoes "Owes most" on its own, and with a search beside it', async ({ page }) => {
     await login(page);
     await openNav(page, en.nav.customers);
-    const byBalance = page.getByTestId('balance-sort');
-    const clear = page.getByTestId('customers-clear-all');
+    const clear = page.getByTestId('clear-all-filters');
     for (const search of ['', 'zzz']) {
-      await byBalance.click();
-      await expect(byBalance).toHaveAttribute('aria-pressed', 'true');
+      await sortBy(page, 'balance');
       if (search) await page.getByPlaceholder(/search/i).fill(search);
       // On a phone it is as wide as its words: beside it is empty page, not the button (owner 2026-12-22).
       await page.setViewportSize({ width: 390, height: 844 });
       expect((await clear.boundingBox())!.width).toBeLessThan(150);
       await page.setViewportSize({ width: 1280, height: 800 });
       await clear.click();
-      await expect(byBalance).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByTestId('list-sort')).toHaveAttribute('data-value', 'newest');
       await expect(page).not.toHaveURL(/sort=|q=/);
       await expect(page.getByPlaceholder(/search/i)).toHaveValue('');
       await expect(clear).toHaveCount(0);

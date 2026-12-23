@@ -186,7 +186,7 @@ function ResultsLine({
   const { formatNumber } = useNumberFormat();
   return (
     <div className="flex min-h-9 items-center justify-between gap-3 text-sm text-muted-foreground">
-      <span role="status" data-testid="list-count" className={cn('transition-opacity', busy && 'opacity-50')}>
+      <span role="status" data-testid="list-count" data-busy={busy} className={cn('transition-opacity', busy && 'opacity-50')}>
         {total !== undefined && [t('resultsCount', { count: total, n: formatNumber(total) }), note].filter(Boolean).join(' · ')}
       </span>
       {onClear && (

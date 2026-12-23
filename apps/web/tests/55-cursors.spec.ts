@@ -1,3 +1,4 @@
+import { openFilters } from './support/ui';
 import { test, expect } from '@playwright/test';
 import { WEB as BASE } from './support/env';
 
@@ -90,6 +91,7 @@ test.describe('Cursors', () => {
     // Playwright said so plainly ("subtree intercepts pointer events"); the
     // lesson is that `.first()` is a guess about ordering, and a modal makes
     // that guess wrong without making it look wrong.
+    await openFilters(page);
     const trigger = page.locator('#category-filter');
     await expect(trigger).toBeVisible({ timeout: 10_000 });
     await trigger.click();

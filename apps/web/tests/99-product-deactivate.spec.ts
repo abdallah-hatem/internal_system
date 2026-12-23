@@ -20,7 +20,7 @@
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { API, apiCtx, daysAgo, refusedCallers, stockedProduct, SHOP_OWNER_EMAIL, PASSWORD } from './support/fixtures';
-import { login, openNav, openView, messages, type Locale } from './support/ui';
+import { login, openNav, openView, messages, type Locale, pickFilter } from './support/ui';
 
 type Headers = Record<string, string>;
 const stamp = () => `${Date.now()}${Math.floor(performance.now() % 1000)}`;
@@ -387,16 +387,13 @@ test.describe('Switching a product off and on — the office app', () => {
     await login(page);
     await openProducts(page);
     await search(page, label);
-    const filter = page.getByRole('main').locator('#status-filter');
-    const pick = async (name: string) => {
-      await filter.click();
-      await page.getByRole('option', { name, exact: true }).click();
-    };
-    await expect(filter).toHaveText(m.products.active);
+    const pick = (name: string) => pickFilter(page, 'products-status-filter', name);
+    // What it opens on is said under the search, with nothing opened.
+    await expect(page.getByTestId('list-count')).toContainText(m.products.active);
     await expect(rowNames(page)).toHaveText([on.name]);
 
     await pick(m.products.inactive);
-    await expect(filter).toHaveText(m.products.inactive);
+    await expect(page.getByTestId('list-count')).toContainText(m.products.inactive);
     await expect(rowNames(page)).toHaveText([off.name]);
 
     await pick(m.products.filterAll);
@@ -428,8 +425,7 @@ test.describe('Switching a product off and on — the office app', () => {
     await search(page, label);
     const main = page.getByRole('main');
     await expect(rowNames(page)).toHaveCount(0);
-    await main.locator('#status-filter').click();
-    await page.getByRole('option', { name: m.products.inactive, exact: true }).click();
+    await pickFilter(page, 'products-status-filter', m.products.inactive);
     // v2's product cards carry no row menu (Products is a card grid, 2026-12-17):
     // the switched-off card opens the product's page, where Reactivate lives.
     await expect(rowNames(page)).toHaveText([product.name]);
@@ -451,8 +447,7 @@ test.describe('Switching a product off and on — the office app', () => {
     await openProducts(page);
     await search(page, label);
     await expect(rowNames(page)).toHaveText([product.name]); // the list opens on Active
-    await main.locator('#status-filter').click();
-    await page.getByRole('option', { name: m.products.inactive, exact: true }).click();
+    await pickFilter(page, 'products-status-filter', m.products.inactive);
     await expect(rowNames(page)).toHaveCount(0);
     expect(await statusOf(request, headers, product.id)).toBe('ACTIVE');
 

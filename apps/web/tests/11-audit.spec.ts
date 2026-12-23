@@ -4,6 +4,7 @@
  * ═══════════════════════════════════════════════════════════════════════
  *  Tests: view audit logs, filters, entity types, actions
  */
+import { pickFilter } from './support/ui';
 import { test, expect } from '@playwright/test';
 import { WEB as BASE, API } from './support/env';
 
@@ -118,8 +119,7 @@ test.describe('Audit Logs Flow', () => {
 
     await login(page);
     await page.goto(`${BASE}/en/settings?view=audit-logs`);
-    await page.getByTestId('audit-action-filter').getByRole('combobox').click();
-    await page.getByRole('option', { name: 'Updated', exact: true }).click();
+    await pickFilter(page, 'audit-action-filter', 'Updated');
     await expect(page).toHaveURL(/action=UPDATE/);
     await page.reload();
     const rows = page.getByTestId('audit-row');

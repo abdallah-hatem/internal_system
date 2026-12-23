@@ -18,7 +18,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { API, apiCtx } from './support/fixtures';
 import { psqlStdin } from './support/database';
 import { leftoverWorld } from './support/leftovers';
-import { BASE, day, login, messages, pickDate, type Locale } from './support/ui';
+import { BASE, day, login, messages, pickDate, type Locale, openFilters } from './support/ui';
 import { ownRunningCosts } from './support/running-costs';
 
 // Running costs a test here records are undone after it, so they do not come out of payouts later specs make (§8, 2026-12-22).
@@ -345,6 +345,7 @@ test.describe('Screenshots', () => {
         await page.keyboard.press('Escape');
         await expect(dialog(page)).toHaveCount(0);
 
+        await openFilters(page);
         await page.getByRole('combobox').filter({ hasText: m.ledger.allCategories }).click();
         await shot(page, `ledger-category-filter-${tag}`);
         await page.keyboard.press('Escape');

@@ -57,16 +57,50 @@ export async function openView(page: Page, slug: string, locale: Locale = 'en') 
 }
 
 /**
+ * A list's filters are behind one Filters button since 2026-12-24: a box under
+ * it, the sheet on a phone. A choice applies at once; "Show 12" closes it.
+ */
+export async function openFilters(page: Page) {
+  const button = page.getByTestId('list-filters').filter({ visible: true });
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  await expect(page.getByTestId('filters-show')).toBeVisible();
+}
+
+export async function closeFilters(page: Page) {
+  await page.getByTestId('filters-show').click();
+  await expect(page.getByTestId('filters-show')).toHaveCount(0);
+}
+
+/** Pick in one filter, by its choice or from its picker, and close them. */
+export async function pickFilter(page: Page, testId: string, name: string | RegExp) {
+  await openFilters(page);
+  const filter = page.getByTestId(testId);
+  const picker = filter.getByRole('combobox');
+  const exact = typeof name === 'string';
+  if (await picker.count()) {
+    await picker.click();
+    await page.getByRole('option', { name, exact }).click();
+  } else {
+    await filter.getByRole('button', { name, exact }).click();
+    await expect(filter.getByRole('button', { name, exact })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await closeFilters(page);
+}
+
+/** The list's order, from its Sort button: `sortBy(page, 'balance')`. */
+export async function sortBy(page: Page, value: string) {
+  await page.getByTestId('list-sort').filter({ visible: true }).click();
+  await page.getByTestId(`sort-${value}`).click();
+  await expect(page.getByTestId('list-sort').filter({ visible: true })).toHaveAttribute('data-value', value);
+}
+
+/**
  * Sales opens on Partially paid (owner 2026-10-28, BUSINESS_LOGIC
  * §3). A person looking for a draft, a paid, a cancelled or a samples order
  * clicks All first, which writes `?status=ALL` to the address.
  */
 export async function showAllSales(page: Page, locale: Locale = 'en') {
-  const picker = page.getByTestId('sales-status-filter').getByRole('combobox');
-  const label = messages(locale).sales.all;
-  await picker.click();
-  await page.getByRole('option', { name: label, exact: true }).click();
-  await expect(picker).toContainText(label);
+  await pickFilter(page, 'sales-status-filter', messages(locale).sales.all);
   await expect(page).toHaveURL(/[?&]status=ALL(&|$)/, { timeout: 15000 });
 }
 
@@ -106,9 +140,18 @@ export function day(n: number) {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 }
 
+/** Their dates are inside Filters. */
+const LISTS_WITH_DATES = ['sales', 'payments', 'ledger'];
+
 /** Open a picker, step to the month, click the day — as a person picks one (as spec 95). */
 /** The day fields of a list's date filter come with "Choose dates" (2026-12-22). */
 export async function showDateFields(page: Page, prefix: string) {
+  if (LISTS_WITH_DATES.includes(prefix)) {
+    await openFilters(page);
+    const choices = page.getByTestId(`${prefix}-date-choices`).getByRole('button');
+    if (!(await page.locator(`[data-date-picker="${prefix}From"]`).count())) await choices.last().click();
+    return;
+  }
   const menu = page.getByTestId(`${prefix}-date-menu`).filter({ visible: true }).getByRole('combobox');
   if ((await menu.count()) === 0 || (await page.locator(`[data-date-picker="${prefix}From"]`).filter({ visible: true }).count())) return;
   await menu.click();
@@ -128,6 +171,7 @@ export async function pickDate(page: Page, name: string, iso: string) {
   }
   await grid.locator(`[data-day="${iso}"]:not([data-outside])`).click();
   await expect(page.locator(`input[type="hidden"][name="${name}"]`)).toHaveValue(iso);
+  if (await page.getByTestId('filters-show').count()) await closeFilters(page);
 }
 
 /** Click Export and read the file that arrives: [header, ...rows] as cells. */

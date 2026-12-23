@@ -15,7 +15,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { API, apiCtx, refusedCallers, stockedProduct } from './support/fixtures';
-import { login, messages, openView } from './support/ui';
+import { login, messages, openView, pickFilter } from './support/ui';
 
 const en = messages('en');
 const stamp = Date.now();
@@ -79,11 +79,7 @@ test.describe('Products cards follow the filters', () => {
     await page.goto(page.url().replace(/\?.*$/, '') + `?category=${category.id}`);
     // Opens on Active: the inactive visor is not counted.
     await cardsSay(page, 1, 4);
-    const status = page.getByRole('main').locator('#status-filter');
-    const pick = async (name: string) => {
-      await status.click();
-      await page.getByRole('option', { name, exact: true }).click();
-    };
+    const pick = (name: string) => pickFilter(page, 'products-status-filter', name);
     await pick(en.products.filterAll);
     await cardsSay(page, 2, 10);
     await pick(en.products.inactive);

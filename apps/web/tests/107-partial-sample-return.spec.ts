@@ -20,7 +20,7 @@
  */
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { API, apiCtx, stockedProduct } from './support/fixtures';
-import { login, openNav } from './support/ui';
+import { login, openNav, pickFilter } from './support/ui';
 import en from '../src/i18n/locales/en.json';
 
 const stamp = () => `${Date.now()}${Math.floor(performance.now() % 1000)}`;
@@ -58,8 +58,7 @@ async function order(request: APIRequestContext, headers: Record<string, string>
 async function openReturned(page: Page, shop: string, orderNo: string) {
   await openNav(page, en.nav.sales);
   await expect(page.getByRole('heading', { name: en.sales.title })).toBeVisible();
-  await page.getByTestId('sales-status-filter').getByRole('combobox').click();
-  await page.getByRole('option', { name: en.sales.samplesFilter }).click();
+  await pickFilter(page, 'sales-status-filter', en.sales.samplesFilter);
   await page.getByPlaceholder(en.sales.search).fill(shop);
   await page.locator(`[data-testid="sale-row"][data-order-no="${orderNo}"]`).first().click();
   await expect(page.getByTestId('samples-panel')).toBeVisible();

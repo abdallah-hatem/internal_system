@@ -4,6 +4,7 @@
  * ═══════════════════════════════════════════════════════════════════════
  *  Tests: list orders, create order, view detail, confirm, cancel, filters
  */
+import { pickFilter } from './support/ui';
 import { test, expect } from '@playwright/test';
 import { WEB as BASE } from './support/env';
 
@@ -48,11 +49,8 @@ test.describe('Sales Orders Flow', () => {
     await page.goto(`${BASE}/en/sales`);
     await page.waitForTimeout(2000);
 
-    const status = page.getByTestId('sales-status-filter').getByRole('combobox');
     for (const label of ['All', 'Draft']) {
-      await status.click();
-      await page.getByRole('option', { name: label, exact: true }).click();
-      await expect(status).toContainText(label);
+      await pickFilter(page, 'sales-status-filter', label);
       await expect(page).toHaveURL(new RegExp('[?&]status=' + label.toUpperCase() + '(&|$)'));
     }
   });

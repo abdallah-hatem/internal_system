@@ -14,7 +14,7 @@
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { API, apiCtx, daysAgo } from './support/fixtures';
-import { login, messages } from './support/ui';
+import { login, messages, pickFilter } from './support/ui';
 
 const en = messages('en');
 const ar = messages('ar');
@@ -116,8 +116,7 @@ test.describe('Preparing — the cycles list', () => {
       await login(page, locale);
       await page.locator(`aside a[href="/${locale}/cycles"]`).filter({ visible: true }).first().click();
       const main = page.getByRole('main');
-      await main.locator('#cycle-status-filter').click();
-      await page.getByRole('option', { name: new RegExp(`^${m.codes.cycleStatus.PREPARING} \\(`) }).click();
+      await pickFilter(page, 'cycle-status-filter', new RegExp(`^${m.codes.cycleStatus.PREPARING} · `));
       await main.getByPlaceholder(m.cycles.search).fill(cycle.code);
       await expect(main.getByTestId('cycle-card').filter({ hasText: cycle.code })).toContainText(m.codes.cycleStatus.PREPARING);
     }

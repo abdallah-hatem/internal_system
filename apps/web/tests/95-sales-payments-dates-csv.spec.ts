@@ -1,4 +1,4 @@
-import { showDateFields, showAllSales } from './support/ui';
+import { closeFilters, openFilters, pickFilter, showDateFields, showAllSales } from './support/ui';
 /**
  * ═══════════════════════════════════════════════════════════════════════
  *  TEST SUITE: Sales and Payments — a date range, and a CSV of what it shows
@@ -67,6 +67,7 @@ async function pickDate(page: Page, name: string, iso: string) {
   const grid = await openAt(page, name, iso);
   await grid.locator(`[data-day="${iso}"]:not([data-outside])`).click();
   await expect(page.locator(`input[type="hidden"][name="${name}"]`)).toHaveValue(iso);
+  await closeFilters(page);
 }
 
 /** Click Export and read the file that arrives: [header, ...rows] as cells. */
@@ -121,7 +122,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     expect(body.reduce((s, r) => s + Number(r[6]), 0)).toBe(13 * 1000 + 78);
 
     // A range with none of them: nothing shown, Export has nothing to write.
-    await page.getByTestId('sales-dates-clear').click();
+    await pickFilter(page, 'sales-date-choices', en.common.dateAny);
     await pickDate(page, 'salesFrom', day(-3));
     await pickDate(page, 'salesTo', day(-2));
     await expect(page.getByTestId('sale-row')).toHaveCount(0);
@@ -130,8 +131,10 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     // The way back clears the dates and the search together.
     await page.getByRole('button', { name: en.common.clearSearchAndFilters }).first().click();
     // Clearing puts the filter back to "Any date", its two fields away with it.
-    await expect(page.getByTestId('sales-date-menu')).toContainText(en.common.dateAny);
+    await openFilters(page);
+    await expect(page.getByTestId('sales-date-choices').getByRole('button', { name: en.common.dateAny })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('input[type="hidden"][name="salesFrom"]')).toHaveCount(0);
+    await closeFilters(page);
     await expect(page.getByPlaceholder(en.sales.search)).toHaveValue('');
 
     await showAllSales(page);
@@ -166,7 +169,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
     expect(rows.map((r) => Number(r[2])).sort((a, b) => a - b)).toEqual([100, 200]);
 
     // From the day after the older one: only today's.
-    await page.getByTestId('payments-dates-clear').click();
+    await pickFilter(page, 'payments-date-choices', en.common.dateAny);
     await pickDate(page, 'paymentsFrom', day(-9));
     rows = (await exportCsv(page, 'payments-export')).slice(1);
     expect(rows.map((r) => r[2])).toEqual(['200']);
@@ -178,6 +181,7 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
 
     await pickDate(page, 'salesFrom', day(-5));
     // To opens on this month; look at From's month, where the days around it are.
+    await showDateFields(page, 'sales');
     const grid = await openAt(page, 'salesTo', day(-5));
     // Days before From are disabled; From itself is allowed (both ends included).
     for (const n of [-6, -7]) {
@@ -185,9 +189,12 @@ test.describe('Sales and Payments: date range and CSV (I1)', () => {
       if (await cell.count()) await expect(cell).toBeDisabled();
     }
     await expect(grid.locator(`[data-day="${day(-5)}"]:not([data-outside])`)).toBeEnabled();
+    // Escape closes the calendar alone: the filters under it stay open.
     await page.keyboard.press('Escape');
+    await expect(page.getByTestId('filters-show')).toBeVisible();
 
     await pickDate(page, 'salesTo', day(-5));
+    await showDateFields(page, 'sales');
     const fromGrid = await openAt(page, 'salesFrom', day(-4));
     const after = fromGrid.locator(`[data-day="${day(-4)}"]:not([data-outside])`);
     await expect(after).toBeDisabled();
@@ -277,11 +284,11 @@ for (const path of ['sales', 'payments'] as const) {
       await route.continue();
     });
     await pickDate(page, `${path}From`, day(0));
-    await expect(page.getByTestId(`${path}-reloading`)).toBeVisible();
+    await expect(page.getByTestId('list-count')).toHaveAttribute('data-busy', 'true');
     await expect(page.getByTestId(`${path}-table`)).toHaveAttribute('aria-busy', 'true');
     await expect(rows).toHaveCount(before);
     release();
-    await expect(page.getByTestId(`${path}-reloading`)).toBeHidden();
+    await expect(page.getByTestId('list-count')).toHaveAttribute('data-busy', 'false');
     await expect(page.getByTestId(`${path}-table`)).toHaveAttribute('aria-busy', 'false');
     await expect(rows).toHaveCount(before);
     await page.unroute(pattern);
