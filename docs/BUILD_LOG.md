@@ -157,7 +157,7 @@
 - **Apple sign-in** showed another app's name, because the store had been set up under it. It has its own App ID and key now. Apple's page reads SF Moto and accepts the new key from the server; a real sign-in is still to be done by the owner.
 - **192f1aa7 live, 02:49 Cairo:** the popups, pictures and animation above. Live checks pass; GitHub's full run was still going.
 - **Recovery practised from the backup alone:** 17 of 17 checks, an answering API in 1 min 58 s, nothing left behind. The backup password is not in the backup: it must also be kept somewhere besides the server and the owner's Mac.
-- **Old database (Neon) finished with:** an encrypted copy is in R2 (`archive/neon-final-20261223T005345Z.dump.gpg`), restored and compared row by row with the live one. Only old login sessions, app connections and two alert sign-ups exist on the old side alone. The old nightly backup is off. The three Vercel projects, Neon and the five test files still wait for the owner's yes.
+- **Old database (Neon) finished with:** an encrypted copy is in R2 (`archive/neon-final-20261223T005345Z.dump.gpg`), restored and compared row by row with the live one. Only old login sessions, app connections and two alert sign-ups exist on the old side alone. The old nightly backup is off. On the owner's yes ("yes delete them all") Neon, the old office and old store projects and the four GitHub secrets were deleted. Left: Vercel's file storage, which only a person may delete, then `internal-system-api`; and in Cloudflare the `motoparts-backups` bucket (37 old backups) with its key, waiting for his yes.
 
 ### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
 
