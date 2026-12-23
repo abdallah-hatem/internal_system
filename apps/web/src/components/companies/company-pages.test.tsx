@@ -250,6 +250,7 @@ describe('what a shipping provider cost', () => {
     show();
     fireEvent.click(await screen.findByTestId('delete-action'));
     expect(screen.getByTestId('confirm-blocked').textContent).toBe(en.providers.deleteBlocked);
+    expect(within(screen.getByRole('dialog')).getByRole<HTMLButtonElement>('button', { name: en.common.delete }).disabled).toBe(true);
     expect(screen.queryByText(en.providers.deleteGoes)).toBeNull();
   });
 });
@@ -354,5 +355,6 @@ describe('deleting one', () => {
     show();
     fireEvent.click(await screen.findByTestId('delete-action'));
     expect(screen.getByTestId('confirm-blocked').textContent).toBe(en.suppliers.deleteBlocked);
+    expect(within(screen.getByRole('dialog')).getByRole<HTMLButtonElement>('button', { name: en.common.delete }).disabled).toBe(true);
   });
 });

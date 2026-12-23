@@ -460,7 +460,6 @@ export default function CategoriesPage() {
             { kind: 'stays', what: t('deleteStays') },
           ]}
           blocked={holds(deletingCategory, t)}
-          disabled={holds(deletingCategory, t) !== null}
           confirmLabel={tc('delete')}
           pending={deleteMutation.isPending}
           onConfirm={() => deleteMutation.mutateAsync(deletingCategory.id)}

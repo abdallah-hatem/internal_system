@@ -14,7 +14,7 @@ import localFont from 'next/font/local';
  *
  * Cairo comes as two files, Arabic and Latin, each limited to its own characters with unicode-range as Google serves
  * it. next/font/local gives each call its own family, so they are two fonts here and `--font-ar` puts them back
- * together (app/globals.css): Latin first, then Arabic. Neither gets a metric-adjusted fallback, which next/font
+ * together (app/globals.css): Latin first, then Arabic. No face here gets a metric-adjusted fallback, which next/font
  * would make from Arial — and Arial has Arabic glyphs, so the Latin half's fallback would catch Arabic text before the
  * Arabic half did. The ranges are Fontsource's (Google's) and written inline: next/font reads its arguments as literals.
  */
@@ -37,6 +37,9 @@ export const barlow = localFont({
   ],
   variable: '--font-display',
   display: 'swap',
+  // Its Arial-made fallback has Arabic glyphs and stands before Cairo, so the
+  // Arabic words in a large figure ("لا متأخرات") came out in Arial.
+  adjustFontFallback: false,
 });
 
 export const cairoArabic = localFont({

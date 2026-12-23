@@ -15,8 +15,6 @@ export interface Confirmation {
   /** Why it cannot be done, when that is already known; said instead of what would happen. */
   blocked?: string | null;
   confirmLabel: string;
-  /** Blocked, and nothing to press. Left out, the server is still asked and refuses. */
-  disabled?: boolean;
   pending: boolean;
   onConfirm: () => Promise<unknown>;
   onClose: () => void;
@@ -29,7 +27,6 @@ export function ConfirmDialog({
   outcomes,
   blocked = null,
   confirmLabel,
-  disabled,
   pending,
   onConfirm,
   onClose,
@@ -49,7 +46,8 @@ export function ConfirmDialog({
             type="button"
             destructive
             onClick={() => once(onConfirm)}
-            disabled={disabled}
+            // Why not is said above it; a button that could only be refused is not offered.
+            disabled={Boolean(blocked)}
             pending={pending}
             label={confirmLabel}
           />

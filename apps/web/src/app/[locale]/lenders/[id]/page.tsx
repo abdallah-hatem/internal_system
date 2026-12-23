@@ -139,9 +139,10 @@ export default function LenderPage() {
 
   return (
     <div className="space-y-6">
-      <PhoneCluster>
+      <PhoneCluster className="space-y-4">
+        {/* On its own row: first in the cluster, the name would share a phone's width with three buttons. */}
+        <div>{back}</div>
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="w-full">{back}</div>
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold text-foreground">
               <LatinText>{data.name}</LatinText>
@@ -184,7 +185,7 @@ export default function LenderPage() {
                 type="button"
                 data-testid="record-repayment"
                 onClick={() => setDialog({ kind: 'repay', among: open })}
-                className={`${HEADER_BUTTON} bg-primary text-primary-foreground hover:bg-primary/90`}
+                className="main-button inline-flex cursor-pointer items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 <Banknote className="size-4.5" /> {t('recordRepayment')}
               </button>
@@ -256,7 +257,6 @@ export default function LenderPage() {
             { kind: 'stays', what: t('deleteStays') },
           ]}
           blocked={standing.length > 0 ? t('deleteBlocked', { count: standing.length }) : null}
-          disabled={standing.length > 0}
           confirmLabel={tc('delete')}
           pending={deleteMutation.isPending}
           onConfirm={() => deleteMutation.mutateAsync()}
@@ -619,9 +619,10 @@ function LenderDetailSkeleton({ back }: { back: ReactNode }) {
   return (
     <div className="space-y-6">
       {/* The way back works while the rest is on its way. */}
-      <PhoneCluster>
+      <PhoneCluster className="space-y-4">
+        {/* On its own row: first in the cluster, the name would share a phone's width with three buttons. */}
+        <div>{back}</div>
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="w-full">{back}</div>
           <div className="min-w-0 flex-1">
             <SkeletonText size="2xl" className="w-48" />
             <SkeletonText className="w-32" />
