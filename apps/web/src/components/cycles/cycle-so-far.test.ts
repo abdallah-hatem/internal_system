@@ -8,10 +8,14 @@ const line = (orderedQty: unknown, unitPrice: unknown, discount: unknown = 0) =>
 const order = (lines: ReturnType<typeof line>[], currency = 'USD', fxRateToEgp: unknown = 50) => ({ currency, fxRateToEgp, lines });
 
 describe('ordersTotal', () => {
-  it('quantity by price less the line discount, at the order’s rate', () => {
+  it('quantity by price less the line discount, a percentage as on the order it becomes, at the order’s rate', () => {
     expect(ordersTotal([order([line(10, 5, 4), line('2', '1.5')])])).toEqual({
-      lines: 2, pieces: 12, egp: 49 * 50, native: { currency: 'USD', total: 49 }, rate: 50,
+      lines: 2, pieces: 12, egp: 51 * 50, native: { currency: 'USD', total: 51 }, rate: 50,
     });
+    // It was taken off as an amount: 5% of 2,480 read 2,475.
+    expect(ordersTotal([order([line(1, 2480, 5)])]).native).toEqual({ currency: 'USD', total: 2356 });
+    // Half a line typed, or a discount no order can have, adds nothing.
+    expect(ordersTotal([order([line(3, ''), line(1, 100, 120)])]).native).toEqual({ currency: 'USD', total: 0 });
   });
 
   it('the empty row an order starts with is not a line', () => {

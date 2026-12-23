@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Ship, ShoppingCart, Truck, type IconComponent } from '@/components/ui/icons';
 import { Money } from '@/components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
+import { orderLineTotal } from '@/lib/purchase-totals';
 import { legCostOf, type LegCost } from '../shipping/ShippingCostFields';
 
 /** One order's lines at its own rate, as the summary adds them up. */
@@ -15,6 +16,7 @@ export interface OrderSoFar {
   lines: { orderedQty: unknown; unitPrice: unknown; discount?: unknown }[];
 }
 
+const text = (v: unknown) => (v == null ? '' : String(v));
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 /** A rate someone gave: never 0, never assumed. A pound is a pound. */
 const rateOf = (currency: string, fx: unknown) => (currency === 'EGP' ? 1 : n(fx) > 0 ? n(fx) : null);
@@ -32,7 +34,8 @@ export function ordersTotal(orders: OrderSoFar[]) {
     const filled = o.lines.filter((l) => n(l.orderedQty) > 0);
     lines += filled.length;
     pieces += filled.reduce((s, l) => s + n(l.orderedQty), 0);
-    const total = filled.reduce((s, l) => s + n(l.orderedQty) * n(l.unitPrice) - n(l.discount), 0);
+    // The discount is a percentage, and each line is rounded to the cent: the server's rule, written once.
+    const total = filled.reduce((s, l) => s + (orderLineTotal({ qty: text(l.orderedQty), price: text(l.unitPrice), discount: text(l.discount) }) ?? 0), 0);
     const rate = rateOf(o.currency, o.fxRateToEgp);
     if (total !== 0) egp = egp === null || rate === null ? null : egp + total * rate;
     return { currency: o.currency, total, rate };

@@ -29,7 +29,7 @@ import { PaidByFriend } from '@/components/lenders/paid-by-friend';
 import { PurchaseCreateDialog } from '@/components/purchases/PurchaseCreateDialog';
 import { PurchaseRefundDialog, type OrderRefund } from '@/components/purchases/PurchaseRefundDialog';
 import { Dialog } from '@/components/ui/dialog';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 // ─── Types ────────────────────────────────────────────────────────────
 interface PurchaseOrder {
   id: string;
@@ -235,7 +235,7 @@ export default function PurchasesPage() {
             type="button"
             data-testid="create-action"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
             {t('create')}
@@ -246,30 +246,37 @@ export default function PurchasesPage() {
       <PhoneSheet>
       {/* Search + Cycle & Status filters */}
       <ListToolbar
+        {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
-        onClear={list.filtered ? list.clear : undefined}
-      >
-        <Select
-          id="po-cycle-filter"
-          className="w-full sm:w-48"
-          value={cycleFilter}
-          onChange={(id) => list.set('cycle', id || null)}
-          clearable
-          placeholder={tph('allCycles')}
-          searchPlaceholder={tph('searchCycles')}
-          options={allCyclesList.map((c) => ({ value: c.id, label: c.code }))}
-        />
-        <Select
-          id="po-status-filter"
-          className="w-full sm:w-44"
-          value={statusFilter}
-          onChange={(s) => list.set('status', s || null)}
-          clearable
-          placeholder={tph('allStatuses')}
-          options={PO_STATUS_ORDER.map((s) => ({ value: s, label: codeLabel('poStatus', s) }))}
-        />
-      </ListToolbar>
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.status')}>
+              <FilterChoices
+                label={tc('filterBy.status')}
+                testId="purchases-status-filter"
+                value={statusFilter}
+                onChange={(s) => list.set('status', s)}
+                options={[
+                  { value: '', label: tc('any') },
+                  ...PO_STATUS_ORDER.map((s) => ({ value: s as string, label: codeLabel('poStatus', s) })),
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.cycle')} testId="purchases-cycle-filter">
+              <Select
+                className="w-full"
+                value={cycleFilter}
+                onChange={(id) => list.set('cycle', id || null)}
+                clearable
+                placeholder={tph('allCycles')}
+                searchPlaceholder={tph('searchCycles')}
+                options={allCyclesList.map((c) => ({ value: c.id, label: c.code }))}
+              />
+            </FilterGroup>
+          </>
+        }
+        sort={listSort(list, { newest: tc('sorts.newest'), oldest: tc('sorts.oldest') })}
+      />
 
       {/* Loading */}
       {isLoading && (

@@ -366,9 +366,7 @@ describe('the form keeps what was typed, once', () => {
       fireEvent.click(document.querySelector('[data-quick-create="supplier"]')!);
       const inner = await waitFor(() => document.querySelector<HTMLElement>('[data-quick-create-dialog="supplier"]')!);
       type(inner.querySelector('input[name="name"]')!, `Made ${close}`);
-      // Straight from the DOM: by role, 250 countries take jsdom seconds.
-      fireEvent.click(inner.querySelector('[role="combobox"]')!);
-      fireEvent.click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.startsWith('China'))!);
+      fireEvent.click([...inner.querySelectorAll('button')].find((o) => o.textContent === 'China')!);
       fireEvent.click(inner.querySelector('button[type="submit"]')!);
       await waitFor(() => expect(inSlip('slip-supplier')).toBe(`Made ${close}`));
       fireEvent.click(screen.getByRole('button', { name: t.addItem }));

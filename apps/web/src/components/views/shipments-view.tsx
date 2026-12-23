@@ -15,7 +15,7 @@ import { CellBadge } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Edit, MapPin, Plus } from '@/components/ui/icons';
 import { LatinText } from '@/components/ui/latin-text';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { Money } from '@/components/ui/money';
 import { NoMatch } from '@/components/ui/no-match';
 import { Pagination } from '@/components/ui/pagination';
@@ -157,30 +157,36 @@ export default function ShipmentsPage() {
       <PhoneSheet>
       {/* Search + Cycle & Status filters */}
       <ListToolbar
+        {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
-        onClear={list.filtered ? list.clear : undefined}
-      >
-        <Select
-          id="leg-cycle-filter"
-          className="w-full sm:w-48"
-          value={cycleFilter}
-          onChange={(id) => list.set('cycle', id || null)}
-          clearable
-          placeholder={tph('allCycles')}
-          searchPlaceholder={tph('searchCycles')}
-          options={cycleList.map((c) => ({ value: c.id, label: c.code }))}
-        />
-        <Select
-          id="leg-status-filter"
-          className="w-full sm:w-44"
-          value={statusFilter}
-          onChange={(s) => list.set('status', s || null)}
-          clearable
-          placeholder={tph('allStatuses')}
-          options={LEG_STATUS_ORDER.map((s) => ({ value: s, label: codeLabel('legStatus', s) }))}
-        />
-      </ListToolbar>
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.status')}>
+              <FilterChoices
+                label={tc('filterBy.status')}
+                testId="shipments-status-filter"
+                value={statusFilter}
+                onChange={(s) => list.set('status', s)}
+                options={[
+                  { value: '', label: tc('any') },
+                  ...LEG_STATUS_ORDER.map((s) => ({ value: s as string, label: codeLabel('legStatus', s) })),
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.cycle')} testId="shipments-cycle-filter">
+              <Select
+                className="w-full"
+                value={cycleFilter}
+                onChange={(id) => list.set('cycle', id || null)}
+                clearable
+                placeholder={tph('allCycles')}
+                searchPlaceholder={tph('searchCycles')}
+                options={cycleList.map((c) => ({ value: c.id, label: c.code }))}
+              />
+            </FilterGroup>
+          </>
+        }
+      />
 
       {/* Loading */}
       {isLoading && (
