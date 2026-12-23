@@ -14,6 +14,11 @@ import {
   sortOf,
 } from '../../common/list-query';
 import { searchIds } from '../../common/repositories/list-search';
+import {
+  carriedBy,
+  NOTHING_CARRIED,
+} from '../../common/repositories/carried-by-provider';
+import { CostingService } from '../costing/costing.service';
 
 /** The Providers list's orders; the first is the default. Each ends on `id`. */
 const PROVIDER_SORTS = {
@@ -25,7 +30,25 @@ export class ProvidersService {
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
+    private costing: CostingService = new CostingService(prisma),
   ) {}
+
+  /** Each company with what its legs cost: one query for all of them (§2). */
+  private async withCarried<T extends { id: string }>(
+    rows: T[],
+    ours: { cycleId: { in: string[] } } | undefined,
+  ) {
+    const carried = await carriedBy(
+      this.prisma,
+      rows.map((p) => p.id),
+      (leg) => this.costing.computeLegAmountEgp(leg),
+      ours,
+    );
+    return rows.map((p) => ({
+      ...p,
+      carried: carried.get(p.id) ?? NOTHING_CARRIED,
+    }));
+  }
 
   /**
    * An investor: only the providers that carried their cycles' legs, with
@@ -67,14 +90,14 @@ export class ProvidersService {
         orderBy,
         include,
       });
-      return { data: items };
+      return { data: await this.withCarried(items, ours) };
     }
     const { rows, meta } = await listRows(query, {
       rows: (window) =>
         this.prisma.provider.findMany({ where, orderBy, include, ...window }),
       count: () => this.prisma.provider.count({ where }),
     });
-    return { data: rows, meta };
+    return { data: await this.withCarried(rows, ours), meta };
   }
 
   async findById(id: string, viewer: ScopeViewer = 'internal') {

@@ -77,5 +77,16 @@ added for it holds in both places. These were not written down before:
   own forms are unchanged. Open: a printed code in the house format
   (`PRD-000050`) could later collide with a generated one.
 
----
+**"Bought so far" on a supplier's card — GUESS, 2026-12-24.** The Suppliers page (owner's pick, design A) says how much
+was bought from each supplier, how many orders and when the last one was. What counts was not said, so:
 
+- **An order counts once it is placed**: not a draft, not cancelled, and not on a cancelled cycle. The same reading the
+  cycle's timeline uses for "ordered".
+- **The figure is its goods, after each line's discount**, in the currency it was ordered in. Two currencies are two
+  figures, never added together or turned into pounds.
+- **A supplier's refund (§6) is not taken off.** It is money that came back, recorded on its own; the goods were bought.
+- An investor sees only the orders of their own cycles in it, as in the rest of the list.
+- `GET /suppliers` sends it as `bought` (`totals`, `orders`, `lastOrderedOn`); `common/repositories/bought-from-supplier.ts`
+  is the one definition.
+
+---

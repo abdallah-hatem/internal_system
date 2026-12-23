@@ -131,9 +131,27 @@ function tables(): Tables {
       { id: S2, name: 'Partners-only Supplier', country: 'CN' },
     ],
     purchaseOrder: [
-      { id: PO1, cycleId: C1, supplierId: S1, createdAt: new Date() },
-      { id: PO2, cycleId: C2, supplierId: S2, createdAt: new Date() },
-      { id: PO3, cycleId: C3, supplierId: S1, createdAt: new Date() },
+      {
+        id: PO1,
+        cycleId: C1,
+        supplierId: S1,
+        orderedOn: new Date('2026-07-01'),
+        createdAt: new Date(),
+      },
+      {
+        id: PO2,
+        cycleId: C2,
+        supplierId: S2,
+        orderedOn: new Date('2026-07-02'),
+        createdAt: new Date(),
+      },
+      {
+        id: PO3,
+        cycleId: C3,
+        supplierId: S1,
+        orderedOn: new Date('2026-07-03'),
+        createdAt: new Date(),
+      },
     ],
     provider: [
       { id: V1, name: 'Investor Freight' },

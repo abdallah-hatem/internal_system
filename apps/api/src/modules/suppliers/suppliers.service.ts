@@ -9,6 +9,10 @@ import {
   sortOf,
 } from '../../common/list-query';
 import { searchIds } from '../../common/repositories/list-search';
+import {
+  boughtFrom,
+  NOTHING_BOUGHT,
+} from '../../common/repositories/bought-from-supplier';
 import { supplierKey } from '../assistant/receipt/name-matching';
 
 import { badRequest, conflict, notFound } from '../../common/api-error';
@@ -87,7 +91,19 @@ export class SuppliersService {
         }),
       count: () => this.prisma.supplier.count({ where }),
     });
-    return { data, meta };
+    // "Bought so far" on each card: one query for the page (§15).
+    const bought = await boughtFrom(
+      this.prisma,
+      data.map((s) => s.id),
+      ours,
+    );
+    return {
+      data: data.map((s) => ({
+        ...s,
+        bought: bought.get(s.id) ?? NOTHING_BOUGHT,
+      })),
+      meta,
+    };
   }
 
   async findById(id: string, viewer: ScopeViewer = 'internal') {
