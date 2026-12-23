@@ -1,22 +1,43 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Loader2, Plus, Send } from '@/components/ui/icons';
+import {
+  ArrowRightLeft,
+  Ban,
+  CheckCircle,
+  Package,
+  PackageCheck,
+  PackageOpen,
+  Plus,
+  Scale,
+  Send,
+  Ship,
+  ShoppingCart,
+  Store,
+  Truck,
+  Wallet,
+  type IconComponent,
+} from '@/components/ui/icons';
+import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
 import { useCodeLabel } from '@/lib/labels';
 import { nextStatuses } from '@/lib/cycle-transitions';
+import { moveMeaning, orderedMoves } from '@/lib/cycle-moves';
 import { useToast } from '@/components/ui/toast';
 import { useShipment } from '@/components/shipment/ShipmentPanel';
 import { RecordDeliveryDialog } from '@/components/shipment/RecordDeliveryDialog';
 import { RecordDepartureDialog } from '@/components/shipment/RecordDepartureDialog';
 import type { ShipmentLeg } from '@/components/shipment/shipment-model';
 import { statusMoveOf } from '@/components/shipment/status-move';
-import { Dialog } from '@/components/ui/dialog';
+import { ChoiceCards } from '@/components/ui/choice-cards';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
+import { DialogSave } from '@/components/ui/dialog-save';
+import { stageStepIndex, stageStepKeys } from './cycle-summary';
 
 /**
  * Moving a cycle to another status, from the cycle's own page.
@@ -33,6 +54,11 @@ import { Dialog } from '@/components/ui/dialog';
  * that ends in a refusal. The server still has the last word: a move the
  * shipping dates do not support yet is refused there, and the refusal's own
  * words are shown in the dialog.
+ *
+ * The dialog (owner 2026-12-24, picture 11-0) shows where the cycle is on its
+ * route, asks where it is now, and offers the moves as cards with the route's
+ * own next step already chosen; the button names the move it will make. So a
+ * move is two deliberate acts, a choice and a press, never one stray tap.
  *
  * A refusal because a leg has not left (`LEG_NOT_DEPARTED`) or has had nothing
  * delivered (`LEG_NOT_ARRIVED`) offers the fix in place (I3, owner
@@ -78,7 +104,64 @@ function refusalOf(error: unknown, message: string): StatusRefusal {
   return { message, code: body?.code, legId: typeof legId === 'string' ? legId : undefined };
 }
 
-export function CycleStatusButton({ cycleId, status }: { cycleId: string; status: string | undefined }) {
+const STATUS_ICON: Record<string, IconComponent> = {
+  PLANNING: PackageOpen,
+  FUNDING: Wallet,
+  PURCHASING: ShoppingCart,
+  PREPARING: Package,
+  IN_TRANSIT: Ship,
+  ARRIVED_UAE: Truck,
+  IN_TRANSIT_TO_EGYPT: Ship,
+  ARRIVED_EGYPT: Package,
+  VERIFICATION: PackageCheck,
+  SELLING: Store,
+  SETTLEMENT: Scale,
+  CLOSED: CheckCircle,
+  CANCELLED: Ban,
+};
+
+/** How many stages the bar shows: the one before, the current one, and what follows. */
+const STAGES_SHOWN = 5;
+
+/** The cycle's place on its route: done green, now red, the rest to come. */
+function StageBar({ originType, status }: { originType: string; status: string }) {
+  const t = useTranslations('cycles');
+  const steps = stageStepKeys(originType);
+  const { index } = stageStepIndex(originType, status);
+  const from = Math.max(0, Math.min(index - 1, steps.length - STAGES_SHOWN));
+  return (
+    <ol data-testid="status-stages" className="flex gap-1">
+      {steps.slice(from, from + STAGES_SHOWN).map((key, i) => {
+        const state = from + i < index ? 'done' : from + i === index ? 'now' : 'upcoming';
+        return (
+          <li key={key} data-state={state} aria-current={state === 'now' ? 'step' : undefined} className="min-w-0 flex-1 space-y-1.5">
+            <span
+              aria-hidden="true"
+              className={cn('block h-1 rounded-full', state === 'done' ? 'bg-success' : state === 'now' ? 'bg-primary' : 'bg-border')}
+            />
+            <span className={cn('block truncate text-xs', state === 'now' ? 'font-bold text-foreground' : 'text-muted-foreground')}>
+              {t(key)}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function CycleStatusButton({
+  cycleId,
+  code,
+  originType = 'CHINA',
+  status,
+}: {
+  cycleId: string;
+  /** Said under the title: which cycle is about to move. */
+  code?: string;
+  /** Which route it is on: what its next step is. */
+  originType?: string;
+  status: string | undefined;
+}) {
   const t = useTranslations('cycles');
   const ts = useTranslations('shipment');
   const tc = useTranslations('common');
@@ -90,6 +173,10 @@ export function CycleStatusButton({ cycleId, status }: { cycleId: string; status
   const may = { depart: useCan('shipment.recordDeparture'), deliver: useCan('shipment.recordDelivery') };
   const [open, setOpen] = useState(false);
   const [refusal, setRefusal] = useState<StatusRefusal | null>(null);
+  // The card picked; null while the route's own next step stands.
+  const [picked, setPicked] = useState<string | null>(null);
+  // A second press can land before the first has disabled the button.
+  const sending = useRef(false);
   // The fix dialog open over the page, for one leg. While it is, the status
   // dialog is closed; its refusal is kept so a cancel brings it back as it was.
   const [fixing, setFixing] = useState<{ kind: LegFix; legId: string } | null>(null);
@@ -111,6 +198,7 @@ export function CycleStatusButton({ cycleId, status }: { cycleId: string; status
 
   /** Every way into the dialog and out of it goes through these two (CLAUDE.md §13). */
   const openStatus = () => {
+    setPicked(null);
     setRefusal(null);
     setFixSaved(false);
     setFixing(null);
@@ -137,10 +225,24 @@ export function CycleStatusButton({ cycleId, status }: { cycleId: string; status
       addToast(t('statusUpdated'), 'success');
     },
     onError: (error: unknown) => setRefusal(refusalOf(error, apiError(error, t('transitionFailed')))),
+    onSettled: () => {
+      sending.current = false;
+    },
   });
 
   if (!canChangeStatus(status, allowed)) return null;
-  const options = nextStatuses(status);
+  const from = status as string;
+  const options = orderedMoves(from, nextStatuses(from), originType);
+  // A card that is no longer a move (the cycle was moved elsewhere meanwhile)
+  // gives way to the next step.
+  const to = picked && options.includes(picked) ? picked : options[0];
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (sending.current) return;
+    sending.current = true;
+    move.mutate(to);
+  };
   const fixLeg = refusal?.legId ? legOf(refusal.legId) : undefined;
   const fix = legFixFor(refusal?.code, fixLeg, may);
 
@@ -188,49 +290,52 @@ export function CycleStatusButton({ cycleId, status }: { cycleId: string; status
 
       {open && (
         <Dialog
-          size="sm"
           cardProps={{ 'data-testid': 'change-status-dialog' }}
           title={t('transition')}
-          description={
-            <>
-              {t('currentStatus')} {codeLabel('cycleStatus', status ?? '')}
-            </>
-          }
+          subtitle={code}
           onClose={closeStatus}
           busy={move.isPending}
-          bodyClassName="space-y-4"
+          onSubmit={submit}
+          bodyClassName="space-y-5"
           footer={
-            <button data-dialog-cancel=""
-              type="button"
-              onClick={closeStatus}
-              disabled={move.isPending}
-              className="min-h-11 rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
-            >
-              {tc('cancel')}
-            </button>
+            <>
+              <DialogCancel onClick={closeStatus} disabled={move.isPending} label={tc('cancel')} />
+              <DialogSave
+                testId="change-status-go"
+                icon={null}
+                pending={move.isPending}
+                destructive={to === 'CANCELLED'}
+                label={to === 'CANCELLED' ? t('cancelCycle') : t('moveTo', { status: codeLabel('cycleStatus', to) })}
+              />
+            </>
           }
         >
-          <div className="space-y-2">
-            {options.map((to) => (
-              <button
-                key={to}
-                type="button"
-                data-status={to}
-                disabled={move.isPending}
-                onClick={() => move.mutate(to)}
-                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border bg-card px-4 py-3 text-start text-sm font-medium transition-colors disabled:opacity-50 ${
-                  to === 'CANCELLED'
-                    ? 'border-destructive/30 text-destructive hover:bg-destructive/10'
-                    : 'border-primary-200 text-primary-700 hover:bg-primary-50'
-                }`}
-              >
-                {codeLabel('cycleStatus', to)}
-                {move.isPending && move.variables === to && (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                )}
-              </button>
-            ))}
-          </div>
+          <StageBar originType={originType} status={from} />
+          <fieldset disabled={move.isPending} className="min-w-0 disabled:opacity-60">
+            <ChoiceCards
+              name="status"
+              legend={<span className="font-bold">{t(`statusAsk.${from}`)}</span>}
+              columns="sm:grid-cols-1"
+              value={to}
+              onChange={(next) => {
+                setPicked(next);
+                // The last refusal was about the move tried before.
+                setRefusal(null);
+              }}
+              options={options.map((option) => {
+                const meaning = moveMeaning(from, option, originType);
+                return {
+                  value: option,
+                  label: codeLabel('cycleStatus', option),
+                  icon: STATUS_ICON[option],
+                  description:
+                    meaning.kind === 'skip'
+                      ? t('statusMove.skip', { status: codeLabel('cycleStatus', meaning.over) })
+                      : t(`statusMove.${meaning.kind}`),
+                };
+              })}
+            />
+          </fieldset>
           {refusal && (
             <div
               role="alert"

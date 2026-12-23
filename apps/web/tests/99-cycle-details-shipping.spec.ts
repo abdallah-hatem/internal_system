@@ -239,7 +239,8 @@ test.describe('Change status offers the fix for the leg it names', () => {
 
     await page.getByTestId('change-status').click();
     const status = page.getByTestId('change-status-dialog');
-    await status.locator('[data-status="IN_TRANSIT"]').click();
+    await status.locator('[data-value="IN_TRANSIT"]').click();
+    await status.getByTestId('change-status-go').click();
     const refusal = status.getByTestId('status-refusal');
     await expect(refusal).toContainText('has not departed yet');
     await expect(page.getByText(en.cycles.statusUpdated)).toHaveCount(0);
@@ -266,7 +267,8 @@ test.describe('Change status offers the fix for the leg it names', () => {
 
     await page.getByTestId('change-status').click();
     const status = page.getByTestId('change-status-dialog');
-    await status.locator('[data-status="ARRIVED_UAE"]').click();
+    await status.locator('[data-value="ARRIVED_UAE"]').click();
+    await status.getByTestId('change-status-go').click();
     const fix = status.getByTestId('status-fix');
     await expect(fix).toHaveText(en.shipment.recordDelivery);
     await shot(page, 'status-refusal-fix-arrived-en');
@@ -297,12 +299,13 @@ test.describe('Change status offers the fix for the leg it names', () => {
     await openCycle(page, cycle.code, cycle.id);
     await page.getByTestId('change-status').click();
     const status = page.getByTestId('change-status-dialog');
-    await status.locator('[data-status="IN_TRANSIT"]').click();
+    await status.locator('[data-value="IN_TRANSIT"]').click();
+    await status.getByTestId('change-status-go').click();
     await expect(status.getByTestId('status-refusal')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(status).toBeHidden();
     await page.getByTestId('change-status').click();
-    await expect(status.locator('[data-status="IN_TRANSIT"]')).toBeVisible();
+    await expect(status.locator('[data-value="IN_TRANSIT"]')).toBeVisible();
     await expect(status.getByTestId('status-refusal')).toHaveCount(0);
   });
 
@@ -474,7 +477,8 @@ test.describe('I3 review screenshots', () => {
 
       await page.getByTestId('change-status').click();
       const status = page.getByTestId('change-status-dialog');
-      await status.locator('[data-status="IN_TRANSIT"]').click();
+      await status.locator('[data-value="IN_TRANSIT"]').click();
+      await status.getByTestId('change-status-go').click();
       await expect(status.getByTestId('status-fix')).toBeVisible();
       await page.screenshot({ path: `${SHOT_DIR}/status-refusal-fix-departed-${locale}.png` });
       await status.getByTestId('status-fix').click();
@@ -484,7 +488,8 @@ test.describe('I3 review screenshots', () => {
       await page.screenshot({ path: `${SHOT_DIR}/status-fix-saved-${locale}.png` });
 
       await page.getByTestId('change-status').click();
-      await status.locator('[data-status="ARRIVED_UAE"]').click();
+      await status.locator('[data-value="ARRIVED_UAE"]').click();
+      await status.getByTestId('change-status-go').click();
       await expect(status.getByTestId('status-fix')).toBeVisible();
       await page.screenshot({ path: `${SHOT_DIR}/status-refusal-fix-arrived-${locale}.png` });
       await status.getByTestId('status-fix').click();

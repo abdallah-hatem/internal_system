@@ -233,7 +233,25 @@ export function KpiCard({
   );
 }
 
-function stageStepIndex(originType: string, status: string): { index: number; allDone: boolean; cancelled: boolean } {
+/** The stages of a cycle's route, as `cycles` message keys, in order. */
+export function stageStepKeys(originType: string) {
+  if (originType === 'REMAINDER') return ['stepSelling', 'stepSettlement', 'stepClosed'] as const;
+  if (originType === 'UAE_DIRECT') {
+    return ['stepUae', 'stepToEgypt', 'stepEgypt', 'stepSelling', 'stepSettlement', 'stepClosed'] as const;
+  }
+  return [
+    'stepChina',
+    'stepToUae',
+    'stepUae',
+    'stepToEgypt',
+    'stepEgypt',
+    'stepSelling',
+    'stepSettlement',
+    'stepClosed',
+  ] as const;
+}
+
+export function stageStepIndex(originType: string, status: string): { index: number; allDone: boolean; cancelled: boolean } {
   if (status === 'CANCELLED') return { index: -1, allDone: false, cancelled: true };
   if (status === 'CLOSED') return { index: -1, allDone: true, cancelled: false };
   if (originType === 'REMAINDER') return { index: status === 'SETTLEMENT' ? 1 : 0, allDone: false, cancelled: false };
@@ -262,22 +280,7 @@ export function CycleStageTrack({
   cancelledLabel: string;
 }) {
   const t = useTranslations('cycles');
-  const direct = originType === 'UAE_DIRECT';
-  const steps =
-    originType === 'REMAINDER'
-      ? [t('stepSelling'), t('stepSettlement'), t('stepClosed')]
-      : direct
-        ? [t('stepUae'), t('stepToEgypt'), t('stepEgypt'), t('stepSelling'), t('stepSettlement'), t('stepClosed')]
-        : [
-            t('stepChina'),
-            t('stepToUae'),
-            t('stepUae'),
-            t('stepToEgypt'),
-            t('stepEgypt'),
-            t('stepSelling'),
-            t('stepSettlement'),
-            t('stepClosed'),
-          ];
+  const steps = stageStepKeys(originType).map((key) => t(key));
   const { index, allDone, cancelled } = stageStepIndex(originType, status);
 
   return (

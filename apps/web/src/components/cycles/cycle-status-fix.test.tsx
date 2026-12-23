@@ -140,11 +140,15 @@ const NOT_ARRIVED: Refusal = {
   params: { leg: 'Guangzhou, China → Dubai, UAE', legId: 'leg-1' },
 };
 
+const pick = (dialog: HTMLElement, status: string) =>
+  fireEvent.click(within(dialog).getAllByRole<HTMLInputElement>('radio').find((r) => r.value === status)!);
+
 /** Open Change status and pick `to`; resolves to the dialog once the refusal is in it. */
 async function tryMove(to: string) {
   fireEvent.click(screen.getByTestId('change-status'));
   const dialog = await screen.findByTestId('change-status-dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name: en.codes.cycleStatus[to as 'IN_TRANSIT'] }));
+  pick(dialog, to);
+  fireEvent.click(within(dialog).getByTestId('change-status-go'));
   await within(dialog).findByTestId('status-refusal');
   return dialog;
 }
@@ -188,7 +192,7 @@ describe('a LEG_NOT_DEPARTED refusal offers Record departure for that leg', () =
 
     // Retry: the server now accepts it.
     state.refusal = null;
-    fireEvent.click(within(back).getByRole('button', { name: en.codes.cycleStatus.IN_TRANSIT }));
+    fireEvent.click(within(back).getByTestId('change-status-go'));
     await screen.findByText(en.cycles.statusUpdated);
     expect(state.writes.filter((w) => w.url.endsWith('/transition'))).toHaveLength(2);
   });
@@ -241,6 +245,36 @@ describe('a LEG_NOT_ARRIVED refusal offers Record delivery for that leg', () => 
     const dialog = await tryMove('ARRIVED_UAE');
     const fix = await within(dialog).findByTestId('status-fix');
     expect(fix.textContent).toContain(en.shipment.recordDeparture);
+  });
+});
+
+describe('the choice and its refusal', () => {
+  it('the card picked is still picked when the fix dialog is closed, so trying again tries the same move', async () => {
+    state.refusal = NOT_DEPARTED;
+    wrap('PREPARING');
+    // Not the card it opens on: a choice that must survive the detour.
+    const dialog = await tryMove('ARRIVED_UAE');
+    fireEvent.click(await within(dialog).findByTestId('status-fix'));
+    const departure = await waitFor(() => shipmentDialog('record-departure')!);
+    fireEvent.click(within(departure).getByRole('button', { name: en.shipment.recordDeparture }));
+    const back = await screen.findByTestId('change-status-dialog');
+    expect(within(back).getAllByRole<HTMLInputElement>('radio').filter((r) => r.checked).map((r) => r.value)).toEqual(['ARRIVED_UAE']);
+    state.refusal = null;
+    fireEvent.click(within(back).getByTestId('change-status-go'));
+    await screen.findByText(en.cycles.statusUpdated);
+    expect(state.writes.filter((w) => w.url.endsWith('/transition')).map((w) => w.body)).toEqual([
+      { status: 'ARRIVED_UAE' },
+      { status: 'ARRIVED_UAE' },
+    ]);
+  });
+
+  it('picking another card takes the last move’s refusal away', async () => {
+    state.refusal = NOT_DEPARTED;
+    wrap('PREPARING');
+    const dialog = await tryMove('IN_TRANSIT');
+    pick(dialog, 'PURCHASING');
+    expect(within(dialog).queryByTestId('status-refusal')).toBeNull();
+    expect(within(dialog).queryByTestId('status-fix')).toBeNull();
   });
 });
 

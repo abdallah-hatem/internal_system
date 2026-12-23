@@ -219,7 +219,7 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
             status={cycle.status}
             className="inline-flex items-center gap-1 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-700 touch-manipulation"
           />
-          <CycleStatusButton cycleId={cycle.id} status={cycle.status} />
+          <CycleStatusButton cycleId={cycle.id} code={cycle.code} originType={cycle.originType} status={cycle.status} />
           <MoveLeftoversButton cycleId={cycle.id} cycleCode={cycle.code} status={cycle.status} />
           <KeepOpenButton cycle={cycle} />
           <button
