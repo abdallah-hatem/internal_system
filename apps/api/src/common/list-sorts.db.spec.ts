@@ -8,6 +8,7 @@ import { CustomersService } from '../modules/customers/customers.service';
 import { LedgerService } from '../modules/ledger/ledger.service';
 import { PaymentsService } from '../modules/payments/payments.service';
 import { ProductsService } from '../modules/products/products.service';
+import { PurchasesService } from '../modules/purchases/purchases.service';
 import { ReturnsService } from '../modules/returns/returns.service';
 import { SalesService } from '../modules/sales/sales.service';
 import { businessToday } from './dates';
@@ -32,6 +33,10 @@ suite('sorting and filtering the office lists by figures', () => {
   let customers: CustomersService;
   let products: ProductsService;
   let ledger: LedgerService;
+  let paid: PaymentsService;
+  let purchases: PurchasesService;
+  let actorId: string;
+  let cycleId: string;
   const tag = randomUUID().slice(0, 6);
   const id: Record<string, string> = {};
 
@@ -61,6 +66,8 @@ suite('sorting and filtering the office lists by figures', () => {
     customers = new CustomersService(db, audit, {} as never);
     products = new ProductsService(db, audit, quiet as never);
     ledger = new LedgerService(db, audit);
+    paid = payments;
+    purchases = new PurchasesService(db, audit, quiet as never);
     const returns = new ReturnsService(db, audit);
 
     const actor = (
@@ -72,6 +79,7 @@ suite('sorting and filtering the office lists by figures', () => {
         },
       })
     ).id;
+    actorId = actor;
     const cycle = await prisma.importCycle.create({
       data: {
         code: `SRT-${tag}`,
@@ -80,6 +88,7 @@ suite('sorting and filtering the office lists by figures', () => {
         status: 'SELLING',
       },
     });
+    cycleId = cycle.id;
     const product = async (key: string, name: string, batches: number[]) => {
       id[key] = (
         await prisma.product.create({
@@ -328,5 +337,76 @@ suite('sorting and filtering the office lists by figures', () => {
     expect(await refusal(rows({ from: '2026-08-06', to: '2026-08-05' }))).toBe(
       'DATE_RANGE_REVERSED',
     );
+  });
+
+  it('payments: oldest by the day the money came, not the day it was typed in', async () => {
+    const pay = async (key: string, amount: number, receivedOn: string) => {
+      const made = (await paid.create(
+        {
+          customerId: id.shopOwing,
+          amount,
+          currency: 'EGP',
+          method: 'CASH',
+          receivedOn,
+        },
+        actorId,
+      )) as { data?: { id: string }; id?: string };
+      id[key] = made.data?.id ?? made.id!;
+    };
+    await pay('august', 10, '2026-08-20');
+    // Entered second, for a day before it.
+    await pay('july', 20, '2026-07-02');
+    const list = (sort?: string) =>
+      paid.findAll({
+        customerId: id.shopOwing,
+        page: '1',
+        pageSize: '20',
+        ...(sort ? { sort } : {}),
+      });
+    expect(names(await list('oldest'))).toEqual(['july', 'august']);
+    expect(names(await list())).toEqual(['august', 'july']);
+  });
+
+  it('purchase orders: oldest is newest the other way round', async () => {
+    const supplier = await prisma.supplier.create({
+      data: { name: `Sorts supplier ${tag}`, country: 'CN' },
+    });
+    for (const [key, at] of [
+      ['poFirst', '2026-07-01T10:00:00Z'],
+      ['poLast', '2026-07-05T10:00:00Z'],
+      ['poMiddle', '2026-07-03T10:00:00Z'],
+    ]) {
+      id[key] = (
+        await prisma.purchaseOrder.create({
+          data: {
+            supplierId: supplier.id,
+            cycleId,
+            reference: `${key} ${tag}`,
+            currency: 'EGP',
+            fxRateToEgp: 1,
+            orderedOn: new Date('2026-07-01'),
+            createdAt: new Date(at),
+          },
+        })
+      ).id;
+    }
+    const list = (sort: string) =>
+      purchases.findAll({
+        supplierId: supplier.id,
+        page: '1',
+        pageSize: '20',
+        sort,
+      } as never);
+    expect(names(await list('oldest'))).toEqual([
+      'poFirst',
+      'poMiddle',
+      'poLast',
+    ]);
+    expect(names(await list('newest'))).toEqual([
+      'poLast',
+      'poMiddle',
+      'poFirst',
+    ]);
+    expect(await refusal(list('cheapest'))).toBe('LIST_SORT_UNKNOWN');
   });
 });
