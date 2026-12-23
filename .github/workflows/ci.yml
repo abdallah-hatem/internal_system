@@ -349,7 +349,10 @@ jobs:
 
       - name: Database
         working-directory: apps/api
+        # `npm --prefix … ci` runs from the root, where Prisma's own install step
+        # finds no schema, so the client is generated here.
         run: |
+          npx prisma generate
           npx prisma migrate deploy
           npx prisma db seed
           npm run db:seed:shop
