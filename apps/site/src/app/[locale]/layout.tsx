@@ -14,6 +14,7 @@ import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
 import { api } from '@/lib/api';
 import { fontVariables } from '@/lib/fonts';
+import { DEFAULT_THEME } from '@/lib/theme';
 import { pick, siteUrl } from '@/lib/localise';
 
 export const revalidate = 60;
@@ -27,8 +28,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  // White like the page it opens on, whatever the system is set to.
-  themeColor: '#ffffff',
+  // Dark like the page it opens on (--carbon, the phone header), whatever the system is set to.
+  themeColor: '#1e2127',
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -53,7 +54,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const brand = config ? pick(locale, config.brandNameEn, config.brandNameAr) : 'S&F';
 
   return (
-    <html {...htmlAttrs(locale)} className={fontVariables} data-theme="light" suppressHydrationWarning>
+    <html {...htmlAttrs(locale)} className={fontVariables} data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
         <BootScript />
       </head>

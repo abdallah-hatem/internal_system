@@ -38,6 +38,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 ### Mobile catalogue and order tracking
 
+- **DECIDED 2026-12-23** (owner: "store default should be dark"): the shop opens dark, whatever the phone or computer is
+  set to. A buyer who picks white with the switch keeps white. It opened white from 2026-12-22 until then. The admin
+  still opens white.
+
 - On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.
 - The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.

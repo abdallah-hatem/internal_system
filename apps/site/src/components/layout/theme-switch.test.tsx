@@ -26,35 +26,35 @@ const theme = () => document.documentElement.dataset.theme;
 const firstPaint = () => new Function(THEME_INIT)();
 
 describe('theme', () => {
-  it.each([true, false])('opens white, whatever the system is set to (dark: %s)', async (dark) => {
+  it.each([true, false])('opens dark, whatever the system is set to (dark: %s)', async (dark) => {
     system(dark);
     firstPaint();
-    expect(theme()).toBe('light');
+    expect(theme()).toBe('dark');
     renderIntl(<ThemeSwitch />);
-    await screen.findByRole('button', { name: messages.ar.nav.themeDark });
-    expect(theme()).toBe('light');
+    await screen.findByRole('button', { name: messages.ar.nav.themeLight });
+    expect(theme()).toBe('dark');
   });
 
-  it('a value that is no theme is ignored: white', () => {
+  it('a value that is no theme is ignored: dark', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'purple');
     firstPaint();
-    expect(theme()).toBe('light');
+    expect(theme()).toBe('dark');
   });
 
-  it('the buyer\u2019s dark is remembered, and the next visit paints dark from the start', async () => {
+  it('the buyer\u2019s white is remembered, and the next visit paints white from the start', async () => {
     const user = userEvent.setup();
-    system(false);
+    system(true);
     const first = renderIntl(<ThemeSwitch />);
-    await user.click(await screen.findByRole('button', { name: messages.ar.nav.themeDark }));
-    expect(theme()).toBe('dark');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    await user.click(await screen.findByRole('button', { name: messages.ar.nav.themeLight }));
+    expect(theme()).toBe('light');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     first.unmount();
 
     document.documentElement.removeAttribute('data-theme');
     firstPaint();
-    expect(theme()).toBe('dark');
+    expect(theme()).toBe('light');
     renderIntl(<ThemeSwitch />);
-    expect(await screen.findByRole('button', { name: messages.ar.nav.themeLight })).toBeInTheDocument();
-    expect(theme()).toBe('dark');
+    expect(await screen.findByRole('button', { name: messages.ar.nav.themeDark })).toBeInTheDocument();
+    expect(theme()).toBe('light');
   });
 });

@@ -1,11 +1,11 @@
 /**
- * The shop opens white, whatever the phone or computer is set to (owner
- * 2026-12-22), until the buyer picks dark; the pick is remembered.
+ * The shop opens dark, whatever the phone or computer is set to (owner
+ * 2026-12-23; white before that), until the buyer picks white; the pick is remembered.
  * THEME_INIT runs inline in <head> so the first paint is already right.
  */
 export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'sf-theme';
-export const DEFAULT_THEME: Theme = 'light';
+export const DEFAULT_THEME: Theme = 'dark';
 
 export function storedTheme(): Theme | null {
   try {
