@@ -72,10 +72,20 @@ export async function inPoundsToday(
   db: Pick<Prisma.TransactionClient, 'currencyRate'>,
   owed: readonly { currency: string; owed: Prisma.Decimal.Value }[],
 ) {
-  const rates = await ratesToday(
-    db,
-    owed.map((o) => o.currency),
+  return inPoundsAt(
+    await ratesToday(
+      db,
+      owed.map((o) => o.currency),
+    ),
+    owed,
   );
+}
+
+/** The same with the rates in hand, for a list that asks once for all its rows. */
+export function inPoundsAt(
+  rates: ReadonlyMap<string, Prisma.Decimal>,
+  owed: readonly { currency: string; owed: Prisma.Decimal.Value }[],
+) {
   let totalEgp = new Prisma.Decimal(0);
   let missingRate = false;
   const lines = owed
