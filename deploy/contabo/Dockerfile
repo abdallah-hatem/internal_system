@@ -6,19 +6,24 @@
 FROM node:22-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && apt-get clean
+# The server's link to the npm registry drops now and then, and one dropped download failed a whole release
+# (2026-12-23). `again` runs a command up to four times; npm's cache mount keeps what already arrived.
+ENV npm_config_fetch_retries=5 npm_config_maxsockets=8
+RUN printf '%s\n' '#!/bin/sh' 'for n in 1 2 3; do "$@" && exit 0; echo "again: try $n failed"; sleep $((n * 5)); done' 'exec "$@"' > /usr/local/bin/again \
+  && chmod 755 /usr/local/bin/again
 WORKDIR /srv
 
 FROM base AS build-api
 WORKDIR /srv/apps/api
 COPY apps/api/package*.json ./
-RUN --mount=type=cache,id=sf-npm,target=/root/.npm npm ci --prefer-offline --no-fund --no-audit
+RUN --mount=type=cache,id=sf-npm,target=/root/.npm again npm ci --prefer-offline --no-fund --no-audit
 COPY apps/api/ ./
 RUN DATABASE_URL=postgresql://build:build@localhost/build npx prisma generate && npm run build && test -e dist/src/main.js
 
 FROM base AS packages-api
 WORKDIR /srv/apps/api
 COPY apps/api/package*.json ./
-RUN --mount=type=cache,id=sf-npm,target=/root/.npm npm ci --omit=dev --prefer-offline --no-fund --no-audit
+RUN --mount=type=cache,id=sf-npm,target=/root/.npm again npm ci --omit=dev --prefer-offline --no-fund --no-audit
 
 # Migrations run from the API image, so it carries the Prisma CLI at the version the lockfile pins.
 FROM base AS prisma-cli
@@ -26,7 +31,7 @@ COPY apps/api/package-lock.json /tmp/package-lock.json
 WORKDIR /opt/prisma
 RUN --mount=type=cache,id=sf-npm,target=/root/.npm version="$(node -p "require('/tmp/package-lock.json').packages['node_modules/prisma'].version")" \
   && npm init -y >/dev/null \
-  && npm install --prefer-offline --no-fund --no-audit "prisma@${version}" \
+  && again npm install --prefer-offline --no-fund --no-audit "prisma@${version}" \
   && ./node_modules/.bin/prisma --version
 
 FROM base AS api
@@ -48,13 +53,13 @@ CMD ["node","dist/src/main.js"]
 FROM base AS shared
 COPY package*.json ./
 COPY packages/shared/ packages/shared/
-RUN --mount=type=cache,id=sf-npm,target=/root/.npm npm ci --prefer-offline --no-fund --no-audit && npm run build --workspace=@sf/shared
+RUN --mount=type=cache,id=sf-npm,target=/root/.npm again npm ci --prefer-offline --no-fund --no-audit && npm run build --workspace=@sf/shared
 
 FROM shared AS build-ui
 ARG APP
 WORKDIR /srv/apps/${APP}
 COPY apps/${APP}/package*.json ./
-RUN --mount=type=cache,id=sf-npm,target=/root/.npm npm ci --prefer-offline --no-fund --no-audit
+RUN --mount=type=cache,id=sf-npm,target=/root/.npm again npm ci --prefer-offline --no-fund --no-audit
 COPY apps/${APP}/ ./
 # The media and API hosts are fixed into the image allowlist here.
 ARG NEXT_PUBLIC_API_URL
