@@ -3928,10 +3928,8 @@
     "takeTitle": "سحب أموال من هذه الدورة",
     "takeHint": "يخرج النقد من الشركة الآن، ولا يتغير ربح الدورة. ويُخصم مما يُدفع له عند التسوية.",
     "person": "من",
-    "amount": "المبلغ (ج.م)",
+    "amount": "المبلغ",
     "rooms": "ربح <profit></profit> · رأس مال <capital></capital>",
-    "max": "الحد الأقصى <amount></amount>",
-    "takeAll": "سحب كل المتاح",
     "splitLabel": "هذا السحب",
     "splitBoth": "<profit></profit> ربح + <capital></capital> رأس مال",
     "splitProfit": "<profit></profit> ربح",
@@ -3954,8 +3952,6 @@
     "undo": "إلغاء",
     "undoTitlePROFIT": "إلغاء سحب الأرباح",
     "undoTitleCAPITAL": "إلغاء استرداد رأس المال",
-    "undoHint": "<amount></amount> سحبها {name} يوم {day} ترجع إلى نقدية الشركة. اذكر السبب.",
-    "reason": "السبب",
     "undoSaved": "تم الإلغاء",
     "locked": "لا يمكن السحب أو الإلغاء: {reason}.",
     "problem": "تمويل الدورة أو تقسيم أرباحها لم يُدخل بعد، فلا يمكن سحب أرباح.",
@@ -3983,7 +3979,11 @@
       "submit": "صرف وإخراج",
       "saved": "صُرفت مستحقات {name} وأُخرج",
       "failed": "تعذّر صرف مستحقاته"
-    }
+    },
+    "theirMoney": "ما يمكن سحبه",
+    "undoGoesBack": "<amount></amount> إلى نقدية الشركة",
+    "undoComesOff": "لا يُحسب بعدها سحبًا لـ {name}",
+    "undoStays": "السجل، مع علامة الإلغاء"
   },
   "fundingCard": {
     "putInSoFar": "دُفع في الدورة <paid></paid> حتى الآن",

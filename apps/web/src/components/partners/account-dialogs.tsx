@@ -261,6 +261,33 @@ export function RecordAdvanceDialog({
   );
 }
 
+/**
+ * What is typed off what can be taken, and what is left. Nobody goes below
+ * zero: past what there is, it says how far past, never a balance under zero.
+ */
+export function TakingRows({ can, amount, testId }: { can: number; amount: string; testId: string }) {
+  const t = useTranslations('accounts');
+  const taking = Number(amount) || 0;
+  const left = Math.round((can - taking) * 100) / 100;
+  return (
+    <>
+      <EffectRow
+        testId={`${testId}-taking`}
+        label={t('takingNow')}
+        tone={taking > 0 ? 'bad' : 'plain'}
+        value={<Money value={taking > 0 ? -taking : 0} />}
+      />
+      <EffectRow
+        rule
+        testId={`${testId}-left`}
+        label={left < 0 ? t('tooMuchBy') : t('leftAfter')}
+        tone={left < 0 ? 'bad' : 'plain'}
+        value={<Money value={Math.abs(left)} />}
+      />
+    </>
+  );
+}
+
 /** Money they take out of their account, never more than it holds. */
 export function WithdrawDialog({ account, onClose }: { account: PartnerAccount; onClose: () => void }) {
   const t = useTranslations('accounts');
@@ -271,8 +298,6 @@ export function WithdrawDialog({ account, onClose }: { account: PartnerAccount; 
   const [amount, setAmount] = useState('');
   const { pending, refusal, setRefusal, send } = useDialogSend(t('withdrawFailed'));
   const canTake = Math.max(Number(account.untiedEgp ?? account.balanceEgp), 0);
-  const taking = Number(amount) || 0;
-  const left = Math.round((canTake - taking) * 100) / 100;
 
   return (
     <Dialog
@@ -312,20 +337,7 @@ export function WithdrawDialog({ account, onClose }: { account: PartnerAccount; 
           effect={
             <EffectPanel title={t('theAccount')} testId="withdraw-effect">
               <EffectRow testId="withdraw-can-take" label={t('canTake')} value={<Money value={canTake} />} />
-              <EffectRow
-                testId="withdraw-taking"
-                label={t('takingNow')}
-                tone={taking > 0 ? 'bad' : 'plain'}
-                value={<Money value={taking > 0 ? -taking : 0} />}
-              />
-              {/* An account never goes below zero: past what there is, how far past. */}
-              <EffectRow
-                rule
-                testId="withdraw-left"
-                label={left < 0 ? t('tooMuchBy') : t('leftAfter')}
-                tone={left < 0 ? 'bad' : 'plain'}
-                value={<Money value={Math.abs(left)} />}
-              />
+              <TakingRows can={canTake} amount={amount} testId="withdraw" />
               <p className="text-xs text-muted-foreground">{t('withdrawHint')}</p>
             </EffectPanel>
           }

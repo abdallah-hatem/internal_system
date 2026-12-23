@@ -384,8 +384,8 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     // Put in is what went into capital (owner 2026-12-02): nothing yet — a dash — and the
     // advance not drawn yet is the leftover line under his name, tied to this cycle.
     expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('—');
-    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in his account · for this cycle');
-    expect(text(within(rows[1]).getByTestId('paid-leftover'))).toBe('10,000.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in their account · for this cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover'))).toBe('10,000.00 EGP left in their account · for this cycle');
     expect(text(within(rows[2]).getByTestId('paid-amount'))).toBe('—');
     expect(within(rows[2]).queryByTestId('paid-leftover')).toBeNull();
     // The header still counts the undrawn money; the line under it says how it splits.
@@ -415,7 +415,7 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     wrap();
     const contributions = await screen.findByTestId('funding-contributions');
     const rows = within(contributions).getAllByTestId('share-row');
-    expect(text(within(rows[0]).getByTestId('available-split'))).toBe('50,775.00 EGP paid for this cycle · 10,000.00 EGP in his account');
+    expect(text(within(rows[0]).getByTestId('available-split'))).toBe('50,775.00 EGP paid for this cycle · 10,000.00 EGP in their account');
     expect(within(rows[0]).getByTestId('available-split').getAttribute('title')).toBe(en.fundingCard.untiedTitle);
     expect(within(rows[1]).queryByTestId('available-split')).toBeNull();
     expect(within(rows[2]).queryByTestId('available-split')).toBeNull();
@@ -431,7 +431,7 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     wrap(locale);
     const contributions = await screen.findByTestId('funding-contributions');
     const row = within(contributions).getAllByTestId('share-row')[0];
-    const want = locale === 'en' ? '137.74 EGP in his account' : '137.74 EGP في حسابه';
+    const want = locale === 'en' ? '137.74 EGP in their account' : '137.74 EGP في حسابه';
     expect(text(within(row).getByTestId('available-split'))).toBe(want);
     // The phone's line says the same, never the 0.00 part.
     expect(text(row)).not.toContain(locale === 'en' ? 'paid for this cycle' : 'مدفوعة لهذه الدورة');
@@ -449,7 +449,7 @@ describe('production’s cycle 2 (2026-10-26)', () => {
       ['Details', 'button', "Fares's money in this cycle"],
     ]);
     // The leftover line is unchanged by the link beside it.
-    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in their account · for this cycle');
     fireEvent.click(links[0]);
     const dialog = await screen.findByTestId('partner-money-dialog');
     expect(text(dialog)).toContain("Abdallah's money in CYC-2026-0002");
@@ -497,8 +497,8 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     const rows = await screen.findAllByTestId('paid-row');
     // Put in = into capital: the 10,000 drawn; the 40,775 not drawn is the leftover line.
     expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('10,000.00 EGP');
-    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('from his account');
-    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('40,775.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('from their account');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('40,775.00 EGP left in their account · for this cycle');
     // Paid, none of it drawn yet: a dash, not a zero that looks like a figure.
     expect(text(within(rows[1]).getByTestId('paid-amount'))).toBe('—');
   });
@@ -604,7 +604,7 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
     wrap('en', { lenders: ['Ahmad Eraiby'] });
     const line = await screen.findByTestId('exchange-difference');
     expect(text(line)).toBe(
-      'Exchange-rate loss on repaying Ahmad Eraiby: −7,788.12 EGP (2,596.04 EGP each) — on net, you paid 7,788.12 EGP more than it cost the cycle, so it is a cost to the cycle, taken from its profit; each partner still gets his full contribution back as capital.',
+      'Exchange-rate loss on repaying Ahmad Eraiby: −7,788.12 EGP (2,596.04 EGP each) — on net, you paid 7,788.12 EGP more than it cost the cycle, so it is a cost to the cycle, taken from its profit; each partner still gets their full contribution back as capital.',
     );
     expect(line.getAttribute('data-gain')).toBe('false');
     const amount = line.querySelector('[data-result]')!;
@@ -621,7 +621,7 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
     expect(line.getAttribute('data-gain')).toBe('true');
     expect(line.querySelector('[data-result]')!.className).toContain('text-success');
     expect(text(line)).toBe(
-      'Exchange-rate gain on repaying Ahmad Eraiby: +1,200.00 EGP (400.00 EGP each) — on net, you paid 1,200.00 EGP less than it cost the cycle, so it adds to the cycle’s profit; each partner still gets his full contribution back as capital.',
+      'Exchange-rate gain on repaying Ahmad Eraiby: +1,200.00 EGP (400.00 EGP each) — on net, you paid 1,200.00 EGP less than it cost the cycle, so it adds to the cycle’s profit; each partner still gets their full contribution back as capital.',
     );
   });
 
@@ -1592,7 +1592,7 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
       'From Shady3,351.10 EGP',
       'From Fares3,351.09 EGP',
     ]);
-    expect(text(receivers[0])).toContain('Then he’s even at79,346.71 EGP');
+    expect(text(receivers[0])).toContain('Then even at79,346.71 EGP');
     // All four are core partners now: nobody is labelled an investor.
     expect(screen.queryAllByTestId('equal-investor')).toHaveLength(0);
   });
@@ -1623,7 +1623,7 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(text(within(payers[0]).getByTestId('payer-total'))).toBe('Total20.00 EGP');
     const receivers = within(settleBox).getAllByTestId('receiver-card');
     expect(receivers.map((c) => text(c.querySelector('bdi')))).toEqual(['Abdallah takes back', 'Mohammed Youssef gets']);
-    expect(within(receivers[0]).getAllByTestId('receiver-line').map(text)).toEqual(['Back to his account10.00 EGP']);
+    expect(within(receivers[0]).getAllByTestId('receiver-line').map(text)).toEqual(['Back to their account10.00 EGP']);
     expect(within(receivers[1]).getAllByTestId('receiver-line').map((l) => [l.dataset.kind, text(l)])).toEqual([
       ['PARTICIPANT', 'From Shady15.00 EGP'],
       ['TAKE_BACK', 'Takes back485.00 EGP'],
@@ -1755,9 +1755,9 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
     const rows = await screen.findAllByTestId('paid-row');
     expect(rows.map((r) => text(within(r).getByTestId('paid-amount')))).toEqual(['65,862.26 EGP', '65,862.26 EGP', '65,862.26 EGP']);
     expect(rows.map((r) => text(within(r).getByTestId('paid-leftover')))).toEqual([
-      '137.74 EGP left in his account · free for any cycle',
-      '137.74 EGP left in his account · for this cycle',
-      '144.74 EGP left in his account · for this cycle',
+      '137.74 EGP left in their account · free for any cycle',
+      '137.74 EGP left in their account · for this cycle',
+      '144.74 EGP left in their account · for this cycle',
     ]);
     // No second column repeating the same figure.
     expect(screen.queryByTestId('paid-into-capital')).toBeNull();
@@ -1791,8 +1791,8 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
     state.funding = f;
     wrap();
     const rows = await screen.findAllByTestId('paid-row');
-    expect(text(within(rows[1]).getByTestId('paid-leftover-tied'))).toBe('137.74 EGP left in his account · for this cycle');
-    expect(text(within(rows[1]).getByTestId('paid-leftover-free'))).toBe('500.00 EGP left in his account · free for any cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover-tied'))).toBe('137.74 EGP left in their account · for this cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover-free'))).toBe('500.00 EGP left in their account · free for any cycle');
   });
 
   it('in Arabic: the same three rows and lines, translated, figures left-to-right', async () => {

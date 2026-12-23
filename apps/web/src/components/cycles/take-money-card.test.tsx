@@ -209,7 +209,7 @@ describe('the card reads the server’s figures', () => {
     state.view = view;
     wrap();
     await screen.findByTestId('take-money-card');
-    expect(text(within(rowOf('a')).getByTestId('take-running-costs'))).toBe('215.00 EGP is kept back for his share of the running costs');
+    expect(text(within(rowOf('a')).getByTestId('take-running-costs'))).toBe('215.00 EGP is kept back for their share of the running costs');
     expect(within(rowOf('m')).queryByTestId('take-running-costs')).toBeNull();
   });
 
@@ -230,7 +230,7 @@ describe('the card reads the server’s figures', () => {
     expect(m.textContent).toContain(en.takeMoney.investor);
     expect(text(m)).not.toContain(en.takeMoney.noProfitShare);
     expect(text(within(m).getByTestId('take-profit-room'))).toBe('9,000.00 EGP');
-    expect(text(within(m).getByTestId('take-fee'))).toBe('Profit after his fee of 2,250.00 EGP');
+    expect(text(within(m).getByTestId('take-fee'))).toBe('Profit after their fee of 2,250.00 EGP');
     expect(text(within(m).getByTestId('take-taken'))).toBe('Profit 0.00 EGPCapital 0.00 EGP');
     expect(text(within(m).getByTestId('take-total'))).toBe('23,000.00 EGP');
     expect(within(m).queryByTestId('take-fee-received')).toBeNull();
@@ -318,7 +318,7 @@ describe('Take', () => {
     const d = await openTake();
     expect(d.querySelector<HTMLInputElement>('input[name="person"]')!.value).toBe('u-a');
     expect(text(within(d).getByTestId('take-rooms'))).toBe('Profit 20,000.00 EGP · Capital 40,000.00 EGP');
-    expect(text(within(d).getByTestId('take-money-max'))).toBe('Max 60,000.00 EGP');
+    expect(text(within(d).getByTestId('take-money-max'))).toBe('Can take now60,000.00 EGP');
     expect(within(d).queryByTestId('take-split')).toBeNull();
   });
 
@@ -384,6 +384,7 @@ describe('Take', () => {
     await openTake();
     typeInto(amountInput(), '60000.01');
     expect(within(dialog()).queryByTestId('take-split')).toBeNull();
+    expect(text(within(dialog()).getByTestId('take-left'))).toBe('More than there is, by0.01 EGP');
     submitTake();
     expect(text(await screen.findByTestId('take-money-problem'))).toBe('Abdallah can take at most 60,000.00 EGP now.');
     typeInto(amountInput(), '0');
@@ -437,6 +438,7 @@ describe('Take', () => {
     typeInto(amountInput(), '1000');
     submitTake();
     submitTake();
+    fireEvent.submit(document.getElementById('take-money-form')!);
     await waitFor(() => expect(state.posts).toHaveLength(1));
   });
 
@@ -463,24 +465,28 @@ describe('Undo', () => {
   }
   const submit = (d: HTMLElement) => within(d).getByRole('button', { name: en.takeMoney.undo });
 
-  it('worded for what it undoes: profit here', async () => {
+  it('worded for what it undoes: profit here, with what goes back into the cash', async () => {
     const d = await openUndo();
     expect(d.textContent).toContain(en.takeMoney.undoTitlePROFIT);
+    const back = text(d.querySelector('[data-slot="confirm-effects"] li'));
+    expect(back).toBe(`Goes back${text(takenRow('t-1').querySelector('[data-slot="money"]'))} to the business’s cash`);
   });
 
   it('needs a reason: none, or only spaces, cannot be sent', async () => {
     const d = await openUndo();
-    expect(submit(d)).toHaveProperty('disabled', true);
-    fireEvent.change(d.querySelector('input[name="reason"]')!, { target: { value: '   ' } });
-    expect(submit(d)).toHaveProperty('disabled', true);
+    fireEvent.click(submit(d));
+    expect(within(d).getByRole('alert').textContent).toBe(en.common.sayWhy);
+    fireEvent.change(d.querySelector('textarea[name="reason"]')!, { target: { value: '   ' } });
+    fireEvent.click(submit(d));
     fireEvent.submit(d.querySelector('form')!);
+    expect(within(d).getByRole('alert').textContent).toBe(en.common.sayWhy);
     await new Promise((r) => setTimeout(r, 50));
     expect(state.posts).toHaveLength(0);
   });
 
   it('sends the reason, trimmed, for that one part only', async () => {
     const d = await openUndo();
-    fireEvent.change(d.querySelector('input[name="reason"]')!, { target: { value: '  entered on the wrong cycle ' } });
+    fireEvent.change(d.querySelector('textarea[name="reason"]')!, { target: { value: '  entered on the wrong cycle ' } });
     fireEvent.click(submit(d));
     await waitFor(() => expect(state.posts).toHaveLength(1));
     expect(state.posts[0]).toEqual({ url: '/profit-draws/t-1/reverse', body: { reason: 'entered on the wrong cycle' } });
@@ -489,7 +495,7 @@ describe('Undo', () => {
   it('pressed twice while undoing sends one request', async () => {
     state.hang = true;
     const d = await openUndo();
-    fireEvent.change(d.querySelector('input[name="reason"]')!, { target: { value: 'wrong' } });
+    fireEvent.change(d.querySelector('textarea[name="reason"]')!, { target: { value: 'wrong' } });
     fireEvent.click(submit(d));
     fireEvent.click(submit(d));
     await waitFor(() => expect(state.posts).toHaveLength(1));
@@ -498,7 +504,7 @@ describe('Undo', () => {
   it('the server’s refusal (settled meanwhile) is said, not a generic failure', async () => {
     state.refusal = { code: 'PROFIT_DRAW_SETTLED', message: 'This was taken off a paid settlement.' };
     const d = await openUndo();
-    fireEvent.change(d.querySelector('input[name="reason"]')!, { target: { value: 'wrong' } });
+    fireEvent.change(d.querySelector('textarea[name="reason"]')!, { target: { value: 'wrong' } });
     fireEvent.click(submit(d));
     expect(text(await screen.findByTestId('undo-taken-problem'))).toBe(en.errors.PROFIT_DRAW_SETTLED);
   });
@@ -741,7 +747,7 @@ describe('an investor paid out and removed (§8, owner 2026-11-27)', () => {
     await openExit();
     await within(exitDialog()).findByTestId('exit-figures');
     expect(exitDialog().textContent).toContain(ar.takeMoney.exit.payout);
-    for (const word of ['His capital', 'Paid to him now', 'Date paid', 'Pay out and remove']) {
+    for (const word of ['Their capital', 'Paid to them now', 'Date paid', 'Pay out and remove']) {
       expect(exitDialog().textContent).not.toContain(word);
     }
   });
