@@ -260,6 +260,17 @@ Shipments page's edit form shows the same cost lock; the web's copy of the
 route (`components/cycles/leg-plan.ts`, also the wizard's) is pinned to the
 API's `cycle-routes.ts` by a test.
 
+**DECIDED 2026-12-24 (owner, from approved mockups) — a leg is added by tapping answers.** *Built 2026-12-24 on
+`feature/popups-b`, not merged.* Both leg forms ask four questions; what is sent and what is refused did not change.
+
+| Question | Now | Status |
+|---|---|---|
+| Which way? | The route's next leg not recorded yet, already picked, or "Another way", where both places and the leg's number are typed. On the Shipments page the cycle is picked first and its own recorded legs decide what is offered; a place typed before that is kept. No next leg to offer: the places are typed. Not asked on an existing leg, whose route the form never changed. | DECIDED (mockup) |
+| Who carries it? | The two providers that carried the most legs, on every cycle (`_count.shippingLegs` of `GET /providers`), and "Someone else", which opens the whole list with its `+`. An existing leg's own provider comes first, picked. While nobody has carried a leg the list is there at once. | DECIDED (mockup); how many and on every cycle: GUESS |
+| Charged by | Weight, piece or total. The starting basis and currency are as before (§2, 2026-10-20). | DECIDED (mockup) |
+| Has it left? | "Not yet" is picked. "Yes" asks for the day, and saving without one is refused by the form. A leg that has left shows its day, which can be moved. | DECIDED (mockup) |
+| The footer | What the leg comes to: its own currency, pounds, and for each piece — the cost over everything the cycle ordered, as the costing shares it (§2). By weight the pieces do not share equally, so it says "on average". A dash until the cost is all typed. A leg in handovers, or one whose cost is locked, has none. | DECIDED (mockup); "on average": GUESS |
+
 **DECIDED 2026-10-11 (owner, I3) — a leg's departure and its deliveries are
 recorded from the cycle's page.** Each leg's header in the details page's
 Shipment panel carries **Record departure** while it has not left, and **Record

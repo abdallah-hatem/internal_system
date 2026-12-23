@@ -26,7 +26,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { apiCtx, API } from './support/fixtures';
 import { WEB as BASE } from './support/env';
-import { openView } from './support/ui';
+import { openView, pickCard } from './support/ui';
 
 const EMAIL = 'abdallah@motoparts.com';
 const PASSWORD = 'password123';
@@ -41,6 +41,17 @@ async function login(page: Page) {
 
 const plus = (page: Page, entity: string) =>
   page.locator(`[data-quick-create="${entity}"]`);
+
+/**
+ * The leg form shows the providers used most as cards; the whole list, and its
+ * +, opens behind "Someone else" (owner 2026-12-24) — or is there at once while
+ * nobody has carried a leg.
+ */
+async function openProviderList(page: Page) {
+  const cards = page.getByTestId('choice-carrier');
+  await expect(cards.or(plus(page, 'provider')).first()).toBeVisible({ timeout: 15000 });
+  if (await cards.count()) await pickCard(page, 'carrier', 'else');
+}
 
 /**
  * The dialog for one entity.
@@ -228,6 +239,7 @@ test.describe('Quick create', () => {
       await page.goto(`${BASE}/en/${slug}`);
       await page.getByRole(slug === 'products' ? 'link' : 'button', { name: openBtn }).first().click();
       await page.waitForTimeout(700);
+      if (entity === 'provider') await openProviderList(page);
       if ((await plus(page, entity).count()) === 0) missing.push(`${slug}/${entity}`);
       await page.keyboard.press('Escape').catch(() => {});
     }
@@ -306,6 +318,7 @@ test.describe('Quick create', () => {
       await page.goto(`${BASE}/en/${c.host}`);
       await page.getByRole(c.host === 'products' ? 'link' : 'button', { name: c.hostOpen }).first().click();
       if (c.prep) await page.getByRole('button', { name: c.prep }).first().click();
+      if (c.entity === 'provider') await openProviderList(page);
       await plus(page, c.entity).first().click();
       const dialog = dialogFor(page, c.entity);
       await expect(dialog).toBeVisible({ timeout: 10000 });

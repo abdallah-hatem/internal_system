@@ -158,7 +158,9 @@ function wrap() {
 }
 
 const form = (kind: string) => document.querySelector<HTMLElement>(`[data-leg-form="${kind}"]`);
-const field = (root: HTMLElement, name: string) => root.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+/** The field posted under a name: the picked card of a set, or the input itself. */
+const field = (root: HTMLElement, name: string) =>
+  root.querySelector<HTMLInputElement>(`input[name="${name}"]:checked, input[name="${name}"]:not([type="radio"])`);
 
 describe('the route the web offers is the API’s', () => {
   it('expectedLegsOf matches common/cycle-routes.ts for both routes', () => {
@@ -191,7 +193,7 @@ describe('Add next leg', () => {
     expect(field(f, 'origin')!.value).toBe('Dubai, UAE');
     expect(field(f, 'destination')!.value).toBe('Cairo, Egypt');
     // The provider picker carries its quick-create +.
-    expect(f.querySelector('[data-quick-create="provider"]')).toBeTruthy();
+    await waitFor(() => expect(f.querySelector('[data-quick-create="provider"]')).toBeTruthy());
   });
 
   it('saving posts a leg leaving the UAE in handovers to this cycle, with the provider and no departure or cost (owner 2026-11-20)', async () => {
@@ -202,9 +204,9 @@ describe('Add next leg', () => {
     expect(within(f).getByTestId('leg-handovers-note').textContent).toBe(en.handovers.legNoCost);
     expect(field(f, 'costBasis')).toBeNull();
     expect(field(f, 'departedOn')).toBeNull();
-    fireEvent.click(within(f).getAllByRole('combobox')[0]);
+    fireEvent.click((await within(f).findAllByRole('combobox'))[0]);
     fireEvent.click(await screen.findByRole('option', { name: /Nile Freight/ }));
-    fireEvent.click(within(f).getByRole('button', { name: en.common.create }));
+    fireEvent.click(within(f).getByRole('button', { name: en.shipments.addLeg }));
     await waitFor(() => expect(state.writes).toHaveLength(1));
     expect(state.writes[0]).toMatchObject({
       method: 'post',
@@ -257,7 +259,9 @@ describe('Add next leg', () => {
   it('every way out clears it: cancel, then open again starts from the route, not what was typed', async () => {
     wrap();
     fireEvent.click(await screen.findByTestId('add-next-leg'));
+    fireEvent.click(within(form('add-leg')!).getByRole('radio', { name: new RegExp(en.shipments.anotherWay) }));
     fireEvent.change(field(form('add-leg')!, 'origin')!, { target: { value: 'Jebel Ali' } });
+    expect(field(form('add-leg')!, 'origin')!.value).toBe('Jebel Ali');
     fireEvent.click(within(form('add-leg')!).getByRole('button', { name: en.common.cancel }));
     expect(form('add-leg')).toBeNull();
     fireEvent.click(screen.getByTestId('add-next-leg'));

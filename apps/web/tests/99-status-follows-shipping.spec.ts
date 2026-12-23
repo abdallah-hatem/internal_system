@@ -16,7 +16,7 @@
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { API, apiCtx, daysAgo } from './support/fixtures';
-import { day, login, messages, openView, pickDate } from './support/ui';
+import { day, login, messages, openView, pickCard, pickDate } from './support/ui';
 
 const en = messages('en');
 type Headers = Record<string, string>;
@@ -142,6 +142,7 @@ test.describe('L3 — the Shipments page', () => {
     const main = page.getByRole('main');
     await main.getByPlaceholder(en.shipments.search).fill(cycle.code);
     await main.getByTestId('shipment-card').filter({ hasText: cycle.code }).getByTestId('edit-action').click();
+    await pickCard(page, 'hasLeft', 'yes');
     await pickDate(page, 'departedOn', day(-2));
     await page.getByRole('button', { name: en.common.save, exact: true }).click();
     await expect(page.getByText(moved(en.shipments.legUpdated, 'IN_TRANSIT_TO_EGYPT'))).toBeVisible();

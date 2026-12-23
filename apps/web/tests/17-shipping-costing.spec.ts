@@ -5,7 +5,7 @@
  *  Covers the two route shapes (China→UAE→Egypt and UAE→Egypt), per-piece
  *  and per-weight charging, and shipping reaching landed unit cost.
  */
-import { pickCard } from './support/ui';
+import { cardValue, pickCard } from './support/ui';
 import { test, expect, Page } from '@playwright/test';
 import { WEB as BASE, API } from './support/env';
 
@@ -98,18 +98,11 @@ test.describe('Shipment costing', () => {
     await page.goto(`${BASE}/en/shipments`);
     await page.getByRole('button', { name: /new shipping leg/i }).click();
 
-    // Three options and no search box — the panel is short enough to read.
-    const basis = page
-      .locator('input[type="hidden"][name="costBasis"]')
-      .locator('..')
-      .getByRole('combobox');
-    await expect(basis).toBeVisible({ timeout: 10000 });
-    await basis.click();
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
-    // (the page's own search boxes don't count — this is the panel's)
-    expect(await page.locator('[data-slot="command-input"]').count()).toBe(0);
-    await page.keyboard.press('Escape');
-    await expect(page.getByText(/cost per piece/i)).toBeVisible();
+    // Three cards, one picked (owner 2026-12-24): weight, piece, total.
+    const basis = page.getByTestId('choice-costBasis').getByTestId('choice-card');
+    await expect(basis).toHaveCount(3, { timeout: 10000 });
+    expect(await cardValue(page, 'costBasis')).toBe('PER_PIECE');
+    await expect(page.getByTestId('leg-cost-fields').getByText(/per piece/i)).toBeVisible();
   });
 
   test('TC-COST-02: Per-piece total is rate x pieces', async ({ page }) => {
@@ -129,8 +122,8 @@ test.describe('Shipment costing', () => {
     await page.goto(`${BASE}/en/shipments`);
     await page.getByRole('button', { name: /new shipping leg/i }).click();
 
-    await pickValueByName(page, 'costBasis', /per weight/i);
-    await expect(page.getByText(/cost per kg/i)).toBeVisible();
+    await pickCard(page, 'costBasis', 'PER_WEIGHT');
+    await expect(page.getByTestId('leg-cost-fields').getByText(/per kg/i)).toBeVisible();
     await page.locator('input[data-field="ratePerUnit"]').fill('20');
     await page.locator('input[name="chargeableWeightKg"]').fill('250');
     await expect(page.locator('[data-testid^="leg-cost-preview"]')).toContainText('5,000.00 EGP');

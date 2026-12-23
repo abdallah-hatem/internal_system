@@ -20,7 +20,7 @@
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { API, apiCtx, daysAgo, investorSession, today } from './support/fixtures';
-import { BASE, login, messages, openView, type Locale } from './support/ui';
+import { BASE, login, messages, openView, pickCard, type Locale } from './support/ui';
 
 const SHOTS = process.env.L8_SHOTS === '1';
 const SHOT_DIR = '../../.ui-audit/l8';
@@ -234,6 +234,7 @@ test.describe('The leg forms record the first departure, and add the next leg', 
     await page.getByPlaceholder(en.shipments.search).fill(cycle.code);
     await page.getByRole('main').getByTestId('shipment-card').filter({ hasText: cycle.code }).getByTestId('edit-action').click();
     const fields = page.getByTestId('leg-departure-fields');
+    await pickCard(page, 'hasLeft', 'yes');
     await fields.getByRole('button', { name: en.common.pickDate }).click();
     await page.getByTestId('date-picker-today').click();
     const padQty = fields.locator(`[data-testid="departure-qty"][data-line="${padItem.id}"]`);
@@ -260,6 +261,8 @@ test.describe('The leg forms record the first departure, and add the next leg', 
     const form = page.locator('[data-leg-form="add-leg"]');
     await expect(form.locator('input[name="sequence"]')).toHaveValue('2');
     await expect(form.locator('input[name="origin"]')).toHaveValue('Dubai, UAE');
+    // The providers used most are cards; anybody else is behind "Someone else" (owner 2026-12-24).
+    await pickCard(page, 'carrier', 'else');
     await form.getByRole('combobox').first().click();
     await page.getByRole('option', { name: new RegExp(provider.name) }).click();
     // Leg 2 leaves the UAE, so it goes in handovers (§1, owner 2026-11-20): no
@@ -268,7 +271,7 @@ test.describe('The leg forms record the first departure, and add the next leg', 
     await expect(form.locator('input[data-field="ratePerUnit"]')).toHaveCount(0);
     await expect(form.locator('input[data-field="amount"]')).toHaveCount(0);
     await shot(page, 'cycle-add-next-leg-en-1440');
-    await form.getByRole('button', { name: en.common.create }).click();
+    await form.getByRole('button', { name: en.shipments.addLeg, exact: true }).click();
     await expect(form).toHaveCount(0, { timeout: 15000 });
     await expect(page.getByTestId('shipment-leg')).toHaveCount(2);
     await expect(page.getByTestId('add-next-leg')).toHaveCount(0);
@@ -436,6 +439,7 @@ test.describe('Screens', () => {
         const row = w < 768 ? page.getByRole('main') : page.getByRole('main').getByTestId('shipment-card').filter({ hasText: fresh.cycle.code });
         await row.getByTestId('edit-action').filter({ visible: true }).first().click();
         const fields = page.getByTestId('leg-departure-fields');
+        await pickCard(page, 'hasLeft', 'yes');
         await fields.getByRole('button', { name: m.common.pickDate }).click();
         await page.getByTestId('date-picker-today').click();
         await expect(fields.getByTestId('departure-qty').first()).toBeVisible();

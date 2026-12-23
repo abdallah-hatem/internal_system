@@ -2,6 +2,7 @@
 
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { ChoiceCards } from '@/components/ui/choice-cards';
 import { FieldMark } from '@/components/ui/fields';
 import { QtyStepper } from '@/components/ui/form-parts';
 import { Check, Loader2, X, type IconComponent } from '@/components/ui/icons';
@@ -129,5 +130,31 @@ export function WhatHappens({ rows }: { rows: Happens[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * One question answered by tapping a card: `ChoiceCards`, compact, with its
+ * icon over the words so three fit side by side on a phone. Two cards to a row,
+ * or three (`three`), at every width.
+ */
+export function AnswerCards({
+  three,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof ChoiceCards>, 'compact' | 'columns'> & { three?: boolean }) {
+  return (
+    <ChoiceCards
+      {...props}
+      compact
+      columns={three ? 'grid-cols-3' : 'grid-cols-2'}
+      className={cn(
+        '[&_label]:min-h-16 [&_label]:flex-col [&_label]:items-start [&_label]:gap-1.5 [&_label]:rounded-xl [&_label]:px-3 [&_label]:py-2.5',
+        '[&_label>span]:w-full [&_label>span]:flex-none [&_label>span]:[overflow-wrap:anywhere] [&_label_svg]:text-primary',
+        // The picked card's edge is two pixels, one of them drawn inside.
+        '[&_label[data-checked=true]]:outline [&_label[data-checked=true]]:-outline-offset-2 [&_label[data-checked=true]]:outline-primary',
+        className,
+      )}
+    />
   );
 }
