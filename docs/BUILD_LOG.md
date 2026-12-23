@@ -146,6 +146,16 @@ The Contabo release branch is `prod`, created from `v2`. Keep the existing Verce
   the login to an address for 15 minutes after ten wrong ones. The store's Coming Soon, closed checkout and the API
   address keep the gate.
 
+### 2026-12-23 — Leaving Vercel, floating popups, Apple sign-in under its own name, on `prod`
+
+- **The old office is closed** (owner). The three Vercel projects are paused and `admin.sfmotostore.com` is the only office. Every partner's login works there with the same password. Nothing on Vercel is deleted yet; that waits for the owner's last word.
+- **1a0245ef live, 01:57 Cairo:** inner tabs answer at once, pull down to refresh, category wording, the store preview in the product editor, a product with only a default price sells in the shop (owner), Vercel code removed.
+- **Popups on a phone** are floating sheets, option C (owner's pick). Drag down to close; Cancel is hidden where the ✕ exists.
+- **Pictures** in the store load straight from Cloudflare in the right size, with a loading animation (owner).
+- **a3facd67 did not go live:** the server lost its connection to npm in both tries and kept 1a0245ef running. The build now tries a download up to four times (192f1aa7).
+- **Backups:** a watch that alerts when one fails, the server's firewall rules added to them, and a recovery drill script (`deploy/contabo/recovery-drill.sh`).
+- **Apple sign-in** showed another app's name, because the store had been set up under it. It has its own App ID and key now. Apple's page reads SF Moto and accepts the new key from the server; a real sign-in is still to be done by the owner.
+
 ### 2026-12-21 — Website CMS Products and Online orders redesign on `prod`
 
 - **Website CMS → Products** uses a responsive grid with the primary photo, SKU, category and stock status. Each card opens the product editor, has separate Published and Featured controls and shows the shop address until a partner chooses to edit it. Search waits 300 ms before querying the server. The CMS uses the same photo fallback as Products and displays a matching card skeleton while loading.

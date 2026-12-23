@@ -10,7 +10,7 @@ Run `python3 deploy/contabo/check-login.py` from the repository root with the re
 
 ## Apple registration status
 
-The Services ID **SF Store Web** (`com.abdallahhatem.sfstore.web`) is temporarily associated with an existing primary App ID. The registered domain is `sfmotostore.com` and the return URL is `https://sfmotostore.com/api/account/apple`. See the private Contabo notes for the primary identifier. Apple scopes signing keys to the entire primary group and displays the primary app icon. [Apple requires a related app](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple). Resolve the association before public launch and plan for account continuity before regrouping.
+The store has its own primary App ID, **SF Moto** (`com.sfmotostore.app`), and its Services ID, also named SF Moto (`com.abdallahhatem.sfstore.web`), belongs to it since 23 December 2026. Until then it sat under another app, and Apple showed that app's name to buyers. The registered domain is `sfmotostore.com` and the return URL is `https://sfmotostore.com/api/account/apple`. The signing key belongs to this App ID only; its file and ID stay in the private settings. Apple does not allow "&" in these names. Apple shows the primary app's icon only once an app with an icon exists; until then it shows a plain one.
 
 ## Configure the servers
 
