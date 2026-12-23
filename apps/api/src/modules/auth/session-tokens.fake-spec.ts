@@ -22,9 +22,16 @@ export interface SessionRow {
 
 type Where = Record<string, unknown>;
 const matches = (row: object, where: Where) =>
-  Object.entries(where).every(
-    ([k, v]) => (row as Record<string, unknown>)[k] === v,
-  );
+  Object.entries(where).every(([k, v]) => {
+    const value = (row as Record<string, unknown>)[k];
+    if (v && typeof v === 'object' && 'gte' in v) {
+      return value instanceof Date && value >= (v as { gte: Date }).gte;
+    }
+    if (v && typeof v === 'object' && 'not' in v) {
+      return value !== v.not;
+    }
+    return value === v;
+  });
 
 /** Lets the event loop run, as a real database call would. */
 const tick = () => new Promise((r) => setImmediate(r));

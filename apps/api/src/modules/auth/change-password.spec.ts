@@ -502,11 +502,12 @@ describe('POST /auth/refresh and /auth/logout (owner, 2026-10-17)', () => {
     ).toBe(200);
   });
 
-  it('a spent token presented again after 30 seconds is refused with a code', async () => {
+  it('a spent token presented again, once its successor was used too, is refused with a code', async () => {
     const { refresh } = await signedIn();
-    expect(
-      (await post('/auth/refresh', { refreshToken: refresh })).status,
-    ).toBe(200);
+    const next = await post('/auth/refresh', { refreshToken: refresh });
+    expect(next.status).toBe(200);
+    const { refreshToken } = next.body.data as { refreshToken: string };
+    expect((await post('/auth/refresh', { refreshToken })).status).toBe(200);
     skew = 31_000;
     const again = await post('/auth/refresh', { refreshToken: refresh });
     expect(again.status).toBe(401);

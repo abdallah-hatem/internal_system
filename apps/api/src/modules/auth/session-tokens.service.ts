@@ -39,7 +39,7 @@ export const REFRESH_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
  * requests at once, and two tabs (or a tab and the installed app) can each
  * refresh with the same token a moment apart. Inside this window that is the
  * same holder racing itself, and gets a pair in the same sign-in; after it,
- * a spent token coming back is treated as stolen.
+ * a spent token coming back is a lost reply or theft (see `replyLost`).
  */
 export const REUSE_GRACE_MS = 30 * 1000;
 
@@ -61,7 +61,7 @@ const expired = (english: string) => unauthorized('SESSION_EXPIRED', english);
  * every token refreshed from it inherits the family. A token that was already
  * spent coming back after `REUSE_GRACE_MS` means two holders — the app and
  * whoever copied it — and which is which cannot be told, so the whole family
- * ends and both sign in again. Only the office: a portal or assistant token is never issued here,
+ * ends and both sign in again. One exception: a reply that never arrived. Only the office: a portal or assistant token is never issued here,
  * and nothing issued anywhere else is in this table.
  */
 @Injectable()
@@ -118,8 +118,10 @@ export class SessionTokensService {
     });
     if (!row) throw expired('The sign-in is not recognised.');
 
-    const racing = row.replacedById !== null;
-    if (racing && !this.withinGrace(row.lastUsedAt)) {
+    const spentBefore = row.replacedById !== null;
+    const racing = spentBefore && this.withinGrace(row.lastUsedAt);
+    const lost = spentBefore && !racing && (await this.replyLost(row));
+    if (spentBefore && !racing && !lost) {
       await this.revokeFamily(row.familyId);
       throw expired(
         'The sign-in was already used; it has been ended everywhere.',
@@ -128,7 +130,7 @@ export class SessionTokensService {
     if (racing && !(await this.familyAlive(row.familyId))) {
       throw expired('The sign-in was ended.');
     }
-    if (!racing && row.revokedAt) throw expired('The sign-in was ended.');
+    if (!spentBefore && row.revokedAt) throw expired('The sign-in was ended.');
     if (row.expiresAt <= this.now()) throw expired('The sign-in has expired.');
 
     const user = await this.prisma.user.findUnique({
@@ -152,6 +154,17 @@ export class SessionTokensService {
     const now = this.now();
     const refreshToken = newRefreshToken();
     await this.prisma.$transaction(async (tx) => {
+      if (lost) {
+        // Whatever the lost reply carried stops working. It keeps no
+        // `lastUsedAt`, so if somebody does hold it and presents it, that is
+        // two holders after all and the sign-in ends (`replyLost`).
+        const unused = await tx.sessionRefreshToken.updateMany({
+          where: { familyId: row.familyId, revokedAt: null },
+          data: { revokedAt: now, replacedById: row.id },
+        });
+        // Used or signed out since the check above: not a lost reply.
+        if (unused.count === 0) throw expired('The sign-in was already used.');
+      }
       const next = await tx.sessionRefreshToken.create({
         data: {
           userId: row.userId,
@@ -161,7 +174,7 @@ export class SessionTokensService {
         },
         select: { id: true },
       });
-      if (racing) return;
+      if (racing || lost) return;
       // Conditional, so of two refreshes racing on one token exactly one
       // spends it. The other matches nothing; it keeps its new token only if
       // the winner spent it just now (the grace window), never if the family
@@ -212,6 +225,34 @@ export class SessionTokensService {
       spentAt !== null &&
       this.now().getTime() - spentAt.getTime() <= REUSE_GRACE_MS
     );
+  }
+
+  /**
+   * Was this token spent by its own holder, who never got the answer?
+   *
+   * A laptop asleep wakes for two seconds, sends the refresh and sleeps before
+   * the reply is kept; at its next wake it can only send the same token. That
+   * read as theft and signed the owner out (2026-12-23). It is a lost reply
+   * only while nobody has refreshed this sign-in since: once a successor has
+   * been used, its holder is somebody else. A token set aside for a lost reply
+   * has no `lastUsedAt` and is never forgiven.
+   */
+  private async replyLost(row: {
+    id: string;
+    familyId: string;
+    expiresAt: Date;
+    lastUsedAt: Date | null;
+  }): Promise<boolean> {
+    if (row.lastUsedAt === null || row.expiresAt <= this.now()) return false;
+    const usedSince = await this.prisma.sessionRefreshToken.findFirst({
+      where: {
+        familyId: row.familyId,
+        id: { not: row.id },
+        lastUsedAt: { gte: row.lastUsedAt },
+      },
+      select: { id: true },
+    });
+    return usedSince === null && (await this.familyAlive(row.familyId));
   }
 
   /** Does any token of this sign-in still work? None after a sign-out. */

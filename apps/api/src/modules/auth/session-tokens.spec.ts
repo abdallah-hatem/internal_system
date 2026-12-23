@@ -223,7 +223,9 @@ describe('reuse of a spent token', () => {
   it('ends the whole sign-in — the thief and the app both sign in again', async () => {
     const u = addUser();
     const stolen = await sessions.issue(u.id);
-    const { refreshToken: appToken } = await sessions.rotate(stolen);
+    const { refreshToken: used } = await sessions.rotate(stolen);
+    now = new Date(now.getTime() + 60 * 60 * 1000);
+    const { refreshToken: appToken } = await sessions.rotate(used);
     afterGrace();
 
     expect(await refusal(sessions.rotate(stolen))).toBe('SESSION_EXPIRED');
@@ -246,11 +248,126 @@ describe('reuse of a spent token', () => {
     const u = addUser();
     const phone = await sessions.issue(u.id);
     const laptop = await sessions.issue(u.id);
-    await sessions.rotate(phone);
+    const { refreshToken: next } = await sessions.rotate(phone);
+    now = new Date(now.getTime() + 60_000);
+    await sessions.rotate(next);
     afterGrace();
     await refusal(sessions.rotate(phone));
 
     await expect(sessions.rotate(laptop)).resolves.toBeDefined();
+  });
+});
+
+/**
+ * 2026-12-23: the owner's Mac woke for a moment at 05:01, refreshed, slept
+ * before the reply was kept, woke at 05:28 and sent the same token. It was
+ * taken for a thief and signed out.
+ */
+describe('a refresh whose reply never arrived', () => {
+  const later = (minutes: number) => {
+    now = new Date(now.getTime() + minutes * 60_000);
+  };
+
+  it('27 minutes later the same token still continues the sign-in', async () => {
+    const u = addUser();
+    const kept = await sessions.issue(u.id);
+    await sessions.rotate(kept); // answered, never received
+    later(27);
+
+    const again = await sessions.rotate(kept);
+
+    expect(rowOf(again.refreshToken).familyId).toBe(rowOf(kept).familyId);
+    // Only what was just handed out works; the lost one does not.
+    expect(live({ userId: u.id })).toEqual([rowOf(again.refreshToken)]);
+    later(60);
+    await expect(sessions.rotate(again.refreshToken)).resolves.toBeDefined();
+  });
+
+  it('several lost replies in a row are survived too', async () => {
+    const u = addUser();
+    const kept = await sessions.issue(u.id);
+    for (let i = 0; i < 4; i++) {
+      await sessions.rotate(kept);
+      later(16);
+    }
+    const last = await sessions.rotate(kept);
+    expect(live({ userId: u.id })).toEqual([rowOf(last.refreshToken)]);
+  });
+
+  it('a copied token used this way is caught when the real app comes back: both are out', async () => {
+    const u = addUser();
+    const copied = await sessions.issue(u.id);
+    const { refreshToken: app } = await sessions.rotate(copied);
+    later(10);
+    const thief = await sessions.rotate(copied);
+    later(10);
+
+    expect(await refusal(sessions.rotate(app))).toBe('SESSION_EXPIRED');
+    expect(await refusal(sessions.rotate(thief.refreshToken))).toBe(
+      'SESSION_EXPIRED',
+    );
+    expect(live({ userId: u.id })).toHaveLength(0);
+  });
+
+  it('is not forgiven once a racing tab has carried the sign-in on', async () => {
+    const u = addUser();
+    const first = await sessions.issue(u.id);
+    await sessions.rotate(first); // the winner's reply, never used
+    const { refreshToken: tab } = await sessions.rotate(first);
+    later(60);
+    await sessions.rotate(tab);
+    later(1);
+
+    expect(await refusal(sessions.rotate(first))).toBe('SESSION_EXPIRED');
+    expect(live({ userId: u.id })).toHaveLength(0);
+  });
+
+  it('a racing tab not refreshed yet cannot go on beside a copied token', async () => {
+    const u = addUser();
+    const first = await sessions.issue(u.id);
+    await sessions.rotate(first);
+    const { refreshToken: tab } = await sessions.rotate(first);
+    later(5);
+    await sessions.rotate(first);
+
+    expect(await refusal(sessions.rotate(tab))).toBe('SESSION_EXPIRED');
+    expect(live({ userId: u.id })).toHaveLength(0);
+  });
+
+  it('does not bring back a sign-in that was signed out', async () => {
+    const u = addUser();
+    const token = await sessions.issue(u.id);
+    const { refreshToken: next } = await sessions.rotate(token);
+    await sessions.revokeFamilyOf(next);
+    later(27);
+    expect(await refusal(sessions.rotate(token))).toBe('SESSION_EXPIRED');
+    expect(live({ userId: u.id })).toHaveLength(0);
+  });
+
+  it('a partner switched off meanwhile is refused', async () => {
+    const u = addUser();
+    const token = await sessions.issue(u.id);
+    await sessions.rotate(token);
+    later(27);
+    u.status = 'INACTIVE';
+    expect(await refusal(sessions.rotate(token))).toBe('SESSION_INVALID');
+    expect(live({ userId: u.id })).toHaveLength(0);
+  });
+
+  it('signed out while this one is being answered: refused', async () => {
+    const u = addUser();
+    const token = await sessions.issue(u.id);
+    const { refreshToken: next } = await sessions.rotate(token);
+    later(27);
+    const users = db.user as { findUnique: (a: unknown) => Promise<unknown> };
+    const read = users.findUnique;
+    users.findUnique = async (a) => {
+      users.findUnique = read;
+      await sessions.revokeFamilyOf(next);
+      return read(a);
+    };
+    expect(await refusal(sessions.rotate(token))).toBe('SESSION_EXPIRED');
+    expect(live({ userId: u.id })).toHaveLength(0);
   });
 });
 
