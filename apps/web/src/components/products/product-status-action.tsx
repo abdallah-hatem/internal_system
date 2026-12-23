@@ -3,16 +3,15 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Power, PowerOff } from '@/components/ui/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { Power, PowerOff } from '@/components/ui/icons';
 
 import { api } from '@/lib/api';
-import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
 import { isOffered } from '@/lib/product-status';
 import { useToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /**
  * Deactivate / Reactivate a product, after a short confirm that says what it
@@ -32,8 +31,7 @@ export function ProductStatusAction({
   look: 'button' | 'icon' | 'text';
 }) {
   const t = useTranslations('products');
-  const tc = useTranslations('common');
-  const apiError = useApiError();
+  const te = useTranslations('common.effect');
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const may = useCan('product.setStatus');
@@ -44,20 +42,17 @@ export function ProductStatusAction({
   const next = active ? 'INACTIVE' : 'ACTIVE';
   const label = active ? t('deactivate') : t('reactivate');
 
-  const change = useMutation({
-    mutationFn: () => api.put(`/products/${product.id}/status`, { status: next }),
-    onSuccess: async () => {
-      // Every picker reads ['products'], so a switched-off product leaves
-      // them (and a reactivated one returns) without a reload.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['products'] }),
-        queryClient.invalidateQueries({ queryKey: ['product', product.id] }),
-      ]);
-      setOpen(false);
-      toast(active ? t('deactivated', { name: shownName }) : t('reactivated', { name: shownName }), 'success');
-    },
-    onError: (error: unknown) => toast(apiError(error, t('statusChangeFailed')), 'error'),
-  });
+  const change = async () => {
+    await api.put(`/products/${product.id}/status`, { status: next });
+    // Every picker reads ['products'], so a switched-off product leaves
+    // them (and a reactivated one returns) without a reload.
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['products'] }),
+      queryClient.invalidateQueries({ queryKey: ['product', product.id] }),
+    ]);
+    setOpen(false);
+    toast(active ? t('deactivated', { name: shownName }) : t('reactivated', { name: shownName }), 'success');
+  };
 
   if (!may) return null;
 
@@ -104,38 +99,26 @@ export function ProductStatusAction({
     <>
       {trigger}
       {open && (
-        <Dialog
-          size="sm"
-          showClose={false}
+        <ConfirmDialog
           title={active ? t('deactivateTitle', { name: shownName }) : t('reactivateTitle', { name: shownName })}
-          onClose={() => setOpen(false)}
-          busy={change.isPending}
-          footer={
-            <>
-              <Button data-dialog-cancel=""
-                type="button"
-                variant="ghost"
-                onClick={() => setOpen(false)}
-                disabled={change.isPending}
-                className="min-h-11 rounded-lg text-muted-foreground"
-              >
-                {tc('cancel')}
-              </Button>
-              <Button
-                type="button"
-                variant={active ? 'destructive' : 'default'}
-                onClick={() => change.mutate()}
-                disabled={change.isPending}
-                className="min-h-11 rounded-lg"
-              >
-                {change.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                {label}
-              </Button>
-            </>
+          effects={
+            active
+              ? [
+                  { ends: true, label: te('stops'), text: t('deactivateStops') },
+                  { label: te('stays'), text: t('deactivateShelf') },
+                  { label: te('stays'), text: t('deactivateHistory') },
+                ]
+              : [{ label: te('goesBack'), text: t('reactivateBack') }]
           }
+          destructive={active}
+          confirmLabel={label}
+          failed={t('statusChangeFailed')}
+          refusalTestId="status-refusal"
+          onConfirm={change}
+          onClose={() => setOpen(false)}
         >
-          <p className="text-sm text-muted-foreground">{active ? t('deactivateBody') : t('reactivateBody')}</p>
-        </Dialog>
+          {active && <p className="text-xs text-muted-foreground">{t('deactivateAgain')}</p>}
+        </ConfirmDialog>
       )}
     </>
   );

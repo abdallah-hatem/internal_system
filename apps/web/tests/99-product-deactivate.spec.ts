@@ -332,7 +332,7 @@ test.describe('Switching a product off and on — the office app', () => {
     // Cancel first: asking must not act.
     await main.getByRole('button', { name: m.products.deactivate, exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText(m.products.deactivateBody);
+    await expect(dialog).toContainText(m.products.deactivateStops);
     await dialog.getByRole('button', { name: m.common.cancel }).click();
     await expect(dialog).toBeHidden();
     expect(await statusOf(request, headers, product.id)).toBe('ACTIVE');
@@ -438,7 +438,7 @@ test.describe('Switching a product off and on — the office app', () => {
     // Cancel first: asking must not act.
     await main.getByRole('button', { name: m.products.reactivate, exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText(m.products.reactivateBody);
+    await expect(dialog).toContainText(m.products.reactivateBack);
     await dialog.getByRole('button', { name: m.common.cancel }).click();
     await expect(dialog).toBeHidden();
     expect(await statusOf(request, headers, product.id)).toBe('INACTIVE');

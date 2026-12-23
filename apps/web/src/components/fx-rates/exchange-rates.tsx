@@ -2,17 +2,21 @@
 
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Edit, Info, Plus, TrendingDown, TrendingUp } from '@/components/ui/icons';
 import { api } from '@/lib/api';
-import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
 import { useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { selectOnFocus } from '@/lib/select-on-focus';
+import { useDialogSend } from '@/lib/use-dialog-send';
+import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { DialogSave } from '@/components/ui/dialog-save';
+import { EffectPanel, EffectRow } from '@/components/ui/form-parts';
+import { popupInputClass } from '@/components/ui/popup-fields';
 import { FieldMark } from '@/components/ui/fields';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 
@@ -260,7 +264,7 @@ function RateField({
         onChange={(e) => onChange(rateText(e.target.value))}
         {...selectOnFocus}
         dir="ltr"
-        className="w-full rounded-lg border border-border bg-card px-3 py-2 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+        className={cn(popupInputClass, 'tabular-nums')}
       />
       <p className="mt-1 text-xs text-muted-foreground">{t('rateHint')}</p>
     </div>
@@ -270,21 +274,18 @@ function RateField({
 function EditRateDialog({ row, onClose }: { row: RateRow; onClose: () => void }) {
   const t = useTranslations('fxRates');
   const tc = useTranslations('common');
-  const apiError = useApiError();
+  const { formatNumber } = useNumberFormat();
   const { addToast } = useToast();
   const refresh = useRefreshRates();
   const [rate, setRate] = useState(row.rateToEgp === null ? '' : String(Number(row.rateToEgp)));
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('saveFailed'));
 
-  const save = useMutation({
-    mutationFn: () => api.put(`/currency-rates/${row.code}`, { rateToEgp: Number(rate) }),
-    onSuccess: () => {
-      refresh();
-      addToast(t('saved', { currency: row.code }), 'success');
-      onClose();
-    },
-    onError: (e) => setRefusal(apiError(e, t('saveFailed'))),
-  });
+  const by = Number(rate) - Number(row.rateToEgp);
+  const figure = (value: number) => (
+    <span dir="ltr">
+      {formatNumber(value, FIGURE)} {BASE}
+    </span>
+  );
 
   return (
     <Dialog
@@ -292,22 +293,35 @@ function EditRateDialog({ row, onClose }: { row: RateRow; onClose: () => void })
       size="sm"
       title={t('editTitle', { currency: row.code })}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       onSubmit={(e) => {
         e.preventDefault();
         if (!rate) return;
-        setRefusal(null);
-        save.mutate();
+        void send(async () => {
+          await api.put(`/currency-rates/${row.code}`, { rateToEgp: Number(rate) });
+          refresh();
+          addToast(t('saved', { currency: row.code }), 'success');
+          onClose();
+        });
       }}
       footer={
         <>
-          <DialogCancel onClick={onClose} disabled={save.isPending} label={tc('cancel')} />
-          <DialogPrimary pending={save.isPending} label={tc('save')} />
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogSave pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
     >
       <RateField id="fx-edit-rate" currency={row.code} value={rate} onChange={(v) => { setRate(v); setRefusal(null); }} />
+      {row.rateToEgp !== null && (
+        <EffectPanel testId="fx-edit-effect" className="sm:min-h-0">
+          <EffectRow label={t('rateNow')} value={figure(Number(row.rateToEgp))} />
+          {/* A currency that rose costs more pounds: the same colours as the card. */}
+          {Number(rate) > 0 && Math.abs(by) >= 0.00005 && (
+            <EffectRow testId="fx-edit-move" label={by > 0 ? t('rose') : t('fell')} tone={by > 0 ? 'bad' : 'good'} value={figure(Math.abs(by))} />
+          )}
+        </EffectPanel>
+      )}
       <DialogAlert message={refusal} testId="fx-refusal" />
     </Dialog>
   );
@@ -317,22 +331,11 @@ function AddCurrencyDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations('fxRates');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const refresh = useRefreshRates();
   const [code, setCode] = useState('');
   const [rate, setRate] = useState('');
-  const [refusal, setRefusal] = useState<string | null>(null);
-
-  const save = useMutation({
-    mutationFn: () => api.post('/currency-rates', { code, rateToEgp: Number(rate) }),
-    onSuccess: () => {
-      refresh();
-      addToast(t('added', { currency: code }), 'success');
-      onClose();
-    },
-    onError: (e) => setRefusal(apiError(e, t('saveFailed'))),
-  });
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('saveFailed'));
 
   return (
     <Dialog
@@ -340,17 +343,21 @@ function AddCurrencyDialog({ onClose }: { onClose: () => void }) {
       size="sm"
       title={t('addTitle')}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       onSubmit={(e) => {
         e.preventDefault();
         if (!code || !rate) return;
-        setRefusal(null);
-        save.mutate();
+        void send(async () => {
+          await api.post('/currency-rates', { code, rateToEgp: Number(rate) });
+          refresh();
+          addToast(t('added', { currency: code }), 'success');
+          onClose();
+        });
       }}
       footer={
         <>
-          <DialogCancel onClick={onClose} disabled={save.isPending} label={tc('cancel')} />
-          <DialogPrimary pending={save.isPending} label={t('add')} />
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogSave pending={pending} label={t('add')} />
         </>
       }
       bodyClassName="space-y-4"
@@ -375,7 +382,7 @@ function AddCurrencyDialog({ onClose }: { onClose: () => void }) {
             setRefusal(null);
           }}
           dir="ltr"
-          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-start text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary"
+          className={cn(popupInputClass, 'uppercase')}
         />
         <p className="mt-1 text-xs text-muted-foreground">{t('codeHint')}</p>
       </div>

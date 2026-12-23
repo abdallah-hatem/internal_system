@@ -395,9 +395,7 @@
     "deactivate": "Deactivate",
     "reactivate": "Reactivate",
     "deactivateTitle": "Deactivate {name}?",
-    "deactivateBody": "It can no longer be bought: it leaves new purchase orders. What is on the shelf can still be sold, and once that is gone it leaves the sale form and the store. Orders, drafts, stock and history stay as they are. You can reactivate it at any time.",
     "reactivateTitle": "Reactivate {name}?",
-    "reactivateBody": "It will be offered again for new sales, purchase orders and in the store.",
     "deactivated": "{name} deactivated",
     "reactivated": "{name} reactivated",
     "statusChangeFailed": "Could not change the product's status",
@@ -412,7 +410,12 @@
       "units": "{count, plural, one {# unit out} other {# units out}}",
       "emptyTitle": "No samples out",
       "emptyHint": "Units of this product left at shops as samples show here until the shop decides."
-    }
+    },
+    "deactivateStops": "buying it: it leaves new purchase orders",
+    "deactivateShelf": "what is on the shelf: sold until it is gone, then it leaves the sale form and the store",
+    "deactivateHistory": "its orders, drafts, stock and history",
+    "deactivateAgain": "You can reactivate it at any time.",
+    "reactivateBack": "into new sales, purchase orders and the store"
   },
   "cycles": {
     "title": "Import Cycles",
@@ -2729,11 +2732,12 @@
     "disconnectOne": "Disconnect {name}",
     "disconnectAll": "Disconnect all",
     "confirmAllTitle": "Disconnect every Claude app?",
-    "confirmAll": "Every Claude app signed in to your account loses access now. To use one again, you will have to sign it in again.",
     "disconnected": "{name} disconnected",
     "allDisconnected": "All Claude apps disconnected",
     "failed": "Could not disconnect. Please try again.",
-    "loadFailed": "Your Claude connections could not be loaded."
+    "loadFailed": "Your Claude connections could not be loaded.",
+    "confirmAllStops": "every Claude app signed in to your account, at once",
+    "confirmAllStays": "your password; to use an app again, sign it in again"
   },
   "codes": {
     "orderStatus": {
@@ -3712,7 +3716,8 @@
     "rose": "Up by",
     "fell": "Down by",
     "firstSet": "First set on {date}",
-    "changedOn": "Last changed {date}"
+    "changedOn": "Last changed {date}",
+    "rateNow": "Rate now"
   },
   "tabSummary": {
     "cyclesLabel": "Top cycles by profit",
@@ -3788,7 +3793,6 @@
     "archive": "Archive",
     "restore": "Restore",
     "archiveTitle": "Archive {name}?",
-    "archiveBody": "It takes no new orders. Its orders, balance and statement stay, and it can still be paid.",
     "orders": "Orders",
     "owes": "Owes",
     "owesAmount": "owes {amount}",
@@ -3809,7 +3813,9 @@
     "payAll": "All branches, oldest first",
     "payBranchHint": "Oldest first on this branch's orders, never more than it owes.",
     "deliverTo": "Deliver to",
-    "showing": "Showing {name}"
+    "showing": "Showing {name}",
+    "archiveStops": "new orders for it",
+    "archiveStays": "its orders, balance and statement: it can still be paid"
   },
   "accounts": {
     "singleTitle": "Running account",
