@@ -3434,10 +3434,8 @@
     "byWhy": "By {name} — {reason}",
     "undoneBy": "Undone by {name} — {reason}",
     "undoTitle": "Undo this move",
-    "undoHint": "The units go back to the cycle they came from at the same cost, and the ledger rows are balanced. The move stays on record, marked undone.",
     "undoFailed": "Could not undo the move",
     "undoDone": "Move undone",
-    "reason": "Why",
     "reasonRequired": "Say why.",
     "reasonHint": "End of season, sell them with the next shipment",
     "moveLeftovers": "Move leftovers",
@@ -3492,7 +3490,10 @@
     "takeAll": "Take all",
     "takeNone": "Take none",
     "whatMoves": "What moves",
-    "egpAtLanded": "EGP, at landed cost"
+    "egpAtLanded": "EGP, at landed cost",
+    "undoGoesBack": "the units, to {cycle} at the same cost",
+    "undoComesOff": "the goods and any costs they carried, from {cycle}",
+    "undoStays": "the move on record, marked undone, with its ledger rows balanced"
   },
   "remainder": {
     "of": "{code} · Remainder",
@@ -3561,7 +3562,6 @@
     "settle": "Settle the remainder",
     "undo": "Undo keep open",
     "undoTitle": "Undo keep open",
-    "undoHint": "Every unit goes back to the main part at the same cost, with the costs it carried, and the remainder is removed. The move stays on record, marked undone.",
     "undoFailed": "Could not undo keep open",
     "undoDone": "Keep open undone",
     "undoNotAllowed": "Keep open can no longer be undone.",
@@ -3570,7 +3570,9 @@
     "keepOpenSubtitle": "{cycle} settles now, these stay on sale",
     "whatStaysOpen": "What stays open",
     "capitalOpen": "Capital of the remainder",
-    "leftInHeading": "Left in from each payout"
+    "leftInHeading": "Left in from each payout",
+    "undoGoesBack": "every unit, to the main part at the same cost, with the costs it carried",
+    "undoRemoved": "the remainder"
   },
   "priceCheck": {
     "BELOW_COST": "Below cost: each costs {cost}, you’re selling at {price}, a loss of {loss} on this line.",
@@ -4264,13 +4266,10 @@
     "title": "Damaged in storage",
     "markDamaged": "Mark damaged",
     "markTitle": "Mark damaged",
-    "markHint": "Units that broke on the shelf come off the stock. Their landed cost is a loss of this cycle; no money moves.",
     "qty": "Units damaged",
     "onShelf": "{count} on the shelf",
     "damagedOn": "Found on",
     "note": "Note",
-    "cost": "Loss",
-    "costLine": "{qty} × {unit} = {total}",
     "save": "Mark damaged",
     "saved": "Marked damaged",
     "saveFailed": "The damage was not recorded.",
@@ -4279,9 +4278,6 @@
     "qtyTooMany": "Only {count} are on the shelf.",
     "undo": "Undo",
     "undoTitle": "Undo the damage",
-    "undoHint": "The units go back on the shelf of the same batch and the loss is taken off the cycle.",
-    "reason": "Why",
-    "reasonRequired": "Say why the damage is being undone.",
     "undoDone": "Damage undone",
     "undoFailed": "The damage was not undone.",
     "undone": "Undone",
@@ -4292,7 +4288,12 @@
     "total": "Total damaged",
     "movementMarked": "Damaged in storage",
     "movementUndone": "Damage undone",
-    "markBatch": "Mark {product} damaged"
+    "markBatch": "Mark {product} damaged",
+    "lossFor": "Loss for {cycle}",
+    "lossHint": "<unit></unit> each. They come off the stock; no cash moves.",
+    "undoGoesBack": "{count, plural, one {{n} unit, to the shelf of the same batch} other {{n} units, to the shelf of the same batch}}",
+    "undoComesOff": "the loss of <loss></loss> on this cycle",
+    "undoStays": "the damage on record, marked undone"
   },
   "onlineOrders": {
     "title": "Online orders",

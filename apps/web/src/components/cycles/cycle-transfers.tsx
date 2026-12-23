@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Skeleton, SkeletonRegion, SkeletonText } from '@/components/ui/skeleton';
@@ -18,7 +18,7 @@ import { Link } from '@/i18n/navigation';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
 import { useToast } from '@/components/ui/toast';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MoveLeftoversDialog } from './move-leftovers-dialog';
 import { TRANSFER_QUERY_KEYS } from './movable-lines';
 import { CarriedCostsTable } from './carried-costs-table';
@@ -314,73 +314,31 @@ function UndoTransferDialog({ transfer, onClose }: { transfer: Transfer; onClose
   const t = useTranslations('transfers');
   const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
-  const apiError = useApiError();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [reason, setReason] = useState('');
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const running = useRef(false);
-
-  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (running.current) return;
-    if (!reason.trim()) return setRefusal(t('reasonRequired'));
-    running.current = true;
-    setPending(true);
-    setRefusal(null);
-    try {
-      await api.post(`/stock-transfers/${transfer.id}/undo`, { reason: reason.trim() });
-    } catch (err) {
-      setRefusal(apiError(err, t('undoFailed')));
-      running.current = false;
-      setPending(false);
-      return;
-    }
-    for (const key of TRANSFER_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
-    toast.success(t('undoDone'));
-    onClose();
-  };
+  const from = transfer.fromCycle.code;
+  const to = transfer.toCycle.code;
 
   return (
-    <Dialog
+    <ConfirmDialog
       data-shipment-dialog="undo-transfer"
-      size="sm"
       title={t('undoTitle')}
-      subtitle={`${transfer.fromCycle.code} → ${transfer.toCycle.code}`}
+      subtitle={`${from} → ${to}`}
+      effects={[
+        { label: tc('effect.goesBack'), text: t('undoGoesBack', { cycle: from }) },
+        { ends: true, label: tc('effect.comesOff'), text: t('undoComesOff', { cycle: to }) },
+        { label: tc('effect.stays'), text: t('undoStays') },
+      ]}
+      reason={{ id: 'undo-reason', testId: 'undo-reason', maxLength: 500, placeholder: tph('undoTransferReason') }}
+      confirmLabel={t('undo')}
+      failed={t('undoFailed')}
+      onConfirm={async (reason) => {
+        await api.post(`/stock-transfers/${transfer.id}/undo`, { reason });
+        for (const key of TRANSFER_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
+        toast.success(t('undoDone'));
+        onClose();
+      }}
       onClose={onClose}
-      busy={pending}
-      onSubmit={(e) => void submit(e)}
-      footer={
-        <>
-          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('undo')} destructive />
-        </>
-      }
-      bodyClassName="space-y-4"
-    >
-      <p className="text-sm text-muted-foreground">{t('undoHint')}</p>
-      <div>
-        <label htmlFor="undo-reason" className="mb-1 block text-sm font-medium text-foreground">
-          {t('reason')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <input
-          id="undo-reason"
-          data-testid="undo-reason"
-          type="text"
-          maxLength={500}
-          placeholder={tph('undoTransferReason')}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            setRefusal(null);
-          }}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
-        />
-      </div>
-      <DialogAlert message={refusal} />
-    </Dialog>
+    />
   );
 }
