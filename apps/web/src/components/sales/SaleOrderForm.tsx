@@ -1278,7 +1278,7 @@ export function SaleOrderForm({
                         {...selectOnFocus}
                         aria-invalid={overStock || undefined}
                         className={cn(
-                          'min-w-0 flex-1 [appearance:textfield] border-x border-border bg-transparent px-2 text-base font-semibold tabular-nums outline-none! [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none @4xl:text-sm',
+                          'min-w-0 flex-1 [appearance:textfield] border-x border-border bg-transparent px-1 text-base font-semibold tabular-nums outline-none! [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none @4xl:px-2 @4xl:text-sm',
                           overStock ? 'text-destructive' : 'text-foreground',
                         )}
                       />

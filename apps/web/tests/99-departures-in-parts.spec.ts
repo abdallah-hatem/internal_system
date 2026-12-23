@@ -18,7 +18,7 @@
  *
  *  `L8_SHOTS=1` also writes the review screenshots to .ui-audit/l8/.
  */
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { API, apiCtx, daysAgo, investorSession, today } from './support/fixtures';
 import { BASE, login, messages, openView, type Locale } from './support/ui';
 
@@ -396,6 +396,8 @@ test.describe('Screens', () => {
     for (const [w, h] of [[1440, 900], [390, 844]] as const) {
       test(`TC-L8-SHOT (${locale}, ${w}): the Shipment panel mid-shipment, the departure dialog, Add leg and Edit leg`, async ({ page, request }) => {
         const m = messages(locale);
+        // A phone's dialog has no Cancel: its X closes it (owner 2026-12-23).
+        const shut = (d: Locator) => d.getByRole('button', { name: w < 640 ? m.common.close : m.common.cancel, exact: true }).click();
         const { headers, cycle, legs, padItem } = await cycleWithLegs(request, 'CHINA');
         await depart(request, headers, legs[0].id, daysAgo(20), [[padItem, 25]]);
         await deliver(request, headers, legs[0].id, padItem, 20, daysAgo(10));
@@ -409,11 +411,11 @@ test.describe('Screens', () => {
         await leg(page, legs[0].id).getByTestId('record-departure').click();
         await expect(dialog(page, 'record-departure')).toBeVisible();
         await page.screenshot({ path: `${SHOT_DIR}/departure-dialog-${locale}-${w}.png`, fullPage: false });
-        await dialog(page, 'record-departure').getByRole('button', { name: m.common.cancel }).click();
+        await shut(dialog(page, 'record-departure'));
         await leg(page, legs[1].id).getByTestId('edit-leg').click();
         await expect(page.locator('[data-leg-form="edit-leg"]')).toBeVisible();
         await page.screenshot({ path: `${SHOT_DIR}/edit-leg-${locale}-${w}.png`, fullPage: false });
-        await page.locator('[data-leg-form="edit-leg"]').getByRole('button', { name: m.common.cancel }).click();
+        await shut(page.locator('[data-leg-form="edit-leg"]'));
 
         // Add next leg, on a China cycle whose leg 2 was never added.
         const one = await cycleWithLegs(request, 'CHINA', { legs: 1 });
@@ -425,7 +427,7 @@ test.describe('Screens', () => {
         await page.getByTestId('add-next-leg').click();
         await expect(page.locator('[data-leg-form="add-leg"]')).toBeVisible();
         await page.screenshot({ path: `${SHOT_DIR}/add-leg-${locale}-${w}.png`, fullPage: false });
-        await page.locator('[data-leg-form="add-leg"]').getByRole('button', { name: m.common.cancel }).click();
+        await shut(page.locator('[data-leg-form="add-leg"]'));
 
         // The Shipments page's edit form on a leg that has not left, a day picked.
         const fresh = await cycleWithLegs(request, 'UAE_DIRECT');

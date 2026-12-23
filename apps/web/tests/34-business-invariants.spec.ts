@@ -3359,16 +3359,23 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect(works.status).toBe(200);
   });
 
-  test('TC-INV-111: what is not listable cannot be bought — unpublished, unpriced, switched off', async ({ request }) => {
+  test('TC-INV-111: what is not listable cannot be bought — unpublished, priced at nothing, never received, switched off', async ({ request }) => {
     const { headers, mk } = await apiCtx(request);
     const { product: unpublished } = await stockedProduct(request, headers, mk, `ShopHidden ${Date.now()}`, 5);
     await mk(`products/${unpublished.id}/prices`, { channel: 'B2C', currency: 'EGP', amount: 100 });
     const { product: unpriced } = await stockedProduct(request, headers, mk, `ShopUnpriced ${Date.now()}`, 5);
-    await request.put(`${API}/website/products/${unpriced.id}`, { headers, data: { publishedOnWebsite: true } });
+    await mk(`products/${unpriced.id}/prices`, { channel: 'B2C', currency: 'EGP', amount: 0 });
+    // No retail price is not enough to hide a product: it sells at its default
+    // (owner 2026-12-23). One never received has no default either.
+    const neverReceived = await mk('products', { name: `ShopNever ${Date.now()} Part`, minStock: 0 });
+    for (const p of [unpriced, neverReceived]) {
+      const put = await request.put(`${API}/website/products/${p.id}`, { headers, data: { publishedOnWebsite: true } });
+      expect(put.ok(), await put.text()).toBeTruthy();
+    }
     const { product: off } = await shopProduct(request, `ShopOff ${Date.now()}`, 5);
     const status = await request.put(`${API}/products/${off.id}/status`, { headers, data: { status: 'INACTIVE' } });
     expect(status.ok(), await status.text()).toBeTruthy();
-    for (const p of [unpublished, unpriced, off]) {
+    for (const p of [unpublished, unpriced, neverReceived, off]) {
       const r = await placeOrder(request, checkout(p.id));
       expect(r.error?.code, p.name).toBe('PRODUCT_UNAVAILABLE');
       expect((await request.get(`${SHOP}/products/${p.slug ?? 'x'}`)).status()).toBe(404);

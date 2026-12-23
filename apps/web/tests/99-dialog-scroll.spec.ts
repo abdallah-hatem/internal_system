@@ -184,6 +184,8 @@ for (const locale of ['en', 'ar'] as const) {
           await expect(dialog).toBeVisible({ timeout: 15000 });
           const title = dialog.getByRole('heading', { level: 2 }).first();
           await expect(title).toBeVisible();
+          // On a phone the card slides up: every box below is read once it has landed.
+          await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 
           // The page behind: made long enough to scroll, and scrolled a little,
           // so "it did not move" means something.

@@ -492,7 +492,7 @@ export default function SettlementsPage() {
 
 // ─── Card ─────────────────────────────────────────────────────────────
 /** Cards the list shows while it loads: each is tall, so two fill the screen. */
-const settlementLayout = 'grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17.5rem_minmax(0,1fr)]';
+const settlementLayout = 'grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]';
 
 const settlementRail = 'scrollbar-clean max-h-60 overflow-y-auto rounded-xl border border-border bg-card divide-y divide-border lg:max-h-[70vh]';
 
