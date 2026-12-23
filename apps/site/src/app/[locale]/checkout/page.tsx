@@ -27,10 +27,11 @@ export default async function CheckoutPage({ params }: Props) {
   const a = await getTranslations('account');
   const [config, shopper] = await Promise.all([api.config(), currentShopper()]);
   const history = shopper && await historyFor(shopper);
+  const { pin, ...delivery } = history?.delivery ?? {};
   const initial = shopper ? {
     name: shopper.name,
-    ...history?.delivery,
-    email: shopper.email || history?.delivery?.email || '',
+    ...delivery,
+    email: shopper.email || delivery.email || '',
   } : undefined;
   return (
     <div className="wrap checkout-page">
@@ -49,7 +50,7 @@ export default async function CheckoutPage({ params }: Props) {
           <Link href="/account?next=checkout" className="btn btn-ghost">{a('signIn')}</Link>
         )}
       </aside>
-      <CheckoutForm key={shopper?.sid ?? 'guest'} config={config} initial={initial} sid={shopper?.sid} />
+      <CheckoutForm key={shopper?.sid ?? 'guest'} config={config} initial={initial} initialPin={pin} sid={shopper?.sid} />
     </div>
   );
 }

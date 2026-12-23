@@ -175,6 +175,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   placed (with the InstaPay details), proof received, paid, payment not found (with the reason), confirmed, shipped,
   delivered, returned, cancelled (with the reason), expired.
   - **Google and Apple** are the storefront sign-in options. Signed-in checkout requires a valid order email and prefills the verified provider address when available. Guest checkout keeps email optional. Only the signed-in identity links orders to an account.
+  - **A signed-in buyer's details come back** at checkout from their last order placed while signed in: name, phone, governorate,
+    city, address, delivery notes, email and, since 2026-12-23, the map pin. All can be changed. The pin comes back
+    unconfirmed: the buyer confirms or removes it before ordering, so an old location is never sent unseen. A guest
+    order is never linked to an account by its phone or email, so its details do not come back.
   - **Email** goes to the address saved at checkout through Resend's HTTP API when `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`
     are set (it needs the shop's domain); otherwise skipped and logged. An email failure never fails the action.
     Each update includes Night Ride HTML and plain text in the checkout language. The order button uses

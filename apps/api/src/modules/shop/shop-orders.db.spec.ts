@@ -426,6 +426,7 @@ suite('shop orders (Postgres)', () => {
         placed.order.number,
       ]);
       expect(history.delivery?.line).toBe(input.address.line);
+      expect(history.delivery?.pin).toEqual(pin);
       expect(await orders.history(randomUUID())).toEqual({
         orders: [],
         delivery: null,

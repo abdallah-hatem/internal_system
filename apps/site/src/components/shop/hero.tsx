@@ -1,9 +1,10 @@
-import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 import type { CSSProperties } from 'react';
 import { Forward } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
+import { HERO_BLUR, heroPicture } from '@/lib/hero-picture';
 import { HeroMotion } from './hero-motion';
+import { HeroPicture } from './hero-picture';
 import { Tach } from './tach';
 
 const STREAKS = [-170, -150, -128, -100, -62, -35, -14, 12, 30, 152, 168, 190, 205];
@@ -39,7 +40,7 @@ export async function Hero({ title, lead }: { title: string; lead: string }) {
         <div className="h-dash" data-dash>
           <Tach rest={3.4} unit={t('home.tachUnit')} />
           <div className="h-art">
-            <Image src="/images/hero-headset.png" alt={t('home.heroImageAlt')} fill sizes="(min-width: 900px) 360px, 210px" priority />
+            <HeroPicture {...heroPicture()} blur={HERO_BLUR} alt={t('home.heroImageAlt')} />
           </div>
           <div className="callout c2" aria-hidden="true">
             <b>{t('home.calloutOriginal')}</b>

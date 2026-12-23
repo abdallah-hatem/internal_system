@@ -426,6 +426,8 @@ export class ShopOrdersService {
         city: true,
         addressLine: true,
         addressNotes: true,
+        deliveryLatitude: true,
+        deliveryLongitude: true,
       },
     });
     const last = orders[0];
@@ -439,6 +441,10 @@ export class ShopOrdersService {
             city: last.city,
             line: last.addressLine,
             notes: last.addressNotes ?? '',
+            pin:
+              last.deliveryLatitude === null || last.deliveryLongitude === null
+                ? null
+                : { lat: last.deliveryLatitude, lng: last.deliveryLongitude },
           }
         : null,
       orders: orders.map((o) => ({

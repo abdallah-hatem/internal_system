@@ -1,6 +1,6 @@
 'use client';
 
-import { SHOP_HOLD_MINUTES, type ShopConfig } from '@sf/shared';
+import { SHOP_HOLD_MINUTES, type DeliveryPin, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
@@ -25,9 +25,11 @@ import { Money } from './money';
 
 type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
-export function CheckoutForm({ config, initial, sid }: {
+export function CheckoutForm({ config, initial, initialPin, sid }: {
   config: CheckoutConfig;
   initial?: Partial<CheckoutInput>;
+  /** The last order's map pin: offered again, sent only once the buyer confirms it. */
+  initialPin?: DeliveryPin | null;
   sid?: string;
 }) {
   const t = useTranslations();
@@ -40,7 +42,7 @@ export function CheckoutForm({ config, initial, sid }: {
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [pin, setPin] = useState<PinChoice | null>(null);
+  const [pin, setPin] = useState<PinChoice | null>(() => (initialPin ? { point: initialPin, confirmed: false } : null));
   const [step, setStep] = useState(0);
   const stepTitle = useRef<HTMLHeadingElement>(null);
   const steps = ['delivery', 'payment', 'review'];

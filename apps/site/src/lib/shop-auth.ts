@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, EncryptJWT, importPKCS8, jwtDecrypt, jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { cookies } from 'next/headers';
+import type { DeliveryPin } from '@sf/shared';
 import type { Locale } from '@/i18n/routing';
 import { requestBase } from './api';
 import type { CheckoutInput } from './checkout';
@@ -9,7 +10,7 @@ export type Provider = 'apple' | 'google';
 export type Shopper = { provider: Provider; sub: string; email: string; name: string; sid: string };
 export type Flow = { provider: Provider; locale: Locale; checkout: boolean; state: string; nonce: string; verifier: string };
 export type History = {
-  delivery: Partial<CheckoutInput> | null;
+  delivery: (Partial<CheckoutInput> & { pin?: DeliveryPin | null }) | null;
   orders: { number: string; phone: string; status: string; total: string; createdAt: string }[];
 };
 

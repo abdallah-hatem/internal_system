@@ -498,6 +498,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .sum .tot .money { font-size: 38px; }
 .sum .free { color: var(--ok); font-weight: 800; }
 .place { width: 100%; margin-top: 16px; min-height: 60px; font-size: 19px; }
+.cart-view .place { min-height: 50px; font-size: 17px; }
 .hint { display: flex; gap: 8px; color: var(--mut); font-size: 13px; line-height: 1.6; margin-top: 12px; }
 .hint .ic { flex: none; margin-top: 3px; color: var(--fg2); }
 @media (min-width: 900px) {

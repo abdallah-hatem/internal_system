@@ -58,6 +58,32 @@ describe('checkout', () => {
     }), 'signed'));
   });
 
+  it('offers the last order’s pin again, and sends it only once confirmed', async () => {
+    const user = userEvent.setup();
+    const pin = { lat: 30.043432, lng: 31.235123 };
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    renderIntl(<CheckoutForm config={config} initialPin={pin} initial={{ name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await user.click(placeButton());
+    expect(api.placeOrder).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('button', { name: ar.deliveryMap.confirm });
+    expect(confirm).toHaveFocus();
+    await user.click(confirm);
+    await user.click(placeButton());
+    await waitFor(() => expect(api.placeOrder).toHaveBeenCalledWith(expect.objectContaining({ address: expect.objectContaining({ pin }) })));
+  });
+
+  it('a removed saved pin is not sent', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    renderIntl(<CheckoutForm config={config} initialPin={{ lat: 30, lng: 31 }} initial={{ name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await user.click(screen.getByRole('button', { name: ar.deliveryMap.remove }));
+    await user.click(placeButton());
+    await waitFor(() => expect(api.placeOrder).toHaveBeenCalled());
+    expect(vi.mocked(api.placeOrder).mock.calls[0]![0].address.pin).toBeUndefined();
+  });
+
   it('shows each broken rule beside its field and sends nothing', async () => {
     const user = userEvent.setup();
     renderIntl(<CheckoutForm config={config} />);

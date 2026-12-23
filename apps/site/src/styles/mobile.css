@@ -70,9 +70,9 @@
   .line .rm { position: absolute; inset-inline-end: 8px; top: 4px; }
   .line { position: relative; }
   .line h3 { padding-inline-end: 64px; }
-  .cart-view .co-side .place { position: fixed; bottom: calc(var(--tab-space) + 9px); inset-inline: 18px; width: auto; margin: 0; z-index: 20; box-shadow: 0 0 0 9px var(--carbon); }
-  body:has(.cart-view .place) { padding-bottom: calc(var(--tab-space) + 76px); }
-  html:has(.cart-view .place) { scroll-padding-bottom: calc(var(--tab-space) + 76px); }
+  .cart-view .co-side .place { position: fixed; bottom: calc(var(--tab-space) + 9px); inset-inline: 18px; width: auto; margin: 0; z-index: 20; min-height: 48px; font-size: 16px; box-shadow: 0 0 0 9px var(--carbon); }
+  body:has(.cart-view .place) { padding-bottom: calc(var(--tab-space) + 66px); }
+  html:has(.cart-view .place) { scroll-padding-bottom: calc(var(--tab-space) + 66px); }
   .tracking-banner { display: flex; flex-direction: column; padding: 20px; background: linear-gradient(135deg,var(--panel),var(--glow-soft)); border: 1px solid var(--line); border-radius: 18px; margin: 10px 0 16px; }
   html[lang] .tracking-banner .page-h { font-size: 14px; color: var(--redtx); padding: 0; }
   .tracking-title { display: flex; align-items: center; justify-content: space-between; font-size: 30px; gap: 12px; }
