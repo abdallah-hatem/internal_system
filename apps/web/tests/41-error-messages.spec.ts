@@ -147,7 +147,7 @@ test.describe('API error messages', () => {
     await expect(name).toBeVisible({ timeout: 15000 });
     await name.fill(existing.name);
     // The shared dialog (2026-10-15) keeps its actions in a footer outside the form.
-    await page.getByRole('dialog').getByRole('button', { name: ar.common.create, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: ar.categories.add, exact: true }).click();
 
     await expect(page.getByText(ar.errors.CATEGORY_NAME_TAKEN)).toBeVisible({
       timeout: 15000,

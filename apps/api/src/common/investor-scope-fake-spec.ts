@@ -45,7 +45,10 @@ const REL: Record<string, Record<string, Rel>> = {
     supplierRefunds: many('supplierRefund', 'purchaseOrderId'),
   },
   purchaseOrderItem: { product: one('product', 'productId') },
-  shippingLeg: { cycle: one('importCycle', 'cycleId') },
+  shippingLeg: {
+    cycle: one('importCycle', 'cycleId'),
+    departures: many('shipmentDeparture', 'legId'),
+  },
   inventoryBatch: {
     cycle: one('importCycle', 'cycleId'),
     product: one('product', 'productId'),
@@ -109,6 +112,7 @@ export function fakeDb(tables: Tables) {
       }
       if (v !== null && typeof v === 'object' && !(v instanceof Date)) {
         if ('in' in v) return (v.in as unknown[]).includes(row[k]);
+        if ('notIn' in v) return !(v.notIn as unknown[]).includes(row[k]);
         if ('contains' in v) {
           return String(row[k] ?? '')
             .toLowerCase()

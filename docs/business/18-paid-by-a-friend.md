@@ -188,3 +188,20 @@ handover is owed to him like a friend's payment.** *Built on `feature/leg-handov
 | Which debt | A handover's freight is now paid in parts (§2): a partner who paid a payment is owed **that payment** — its amount in the handover's currency, at its rate, on its day (`lender_financings.freight_payment_id`, still naming the handover). Two partners paying halves of one lot are each owed their own half; correcting or undoing one payment moves only that partner's debt, refused once he was repaid on it (`FINANCING_HAS_REPAYMENTS`). | DECIDED (follows) |
 | Who can be named | The business (nothing owed), an active core partner (owed to him, as above), or **an investor in this cycle** — refused for anyone else, `FREIGHT_PAYER_NOT_ON_CYCLE`. | DECIDED (the set); see below |
 | An investor named as paying | **No debt, a name only.** Mohammed Youssef's 59,200 EGP is his capital contribution on CYC-2026-0002 — already on the Funding card and in his capital — so the business paid the forwarder with money he put in. Recording a debt to him as well would count the same pounds twice (once as capital, once as a loan). The form says: "His money is his contribution to this cycle: nothing is owed to him for it." | GUESS (the honest model; if his payment was NOT recorded as a contribution, record the contribution, or name a partner) |
+
+**2026-12-24 (owner's picks: Lenders design A, One lender design A) — what the cards say.** Layout only: no rule of the
+debt, a repayment or a plan changed. What the new figures mean was not said, so:
+
+| Question | Answer | Status |
+|---|---|---|
+| How much is repaid | A whole percent. In one currency, of that currency; in several, of the pounds each debt was worth on the day it was made. Never 100% while anything is owed, never 0% once something was repaid. | GUESS |
+| About how many pounds | What is owed × today's rate on the Exchange rates page, the rate a repayment prefills — the dashboard's own figure. A currency with no rate there is said to be missing, never counted as nothing. | follows (§18) |
+| Overdue, and what is next | From the agreed plans of debts still owed. Due today is not overdue; it is what is next. The next day's figure is everything due that day. A plan of a debt already repaid says nothing. | GUESS |
+| Lost to the rate | The exchange differences of the repayments standing, added up. A gain says "Gained on the rate". | follows |
+| Which debt a repayment is for | Opened from a lender's card or the top of their page, when more than one of their payments is still owed the form asks which. It is never chosen quietly. | GUESS |
+| Agreeing a plan | Two, three or four equal parts, or your own. Equal parts are a month apart from a month today, and the last takes the odd piastre, so together they are exactly what is owed. Every day and amount can be changed. | GUESS |
+| What a repayment will clear | Shown while it is typed, before it is saved: what the pounds clear at that day's rate, what is owed after, and what the rate costs or gains. The same arithmetic as the server's (`common/lender-math.ts`), copied for the web in `lib/lender-repayment.ts` and held to it by a test that runs both. The server still decides. | follows (§18) |
+| Amounts offered | "Pay it all" is the server's own figure. "Next instalment" is what is left of the plan's next one, never more than is owed, at the rate typed; it is not offered when it would be all of it. | GUESS |
+
+`common/lender-standing.ts` is the one definition of the first, third and fourth; `GET /lenders` and `GET /lenders/:id`
+send them beside what they already sent.

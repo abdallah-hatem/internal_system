@@ -10,9 +10,10 @@ import { ENTITY_FORMS } from './entity-forms';
 import SuppliersPage from '@/components/views/suppliers-view';
 
 /**
- * A supplier's country is a picker, not a text box (owner 2026-10-16, §21):
- * the value is the ISO code the API checks, the label the reader's own name for
- * it, and the Suppliers list shows that name — never the code. The form here
+ * A supplier's country is picked, never typed (owner 2026-10-16, §21): the
+ * three it nearly always is are cards, any other is in the list behind "Other"
+ * (2026-12-24). The value is the ISO code the API checks, the label the
+ * reader's own name for it, and the Suppliers list shows that name — never the code. The form here
  * is the one the Suppliers page and the `+` beside a supplier picker both
  * render (entity-forms.tsx), so it is tested once.
  */
@@ -86,22 +87,58 @@ function renderForm(locale: 'en' | 'ar', record?: Record<string, unknown>) {
 
 const countryValue = () =>
   document.querySelector<HTMLInputElement>('input[type="hidden"][name="country"]')?.value;
-/** The country picker's trigger: the only combobox in the supplier form. */
+const card = (value: string) =>
+  within(screen.getByTestId('choice-countryCard')).getAllByRole<HTMLInputElement>('radio').find((r) => r.value === value)!;
+/** The list of every country, there once "Other" is picked: the only combobox in the form. */
 const trigger = () => screen.getByRole('combobox');
+const openList = () => {
+  fireEvent.click(card('OTHER'));
+  fireEvent.click(trigger());
+};
+/** What each card is called, and which one is picked. */
+const picked = () =>
+  within(screen.getByTestId('choice-countryCard')).getAllByRole<HTMLInputElement>('radio').filter((r) => r.checked).map((r) => r.value);
 const payload = () =>
   ENTITY_FORMS.supplier.toPayload(new FormData(screen.getByTestId('supplier-form') as HTMLFormElement));
 
 describe('the supplier form’s country', () => {
-  it('is a picker, not a text box', () => {
+  it('is picked, not typed: three cards and Other, none chosen for you', () => {
     renderForm('en');
     expect(document.querySelector('input[name="country"]:not([type="hidden"])')).toBeNull();
-    expect(trigger().textContent).toContain(en.placeholders.chooseCountry);
+    expect(within(screen.getByTestId('choice-countryCard')).getAllByRole('radio')).toHaveLength(4);
+    expect(picked()).toEqual([]);
+    expect(card('CN').required).toBe(true);
     expect(countryValue()).toBe('');
+    // The list is only there for a country that has no card.
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('a card sends its country’s code, and nothing about the card itself', () => {
+    renderForm('en');
+    fireEvent.click(card('CN'));
+    expect(countryValue()).toBe('CN');
+    expect(payload()).toMatchObject({ country: 'CN' });
+    expect(Object.keys(payload())).not.toContain('countryCard');
+    fireEvent.click(card('EG'));
+    expect(payload().country).toBe('EG');
+  });
+
+  it('Other is not a country: nothing is chosen until one is picked from the list', () => {
+    renderForm('en');
+    fireEvent.click(card('CN'));
+    fireEvent.click(card('OTHER'));
+    // Not China left over from the card before, and never the word OTHER.
+    expect(countryValue()).toBe('');
+    expect(trigger().textContent).toContain(en.placeholders.chooseCountry);
+    // The required mirror the shared Select renders while nothing is chosen.
+    expect(trigger().parentElement!.querySelector('input[required]')).not.toBeNull();
+    // One field of that name, or the form would send the first of two.
+    expect(document.querySelectorAll('input[name="country"]')).toHaveLength(1);
   });
 
   it('offers the business’s countries first, named in the reader’s language', async () => {
     renderForm('ar');
-    fireEvent.click(trigger());
+    openList();
     const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
     expect(options[0]).toBe('الصين');
     expect(options[2]).toBe('مصر');
@@ -110,7 +147,7 @@ describe('the supplier form’s country', () => {
 
   it('searching "مصر" on /en finds Egypt, and saving sends the code EG', async () => {
     renderForm('en');
-    fireEvent.click(trigger());
+    openList();
     const search = await screen.findByPlaceholderText(en.placeholders.searchCountries);
     fireEvent.change(search, { target: { value: 'مصر' } });
 
@@ -125,7 +162,7 @@ describe('the supplier form’s country', () => {
 
   it('on /ar, the English name and the code find it too', async () => {
     renderForm('ar');
-    fireEvent.click(trigger());
+    openList();
     const search = await screen.findByPlaceholderText(ar.placeholders.searchCountries);
     fireEvent.change(search, { target: { value: 'egypt' } });
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['مصر']);
@@ -133,23 +170,25 @@ describe('the supplier form’s country', () => {
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['الصين']);
   });
 
-  it('editing a supplier opens on its country, labelled, with the code as the value', () => {
+  it('editing a supplier opens on its card, with the code as the value', () => {
     renderForm('ar', { name: 'Dubai Parts', country: 'AE', contactJson: {} });
-    expect(trigger().textContent).toMatch(/الإمارات/);
+    expect(picked()).toEqual(['AE']);
     expect(countryValue()).toBe('AE');
     expect(payload().country).toBe('AE');
+  });
+
+  it('…and one from anywhere else on Other, named in the list', () => {
+    renderForm('ar', { name: 'Mumbai Parts', country: 'IN', contactJson: {} });
+    expect(picked()).toEqual(['OTHER']);
+    expect(trigger().textContent).toMatch(/الهند/);
+    expect(payload().country).toBe('IN');
   });
 
   it('a supplier still holding free text opens with nothing chosen, so saving asks for a country', () => {
     renderForm('en', { name: 'Old Text Co', country: 'Egypt (Cairo)', contactJson: {} });
     expect(countryValue()).toBe('');
-    expect(trigger().textContent).toContain(en.placeholders.chooseCountry);
-    // The required mirror the shared Select renders while nothing is chosen.
-    expect(
-      within(screen.getByTestId('supplier-form')).getByRole('combobox').parentElement!.querySelector(
-        'input[required]',
-      ),
-    ).not.toBeNull();
+    expect(picked()).toEqual([]);
+    expect(card('EG').required).toBe(true);
   });
 });
 

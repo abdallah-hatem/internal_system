@@ -154,7 +154,7 @@ export function PaidByFriend({
         </ul>
       )}
 
-      {repaying && <RecordRepaymentDialog financing={repaying} onClose={() => setRepaying(null)} />}
+      {repaying && <RecordRepaymentDialog among={[repaying]} onClose={() => setRepaying(null)} />}
 
       {adding && !closed && (
         <AddFinancingForm

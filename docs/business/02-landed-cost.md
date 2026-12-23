@@ -147,3 +147,18 @@ handover, arrival, All arrived, freight correction and undo (`common/leg-handove
 | The handover's own freight | `PUT /shipping/handovers/:id` changes the freight in full (never below what is paid, `HANDOVER_FREIGHT_BELOW_PAID`; its currency only with nothing paid, `HANDOVER_FREIGHT_CURRENCY_HAS_PAYMENTS`). Moving its day moves the payments made on the old day with it; a later payment dated before the new day refuses the move. Rate and payer are no longer the handover's. | GUESS |
 | The card | Per handover a **Freight** list: a green row per payment "Paid Nov 20, 2026 · by Mohammed Youssef · 4,000.00 AED × 14.80 · 59,200.00 EGP" (Undo), an amber row "To pay · rate not known yet · 4,000.00 AED × 15.20 (today) · ≈ 60,800.00 EGP" with **Record payment**; once all is paid a pill "Freight paid · 8,000.00 AED". The leg header: "4,000.00 AED paid · 4,000.00 AED to pay" and "≈ 120,000.00 EGP so far · to pay counted at 15.20 until paid"; fully paid, the old "paid · EGP" line. In Arabic a payment of freight is «سداد» (a handover stays «إرسالية», never «دفعة»). | DECIDED (mockup); Arabic GUESS |
 | Existing handovers | The migration gives every handover with freight one payment of exactly its stored amount, rate, day and payer (a free lot gets none) and points a partner's debt at it, so every existing handover reads fully paid and every cost is unchanged to the piastre (tested; harmless if run twice). | DECIDED |
+
+**"Shipping cost" on a shipping provider's card — GUESS, 2026-12-24.** The Shipping providers page (owner's pick, design A)
+says what each company has cost, how many legs it carried and when it last took goods. What counts was not said, so:
+
+- **A leg counts once its goods have left.** A leg still being planned carried nothing, and a cancelled cycle's legs are
+  left out.
+- **The cost is the leg's own cost in pounds**, the figure the landed cost uses (`CostingService.computeLegAmountEgp`), so
+  an estimate stays an estimate here too.
+- **A leg in handovers belongs to whoever carried each handover**, by that handover's freight; one with no company named
+  belongs to the leg's company. Each company counts the leg once.
+- **Money a company paid back for lost pieces (§6) is not taken off.**
+- A leg with no company named is nobody's, and is in no card.
+- An investor sees only the legs of their own cycles in it.
+- `GET /providers` sends it as `carried` (`amountEgp`, `legs`, `lastDepartedOn`, `lastRoute`);
+  `common/repositories/carried-by-provider.ts` is the one definition.

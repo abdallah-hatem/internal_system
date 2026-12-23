@@ -38,6 +38,12 @@ import {
   financingReference,
   owedOnCycle,
 } from '../../common/lender-debt';
+import {
+  inPoundsAt,
+  inPoundsToday,
+  ratesToday,
+} from '../../common/lenders-owed';
+import { lenderStanding, repaidPercent } from '../../common/lender-standing';
 import { dayOf, evaluateSchedule } from '../../common/instalment-schedule';
 import { overdueNotificationsToSend } from '../../common/overdue-notifications';
 import type {
@@ -145,6 +151,7 @@ export class LendersService {
       removalReason: f.removalReason,
       repaid: m2(repaid),
       owed: m2(owed),
+      repaidPercent: repaidPercent(f.amount, repaid),
       paidEgp: m2(standing.reduce((s, r) => s.add(r.amountEgp), D(0))),
       exchangeDiffEgp: m2(
         standing.reduce((s, r) => s.add(r.exchangeDiffEgp), D(0)),
@@ -226,19 +233,48 @@ export class LendersService {
         },
       },
     });
+    const rows = lenders.map((l) => {
+      const financings = l.financings.map((f) => this.view(f));
+      return { lender: l, financings, owed: this.owedByCurrency(financings) };
+    });
+    // Everything in pounds at the rate a repayment made today would prefill,
+    // asked for once (§18, 2026-12-24).
+    const everything = rows.flatMap((r) => r.financings);
+    const owedInAll = this.owedByCurrency(everything);
+    const rates = await ratesToday(
+      this.prisma,
+      owedInAll.map((o) => o.currency),
+    );
+    const all = lenderStanding(everything);
+    const owedToday = inPoundsAt(rates, owedInAll);
+    const overdueToday = inPoundsAt(
+      rates,
+      all.overdueAmounts.map((a) => ({ currency: a.currency, owed: a.amount })),
+    );
     return {
-      data: lenders.map((l) => {
-        const financings = l.financings.map((f) => this.view(f));
-        return {
-          id: l.id,
-          name: l.name,
-          phone: l.phone,
-          notes: l.notes,
-          financingCount: financings.length,
-          owed: this.owedByCurrency(financings),
-          overdue: financings.some((f) => f.plan?.isOverdue),
-        };
-      }),
+      data: rows.map(({ lender: l, financings, owed }) => ({
+        id: l.id,
+        name: l.name,
+        phone: l.phone,
+        notes: l.notes,
+        financingCount: financings.length,
+        owed,
+        overdue: financings.some((f) => f.plan?.isOverdue),
+        // What the card says besides (2026-12-24).
+        ...lenderStanding(financings),
+        owedToday: inPoundsAt(rates, owed),
+        /** What a repayment can be recorded on, as their own page lists it. */
+        open: financings.filter((f) => D(f.owed).gt(0)),
+      })),
+      /** The page's three figures, over every friend. */
+      meta: {
+        owedEgp: owedToday.totalEgp,
+        overdueEgp: overdueToday.totalEgp,
+        overdueAmounts: all.overdueAmounts,
+        nextDue: all.nextDue,
+        /** A currency owed has no rate on the Exchange rates page. */
+        missingRate: owedToday.missingRate,
+      },
     };
   }
 
@@ -255,13 +291,16 @@ export class LendersService {
     });
     if (!lender || lender.deletedAt) throw notFound('lender');
     const financings = lender.financings.map((f) => this.view(f));
+    const owed = this.owedByCurrency(financings);
     return {
       data: {
         id: lender.id,
         name: lender.name,
         phone: lender.phone,
         notes: lender.notes,
-        owed: this.owedByCurrency(financings),
+        owed,
+        ...lenderStanding(financings),
+        owedToday: await inPoundsToday(this.prisma, owed),
         financings,
       },
     };

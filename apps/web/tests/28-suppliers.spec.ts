@@ -28,11 +28,13 @@ async function token(request: any) {
 
 /**
  * Find a supplier the way a person does once the list is longer than a page:
- * the search box. The list pages itself on screen (20 a page), and a full run
+ * the search box. The list pages itself on screen (12 a page), and a full run
  * makes dozens of suppliers, so a seeded one is rarely on page one.
  */
+const cardOf = (page: Page, name: string) => page.getByTestId('supplier-card').filter({ hasText: name });
+
 async function findSupplier(page: Page, name: string) {
-  const box = page.getByPlaceholder('Search suppliers by name, country, phone or email');
+  const box = page.getByPlaceholder('Search by name, country or phone');
   await box.fill(name);
   await expect(box).toHaveValue(name);
 }
@@ -44,8 +46,6 @@ test.describe('Suppliers', () => {
     await page.goto(`${BASE}/en/suppliers`);
     await expect(page).toHaveURL(/\/en\/suppliers/);
     await expect(page.getByRole('heading', { name: 'Suppliers' })).toBeVisible();
-    // The desktop table and the mobile card both render the name; the mobile
-    // block is hidden by CSS but still in the DOM.
     await findSupplier(page, 'Alibaba Supplier - Hangzhou Parts Co.');
     await expect(page.getByText('Alibaba Supplier - Hangzhou Parts Co.').filter({ visible: true }).first()).toBeVisible({ timeout: 10000 });
   });
@@ -57,34 +57,39 @@ test.describe('Suppliers', () => {
     // Create
     await page.getByRole('button', { name: /new supplier/i }).click();
     await page.locator('input[name="name"]').fill('Cairo Moto Imports');
-    // Country is a picker of ISO codes (§21, 2026-10-16), not a text box.
+    // Country is picked, never typed (§21, 2026-10-16): a card for the usual
+    // three, the list of every ISO code behind Other (2026-12-24).
+    await page.getByTestId('choice-countryCard').getByText('Other').click();
     await page.getByRole('combobox').filter({ hasText: 'Choose a country' }).click();
     await page.getByPlaceholder('Search by country name or code').fill('مصر');
     await page.getByRole('option', { name: 'Egypt' }).click();
     await page.locator('input[name="phone"]').fill('+20-2-5550100');
-    await page.getByRole('button', { name: /^create$/i }).click();
+    await page.getByRole('button', { name: 'Add supplier' }).click();
 
     await findSupplier(page, 'Cairo Moto Imports');
-    const row = page.locator('tr', { hasText: 'Cairo Moto Imports' });
-    await expect(row).toBeVisible({ timeout: 10000 });
-    await expect(row).toContainText('Egypt');
-    await expect(row).toContainText('+20-2-5550100');
+    const card = cardOf(page, 'Cairo Moto Imports');
+    await expect(card).toBeVisible({ timeout: 10000 });
+    await expect(card).toContainText('Egypt');
+    await expect(card).toContainText('+20-2-5550100');
 
     // Edit — the contact lives in a free-form JSON column, so changing one key
     // must not drop the rest of the record.
-    await row.getByTitle('Edit').click();
-    await page.getByRole('combobox').filter({ hasText: 'Egypt' }).click();
+    await card.getByTitle('Edit').click();
+    // Egypt has a card of its own, so that is what it opens on.
+    await expect(page.locator('input[type="hidden"][name="country"]')).toHaveValue('EG');
+    await page.getByTestId('choice-countryCard').getByText('Other').click();
+    await page.getByRole('combobox').filter({ hasText: 'Choose a country' }).click();
     await page.getByPlaceholder('Search by country name or code').fill('India');
     // Exactly India: "British Indian Ocean Territory" matches the search too.
     await page.getByRole('option', { name: 'India', exact: true }).click();
     await page.getByRole('button', { name: /^save$/i }).click();
-    await expect(page.locator('tr', { hasText: 'Cairo Moto Imports' })).toContainText('India', { timeout: 10000 });
-    await expect(page.locator('tr', { hasText: 'Cairo Moto Imports' })).toContainText('+20-2-5550100');
+    await expect(cardOf(page, 'Cairo Moto Imports')).toContainText('India', { timeout: 10000 });
+    await expect(cardOf(page, 'Cairo Moto Imports')).toContainText('+20-2-5550100');
 
     // Delete
-    await page.locator('tr', { hasText: 'Cairo Moto Imports' }).getByTitle('Delete').click();
+    await cardOf(page, 'Cairo Moto Imports').getByTitle('Delete').click();
     await page.getByRole('button', { name: /^delete$/i }).last().click();
-    await expect(page.locator('tr', { hasText: 'Cairo Moto Imports' })).toHaveCount(0, { timeout: 10000 });
+    await expect(cardOf(page, 'Cairo Moto Imports')).toHaveCount(0, { timeout: 10000 });
   });
 
   test('TC-SUP-UI-03: a supplier with purchase orders is not deletable', async ({ page, request }) => {
@@ -106,7 +111,7 @@ test.describe('Suppliers', () => {
     await login(page);
     await page.goto(`${BASE}/en/suppliers`);
     await findSupplier(page, used.name);
-    await page.locator('tr', { hasText: used.name }).first().getByTitle('Delete').click();
+    await cardOf(page, used.name).first().getByTitle('Delete').click();
     await expect(page.getByText(/cannot be deleted/i)).toBeVisible();
   });
 });

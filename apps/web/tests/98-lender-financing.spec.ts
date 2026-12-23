@@ -61,8 +61,9 @@ async function openCycle(page: Page, code: string, id: string, locale: Locale = 
 }
 
 /** Record a repayment from the lender page: date today, the rate typed over the prefilled one. */
-async function repay(page: Page, card: ReturnType<Page['getByTestId']>, rate: string, pounds: string | 'all') {
-  await card.getByTestId('record-repayment').click();
+async function repay(page: Page, rate: string, pounds: string | 'all') {
+  // At the top of the page since 2026-12-24, not on each payment.
+  await page.getByTestId('record-repayment').click();
   const dialog = page.getByTestId('record-repayment-dialog');
   await expect(dialog).toBeVisible();
   // No account is asked: money accounts were removed (owner 2026-10-14).
@@ -105,7 +106,7 @@ test.describe('A purchase paid by a friend, repaid in pounds', () => {
     await form.locator('[data-quick-create="lender"]').click();
     const quick = page.locator('[data-quick-create-dialog="lender"]');
     await quick.locator('input[name="name"]').fill(friend);
-    await quick.getByRole('button', { name: messages('en').common.create, exact: true }).click();
+    await quick.getByRole('button', { name: messages('en').lenders.create, exact: true }).click();
     await expect(quick).toBeHidden();
     // Created and selected, the half-filled form underneath untouched.
     await expect(form.locator('input[type="hidden"][name="lenderId"]')).not.toHaveValue('');
@@ -148,24 +149,24 @@ test.describe('A purchase paid by a friend, repaid in pounds', () => {
     await expect(card.getByTestId('financing-owed')).toHaveText('30,000.00 AED');
 
     // The rate starts as today's (13.85 on the exchange-rate page).
-    await card.getByTestId('record-repayment').click();
+    await page.getByTestId('record-repayment').click();
     const dialog = page.getByTestId('record-repayment-dialog');
     await expect(dialog.locator('#repayment-rate')).toHaveValue('13.85');
     await shot(page, 'record-repayment-1440-en');
     await dialog.getByRole('button', { name: messages('en').common.cancel, exact: true }).click();
 
     // 1 — the dirham up: 137,000 at 13.7 clears 10,000.00
-    await repay(page, card, '13.7', '137000');
+    await repay(page, '13.7', '137000');
     await expect(card.getByTestId('financing-owed')).toHaveText('20,000.00 AED');
     // 2 — the dirham down: 125,555.55 at 12.5555 clears 10,000.04 (rounded down)
-    await repay(page, card, '12.5555', '125555.55');
+    await repay(page, '12.5555', '125555.55');
     await expect(card.getByTestId('financing-owed')).toHaveText('9,999.96 AED');
     // 3 — "Pay it all" at 13.4321: 134,320.46 and not a piastre more
-    await repay(page, card, '13.4321', 'all');
+    await repay(page, '13.4321', 'all');
     await expect(card.getByTestId('financing-owed')).toHaveText('0.00 AED');
     // Pounds paid less his 390,000 at the order rate, exactly.
     await expect(card.getByTestId('financing-exchange-diff')).toContainText('6,876.01 EGP');
-    await expect(card.getByTestId('record-repayment')).toHaveCount(0);
+    await expect(page.getByTestId('record-repayment')).toHaveCount(0);
     await shot(page, 'lender-page-1440-en');
 
     // ── Reverse the second; it is owed again, and only once ────────────
@@ -197,7 +198,7 @@ test.describe('A purchase paid by a friend, repaid in pounds', () => {
     // Paid off — from his page, reached through the notice — it settles.
     await notice.getByRole('link', { name: friend }).click();
     await expect(page).toHaveURL(/\/lenders\/[0-9a-f-]{36}$/, { timeout: 15000 });
-    await repay(page, page.getByTestId('financing-card'), '13', 'all');
+    await repay(page, '13', 'all');
     await expect(page.getByTestId('financing-card').getByTestId('financing-owed')).toHaveText('0.00 AED');
     await openView(page, 'settlements');
     await page.getByRole('main').locator('#cycle-select').click();

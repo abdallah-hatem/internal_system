@@ -9,18 +9,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
 import { useState } from 'react';
-import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
+import { Pagination } from '@/components/ui/pagination';
 import { useServerList } from '@/lib/server-list';
-import { Tag, ChevronRight, Plus, Edit, Loader2, Trash2 } from '@/components/ui/icons';
+import { Tag, ChevronRight, Plus, Edit, Trash2 } from '@/components/ui/icons';
 
 import { useApiError } from '@/lib/api-error';
-import { ENTITY_FORMS } from '@/components/entities/entity-forms';
-import { ValidatedForm } from '@/components/ui/validated-form';
+import { EntityDialog } from '@/components/entities/entity-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useCan } from '@/lib/can';
 import { localName, otherName } from '@/lib/localized-name';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { Dialog } from '@/components/ui/dialog';
 import { ListToolbar } from '@/components/ui/list-toolbar';
 
 // ─── Types ────────────────────────────────────────────────────────────
@@ -72,6 +71,19 @@ function groupCategoryCards(rows: CategoryRow[]): CategoryCardGroup[] {
     }
   }
   return groups;
+}
+
+/** What is still in it, so it cannot be deleted; null when nothing is. */
+function holds(category: Category, t: ReturnType<typeof useTranslations<'categories'>>): string | null {
+  const { products = 0, children = 0 } = category._count ?? {};
+  if (products === 0 && children === 0) return null;
+  return [
+    products > 0 && t('deleteHasProducts', { count: products }),
+    children > 0 && t('deleteHasChildren', { count: children }),
+    t('deleteReassignFirst'),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 // ─── Skeletons ────────────────────────────────────────────────────────
@@ -199,23 +211,6 @@ export default function CategoriesPage() {
     ) : (
       <NoMatch onClear={list.clear} />
     );
-
-  const handleCreate = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    createMutation.mutate(ENTITY_FORMS.category.toPayload(fd));
-  };
-
-  const handleUpdate = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!editingCategory) return;
-    const fd = new FormData(e.currentTarget);
-    updateMutation.mutate({
-      ...ENTITY_FORMS.category.toPayload(fd),
-      id: editingCategory.id,
-      parentId: fd.get('parentId') || null,
-    });
-  };
 
   return (
     <div className="space-y-6">
@@ -432,131 +427,49 @@ export default function CategoriesPage() {
         />
       )}
 
-      {/* Create Modal */}
       {showCreateModal && (
-        <Dialog
+        <EntityDialog
+          entity="category"
+          formId="categories-1-form"
           title={t('create')}
+          submitLabel={t('add')}
+          busy={createMutation.isPending}
           onClose={() => setShowCreateModal(false)}
-          footer={
-            <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
-              >
-                {tc('cancel')}
-              </button>
-              <button
-                type="submit"
-                form="categories-1-form"
-                disabled={createMutation.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              >
-                {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {tc('create')}
-              </button>
-            </>
-          }
-        >
-          <ValidatedForm id="categories-1-form" onSubmit={handleCreate} className="space-y-4">
-            <ENTITY_FORMS.category.Fields />
-          </ValidatedForm>
-        </Dialog>
+          onSave={(payload) => createMutation.mutateAsync(payload)}
+        />
       )}
 
-      {/* Edit Modal */}
       {editingCategory && (
-        <Dialog
+        <EntityDialog
+          entity="category"
+          formId="categories-2-form"
           title={t('edit')}
+          submitLabel={tc('save')}
+          record={editingCategory}
+          busy={updateMutation.isPending}
           onClose={() => setEditingCategory(null)}
-          footer={
-            <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setEditingCategory(null)}
-                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
-              >
-                {tc('cancel')}
-              </button>
-              <button
-                type="submit"
-                form="categories-2-form"
-                disabled={updateMutation.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              >
-                {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {tc('save')}
-              </button>
-            </>
+          // Sent even when empty: leaving it out would keep the old parent.
+          onSave={(payload, form) =>
+            updateMutation.mutateAsync({ ...payload, id: editingCategory.id, parentId: form.get('parentId') || null })
           }
-        >
-          <ValidatedForm id="categories-2-form" onSubmit={handleUpdate} className="space-y-4">
-            <ENTITY_FORMS.category.Fields record={editingCategory} />
-            {editingCategory._count &&
-              (editingCategory._count.products > 0 || editingCategory._count.children > 0) && (
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
-                  {editingCategory._count.products > 0 && (
-                    <p>{editingCategory._count.products} product(s) assigned to this category.</p>
-                  )}
-                  {editingCategory._count.children > 0 && (
-                    <p>
-                      {editingCategory._count.children} subcategor
-                      {editingCategory._count.children === 1 ? 'y' : 'ies'} under this category.
-                    </p>
-                  )}
-                </div>
-              )}
-          </ValidatedForm>
-        </Dialog>
+        />
       )}
 
-      {/* Delete Confirmation Modal */}
       {deletingCategory && (
-        <Dialog
+        <ConfirmDialog
           title={t('delete')}
+          name={localName(deletingCategory, locale)}
+          outcomes={[
+            { kind: 'goes', what: t('deleteGoes') },
+            { kind: 'stays', what: t('deleteStays') },
+          ]}
+          blocked={holds(deletingCategory, t)}
+          disabled={holds(deletingCategory, t) !== null}
+          confirmLabel={tc('delete')}
+          pending={deleteMutation.isPending}
+          onConfirm={() => deleteMutation.mutateAsync(deletingCategory.id)}
           onClose={() => setDeletingCategory(null)}
-          footer={
-            <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setDeletingCategory(null)}
-                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
-              >
-                {tc('cancel')}
-              </button>
-              <button
-                onClick={() => deleteMutation.mutate(deletingCategory.id)}
-                disabled={
-                  deleteMutation.isPending ||
-                  (deletingCategory._count
-                    ? deletingCategory._count.products > 0 || deletingCategory._count.children > 0
-                    : false)
-                }
-                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-bold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
-              >
-                {deleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {tc('delete')}
-              </button>
-            </>
-          }
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">{t('confirmDelete')}</p>
-            <p className="text-sm font-bold text-foreground">{localName(deletingCategory, locale)}</p>
-            {deletingCategory._count &&
-              (deletingCategory._count.products > 0 || deletingCategory._count.children > 0) && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                  {deletingCategory._count.products > 0 && (
-                    <p>{t('deleteHasProducts', { count: deletingCategory._count.products })}</p>
-                  )}
-                  {deletingCategory._count.children > 0 && (
-                    <p>{t('deleteHasChildren', { count: deletingCategory._count.children })}</p>
-                  )}
-                  <p className="mt-1 font-medium">{t('deleteReassignFirst')}</p>
-                </div>
-              )}
-          </div>
-        </Dialog>
+        />
       )}
       </PhoneSheet>
     </div>

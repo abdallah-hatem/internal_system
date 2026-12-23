@@ -113,6 +113,10 @@ describe.each(lists)('%s list — walking every page', (_name, model, make) => {
       [model]: { findMany: fakeFindMany(rows) },
       // The products list reads each product's batches for its default price.
       inventoryBatch: { findMany: () => Promise.resolve([]) },
+      // The suppliers list reads each supplier's orders for "Bought so far".
+      ...(model === 'supplier' && {
+        purchaseOrder: { findMany: () => Promise.resolve([]) },
+      }),
     });
     for (let run = 0; run < 5; run++) {
       const seen = await walk(findAll);
@@ -127,6 +131,10 @@ describe.each(lists)('%s list — walking every page', (_name, model, make) => {
       [model]: { findMany: fakeFindMany(rows) },
       // The products list reads each product's batches for its default price.
       inventoryBatch: { findMany: () => Promise.resolve([]) },
+      // The suppliers list reads each supplier's orders for "Bought so far".
+      ...(model === 'supplier' && {
+        purchaseOrder: { findMany: () => Promise.resolve([]) },
+      }),
     });
     const a = await findAll({ limit: 20 });
     const b = await findAll({ limit: 20 });
