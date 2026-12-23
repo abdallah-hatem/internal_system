@@ -405,8 +405,10 @@ html[lang="en"] .p-name { font-size: 46px; }
 .p-desc { color: var(--fg2); margin-top: 18px; line-height: 1.8; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; padding-block: 10px 32px; align-items: start; }
-  .stage { aspect-ratio: 1.15; }
-  .stage[data-tall="true"] { aspect-ratio: 1; }
+  .stage { aspect-ratio: 1.22; }
+  .stage[data-tall="true"] { aspect-ratio: 1.1; }
+  .stage .photo[data-detail="true"] { inset: 8px; }
+  .stage .photo[data-detail="true"] img { width: auto !important; aspect-ratio: 1; margin-inline: auto; border-radius: 12px; }
   .thumbs { gap: 12px; margin-top: 12px; }
   .p-name { font-size: 50px; }
   html[lang="en"] .p-name { font-size: 72px; }
