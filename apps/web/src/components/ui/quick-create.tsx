@@ -145,7 +145,7 @@ function QuickCreateModal({
           form={formId}
           onCancel={onClose}
           cancelLabel={tc('cancel')}
-          submitLabel={tc('create')}
+          submitLabel={config.submitKey ? t(config.submitKey) : tc('create')}
           busy={create.isPending}
         />
       }

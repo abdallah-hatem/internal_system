@@ -101,7 +101,7 @@ const LISTS = (d: Awaited<ReturnType<typeof theInvestorsCatalogue>>) => [
   { href: '/products', row: d.product.name, create: en.products.create },
   { href: '/categories', row: d.category.name, create: en.categories.create },
   { href: '/suppliers', row: d.supplier.name, create: en.suppliers.create },
-  { href: '/providers', row: d.provider.name, create: en.providers.create },
+  { href: '/providers', row: d.provider.name, create: en.providers.new },
   { href: '/purchases', row: d.po.reference, create: en.purchases.create },
   { href: '/shipments', row: `${d.tag} Dubai`, create: en.shipments.create },
 ];

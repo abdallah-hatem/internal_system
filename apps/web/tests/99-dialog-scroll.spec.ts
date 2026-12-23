@@ -100,7 +100,7 @@ const OPENERS: Opener[] = [
       await expect(inner).toBeVisible();
       return inner;
     },
-    primary: (l) => messages(l).common.create,
+    primary: (l) => messages(l).categories.add,
   },
   {
     name: 'new sale',
@@ -144,7 +144,7 @@ const OPENERS: Opener[] = [
       await clickCreate(page, m.lenders.create);
       return card(page);
     },
-    primary: (l) => messages(l).common.create,
+    primary: (l) => messages(l).lenders.create,
   },
 ];
 

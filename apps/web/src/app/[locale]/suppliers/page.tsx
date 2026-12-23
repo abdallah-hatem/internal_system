@@ -9,7 +9,7 @@ import ProvidersView from '@/components/views/providers-view';
 export default function Page() {
   return (
     <Suspense fallback={null}>
-      <PageViews page="suppliers" views={{ suppliers: SuppliersView, providers: ProvidersView }} />
+      <PageViews page="suppliers" underTitle views={{ suppliers: SuppliersView, providers: ProvidersView }} />
     </Suspense>
   );
 }

@@ -105,7 +105,7 @@ test.describe('A purchase paid by a friend, repaid in pounds', () => {
     await form.locator('[data-quick-create="lender"]').click();
     const quick = page.locator('[data-quick-create-dialog="lender"]');
     await quick.locator('input[name="name"]').fill(friend);
-    await quick.getByRole('button', { name: messages('en').common.create, exact: true }).click();
+    await quick.getByRole('button', { name: messages('en').lenders.create, exact: true }).click();
     await expect(quick).toBeHidden();
     // Created and selected, the half-filled form underneath untouched.
     await expect(form.locator('input[type="hidden"][name="lenderId"]')).not.toHaveValue('');

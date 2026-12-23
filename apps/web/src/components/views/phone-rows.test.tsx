@@ -70,9 +70,8 @@ describe('the supplier card on a phone (M5)', () => {
   it("an English name is isolated, full stop included", () => {
     list.rows = [{ id: 's1', name: 'Guangzhou Moto Parts Co.', country: 'CN', contactJson: {} }];
     show(<SuppliersPage />);
-    // The desktop table and the phone card both render it; every copy is isolated.
     const names = screen.getAllByText('Guangzhou Moto Parts Co.');
-    expect(names.length).toBeGreaterThanOrEqual(2);
+    expect(names.length).toBeGreaterThanOrEqual(1);
     for (const el of names) {
       expect(el.tagName).toBe('BDI');
       expect(el.textContent).toBe('Guangzhou Moto Parts Co.');

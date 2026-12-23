@@ -23,7 +23,7 @@
  *  - state left behind means the next record opens on the last one's choice
  *  - a nested `<form>` is invalid markup, so the modal has to portal out
  */
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import { apiCtx, API } from './support/fixtures';
 import { WEB as BASE } from './support/env';
 import { openView } from './support/ui';
@@ -53,6 +53,11 @@ const plus = (page: Page, entity: string) =>
 const dialogFor = (page: Page, entity: string) =>
   page.locator(`[data-quick-create-dialog="${entity}"]`);
 
+/** What the button that saves it says: its own word where it has one. */
+const SAVES: Record<string, string> = { category: 'Add category', supplier: 'Add supplier', provider: 'Add provider' };
+const saves = (dialog: Locator, entity: string) =>
+  dialog.getByRole('button', { name: SAVES[entity] ?? 'Create', exact: true });
+
 /** Open the quick-create modal and save one, returning the name used. */
 async function quickCreate(page: Page, entity: string, label: string) {
   const name = `${label} ${Date.now()}`;
@@ -60,7 +65,7 @@ async function quickCreate(page: Page, entity: string, label: string) {
   const dialog = dialogFor(page, entity);
   await expect(dialog).toBeVisible({ timeout: 10000 });
   await dialog.locator('input[type="text"]').first().fill(name);
-  await dialog.getByRole('button', { name: /^create$/i }).click();
+  await saves(dialog, entity).click();
   await expect(dialog).toHaveCount(0, { timeout: 15000 });
   return name;
 }
@@ -178,7 +183,7 @@ test.describe('Quick create', () => {
     await expect(dialog).toBeVisible({ timeout: 10000 });
 
     // Submit with the name empty.
-    await dialog.getByRole('button', { name: /^create$/i }).click();
+    await saves(dialog, 'category').click();
     await page.waitForTimeout(800);
 
     // Still open, and nothing saved.
@@ -389,7 +394,7 @@ test.describe('Quick create', () => {
     const categoryDialog = dialogFor(page, 'category');
     await expect(categoryDialog).toBeVisible({ timeout: 10000 });
     await categoryDialog.locator('input[name="name"]').fill(categoryName);
-    await categoryDialog.getByRole('button', { name: /^create$/i }).click();
+    await saves(categoryDialog, 'category').click();
     await expect(categoryDialog).toHaveCount(0, { timeout: 15000 });
 
     // The product form is still there, still filled in, now categorised.
@@ -422,7 +427,7 @@ test.describe('Quick create', () => {
     // order's form, so a dialog rendered in place puts a <form> inside a <form>
     // inside a <form>. React builds that through DOM calls, so the browser does
     // not reject it the way the parser would — the inner submit simply bubbles,
-    // and pressing Create on the category takes the half-filled purchase order
+    // and pressing Add category takes the half-filled purchase order
     // up with it. Ran without the portal, that is what this catches: the
     // purchase order form submits and its modal is torn down mid-edit.
     //
@@ -456,7 +461,7 @@ test.describe('Quick create', () => {
     const categoryDialog = dialogFor(page, 'category');
     await expect(categoryDialog).toBeVisible({ timeout: 10000 });
     await categoryDialog.locator('input[name="name"]').fill(`Inner only ${Date.now()}`);
-    await categoryDialog.getByRole('button', { name: /^create$/i }).click();
+    await saves(categoryDialog, 'category').click();
     await expect(categoryDialog).toHaveCount(0, { timeout: 15000 });
 
     // The category saved. Nothing else did, and both forms above it are still

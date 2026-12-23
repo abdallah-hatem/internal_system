@@ -116,7 +116,7 @@ const PAGES: { name: string; Page: ComponentType; row: string; writes: string[];
   { name: 'products', Page: ProductsPage, row: 'BRK-1', writes: ['create-action', 'edit-action'], create: en.products.create, empty: en.products.emptyTitle },
   { name: 'categories', Page: CategoriesPage, row: 'Brakes', writes: ['create-action', 'edit-action', 'delete-action'], create: en.categories.create, empty: en.categories.emptyTitle },
   { name: 'suppliers', Page: SuppliersPage, row: 'Dubai Parts', writes: ['create-action', 'edit-action', 'delete-action'], create: en.suppliers.create, empty: en.suppliers.emptyTitle },
-  { name: 'providers', Page: ProvidersPage, row: 'Gulf Freight', writes: ['create-action', 'edit-action', 'delete-action'], create: en.providers.create, empty: en.providers.emptyTitle },
+  { name: 'providers', Page: ProvidersPage, row: 'Gulf Freight', writes: ['create-action', 'edit-action', 'delete-action'], create: en.providers.new, empty: en.providers.emptyTitle },
   { name: 'purchases', Page: PurchasesPage, row: 'PO-1', writes: ['create-action'], create: en.purchases.create, empty: en.purchases.emptyTitle },
   { name: 'shipments', Page: ShipmentsPage, row: 'Dubai', writes: ['create-action', 'edit-action'], create: en.shipments.create, empty: en.shipments.emptyTitle },
 ];

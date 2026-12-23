@@ -70,7 +70,7 @@ test.describe('Arabic names — the office app', () => {
     await expect(arInput).toHaveAttribute('placeholder', m.placeholders.categoryNameAr);
     await dialog.locator('input[name="name"]').fill(label);
     await arInput.fill(`  ${arabic} `);
-    await dialog.getByRole('button', { name: m.common.create, exact: true }).click();
+    await dialog.getByRole('button', { name: m.categories.add, exact: true }).click();
     await expect(dialog).toHaveCount(0, { timeout: 15000 });
 
     // Selected in the product form underneath, which kept what was typed.
@@ -277,7 +277,7 @@ test.describe('Arabic names — the office app', () => {
     const form = page.getByRole('dialog').filter({ has: page.locator('input[name="nameAr"]') });
     await form.locator('input[name="name"]').fill(`${label} B`);
     await form.locator('input[name="nameAr"]').fill(arabic);
-    await form.getByRole('button', { name: m.common.create, exact: true }).click();
+    await form.getByRole('button', { name: m.categories.add, exact: true }).click();
 
     const expected = m.errors.CATEGORY_NAME_AR_TAKEN.replace('{nameAr}', arabic).replace('{category}', `${label} A`);
     await expect(page.getByText(expected)).toBeVisible();
