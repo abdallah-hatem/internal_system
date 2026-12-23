@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import ar from '@/i18n/locales/ar.json';
@@ -56,5 +56,28 @@ describe('Toast container on a phone (UI audit 2026-10-10 #3)', () => {
     // Runs out exactly when the toast goes.
     expect(toast.querySelector<HTMLElement>('.toast-rev[aria-hidden="true"]')!.style.animationDuration).toBe('5000ms');
     expect(toast.querySelector('svg[class*="xcircle"]')).toBeTruthy();
+  });
+});
+
+describe('The hide timer', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('hides each toast after five seconds, counted from when it appeared', () => {
+    vi.useFakeTimers();
+    renderToast('first');
+    act(() => { vi.advanceTimersByTime(3_000); });
+    act(() => screen.getByText('fire').click());
+    expect(screen.getAllByText('first')).toHaveLength(2);
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(screen.getAllByText('first')).toHaveLength(1);
+    act(() => { vi.advanceTimersByTime(3_000); });
+    expect(screen.queryByText('first')).toBeNull();
+  });
+
+  it('stops when the screen goes away: it once fired after a test had ended and failed CI', () => {
+    vi.useFakeTimers();
+    renderToast('first');
+    cleanup();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

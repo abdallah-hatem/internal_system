@@ -70,9 +70,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (type: ToastType, message: string) => {
       const id = `toast-${++idCounter.current}`;
       setToasts((prev) => [...prev, { id, type, message }]);
-      setTimeout(() => removeToast(id), DISMISS_MS);
     },
-    [removeToast],
+    [],
   );
 
   return (
@@ -114,6 +113,12 @@ function ToastItem({
 }) {
   const { tone, Icon } = toastConfig[toast.type];
   const tc = useTranslations('common');
+
+  // The timer belongs to the toast, so it stops when the toast goes away.
+  useEffect(() => {
+    const timer = setTimeout(() => onDismiss(toast.id), DISMISS_MS);
+    return () => clearTimeout(timer);
+  }, [toast.id, onDismiss]);
 
   return (
     <div
