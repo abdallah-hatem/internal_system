@@ -525,3 +525,46 @@ describe('one lender', () => {
     errors.mockRestore();
   });
 });
+
+describe('Add and edit a lender', () => {
+  const name = () => document.querySelector<HTMLInputElement>('input[name="name"]')!;
+
+  it('says what comes next, refuses no name, and saves once on two clicks', async () => {
+    state.post.mockReturnValue(new Promise(() => {}));
+    show(<LendersPage />);
+    await screen.findByTestId('lender-card');
+    fireEvent.click(screen.getByTestId('create-action'));
+    expect(screen.getByText(t.nextStep)).toBeTruthy();
+    press(t.create);
+    expect(state.post).not.toHaveBeenCalled();
+    fireEvent.input(name(), { target: { value: 'Karim' } });
+    press(t.create);
+    press(t.create);
+    await waitFor(() => expect(state.post).toHaveBeenCalled());
+    expect(state.post).toHaveBeenCalledTimes(1);
+    expect(state.post.mock.calls[0]).toEqual(['/lenders', expect.objectContaining({ name: 'Karim' })]);
+  });
+
+  it('closed and opened again, it is empty', async () => {
+    show(<LendersPage />);
+    await screen.findByTestId('lender-card');
+    fireEvent.click(screen.getByTestId('create-action'));
+    fireEvent.input(name(), { target: { value: 'Karim' } });
+    press(en.common.cancel);
+    fireEvent.click(screen.getByTestId('create-action'));
+    expect(name().value).toBe('');
+  });
+
+  it('editing starts from what is there, without the note for a new one, and a refusal keeps what was typed', async () => {
+    state.put.mockRejectedValue({ response: { data: { error: { code: 'NOT_FOUND', message: 'x', params: { entity: 'lender' } } } } });
+    show(<LenderPage />);
+    fireEvent.click(await screen.findByTestId('edit-action'));
+    expect(name().value).toBe('Hassan');
+    expect(screen.queryByText(t.nextStep)).toBeNull();
+    fireEvent.input(name(), { target: { value: 'Hassan A.' } });
+    press(en.common.save);
+    await waitFor(() => expect(state.put).toHaveBeenCalledTimes(1));
+    expect(state.put.mock.calls[0][0]).toBe('/lenders/l-1');
+    await waitFor(() => expect(name().value).toBe('Hassan A.'));
+  });
+});

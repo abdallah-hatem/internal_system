@@ -3385,7 +3385,6 @@
     "purchaseOrder": "Purchase order",
     "pickOrder": "Choose an order",
     "amountIn": "Amount ({currency})",
-    "leftToFinance": "{amount} of the order is not paid by a friend",
     "financingSaved": "Friend's payment recorded",
     "financingFailed": "Could not record the friend's payment",
     "openLender": "Open",

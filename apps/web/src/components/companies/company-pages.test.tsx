@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   locale: 'en' as 'en' | 'ar',
   suppliers: [] as Record<string, unknown>[],
   providers: [] as Record<string, unknown>[],
+  offline: false,
   post: vi.fn(),
   put: vi.fn(),
   remove: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock('next/navigation', async (original) => {
 vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string) => {
+      if (state.offline) return Promise.reject(new Error('offline'));
       const rows = url.startsWith('/providers') ? state.providers : url.startsWith('/suppliers') ? state.suppliers : [];
       return Promise.resolve({ data: { data: rows, meta: { total: rows.length, totalPages: 1, page: 1 } } });
     },
@@ -94,6 +96,7 @@ const type = (name: string, value: string) => fireEvent.input(field(name), { tar
 beforeEach(() => {
   window.history.replaceState(null, '', '/en/suppliers');
   for (const f of [state.post, state.put, state.remove]) f.mockReset();
+  state.offline = false;
   state.suppliers = [supplier()];
   state.providers = [provider()];
 });
@@ -144,6 +147,18 @@ describe('what a supplier was paid', () => {
     show();
     expect(await screen.findByText('Lotus Parts')).toBeTruthy();
     expect(figure()).toBe(en.suppliers.nothingBought);
+  });
+});
+
+describe('a list that did not arrive', () => {
+  it('does not say there are no suppliers, and can be asked for again', async () => {
+    state.offline = true;
+    show();
+    expect(await screen.findByTestId('load-error')).toBeTruthy();
+    expect(screen.queryByText(en.suppliers.emptyTitle)).toBeNull();
+    state.offline = false;
+    fireEvent.click(screen.getByRole('button', { name: en.loadError.retry }));
+    expect(await screen.findByTestId('supplier-card')).toBeTruthy();
   });
 });
 

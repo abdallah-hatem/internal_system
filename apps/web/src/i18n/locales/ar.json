@@ -3385,7 +3385,6 @@
     "purchaseOrder": "طلب الشراء",
     "pickOrder": "اختر طلباً",
     "amountIn": "المبلغ ({currency})",
-    "leftToFinance": "{amount} من الطلب لم يدفعه صديق",
     "financingSaved": "تم تسجيل ما دفعه الصديق",
     "financingFailed": "تعذّر تسجيل ما دفعه الصديق",
     "openLender": "فتح",
