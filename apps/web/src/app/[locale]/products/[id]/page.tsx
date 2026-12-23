@@ -386,7 +386,7 @@ export default function ProductDetailPage() {
             {canEdit && (
               <Link
                 href={`/products/${productId}/edit?from=details`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 sm:min-h-9"
+                className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
               >
                 <Edit className="size-4" />
                 {t('edit')}

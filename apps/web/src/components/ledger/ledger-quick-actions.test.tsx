@@ -39,6 +39,7 @@ const post = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { get, post } }));
 
 import LedgerPage from '@/app/[locale]/ledger/page';
+import { openFilters } from '@/components/ui/list-filters.testing';
 
 const ROW = {
   id: 'l1',
@@ -170,6 +171,7 @@ describe('Ledger entries', () => {
     await renderLedger();
     const summary = await screen.findByTestId('ledger-summary');
     const first = await screen.findByTestId('ledger-card');
+    openFilters();
     const all = screen.getByRole('button', { name: 'All · 40' });
     let finishRows!: () => void;
     let finishSummary!: () => void;
@@ -226,7 +228,9 @@ describe('Ledger entries', () => {
     const summary = await screen.findByTestId('ledger-summary');
     expect(summary.textContent).toContain('200.00 EGP');
     expect(summary.textContent).toContain('1,000.00 EGP');
+    openFilters();
     expect(screen.getByRole('button', { name: 'All · 40' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('filters-show'));
     expect(get).toHaveBeenCalledWith('/ledger/statement', { params: {} });
     const card = await screen.findByTestId('ledger-card');
     const toggle = card.querySelector('button')!;

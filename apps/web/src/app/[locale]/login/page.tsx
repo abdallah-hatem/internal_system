@@ -187,7 +187,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading || !hydrated}
-            className="mt-auto flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[6px] bg-primary text-base font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 sm:mt-5"
+            className="racing [--racing-h:3.375rem] mt-auto flex w-full items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-60 sm:mt-5 cursor-pointer"
           >
             {loading ? <Loader2 className="size-5 animate-spin" /> : null}
             {second ? t('login') : t('continue')}

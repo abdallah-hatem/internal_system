@@ -316,7 +316,7 @@ function FiltersButton({
             type="button"
             data-testid="filters-show"
             onClick={() => setOpen(false)}
-            className="ms-auto inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 sm:min-h-10"
+            className="racing ms-auto inline-flex cursor-pointer items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {/* Never the last choice's number while the new one is counted. */}
             {total === undefined || busy ? t('showResultsPlain') : t('showResults', { count: total, n: formatNumber(total) })}

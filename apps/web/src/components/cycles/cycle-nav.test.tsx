@@ -14,6 +14,7 @@ import { RowAction } from '@/components/ui/fields';
 import { FieldWithQuickCreate } from '@/components/ui/quick-create';
 import CyclesPage from '@/components/views/cycles-view';
 import CycleDetailsPage from '@/app/[locale]/cycles/[cycleId]/details/page';
+import { openFilters } from '@/components/ui/list-filters.testing';
 
 /**
  * Opening a cycle opens its page; the wizard is a separate, named way back in;
@@ -225,17 +226,18 @@ describe('Cycles list', () => {
     expect(state.pushes).toEqual(['/en/cycles/c-1/details']);
   });
 
-  it('shows Continue setup only in wizard statuses and filters status via the dropdown (no pill buttons)', async () => {
+  it('shows Continue setup only in wizard statuses and keeps its filters behind one button, its order behind another', async () => {
     for (const status of ['PLANNING', 'SELLING']) {
       state.status = status;
       state.pushes = [];
       wrap(<CyclesPage />);
       const card = (await screen.findAllByTestId('cycle-card'))[0];
       expect(within(card).queryAllByTestId('continue-setup').length, status).toBe(status === 'PLANNING' ? 1 : 0);
-      expect(document.getElementById('cycle-status-filter')).toBeTruthy();
-      expect(document.getElementById('cycle-origin-filter')).toBeTruthy();
-      expect(document.getElementById('cycle-sort-filter')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /All \(/ })).toBeNull();
+      expect(screen.queryByTestId('cycle-status-filter')).toBeNull();
+      expect(screen.getByTestId('list-sort')).toBeTruthy();
+      openFilters();
+      expect(screen.getByTestId('cycle-status-filter')).toBeTruthy();
+      expect(screen.getByTestId('cycle-origin-filter')).toBeTruthy();
       cleanup();
     }
   });

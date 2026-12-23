@@ -301,7 +301,7 @@ function PaymentsPageContent() {
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
+            className="racing inline-flex items-center justify-center gap-2 bg-primary-600 text-white hover:bg-primary-700 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             {t('create')}
@@ -371,7 +371,7 @@ function PaymentsPageContent() {
             <>
               <button data-dialog-cancel="" type="button" onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
               <button type="submit"
-                form="payments-1-form" disabled={allocateMutation.isPending} className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2">
+                form="payments-1-form" disabled={allocateMutation.isPending} className="racing bg-primary-600 text-white justify-center hover:bg-primary-700 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer">
                 {allocateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('confirm')}
               </button>

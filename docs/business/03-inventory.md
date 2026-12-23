@@ -245,9 +245,14 @@ definition, `apps/api/src/common/list-query.ts`.
     most** (a draft and a cancelled order owe nothing).
   - Customers: newest, **owes most**, name; and a filter **owes money / settled**, off the same balance.
   - Products: oldest, newest, name (the Arabic one for an Arabic reader, products without one last), and **most in
-    stock**, every batch added up. Somebody who may not see stock is refused that order, since it would tell him.
+    stock**, every batch added up. Somebody who may not see stock is refused that order, since it would tell them.
   - Ledger: newest, oldest, largest in pounds; and a date range on the day the money moved, or the day the row was
     written when none was entered. Both ends are included, in Cairo's days.
+  - Payments and Purchase orders: newest, and **oldest**.
+  - What a list opens on (Active products, partly paid sales) is said in words beside the count and is not counted as a
+    filter. **Clear all** takes the search, the filters and the order away together (owner 2026-12-22: it did nothing
+    after only the order had changed); **Clear** inside Filters keeps the search. An address with a value no list offers
+    (`?stock=maybe`) filters nothing and says so.
 - **Notifications:** the page lists every notification, a page at a time; it used to page the bell's 50 newest.
 - **The Sales list filters by customer** (owner 2026-10-25): a searchable picker beside status and dates, every shop
   and **Walk-in** as its own choice; `?customer=<id>` (`walk-in` for the walk-in buyer) in the URL, sent as

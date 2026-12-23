@@ -55,7 +55,7 @@ export function LeaveInDialog({
             onClick={() => onPay(chosen)}
             disabled={paying}
             data-testid="leave-in-pay"
-            className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-700 disabled:opacity-50"
+            className="racing inline-flex items-center justify-center gap-2 bg-primary-600 text-primary-foreground hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
           >
             {paying && <Loader2 className="h-4 w-4 animate-spin" />}
             {t('payNow')}

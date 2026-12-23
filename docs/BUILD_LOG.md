@@ -9,6 +9,9 @@
 - **Survey of what still had the old design** (owner), then mockups of all of it; his picks: Suppliers A, Shipping providers A, Lenders A, one lender A, purchase order B, shipping leg C, the only design shown for every other pop-up, filters B (one Filters button, one Sort button), buttons "Racing" on main buttons only. In words in `docs/DESIGN.md`; the mockups go once this ships.
 - **Shared parts first** (`components/ui/form-parts.tsx`, `dialog.tsx`), then three helpers in their own worktrees, `feature/popups-a` (companies and lenders), `-b` (purchase orders and shipping), `-c` (cycles, samples, partners, small confirmations). Filters, sorting and buttons are the main thread's.
 - **Lists sort by figures** (§3): most owed, largest, most in stock, by name; Customers by who owes; the ledger by the day the money moved. `list-sorts.db.spec.ts`, 9 tests, each seen to fail with its rule broken. No "Area" filter on Customers: an address is free text.
+- **One Filters and one Sort button on every list** (`list-toolbar.tsx`): a box under the button on a computer, the sheet on a phone. What the list opens on is said in words beside the count; Clear all resets the order too; a filter value nobody offers no longer counts as one. The old pills, always-open date fields and per-list Clear all are gone (guard in `list-toolbar.test.tsx`).
+- **Racing main buttons:** one style, `.racing` in globals.css, on page and pop-up main buttons. The ends are cut with a clip-path, so the focus ring is drawn inside. Arabic stays upright and leans the other way. Guard: `racing-buttons.test.tsx`.
+- **Browser tests** open filters through `openFilters`, `pickFilter` and `sortBy` in `tests/support/ui.ts` (16 files moved over, not yet run: they run on GitHub).
 
 ### 2026-12-22 — Dashboard as a briefing, one dark, white by default, on `prod`
 

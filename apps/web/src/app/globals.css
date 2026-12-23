@@ -918,7 +918,8 @@ form [aria-invalid="true"][data-validated] {
   --lean: 9px;
   clip-path: polygon(var(--lean) 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
   border-radius: 0 !important;
-  min-height: 2.75rem;
+  min-height: var(--racing-h, 2.75rem);
+  font-size: 0.9375rem;
   padding-block: 0.25rem;
   padding-inline: 1.5rem;
   font-weight: 800;
@@ -945,7 +946,7 @@ form [aria-invalid="true"][data-validated] {
 
 @media (min-width: 640px) {
   .racing {
-    min-height: 2.5rem;
+    min-height: var(--racing-h, 2.5rem);
   }
 }
 

@@ -325,7 +325,7 @@ export function DialogPrimary({
       onClick={onClick}
       disabled={disabled || pending}
       className={cn(
-        'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10',
+        'racing inline-flex cursor-pointer items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50',
         destructive
           ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
           : 'bg-primary text-primary-foreground hover:bg-primary/90',

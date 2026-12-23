@@ -309,7 +309,7 @@ export default function SettlementsPage() {
               type="button"
               onClick={() => calcMutation.mutate(chosenCycle)}
               disabled={!chosenCycle || busy}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="racing inline-flex shrink-0 justify-center cursor-pointer items-center gap-2 whitespace-nowrap bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {calcMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
