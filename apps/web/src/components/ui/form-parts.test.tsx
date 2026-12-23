@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/i18n/locales/en.json';
 import { EffectBar, QtyStepper } from './form-parts';
+
+afterEach(cleanup);
 
 function Count({ start, min, max }: { start: string; min?: number; max?: number }) {
   const [v, setV] = useState(start);
