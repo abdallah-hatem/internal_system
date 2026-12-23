@@ -108,7 +108,7 @@ describe('CYCLE_HAS_UNSOLD_STOCK offers Move leftovers in place', () => {
     fireEvent.click(fix);
     await waitFor(() => expect(mover()).toBeTruthy());
     expect(prompt()).toBeNull();
-    expect(within(mover()!).getByTestId('dialog-subtitle').textContent).toBe('CYC-A');
+    expect(within(mover()!).getByTestId('dialog-subtitle').textContent).toBe('From CYC-A');
   });
 
   it('saving the move brings the prompt back saying so, and paying out again does not accept a write-off', async () => {

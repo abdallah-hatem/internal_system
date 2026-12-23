@@ -6,8 +6,8 @@ import { useApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogAlert, DialogCancel, type DialogProps } from '@/components/ui/dialog';
 import { DialogSave } from '@/components/ui/dialog-save';
-import { FieldMark } from '@/components/ui/fields';
 import { Check, X } from '@/components/ui/icons';
+import { WhyField } from '@/components/ui/popup-fields';
 
 /**
  * One design for every "are you sure?" (owner 2026-12-24, picture 20-0): cancel
@@ -152,42 +152,17 @@ export function ConfirmDialog({
         <ConfirmEffects effects={effects} />
         {children}
         {ask && (
-          <div>
-            <label htmlFor={ask.id} className="mb-1 block text-sm font-medium text-foreground">
-              {tc('why')}
-              <FieldMark required />
-            </label>
-            <textarea
-              ref={field}
-              id={ask.id}
-              name={ask.name ?? 'reason'}
-              data-testid={ask.testId}
-              required
-              rows={2}
-              minLength={ask.minLength}
-              maxLength={ask.maxLength}
-              placeholder={ask.placeholder}
-              // Its own text's direction once it has some (UI audit M5).
-              dir={reason ? 'auto' : undefined}
-              value={reason}
-              aria-invalid={problem ? true : undefined}
-              aria-describedby={problem ? `${ask.id}-problem` : undefined}
-              onChange={(e) => {
-                setReason(e.target.value);
-                setProblem(null);
-                setRefusal(null);
-              }}
-              className={cn(
-                'block w-full rounded-lg border bg-background px-3 py-2 text-base focus:ring-2 focus:ring-ring focus:outline-none md:text-sm',
-                problem ? 'border-destructive' : 'border-border',
-              )}
-            />
-            {problem && (
-              <p id={`${ask.id}-problem`} role="alert" data-slot="form-error" className="mt-1 text-xs text-destructive">
-                {problem}
-              </p>
-            )}
-          </div>
+          <WhyField
+            {...ask}
+            fieldRef={field}
+            value={reason}
+            problem={problem}
+            onChange={(next) => {
+              setReason(next);
+              setProblem(null);
+              setRefusal(null);
+            }}
+          />
         )}
         <DialogAlert message={refusal} testId={refusalTestId} />
       </form>

@@ -9,15 +9,19 @@ import { businessToday } from '@/lib/dates';
 import { useAllRecords } from '@/lib/list-all';
 import { api } from '@/lib/api';
 import { transferTargets, type TransferPreview } from '@/lib/stock-transfer';
-import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { DialogSave } from '@/components/ui/dialog-save';
+import { FieldLabel, FieldMark } from '@/components/ui/fields';
+import { EffectPanel, FormWithEffect } from '@/components/ui/form-parts';
+import { SwitchField, WhyField } from '@/components/ui/popup-fields';
 import {
   CarryPreview,
+  MovableFormSkeleton,
   MovableLinesFields,
-  MovableLinesSkeleton,
+  MovingFigures,
   refreshAfterMove,
   useMovableLines,
   useMovePreview,
@@ -137,24 +141,26 @@ export function MoveLeftoversDialog({
   };
 
   const lineCount = form.products.length + form.samples.length;
+  const edited = () => setRefusal(null);
   return (
     <Dialog
       data-shipment-dialog="move-leftovers"
+      size="wide"
       title={t('moveTitle')}
-      subtitle={cycleCode}
+      subtitle={t('moveFrom', { cycle: cycleCode })}
       onClose={onClose}
       busy={pending}
       onSubmit={cannot ? undefined : (e) => void submit(e)}
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          {!cannot && lineCount > 0 && <DialogPrimary pending={pending} label={t('move')} />}
+          {!cannot && lineCount > 0 && <DialogSave pending={pending} label={t('move')} />}
         </>
       }
       bodyClassName="space-y-4"
     >
       {form.isLoading ? (
-        <MovableLinesSkeleton />
+        <MovableFormSkeleton />
       ) : cannot ? (
         <p role="alert" data-testid="move-cannot" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {cannot}
@@ -163,83 +169,76 @@ export function MoveLeftoversDialog({
         <p data-testid="move-nothing" className="text-sm text-muted-foreground">{t('nothingOnShelf')}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t('moveHint')}</p>
+          <FormWithEffect
+            effect={
+              <EffectPanel title={t('whatMoves')} testId="move-effect">
+                <MovingFigures form={form} />
+                {carrying && form.anyChosen && (
+                  <CarryPreview preview={preview.data} loading={preview.isLoading} error={preview.error} cycleCode={cycleCode} />
+                )}
+                <p className="border-t border-border pt-2.5 text-xs text-muted-foreground">{t('moveHint')}</p>
+              </EffectPanel>
+            }
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="move-target" className="mb-1 block text-sm font-medium text-foreground">
+                  {t('target')}
+                  <FieldMark required />
+                </label>
+                <Select
+                  id="move-target"
+                  value={toCycleId}
+                  onChange={(v) => {
+                    setToCycleId(v);
+                    edited();
+                  }}
+                  placeholder={t('pickTarget')}
+                  searchPlaceholder={tph('searchCycles')}
+                  emptyText={t('noTargets')}
+                  options={targets.map((c) => ({
+                    value: c.id,
+                    label: c.code,
+                    hint: codeLabel('cycleStatus', c.status),
+                  }))}
+                />
+              </div>
+              <FieldLabel label={t('movedOn')} required>
+                <DatePicker name="movedOn" required disableFuture value={movedOn} onChange={(v) => setMovedOn(v || businessToday())} />
+              </FieldLabel>
+            </div>
 
-          <div>
-            <label htmlFor="move-target" className="mb-1 block text-sm font-medium text-foreground">
-              {t('target')}
-              <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-            </label>
-            <Select
-              id="move-target"
-              value={toCycleId}
+            <MovableLinesFields form={form} onEdit={edited} />
+
+            <WhyField
+              id="move-reason"
+              testId="move-reason"
+              maxLength={500}
+              value={reason}
               onChange={(v) => {
-                setToCycleId(v);
-                setRefusal(null);
+                setReason(v);
+                edited();
               }}
-              placeholder={t('pickTarget')}
-              searchPlaceholder={tph('searchCycles')}
-              emptyText={t('noTargets')}
-              options={targets.map((c) => ({
-                value: c.id,
-                label: c.code,
-                hint: codeLabel('cycleStatus', c.status),
-              }))}
+              placeholder={t('reasonHint')}
             />
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                {t('movedOn')}
-                <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-              </label>
-              <DatePicker name="movedOn" required disableFuture value={movedOn} onChange={(v) => setMovedOn(v || businessToday())} />
-            </div>
-            <div>
-              <label htmlFor="move-reason" className="mb-1 block text-sm font-medium text-foreground">
-                {t('reason')}
-                <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-              </label>
-              <input
-                id="move-reason"
-                data-testid="move-reason"
-                type="text"
-                maxLength={500}
-                value={reason}
+              <SwitchField
+                data-testid="move-carry"
+                checked={carrying}
+                disabled={!!carryBlocked}
                 onChange={(e) => {
-                  setReason(e.target.value);
-                  setRefusal(null);
+                  setCarry(e.target.checked);
+                  edited();
                 }}
-                placeholder={t('reasonHint')}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
+                label={t('carryCosts')}
+                hint={carryBlocked ? undefined : carrying ? t('carryHint', { cycle: cycleCode }) : t('carryOffHint')}
               />
+              {carryBlocked && (
+                <p data-testid="carry-blocked" className="mt-1 text-xs text-muted-foreground">{carryBlocked}</p>
+              )}
             </div>
-          </div>
-
-          <MovableLinesFields form={form} onEdit={() => setRefusal(null)} totalLabel={t('totalCost')} />
-
-          <div className="space-y-2">
-            <Checkbox
-              data-testid="move-carry"
-              checked={carrying}
-              disabled={!!carryBlocked}
-              onChange={(e) => {
-                setCarry(e.target.checked);
-                setRefusal(null);
-              }}
-              label={t('carryCosts', { cycle: cycleCode })}
-            />
-            {carryBlocked ? (
-              <p data-testid="carry-blocked" className="text-xs text-muted-foreground">{carryBlocked}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">{carrying ? t('carryHint') : t('carryOffHint')}</p>
-            )}
-            {carrying && form.anyChosen && (
-              <CarryPreview preview={preview.data} loading={preview.isLoading} error={preview.error} cycleCode={cycleCode} />
-            )}
-          </div>
-
+          </FormWithEffect>
           <DialogAlert message={refusal} />
         </>
       )}
