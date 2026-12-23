@@ -9,7 +9,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_PORT=3001
 WEB_PORT=3000
-# The customer-facing storefront. Its own port because it is its own app, on
+# The online shop (apps/site). Its own port because it is its own app, on
 # its own origin — which is also why a token stored by one is invisible to the
 # other, and that is the correct behaviour rather than an inconvenience.
 STORE_PORT=3002
@@ -69,7 +69,7 @@ tell application "Terminal"
   set custom title of apiTab to "$TAG — api"
   set webTab to do script "cd '$ROOT/apps/web' && npm run dev"
   set custom title of webTab to "$TAG — web"
-  set storeTab to do script "cd '$ROOT/apps/storefront' && PORT=$STORE_PORT npm run dev"
+  set storeTab to do script "cd '$ROOT/apps/site' && npm run dev -- -p $STORE_PORT"
   set custom title of storeTab to "$TAG — store"
   activate
 end tell
