@@ -17,8 +17,8 @@ for app in "${apps[@]}"; do
   docker tag "$image:$app-$sha" "sf-practice-$app"
   docker rmi "$image:$app-$sha" >/dev/null
   docker compose -p sf-practice up -d "practice-$app" 2>&1 | tail -1
-  # The live API's image can carry the old practice name too; docker refuses to remove one in use.
-  [[ -z $old || $old == "$(docker images -q "sf-practice-$app")" ]] || docker rmi "$old" >/dev/null 2>&1 || true
+  # The old practice API may be the live API's image under a second name: remove only one left with no name.
+  if [[ -n $old && -z $(docker inspect "$old" --format '{{join .RepoTags " "}}') ]]; then docker rmi "$old" >/dev/null || true; fi
 done
 echo "$sha" > built.sha
 echo "PULLED $sha"
