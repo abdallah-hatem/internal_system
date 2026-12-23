@@ -246,7 +246,7 @@ payments and sales into one figure he found meaningless. Right now is six tiles,
 sales, To collect, Owed to lenders, Stock, Low stock alerts, Active cycles** (supersedes the 2026-10-23 list
 below).
 - **Cash from sales** = the payments customers made that are not reversed (`payments.status = 'RECORDED'`, the
-  all-time Collected's reading) **minus the cash refunded to them for returns** (`REFUND_PAID` ledger rows),
+  all-time Collected is this same figure since 2026-12-23) **minus the cash refunded to them for returns** (`REFUND_PAID` ledger rows),
   all time, leaving out an entry undone together with its undo (`common/undone-entries.ts`, as cash on hand).
   A credit-note return takes nothing off (the money stays collected; only the shop's debt went down). Read from
   the payments, not their `PAYMENT_RECEIVED` ledger rows, because reversing a payment writes no undo row. More
@@ -294,9 +294,12 @@ right-now figures with nothing saying which. Now two headed groups:
 - **Phone:** Right now first, then This month. Shown: the first four Right now tiles and the four of This month;
   Items in stock, Low stock alerts and Active cycles wait behind "See more (3)". Seven in two columns leave one
   alone, so Active cycles takes the row. Every tile keeps its icon and links where it did.
-- GUESS: **This month's Collected** is payments not undone whose received day (`receivedOn`, a Cairo calendar
-  day) falls in the month — the all-time Collected's reading cut to the month. Profit and loss shows no
-  Collected, so there is nothing on Analytics to compare it with.
+- **DECIDED 2026-12-23** (owner: "make Collected subtract refunds"): **Collected** is the payments not undone minus the
+  cash handed back to customers, the same definition as Cash from sales (`common/cash-from-sales.ts`). **This month's
+  Collected** counts a payment on its received day (`receivedOn`, a Cairo calendar day) and a refund on the day it was
+  handed back, so money paid last month and refunded this month takes this month down, below zero if nothing else came in.
+  A refund undone counts nowhere; a credit note takes nothing off. Until then refunds were not subtracted, which online
+  cancellations would have made plainly wrong. Profit and loss shows no Collected to compare it with.
 - GUESS: **Cash paid out for a period** is the money-out rows whose ledger day (`occurredOn`, else the Cairo day
   entered) falls in it; an entry undone and its undo are left out together whatever periods they fall in, as
   the all-time figure does. Shown inside "How it adds up" rather than as a fifth tile.

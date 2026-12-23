@@ -1167,17 +1167,15 @@ export class AnalyticsService {
   }
 
   /**
-   * What customers paid: payments not undone, on the day each was received
-   * (`receivedOn`, a Cairo calendar day). No period is all time. One reading
-   * for the dashboard's all-time Collected and its This month (rule 11).
+   * This month's Collected: what customers paid less the cash handed back to
+   * them (owner 2026-12-23), each on its own day. The all-time figure is the
+   * same definition with no period (rule 11).
    */
-  private async collectedEgp(period?: DayPeriod): Promise<Prisma.Decimal> {
-    const days = period ? calendarRange(period.from, period.to) : undefined;
-    const { _sum } = await this.prisma.payment.aggregate({
-      where: { status: 'RECORDED', ...(days ? { receivedOn: days } : {}) },
-      _sum: { amount: true },
+  private collectedEgp(period: DayPeriod): Promise<Prisma.Decimal> {
+    return cashFromSalesEgp(this.prisma, {
+      payments: { receivedOn: calendarRange(period.from, period.to) },
+      refunds: ledgerDayWhere(period),
     });
-    return new Prisma.Decimal(_sum?.amount ?? 0);
   }
 
   async getDashboardKPIs(now = new Date()) {
@@ -1253,7 +1251,7 @@ export class AnalyticsService {
     // it. The two differ by the receivables below, and keeping them apart is
     // the whole point: a good month of selling and an empty till look
     // identical if only one number is shown.
-    const collected = money(await this.collectedEgp());
+    const collected = money(await cashFromSalesEgp(this.prisma));
 
     // This calendar month in Cairo, as Analytics' profit and loss reads its
     // This month — the same days through the same computation (owner
@@ -1309,7 +1307,7 @@ export class AnalyticsService {
          * dashboard's Cash from sales (owner 2026-11-06,
          * `common/cash-from-sales.ts`).
          */
-        cashFromSalesEgp: money(await cashFromSalesEgp(this.prisma)),
+        cashFromSalesEgp: collected,
         /**
          * The profit inside Cash from sales, and the rest of it still to
          * come with the receivables: each realised sale's profit split by the

@@ -53,7 +53,7 @@ only one figure is given:
 | Figure | Means |
 |---|---|
 | Revenue | what has been sold |
-| Collected | what has actually arrived |
+| Collected | what has actually arrived, less cash refunded to customers (owner 2026-12-23) |
 | Receivables | the gap: sold, not yet paid for |
 
 Note the two are separated by a step: a payment adds to Collected when it is

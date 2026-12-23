@@ -107,6 +107,7 @@ function matchTx(t: Tx, w: W = {}): boolean {
   if (w.direction && t.direction !== w.direction) return false;
   if (w.category?.in && !w.category.in.includes(t.category)) return false;
   if (w.category?.notIn && w.category.notIn.includes(t.category)) return false;
+  if (typeof w.type === 'string' && t.type !== w.type) return false;
   if (w.type?.notIn && w.type.notIn.includes(t.type)) return false;
   if (w.reversalOfId === null && t.reversalOfId !== null) return false;
   if (w.reversalOfId && t.reversalOfId === null) return false;
@@ -1045,6 +1046,58 @@ describe('the dashboard’s This month — P&L’s This month, to the piastre (o
     expect(month.netProfit).not.toBe(0);
     // Collected: the 1st and the 31st; not September's, not the undone one.
     expect(month.collected).toBe(2_000.5);
+  });
+
+  /** Cash handed back for a return: written with no occurredOn, so its day is the Cairo day it was entered. */
+  const refund = (at: Date, amount: number, over: Partial<Tx> = {}) =>
+    tx('OUTFLOW', 'refund', amount, null, {
+      type: 'REFUND_PAID',
+      createdAt: at,
+      ...over,
+    });
+
+  it('a refund comes off Collected, in the month the money went back (owner 2026-12-23)', async () => {
+    const w = edges();
+    w.tx.push(
+      refund(cairo('2026-10-31', 23, 30), 300),
+      // Handed back in September, 23:30 on its last day: not October's.
+      refund(cairo('2026-09-30', 23, 30), 50),
+    );
+    const dash = (await service(w).getDashboardKPIs(LAST)).data;
+    expect(dash.month.collected).toBe(2_000.5 - 300);
+    expect(dash.collected).toBe(9_000.5 - 350);
+    // One definition: the all-time figure is the Cash from sales tile.
+    expect(dash.collected).toBe(dash.cashFromSalesEgp);
+  });
+
+  it('paid last month and refunded this month: this month reads below zero, never clamped to 0', async () => {
+    const w = edges();
+    w.payments = [
+      { receivedOn: dateCol('2026-09-30'), amount: 700, status: 'RECORDED' },
+    ];
+    w.tx.push(refund(cairo('2026-10-02', 12, 0), 700));
+    const dash = (await service(w).getDashboardKPIs(LAST)).data;
+    expect(dash.month.collected).toBe(-700);
+    expect(dash.collected).toBe(0);
+  });
+
+  it('a refund undone, even in another month, was never handed back; other money out never touches Collected', async () => {
+    const w = edges();
+    const wrong = refund(cairo('2026-10-02', 12, 0), 400);
+    w.tx.push(
+      wrong,
+      refund(cairo('2026-11-01', 0, 10), 400, {
+        direction: 'INFLOW',
+        reversalOfId: wrong.id,
+      }),
+      tx('OUTFLOW', 'revenue', 600, null, {
+        type: 'SALE_RETURN',
+        createdAt: cairo('2026-10-03', 12, 0),
+      }),
+    );
+    const dash = (await service(w).getDashboardKPIs(LAST)).data;
+    expect(dash.month.collected).toBe(2_000.5);
+    expect(dash.collected).toBe(9_000.5);
   });
 
   it('on the 1st just after midnight the month is a few minutes old: the 00:30 sale is all of it', async () => {
