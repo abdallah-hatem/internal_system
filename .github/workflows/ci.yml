@@ -298,3 +298,96 @@ jobs:
         working-directory: apps/site
         # Fonts are self-hosted (src/fonts, next/font/local): the build fetches nothing.
         run: npm run build
+
+  # The shop against the real API and a real database: orders, InstaPay pictures,
+  # emails (into a file, never sent) and everything that can happen at the same
+  # moment (owner 2026-12-23). Its own database, so it never waits for `test`.
+  shop-orders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16-alpine
+        env:
+          POSTGRES_DB: motorcycle_parts_shop_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d motorcycle_parts_shop_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motorcycle_parts_shop_ci
+      JWT_SECRET: ci-only-throwaway-value-not-used-outside-continuous-integration
+      JWT_EXPIRATION: 24h
+      CRON_SECRET: local-cron-secret
+      TZ: Africa/Cairo
+      API_BASE: http://localhost:3161/api/v1
+      NEXT_PUBLIC_API_URL: http://localhost:3161/api/v1
+      STORE_URL: http://localhost:3162
+      STORE_ORIGIN: http://localhost:3162
+      SHOP_ORIGIN: http://localhost:3162
+      FAKE_INBOX: /tmp/shop-inbox.jsonl
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/api/package-lock.json
+            apps/site/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm --prefix packages/shared run build
+          npm --prefix apps/api ci
+          npm --prefix apps/site ci
+
+      - name: Database
+        working-directory: apps/api
+        run: |
+          npx prisma migrate deploy
+          npx prisma db seed
+          npm run db:seed:shop
+
+      - name: Build API and shop
+        run: |
+          npm --prefix apps/api run build
+          npm --prefix apps/site run build
+
+      - name: Install Playwright browser
+        working-directory: apps/site
+        run: npx playwright install --with-deps chromium
+
+      - name: Start API and shop
+        run: |
+          touch "$FAKE_INBOX"
+          export SHOP_TICKET_SECRET=$(openssl rand -hex 32) SHOP_SESSION_SECRET=$(openssl rand -hex 32)
+          (cd apps/api && PORT=3161 SHOP_EMAIL_API_KEY=fake SHOP_EMAIL_FROM='Shop <shop@example.test>' \
+            NODE_OPTIONS="--require $PWD/../site/tests/real-api/fake-inbox.cjs" exec node dist/src/main) > /tmp/api.log 2>&1 &
+          (cd apps/site && exec npx next start -p 3162) > /tmp/shop.log 2>&1 &
+          for url in http://localhost:3161/api/docs http://localhost:3162/ar; do
+            for i in $(seq 1 60); do curl -fsS -o /dev/null "$url" 2>/dev/null && break; sleep 1; done
+            curl -fsS -o /dev/null "$url" || { tail -50 /tmp/api.log /tmp/shop.log; exit 1; }
+          done
+
+      - name: Shop orders, races, pictures and emails
+        working-directory: apps/site
+        run: DB_CONTAINER="${{ job.services.postgres.id }}" npm run test:e2e:real
+
+      - name: The books after it all
+        run: DB=motorcycle_parts_shop_ci CONTAINER="${{ job.services.postgres.id }}" scripts/check-data.sh
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: shop-orders
+          path: |
+            apps/site/test-results/
+            /tmp/api.log
+            /tmp/shop.log
+          retention-days: 7

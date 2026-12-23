@@ -23,6 +23,7 @@ import {
   searchOf,
   sortOf,
 } from '../../common/list-query';
+import { freeOnBatch, liveHeldByBatch } from '../../common/batch-stock';
 import { stockValueEgp } from '../../common/stock-value';
 import { availableByProduct } from '../../common/available-stock';
 import { unitsAtShopsByProduct } from '../../common/samples-out';
@@ -676,6 +677,11 @@ export class InventoryService {
     // samples orders' allocations; `allStock` is shelf + at shops.
     const atShops = await unitsAtShopsByProduct(this.prisma, where);
 
+    const held = await liveHeldByBatch(
+      this.prisma,
+      batches.map((b) => b.id),
+    );
+
     // Group by product for totals
     const productTotals: Record<string, any> = {};
     for (const batch of batches) {
@@ -693,9 +699,13 @@ export class InventoryService {
         };
       }
       productTotals[batch.productId].totalStock += Number(batch.remainingQty);
-      productTotals[batch.productId].reservedStock += Number(batch.reservedQty);
+      // What a sale can draw, as `availableByProduct` and the sale itself read
+      // it: units an online order or a shop's request holds right now are not
+      // available. Counting them offered New order units it then refused.
+      const heldQty = held.get(batch.id) ?? 0;
+      productTotals[batch.productId].reservedStock += Number(heldQty);
       productTotals[batch.productId].availableStock += Number(
-        batch.saleableQty,
+        freeOnBatch({ ...batch, heldQty }),
       );
       // Two dates, because they answer different questions and a shop asking
       // "how old is this stock" means different things by them.

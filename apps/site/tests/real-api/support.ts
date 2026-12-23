@@ -107,7 +107,23 @@ export async function office(request: APIRequestContext) {
       await act(number, 'cancel', { reason: 'e2e clean-up' });
     }
   };
-  return { get, act, ordersFor, orderByNumber, stock, settings, putSettings, cancelOpen, headers };
+  /** Undoes an order wherever it got to, the way a partner would, so a run leaves the shelf as it found it. */
+  const giveBack = async (number: string) => {
+    const o = await orderByNumber(number);
+    const reason = 'e2e clean-up';
+    if (o.status === 'SHIPPED' && o.paymentMethod === 'COD') await act(number, 'returned', { reason });
+    else if (o.status === 'PAID') await act(number, 'cancel', { reason, refunded: true });
+    else if (o.status === 'CONFIRMED') await act(number, 'cancel', { reason });
+    else if (o.status === 'DELIVERED') {
+      const sale = await get<{ items: { id: string; quantity: string }[] }>(`/sales/orders/${o.saleOrderId}`);
+      const res = await request.post(`${API}/returns`, {
+        headers,
+        data: { saleOrderId: o.saleOrderId, reason, refundMethod: 'CASH', items: sale.items.map((i) => ({ saleItemId: i.id, qty: Number(i.quantity) })) },
+      });
+      expect(res.status(), `return ${number}: ${await res.text()}`).toBeLessThan(300);
+    } else await cancelOpen(number);
+  };
+  return { get, act, ordersFor, orderByNumber, stock, settings, putSettings, cancelOpen, giveBack, headers };
 }
 
 export type PlacedOrder = PublicShopOrder;

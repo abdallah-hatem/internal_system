@@ -24,7 +24,7 @@ export default defineConfig({
   // THEME=light|dark is the system's theme; the shop opens white under either until the buyer chooses (SHOTS=<dir>).
   use: { baseURL: STORE, trace: 'retain-on-failure', locale: 'ar-EG', colorScheme: process.env.THEME === 'light' ? 'light' : 'dark' },
   projects: [
-    { name: 'api', testMatch: /mock-parity\.spec\.ts/ },
+    { name: 'api', testMatch: /(mock-parity|races)\.spec\.ts/ },
     { name: 'phone-390', testMatch: /(purchase|abuse|guest)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
     { name: 'desktop-1440', testMatch: /(purchase|abuse|guest)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],

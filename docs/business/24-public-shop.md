@@ -208,6 +208,15 @@ proof file, or another buyer's order. A refusal about stock names the product, n
   suites). Cloudflare Turnstile only if fake orders appear.
 - A honeypot field (`website`) a person never sees: anything in it is refused (`SPAM`).
 
+### At the same moment (2026-12-23)
+
+Tested on a throwaway database on every push (`apps/site/tests/real-api/races.spec.ts`), never on the real books:
+
+- Buyers after the last pieces, or a buyer and a counter sale: only what is there is sold; the rest are told there is not enough.
+- Two partners pressing buttons on one order: one wins, the other is told the order changed. The sale, the money, the delivery fee and a refund are each recorded once.
+- A picture after the 20 minutes is refused and the pieces are free; one sent in time keeps them until a partner decides.
+- **OPEN:** the same transfer picture sent for two orders is not noticed. A partner still checks the money in the bank.
+
 ### Where it lives
 
 - Model: a new `ShopOrder` (+ lines, history events, payment proofs), **not** an extension of `OrderRequest` — GUESS,

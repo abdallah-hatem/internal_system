@@ -18,9 +18,10 @@ counter sales to shops and marketplace sales; there is no separate dispatch
 step in the business, so there is none in the system. Confirming reduces the
 stock physically held. Cancelling or returning restores it.
 
-**Reservations are not in use.** `InventoryReservation` exists in the schema for
-holding stock against a quote, which is a real future feature, but nothing
-drives it today and reserved quantity is honestly zero.
+**Available means what a sale can take now (2026-12-23).** Units held by an online order (§24) or a shop's request
+(`inventory_reservations`, while live) are not available: the product page, New order and the assistant read the shelf
+less those holds, the same rule the sale itself applies. Stock on the shelf (`totalStock`) and its value still count
+them, since a hold moves nothing. Before this, New order offered held units and the sale was then refused.
 
 **DECIDED 2026-10-18 (owner), built 2026-10-20 — the product page has no Suppliers or Compatibility card.** Both
 cards are gone from a product's page; the data stays where it is (a product's suppliers and motorcycle models are still

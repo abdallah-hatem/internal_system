@@ -79,6 +79,7 @@ function matches(row: Row, where: Where | undefined): boolean {
       if ('gt' in c && !(value instanceof Date))
         return Number(value) > Number(c.gt);
       const t = (value as Date).getTime();
+      if ('gt' in c && t <= (c.gt as Date).getTime()) return false;
       if ('gte' in c && t < (c.gte as Date).getTime()) return false;
       if ('lt' in c && t >= (c.lt as Date).getTime()) return false;
       if ('lte' in c && t > (c.lte as Date).getTime()) return false;
@@ -92,6 +93,8 @@ interface Db {
   cycles: Row[];
   products: Row[];
   batches: Row[];
+  /** Units held by an online order or a shop's request. */
+  reservations?: Row[];
   customers: Row[];
   orders: Row[];
   suppliers: Row[];
@@ -168,6 +171,7 @@ function fakePrisma(db: Db) {
     },
     product: { findMany: findMany(() => db.products) },
     inventoryBatch: { findMany: findMany(() => db.batches) },
+    inventoryReservation: { findMany: findMany(() => db.reservations ?? []) },
     // Samples at shops (§4): none in these worlds.
     saleItemAllocation: { findMany: findMany(() => []) },
     // The shipment read says whether a leg's cost can change (§2,
@@ -589,6 +593,7 @@ describe('get_stock', () => {
       remainingQty: 8,
       reservedQty: 1,
       saleableQty: 7,
+      verificationStatus: 'VERIFIED',
       landedUnitCostEgp: 55.5,
       createdAt: received,
       product: { name: 'Brake pad' },
@@ -603,6 +608,32 @@ describe('get_stock', () => {
     });
     return d;
   }
+
+  it('get_stock: units an online order holds are not available, and a lapsed or released hold is', async () => {
+    const d = db();
+    const hold = (qty: number, over: Row = {}) => ({
+      batchId: 'batch-1',
+      qty,
+      status: 'ACTIVE',
+      expiresAt: null,
+      ...over,
+    });
+    d.reservations = [
+      hold(2),
+      hold(1, { expiresAt: new Date(Date.now() + 60_000) }),
+      hold(4, { expiresAt: new Date(Date.now() - 60_000) }),
+      hold(4, { status: 'RELEASED' }),
+    ];
+    const { services } = harness(d);
+    const [row] = (
+      await (services.get(InventoryService) as InventoryService).getStock({})
+    ).data as Array<Record<string, number>>;
+    expect(row).toMatchObject({
+      totalStock: 8,
+      reservedStock: 3,
+      availableStock: 4,
+    });
+  });
 
   it("get_stock arrival and receipt dates equal /inventory's", async () => {
     const { assistant, services } = harness(db());
@@ -844,14 +875,19 @@ describe('find_products', () => {
       id: 'b1',
       productId: PRODUCT_ID,
       remainingQty: 8,
-      reservedQty: 1,
-      saleableQty: 7,
+      reservedQty: 0,
+      saleableQty: 8,
+      verificationStatus: 'VERIFIED',
       // A real batch always carries its landed cost; the stock value (2026-10-19) reads it.
       landedUnitCostEgp: 40,
       createdAt: new Date(),
       product: { name: 'Brake Pad Front' },
       cycle: { code: 'C', shippingLegs: [] },
     });
+    // One of the eight is held by an online order.
+    d.reservations = [
+      { batchId: 'b1', qty: 1, status: 'ACTIVE', expiresAt: null },
+    ];
     return d;
   }
 
