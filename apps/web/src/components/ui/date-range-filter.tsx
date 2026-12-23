@@ -111,6 +111,12 @@ export function DateRangeFilter({
     setChoice(v as Preset);
     onChange(presetRange(v as Preset));
   };
+  // A day picked by hand keeps the fields, even when the two days now say
+  // "Today": reopened from Filters, the choice is only known from the days.
+  const pickDays = (next: DayRange) => {
+    setChoice('custom');
+    onChange(next);
+  };
   const ranges = [
     { value: 'any', label: t('dateAny') },
     ...PRESETS.map((p) => ({ value: p, label: t(`datePresets.${p}`) })),
@@ -144,7 +150,7 @@ export function DateRangeFilter({
         value={value.from}
         max={value.to || undefined}
         placeholder={t('dateFrom')}
-        onChange={(from) => onChange({ ...value, from })}
+        onChange={(from) => pickDays({ ...value, from })}
       />
       <DatePicker
         className="min-w-0 sm:w-44"
@@ -152,7 +158,7 @@ export function DateRangeFilter({
         value={value.to}
         min={value.from || undefined}
         placeholder={t('dateTo')}
-        onChange={(to) => onChange({ ...value, to })}
+        onChange={(to) => pickDays({ ...value, to })}
       />
       </>}
       {fields && set && !inFilters && (

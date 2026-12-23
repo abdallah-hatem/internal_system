@@ -81,6 +81,16 @@ describe('the menu', () => {
     expect(fields()).toBe(0);
   });
 
+  it('picking the second day by hand keeps the fields, even when the two days are today (reopened Filters)', async () => {
+    render(<List start={{ from: '2026-12-22', to: '' }} />);
+    fireEvent.click(document.querySelector('[data-date-picker="xTo"]')!);
+    fireEvent.click((await screen.findByRole('grid')).querySelector('[data-day="2026-12-22"]')!);
+    expect(seen).toHaveBeenLastCalledWith({ from: '2026-12-22', to: '2026-12-22' });
+    expect(fields()).toBe(2);
+    await choose(en.common.datePresets.today);
+    expect(fields()).toBe(0);
+  });
+
   it('on the 1st, "This month" is called what was picked, not "Today"', async () => {
     vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
     render(<List />);

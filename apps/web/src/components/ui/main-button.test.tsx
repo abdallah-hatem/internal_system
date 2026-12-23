@@ -63,4 +63,10 @@ describe('the main button', () => {
     expect(css).toMatch(/\.main-button:focus-visible\s*\{\s*outline: 2px/);
     expect(css).not.toMatch(/\.racing\b/);
   });
+
+  it('is as normal at the foot of a phone pop-up, where it takes the width (owner 2026-12-24)', () => {
+    const feet = [...css.matchAll(/([^{}]*\[data-dialog-footer\][^{}]*)\{([^{}]*)\}/g)];
+    expect(feet.length).toBeGreaterThan(3);
+    for (const [, where, rule] of feet) expect(rule, where.trim()).not.toMatch(/italic|uppercase|--font-display/);
+  });
 });

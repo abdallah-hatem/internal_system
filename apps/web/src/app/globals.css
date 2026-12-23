@@ -1076,29 +1076,12 @@ form [aria-invalid="true"][data-validated] {
 
   [data-dialog-footer] > button:last-child:not([data-dialog-cancel]),
   [data-dialog-footer] [data-form-actions] > button:last-child {
-    font-weight: 800;
-  }
-
-  :lang(en) [data-dialog-footer] > button:last-child:not([data-dialog-cancel]),
-  :lang(en) [data-dialog-footer] [data-form-actions] > button:last-child {
-    font-family: var(--font-display), var(--font-ar), sans-serif;
-    font-size: 1.25rem;
-    font-style: italic;
-    text-transform: uppercase;
+    font-weight: 700;
   }
 
   /* A footer with its own layout (a total above two buttons: New order). */
   [data-dialog-footer] > div:not([data-form-actions]) > button {
     border-radius: 14px;
-  }
-
-  :lang(en) [data-dialog-footer] > div:not([data-form-actions]) > button:last-child {
-    font-family: var(--font-display), var(--font-ar), sans-serif;
-    font-size: 1.125rem;
-    font-weight: 800;
-    font-style: italic;
-    line-height: 1.1;
-    text-transform: uppercase;
   }
 
   @media (prefers-reduced-motion: reduce) {
