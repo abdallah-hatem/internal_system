@@ -308,7 +308,9 @@ Settled while building it (L7, autonomous run 2026-10-12) — **guesses, each OP
 | A payout explains itself | Calculating a settlement keeps its costs line by line (`settlements.cost_breakdown`), from the same rows the projection subtracts, adding up to its expenses exactly: each cycle-charged category (extra freight, customs, any other), goods lost on the way, the exchange difference on repaying friends, refunds and other income as gains. The settlement card drops the lump "Expenses"; under the participants each one's lines read: share of the cycle profit (%), investor's fee taken or received, capital back, share of running costs (period), paid. The Partners page lists each person's payouts with the same lines, read from the same settlement. Leftovers moved out are a note beside the figures (at cost: no profit, no loss), read live. A settlement calculated before this has no itemised costs and says so in one line until recalculated. | §8: no lump "expenses" line; every figure from the settlement's own projection. |
 
 **Reversing a settlement writes balancing entries and reopens the cycle.** It
-never rewrites history. A reason is required.
+never rewrites history. A reason is required. Since 2026-12-24 (owner, mockup 20-0)
+the dialog says first what it does: a paid settlement's payouts go back, what was
+left in comes off the accounts, the cycle is selling again; one not yet paid only stops.
 
 **Paying out is not a cycle expense.** It distributes profit already earned;
 counting it as a cost re-charges the cycle for its own success.
@@ -425,7 +427,10 @@ run — owner said not for now):
   and out of the cycle (a `contribution` OUTFLOW).
 - **Phase 2 — a payout left in**: Mark paid takes `leaveInPartnerUserIds`; each named core partner's net payout goes
   into his account (`PAYOUT_LEFT_IN`). Reversing the settlement takes it back out — refused while that would leave
-  his account below zero.
+  his account below zero. On screen since 2026-12-24 (owner, mockup 23-0): "Pay out" lists everyone the settlement pays
+  with what they are handed (the breakdown's own figure, after what a remainder keeps), each core partner either takes
+  it or leaves it, and the foot says what leaves the business and what stays in running accounts. An investor is listed
+  and always takes it. A payout of nothing or less offers no choice. A refusal is said in that dialog.
 - **Who**: core partners only, every endpoint (`PARTNER_ACCOUNT_ROLES`).
 - **An expense he paid** (2026-10-27, branch `feature/expense-paid-by`, not shipped): a business expense paid from his
   own pocket credits his account (`EXPENSE_PAID`, + his balance, untied money); it comes out only by reversing the
@@ -594,8 +599,8 @@ only — capital, profit shares, settlements and every money check are unchanged
 The Funding card's Change split wrote each participant's % through its own participant PUT and only the dialog checked
 they added up to 100; the server refused a partial or off-100 split only at settlement, weeks later (CLAUDE.md §3). One
 endpoint now saves the whole split: `PUT /cycles/:id/split` with `{ split: [{ participantId, customProfitPct }] }`
-(`customProfitPct` null for none). The dialog sends it once; a refusal is said in the dialog's toast and the dialog
-stays open with what was typed.
+(`customProfitPct` null for none). The dialog sends it once; a refusal is said in the dialog (its own line since
+2026-12-24, a toast before) and it stays open with what was typed.
 
 | Rule | Built | Status |
 |---|---|---|
@@ -688,7 +693,7 @@ lines (PROFIT_DRAWN, CAPITAL_TAKEN_EARLY), their ledger categories and Analytics
 | Question | Rule | Why |
 |---|---|---|
 | What the card shows | Profit collected and capital recovered (one short line each: what customers have paid for); then per participant — partners and investors — profit he can take now, capital he can take now, taken so far (profit / capital), and **the total he can take now**; what he owes from an earlier payout, when he does. Since 2026-11-16 an investor shows his profit too, net of his fee, and takes it like a partner — profit first, then capital (the profit-draw rule above; was "No profit share", capital only). At settlement his draws come off his payout as a partner's do (PROFIT_DRAWN). One history of everything taken, each row labelled Profit or Capital, each undoable on its own. | **DECIDED** owner 2026-11-10. |
-| One take | Pick the person and an amount up to his total. **Profit first, then capital**: as much as his profit room allows, the rest from his capital room (`common/take-money.ts`, `splitTake`). The dialog shows the cut before Take is pressed — 60,000 of 20,000 profit + 50,000 capital reads "20,000 profit + 40,000 capital". | **GUESS 2026-11-10** on the order: profit is his to keep whatever the cycle does next, while capital taken early is what he may owe back if the cycle ends in a loss — so taking profit first leaves him owing least. OPEN for the owner to confirm. |
+| One take | Pick the person and an amount up to his total. **Profit first, then capital**: as much as his profit room allows, the rest from his capital room (`common/take-money.ts`, `splitTake`). The dialog shows the cut before Take is pressed — 60,000 of 20,000 profit + 50,000 capital reads "20,000 profit + 40,000 capital". Since 2026-12-24 it also shows what is left after, or how far past what there is. | **GUESS 2026-11-10** on the order: profit is his to keep whatever the cycle does next, while capital taken early is what he may owe back if the cycle ends in a loss — so taking profit first leaves him owing least. OPEN for the owner to confirm. |
 | Recorded | `POST /cycles/:id/take` writes the profit part (a DRAW and its `profit_draw` cash row) and the capital part (a CAPITAL row and its `capital_back_early` cash row) **in one transaction**, under the cycle's lock then his account's, through the same writers and checks as taking either on its own — so a person never gets half a take. A part of nothing is no row. The note and the day go on both parts. | Owner 2026-11-10 brief: "a person never gets half a take". |
 | Refusals | More than his total: `TAKE_OVER_AVAILABLE` (`available`, `profit`, `capital`) and nothing recorded. Not on the cycle: `CAPITAL_BACK_NOT_ON_CYCLE`. Locked: `PROFIT_DRAW_CYCLE_LOCKED`. The amount: `PROFIT_DRAW_AMOUNT_NOT_POSITIVE`, `PROFIT_DRAW_AMOUNT_PRECISION`; dated forward: `DATE_IN_FUTURE`, label `MONEY_TAKEN`. No split yet (`CYCLE_NOT_FUNDED`, …): his profit room counts as nothing, capital can still be taken. | GUESS: one new code for the total, since neither existing one can say "profit plus capital". |
 | Undo | Each part on its own, from the existing `POST /profit-draws/:id/reverse` (once, with a reason). | The records stay two. |

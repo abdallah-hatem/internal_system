@@ -482,8 +482,10 @@ day a one-off returned one of Ahmad Zogmar's two Y30s by hand, `7e33ddb`). Built
 `feature/partial-sample-return`, **no migration** (every record it writes already existed: the one-off and "They're
 buying" with Keep as sample write the same ones).
 - **"Returned" asks what came back.** It opens the products the shop holds on the order, once each (its lines summed),
-  with the units at the shop and a quantity that **defaults to all of it**; lower it, or 0 for what stays. Below them:
-  "N go back on the shelf; M stay at the shop as samples", or the old sentence when everything comes back. Every unit
+  with the units at the shop and a quantity that **defaults to all of it**; lower it, or 0 for what stays. Since
+  2026-12-24 (owner, mockup 18-0) each is counted with − and +, **Clear** sets every one to 0, and the foot of the
+  dialog says "N of M go back on the shelf". Below them: what stays at the shop, or the old sentence when everything
+  comes back. Every unit
   at 0 says "Nothing is coming back" and **Put back on the shelf** cannot be pressed; more than is at the shop, a
   negative or an empty field says "From 0 to N" under it and cannot be sent. The server's refusal shows in the dialog,
   translated, with what was typed kept. **Cancel (or ×, Escape) forgets what was typed**: the next visit opens on all
@@ -618,7 +620,9 @@ to, the table above:
 **Office screen (built 2026-10-22, on its branch until the owner has tried it locally).** "Adjust price" in the
 sale order popup's actions (`components/sales/adjust-price.tsx`): pick the line, type the new unit price, the day
 and an optional note; the server's own preview (`…/preview`) shows units covered, what it takes off and what the
-shop owes before → after as the person types (350 ms after the typing pauses), and Save sends exactly that. The
+shop owes before → after as the person types (350 ms after the typing pauses), and Save sends exactly that. Since
+2026-12-24 (owner, mockup 19-0) the preview is a panel beside the form that also says what one unit goes down by and
+what the line was and becomes: units × the new price, plus what the server takes off. The
 screen's own choices, each a GUESS until the owner says otherwise:
 
 - GUESS: the button shows only on a confirmed or partly paid sale, for a core partner — the statuses the server
