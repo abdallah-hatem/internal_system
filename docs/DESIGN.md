@@ -82,6 +82,12 @@ The owner picked these from mockups, since deleted. This list is the record.
 | Order details | Total, paid and still owed on top; items beside what happened; one main button, the rest under More |
 | Customer form | The customer's card builds beside the form |
 | Ledger entry | Amount first, then tap a category |
+| Suppliers, Shipping providers | Cards: the total bought or shipped, Call and WhatsApp or WeChat one tap away, a switch between the two (owner 2026-12-24) |
+| Lenders | Cards: still owed, overdue and next due on top, one card per lender with how much is repaid (owner 2026-12-24) |
+| One lender | Three figures, then each loan with its repayments, the plan beside it (owner 2026-12-24) |
+| New purchase order | The order slip builds beside the form (owner 2026-12-24) |
+| New shipping leg | Tap the answers: which way, who carries it, how it is charged, has it left (owner 2026-12-24) |
+| Every other pop-up | The parts in `components/ui/form-parts.tsx`: − and + beside each product, one large amount, a tinted panel with what saving does, the running total in the footer (owner 2026-12-24) |
 
 ## Pagination
 

@@ -92,13 +92,14 @@ export interface DialogProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title
   children: ReactNode;
   /** The actions — Save, Create, Cancel — fixed under the scrolling body. */
   footer?: ReactNode;
+  /** At the footer's start, before the actions; above them on a phone: a running total. */
+  footerStart?: ReactNode;
   /** When set, body and footer are one form, so the footer's submit and Enter submit it. */
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   size?: DialogSize;
   /**
-   * The redesigned pop-ups (owner 2026-12-22): the title in the display face at
-   * every width, and on a phone the whole height, so the footer never moves as
-   * the body grows. Without it a phone's card is as tall as what it holds.
+   * On a phone the whole height, so the footer never moves as the body grows.
+   * Without it a phone's card is as tall as what it holds.
    */
   sheet?: 'full';
   /** Beside the title, on its line: a status. Not part of the dialog's name. */
@@ -121,6 +122,7 @@ export function Dialog({
   onClose,
   children,
   footer,
+  footerStart,
   onSubmit,
   size = 'md',
   busy = false,
@@ -180,6 +182,11 @@ export function Dialog({
           data-dialog-footer=""
           className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border px-6 py-4"
         >
+          {footerStart && (
+            <div data-dialog-footer-start="" className="min-w-0 max-sm:w-full sm:me-auto">
+              {footerStart}
+            </div>
+          )}
           {footer}
         </div>
       )}
@@ -232,10 +239,7 @@ export function Dialog({
               <h2
                 id={titleId}
                 data-dialog-title=""
-                className={cn(
-                  'text-foreground [overflow-wrap:anywhere]',
-                  sheet ? 'apex-heading text-2xl leading-tight font-extrabold rtl:text-xl' : 'text-lg font-semibold',
-                )}
+                className="apex-heading text-2xl leading-tight font-extrabold text-foreground [overflow-wrap:anywhere] rtl:text-xl"
               >
                 {title}
               </h2>
@@ -288,7 +292,7 @@ export function DialogCancel({ onClick, disabled, label }: { onClick: () => void
       data-dialog-cancel=""
       onClick={onClick}
       disabled={disabled}
-      className="min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-0"
+      className="min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-10"
     >
       {label}
     </button>
@@ -321,7 +325,7 @@ export function DialogPrimary({
       onClick={onClick}
       disabled={disabled || pending}
       className={cn(
-        'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0',
+        'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10',
         destructive
           ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
           : 'bg-primary text-primary-foreground hover:bg-primary/90',

@@ -73,6 +73,8 @@
     "maps": "Open in Google Maps"
   },
   "common": {
+    "oneLess": "One less: {name}",
+    "oneMore": "One more: {name}",
     "appName": "S&F System",
     "refreshing": "Refreshing…",
     "loading": "Loading...",

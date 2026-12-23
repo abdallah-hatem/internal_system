@@ -73,6 +73,8 @@
     "maps": "فتح في خرائط جوجل"
   },
   "common": {
+    "oneLess": "إنقاص واحد: {name}",
+    "oneMore": "زيادة واحد: {name}",
     "appName": "نظام S&F",
     "refreshing": "جارٍ التحديث…",
     "loading": "جاري التحميل...",
