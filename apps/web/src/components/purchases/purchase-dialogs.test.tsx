@@ -366,7 +366,7 @@ describe('the form keeps what was typed, once', () => {
       fireEvent.click(document.querySelector('[data-quick-create="supplier"]')!);
       const inner = await waitFor(() => document.querySelector<HTMLElement>('[data-quick-create-dialog="supplier"]')!);
       type(inner.querySelector('input[name="name"]')!, `Made ${close}`);
-      fireEvent.click([...inner.querySelectorAll('button')].find((o) => o.textContent === 'China')!);
+      fireEvent.click(inner.querySelector('input[name="countryCard"][value="CN"]')!);
       fireEvent.click(inner.querySelector('button[type="submit"]')!);
       await waitFor(() => expect(inSlip('slip-supplier')).toBe(`Made ${close}`));
       fireEvent.click(screen.getByRole('button', { name: t.addItem }));
