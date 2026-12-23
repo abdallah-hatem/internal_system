@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { filterShows, pickFilter } from '@/components/ui/list-filters.testing';
 import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
 import type { OfficeShopOrder } from '@/shared-contract/shop';
@@ -160,11 +161,13 @@ describe('the Online orders list', () => {
     expect(replace).toHaveBeenLastCalledWith('/en/online-orders');
   });
 
-  it('clears just the payment filter without losing date or status', async () => {
+  it('takes just the payment filter off without losing date or status', async () => {
     rows = [makeOrder()];
     search = 'status=toShip&period=today&payment=COD&page=2';
     render(wrap(<OnlineOrdersList />));
-    fireEvent.click(await screen.findByRole('button', { name: 'Clear Payment' }));
+    await screen.findAllByTestId('online-order-row');
+    expect(filterShows('online-orders-payment-filter')).toBe(en.codes.shopPaymentMethod.COD);
+    await pickFilter('online-orders-payment-filter', en.common.any);
     expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=toShip&period=today');
   });
 

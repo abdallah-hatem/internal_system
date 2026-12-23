@@ -343,13 +343,53 @@ describe('useServerList — changing the list writes the URL', () => {
     });
   });
 
-  it('Clear takes the search and every filter off, the sort stays', async () => {
+  it('counts what narrows it: not how it opens, not "all", a date range once, and never a value nobody offers', async () => {
+    const use = () =>
+      useServerList({
+        queryKey: 'sales',
+        path: '/sales/orders',
+        filters: {
+          status: 'status',
+          from: 'from',
+          to: 'to',
+          stock: { param: 'stock', toApi: (v) => (v === 'low' ? v : null) },
+        },
+        defaults: { status: 'PARTIALLY_PAID' },
+      });
+    for (const [query, active, clears] of [
+      ['', 0, false],
+      ['status=ALL', 0, false],
+      ['stock=maybe', 0, false],
+      ['status=PAID', 1, true],
+      ['from=2026-12-01&to=2026-12-02', 1, true],
+      ['from=2026-12-01&stock=low&status=PAID', 3, true],
+      ['sort=oldest', 0, true],
+      ['q=brake', 0, true],
+    ] as const) {
+      nav.set(query);
+      const { result, unmount } = renderHook(use, { wrapper });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect([query, result.current.toolbar.activeFilters, !!result.current.toolbar.onClear]).toEqual([query, active, clears]);
+      expect([query, !!result.current.toolbar.onClearFilters]).toEqual([query, active > 0]);
+      unmount();
+    }
+  });
+
+  it('clearing the filters keeps the search and the order', async () => {
+    nav.set('q=paid&status=PAID&sort=balance&page=2');
+    const { result } = renderHook(useSales, { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.toolbar.onClearFilters!());
+    expect(nav.query).toBe('q=paid&sort=balance');
+  });
+
+  it('Clear takes the search and every filter off, and the list goes back to its own order', async () => {
     nav.set('q=paid&status=PAID&customer=c1&sort=balance&page=2');
     const { result } = renderHook(useSales, { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.filtered).toBe(true);
     act(() => result.current.clear());
-    expect(nav.query).toBe('sort=balance');
+    expect(nav.query).toBe('');
     expect(result.current.search).toBe('');
   });
 

@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { useServerList } from '@/lib/server-list';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { Select } from '@/components/ui/select';
 import { namedOption } from '@/components/entities/entity-forms';
 
@@ -39,6 +39,7 @@ export const INVENTORY_FILTERS = {
 export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerList> }) {
   const t = useTranslations('inventory');
   const tph = useTranslations('placeholders');
+  const tc = useTranslations('common');
   const locale = useLocale();
 
   const { data: categories = [] } = useQuery({
@@ -50,42 +51,50 @@ export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerLi
     : [];
 
   return (
-    <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
-      <Select
-        id="inventory-category-filter"
-        className="w-full sm:w-52"
-        listMinWidth="16rem"
-        value={list.get('category')}
-        onChange={(id) => list.set('category', id || null)}
-        clearable
-        placeholder={tph('allCategories')}
-        searchPlaceholder={tph('searchCategories')}
-        options={categoryList.map((cat) => namedOption(cat, locale))}
-      />
-      <Select
-        id="inventory-stock-filter"
-        className="w-full sm:w-52"
-        listMinWidth="16rem"
-        value={list.get('stock')}
-        onChange={(v) => list.set('stock', v || null)}
-        clearable
-        placeholder={t('filterStockAll')}
-        options={[
-          { value: 'available', label: t('filterAvailable') },
-          { value: 'low', label: t('filterLow') },
-          { value: 'out', label: t('filterOut') },
-        ]}
-      />
-      <Select
-        id="inventory-samples-filter"
-        className="w-full sm:w-52"
-        listMinWidth="16rem"
-        value={list.get('samples')}
-        onChange={(v) => list.set('samples', v || null)}
-        clearable
-        placeholder={t('filterSamplesAll')}
-        options={[{ value: 'with', label: t('filterSamplesWith') }]}
-      />
-    </ListToolbar>
+    <ListToolbar
+      {...list.toolbar}
+      search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+      filters={
+        <>
+          <FilterGroup label={tc('filterBy.category')} testId="inventory-category-filter">
+            <Select
+              className="w-full"
+              value={list.get('category')}
+              onChange={(id) => list.set('category', id || null)}
+              clearable
+              placeholder={tph('allCategories')}
+              searchPlaceholder={tph('searchCategories')}
+              options={categoryList.map((cat) => namedOption(cat, locale))}
+            />
+          </FilterGroup>
+          <FilterGroup label={tc('filterBy.stock')}>
+            <FilterChoices
+              label={tc('filterBy.stock')}
+              testId="inventory-stock-filter"
+              value={list.get('stock')}
+              onChange={(v) => list.set('stock', v)}
+              options={[
+                { value: '', label: tc('any') },
+                { value: 'available', label: t('filterAvailable') },
+                { value: 'low', label: t('filterLow') },
+                { value: 'out', label: t('filterOut') },
+              ]}
+            />
+          </FilterGroup>
+          <FilterGroup label={tc('filterBy.samples')}>
+            <FilterChoices
+              label={tc('filterBy.samples')}
+              testId="inventory-samples-filter"
+              value={list.get('samples')}
+              onChange={(v) => list.set('samples', v)}
+              options={[
+                { value: '', label: tc('any') },
+                { value: 'with', label: t('filterSamplesWith') },
+              ]}
+            />
+          </FilterGroup>
+        </>
+      }
+    />
   );
 }

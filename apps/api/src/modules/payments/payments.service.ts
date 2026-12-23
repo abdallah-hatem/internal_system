@@ -37,6 +37,7 @@ const PAYMENT_SORTS = {
   // By the day the money arrived, so a day's payments stand together in the
   // day book (owner 2026-12-22); within a day, the last one entered first.
   newest: [{ receivedOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ receivedOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
 } satisfies Record<string, Prisma.PaymentOrderByWithRelationInput[]>;
 
 /** Pounds before any other currency, which keep their own order. */

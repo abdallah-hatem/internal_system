@@ -31,7 +31,11 @@ import { StatementSummary, type Statement } from '@/components/ledger/statement-
 import { cn } from '@/lib/utils';
 import { DataTable, DataTableSkeletonRow, type Column } from '@/components/ui/data-table';
 import { Dialog } from '@/components/ui/dialog';
-import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
+import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
+
+/** A choice with how many rows it would show, once that is known. */
+const withCount = (label: string, count: number | undefined) => (count === undefined ? label : `${label} · ${count}`);
 
 // ─── Types ────────────────────────────────────────────────────────────
 /** Who recorded a ledger row: the partner's name, else the login's email. */
@@ -230,6 +234,8 @@ export default function LedgerPage() {
       cycleId: 'cycleId',
       type: { param: 'type', toApi: typeCodesOf },
       category: 'category',
+      from: 'from',
+      to: 'to',
     },
   });
   const { rows: entries, isLoading, reloading } = list;
@@ -510,49 +516,105 @@ export default function LedgerPage() {
       <StatementSummary data={summary} failed={statement.isError} busy={statement.isPlaceholderData} />
       </PhoneCluster>
       <PhoneSheet>
-      {/* Search + Filters */}
       <ListToolbar
+        {...list.toolbar}
         search={{
           value: list.search,
           onChange: list.setSearch,
           placeholder: t('search'),
           phonePlaceholder: t('searchPhone'),
         }}
-      >
-        <Select
-          className="w-full sm:w-52"
-          value={typeFilter}
-          onChange={(v) => list.set('type', v || null)}
-          clearable
-          placeholder={t('allTypes')}
-          searchPlaceholder={tph('searchTypes')}
-          options={[...new Set(Object.values(TYPE_KEYS))].map((label) => ({
-            value: label,
-            label: t(label),
-          }))}
-        />
-        {/* The one manual list (L6), in words, then any other category the
-            ledger holds — a flow's, or free text from before — as written. */}
-        <Select
-          className="w-full sm:w-56"
-          value={categoryFilter}
-          onChange={(v) => list.set('category', v || null)}
-          clearable
-          placeholder={t('allCategories')}
-          searchPlaceholder={tph('searchCategories')}
-          options={[
-            ...MANUAL_CATEGORIES.map((c) => ({
-              value: c,
-              label: codeLabel('ledgerCategory', c),
-              hint: manualKindOf(c) === 'EXPENSE' ? t('kindExpense') : t('kindIncome'),
-            })),
-            ...categoriesInUse
-              .filter((c) => !manualKindOf(c))
-              .sort()
-              .map((c) => ({ value: c, label: categoryLabel(c) })),
-          ]}
-        />
-      </ListToolbar>
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.direction')}>
+              <FilterChoices
+                label={tc('filterBy.direction')}
+                testId="ledger-direction-filter"
+                value={directionFilter}
+                onChange={(v) => list.set('direction', v)}
+                options={[
+                  { value: '', label: withCount(t('all'), summary && summary.inCount + summary.outCount) },
+                  { value: 'INFLOW', label: withCount(t('inflow'), summary?.inCount) },
+                  { value: 'OUTFLOW', label: withCount(t('outflow'), summary?.outCount) },
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.moved')}>
+              <DateRangeFilter
+                inFilters
+                idPrefix="ledger"
+                value={{ from: list.get('from'), to: list.get('to') }}
+                onChange={(r) => list.setMany({ from: r.from || null, to: r.to || null })}
+              />
+            </FilterGroup>
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+              <FilterGroup label={tc('filterBy.type')} testId="ledger-type-filter">
+                <Select
+                  className="w-full"
+                  value={typeFilter}
+                  onChange={(v) => list.set('type', v || null)}
+                  clearable
+                  placeholder={t('allTypes')}
+                  searchPlaceholder={tph('searchTypes')}
+                  options={[...new Set(Object.values(TYPE_KEYS))].map((label) => ({
+                    value: label,
+                    label: t(label),
+                  }))}
+                />
+              </FilterGroup>
+              {/* The one manual list (L6), in words, then any other category the
+                  ledger holds — a flow's, or free text from before — as written. */}
+              <FilterGroup label={tc('filterBy.category')} testId="ledger-category-filter">
+                <Select
+                  className="w-full"
+                  value={categoryFilter}
+                  onChange={(v) => list.set('category', v || null)}
+                  clearable
+                  placeholder={t('allCategories')}
+                  searchPlaceholder={tph('searchCategories')}
+                  options={[
+                    ...MANUAL_CATEGORIES.map((c) => ({
+                      value: c,
+                      label: codeLabel('ledgerCategory', c),
+                      hint: manualKindOf(c) === 'EXPENSE' ? t('kindExpense') : t('kindIncome'),
+                    })),
+                    ...categoriesInUse
+                      .filter((c) => !manualKindOf(c))
+                      .sort()
+                      .map((c) => ({ value: c, label: categoryLabel(c) })),
+                  ]}
+                />
+              </FilterGroup>
+              <FilterGroup label={tc('filterBy.cycle')} testId="ledger-cycle-filter">
+                <Select
+                  className="w-full"
+                  value={cycleFilter}
+                  clearable
+                  placeholder={t('allCycles')}
+                  searchPlaceholder={tph('searchCycles')}
+                  onChange={(v) => list.set('cycleId', v || null)}
+                  options={[
+                    { value: 'none', label: t('noCycleFilter') },
+                    ...cycles.map((c) => ({ value: c.id, label: c.code })),
+                  ]}
+                />
+              </FilterGroup>
+            </div>
+          </>
+        }
+        sort={listSort(list, {
+          newest: tc('sorts.newest'),
+          oldest: tc('sorts.oldest'),
+          largest: tc('sorts.largest'),
+        })}
+        after={
+          list.error && (
+            <p role="alert" data-testid="ledger-range-error" className="text-sm text-destructive">
+              {apiError(list.error, tc('error'))}
+            </p>
+          )
+        }
+      />
 
       {(isLoading || statement.isLoading) && <LoadingStatus />}
       <div
@@ -562,30 +624,6 @@ export default function LedgerPage() {
         )}
       >
         <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <FilterPills
-              label={t('direction')}
-              value={directionFilter}
-              onChange={(v) => list.set('direction', v || null)}
-              options={[
-                { value: '', label: t('all') + (summary ? ' · ' + (summary.inCount + summary.outCount) : '') },
-                { value: 'INFLOW', label: t('inflow') + (summary ? ' · ' + summary.inCount : '') },
-                { value: 'OUTFLOW', label: t('outflow') + (summary ? ' · ' + summary.outCount : '') },
-              ]}
-            />
-            <Select
-              className="w-full sm:w-52"
-              value={cycleFilter}
-              clearable
-              placeholder={t('allCycles')}
-              searchPlaceholder={tph('searchCycles')}
-              onChange={(v) => list.set('cycleId', v || null)}
-              options={[
-                { value: 'none', label: t('noCycleFilter') },
-                ...cycles.map((c) => ({ value: c.id, label: c.code })),
-              ]}
-            />
-          </div>
           <DataTable
             className="hidden md:block"
             autoMin="10rem"

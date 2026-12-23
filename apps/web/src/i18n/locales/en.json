@@ -139,7 +139,40 @@
     "noOptionsYet": "Nothing to choose from yet",
     "print": "Print",
     "brand": "S&F",
-    "searchList": "Type to filter the list"
+    "searchList": "Type to filter the list",
+    "filters": "Filters",
+    "sortBy": "Sort by",
+    "resultsCount": "{count, plural, =0 {No results} one {{n} result} other {{n} results}}",
+    "showResults": "{count, plural, =0 {No results} other {Show {n}}}",
+    "showResultsPlain": "Show results",
+    "any": "Any",
+    "sorts": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "largest": "Largest first",
+      "owed": "Owes most",
+      "name": "By name",
+      "stock": "Most in stock"
+    },
+    "filterBy": {
+      "status": "Status",
+      "customer": "Customer",
+      "branch": "Branch",
+      "ordered": "Ordered",
+      "received": "Received",
+      "moved": "Date",
+      "direction": "Money in or out",
+      "type": "Type",
+      "category": "Category",
+      "cycle": "Cycle",
+      "balance": "Balance",
+      "stock": "Stock",
+      "samples": "Samples",
+      "route": "Route",
+      "action": "What was done",
+      "record": "Kind of record",
+      "person": "Done by"
+    }
   },
   "pagination": {
     "showing": "Showing <n>{start}</n> – <n>{end}</n> of <n>{total}</n>",
@@ -507,8 +540,6 @@
     "carriedInCosts": "+ their costs carried in",
     "profitCarriedIn": "incl. {amount} carried in",
     "profitCarriedOut": "incl. {amount} carried out",
-    "sortNewest": "Newest first",
-    "sortOldest": "Oldest first",
     "stepChina": "China",
     "stepToUae": "To UAE",
     "stepUae": "UAE",
@@ -647,11 +678,9 @@
     "atShops": "Samples",
     "allStock": "Total",
     "atShopsHint": "Units out at shops as samples — off the shelf, not sold",
-    "filterStockAll": "All stock",
     "filterAvailable": "Available to sell",
     "filterLow": "Low stock",
     "filterOut": "None available to sell",
-    "filterSamplesAll": "All samples",
     "filterSamplesWith": "With samples at shops",
     "groupBy": "Group by",
     "byCycle": "Cycle",
@@ -856,7 +885,6 @@
     },
     "samplesFilter": "Samples",
     "paymentProgress": "Payment progress",
-    "clearAll": "Clear all",
     "closedNoBalance": "Closed · no balance due",
     "samples": {
       "switch": "Samples — no charge yet",
@@ -1037,11 +1065,8 @@
     "noEmail": "No email",
     "branchesCount": "{count, plural, one {# branch} other {# branches}}",
     "ordersSummary": "{orders, plural, one {# order} other {# orders}} · {payments, plural, one {# payment} other {# payments}}",
-    "sortNewest": "Newest",
-    "sortOwesMost": "Owes most",
     "recordPayment": "Payment",
     "open": "Open",
-    "clearAll": "Clear all",
     "statement": {
       "title": "Statement",
       "heading": "Statement of account",
@@ -1081,7 +1106,9 @@
     "typeRider": "Rider (B2C)",
     "typeRiderHint": "New orders start at retail prices",
     "previewTitle": "How it will look in Customers",
-    "previewName": "New customer"
+    "previewName": "New customer",
+    "owesMoney": "Owes money",
+    "owesNothing": "Owes nothing"
   },
   "payments": {
     "title": "Payments",
@@ -4254,15 +4281,6 @@
     "subtitle": "Orders riders place on the shop: check the money, call to confirm, then ship and deliver.",
     "search": "Search by number, phone or name",
     "statusFilter": "Status",
-    "filterMenu": {
-      "date": "Date",
-      "allPayment": "All payment methods",
-      "allDates": "All dates",
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "week": "Last 7 days",
-      "clear": "Clear {label}"
-    },
     "filter": {
       "all": "All orders",
       "toCheck": "Payment to check",

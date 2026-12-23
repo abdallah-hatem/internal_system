@@ -139,7 +139,40 @@
     "noOptionsYet": "لا يوجد ما يمكن اختياره بعد",
     "print": "طباعة",
     "brand": "S&F",
-    "searchList": "اكتب لتصفية القائمة"
+    "searchList": "اكتب لتصفية القائمة",
+    "filters": "الفلاتر",
+    "sortBy": "الترتيب",
+    "resultsCount": "{count, plural, =0 {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {{n} نتائج} many {{n} نتيجة} other {{n} نتيجة}}",
+    "showResults": "{count, plural, =0 {لا نتائج} one {عرض نتيجة واحدة} two {عرض نتيجتين} few {عرض {n} نتائج} other {عرض {n} نتيجة}}",
+    "showResultsPlain": "عرض النتائج",
+    "any": "الكل",
+    "sorts": {
+      "newest": "الأحدث أولًا",
+      "oldest": "الأقدم أولًا",
+      "largest": "الأكبر أولًا",
+      "owed": "الأكثر مديونية",
+      "name": "حسب الاسم",
+      "stock": "الأكثر في المخزون"
+    },
+    "filterBy": {
+      "status": "الحالة",
+      "customer": "العميل",
+      "branch": "الفرع",
+      "ordered": "تاريخ الطلب",
+      "received": "تاريخ الاستلام",
+      "moved": "التاريخ",
+      "direction": "وارد أو صادر",
+      "type": "النوع",
+      "category": "الفئة",
+      "cycle": "الدورة",
+      "balance": "الرصيد",
+      "stock": "المخزون",
+      "samples": "العينات",
+      "route": "المسار",
+      "action": "ما تم",
+      "record": "نوع السجل",
+      "person": "بواسطة"
+    }
   },
   "pagination": {
     "showing": "عرض <n>{start}</n> – <n>{end}</n> من <n>{total}</n>",
@@ -507,8 +540,6 @@
     "carriedInCosts": "+ تكاليفها المنقولة معها",
     "profitCarriedIn": "منها {amount} منقولة إليها",
     "profitCarriedOut": "منها {amount} منقولة منها",
-    "sortNewest": "الأحدث أولًا",
-    "sortOldest": "الأقدم أولًا",
     "stepChina": "الصين",
     "stepToUae": "إلى الإمارات",
     "stepUae": "الإمارات",
@@ -647,11 +678,9 @@
     "atShops": "عينات",
     "allStock": "الإجمالي",
     "atShopsHint": "وحدات عند المحلات كعينات — ليست على الرف ولم تُبع",
-    "filterStockAll": "كل المخزون",
     "filterAvailable": "متاح للبيع",
     "filterLow": "مخزون منخفض",
     "filterOut": "لا يوجد متاح للبيع",
-    "filterSamplesAll": "كل العينات",
     "filterSamplesWith": "عليها عينات عند المحلات",
     "groupBy": "التجميع حسب",
     "byCycle": "الدورة",
@@ -856,7 +885,6 @@
     },
     "samplesFilter": "عينات",
     "paymentProgress": "نسبة السداد",
-    "clearAll": "مسح الكل",
     "closedNoBalance": "مغلق · لا يوجد رصيد مستحق",
     "samples": {
       "switch": "عينات — بدون حساب الآن",
@@ -1037,11 +1065,8 @@
     "noEmail": "لا يوجد بريد",
     "branchesCount": "{count, plural, one {فرع واحد} two {فرعان} few {# فروع} other {# فرع}}",
     "ordersSummary": "{orders} طلب · {payments} دفعة",
-    "sortNewest": "الأحدث",
-    "sortOwesMost": "الأكثر مستحقًا",
     "recordPayment": "دفعة",
     "open": "فتح",
-    "clearAll": "مسح الكل",
     "statement": {
       "title": "كشف الحساب",
       "heading": "كشف حساب",
@@ -1081,7 +1106,9 @@
     "typeRider": "فرد (تجزئة)",
     "typeRiderHint": "تبدأ الطلبات الجديدة بأسعار التجزئة",
     "previewTitle": "كيف سيظهر في العملاء",
-    "previewName": "عميل جديد"
+    "previewName": "عميل جديد",
+    "owesMoney": "عليه مبلغ",
+    "owesNothing": "لا شيء عليه"
   },
   "payments": {
     "title": "المدفوعات",
@@ -4254,15 +4281,6 @@
     "subtitle": "طلبات الزبائن من المتجر الإلكتروني: راجع وصول المبلغ، اتصل للتأكيد، ثم اشحن وسلّم.",
     "search": "ابحث برقم الطلب أو الموبايل أو الاسم",
     "statusFilter": "الحالة",
-    "filterMenu": {
-      "date": "التاريخ",
-      "allPayment": "كل طرق الدفع",
-      "allDates": "كل التواريخ",
-      "today": "اليوم",
-      "yesterday": "أمس",
-      "week": "آخر 7 أيام",
-      "clear": "مسح فلتر {label}"
-    },
     "filter": {
       "all": "كل الطلبات",
       "toCheck": "تحويلات للمراجعة",

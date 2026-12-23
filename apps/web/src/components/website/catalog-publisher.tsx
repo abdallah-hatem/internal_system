@@ -9,7 +9,7 @@ import { Link } from '@/i18n/navigation';
 import { AuthedImage } from '@/components/ui/authed-image';
 import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from '../products/product-image';
 import { EmptyState } from '@/components/ui/empty-state';
-import { FilterPills, ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { NoMatch } from '@/components/ui/no-match';
 import { toast } from '@/components/ui/toast';
 import { Check, Loader2, Edit, Globe, Star, X } from '@/components/ui/icons';
@@ -168,34 +168,44 @@ export function CatalogPublisher() {
   });
 
   const rows = products.data ?? [];
+  const clear = () => {
+    setSearch('');
+    setPublished('all');
+  };
   const empty =
     search.trim() || published !== 'all' ? (
       <NoMatch
         filtered={published !== 'all'}
-        onClear={() => {
-          setSearch('');
-          setPublished('all');
-        }}
+        onClear={clear}
       />
     ) : (
       <EmptyState title={t('catalog.noProducts')} />
     );
   return (
     <div className="space-y-4">
-      <ListToolbar search={{ value: search, onChange: setSearch, placeholder: t('catalog.search') }}>
-        {/* Three choices: the pills every office list filters with, not a picker (UI audit 2026-12-17, 25). */}
-        <FilterPills
-          label={t('catalog.filter')}
-          testId="cms-published-filter"
-          value={published}
-          onChange={setPublished}
-          options={[
-            { value: 'all', label: t('catalog.all') },
-            { value: 'true', label: t('catalog.published') },
-            { value: 'false', label: t('catalog.hidden') },
-          ]}
-        />
-      </ListToolbar>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: t('catalog.search') }}
+        total={products.data?.length}
+        busy={products.isFetching && !products.data}
+        activeFilters={published === 'all' ? 0 : 1}
+        onClear={search.trim() || published !== 'all' ? clear : undefined}
+        onClearFilters={published !== 'all' ? () => setPublished('all') : undefined}
+        filters={
+          <FilterGroup label={t('catalog.filter')}>
+            <FilterChoices
+              label={t('catalog.filter')}
+              testId="cms-published-filter"
+              value={published}
+              onChange={setPublished}
+              options={[
+                { value: 'all', label: t('catalog.all') },
+                { value: 'true', label: t('catalog.published') },
+                { value: 'false', label: t('catalog.hidden') },
+              ]}
+            />
+          </FilterGroup>
+        }
+      />
 
 
       <div data-testid="cms-product-cards">

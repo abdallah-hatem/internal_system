@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { filterShows, openFilters, pickFilter } from '@/components/ui/list-filters.testing';
 import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
 import { ToastProvider } from '@/components/ui/toast';
@@ -214,11 +215,6 @@ const cardsSay = (products: string, units: string) =>
     expect(u).toContain(units);
   });
 
-/** Opens a toolbar dropdown the way a partner does and picks an option by its words. */
-function choose(id: string, label: string) {
-  fireEvent.click(document.getElementById(id)!);
-  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: label }));
-}
 
 const summaryCalls = () => server.calls.filter((c) => c.path === '/products/summary');
 const listCalls = () => server.calls.filter((c) => c.path === '/products');
@@ -248,61 +244,57 @@ describe('the Products tab’s cards follow its filters', () => {
     nav.set(`category=${CAT_A}`);
     open();
     await cardsSay('12', '78');
-    choose('status-filter', en.products.inactive);
+    await pickFilter('products-status-filter', en.products.inactive);
     await cardsSay('1', '40');
-    choose('status-filter', en.products.filterAll);
+    await pickFilter('products-status-filter', en.products.filterAll);
     await cardsSay('13', '118');
     // All sends an empty status, as the table does; the server reads it as no filter.
     expect(summaryCalls().at(-1)!.params).toEqual({ categoryId: CAT_A, status: '', stock: '' });
     expect(withoutPaging(summaryCalls().at(-1)!.params)).toEqual(withoutPaging(listCalls().at(-1)!.params));
   });
 
-  it('Status and Stock are dropdowns built as the Categories one is, each listing its options', () => {
+  it('Status and Stock are choices in view inside Filters, each listing its options', () => {
     open();
-    const category = document.getElementById('category-filter')!;
-    for (const id of ['status-filter', 'stock-filter']) {
-      const trigger = document.getElementById(id)!;
-      expect(trigger.getAttribute('role')).toBe('combobox');
-      // The same shared Select: same class of control, same width as the category's.
-      expect(trigger.closest('.sm\\:w-40')).not.toBeNull();
-      expect(category.closest('.sm\\:w-56')).not.toBeNull();
-    }
-    const optionsOf = (id: string) => {
-      fireEvent.click(document.getElementById(id)!);
-      const names = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent);
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-      return names;
-    };
-    expect(optionsOf('status-filter')).toEqual([en.products.active, en.products.inactive, en.products.filterAll]);
-    cleanup();
+    expect(screen.queryByTestId('products-status-filter')).toBeNull();
+    openFilters();
+    const optionsOf = (id: string) => within(screen.getByTestId(id)).getAllByRole('button').map((o) => o.textContent);
+    expect(optionsOf('products-status-filter')).toEqual([en.products.active, en.products.inactive, en.products.filterAll]);
+    expect(optionsOf('products-stock-filter')).toEqual([en.products.stockAll, en.products.stockIn, en.products.stockOut]);
+  });
+
+  it('a list hiding the switched-off products says so without opening anything', async () => {
     open();
-    expect(optionsOf('stock-filter')).toEqual([en.products.stockAll, en.products.stockIn, en.products.stockOut]);
+    await cardsSay('14', '89');
+    expect(screen.getByTestId('list-count').textContent).toBe(`14 results · ${en.products.active}`);
+    expect(screen.getByTestId('list-filters').dataset.active).toBe('0');
+    await pickFilter('products-status-filter', en.products.filterAll);
+    await waitFor(() => expect(screen.getByTestId('list-count').textContent).toBe('16 results'));
   });
 
   it('opens with Active and All stock shown', () => {
     open();
-    expect(document.getElementById('status-filter')!.textContent).toContain(en.products.active);
-    expect(document.getElementById('stock-filter')!.textContent).toContain(en.products.stockAll);
+    expect(filterShows('products-status-filter')).toContain(en.products.active);
+    expect(filterShows('products-stock-filter')).toContain(en.products.stockAll);
   });
 
   it('choosing In stock / Out of stock writes ?stock=, the list and the cards carry it, and All takes it off the address', async () => {
     nav.set('status=ALL');
     open();
     await cardsSay('16', '129');
-    choose('stock-filter', en.products.stockOut);
+    await pickFilter('products-stock-filter', en.products.stockOut);
     expect(nav.query).toContain('stock=out');
     await cardsSay('1', '0');
     expect(listCalls().at(-1)!.params).toMatchObject({ stock: 'out' });
     expect(summaryCalls().at(-1)!.params).toMatchObject({ stock: 'out' });
     expect(screen.getAllByTestId('product-on-hand')).toHaveLength(1);
-    expect(document.getElementById('stock-filter')!.textContent).toContain(en.products.stockOut);
+    expect(filterShows('products-stock-filter')).toContain(en.products.stockOut);
 
-    choose('stock-filter', en.products.stockIn);
+    await pickFilter('products-stock-filter', en.products.stockIn);
     expect(nav.query).toContain('stock=in');
     await cardsSay('15', '129');
     expect(listCalls().at(-1)!.params).toMatchObject({ stock: 'in' });
 
-    choose('stock-filter', en.products.stockAll);
+    await pickFilter('products-stock-filter', en.products.stockAll);
     expect(nav.query).not.toContain('stock');
     await cardsSay('16', '129');
     expect(listCalls().at(-1)!.params.stock).toBe('');
@@ -311,11 +303,11 @@ describe('the Products tab’s cards follow its filters', () => {
   it('choosing a status writes ?status= and the list request carries it', async () => {
     open();
     await cardsSay('14', '89');
-    choose('status-filter', en.products.inactive);
+    await pickFilter('products-status-filter', en.products.inactive);
     expect(nav.query).toContain('status=INACTIVE');
     await waitFor(() => expect(listCalls().at(-1)!.params).toMatchObject({ status: 'INACTIVE' }));
-    expect(document.getElementById('status-filter')!.textContent).toContain(en.products.inactive);
-    choose('status-filter', en.products.active);
+    expect(filterShows('products-status-filter')).toContain(en.products.inactive);
+    await pickFilter('products-status-filter', en.products.active);
     expect(nav.query).not.toContain('status');
     await waitFor(() => expect(listCalls().at(-1)!.params).toMatchObject({ status: 'ACTIVE' }));
   });
@@ -323,8 +315,8 @@ describe('the Products tab’s cards follow its filters', () => {
   it('a page opened with the params shows them selected, and sends them', async () => {
     nav.set('status=INACTIVE&stock=out');
     open();
-    expect(document.getElementById('status-filter')!.textContent).toContain(en.products.inactive);
-    expect(document.getElementById('stock-filter')!.textContent).toContain(en.products.stockOut);
+    expect(filterShows('products-status-filter')).toContain(en.products.inactive);
+    expect(filterShows('products-stock-filter')).toContain(en.products.stockOut);
     await cardsSay('1', '0');
     expect(listCalls().at(-1)!.params).toMatchObject({ status: 'INACTIVE', stock: 'out' });
   });
@@ -332,7 +324,7 @@ describe('the Products tab’s cards follow its filters', () => {
   it('an address with a stock value nobody offers shows All stock and asks the API for no stock filter', async () => {
     nav.set('stock=maybe');
     open();
-    expect(document.getElementById('stock-filter')!.textContent).toContain(en.products.stockAll);
+    expect(filterShows('products-stock-filter')).toContain(en.products.stockAll);
     await cardsSay('14', '89');
     expect(listCalls().at(-1)!.params.stock).toBe('');
     expect(summaryCalls().at(-1)!.params.stock).toBe('');
@@ -341,7 +333,7 @@ describe('the Products tab’s cards follow its filters', () => {
   it('an address with a status value nobody offers shows Active and asks for ACTIVE', async () => {
     nav.set('status=bogus');
     open();
-    expect(document.getElementById('status-filter')!.textContent).toContain(en.products.active);
+    expect(filterShows('products-status-filter')).toContain(en.products.active);
     await cardsSay('14', '89');
     expect(listCalls().at(-1)!.params.status).toBe('ACTIVE');
     expect(summaryCalls().at(-1)!.params.status).toBe('ACTIVE');
@@ -349,8 +341,8 @@ describe('the Products tab’s cards follow its filters', () => {
 
   it('in Arabic the dropdowns read Arabic', () => {
     open('ar');
-    expect(document.getElementById('status-filter')!.textContent).toContain(ar.products.active);
-    expect(document.getElementById('stock-filter')!.textContent).toContain(ar.products.stockAll);
+    expect(filterShows('products-status-filter')).toContain(ar.products.active);
+    expect(filterShows('products-stock-filter')).toContain(ar.products.stockAll);
   });
 
   it('search, typed in English and in Arabic, reaches the cards', async () => {

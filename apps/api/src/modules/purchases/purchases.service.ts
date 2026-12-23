@@ -131,6 +131,7 @@ function duplicateInvoice(
 /** The Purchases list's orders; the first is the default. Each ends on `id`. */
 const PURCHASE_SORTS = {
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
 } satisfies Record<string, Prisma.PurchaseOrderOrderByWithRelationInput[]>;
 
 @Injectable()

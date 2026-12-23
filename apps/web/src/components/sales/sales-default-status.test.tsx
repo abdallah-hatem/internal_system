@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { filterShows } from '@/components/ui/list-filters.testing';
 import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
 
@@ -70,11 +71,10 @@ function renderPage() {
 
 const asked = (url: string) => calls.get.filter((c) => c.url === url).map((c) => c.params?.status ?? '');
 const orderCalls = () => calls.get.filter((c) => c.url === '/sales/orders');
-const statusValue = () =>
-  screen.getByTestId('sales-status-filter').querySelector<HTMLElement>('[data-slot="select-value"]')?.textContent;
+const statusValue = () => filterShows('sales-status-filter');
 
 describe('Sales opens on Partially paid (9 cards/page)', () => {
-  it('with no status in the address, the list asks for PARTIALLY_PAID and pageSize 9, and the dropdown shows it', async () => {
+  it('with no status in the address, the list asks for PARTIALLY_PAID and pageSize 9, and Filters shows it', async () => {
     renderPage();
     await waitFor(() => expect(asked('/sales/orders')).toContain('PARTIALLY_PAID'));
     expect(orderCalls()[0].params?.pageSize).toBe(9);

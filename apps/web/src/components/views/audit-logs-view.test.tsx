@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ar from '@/i18n/locales/ar.json';
+import { openFilters } from '@/components/ui/list-filters.testing';
 import en from '@/i18n/locales/en.json';
 import AuditLogsView from './audit-logs-view';
 
@@ -151,9 +152,18 @@ const records = () =>
   [...document.querySelectorAll('[data-testid="audit-actor"]')].map(
     (c) => c.closest('[data-testid="audit-sentence"]')!.textContent!.match(/ORD-[\w-]+|PAY-\w+/)![0],
   );
-const whoTrigger = () => within(screen.getByTestId('audit-actor-filter')).getByRole('combobox');
-const typeTrigger = () => within(screen.getByTestId('audit-type-filter')).getByRole('combobox');
-const actionTrigger = () => within(screen.getByTestId('audit-action-filter')).getByRole('combobox');
+const whoTrigger = () => {
+  openFilters();
+  return within(screen.getByTestId('audit-actor-filter')).getByRole('combobox');
+};
+const typeTrigger = () => {
+  openFilters();
+  return within(screen.getByTestId('audit-type-filter')).getByRole('combobox');
+};
+const actionTrigger = () => {
+  openFilters();
+  return within(screen.getByTestId('audit-action-filter')).getByRole('combobox');
+};
 
 async function pickWho(name: string) {
   fireEvent.click(whoTrigger());

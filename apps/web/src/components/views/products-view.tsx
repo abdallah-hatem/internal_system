@@ -19,11 +19,11 @@ import { Plus, Edit } from '@/components/ui/icons';
 
 import { namedOption } from '@/components/entities/entity-forms';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useCan } from '@/lib/can';
+import { useCan, useDrawnRole } from '@/lib/can';
 import { localName, otherName } from '@/lib/localized-name';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { useNumberFormat } from '@/lib/numbers';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceTag } from '@/components/products/default-price-hint';
 
@@ -204,6 +204,8 @@ export default function ProductsPage() {
     pageSize: 9,
   });
   const { rows: products, isLoading, reloading } = list;
+  const byName = locale === 'ar' ? 'nameAr' : 'name';
+  const role = useDrawnRole();
   const categoryFilter = list.get('category');
   const rawStatus = list.get('status');
   const statusFilter: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(rawStatus)
@@ -287,45 +289,62 @@ export default function ProductsPage() {
       <ProductsSummary filters={cardFilters} />
       </PhoneCluster>
       <PhoneSheet>
-      {/* Search + Filters */}
       <ListToolbar
+        {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
-        onClear={list.filtered ? list.clear : undefined}
-      >
-        <Select
-          id="category-filter"
-          className="w-full sm:w-56"
-          value={categoryFilter}
-          onChange={(id) => list.set('category', id || null)}
-          clearable
-          placeholder={tph('allCategories')}
-          searchPlaceholder={tph('searchCategories')}
-          options={categoryList.map((cat) => namedOption(cat, String(locale)))}
-        />
-        <Select
-          id="status-filter"
-          className="w-full sm:w-40"
-          value={statusFilter}
-          onChange={(v) => list.set('status', v)}
-          placeholder={tph('allStatuses')}
-          options={STATUS_FILTERS.map((key) => ({
-            value: key,
-            label: key === 'ACTIVE' ? t('active') : key === 'INACTIVE' ? t('inactive') : t('filterAll'),
-          }))}
-        />
-        <Select
-          id="stock-filter"
-          className="w-full sm:w-40"
-          value={stockFilter}
-          onChange={(v) => list.set('stock', v)}
-          placeholder={tph('allStockLevels')}
-          options={STOCK_FILTERS.map((key) => ({
-            value: key,
-            label: key === 'in' ? t('stockIn') : key === 'out' ? t('stockOut') : t('stockAll'),
-          }))}
-        />
-      </ListToolbar>
+        note={statusFilter === 'ALL' ? undefined : t(statusFilter === 'ACTIVE' ? 'active' : 'inactive')}
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.category')} testId="products-category-filter">
+              <Select
+                id="category-filter"
+                className="w-full"
+                value={categoryFilter}
+                onChange={(id) => list.set('category', id || null)}
+                clearable
+                placeholder={tph('allCategories')}
+                searchPlaceholder={tph('searchCategories')}
+                options={categoryList.map((cat) => namedOption(cat, String(locale)))}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.status')}>
+              <FilterChoices
+                label={tc('filterBy.status')}
+                testId="products-status-filter"
+                value={statusFilter}
+                onChange={(v) => list.set('status', v)}
+                options={STATUS_FILTERS.map((key) => ({
+                  value: key,
+                  label: key === 'ACTIVE' ? t('active') : key === 'INACTIVE' ? t('inactive') : t('filterAll'),
+                }))}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.stock')}>
+              <FilterChoices
+                label={tc('filterBy.stock')}
+                testId="products-stock-filter"
+                value={stockFilter as string}
+                onChange={(v) => list.set('stock', v)}
+                options={STOCK_FILTERS.map((key) => ({
+                  value: key as string,
+                  label: key === 'in' ? t('stockIn') : key === 'out' ? t('stockOut') : t('stockAll'),
+                }))}
+              />
+            </FilterGroup>
+          </>
+        }
+        sort={listSort(
+          // A link sorted by the name in the other language still sorts by name.
+          { ...list, sort: list.sort.startsWith('name') ? byName : list.sort },
+          {
+            oldest: tc('sorts.oldest'),
+            newest: tc('sorts.newest'),
+            [byName]: tc('sorts.name'),
+            // An investor sees no stock, and the API tells him none (§8).
+            ...(role === 'TEMP_INVESTOR' ? {} : { stock: tc('sorts.stock') }),
+          },
+        )}
+      />
 
       {/* Loading */}
       {isLoading && (

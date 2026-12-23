@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { openFilters } from '@/components/ui/list-filters.testing';
 import en from '@/i18n/locales/en.json';
 import { CatalogPublisher, type CmsProduct } from './catalog-publisher';
 
@@ -127,6 +128,7 @@ describe('the published filter', () => {
   it('is three pills, All pressed, each sending its own filter — not a picker', async () => {
     show();
     await screen.findByTestId('cms-product-card');
+    openFilters();
     const pills = screen.getByTestId('cms-published-filter');
     expect(pills.getAttribute('role')).toBe('group');
     expect(pills.querySelector('select')).toBeNull();

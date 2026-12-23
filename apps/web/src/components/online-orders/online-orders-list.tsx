@@ -7,16 +7,13 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { OfficeShopOrder } from '@/shared-contract/shop';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LatinText } from '@/components/ui/latin-text';
-import { SearchField } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { Money } from '@/components/ui/money';
 import { NoMatch } from '@/components/ui/no-match';
 import { Pagination } from '@/components/ui/pagination';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import {
   ShoppingBag,
-  CheckCircle,
-  CalendarDays,
-  CreditCard,
   ChevronRight,
   MapPin,
   Package,
@@ -30,7 +27,6 @@ import { SHOP_ORDERS_KEY, needsAction } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail, governorateName } from './online-order-detail';
-import { OrderFilterMenu } from './order-filter-menu';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
 import { ShopStatusPill } from './shop-status-pill';
 import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter } from './status-filters';
@@ -101,59 +97,57 @@ export function OnlineOrdersList() {
       />
       </PhoneCluster>
       <PhoneSheet className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <SearchField
-          value={list.search}
-          onChange={list.setSearch}
-          placeholder={t('search')}
-          className="min-w-0 flex-[1_1_17rem] [&_input]:h-[42px] [&_input]:bg-card"
-        />
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <OrderFilterMenu
-            icon={CheckCircle}
-            label={t('statusFilter')}
-            value={status === 'all' ? '' : status}
-            options={STATUS_FILTER_KEYS.map((k) => ({ value: k === 'all' ? '' : k, label: t(`filter.${k}`) }))}
-            onChange={(v) => list.set('status', v || 'all')}
-          />
-          <OrderFilterMenu
-            icon={CreditCard}
-            label={t('col.method')}
-            value={payment}
-            options={[
-              { value: '', label: t('filterMenu.allPayment') },
-              { value: 'COD', label: codeLabel('shopPaymentMethod', 'COD') },
-              { value: 'INSTAPAY', label: codeLabel('shopPaymentMethod', 'INSTAPAY') },
-            ]}
-            onChange={(v) => list.set('payment', v)}
-          />
-          <OrderFilterMenu
-            icon={CalendarDays}
-            label={t('filterMenu.date')}
-            value={period}
-            options={[
-              { value: '', label: t('filterMenu.allDates') },
-              { value: 'today', label: t('filterMenu.today') },
-              { value: 'yesterday', label: t('filterMenu.yesterday') },
-              { value: 'week', label: t('filterMenu.week') },
-            ]}
-            onChange={(v) => list.set('period', v)}
-          />
-        </div>
-        {list.filtered && (
-          <button
-            onClick={list.clear}
-            className="self-start sm:self-auto min-h-10 cursor-pointer px-1 text-sm font-bold text-primary hover:underline"
-          >
-            {tc('clearAll')}
-          </button>
-        )}
-      </div>
-      {list.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {apiError(list.error, tc('error'))}
-        </p>
-      )}
+      <ListToolbar
+        {...list.toolbar}
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        filters={
+          <>
+            <FilterGroup label={t('statusFilter')}>
+              <FilterChoices
+                label={t('statusFilter')}
+                testId="online-orders-status-filter"
+                value={status}
+                onChange={(v) => list.set('status', v)}
+                options={STATUS_FILTER_KEYS.map((k) => ({ value: k, label: t(`filter.${k}`) }))}
+              />
+            </FilterGroup>
+            <FilterGroup label={t('col.method')}>
+              <FilterChoices
+                label={t('col.method')}
+                testId="online-orders-payment-filter"
+                value={payment}
+                onChange={(v) => list.set('payment', v)}
+                options={[
+                  { value: '', label: tc('any') },
+                  { value: 'COD', label: codeLabel('shopPaymentMethod', 'COD') },
+                  { value: 'INSTAPAY', label: codeLabel('shopPaymentMethod', 'INSTAPAY') },
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.ordered')}>
+              <FilterChoices
+                label={tc('filterBy.ordered')}
+                testId="online-orders-period-filter"
+                value={period}
+                onChange={(v) => list.set('period', v)}
+                options={[
+                  { value: '', label: tc('dateAny') },
+                  { value: 'today', label: tc('datePresets.today') },
+                  { value: 'yesterday', label: tc('datePresets.yesterday') },
+                  { value: 'week', label: tc('datePresets.week') },
+                ]}
+              />
+            </FilterGroup>
+          </>
+        }
+        after={
+          list.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {apiError(list.error, tc('error'))}
+            </p>
+          )
+        }
+      />
       {list.isLoading && <LoadingStatus />}
 
       {nothingYet ? (

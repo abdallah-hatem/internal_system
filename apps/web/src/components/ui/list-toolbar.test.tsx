@@ -3,32 +3,47 @@ import { useState } from 'react';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { FilterPills, ListToolbar, SearchField } from './list-toolbar';
+import { NextIntlClientProvider } from 'next-intl';
+import ar from '@/i18n/locales/ar.json';
+import en from '@/i18n/locales/en.json';
+import { FilterChoices, FilterGroup, ListToolbar, listSort, SearchField } from './list-toolbar';
 
 afterEach(cleanup);
 
-/** A list wired the way the pages are: search resets the page, a filter beside it. */
-function List() {
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<'ALL' | 'ACTIVE'>('ACTIVE');
+/** A list wired the way the pages are: a search, one filter, one order. */
+function List({ total, busy, start = '' }: { total?: number; busy?: boolean; start?: string }) {
+  const [search, setSearch] = useState(start);
+  const [status, setStatus] = useState<'ALL' | 'PAID'>('ALL');
+  const [sort, setSort] = useState('');
+  const on = status !== 'ALL';
   return (
-    <>
-      <ListToolbar search={{ value: search, onChange: setSearch, placeholder: 'Search products...' }}>
-        <FilterPills
-          label="Status"
-          testId="status-filter"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: 'ACTIVE', label: 'Active' },
-            { value: 'ALL', label: 'All' },
-          ]}
-        />
-      </ListToolbar>
-      <output data-testid="state">{`${search}|${status}`}</output>
-    </>
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search products...' }}
+        total={total}
+        busy={busy}
+        activeFilters={on ? 1 : 0}
+        onClear={search || on || sort ? () => { setSearch(''); setStatus('ALL'); setSort(''); } : undefined}
+        onClearFilters={on ? () => setStatus('ALL') : undefined}
+        filters={
+          <FilterGroup label="Status">
+            <FilterChoices
+              label="Status"
+              testId="status-filter"
+              value={status}
+              onChange={setStatus}
+              options={[{ value: 'ALL', label: 'All' }, { value: 'PAID', label: 'Paid' }]}
+            />
+          </FilterGroup>
+        }
+        sort={listSort({ sort, setSort: (v) => setSort(v ?? '') }, { newest: 'Newest first', owed: 'Owes most' })}
+      />
+      <output data-testid="state">{`${search}|${status}|${sort}`}</output>
+    </NextIntlClientProvider>
   );
 }
+const state = () => screen.getByTestId('state').textContent;
+const filters = () => screen.getByTestId('list-filters');
 
 const PHYSICAL = /(^|\s)(?:[a-z]+:)*(?:pl|pr|ml|mr|left|right|text-left|text-right|border-l|border-r|rounded-l|rounded-r)-/;
 
@@ -88,28 +103,109 @@ describe('ListToolbar', () => {
     expect(screen.getByRole('textbox', { name: 'Search products...' })).toBe(box);
     fireEvent.change(box, { target: { value: 'brake' } });
     expect(box.value).toBe('brake');
-    expect(screen.getByTestId('state').textContent).toBe('brake|ACTIVE');
+    expect(state()).toBe('brake|ALL|');
   });
 
-  it('puts the filters in the same row as the search, and stacks them on a phone', () => {
-    const { container } = render(<List />);
-    const row = container.querySelector('[data-slot="list-toolbar"]')!;
-    expect(row.querySelector('[data-slot="search-field"]')).toBeTruthy();
-    expect(row.querySelector('[data-testid="status-filter"]')?.parentElement).toBe(row);
-    // Column on a phone, a wrapping row from sm up.
-    expect(row.className).toMatch(/(^|\s)flex-col(\s|$)/);
-    expect(row.className).toMatch(/sm:flex-row/);
-    expect(row.className).toMatch(/sm:flex-wrap/);
-    // No card around it: the toolbar sits on the page.
-    expect(row.className).not.toMatch(/\b(bg-white|bg-card|border|p-4)\b/);
+  it('keeps the filters away until asked; a choice applies at once and the box stays open for the next', () => {
+    render(<List total={12} />);
+    expect(screen.queryByTestId('status-filter')).toBeNull();
+    expect(filters().textContent).toBe('Filters');
+    fireEvent.click(filters());
+    const paid = screen.getByRole('button', { name: 'Paid' });
+    expect(paid.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(paid);
+    expect(state()).toBe('|PAID|');
+    expect(paid.getAttribute('aria-pressed')).toBe('true');
+    expect(filters().textContent).toBe('Filters1');
+    fireEvent.click(screen.getByTestId('filters-show'));
+    expect(screen.queryByTestId('status-filter')).toBeNull();
+    expect(state()).toBe('|PAID|');
+  });
+
+  it('never promises the last choice\'s number while the new one is counted', () => {
+    const { rerender } = render(<List total={12} />);
+    fireEvent.click(filters());
+    expect(screen.getByTestId('filters-show').textContent).toBe('Show 12');
+    rerender(<List total={12} busy />);
+    expect(screen.getByTestId('filters-show').textContent).toBe('Show results');
+    rerender(<List total={0} />);
+    expect(screen.getByTestId('filters-show').textContent).toBe('No results');
+    rerender(<List total={1250} />);
+    expect(screen.getByTestId('filters-show').textContent).toBe('Show 1,250');
+  });
+
+  it('Clear in the filters keeps the search; Clear all takes everything, the order too', () => {
+    render(<List total={3} start="brake" />);
+    fireEvent.click(filters());
+    expect(screen.queryByTestId('filters-clear')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Paid' }));
+    fireEvent.click(screen.getByTestId('filters-clear'));
+    expect(state()).toBe('brake|ALL|');
+    fireEvent.click(screen.getByTestId('filters-show'));
+    fireEvent.click(screen.getByTestId('list-sort'));
+    fireEvent.click(screen.getByTestId('sort-owed'));
+    expect(state()).toBe('brake|ALL|owed');
+    fireEvent.click(screen.getByTestId('clear-all-filters'));
+    expect(state()).toBe('|ALL|');
+    expect(screen.queryByTestId('clear-all-filters')).toBeNull();
+  });
+
+  it('after only the order was changed, Clear all is there and works (owner 2026-12-22)', () => {
+    render(<List total={3} />);
+    expect(screen.queryByTestId('clear-all-filters')).toBeNull();
+    fireEvent.click(screen.getByTestId('list-sort'));
+    fireEvent.click(screen.getByTestId('sort-owed'));
+    fireEvent.click(screen.getByTestId('clear-all-filters'));
+    expect(state()).toBe('|ALL|');
+  });
+
+  it('a list with nothing to filter or sort by has the search alone', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ListToolbar search={{ value: '', onChange: () => {}, placeholder: 'Search' }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByTestId('list-count')).toBeNull();
+  });
+
+  it('on a phone both open as the sheet, named, and closed by its X', () => {
+    screenIsPhone(true);
+    render(<List total={3} />);
+    fireEvent.click(filters());
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Paid' }));
+    fireEvent.click(screen.getByTestId('filters-show'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByTestId('list-sort'));
+    expect(screen.getByRole('dialog', { name: 'Sort by' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('sort-owed'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(state()).toBe('|PAID|owed');
+    vi.unstubAllGlobals();
+  });
+
+  it('counts in Arabic words', () => {
+    const say = (total: number) => {
+      cleanup();
+      render(
+        <NextIntlClientProvider locale="ar" messages={ar}>
+          <ListToolbar search={{ value: '', onChange: () => {}, placeholder: 'بحث' }} total={total} />
+        </NextIntlClientProvider>,
+      );
+      return screen.getByTestId('list-count').textContent;
+    };
+    expect([0, 1, 2, 5, 12].map(say)).toEqual(['لا نتائج', 'نتيجة واحدة', 'نتيجتان', '5 نتائج', '12 نتيجة']);
   });
 
   it('shows what goes under the row below it, not beside it', () => {
     render(
-      <ListToolbar
-        search={{ value: '', onChange: () => {}, placeholder: 'Search' }}
-        after={<p role="alert">Pick an earlier start</p>}
-      />,
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ListToolbar
+          search={{ value: '', onChange: () => {}, placeholder: 'Search' }}
+          after={<p role="alert">Pick an earlier start</p>}
+        />
+      </NextIntlClientProvider>,
     );
     const alert = screen.getByRole('alert');
     expect(alert.closest('[data-slot="list-toolbar"]')).toBeNull();
@@ -129,27 +225,25 @@ describe('ListToolbar', () => {
       expect(el.getAttribute('class') ?? '', el.tagName).not.toMatch(PHYSICAL);
     }
   });
-});
-
-describe('FilterPills', () => {
-  it('marks the chosen pill pressed and switches on click', () => {
-    render(<List />);
-    const group = screen.getByTestId('status-filter');
-    expect(group.getAttribute('role')).toBe('group');
-    expect(group.getAttribute('aria-label')).toBe('Status');
-    const active = screen.getByRole('button', { name: 'Active' });
-    const all = screen.getByRole('button', { name: 'All' });
-    expect(active.getAttribute('aria-pressed')).toBe('true');
-    expect(all.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(all);
-    expect(all.getAttribute('aria-pressed')).toBe('true');
-    expect(active.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByTestId('state').textContent).toBe('|ALL');
-  });
 
   it('never submits a form it sits in', () => {
-    render(<List />);
-    for (const b of screen.getAllByRole('button')) expect(b.getAttribute('type')).toBe('button');
+    render(<List total={3} start="x" />);
+    fireEvent.click(filters());
+    for (const b of document.querySelectorAll('button')) expect(b.getAttribute('type')).toBe('button');
+  });
+});
+
+describe('listSort', () => {
+  const labels = { newest: 'Newest first', owed: 'Owes most' };
+  it('the order the list opens in leaves the address; an order nobody offers shows as that one', () => {
+    const setSort = vi.fn();
+    const sort = listSort({ sort: 'owed', setSort }, labels);
+    expect(sort.value).toBe('owed');
+    sort.onChange('newest');
+    expect(setSort).toHaveBeenLastCalledWith(null);
+    sort.onChange('owed');
+    expect(setSort).toHaveBeenLastCalledWith('owed');
+    expect(listSort({ sort: '', setSort }, labels).value).toBe('newest');
   });
 });
 
@@ -206,6 +300,14 @@ describe('every list uses the shared toolbar', () => {
 
   it('no list draws its own status pills', () => {
     const offenders = files.filter(({ source }) => /aria-pressed=\{\w*[Ff]ilter\b/.test(source)).map(({ f }) => f);
+    expect(offenders).toEqual([]);
+  });
+
+  it('no list sets its filters out beside the search, or draws its own Clear all (owner 2026-12-24)', () => {
+    const offenders = files
+      .filter(({ source }) => /<ListToolbar\b/.test(source))
+      .filter(({ source }) => /<\/ListToolbar>/.test(source) || /-clear-all"/.test(source) || /<DateRangeFilter(?! inFilters)/.test(source.replace(/\s+/g, ' ')))
+      .map(({ f }) => f);
     expect(offenders).toEqual([]);
   });
 });

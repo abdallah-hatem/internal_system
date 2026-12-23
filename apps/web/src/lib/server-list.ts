@@ -99,7 +99,14 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
   const pageSize = Number.parseInt(read('pageSize'), 10) || defaultPageSize;
   const q = read('q');
   const sort = read('sort');
-  const filterValues = Object.fromEntries(filterNames.map((n) => [n, read(n) || defaults[n] || '']));
+  // A value the list does not offer (`?stock=maybe`, typed by hand) is no value:
+  // nothing is sent for it, so nothing may say the list is narrowed by it.
+  const offered = (n: string) => {
+    const value = read(n);
+    const spec = filters[n];
+    return value && (typeof spec === 'string' || spec.toApi(value) !== null) ? value : '';
+  };
+  const filterValues = Object.fromEntries(filterNames.map((n) => [n, offered(n) || defaults[n] || '']));
   const filterKey = JSON.stringify(filterValues);
   // `fixed` and `defaults` are literals at the call site, new on every
   // render; their content is what the memos below depend on.
@@ -239,8 +246,17 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
   const clearWith = (also: string[]) => {
     typed.current = '';
     setSearchText('');
-    write(Object.fromEntries(['q', ...filterNames, ...also].map((n) => [n, null])));
+    write(Object.fromEntries(['q', 'sort', ...filterNames, ...also].map((n) => [n, null])));
   };
+  const clearFilters = () => write(Object.fromEntries(filterNames.map((n) => [n, null])));
+
+  // The filters narrowing the list beyond how it opens. "All" narrows nothing,
+  // whatever the list opens on; the two ends of a date range are one filter.
+  const activeFilters = new Set(
+    filterNames
+      .filter((n) => filterValues[n] && filterValues[n] !== defaults[n] && filterValues[n].toLowerCase() !== 'all')
+      .map((n) => (n === 'to' ? 'from' : n)),
+  ).size;
 
   const filtered =
     Boolean(q.trim()) || filterNames.some((n) => filterValues[n] && filterValues[n] !== defaults[n]);
@@ -272,8 +288,19 @@ export function useServerList<T = any>( // eslint-disable-line @typescript-eslin
       write({ page: n }, true);
       setPaging(transition ?? null);
     },
-    /** Clear the search and every filter (the sort stays: it is not a filter). */
+    /**
+     * Back to how the list opens: no search, no filters, its own order (owner
+     * 2026-12-22: Clear all did nothing after changing only the sort).
+     */
     clear: () => clearWith([]),
+    /** What `ListToolbar` says and does about the list: `<ListToolbar {...list.toolbar} …>`. */
+    toolbar: {
+      total: query.data ? total : undefined,
+      busy: query.isFetching && (query.isLoading || query.isPlaceholderData),
+      activeFilters,
+      onClear: searchText.trim() || activeFilters || sort ? () => clearWith([]) : undefined,
+      onClearFilters: activeFilters ? clearFilters : undefined,
+    },
     /**
      * The same, and parameters the page keeps beside them (the audit log's
      * person), in one write: a second write of the page's own would start from

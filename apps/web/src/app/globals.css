@@ -907,6 +907,48 @@ form [aria-invalid="true"][data-validated] {
   }
 }
 
+/*
+ * Racing (owner 2026-12-24): the main button of a page or a pop-up. Slanted
+ * display capitals and leaning ends, like the stripes beside a title. Only the
+ * main one: small and quiet buttons stay plain. Arabic keeps Cairo upright and
+ * leans the other way. The ends are cut by a clip-path, which would cut an
+ * outer focus ring too, so the ring is drawn inside.
+ */
+.racing {
+  --lean: 9px;
+  clip-path: polygon(var(--lean) 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
+  border-radius: 0 !important;
+  min-height: 2.75rem;
+  padding-block: 0.25rem;
+  padding-inline: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.racing:lang(en) {
+  font-family: var(--font-display), var(--font-ar), sans-serif;
+  font-size: 1.125rem;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .racing {
+  clip-path: polygon(0 0, calc(100% - var(--lean)) 0, 100% 100%, var(--lean) 100%);
+}
+
+.racing:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+  box-shadow: none;
+}
+
+@media (min-width: 640px) {
+  .racing {
+    min-height: 2.5rem;
+  }
+}
+
 /* ── Floating deck: a dialog on a phone (owner 2026-12-23) ──
  *
  * The page steps back, and the card rides up with a gap all round. The frame is

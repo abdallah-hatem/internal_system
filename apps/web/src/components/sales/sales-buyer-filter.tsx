@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { FilterGroup } from '@/components/ui/list-toolbar';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { NO_BRANCH } from '@/components/customers/customer-branches';
 import { useCustomerBranches } from '@/lib/customer-branches';
@@ -33,6 +34,7 @@ export function SalesBuyerFilter({
   const t = useTranslations('sales');
   const tph = useTranslations('placeholders');
   const tb = useTranslations('branches');
+  const tc = useTranslations('common');
   const shop = customer && customer !== WALK_IN_FILTER ? customer : undefined;
   const { branches } = useCustomerBranches(shop);
 
@@ -48,7 +50,7 @@ export function SalesBuyerFilter({
   return (
     <>
       {/* One shop's orders, or the walk-in buyer's. */}
-      <div data-testid="sales-customer-filter" className="w-full sm:w-56">
+      <FilterGroup testId="sales-customer-filter" label={tc('filterBy.customer')}>
         <Select
           value={customer}
           onChange={(id) => onChange({ customer: id || null, branch: null })}
@@ -57,10 +59,10 @@ export function SalesBuyerFilter({
           searchPlaceholder={tph('searchCustomers')}
           options={customerOptions}
         />
-      </div>
+      </FilterGroup>
       {/* Its branches, only for a customer that has them (§7). */}
       {shop && branches.length > 0 && (
-        <div data-testid="sales-branch-filter" className="w-full sm:w-48">
+        <FilterGroup testId="sales-branch-filter" label={tc('filterBy.branch')}>
           <Select
             value={branch}
             onChange={(id) => onChange({ branch: id || null })}
@@ -68,7 +70,7 @@ export function SalesBuyerFilter({
             placeholder={tb('allBranches')}
             options={branchOptions}
           />
-        </div>
+        </FilterGroup>
       )}
     </>
   );

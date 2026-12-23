@@ -20,7 +20,7 @@ import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, SkeletonGroup, repeat } from '@/components/ui/skeleton';
 import { Dialog } from '@/components/ui/dialog';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { CustomersSummary } from '@/components/summary/tab-summaries';
 import { RecordPaymentDialog } from '@/components/payments/RecordPaymentDialog';
 
@@ -63,13 +63,9 @@ function CustomersPageContent() {
     queryKey: 'customers',
     path: '/customers',
     pageSize: CUSTOMERS_PAGE_SIZE,
+    filters: { owes: { param: 'owes', toApi: (v) => (v === 'yes' || v === 'no' ? v : null) } },
   });
   const { rows: customers, isLoading, reloading } = list;
-  const byBalance = list.sort === 'balance';
-  // "Owes most" is what brings Clear all up on its own, so it goes too
-  // (owner 2026-12-22: the button did nothing).
-  const clearAll = () => list.clearWith(['sort']);
-  const hasActiveFilter = Boolean(list.search || byBalance);
 
   // ── Mutations ─────────────────────────────────────────────────────
   const createMutation = useMutation({
@@ -106,7 +102,7 @@ function CustomersPageContent() {
         action={{ label: t('create'), onClick: () => setShowCreateModal(true) }}
       />
     ) : (
-      <NoMatch filtered={byBalance} onClear={clearAll} />
+      <NoMatch filtered={!!list.get('owes')} onClear={list.clear} />
     );
 
   // ── Handlers ──────────────────────────────────────────────────────
@@ -151,51 +147,30 @@ function CustomersPageContent() {
       <CustomersSummary />
       </PhoneCluster>
       <PhoneSheet>
-      {/* Search + Sort toggle + Clear all */}
-      <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
-        <div
-          role="group"
-          aria-label={t('title')}
-          className="inline-flex items-center rounded-lg border border-border bg-card p-1"
-        >
-          <button
-            type="button"
-            onClick={() => list.setSort(null)}
-            aria-pressed={!byBalance}
-            className={`cursor-pointer rounded-md px-3 py-1.5 text-xs transition-colors ${
-              !byBalance
-                ? 'bg-muted font-semibold text-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t('sortNewest')}
-          </button>
-          <button
-            type="button"
-            onClick={() => list.setSort('balance')}
-            data-testid="balance-sort"
-              aria-pressed={byBalance}
-            className={`cursor-pointer rounded-md px-3 py-1.5 text-xs transition-colors ${
-              byBalance
-                ? 'bg-muted font-semibold text-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t('sortOwesMost')}
-          </button>
-        </div>
-        {hasActiveFilter && (
-          <button
-            type="button"
-            data-testid="customers-clear-all"
-            onClick={clearAll}
-            className="self-start sm:self-auto inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('clearAll')}
-          </button>
-        )}
-      </ListToolbar>
+      <ListToolbar
+        {...list.toolbar}
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        filters={
+          <FilterGroup label={tc('filterBy.balance')}>
+            <FilterChoices
+              label={tc('filterBy.balance')}
+              testId="customers-owes-filter"
+              value={list.get('owes')}
+              onChange={(v) => list.set('owes', v)}
+              options={[
+                { value: '', label: tc('any') },
+                { value: 'yes', label: t('owesMoney') },
+                { value: 'no', label: t('owesNothing') },
+              ]}
+            />
+          </FilterGroup>
+        }
+        sort={listSort(list, {
+          newest: tc('sorts.newest'),
+          balance: tc('sorts.owed'),
+          name: tc('sorts.name'),
+        })}
+      />
 
       {/* Loading: Option B Account card skeletons */}
       {isLoading && (

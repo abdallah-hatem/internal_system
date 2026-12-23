@@ -56,7 +56,7 @@ import { ReturnRefundMethod } from '@/components/sales/return-refund-method';
 import { OrderTotal } from '@/components/sales/value-now';
 import { isSamplesStatus } from '@/lib/samples';
 import { isolateCodes } from '@/components/layout/isolate-codes';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { Select } from '@/components/ui/select';
 import { SalesSummary } from '@/components/summary/tab-summaries';
 const SALES_PAGE_SIZE = 9;
@@ -204,8 +204,6 @@ function SalesPageContent() {
   /** Any filter beyond the search: the empty state offers to clear them too. */
   const narrowed =
     statusFilter !== 'all' || dated || Boolean(customerFilter) || Boolean(list.get('branch')) || Boolean(list.search.trim());
-  const hasActiveFilter =
-    statusFilter !== 'partiallyPaid' || dated || Boolean(customerFilter) || Boolean(list.get('branch')) || Boolean(list.search.trim());
 
   // `?order=<id>` — a notification's link (the samples reminder, §4) — opens
   // that order as soon as its row is on the list. Read once, and forgotten the
@@ -604,9 +602,38 @@ function SalesPageContent() {
       <SalesSummary onOpen={(id) => void openOrderById(id).catch((e) => addToast(apiError(e, tc('error')), 'error'))} />
       </PhoneCluster>
       <PhoneSheet>
-      {/* Search + Buyer + Status Dropdown + Dates */}
       <ListToolbar
+        {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        note={statusFilter === 'all' ? undefined : t(statusFilter)}
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.status')}>
+              <FilterChoices
+                label={tc('filterBy.status')}
+                testId="sales-status-filter"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={FILTER_TABS.map((tab) => ({ value: tab as string, label: t(tab) }))}
+              />
+            </FilterGroup>
+            <SalesBuyerFilter
+              customers={customerList}
+              customer={customerFilter}
+              branch={list.get('branch')}
+              onChange={list.setMany}
+            />
+            <FilterGroup label={tc('filterBy.ordered')}>
+              <DateRangeFilter inFilters idPrefix="sales" value={dates} onChange={setDates} />
+            </FilterGroup>
+          </>
+        }
+        sort={listSort(list, {
+          newest: tc('sorts.newest'),
+          oldest: tc('sorts.oldest'),
+          largest: tc('sorts.largest'),
+          owed: tc('sorts.owed'),
+        })}
         after={
           listError && (
             <p role="alert" data-testid="sales-range-error" className="text-sm text-destructive">
@@ -614,37 +641,7 @@ function SalesPageContent() {
             </p>
           )
         }
-      >
-        <SalesBuyerFilter
-          customers={customerList}
-          customer={customerFilter}
-          branch={list.get('branch')}
-          onChange={list.setMany}
-        />
-        <div data-testid="sales-status-filter" className="w-full sm:w-52">
-          <Select
-            id="sales-status-filter"
-            placeholder={t('all')}
-            className="w-full"
-            listMinWidth="15rem"
-            value={statusFilter}
-            onChange={(v) => setStatusFilter(v || 'all')}
-            options={FILTER_TABS.map((tab) => ({ value: tab, label: t(tab) }))}
-          />
-        </div>
-        <DateRangeFilter idPrefix="sales" value={dates} onChange={setDates} busy={reloading} />
-        {hasActiveFilter && (
-          <button
-            type="button"
-            data-testid="sales-clear-all"
-            onClick={clearFilters}
-            className="self-start sm:self-auto inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('clearAll')}
-          </button>
-        )}
-      </ListToolbar>
+      />
 
       {/* Loading: Option 1 telemetry card skeletons */}
       {isLoading && (

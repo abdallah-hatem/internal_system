@@ -38,7 +38,7 @@ import { ContractsSummary } from '@/components/payments/contracts-summary';
 import { DayBook, DayBookSkeleton, type Payment, type PaymentDay } from '@/components/payments/day-book';
 import { PaymentPane, PaymentPaneSkeleton } from '@/components/payments/payment-pane';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { PaymentsSummary } from '@/components/summary/tab-summaries';
 // ─── Types ────────────────────────────────────────────────────────────
 interface SaleOrder {
@@ -313,9 +313,15 @@ function PaymentsPageContent() {
       <PaymentsSummary />
       </PhoneCluster>
       <PhoneSheet>
-      {/* Search + days received */}
       <ListToolbar
+        {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+        filters={
+          <FilterGroup label={tc('filterBy.received')}>
+            <DateRangeFilter inFilters idPrefix="payments" value={dates} onChange={setDates} />
+          </FilterGroup>
+        }
+        sort={listSort(list, { newest: tc('sorts.newest'), oldest: tc('sorts.oldest') })}
         after={
           listError && (
             <p role="alert" data-testid="payments-range-error" className="text-sm text-destructive">
@@ -323,9 +329,7 @@ function PaymentsPageContent() {
             </p>
           )
         }
-      >
-        <DateRangeFilter idPrefix="payments" value={dates} onChange={setDates} busy={reloading} />
-      </ListToolbar>
+      />
 
 
       {isLoading && <LoadingStatus />}

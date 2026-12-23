@@ -10,7 +10,7 @@ import { useDateFormat } from '@/lib/dates';
 import { useState, type ReactNode } from 'react';
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
 import { Select } from '@/components/ui/select';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { useCodeLabel } from '@/lib/labels';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -118,43 +118,54 @@ export default function AuditLogsPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-foreground">{t('title')}</h1>
 
-      {/* Search, then what narrows it: what was done, to what, by whom. The
-          actions were chips in the design; a list of forty is a dropdown
-          (owner 2026-12-22). */}
       <ListToolbar
+        {...list.toolbar}
+        // The person is this page's own parameter, beside the list's filters.
+        activeFilters={list.toolbar.activeFilters + (actor ? 1 : 0)}
+        onClear={actor || list.toolbar.onClear ? () => list.clearWith(['actor']) : undefined}
+        onClearFilters={
+          actor || list.toolbar.onClearFilters
+            ? () => list.setMany({ action: null, entity: null, actor: null })
+            : undefined
+        }
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        searchClassName="sm:grow sm:basis-56"
-      >
-        <div data-testid="audit-action-filter" className="w-full sm:w-44">
-          <Select
-            value={actionFilter}
-            onChange={(v) => list.set('action', v || null)}
-            clearable
-            placeholder={t('allActions')}
-            searchPlaceholder={t('searchActions')}
-            options={AUDIT_ACTIONS.map((a) => ({ value: a, label: codeLabel('auditAction', a) }))}
-          />
-        </div>
-        <div data-testid="audit-type-filter" className="w-full sm:w-44">
-          <Select
-            value={entityFilter}
-            onChange={(v) => list.set('entity', v || null)}
-            clearable
-            placeholder={tph('allRecordTypes')}
-            searchPlaceholder={tph('searchTypes')}
-            options={AUDIT_ENTITY_TYPES.map((type) => ({ value: type, label: codeLabel('entityType', type) }))}
-          />
-        </div>
-        {/* Who did it: the office's people by name, not by email. */}
-        <div data-testid="audit-actor-filter" className="w-full sm:w-44">
-          <Select
-            value={actor || EVERYONE}
-            onChange={(next) => list.set('actor', next === EVERYONE ? null : next)}
-            placeholder={t('everyone')}
-            options={actorOptions}
-          />
-        </div>
-      </ListToolbar>
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.action')} testId="audit-action-filter">
+              <Select
+                className="w-full"
+                value={actionFilter}
+                onChange={(v) => list.set('action', v || null)}
+                clearable
+                placeholder={t('allActions')}
+                searchPlaceholder={t('searchActions')}
+                options={AUDIT_ACTIONS.map((a) => ({ value: a, label: codeLabel('auditAction', a) }))}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.record')} testId="audit-type-filter">
+              <Select
+                className="w-full"
+                value={entityFilter}
+                onChange={(v) => list.set('entity', v || null)}
+                clearable
+                placeholder={tph('allRecordTypes')}
+                searchPlaceholder={tph('searchTypes')}
+                options={AUDIT_ENTITY_TYPES.map((type) => ({ value: type, label: codeLabel('entityType', type) }))}
+              />
+            </FilterGroup>
+            {/* Who did it: the office's people by name, not by email. */}
+            <FilterGroup label={tc('filterBy.person')} testId="audit-actor-filter">
+              <Select
+                className="w-full"
+                value={actor || EVERYONE}
+                onChange={(next) => list.set('actor', next === EVERYONE ? null : next)}
+                placeholder={t('everyone')}
+                options={actorOptions}
+              />
+            </FilterGroup>
+          </>
+        }
+      />
 
       {isLoading ? (
         <>

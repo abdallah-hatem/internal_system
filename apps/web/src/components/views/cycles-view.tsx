@@ -19,7 +19,7 @@ import { RemainderPill } from '@/components/cycles/cycle-parts';
 import { CellBadge } from '@/components/ui/data-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChevronRight, Plus, Route } from '@/components/ui/icons';
-import { ListToolbar } from '@/components/ui/list-toolbar';
+import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { Money } from '@/components/ui/money';
 import { NoMatch } from '@/components/ui/no-match';
 import { Pagination } from '@/components/ui/pagination';
@@ -199,15 +199,12 @@ export default function CyclesPage() {
     filters: {
       status: 'status',
       origin: 'originType',
-      sort: { param: 'sort', toApi: (v) => (v === 'oldest' ? 'oldest' : '') },
     },
-    defaults: { sort: 'newest' },
     pageSize: 9,
   });
   const { rows: cycles, isLoading, reloading } = list;
   const statusFilter = list.get('status');
   const originFilter = list.get('origin');
-  const sortFilter = list.get('sort') === 'oldest' ? 'oldest' : 'newest';
   const statusCounts = (list.meta?.statusCounts ?? {}) as Record<string, number>;
 
   const { data: profitability = [] } = useQuery({
@@ -257,52 +254,44 @@ export default function CyclesPage() {
       </div>
       </PhoneCluster>
       <PhoneSheet>
-      {/* Search + Solid Dropdown Filters (no status pill strip) */}
       <ListToolbar
+        {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        searchClassName="sm:min-w-44 sm:grow sm:basis-44"
-        onClear={list.filtered ? list.clear : undefined}
-      >
-        <Select
-          id="cycle-status-filter"
-          className="w-full sm:w-48"
-          value={statusFilter}
-          onChange={(v) => list.set('status', v || null)}
-          clearable
-          placeholder={tph('allStatuses')}
-          options={STATUS_ORDER.map((s) => {
-            const count = statusCounts[s] ?? 0;
-            const label = codeLabel('cycleStatus', s);
-            return {
-              value: s,
-              label: count > 0 ? `${label} (${formatNumber(count)})` : label,
-            };
-          })}
-        />
-        <Select
-          id="cycle-origin-filter"
-          className="w-full sm:w-44"
-          value={originFilter}
-          onChange={(v) => list.set('origin', v || null)}
-          clearable
-          placeholder={tph('allRoutes')}
-          options={[
-            { value: 'CHINA', label: t('china') },
-            { value: 'UAE_DIRECT', label: t('uaeDirect') },
-          ]}
-        />
-        <Select
-          id="cycle-sort-filter"
-          className="w-full sm:w-40"
-          value={sortFilter}
-          placeholder={t('sortNewest')}
-          onChange={(v) => list.set('sort', v === 'oldest' ? 'oldest' : 'newest')}
-          options={[
-            { value: 'newest', label: t('sortNewest') },
-            { value: 'oldest', label: t('sortOldest') },
-          ]}
-        />
-      </ListToolbar>
+        filters={
+          <>
+            <FilterGroup label={tc('filterBy.status')}>
+              <FilterChoices
+                label={tc('filterBy.status')}
+                testId="cycle-status-filter"
+                value={statusFilter}
+                onChange={(v) => list.set('status', v)}
+                options={[
+                  { value: '', label: tc('any') },
+                  ...STATUS_ORDER.map((s) => {
+                    const count = statusCounts[s] ?? 0;
+                    const label = codeLabel('cycleStatus', s);
+                    return { value: s as string, label: count > 0 ? `${label} · ${formatNumber(count)}` : label };
+                  }),
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.route')}>
+              <FilterChoices
+                label={tc('filterBy.route')}
+                testId="cycle-origin-filter"
+                value={originFilter}
+                onChange={(v) => list.set('origin', v)}
+                options={[
+                  { value: '', label: tc('any') },
+                  { value: 'CHINA', label: t('china') },
+                  { value: 'UAE_DIRECT', label: t('uaeDirect') },
+                ]}
+              />
+            </FilterGroup>
+          </>
+        }
+        sort={listSort(list, { newest: tc('sorts.newest'), oldest: tc('sorts.oldest') })}
+      />
 
       {/* Loading */}
       {isLoading && (

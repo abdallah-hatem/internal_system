@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
 import { useServerList } from '@/lib/server-list';
+import { filterShows, pickFilter } from '@/components/ui/list-filters.testing';
 import { INVENTORY_FILTERS, InventoryToolbar } from './inventory-toolbar';
 
 /**
@@ -99,16 +100,10 @@ function renderIn(locale: 'en' | 'ar' = 'en') {
   );
 }
 
-const trigger = (id: string) => document.getElementById(id) as HTMLElement;
 const inventoryGets = () => gets.filter((g) => g.url === '/inventory');
 const lastInventoryParams = () => inventoryGets().at(-1)!.params;
 
-async function pick(id: string, label: string) {
-  fireEvent.click(trigger(id));
-  const option = (await screen.findAllByRole('option')).find((o) => o.textContent?.includes(label));
-  if (!option) throw new Error(`no option ${label}`);
-  fireEvent.click(option);
-}
+const pick = pickFilter;
 
 beforeEach(() => {
   vi.spyOn(window.history, 'replaceState').mockImplementation((_state, _title, url) => {
@@ -127,9 +122,9 @@ describe('the Inventory filters', () => {
     expect(lastInventoryParams()).not.toHaveProperty('stock');
     expect(lastInventoryParams()).not.toHaveProperty('categoryId');
     expect(lastInventoryParams()).not.toHaveProperty('samples');
-    expect(trigger('inventory-stock-filter').textContent).toContain('All stock');
-    expect(trigger('inventory-samples-filter').textContent).toContain('All samples');
-    expect(trigger('inventory-category-filter').textContent).toContain('All categories');
+    expect(filterShows('inventory-stock-filter')).toBe('Any');
+    expect(filterShows('inventory-samples-filter')).toBe('Any');
+    expect(filterShows('inventory-category-filter')).toContain('All categories');
   });
 
   it('Category writes ?category= and the request carries categoryId', async () => {
@@ -175,15 +170,15 @@ describe('the Inventory filters', () => {
     renderIn();
     await waitFor(() => expect(inventoryGets().length).toBeGreaterThan(0));
     expect(lastInventoryParams()).toMatchObject({ categoryId: CAT_BRAKES, stock: 'out', samples: 'with' });
-    expect(trigger('inventory-stock-filter').textContent).toContain('None available to sell');
-    expect(trigger('inventory-samples-filter').textContent).toContain('With samples at shops');
-    await waitFor(() => expect(trigger('inventory-category-filter').textContent).toContain('Brakes'));
+    expect(filterShows('inventory-stock-filter')).toContain('None available to sell');
+    expect(filterShows('inventory-samples-filter')).toContain('With samples at shops');
+    await waitFor(() => expect(filterShows('inventory-category-filter')).toContain('Brakes'));
   });
 
   it('the dashboard tile’s link (?stock=low) shows Low stock chosen', async () => {
     nav.set('stock=low');
     renderIn();
-    await waitFor(() => expect(trigger('inventory-stock-filter').textContent).toContain('Low stock'));
+    await waitFor(() => expect(filterShows('inventory-stock-filter')).toContain('Low stock'));
     expect(lastInventoryParams().stock).toBe('low');
   });
 
@@ -197,18 +192,17 @@ describe('the Inventory filters', () => {
       expect(sent).not.toHaveProperty('stock');
       expect(sent).not.toHaveProperty('samples');
       expect(sent).not.toHaveProperty('categoryId');
-      expect(trigger('inventory-stock-filter').textContent).toContain('All stock');
-      expect(trigger('inventory-samples-filter').textContent).toContain('All samples');
-      expect(trigger('inventory-category-filter').textContent).toContain('All categories');
+      expect(filterShows('inventory-stock-filter')).toBe('Any');
+      expect(filterShows('inventory-samples-filter')).toBe('Any');
+      expect(filterShows('inventory-category-filter')).toContain('All categories');
     },
   );
 
   it('clearing a filter takes it off the address and the request', async () => {
     nav.set('stock=low');
     renderIn();
-    await waitFor(() => expect(trigger('inventory-stock-filter').textContent).toContain('Low stock'));
-    // The picker's clear control: the x the shared Select shows once something is chosen (it acts on pointer-down).
-    fireEvent.pointerDown(screen.getByLabelText('Clear'));
+    await waitFor(() => expect(filterShows('inventory-stock-filter')).toContain('Low stock'));
+    fireEvent.click(screen.getByTestId('filters-clear'));
     await waitFor(() => expect(lastInventoryParams()).not.toHaveProperty('stock'));
     expect(nav.query).toBe('');
   });
@@ -216,7 +210,7 @@ describe('the Inventory filters', () => {
   it('in Arabic the filters say so, and the choice still writes the same value', async () => {
     renderIn('ar');
     await waitFor(() => expect(inventoryGets().length).toBeGreaterThan(0));
-    expect(trigger('inventory-stock-filter').textContent).toContain(ar.inventory.filterStockAll);
+    expect(filterShows('inventory-stock-filter')).toBe(ar.common.any);
     await pick('inventory-stock-filter', ar.inventory.filterLow);
     await waitFor(() => expect(lastInventoryParams().stock).toBe('low'));
   });

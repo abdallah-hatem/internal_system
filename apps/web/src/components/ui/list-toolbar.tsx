@@ -1,10 +1,13 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { Search, X } from '@/components/ui/icons';
+import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
+import { ArrowUpDown, Check, Funnel, Search } from '@/components/ui/icons';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { useIsPhone } from '@/lib/use-phone';
+import { useNumberFormat } from '@/lib/numbers';
+import { Dialog } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 /**
  * The search box every office list puts above its rows.
@@ -55,56 +58,64 @@ export function SearchField({
         placeholder={isPhone && phonePlaceholder ? phonePlaceholder : placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-input py-2 pe-4 ps-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className="h-11 w-full rounded-lg border border-input pe-4 ps-10 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 sm:h-10"
       />
     </div>
   );
 }
 
-/**
- * The line above a list: the search, then whatever narrows the list further —
- * pickers, a date range, status pills, a button that acts on the list.
- *
- *   <ListToolbar search={{ value: search, onChange: setSearch, placeholder: t('search') }}>
- *     <Select className="w-full sm:w-56" … />
- *     <FilterPills … />
- *   </ListToolbar>
- *
- * Straight on the page, never in a card of its own. On a desktop it is one row:
- * the search up to 28rem wide and the filters after it, wrapping to a second
- * row only when they do not fit. On a phone everything stacks, full width, in
- * the same order. A picker gives its own width (`w-full sm:w-56`), as before.
- *
- * `after` sits under the row — a refusal from the server about the range just
- * picked, say — so it never pushes the filters sideways.
- */
-/**
- * Clear all, at the end of the toolbar. Its own component so the toolbar
- * reads translations only on the pages that ask for it.
- */
-function ClearAllButton({ onClear, label }: { onClear: () => void; label?: string }) {
-  const tc = useTranslations('common');
-  return (
-    <button
-      type="button"
-      data-testid="clear-all-filters"
-      onClick={onClear}
-      className="self-start sm:self-auto inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-bold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
-    >
-      <X className="size-3.5" />
-      {label ?? tc('clearAll')}
-    </button>
-  );
+export interface ListSort {
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
 }
 
+/**
+ * A server list's orders for the Sort button, the first being the one it opens
+ * in: that one leaves the address, so it is not something to clear.
+ */
+export function listSort(
+  list: { sort: string; setSort: (value: string | null) => void },
+  labels: Record<string, string>,
+): ListSort {
+  const options = Object.entries(labels).map(([value, label]) => ({ value, label }));
+  return {
+    value: list.sort || options[0].value,
+    options,
+    onChange: (value) => list.setSort(value === options[0].value ? null : value),
+  };
+}
+
+/**
+ * The line above a list (owner 2026-12-24, option B): the search, one Filters
+ * button with how many are on, one Sort button. Under it, how many rows match
+ * and Clear all.
+ *
+ *   <ListToolbar
+ *     {...list.toolbar}
+ *     search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
+ *     filters={<FilterGroup label={t('status')}><FilterChoices … /></FilterGroup>}
+ *     sort={listSort(list, { newest: tc('sorts.newest'), oldest: tc('sorts.oldest') })}
+ *   />
+ *
+ * The filters open together: a box under the button, and on a phone the
+ * floating sheet every pop-up is. A choice applies at once, so "Show 12" only
+ * closes it, and its number is the list's own. A list with nothing to filter or
+ * sort by has no such button rather than an empty one.
+ */
 export function ListToolbar({
   search,
+  filters,
+  activeFilters = 0,
+  sort,
+  total,
+  busy = false,
+  note,
+  onClear,
+  onClearFilters,
   children,
   after,
-  onClear,
-  clearLabel,
   className,
-  searchClassName,
 }: {
   search: {
     value: string;
@@ -114,69 +125,290 @@ export function ListToolbar({
     label?: string;
     id?: string;
   };
-  children?: ReactNode;
-  after?: ReactNode;
-  /** When provided (i.e. any search or filter is active), renders a Clear all button at the end of the toolbar. */
+  /** `FilterGroup`s. */
+  filters?: ReactNode;
+  /** How many of them are narrowing the list now. */
+  activeFilters?: number;
+  sort?: ListSort;
+  /** Rows matching, over every page. */
+  total?: number;
+  /** The rows (and `total`) are still the previous choice's. */
+  busy?: boolean;
+  /** After the count: what the list opens on, when that hides rows ("Partially paid"). */
+  note?: string;
+  /** Given while anything is on, the search included: shows Clear all. */
   onClear?: () => void;
-  clearLabel?: string;
+  /** Given while a filter is on: Clear, inside the filters. The search stays. */
+  onClearFilters?: () => void;
+  /** Beside the buttons: something that acts on the list. */
+  children?: ReactNode;
+  /** Under the row: a refusal from the server about the range just picked, say. */
+  after?: ReactNode;
   className?: string;
-  /** Overrides the search's 28rem basis on one page (Products: four controls on one row). */
-  searchClassName?: string;
 }) {
-  const row = (
-    <div
-      data-slot="list-toolbar"
-      className={cn('flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center', !after && className)}
-    >
-      {/* 28rem on every list: filters that do not fit after it wrap to the
-          next row rather than squeezing the search narrower on one page than
-          on the next. Only a window too narrow for the search alone shrinks it. */}
-      <SearchField {...search} className={cn("sm:w-auto sm:min-w-64 sm:shrink sm:grow-0 sm:basis-[28rem]", searchClassName)} />
-      {children}
-      {onClear && <ClearAllButton onClear={onClear} label={clearLabel} />}
-    </div>
-  );
-  if (!after) return row;
+  const buttons = filters || sort || children;
   return (
-    <div className={cn('space-y-3', className)}>
-      {row}
+    <div className={cn('space-y-2', className)}>
+      <div data-slot="list-toolbar" className="flex flex-wrap items-center gap-2.5">
+        <SearchField {...search} className="min-w-0 flex-[1_1_100%] sm:flex-[1_1_15rem]" />
+        {buttons && (
+          <div className="flex w-full items-center gap-2.5 sm:w-auto">
+            {filters && (
+              <FiltersButton active={activeFilters} total={total} busy={busy} onClear={onClearFilters}>
+                {filters}
+              </FiltersButton>
+            )}
+            {sort && <SortButton {...sort} />}
+            {children}
+          </div>
+        )}
+      </div>
+      {(total !== undefined || onClear) && (
+        <ResultsLine total={total} busy={busy} note={note} onClear={onClear} />
+      )}
       {after}
     </div>
   );
 }
 
+function ResultsLine({
+  total,
+  busy,
+  note,
+  onClear,
+}: {
+  total?: number;
+  busy: boolean;
+  note?: string;
+  onClear?: () => void;
+}) {
+  const t = useTranslations('common');
+  const { formatNumber } = useNumberFormat();
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-3 text-sm text-muted-foreground">
+      <span role="status" data-testid="list-count" className={cn('transition-opacity', busy && 'opacity-50')}>
+        {total !== undefined && [t('resultsCount', { count: total, n: formatNumber(total) }), note].filter(Boolean).join(' · ')}
+      </span>
+      {onClear && (
+        <button
+          type="button"
+          data-testid="clear-all-filters"
+          onClick={onClear}
+          className="min-h-11 shrink-0 cursor-pointer rounded-lg px-2 text-sm font-bold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+        >
+          {t('clearAll')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const TOOL =
+  'inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:flex-initial';
+
+/** Something that opens from a toolbar button: a box under it, the sheet on a phone. */
+function ToolPanel({
+  trigger,
+  title,
+  open,
+  setOpen,
+  footer,
+  width,
+  children,
+}: {
+  trigger: ReactElement<Record<string, unknown>>;
+  title: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  footer?: ReactNode;
+  width: string;
+  children: ReactNode;
+}) {
+  const isPhone = useIsPhone();
+  if (isPhone) {
+    return (
+      <>
+        {cloneElement(trigger, { onClick: () => setOpen(true), 'aria-haspopup': 'dialog', 'aria-expanded': open })}
+        {open && (
+          <Dialog title={title} onClose={() => setOpen(false)} footer={footer} data-list-panel="">
+            {children}
+          </Dialog>
+        )}
+      </>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        aria-label={title}
+        data-list-panel=""
+        className={cn(
+          'flex max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] flex-col rounded-xl border-border bg-card p-0 shadow-xl',
+          width,
+        )}
+      >
+        <div className="scrollbar-clean min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
+        {footer && <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">{footer}</div>}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FiltersButton({
+  active,
+  total,
+  busy,
+  onClear,
+  children,
+}: {
+  active: number;
+  total?: number;
+  busy: boolean;
+  onClear?: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations('common');
+  const { formatNumber } = useNumberFormat();
+  const [open, setOpen] = useState(false);
+  return (
+    <ToolPanel
+      title={t('filters')}
+      open={open}
+      setOpen={setOpen}
+      width="w-[32rem]"
+      trigger={
+        <button
+          type="button"
+          data-testid="list-filters"
+          data-active={active}
+          className={cn(
+            TOOL,
+            active > 0
+              ? 'border-primary bg-primary/5 text-primary hover:bg-primary/10'
+              : 'border-border bg-card text-foreground hover:bg-muted',
+          )}
+        >
+          <Funnel className="size-4.5 shrink-0" />
+          {t('filters')}
+          {active > 0 && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums">
+              {active}
+            </span>
+          )}
+        </button>
+      }
+      footer={
+        <>
+          {onClear && (
+            <button
+              type="button"
+              data-testid="filters-clear"
+              onClick={onClear}
+              className="min-h-11 cursor-pointer rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted sm:min-h-10"
+            >
+              {t('clear')}
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="filters-show"
+            onClick={() => setOpen(false)}
+            className="ms-auto inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 sm:min-h-10"
+          >
+            {/* Never the last choice's number while the new one is counted. */}
+            {total === undefined || busy ? t('showResultsPlain') : t('showResults', { count: total, n: formatNumber(total) })}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-5">{children}</div>
+    </ToolPanel>
+  );
+}
+
+function SortButton({ value, options, onChange }: ListSort) {
+  const t = useTranslations('common');
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value) ?? options[0];
+  return (
+    <ToolPanel
+      title={t('sortBy')}
+      open={open}
+      setOpen={setOpen}
+      width="w-64"
+      trigger={
+        <button
+          type="button"
+          data-testid="list-sort"
+          data-value={current?.value}
+          aria-label={`${t('sortBy')}: ${current?.label ?? ''}`}
+          className={cn(TOOL, 'border-border bg-card text-foreground hover:bg-muted')}
+        >
+          <ArrowUpDown className="size-4 shrink-0" />
+          <span className="truncate">{current?.label}</span>
+        </button>
+      }
+    >
+      <div role="group" aria-label={t('sortBy')} className="-m-2 flex flex-col">
+        {options.map((o) => {
+          const on = o.value === current?.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={on}
+              data-testid={`sort-${o.value}`}
+              onClick={() => {
+                onChange(o.value);
+                setOpen(false);
+              }}
+              className={cn(
+                'flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-start text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-10',
+                on && 'font-bold',
+              )}
+            >
+              {o.label}
+              {on && <Check className="size-4 text-primary" />}
+            </button>
+          );
+        })}
+      </div>
+    </ToolPanel>
+  );
+}
+
+/** One question in the filters: its name, then its choices or a picker. */
+export function FilterGroup({ label, children, testId }: { label: ReactNode; children: ReactNode; testId?: string }) {
+  return (
+    <div data-testid={testId}>
+      <p className="mb-2 text-sm font-semibold text-foreground">{label}</p>
+      {children}
+    </div>
+  );
+}
+
 /**
- * Status pills: a few fixed views of a list (All, Draft, Paid…), one chosen.
- *
- * Buttons with `aria-pressed`, the shape these filters always had and the one
- * the flows click by name (`getByRole('button', { name: 'Active' })`). Drawn
- * once here so every list's pills are the same size and colour; each states its
- * type so a pill inside a form never submits it.
+ * A filter's few choices, all in view, one chosen. A list too long to read at
+ * a glance (every customer, every category) is a `Select` instead.
  */
-export function FilterPills<V extends string>({
+export function FilterChoices<V extends string>({
   label,
   value,
   options,
   onChange,
   testId,
-  className,
 }: {
-  /** What the pills choose, for a screen reader. */
   label: string;
   value: V;
   options: readonly { value: V; label: string }[];
   onChange: (value: V) => void;
   testId?: string;
-  className?: string;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      data-testid={testId}
-      data-slot="filter-pills"
-      className={cn('flex flex-wrap gap-2', className)}
-    >
+    <div role="group" aria-label={label} data-testid={testId} data-slot="filter-choices" className="flex flex-wrap gap-2">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -187,10 +419,8 @@ export function FilterPills<V extends string>({
             data-value={o.value}
             onClick={() => onChange(o.value)}
             className={cn(
-              'min-h-9 rounded-lg px-3 py-1.5 text-xs font-medium sm:min-h-0',
-              on
-                ? 'border border-primary bg-primary text-primary-foreground'
-                : 'border border-border bg-card text-muted-foreground hover:bg-muted',
+              'min-h-11 cursor-pointer rounded-lg border px-3.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9 sm:px-3',
+              on ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-card text-foreground hover:bg-muted',
             )}
           >
             {o.label}
