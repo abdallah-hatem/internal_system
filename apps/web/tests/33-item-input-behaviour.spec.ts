@@ -114,9 +114,10 @@ test.describe('Item row inputs', () => {
     await login(page);
     await page.goto(`${BASE}/en/purchases`);
     await page.getByRole('button', { name: /new purchase order/i }).click();
-    await page.getByRole('button', { name: /add item/i }).click();
+    await page.getByRole('button', { name: /add a product/i }).click();
 
-    const orderedQty = rowInputs(page).first();
+    // Between − and + since 2026-12-24, so no longer a number field.
+    const orderedQty = page.getByTestId('po-line-qty').first();
 
     // Give it a real value first. A field showing 0 cannot prove anything
     // here: typing 9 without selecting makes "09", and the onChange runs it

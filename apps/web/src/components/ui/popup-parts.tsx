@@ -3,7 +3,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChoiceCards } from '@/components/ui/choice-cards';
-import { FieldMark } from '@/components/ui/fields';
+import { FieldMark, useTextDirection } from '@/components/ui/fields';
 import { QtyStepper } from '@/components/ui/form-parts';
 import { Check, Loader2, X, type IconComponent } from '@/components/ui/icons';
 import { selectOnFocusWithin } from '@/lib/select-on-focus';
@@ -86,6 +86,8 @@ export function NoteField({
   required?: boolean;
   maxLength?: number;
 }) {
+  // Arabic written on an English page reads right to left, and the other way round.
+  const text = useTextDirection(value);
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium text-foreground">
@@ -99,6 +101,8 @@ export function NoteField({
         maxLength={maxLength}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        dir={text.dir}
+        onInput={text.onInput}
         placeholder={placeholder}
         className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring focus:outline-none md:text-sm"
       />

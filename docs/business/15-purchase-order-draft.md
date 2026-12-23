@@ -49,6 +49,21 @@ Why now: receipts are about to arrive by photograph, and the same photo sent twi
 — by two partners, or by one partner who was not sure it went through — would
 otherwise double the stock and the landed cost of a cycle.
 
+### The order is shown as it will be saved  — DECIDED 2026-12-24 (owner, from approved mockups)
+
+*Built 2026-12-24 on `feature/popups-b`, not merged.* The new order's pop-up has a slip beside the form (under it on a
+phone) that fills in as it is typed. What is asked, sent and refused did not change.
+
+| On the slip | What it is | Status |
+|---|---|---|
+| Each line, and the order | Quantity × unit price less the discount **as a percent**, each line to the cent half up: the server's own rule, copied in `lib/purchase-totals.ts` and tested against it. A quantity that is not a number, or a discount over 100%, leaves a dash and no total. | DECIDED (mockup); the dash: GUESS |
+| In pounds | The order's total at the rate typed, with the pieces. An order in pounds has none. | DECIDED (mockup) |
+| An empty rate | Is saved as 1, as before, so the slip says "at 1". | GUESS: whether an empty rate should be refused is open |
+| "The last order from them" | Their latest order by its day, cancelled ones left out, at the total stored. Nothing when there is none. | DECIDED (mockup); cancelled left out: GUESS |
+
+An order's card and its window show the totals the server stored. Until 2026-12-24 both took the discount's percent off
+as if it were an amount (5% off 2,480 read 2,475, not 2,356); what was stored was always right.
+
 ### Rules the office app now enforces too  — DECIDED 2026-09-19, guesses marked
 
 The assistant writes through the same services as the office app, so a check

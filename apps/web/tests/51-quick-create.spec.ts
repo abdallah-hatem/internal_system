@@ -297,7 +297,7 @@ test.describe('Quick create', () => {
       { entity: 'category', tab: 'categories', tabOpen: /new category|create/i, host: 'products', hostOpen: /new product|create/i },
       { entity: 'provider', tab: 'providers', tabOpen: /new (shipping )?provider/i, host: 'shipments', hostOpen: /new shipping leg/i },
       { entity: 'supplier', tab: 'suppliers', tabOpen: /new supplier|create/i, host: 'purchases', hostOpen: /new purchase|create/i },
-      { entity: 'product', tab: 'products', tabOpen: /new product|create/i, host: 'purchases', hostOpen: /new purchase|create/i, prep: /add item/i },
+      { entity: 'product', tab: 'products', tabOpen: /new product|create/i, host: 'purchases', hostOpen: /new purchase|create/i, prep: /add a product/i },
     ];
 
     const differ: string[] = [];
@@ -352,7 +352,7 @@ test.describe('Quick create', () => {
     await login(page);
     await page.goto(`${BASE}/en/purchases`);
     await page.getByRole('button', { name: /new purchase|create/i }).first().click();
-    await page.getByRole('button', { name: /add item/i }).first().click();
+    await page.getByRole('button', { name: /add a product/i }).first().click();
 
     await plus(page, 'product').first().click();
     const dialog = dialogFor(page, 'product');
@@ -387,7 +387,7 @@ test.describe('Quick create', () => {
     await login(page);
     await page.goto(`${BASE}/en/purchases`);
     await page.getByRole('button', { name: /new purchase|create/i }).first().click();
-    await page.getByRole('button', { name: /add item/i }).first().click();
+    await page.getByRole('button', { name: /add a product/i }).first().click();
 
     await plus(page, 'product').first().click();
     const productDialog = dialogFor(page, 'product');
@@ -458,7 +458,7 @@ test.describe('Quick create', () => {
     await login(page);
     await page.goto(`${BASE}/en/purchases`);
     await page.getByRole('button', { name: /new purchase|create/i }).first().click();
-    await page.getByRole('button', { name: /add item/i }).first().click();
+    await page.getByRole('button', { name: /add a product/i }).first().click();
 
     await plus(page, 'product').first().click();
     const productDialog = dialogFor(page, 'product');
@@ -538,7 +538,7 @@ test.describe('Quick create', () => {
     await login(page);
     await openView(page, 'purchases');
     await page.getByRole('button', { name: /new purchase|create/i }).first().click();
-    await page.getByRole('button', { name: /add item/i }).first().click();
+    await page.getByRole('button', { name: /add a product/i }).first().click();
 
     await plus(page, 'product').first().click();
     const productDialog = dialogFor(page, 'product');
@@ -559,7 +559,7 @@ test.describe('Quick create', () => {
     await page.keyboard.press('Escape');
     await expect(productDialog).toHaveCount(0);
     // The purchase order form is still there, with its line.
-    await expect(page.getByRole('button', { name: /add item/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /add a product/i }).first()).toBeVisible();
 
     expect([await count('products'), await count('categories'), await count('purchase-orders')]).toEqual([
       products, categories, orders,
@@ -572,7 +572,7 @@ test.describe('Quick create', () => {
     await login(page);
     await openView(page, 'purchases');
     await page.getByRole('button', { name: /new purchase|create/i }).first().click();
-    await page.getByRole('button', { name: /add item/i }).first().click();
+    await page.getByRole('button', { name: /add a product/i }).first().click();
 
     await plus(page, 'product').first().click();
     const dialog = dialogFor(page, 'product');

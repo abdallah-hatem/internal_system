@@ -28,6 +28,7 @@ export function CurrencyRateFields({
   rateLabel,
   required,
   lead,
+  leadHalf,
   trail,
   big,
   onCurrencyChange,
@@ -46,6 +47,8 @@ export function CurrencyRateFields({
    * the first row and the rate gets its own, shown only when there is one.
    */
   lead?: ReactNode;
+  /** `lead` is a field like any other (the day): each takes half, or the whole width on a phone. */
+  leadHalf?: boolean;
   /**
    * A field that shares the currency's row, after it — the day, say — each
    * taking half. As with `lead`, the rate comes under them, only when there is one.
@@ -92,7 +95,7 @@ export function CurrencyRateFields({
       className={
         trail
           ? 'field-row grid grid-cols-2 gap-3'
-          : lead
+          : lead && !leadHalf
             ? 'field-row grid grid-cols-[minmax(0,1fr)_7rem] gap-3'
             : 'field-row grid grid-cols-1 gap-4 sm:grid-cols-2'
       }
@@ -123,7 +126,7 @@ export function CurrencyRateFields({
       {trail}
 
       {shared && isBase ? <input type="hidden" name={rateName} value="1" /> : (
-      <div className={shared ? 'col-span-2' : undefined}>
+      <div className={shared ? 'col-span-full' : undefined}>
         <label className="mb-1 block text-sm font-medium text-foreground">
           {rateLabel}
           {required && !isBase ? <span className="ms-1 text-destructive">*</span> : null}
