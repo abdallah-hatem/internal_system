@@ -2041,7 +2041,6 @@
     "reverse": "Reverse",
     "unsoldWarning": "Profit covers sold units only — {units} units are still in stock and their cost stays with this cycle.",
     "footnote": "Capital return and profit are separate. A temporary investor's fee is taken from their profit, never their capital, and is already reflected in the net profit shown. Costs recorded with no cycle are not in the cycle's expenses: the core partners share them equally, and each one's share is taken from his payout.",
-    "reverseReason": "Why is this being reversed?",
     "reverseReasonHint": "Costing correction — a supplier invoice arrived late",
     "acceptRemainingStockHint": "Closing now writes off the cost of the unsold stock against this cycle. That cannot be undone without reversing the settlement.",
     "closeAnyway": "Close anyway",
@@ -2097,7 +2096,13 @@
     "exitedTag": "Exited — paid out",
     "costDamagedInStorage": "Damaged in storage",
     "costCarriedTo": "Carried to {cycle}: {cost}",
-    "costCarriedFrom": "Carried from {cycle}: {cost}"
+    "costCarriedFrom": "Carried from {cycle}: {cost}",
+    "reverseTitle": "Reverse this settlement?",
+    "reversePayouts": "every payout, to the business’s cash",
+    "reverseLeftIn": "any payout left in, from that partner’s account",
+    "reverseUnpaid": "this settlement: nobody is paid by it",
+    "reverseCycle": "the cycle, to selling: it can be settled again",
+    "reverseRecord": "this settlement on record, marked reversed"
   },
   "contracts": {
     "title": "Contracts",
@@ -3873,9 +3878,9 @@
     },
     "expensesPaid": "Expenses they paid",
     "payLeaveIn": "Pay, leaving some in",
-    "leaveInTitle": "Pay out {cycle}",
-    "leaveInHint": "Tick a partner to leave his payout in his running account instead of taking it. Either way it is recorded as paid to him.",
-    "leaveInLabel": "Leave {name}’s payout in his account",
+    "leaveInTitle": "Pay out",
+    "leaveInHint": "What a partner leaves in waits in their running account. Either way it is recorded as paid to them.",
+    "leaveInLabel": "{name}’s payout",
     "payNow": "Mark paid",
     "colAvailable": "For this cycle",
     "heldElsewhere": "+ <amount></amount> paid for other cycles",
@@ -3907,7 +3912,12 @@
     "putInSoFar": "Put in so far",
     "targetToGo": "{pct}% of the target, <left></left> to go",
     "targetReached": "The target is reached",
-    "eachShare": "Each one’s share"
+    "eachShare": "Each one’s share",
+    "leaveInAsk": "Who takes the money, and who leaves it in?",
+    "takesIt": "Takes it",
+    "leavesIt": "Leaves it",
+    "leavesBusiness": "Leaves the business",
+    "staysInAccounts": "Stays in running accounts"
   },
   "takeMoney": {
     "title": "Take money from this cycle",
