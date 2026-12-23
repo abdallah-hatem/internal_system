@@ -18,8 +18,12 @@ import { Select } from '@/components/ui/select';
 import { LatinText } from '@/components/ui/latin-text';
 import { FieldWithQuickCreate } from '@/components/ui/quick-create';
 import { CurrentRateHint } from '@/components/ui/currency-rate-fields';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { FieldMark } from '@/components/ui/fields';
+import { BigAmountField, FooterTotal } from '@/components/ui/form-parts';
+import { PopupSave } from '@/components/ui/popup-parts';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
+import { ProductCounts } from './ProductCounts';
 import { qtyInputClass, useRefreshShipment } from './ShipmentDialog';
 import { useAnnounceStatusMove } from './status-move';
 import { useToast } from '@/components/ui/toast';
@@ -276,7 +280,11 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-payment"
           title={t('undoPaymentTitle')}
-          message={t('undoPaymentConfirm')}
+          happens={[
+            { kind: 'stops', text: t('undoPaymentStops') },
+            { kind: 'stops', text: t('undoOwedStops') },
+            { kind: 'stays', text: t('undoPaymentStays') },
+          ]}
           confirmLabel={t('undoPayment')}
           successMessage={t('undonePayment')}
           failMessage={t('undoFailed')}
@@ -294,7 +302,11 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-all-arrived"
           title={t('undoAllArrivedTitle')}
-          message={t('undoAllArrivedConfirm')}
+          happens={[
+            { kind: 'stops', text: t('undoAllArrivedStops') },
+            { kind: 'stays', text: t('undoAllArrivedStays') },
+          ]}
+          note={t('undoAllArrivedNote')}
           confirmLabel={t('undoAllArrived')}
           successMessage={t('undoneAllArrived')}
           failMessage={t('undoFailed')}
@@ -306,7 +318,11 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-handover"
           title={t('undoHandoverTitle')}
-          message={t('undoHandoverConfirm')}
+          happens={[
+            { kind: 'stops', text: t('undoHandoverStops') },
+            { kind: 'stops', text: t('undoOwedStops') },
+            { kind: 'stays', text: t('undoHandoverStays') },
+          ]}
           confirmLabel={t('undoHandover')}
           successMessage={t('undoneHandover')}
           failMessage={t('undoFailed')}
@@ -318,7 +334,11 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-arrival"
           title={t('undoArrivalTitle')}
-          message={t('undoArrivalConfirm')}
+          happens={[
+            { kind: 'stops', text: t('undoArrivalStops') },
+            { kind: 'stays', text: t('undoArrivalStays') },
+          ]}
+          note={t('undoArrivalNote')}
           confirmLabel={t('undoArrival')}
           successMessage={t('undoneArrival')}
           failMessage={t('undoFailed')}
@@ -584,7 +604,7 @@ function usePayerOptions(payers: FreightPayer[]) {
   );
 }
 
-/** What naming him as paying means: owed to a partner; an investor's is his contribution. */
+/** What naming them as paying means: owed to a partner; an investor's is their contribution. */
 function PayerHint({ payer, currency }: { payer: FreightPayer | undefined; currency: string }) {
   const t = useTranslations('handovers');
   if (!payer) return null;
@@ -780,7 +800,7 @@ export function HandOverDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={tc('save')} />
+          <PopupSave pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
@@ -788,7 +808,7 @@ export function HandOverDialog({
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">
           {t('date')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
+          <FieldMark required />
         </label>
         <DatePicker name="handedOverOn" required disableFuture value={day} onChange={(v) => setDay(v || businessToday())} />
       </div>
@@ -807,37 +827,33 @@ export function HandOverDialog({
         </FieldWithQuickCreate>
       </div>
 
-      <div>
-        <label htmlFor="handover-freight" className="mb-1 block text-sm font-medium text-foreground">
-          {t('freightForLot')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-          <MoneyInput
-            id="handover-freight"
-            name="freightAmount"
-            value={amount}
-            onChange={(v) => {
-              setAmount(v);
-              setRefusal(null);
-            }}
-            placeholder={tph('money')}
-            className={inputClass}
-          />
-          <Select
-            name="freightCurrency"
-            placeholder={tph('chooseCurrency')}
-            value={currency}
-            onChange={(v) => {
-              setCurrency(v);
-              setTypedRate(null);
-            }}
-            options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-          />
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-end gap-3">
+        <BigAmountField
+          id="handover-freight"
+          name="freightAmount"
+          label={t('freightForLot')}
+          required
+          value={amount}
+          onChange={(v) => {
+            setAmount(v);
+            setRefusal(null);
+          }}
+          currency={currency}
+          placeholder={tph('money')}
+        />
+        <Select
+          name="freightCurrency"
+          placeholder={tph('chooseCurrency')}
+          value={currency}
+          onChange={(v) => {
+            setCurrency(v);
+            setTypedRate(null);
+          }}
+          options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+        />
       </div>
 
-      <div data-testid="paid-now" className="space-y-3 rounded-lg border border-dashed border-border p-3">
+      <div data-testid="paid-now" className="space-y-3 rounded-xl bg-muted p-4">
         <div>
           <label htmlFor="handover-paid-now" className="mb-1 block text-sm font-medium text-foreground">
             {t('paidNow')}
@@ -992,43 +1008,36 @@ export function FreightPaymentDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={tc('save')} />
+          <PopupSave pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
     >
+      <BigAmountField
+        id="freight-payment-amount"
+        name="amount"
+        label={t('amount')}
+        required
+        value={amount}
+        onChange={(v) => {
+          setAmount(v);
+          setRefusal(null);
+        }}
+        currency={currency}
+        placeholder={tph('money')}
+        hint={
+          <span data-testid="less-leaves-rest">
+            {t('lessLeavesRest', { amount: formatNumber(Number(toPay), { maximumFractionDigits: 2 }) })}
+          </span>
+        }
+      />
+
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">
           {t('paidOn')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
+          <FieldMark required />
         </label>
         <DatePicker name="paidOn" required disableFuture value={day} onChange={(v) => setDay(v || businessToday())} />
-      </div>
-
-      <div>
-        <label htmlFor="freight-payment-amount" className="mb-1 block text-sm font-medium text-foreground">
-          {t('amount')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
-          <MoneyInput
-            id="freight-payment-amount"
-            name="amount"
-            value={amount}
-            onChange={(v) => {
-              setAmount(v);
-              setRefusal(null);
-            }}
-            placeholder={tph('money')}
-            className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-start text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
-          />
-          <span className="flex items-center rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
-            {currency}
-          </span>
-        </div>
-        <p data-testid="less-leaves-rest" className="mt-1 text-xs text-muted-foreground">
-          {t('lessLeavesRest', { amount: formatNumber(Number(toPay), { maximumFractionDigits: 2 }) })}
-        </p>
       </div>
 
       <div>
@@ -1073,7 +1082,6 @@ export function RecordArrivalDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('handovers');
-  const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
   const apiError = useApiError();
   const announce = useAnnounceStatusMove();
@@ -1136,10 +1144,11 @@ export function RecordArrivalDialog({
       onClose={onClose}
       busy={pending}
       onSubmit={(e) => void submit(e)}
+      footerStart={<FooterTotal testId="arrival-total" value={formatNumber(total)} hint={t('arrivalTotal')} />}
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={tc('save')} />
+          <PopupSave pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
@@ -1147,7 +1156,7 @@ export function RecordArrivalDialog({
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">
           {t('from')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
+          <FieldMark required />
         </label>
         <Select
           name="handoverId"
@@ -1164,48 +1173,24 @@ export function RecordArrivalDialog({
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">
           {t('arrivedOnLabel')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
+          <FieldMark required />
         </label>
         <DatePicker name="arrivedOn" required disableFuture value={day} onChange={(v) => setDay(v || businessToday())} />
       </div>
-      <div>
-        <div className="mb-1 grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] gap-2 text-xs text-muted-foreground">
-          <span>{t('product')}</span>
-          <span className="text-end">{t('inUae')}</span>
-          <span>{t('arrivedCol')}</span>
-        </div>
-        <ul className="space-y-2">
-          {rows.map((row) => {
-            const id = row.purchaseOrderItemId;
-            return (
-              <li key={id} className="grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] items-center gap-2 border-t border-border pt-2">
-                <label htmlFor={`arrival-qty-${id}`} className="min-w-0 text-sm">
-                  <LatinText truncate className="font-medium text-foreground">{productNames[id] ?? '—'}</LatinText>
-                </label>
-                <span className="text-end text-sm tabular-nums text-muted-foreground">{formatNumber(row.atOrigin ?? 0)}</span>
-                <input
-                  id={`arrival-qty-${id}`}
-                  data-testid="arrival-qty"
-                  data-line={id}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={typed[id] ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setTyped((p) => ({ ...p, [id]: v }));
-                    setRefusal(null);
-                  }}
-                  placeholder={tph('quantitySmall')}
-                  className={qtyInputClass}
-                />
-              </li>
-            );
-          })}
-        </ul>
-        <p data-testid="arrival-total" className="mt-2 text-xs text-muted-foreground">
-          {t('arrivalTotal', { count: formatNumber(total) })}
-        </p>
-      </div>
+      <ProductCounts
+        prefix="arrival-qty"
+        rows={rows.map((row) => ({
+          id: row.purchaseOrderItemId,
+          name: productNames[row.purchaseOrderItemId] ?? '—',
+          hint: t('inUaeCount', { count: formatNumber(row.atOrigin ?? 0) }),
+          value: typed[row.purchaseOrderItemId] ?? '',
+          max: row.atOrigin ?? 0,
+        }))}
+        onType={(id, v) => {
+          setTyped((p) => ({ ...p, [id]: v }));
+          setRefusal(null);
+        }}
+      />
       <DialogAlert message={refusal} />
     </Dialog>
   );
@@ -1228,7 +1213,6 @@ export function AllArrivedDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('handovers');
-  const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
   const apiError = useApiError();
   const announce = useAnnounceStatusMove();
@@ -1278,47 +1262,42 @@ export function AllArrivedDialog({
       onClose={onClose}
       busy={pending}
       onSubmit={(e) => void submit(e)}
+      footerStart={
+        missing > 0 && (
+          <FooterTotal
+            testId="missing-said"
+            value={t('arrivalOf', { count: formatNumber(given), total: formatNumber(missing) })}
+            hint={t('lostSoFar')}
+          />
+        )
+      }
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('allArrived')} />
+          <PopupSave pending={pending} label={t('allArrived')} />
         </>
       }
       bodyClassName="space-y-4"
     >
       {missing > 0 ? (
         <>
-          <p data-testid="all-arrived-missing" className="rounded-lg bg-accent-50 px-3 py-2 text-sm text-accent-800">
+          <p data-testid="all-arrived-missing" className="rounded-xl bg-muted px-3.5 py-3 text-sm text-foreground">
             {t('missingSay', { pieces: handover.pieces ?? 0, arrived: handover.arrived, missing })}
           </p>
-          <ul className="space-y-2">
-            {rows.map((row) => {
-              const id = row.purchaseOrderItemId;
-              return (
-                <li key={id} className="grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] items-center gap-2">
-                  <label htmlFor={`lost-qty-${id}`} className="min-w-0 text-sm">
-                    <LatinText truncate className="font-medium text-foreground">{productNames[id] ?? '—'}</LatinText>
-                  </label>
-                  <span className="text-end text-sm tabular-nums text-muted-foreground">{formatNumber(row.atOrigin ?? 0)}</span>
-                  <input
-                    id={`lost-qty-${id}`}
-                    data-testid="lost-qty"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={typed[id] ?? ''}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setTyped((p) => ({ ...p, [id]: v }));
-                      setRefusal(null);
-                    }}
-                    placeholder={tph('quantitySmall')}
-                    className={qtyInputClass}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-xs text-muted-foreground">{t('lostSoFar', { given: formatNumber(given), missing })}</p>
+          <ProductCounts
+            prefix="lost-qty"
+            rows={rows.map((row) => ({
+              id: row.purchaseOrderItemId,
+              name: productNames[row.purchaseOrderItemId] ?? '—',
+              hint: t('inUaeCount', { count: formatNumber(row.atOrigin ?? 0) }),
+              value: typed[row.purchaseOrderItemId] ?? '',
+              max: row.atOrigin ?? 0,
+            }))}
+            onType={(id, v) => {
+              setTyped((p) => ({ ...p, [id]: v }));
+              setRefusal(null);
+            }}
+          />
         </>
       ) : (
         <p data-testid="all-arrived-nothing-missing" className="text-sm text-foreground">

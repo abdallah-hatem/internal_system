@@ -353,7 +353,7 @@ describe('Record arrival', () => {
     const inputs = within(dlg).getAllByTestId('arrival-qty') as HTMLInputElement[];
     expect(inputs.map((i) => i.value)).toEqual(['', '']);
     fireEvent.change(inputs[0], { target: { value: '20' } });
-    expect(within(dlg).getByTestId('arrival-total').textContent).toMatch(/^20 pieces/);
+    expect(within(dlg).getByTestId('arrival-total').textContent).toMatch(/^20\s*pieces came/);
     fireEvent.click(within(dlg).getByRole('button', { name: en.common.save }));
     await waitFor(() => expect(call).toHaveBeenCalled());
     expect(call.mock.calls[0][1]).toBe('/shipping/legs/leg-2/arrivals');
@@ -396,7 +396,7 @@ describe('Record arrival', () => {
     wrap(<RecordArrivalDialog leg={leg()} handoverId="h-1" productNames={NAMES} onClose={() => {}} />, 'ar');
     const dlg = await screen.findByTestId('record-arrival-dialog');
     expect(dlg.textContent).toContain(ar.handovers.arrivalTitle);
-    expect(dlg.textContent).toContain(ar.handovers.inUae);
+    expect(dlg.textContent).toContain(ar.handovers.inUaeCount.replace('{count}', '').trim());
   });
 });
 
@@ -559,7 +559,9 @@ describe('freight paid in parts on the card', () => {
     wrap(<HandoverSection cycleId="c-1" leg={leg({ handovers: OWED })} productNames={NAMES} frozen={false} payers={PAYERS} />);
     fireEvent.click(screen.getByTestId('undo-payment'));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain(en.handovers.undoPaymentConfirm);
+    expect(within(dialog).getByTestId('what-happens').textContent).toContain(en.handovers.undoPaymentStops);
+    expect(dialog.textContent).toContain(en.handovers.undoOwedStops);
+    expect(dialog.textContent).toContain(en.handovers.undoPaymentStays);
     fireEvent.click(within(dialog).getByRole('button', { name: en.handovers.undoPayment }));
     await waitFor(() => expect(call).toHaveBeenCalledWith('delete', '/shipping/freight-payments/p-1'));
   });

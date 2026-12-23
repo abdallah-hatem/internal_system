@@ -1,21 +1,31 @@
 'use client';
 
-import { useId, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Loader2 } from '@/components/ui/icons';
+import { useId, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useDateFormat } from '@/lib/dates';
+import { useNumberFormat } from '@/lib/numbers';
 import { useCodeLabel } from '@/lib/labels';
 import { useToast } from '@/components/ui/toast';
 import { Select } from '@/components/ui/select';
-import { InputField } from '@/components/ui/fields';
-import { FieldWithQuickCreate } from '@/components/ui/quick-create';
+import { FieldMark, InputField, useTextDirection } from '@/components/ui/fields';
+import { FooterTotal } from '@/components/ui/form-parts';
+import { AnswerCards, PopupSave } from '@/components/ui/popup-parts';
 import { ValidatedForm } from '@/components/ui/validated-form';
-import { Dialog } from '@/components/ui/dialog';
-import { ShippingCostFields, readShippingCostFields, type ShippingCostDefaults } from '@/components/shipping/ShippingCostFields';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
+import { nextLegToAdd } from '@/components/cycles/leg-plan';
+import {
+  ShippingCostFields,
+  readShippingCostFields,
+  type LegCostNow,
+  type ShippingCostDefaults,
+} from '@/components/shipping/ShippingCostFields';
 import { Link } from '@/i18n/navigation';
+import { CarrierField, useProviders } from './CarrierField';
+import { LegRoute } from './LegRoute';
 import { refreshAfterShipmentWrite } from './ShipmentDialog';
 import { useAnnounceStatusMove } from './status-move';
 import { LegDepartureFields, useLegDeparture } from './LegDepartureFields';
@@ -25,9 +35,10 @@ import type { Shipment } from './shipment-model';
 /**
  * A shipping leg's create and edit forms — defined once (CLAUDE.md §13) and
  * rendered by the Shipments page and by the cycle page's Shipment panel ("Add
- * next leg", "Edit leg"). Route, provider (with the provider `+`), tracking,
- * the leg's first departure (L8) and its cost. Each form owns its request,
- * its refusals and what it refreshes, so the two places cannot drift.
+ * next leg", "Edit leg"). Each asks a few questions answered by tapping (owner
+ * 2026-12-24): which way, who carries it, how it is charged, has it left; the
+ * footer keeps what it comes to. Each form owns its request, its refusals and
+ * what it refreshes, so the two places cannot drift.
  */
 
 /** A leg as `GET /shipping/legs` and `GET /cycles/:id` return it. */
@@ -55,43 +66,6 @@ export interface LegRow {
   amountEgp?: number | string | null;
 }
 
-interface Provider {
-  id: string;
-  name: string;
-  contactPerson?: string | null;
-}
-
-function useProviders() {
-  const { data = [] } = useQuery({
-    queryKey: ['providers'],
-    queryFn: () => api.get('/providers').then((r) => r.data.data ?? r.data),
-  });
-  const list: Provider[] = Array.isArray(data) ? data : [];
-
-  /**
-   * A chosen provider, as both the link and the label. The leg keeps the name
-   * too: it is what the tables render, and it survives the provider record
-   * being renamed or removed. `name:<x>` is a leg's own unlinked provider
-   * offered back to it, so it carries no id.
-   */
-  const fields = (id: FormDataEntryValue | null) => {
-    const value = String(id ?? '');
-    if (value.startsWith('name:')) return { providerId: undefined, provider: value.slice(5) };
-    const found = list.find((p) => p.id === value);
-    return { providerId: found?.id, provider: found?.name };
-  };
-
-  /** The providers to choose from, plus whatever an older leg already says. */
-  const options = (current?: string | null) => {
-    const out = list.map((p) => ({ value: p.id, label: p.name, hint: p.contactPerson ?? undefined }));
-    if (current && !list.some((p) => p.name === current)) {
-      out.unshift({ value: `name:${current}`, label: current, hint: undefined });
-    }
-    return out;
-  };
-  return { list, fields, options };
-}
-
 /**
  * Whether a leg's cost can be changed now, as the server says it on the
  * cycle's shipment (§2, 2026-10-17): its own check, so the form offers the
@@ -112,25 +86,101 @@ export function legCostState(
   };
 }
 
-/** The leg dialog's actions, in its fixed footer; `form` ties the submit to the form above. */
-function FormButtons({ pending, onCancel, label, form }: { pending: boolean; onCancel: () => void; label: string; form: string }) {
-  const tc = useTranslations('common');
+/**
+ * What the leg comes to, in the footer: in its own currency, then in pounds and
+ * for each piece. A piece's share is the costing's own (§2): the leg's cost over
+ * everything the cycle ordered. A leg charged by weight is shared by weight, so
+ * there it is an average and says so. A dash until the cost is all typed.
+ */
+function LegCostTotal({ cost, ordered }: { cost: LegCostNow | null; ordered: number }) {
+  const t = useTranslations('shippingCost');
+  const { formatMoney, formatAmount } = useNumberFormat();
+  const known = cost?.entered ? cost : null;
+  const foreign = !!known && known.currency !== 'EGP';
+  const each = known && known.egp !== null && ordered > 0 ? known.egp / ordered : null;
+  const hints = known
+    ? [
+        foreign && (known.egp === null ? t('noRateYet') : formatMoney(known.egp)),
+        each !== null &&
+          t(known.costBasis === 'PER_WEIGHT' ? 'aPieceOnAverage' : 'aPiece', {
+            amount: foreign ? formatAmount(each) : formatMoney(each),
+          }),
+      ].filter((h): h is string => !!h)
+    : [t('legTotal')];
   return (
-    <>
-      <button data-dialog-cancel="" type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted">
-        {tc('cancel')}
-      </button>
-      <button
-        type="submit"
-        form={form}
-        disabled={pending}
-        className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-        {label}
-      </button>
-    </>
+    <FooterTotal
+      testId="leg-cost-preview"
+      value={<bdi dir="ltr">{known ? formatMoney(known.native, known.currency) : '—'}</bdi>}
+      hint={
+        hints.length > 0 && (
+          <span className="flex flex-wrap gap-x-1.5">
+            {hints.map((hint, i) => (
+              <span key={i} className="flex gap-x-1.5">
+                {i > 0 && <span aria-hidden="true">·</span>}
+                <bdi>{hint}</bdi>
+              </span>
+            ))}
+          </span>
+        )
+      }
+    />
   );
+}
+
+const inputClass =
+  'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring focus:outline-none';
+
+/** A place typed by hand, kept while the other answer is looked at. */
+function PlaceField({
+  label,
+  name,
+  value,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const text = useTextDirection(value);
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-foreground">
+        {label}
+        <FieldMark required />
+      </label>
+      <input
+        id={id}
+        name={name}
+        required
+        value={value}
+        dir={text.dir}
+        onInput={text.onInput}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={inputClass}
+      />
+    </div>
+  );
+}
+
+/** "Guangzhou, CN" as a card says it: the city. */
+const city = (place: string) => place.split(',')[0].trim() || place;
+
+/**
+ * "Guangzhou → Dubai" as plain text, for a card's name. The arrow points at the
+ * destination in both directions, and each place keeps its own order (`LegRoute`
+ * is the same thing where markup is allowed).
+ */
+function useRouteText() {
+  const rtl = useLocale() === 'ar';
+  return (origin: string, destination: string) =>
+    rtl
+      ? `\u2068${city(origin)}\u2069 ← \u2068${city(destination)}\u2069`
+      : `${city(origin)} → ${city(destination)}`;
 }
 
 /** Why the cost is fixed — the refusal's own sentence, by its code (rule 9) — and where a late charge goes. */
@@ -149,9 +199,11 @@ function CostLockedNote({ reason, params }: { reason: string | null; params: Rec
 }
 
 /**
- * Add a leg. On the Shipments page the cycle is picked; on a cycle's page it
- * is that cycle (`fixedCycle`) and the route's next leg is offered
- * (`defaults`).
+ * Add a leg. On a cycle's page it is that cycle's (`fixedCycleId`) and the
+ * route's next leg is the first answer (`defaults`); on the Shipments page the
+ * cycle is picked, and once it is, the same route answers from what the cycle
+ * already has recorded. With no next leg to offer — no cycle yet, or every leg
+ * of its route recorded — the places are typed.
  */
 export function LegCreateForm({
   title,
@@ -195,9 +247,28 @@ export function LegCreateForm({
   const providers = useProviders();
 
   const [cycleId, setCycleId] = useState(fixedCycleId ?? '');
-  const [providerId, setProviderId] = useState('');
   const departure = useLegDeparture(cycleId);
+  const { shipment } = departure;
+  const [cost, setCost] = useState<LegCostNow | null>(null);
 
+  // The next leg of the chosen cycle's route, from the legs it has.
+  const picked = cycles?.find((c) => c.id === cycleId);
+  const suggested =
+    defaults ??
+    (picked && shipment ? nextLegToAdd(picked.originType, (shipment.legs ?? []).map((l) => l.sequence)) : null);
+  const [way, setWay] = useState<'next' | 'other' | null>(null);
+  const [places, setPlaces] = useState({ origin: '', destination: '' });
+  // Null until typed: it follows the cycle's next leg.
+  const [typedSequence, setSequence] = useState<string | null>(null);
+  // A place typed before the cycle was picked is an answer already given.
+  const typedPlace = places.origin !== '' || places.destination !== '';
+  const onRoute = !!suggested && (way === null ? !typedPlace : way === 'next');
+  const sequence = onRoute ? String(suggested.sequence) : (typedSequence ?? (suggested ? String(suggested.sequence) : ''));
+  const routeText = useRouteText();
+  const code = shipment?.code ?? picked?.code;
+
+  // Set before the request: `isPending` only disables the button after a render.
+  const saving = useRef(false);
   const formId = useId();
   const create = useMutation({
     mutationFn: ({ cycleId: id, ...body }: Record<string, unknown> & { cycleId: string }) =>
@@ -209,6 +280,9 @@ export function LegCreateForm({
       announce(t('createSuccess'), res);
     },
     onError: (error) => addToast(apiError(error, tc('operationFailed')), 'error'),
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   return (
@@ -216,14 +290,22 @@ export function LegCreateForm({
       data-leg-form={testId}
       cardProps={{ 'data-testid': 'leg-create-form' }}
       title={title}
+      subtitle={code ? [code, sequence && tShipment('legHeading', { leg: sequence })].filter(Boolean).join(' · ') : undefined}
       onClose={onDone}
       busy={create.isPending}
-      footer={<FormButtons form={formId} pending={create.isPending} onCancel={onDone} label={tc('create')} />}
+      footerStart={handovers ? undefined : <LegCostTotal cost={cost} ordered={Number(shipment?.totals?.ordered) || 0} />}
+      footer={
+        <>
+          <DialogCancel onClick={onDone} disabled={create.isPending} label={tc('cancel')} />
+          <PopupSave form={formId} pending={create.isPending} disabled={providers.loading} label={t('addLeg')} />
+        </>
+      }
     >
       <ValidatedForm
         id={formId}
         onSubmit={(e) => {
           e.preventDefault();
+          if (saving.current) return;
           const fd = new FormData(e.currentTarget);
           // The leg's first departure, per product (L8).
           const { departureLines, invalid } = departure.read();
@@ -231,6 +313,7 @@ export function LegCreateForm({
             addToast(tShipment('qtyNotNumber', { product: departure.productNames[invalid] ?? '' }), 'error');
             return;
           }
+          saving.current = true;
           create.mutate({
             cycleId: String(fd.get('cycleId') ?? ''),
             sequence: Number(fd.get('sequence')),
@@ -246,70 +329,86 @@ export function LegCreateForm({
                 }),
           });
         }}
-        className="space-y-4"
+        className="space-y-5"
       >
-        <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {fixedCycleId ? (
-            <input type="hidden" name="cycleId" value={fixedCycleId} />
-          ) : (
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">{t('cycle')}</label>
-              <Select
-                name="cycleId"
-                required
-                value={cycleId}
-                onChange={(v) => {
-                  setCycleId(v);
-                  // Another cycle waits for other goods: start its quantities afresh.
-                  departure.setTyped({});
-                }}
-                placeholder={tph('chooseCycle')}
-                searchPlaceholder={tph('searchCycles')}
-                options={(cycles ?? []).map((c) => ({
-                  value: c.id,
-                  label: c.code,
-                  hint: [c.originType && codeLabel('originType', c.originType), c.status && codeLabel('cycleStatus', c.status)]
-                    .filter(Boolean)
-                    .join(' · '),
-                }))}
-              />
-            </div>
-          )}
-          <InputField
-            label={t('sequence')}
-            name="sequence"
-            type="number"
-            required
-            placeholder={tph('legSequence')}
-            defaultValue={defaults ? String(defaults.sequence) : undefined}
-          />
-        </div>
-
-        <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField label={t('origin')} name="origin" required defaultValue={defaults?.origin} placeholder={tph('origin')} />
-          <InputField label={t('destination')} name="destination" required defaultValue={defaults?.destination} placeholder={tph('destination')} />
-        </div>
-
-        <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {fixedCycleId ? (
+          <input type="hidden" name="cycleId" value={fixedCycleId} />
+        ) : (
           <div>
             <label className="mb-1 block text-sm font-medium text-foreground">
-              {t('provider')}
-              <span className="ms-1 text-destructive">*</span>
+              {t('cycle')}
+              <FieldMark required />
             </label>
-            <FieldWithQuickCreate entity="provider" onCreated={(pr) => setProviderId(pr.id)}>
-              <Select
-                name="providerId"
-                required
-                value={providerId}
-                onChange={setProviderId}
-                placeholder={tph('chooseProvider')}
-                searchPlaceholder={tph('searchProviders')}
-                options={providers.options()}
-              />
-            </FieldWithQuickCreate>
+            <Select
+              name="cycleId"
+              required
+              value={cycleId}
+              onChange={(v) => {
+                setCycleId(v);
+                // Another cycle waits for other goods: start its quantities afresh.
+                departure.setTyped({});
+              }}
+              placeholder={tph('chooseCycle')}
+              searchPlaceholder={tph('searchCycles')}
+              options={(cycles ?? []).map((c) => ({
+                value: c.id,
+                label: c.code,
+                hint: [c.originType && codeLabel('originType', c.originType), c.status && codeLabel('cycleStatus', c.status)]
+                  .filter(Boolean)
+                  .join(' · '),
+              }))}
+            />
           </div>
-          <InputField label={t('trackingRef')} name="trackingRef" placeholder={tph('trackingRef')} />
+        )}
+
+        <div className="space-y-3">
+          {suggested && (
+            <AnswerCards
+              name="way"
+              legend={t('whichWay')}
+              value={onRoute ? 'next' : 'other'}
+              onChange={(v) => setWay(v as 'next' | 'other')}
+              options={[
+                {
+                  value: 'next',
+                  label: routeText(suggested.origin, suggested.destination),
+                  description: t('nextOnRoute'),
+                },
+                { value: 'other', label: t('anotherWay'), description: t('typePlaces') },
+              ]}
+            />
+          )}
+          {onRoute ? (
+            <>
+              <input type="hidden" name="sequence" value={suggested.sequence} />
+              <input type="hidden" name="origin" value={suggested.origin} />
+              <input type="hidden" name="destination" value={suggested.destination} />
+            </>
+          ) : (
+            <div className="field-row grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem]">
+              <PlaceField label={t('origin')} name="origin" value={places.origin} placeholder={tph('origin')} onChange={(origin) => setPlaces((p) => ({ ...p, origin }))} />
+              <PlaceField label={t('destination')} name="destination" value={places.destination} placeholder={tph('destination')} onChange={(destination) => setPlaces((p) => ({ ...p, destination }))} />
+              <div>
+                <label htmlFor={`${formId}-sequence`} className="mb-1 block text-sm font-medium text-foreground">
+                  {t('sequence')}
+                  <FieldMark required />
+                </label>
+                <input
+                  id={`${formId}-sequence`}
+                  type="number"
+                  name="sequence"
+                  required
+                  value={sequence}
+                  onChange={(e) => setSequence(e.target.value)}
+                  placeholder={tph('legSequence')}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          )}
         </div>
+
+        <CarrierField providers={providers} required />
 
         {handovers ? (
           <p data-testid="leg-handovers-note" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
@@ -317,11 +416,12 @@ export function LegCreateForm({
           </p>
         ) : (
           <>
-            <LegDepartureFields state={departure} cycleId={cycleId || undefined} label={t('firstDeparture')} />
-            <ShippingCostFields defaults={costStart} />
+            <ShippingCostFields cards defaults={costStart} onCostChange={setCost} />
+            <LegDepartureFields state={departure} cycleId={cycleId || undefined} />
           </>
         )}
 
+        <InputField label={t('trackingRef')} name="trackingRef" placeholder={tph('trackingRef')} />
       </ValidatedForm>
     </Dialog>
   );
@@ -364,11 +464,14 @@ export function LegEditForm({
   const departure = useLegDeparture(leg.cycleId, leg.id);
   const { data: shipment } = useShipment(leg.cycleId);
   const cost = legCostState(shipment);
+  const position = shipment?.legs?.find((l) => l.legId === leg.id);
   const tHandovers = useTranslations('handovers');
   // A leg in handovers (§1, 2026-11-20): no departure, no cost — they are its handovers'.
-  const handovers = shipment?.legs?.find((l) => l.legId === leg.id)?.usesHandovers === true;
+  const handovers = position?.usesHandovers === true;
   const locked = cost.locked || handovers;
-  const [providerId, setProviderId] = useState('');
+  const [costNow, setCostNow] = useState<LegCostNow | null>(null);
+  // Set before the request: `isPending` only disables the button after a render.
+  const saving = useRef(false);
 
   const formId = useId();
   const update = useMutation({
@@ -381,6 +484,9 @@ export function LegEditForm({
       announce(t('legUpdated'), res);
     },
     onError: (error) => addToast(apiError(error, tc('operationFailed')), 'error'),
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   return (
@@ -388,14 +494,22 @@ export function LegEditForm({
       data-leg-form={testId}
       cardProps={{ 'data-testid': 'leg-edit-form' }}
       title={title}
+      description={<LegRoute origin={leg.origin} destination={leg.destination} />}
       onClose={onDone}
       busy={update.isPending}
-      footer={<FormButtons form={formId} pending={update.isPending} onCancel={onDone} label={tc('save')} />}
+      footerStart={locked ? undefined : <LegCostTotal cost={costNow} ordered={Number(shipment?.totals?.ordered) || 0} />}
+      footer={
+        <>
+          <DialogCancel onClick={onDone} disabled={update.isPending} label={tc('cancel')} />
+          <PopupSave form={formId} pending={update.isPending} label={tc('save')} />
+        </>
+      }
     >
       <ValidatedForm
         id={formId}
         onSubmit={(e) => {
           e.preventDefault();
+          if (saving.current) return;
           const fd = new FormData(e.currentTarget);
           // A leg that has not left records its first departure, per product,
           // as Record departure does (L8).
@@ -407,6 +521,7 @@ export function LegEditForm({
           // No `status` and no `arrivedOn`: a leg's status is read from what
           // was recorded, and arrivals are deliveries, recorded on the cycle's
           // Shipment panel (BUSINESS_LOGIC §1, 2026-10-10).
+          saving.current = true;
           update.mutate({
             ...(handovers ? {} : { departedOn: fd.get('departedOn') || null, departureLines }),
             ...providers.fields(fd.get('providerId')),
@@ -414,7 +529,7 @@ export function LegEditForm({
             ...(locked ? {} : readShippingCostFields(fd)),
           });
         }}
-        className="space-y-4"
+        className="space-y-5"
       >
         {/* The leg's status, read from what was recorded — not a date. */}
         <p data-testid="leg-arrival" className="text-sm text-muted-foreground">
@@ -423,13 +538,45 @@ export function LegEditForm({
           {codeLabel('legStatus', leg.status)}
           {leg.arrivedOn ? ` · ${formatDate(leg.arrivedOn)}` : ''}
         </p>
-        {/* The same fields Record departure renders on the cycle page (I3, L8):
-            one definition, the full width so a product's name has room. */}
+
+        <CarrierField providers={providers} leg={leg} />
+
+        {handovers ? (
+          <p data-testid="leg-handovers-note" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
+            {tHandovers('editNoCost')}
+          </p>
+        ) : locked ? (
+          <CostLockedNote reason={cost.reason} params={cost.params} />
+        ) : (
+          <ShippingCostFields
+            cards
+            onCostChange={setCostNow}
+            defaults={{
+              costBasis: leg.costBasis ?? 'FLAT',
+              ratePerUnit: leg.ratePerUnit ?? '',
+              chargeablePieces: leg.chargeablePieces ?? '',
+              chargeableWeightKg: leg.chargeableWeightKg ?? '',
+              amount: leg.amount ?? '',
+              currency: leg.currency ?? 'EGP',
+              fxRateToEgp: leg.fxRateToEgp ?? 1,
+            }}
+            // What actually went on this leg, so a per-piece count is checked
+            // against it rather than trusted as typed.
+            legPieces={position?.entered || undefined}
+          />
+        )}
+        {cost.recosts && !handovers && (
+          <p role="status" data-testid="leg-cost-recost-warning" className="flex items-start gap-1.5 rounded-lg border border-accent-200 bg-accent-50 px-2.5 py-1.5 text-sm text-accent-800">
+            <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0">{t('costRecostWarning')}</span>
+          </p>
+        )}
+
+        {/* The same fields Record departure renders on the cycle page (I3, L8): one definition. */}
         {!handovers && (
           <LegDepartureFields
             state={departure}
             cycleId={leg.cycleId}
-            label={t('departedOn')}
             defaultDepartedOn={leg.departedOn ?? null}
             linkToCycle={!onCyclePage}
           />
@@ -443,57 +590,7 @@ export function LegEditForm({
           </p>
         )}
 
-        <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-foreground">{t('provider')}</label>
-            <FieldWithQuickCreate entity="provider" onCreated={(pr) => setProviderId(pr.id)}>
-              <Select
-                name="providerId"
-                value={
-                  providerId ||
-                  leg.providerId ||
-                  providers.list.find((p) => p.name === leg.provider)?.id ||
-                  (leg.provider ? `name:${leg.provider}` : '')
-                }
-                onChange={setProviderId}
-                placeholder={tph('chooseProvider')}
-                searchPlaceholder={tph('searchProviders')}
-                options={providers.options(leg.provider)}
-              />
-            </FieldWithQuickCreate>
-          </div>
-          <InputField label={t('trackingRef')} name="trackingRef" defaultValue={leg.trackingRef ?? undefined} placeholder={tph('trackingRef')} />
-        </div>
-
-        {handovers ? (
-          <p data-testid="leg-handovers-note" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
-            {tHandovers('editNoCost')}
-          </p>
-        ) : locked ? (
-          <CostLockedNote reason={cost.reason} params={cost.params} />
-        ) : (
-          <ShippingCostFields
-            defaults={{
-              costBasis: leg.costBasis ?? 'FLAT',
-              ratePerUnit: leg.ratePerUnit ?? '',
-              chargeablePieces: leg.chargeablePieces ?? '',
-              chargeableWeightKg: leg.chargeableWeightKg ?? '',
-              amount: leg.amount ?? '',
-              currency: leg.currency ?? 'EGP',
-              fxRateToEgp: leg.fxRateToEgp ?? 1,
-            }}
-            // What actually went on this leg, so a per-piece count is checked
-            // against it rather than trusted as typed.
-            legPieces={shipment?.legs?.find((l) => l.legId === leg.id)?.entered || undefined}
-          />
-        )}
-        {cost.recosts && !handovers && (
-          <p role="status" data-testid="leg-cost-recost-warning" className="flex items-start gap-1.5 rounded-lg border border-accent-200 bg-accent-50 px-2.5 py-1.5 text-sm text-accent-800">
-            <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0">{t('costRecostWarning')}</span>
-          </p>
-        )}
-
+        <InputField label={t('trackingRef')} name="trackingRef" defaultValue={leg.trackingRef ?? undefined} placeholder={tph('trackingRef')} />
       </ValidatedForm>
     </Dialog>
   );

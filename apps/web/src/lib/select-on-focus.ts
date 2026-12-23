@@ -39,3 +39,26 @@ export const selectOnFocus = {
     awaitingFirstClick.delete(e.currentTarget);
   },
 };
+
+/**
+ * The same, spread on a wrapper: for a field drawn by a component that takes
+ * no handlers of its own (`QtyStepper`). Only its text field reacts; the
+ * buttons beside it are left alone.
+ *
+ * `<span className="contents" {...selectOnFocusWithin}><QtyStepper … /></span>`
+ */
+export const selectOnFocusWithin = {
+  onFocus: (e: FocusEvent<HTMLElement>) => {
+    if (!(e.target instanceof HTMLInputElement)) return;
+    awaitingFirstClick.add(e.target);
+    e.target.select();
+  },
+  onMouseUp: (e: MouseEvent<HTMLElement>) => {
+    if (!(e.target instanceof HTMLInputElement) || !awaitingFirstClick.has(e.target)) return;
+    awaitingFirstClick.delete(e.target);
+    e.preventDefault();
+  },
+  onBlur: (e: FocusEvent<HTMLElement>) => {
+    if (e.target instanceof HTMLInputElement) awaitingFirstClick.delete(e.target);
+  },
+};

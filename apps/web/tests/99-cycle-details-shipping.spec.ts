@@ -248,7 +248,7 @@ test.describe('Change status offers the fix for the leg it names', () => {
     await refusal.getByTestId('status-fix').click();
     await expect(status).toBeHidden();
     const dep = dialog(page, 'record-departure');
-    await expect(dep).toContainText(en.shipment.recordDepartureTitle.replace('{leg}', '1'));
+    await expect(dep).toContainText(en.shipment.legHeading.replace('{leg}', '1'));
     await dep.getByRole('button', { name: en.shipment.recordDeparture, exact: true }).click();
 
     await expect(page.getByText(`${en.shipment.departureRecorded} — cycle is now ${en.codes.cycleStatus.IN_TRANSIT}`)).toBeVisible();
@@ -274,7 +274,7 @@ test.describe('Change status offers the fix for the leg it names', () => {
     // Cancel the fix: back to the refusal, nothing recorded.
     await fix.click();
     const del = dialog(page, 'record-delivery');
-    await expect(del).toContainText(en.shipment.recordDeliveryTitle.replace('{leg}', '1'));
+    await expect(del).toContainText(en.shipment.legHeading.replace('{leg}', '1'));
     await del.getByRole('button', { name: en.common.cancel, exact: true }).click();
     await expect(status.getByTestId('status-refusal')).toBeVisible();
 

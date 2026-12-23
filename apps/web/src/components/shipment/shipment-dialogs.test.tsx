@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
 import { RecordDeliveryDialog } from './RecordDeliveryDialog';
+import { RecordDepartureDialog } from './RecordDepartureDialog';
 import { ReceiveDeliveryDialog } from './ReceiveDeliveryDialog';
 import { MarkLostDialog } from './MarkLostDialog';
 import { RecordRefundDialog } from './RecordRefundDialog';
@@ -364,7 +365,7 @@ describe('Receive into stock — the day it was received (§3, 2026-10-16)', () 
 describe('Mark lost (rule 11: whose figure is shown)', () => {
   async function toConfirmStep(lines: Record<string, string>) {
     for (const [line, value] of Object.entries(lines)) type(qty('lost-qty', line), value);
-    fireEvent.click(within(dialog('mark-lost')).getByRole('button', { name: en.shipment.continue }));
+    fireEvent.click(within(dialog('mark-lost')).getByRole('button', { name: en.shipment.markLost }));
     return within(dialog('mark-lost')).findByTestId('loss-estimate');
   }
 
@@ -401,7 +402,7 @@ describe('Mark lost (rule 11: whose figure is shown)', () => {
   it('a double click on Continue does not book the loss with its second click', async () => {
     wrap(<MarkLostDialog cycleId="c-1" leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
     type(qty('lost-qty', 'poi-1'), '5');
-    const continueButton = within(dialog('mark-lost')).getByRole('button', { name: en.shipment.continue });
+    const continueButton = within(dialog('mark-lost')).getByRole('button', { name: en.shipment.markLost });
     fireEvent.click(continueButton);
     // The second click of the pair lands on the button now in its place, which
     // is disabled until it arms — visibly, not by silently dropping the click.
@@ -442,23 +443,23 @@ describe('Record refund on a loss', () => {
   ];
 
   it('shows the loss, refunded so far and what is unrecovered, as the server states them', () => {
-    wrap(<RecordRefundDialog loss={loss} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
+    wrap(<RecordRefundDialog loss={loss} leg={1} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
     const summary = screen.getByTestId('refund-summary').textContent!;
-    expect(summary).toMatch(/Loss\s*550\.00 EGP/);
+    expect(summary).toMatch(/Lost\s*550\.00 EGP/);
     expect(summary).toMatch(/Refunded so far\s*200\.00 EGP/);
-    expect(summary).toMatch(/Unrecovered\s*350\.00 EGP/);
+    expect(summary).toMatch(/Not recovered\s*350\.00 EGP/);
   });
 
   it('before refunds exist on the server, nothing reads as refunded', () => {
     const bare = { ...loss, refundedEgp: undefined, unrecoveredEgp: undefined, refunds: undefined };
-    wrap(<RecordRefundDialog loss={bare} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
-    expect(screen.getByTestId('refund-summary').textContent).toMatch(/Unrecovered\s*550\.00 EGP/);
+    wrap(<RecordRefundDialog loss={bare} leg={1} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
+    expect(screen.getByTestId('refund-summary').textContent).toMatch(/Not recovered\s*550\.00 EGP/);
   });
 
   it('too much: REFUND_EXCEEDS_LOSS translated, the dialog open, its values kept', async () => {
     state.answer = () => refusal('REFUND_EXCEEDS_LOSS', { unrecovered: '350.00', asked: '400.00' });
     const onClose = vi.fn();
-    wrap(<RecordRefundDialog loss={loss} productName="Brake pad" payers={payers.slice(0, 1)} onClose={onClose} />);
+    wrap(<RecordRefundDialog loss={loss} leg={1} productName="Brake pad" payers={payers.slice(0, 1)} onClose={onClose} />);
     const amount = document.querySelector<HTMLInputElement>('#refund-amount')!;
     fireEvent.focus(amount);
     fireEvent.change(amount, { target: { value: '400' } });
@@ -483,7 +484,7 @@ describe('Record refund on a loss', () => {
   });
 
   it('with two possible payers, nobody is chosen for the reader', () => {
-    wrap(<RecordRefundDialog loss={loss} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
+    wrap(<RecordRefundDialog loss={loss} leg={1} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
     const amount = document.querySelector<HTMLInputElement>('#refund-amount')!;
     fireEvent.change(amount, { target: { value: '100' } });
     fireEvent.click(within(dialog('record-refund')).getByRole('button', { name: en.shipment.recordRefund }));
@@ -551,11 +552,11 @@ describe('Shipment panel: losses', () => {
     fireEvent.click(await screen.findByTestId('record-refund'));
     const amount = document.querySelector<HTMLInputElement>('#refund-amount')!;
     fireEvent.change(amount, { target: { value: '100' } });
-    // Two payers: one must be chosen. Choosing is covered above; here the options.
-    fireEvent.click(within(dialog('record-refund')).getAllByRole('combobox')[0]);
-    // The provider is also named in the leg's header now (I3); look in the picker.
-    expect(await screen.findByRole('option', { name: /Gulf Freight/ })).toBeTruthy();
-    expect(screen.getByRole('option', { name: /Dubai Parts/ })).toBeTruthy();
+    // Two payers: one must be chosen. Choosing is covered above; here the cards.
+    const payer = within(screen.getByTestId('choice-payer'));
+    expect(payer.getAllByRole('radio')).toHaveLength(2);
+    expect(payer.getByRole('radio', { name: /Shipping provider.*Gulf Freight/ })).toBeTruthy();
+    expect(payer.getByRole('radio', { name: /Supplier.*Dubai Parts/ })).toBeTruthy();
   });
 });
 
@@ -618,5 +619,182 @@ describe('the status a record moved the cycle to', () => {
     const warning = await screen.findByText(/^The cycle stayed Purchasing: /);
     expect(warning.textContent).toContain('This purchase order has no items.');
     expect(warning.textContent).not.toContain('English fallback');
+  });
+});
+
+// The redesigned pop-ups (owner 2026-12-24): what the footer, the hints and the
+// panels say while a count or an amount is typed. A figure that cannot be
+// worked out is a dash, never a number.
+describe('the running totals of the counting pop-ups', () => {
+  const total = () => screen.getByTestId('counts-total').textContent!;
+  const more = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: `One more: ${name}` });
+  const less = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: `One less: ${name}` });
+
+  it('a delivery: how many of how many, and the rest stays on the way', () => {
+    wrap(<RecordDeliveryDialog leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    expect(total()).toContain('60 of 60');
+    expect(total()).not.toContain(en.shipment.someArrive);
+    type(qty('delivery-qty', 'poi-1'), '15');
+    expect(total()).toContain('35 of 60');
+    expect(total()).toContain(en.shipment.someArrive);
+  });
+
+  it.each(['abc', '-5', '1.2.3'])('"%s" is no count: the total is a dash, not a sum without it', (bad) => {
+    wrap(<RecordDeliveryDialog leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    type(qty('delivery-qty', 'poi-1'), bad);
+    expect(total()).toContain('— of 60');
+    expect(qty('delivery-qty', 'poi-1').value).toBe(bad);
+  });
+
+  it('+ stops at what there is and − at nothing; typing past it is kept and said', () => {
+    wrap(<RecordDeliveryDialog leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    expect(more('Brake pad').disabled).toBe(true);
+    fireEvent.click(less('Brake pad'));
+    expect(qty('delivery-qty', 'poi-1').value).toBe('39');
+    type(qty('delivery-qty', 'poi-1'), '0');
+    expect(less('Brake pad').disabled).toBe(true);
+    expect(screen.queryByTestId('count-over')).toBeNull();
+    type(qty('delivery-qty', 'poi-1'), '43');
+    expect(qty('delivery-qty', 'poi-1').value).toBe('43');
+    expect(screen.getByTestId('count-over').textContent).toBe('3 more than there are');
+    expect(more('Brake pad').disabled).toBe(true);
+  });
+
+  it('Clear empties every count, and then offers all of them back', () => {
+    wrap(<RecordDeliveryDialog leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    type(qty('delivery-qty', 'poi-1'), '7');
+    fireEvent.click(screen.getByRole('button', { name: en.shipment.clearCounts }));
+    expect(['poi-1', 'poi-2'].map((l) => qty('delivery-qty', l).value)).toEqual(['0', '0']);
+    expect(total()).toContain('0 of 60');
+    fireEvent.click(screen.getByRole('button', { name: en.shipment.takeAllCounts }));
+    expect(['poi-1', 'poi-2'].map((l) => qty('delivery-qty', l).value)).toEqual(['40', '20']);
+  });
+
+  it('a cleared departure sends nothing, and says why', () => {
+    const waiting = leg({
+      lines: [{ purchaseOrderItemId: 'poi-1', entered: 40, departed: 0, atOrigin: 40, delivered: 0, lost: 0, onTheWay: 0, received: 0, waiting: 0 }],
+    });
+    wrap(<RecordDepartureDialog leg={waiting} productNames={NAMES} onClose={vi.fn()} />);
+    expect(total()).toContain('40 of 40');
+    fireEvent.click(screen.getByRole('button', { name: en.shipment.clearCounts }));
+    fireEvent.click(within(dialog('record-departure')).getByRole('button', { name: en.shipment.recordDeparture }));
+    expect(call).not.toHaveBeenCalled();
+    expect(screen.getByTestId('shipment-refusal').textContent).toBe(en.shipment.nothingEntered);
+  });
+
+  it('closed and opened again, a count starts afresh', () => {
+    const { rerender } = wrap(<RecordDeliveryDialog leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    type(qty('delivery-qty', 'poi-1'), '7');
+    rerender(<p />);
+    rerender(<RecordDeliveryDialog leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    expect(qty('delivery-qty', 'poi-1').value).toBe('40');
+  });
+});
+
+describe('Receive into stock: a count lower than what came', () => {
+  const withReceived = (received: number, waiting: number) =>
+    leg({
+      lines: [{ purchaseOrderItemId: 'poi-1', entered: 40, delivered: 15, lost: 0, onTheWay: 25, received, waiting }],
+      deliveries: [{ id: 'd-1', arrivedOn: '2026-10-08', lines: [{ id: 'dl-1', purchaseOrderItemId: 'poi-1', qty: 15, received }] }],
+    });
+  const open = (l: ShipmentLeg) =>
+    wrap(<ReceiveDeliveryDialog cycleId="c-1" leg={l} delivery={l.deliveries[0]} productNames={NAMES} onClose={vi.fn()} />);
+
+  it('is pointed out on its line, and the note says how many stay waiting', () => {
+    open(withReceived(0, 15));
+    expect(screen.queryByTestId('receive-fewer')).toBeNull();
+    expect(screen.queryByTestId('receive-short')).toBeNull();
+    type(qty('receive-qty', 'dl-1'), '13');
+    expect(screen.getByTestId('receive-fewer').textContent).toBe('2 fewer than delivered');
+    expect(screen.getByTestId('receive-short').textContent).toMatch(/^2 stay waiting\./);
+    expect(screen.getByTestId('counts-total').textContent).toContain('13 of 15');
+    type(qty('receive-qty', 'dl-1'), '14');
+    expect(screen.getByTestId('receive-short').textContent).toMatch(/^1 stays waiting\./);
+  });
+
+  it('is measured from what is left, once part of the delivery is in stock', () => {
+    open(withReceived(5, 10));
+    expect(qty('receive-qty', 'dl-1').value).toBe('10');
+    expect(document.body.textContent).toContain('Delivered 15 · received so far 5');
+    type(qty('receive-qty', 'dl-1'), '9');
+    // 6 fewer than delivered would blame this count for the 5 already in.
+    expect(screen.getByTestId('receive-fewer').textContent).toBe('1 fewer than is left to receive');
+  });
+
+  it('more than came is not "0 stay waiting", and a word is neither', () => {
+    open(withReceived(0, 15));
+    type(qty('receive-qty', 'dl-1'), '16');
+    expect(screen.getByTestId('count-over').textContent).toBe('1 more than there are');
+    expect(screen.queryByTestId('receive-short')).toBeNull();
+    type(qty('receive-qty', 'dl-1'), 'x');
+    expect(screen.queryByTestId('receive-short')).toBeNull();
+    expect(screen.getByTestId('counts-total').textContent).toContain('— of 15');
+  });
+});
+
+describe('Mark lost: the estimate follows what is typed', () => {
+  it('a dash until there is a count and its cost, then the server’s cost times it', async () => {
+    wrap(<MarkLostDialog cycleId="c-1" leg={leg()} productNames={NAMES} onClose={vi.fn()} />);
+    const estimate = () => screen.getByTestId('loss-estimate').textContent!;
+    expect(estimate()).toMatch(/^Estimated loss—/);
+    type(qty('lost-qty', 'poi-1'), '2');
+    await waitFor(() => expect(estimate()).toMatch(/220\.00 EGP/));
+    // No landed cost is known for the second product: half a figure would read as the whole loss.
+    type(qty('lost-qty', 'poi-2'), '1');
+    expect(estimate()).toMatch(/^Estimated loss—/);
+    type(qty('lost-qty', 'poi-2'), '');
+    expect(estimate()).toMatch(/220\.00 EGP/);
+    for (const bad of ['-1', 'two', '0']) {
+      type(qty('lost-qty', 'poi-1'), bad);
+      expect(estimate(), bad).toMatch(/^Estimated loss—/);
+    }
+    expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('Record refund: the loss beside it, live', () => {
+  const loss: ShipmentLoss = {
+    id: 'loss-1', legId: 'leg-1', purchaseOrderItemId: 'poi-1', qty: 5, costEgp: '550.00', createdAt: '2026-10-09T10:00:00Z',
+    refundedEgp: '200.00', unrecoveredEgp: '350.00', refunds: [],
+  };
+  const payers = [
+    { type: 'SHIPPING_PROVIDER' as const, id: 'prov-1', name: 'Gulf Freight' },
+    { type: 'SUPPLIER' as const, id: 'sup-1', name: 'Dubai Parts' },
+  ];
+  const summary = () => screen.getByTestId('refund-summary').textContent!;
+  const amount = () => document.querySelector<HTMLInputElement>('#refund-amount')!;
+
+  it('names the product, how many and the leg; a refund typed comes off what is not recovered', () => {
+    wrap(<RecordRefundDialog loss={loss} leg={2} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
+    expect(dialog('record-refund').textContent).toContain('Brake pad × 5, lost on leg 2');
+    expect(summary()).toMatch(/This refund—/);
+    type(amount(), '100.50');
+    expect(summary()).toMatch(/This refund\s*100\.50 EGP/);
+    expect(summary()).toMatch(/Not recovered\s*249\.50 EGP/);
+    type(amount(), '350');
+    expect(summary()).toMatch(/Not recovered\s*0\.00 EGP/);
+    expect(document.querySelector('#refund-amount-note')).toBeNull();
+  });
+
+  it('more than is left is said under the amount, never as a minus', () => {
+    wrap(<RecordRefundDialog loss={loss} leg={1} productName="Brake pad" payers={payers} onClose={vi.fn()} />);
+    type(amount(), '350.01');
+    expect(document.querySelector('#refund-amount-note')!.textContent).toBe(en.shipment.moreThanLoss);
+    expect(summary()).toMatch(/Not recovered\s*0\.00 EGP/);
+    expect(summary()).not.toContain('-');
+  });
+
+  it('the payer picked on its card is the one sent', async () => {
+    state.answer = () => Promise.resolve({ data: { data: {} } });
+    const onClose = vi.fn();
+    wrap(<RecordRefundDialog loss={loss} leg={1} productName="Brake pad" payers={payers} onClose={onClose} />);
+    type(amount(), '100');
+    fireEvent.click(screen.getByRole('radio', { name: /Dubai Parts/ }));
+    const save = within(dialog('record-refund')).getByRole('button', { name: en.shipment.recordRefund });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call.mock.calls[0][2]).toMatchObject({ amount: 100, payer: { type: 'SUPPLIER', id: 'sup-1' } });
   });
 });

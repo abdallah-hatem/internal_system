@@ -4,6 +4,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
 import { Link } from '@/i18n/navigation';
+import { CalendarDays } from '@/components/ui/icons';
+import { AnswerCards } from '@/components/ui/popup-parts';
 import { useShipment } from './ShipmentPanel';
 import { DepartedOnField, DepartureQtyFields, departureRowIds } from './RecordDepartureDialog';
 import { atOriginByLine, departureLinesFrom, nextLegWaitingByLine } from './shipment-model';
@@ -33,10 +35,13 @@ export function useLegDeparture(cycleId: string | undefined, legId?: string) {
   );
   const [departedOn, setDepartedOn] = useState('');
   const [typed, setTyped] = useState<Record<string, string>>({});
-  /** Every way into and out of the form clears it (§13). */
-  const reset = useCallback(() => {
-    setDepartedOn('');
-    setTyped({});
+  // "Has it left?" — not until somebody says so. Going back to "Not yet" takes
+  // the day away, and with it the departure; the counts typed are kept for a
+  // second change of mind.
+  const [hasLeft, setAnswer] = useState(false);
+  const setHasLeft = useCallback((left: boolean) => {
+    setAnswer(left);
+    if (!left) setDepartedOn('');
   }, []);
   /**
    * What to send: nothing when no day was picked; the lines when one was. A
@@ -49,45 +54,61 @@ export function useLegDeparture(cycleId: string | undefined, legId?: string) {
     return { departureLines: lines.length ? lines : undefined, invalid };
   };
   return {
+    shipment,
     shipmentLoaded: !!shipment,
     leg,
+    hasLeft,
+    setHasLeft,
     waiting,
     productNames,
     departedOn,
     setDepartedOn,
     typed,
     setTyped,
-    reset,
     read,
   };
 }
 
+/**
+ * "Has it left?" — two cards, and once it has: the day, and how many of each
+ * product. A leg that has already left is not asked: its day shows, and can be
+ * moved; taking it back is the cycle page's.
+ */
 export function LegDepartureFields({
   state,
   cycleId,
-  label,
   defaultDepartedOn,
   linkToCycle = true,
 }: {
   state: ReturnType<typeof useLegDeparture>;
   cycleId?: string;
-  label: string;
   /** The leg's first departure, on the edit form. */
   defaultDepartedOn?: string | null;
   /** False on the cycle's own page, where a link to it goes nowhere new. */
   linkToCycle?: boolean;
 }) {
   const t = useTranslations('shipments');
+  const tShipment = useTranslations('shipment');
   const left = (state.leg?.departures ?? []).length > 0;
+  const dated = left || !!defaultDepartedOn;
   const day = state.departedOn || (defaultDepartedOn ? defaultDepartedOn.slice(0, 10) : '');
   return (
-    <div data-testid="leg-departure-fields" className="space-y-3">
-      <DepartedOnField
-        label={label}
-        value={day}
-        onChange={(v) => state.setDepartedOn(v)}
-        hint={left ? undefined : t('firstDepartureHint')}
-      />
+    <div data-testid="leg-departure-fields" className="space-y-4">
+      {!dated && (
+        <AnswerCards
+          name="hasLeft"
+          legend={t('hasItLeft')}
+          value={state.hasLeft ? 'yes' : 'no'}
+          onChange={(v) => state.setHasLeft(v === 'yes')}
+          options={[
+            { value: 'no', label: t('notYet') },
+            { value: 'yes', label: t('yesPickDay'), icon: CalendarDays },
+          ]}
+        />
+      )}
+      {(dated || state.hasLeft) && (
+        <DepartedOnField label={tShipment('departureDate')} required value={day} onChange={(v) => state.setDepartedOn(v)} />
+      )}
       {left ? (
         <p className="text-xs text-muted-foreground">
           {t('departuresOnCyclePage')}{' '}
@@ -98,11 +119,12 @@ export function LegDepartureFields({
           )}
         </p>
       ) : !cycleId ? (
-        <p className="text-xs text-muted-foreground">{t('departurePickCycle')}</p>
+        state.hasLeft && <p className="text-xs text-muted-foreground">{t('departurePickCycle')}</p>
       ) : (
         state.departedOn &&
         state.shipmentLoaded && (
           <DepartureQtyFields
+            hint
             waiting={state.waiting}
             productNames={state.productNames}
             typed={state.typed}

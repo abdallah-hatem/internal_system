@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useNumberFormat } from '@/lib/numbers';
 import { Select } from '../ui/select';
 import { MoneyInput } from '../ui/money-input';
+import { FieldMark } from '../ui/fields';
+import { AnswerCards } from '../ui/popup-parts';
+import { Banknote, Package, Scale } from '../ui/icons';
 import { useCurrencyRates } from '../../lib/currency-rates';
 import { CurrentRateHint } from '../ui/currency-rate-fields';
 import { useCodeLabel } from '../../lib/labels';
@@ -54,6 +57,17 @@ export function legCostOf(leg: LegCost): { native: number; egp: number | null } 
   return { native, egp: fx > 0 ? native * fx : null };
 }
 
+/** A leg's cost as the form stands, for a pop-up that shows it in its footer. */
+export interface LegCostNow {
+  costBasis: CostBasis;
+  currency: string;
+  native: number;
+  /** Null while a foreign currency has no rate. */
+  egp: number | null;
+  /** False until everything the basis asks for is typed: there is no total yet, not a total of nothing. */
+  entered: boolean;
+}
+
 /**
  * Cost capture for a single shipping leg.
  *
@@ -68,6 +82,8 @@ export function ShippingCostFields({
   title,
   orderedPieces,
   legPieces,
+  cards = false,
+  onCostChange,
 }: {
   defaults?: ShippingCostDefaults;
   /** Namespace for field names so several legs can share one form. */
@@ -92,6 +108,14 @@ export function ShippingCostFields({
    * not typed — the server sets it the same way for every caller.
    */
   legPieces?: number;
+  /**
+   * The leg pop-ups' look (owner 2026-12-24): how it is charged is three cards,
+   * its figures and the currency share a row, and the total is the pop-up's
+   * footer, from `onCostChange`. The same names, values and rules as without it.
+   */
+  cards?: boolean;
+  /** Told the cost as it changes. Pass a state setter: it is an effect's dependency. */
+  onCostChange?: (cost: LegCostNow) => void;
 }) {
   const t = useTranslations('shippingCost');
   const tw = useTranslations('wizard');
@@ -115,6 +139,7 @@ export function ShippingCostFields({
     defaults?.fxRateToEgp != null ? String(defaults.fxRateToEgp) : '',
   );
   const rates = useCurrencyRates();
+  const uid = useId();
 
   // Fill in the rate for the currency already on the form. A leg loaded in AED
   // should read 13.85 without the currency being re-picked; a rate already
@@ -135,6 +160,134 @@ export function ShippingCostFields({
     currency,
     fxRateToEgp: fx,
   });
+
+  const filled = (v: string) => v.trim() !== '';
+  const entered =
+    basis === 'FLAT' ? filled(amount) : filled(rate) && filled(basis === 'PER_WEIGHT' ? weight : pieces);
+  useEffect(
+    () => onCostChange?.({ costBasis: basis, currency, native, egp, entered }),
+    [onCostChange, basis, currency, native, egp, entered],
+  );
+
+  const pickCurrency = (v: string) => {
+    setCurrency(v);
+    // Fill in the current rate. It stays editable: a leg should be
+    // costed at the rate the shipment was actually paid at.
+    setFx(v === 'EGP' ? '1' : rates[v] != null ? String(rates[v]) : '');
+  };
+  const currencies = ['EGP', 'USD', 'AED', 'CNY'].map((c) => ({
+    value: c,
+    label: c,
+    hint: c === 'EGP' ? undefined : rates[c] != null ? `${rates[c]} EGP` : tw('noRateSet'),
+  }));
+
+  if (cards) {
+    const field =
+      'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring focus:outline-none';
+    const caption = 'mb-1 block text-sm font-medium text-foreground';
+    return (
+      <div data-testid="leg-cost-fields" className="space-y-4">
+        <AnswerCards
+          three
+          name={n('costBasis')}
+          legend={t('chargedBy')}
+          value={basis}
+          onChange={(v) => setBasis(v as CostBasis)}
+          options={[
+            { value: 'PER_WEIGHT', label: t('byWeight'), icon: Scale },
+            { value: 'PER_PIECE', label: t('byPiece'), icon: Package },
+            { value: 'FLAT', label: t('byTotal'), icon: Banknote },
+          ]}
+        />
+
+        <div className="field-row grid grid-cols-3 gap-3">
+          {basis === 'FLAT' ? (
+            <div className="col-span-2">
+              <label htmlFor={`${uid}-amount`} className={caption}>
+                {t('byTotal')}
+                <FieldMark required />
+              </label>
+              <MoneyInput id={`${uid}-amount`} required {...{ name: n('amount') }} value={amount} onChange={setAmount} placeholder={tph('money')} className={field} />
+            </div>
+          ) : (
+            <>
+              {basis === 'PER_WEIGHT' ? (
+                <div>
+                  <label htmlFor={`${uid}-weight`} className={caption}>
+                    {t('byWeight')}
+                    <FieldMark required />
+                  </label>
+                  <span className="relative block">
+                    <input
+                      id={`${uid}-weight`} aria-describedby={`${uid}-kg`}
+                      type="number" step="0.001" min="0" required
+                      {...{ name: n('chargeableWeightKg') }} value={weight} onChange={(e) => setWeight(e.target.value)}
+                      placeholder={tph('weightKg')} className={`${field} pe-9`}
+                    />
+                    <span id={`${uid}-kg`} className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs font-semibold text-muted-foreground">
+                      {t('kg')}
+                    </span>
+                  </span>
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor={`${uid}-pieces`} className={caption}>
+                    {t('pieces')}
+                    <FieldMark required />
+                  </label>
+                  <input
+                    id={`${uid}-pieces`}
+                    type="number" step="0.001" min="0" required
+                    {...{ name: n('chargeablePieces') }} value={pieces} onChange={(e) => setPieces(e.target.value)}
+                    readOnly={!!legPieces}
+                    aria-describedby={legPieces ? n('leg-pieces-note') : undefined}
+                    placeholder={tph('pieces')} className={`${field} ${legPieces ? 'cursor-default bg-muted text-muted-foreground' : ''}`}
+                  />
+                </div>
+              )}
+              <div>
+                <label htmlFor={`${uid}-rate`} className={caption}>
+                  {t(basis === 'PER_WEIGHT' ? 'perKg' : 'perPiece')}
+                  <FieldMark required />
+                </label>
+                <MoneyInput id={`${uid}-rate`} required {...{ name: n('ratePerUnit') }} value={rate} onChange={setRate} placeholder={tph('money')} className={field} />
+              </div>
+            </>
+          )}
+          <div>
+            <label htmlFor={`${uid}-currency`} className={caption}>{t('currency')}</label>
+            <Select id={`${uid}-currency`} name={n('currency')} value={currency} placeholder={tph('chooseCurrency')} onChange={pickCurrency} options={currencies} />
+          </div>
+        </div>
+
+        {basis === 'PER_PIECE' && !!legPieces && (
+          <p id={n('leg-pieces-note')} data-testid="leg-pieces-note" className="text-xs text-muted-foreground">
+            {t('legHasPieces', { count: legPieces })}
+          </p>
+        )}
+
+        {currency === 'EGP' ? (
+          <input type="hidden" {...{ name: n('fxRateToEgp') }} value="1" />
+        ) : (
+          <div>
+            <label htmlFor={`${uid}-fx`} className={caption}>
+              {t('fxRate')}
+              <FieldMark required />
+            </label>
+            <input
+              id={`${uid}-fx`}
+              type="number" step="0.0001" min="0" required
+              {...{ name: n('fxRateToEgp') }} value={fx} onChange={(e) => setFx(e.target.value)}
+              placeholder={rates[currency] != null ? String(rates[currency]) : tph('fxRate')} className={field}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              {rates[currency] != null ? <CurrentRateHint currency={currency} rate={rates[currency]} /> : tw('noRateRecorded', { currency })}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const input =
     'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
@@ -262,17 +415,8 @@ export function ShippingCostFields({
             name={n('currency')}
             value={currency}
             placeholder={tph('chooseCurrency')}
-            onChange={(v) => {
-              setCurrency(v);
-              // Fill in the current rate. It stays editable: a leg should be
-              // costed at the rate the shipment was actually paid at.
-              setFx(v === 'EGP' ? '1' : rates[v] != null ? String(rates[v]) : '');
-            }}
-            options={['EGP', 'USD', 'AED', 'CNY'].map((c) => ({
-              value: c,
-              label: c,
-              hint: c === 'EGP' ? undefined : rates[c] != null ? `${rates[c]} EGP` : tw('noRateSet'),
-            }))}
+            onChange={pickCurrency}
+            options={currencies}
           />
         </div>
         {currency !== 'EGP' && (

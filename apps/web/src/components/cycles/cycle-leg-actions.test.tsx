@@ -288,7 +288,7 @@ describe('Record departure from the details page', () => {
     expect(d).toBeTruthy();
     // Portalled: not inside the page's own tree.
     expect(leg1.contains(d)).toBe(false);
-    expect(within(d).getByText(en.shipment.recordDepartureTitle.replace('{leg}', '1'))).toBeTruthy();
+    expect(d.textContent).toContain(en.shipment.legHeading.replace('{leg}', '1'));
 
     const shipmentGets = state.gets.filter((u) => u === '/cycles/c-1/shipment').length;
     const cycleGets = state.gets.filter((u) => u === '/cycles/c-1').length;
@@ -331,7 +331,7 @@ describe('Record delivery from the details page', () => {
     fireEvent.click(within(leg2).getByTestId('record-delivery'));
     const d = dialog('record-delivery')!;
     expect(d).toBeTruthy();
-    expect(within(d).getByText(en.shipment.recordDeliveryTitle.replace('{leg}', '2'))).toBeTruthy();
+    expect(d.textContent).toContain(en.shipment.legHeading.replace('{leg}', '2'));
     expect((within(d).getByTestId('delivery-qty') as HTMLInputElement).value).toBe('40');
 
     fireEvent.click(within(d).getByRole('button', { name: en.shipment.recordDelivery }));
@@ -368,7 +368,7 @@ describe('every way out of a dialog clears it', () => {
       fireEvent.click(within(leg2).getByTestId('record-delivery'));
       expect(dialog('record-departure')).toBeNull();
       const d = dialog('record-delivery')!;
-      expect(within(d).getByText(en.shipment.recordDeliveryTitle.replace('{leg}', '2'))).toBeTruthy();
+      expect(d.textContent).toContain(en.shipment.legHeading.replace('{leg}', '2'));
       leave(d);
       expect(dialog('record-delivery')).toBeNull();
       expect(state.writes).toEqual([]);

@@ -107,11 +107,7 @@ test.describe('Purchases Management Flow', () => {
     await page.waitForTimeout(1000);
     await page.getByRole('button', { name: /New/i }).first().click();
     await page.waitForTimeout(1000);
-    // Look for add item button
-    const addItemBtn = page.getByRole('button', { name: /Add Item|Add Line|add item/i }).first();
-    if (await addItemBtn.isVisible()) {
-      await expect(addItemBtn).toBeVisible();
-    }
+    await expect(page.getByRole('button', { name: 'Add a product' })).toBeVisible();
   });
 
   test('TC-PUR-10: Currency and FX rate fields exist', async ({ page }) => {

@@ -117,6 +117,7 @@ function wrap() {
 const fields = () => screen.getByTestId('leg-departure-fields');
 const qty = (line: string) => document.querySelector<HTMLInputElement>(`[data-testid="departure-qty"][data-line="${line}"]`);
 const pickToday = () => {
+  fireEvent.click(within(fields()).getByRole('radio', { name: en.shipments.yesPickDay }));
   fireEvent.click(within(fields()).getByRole('button', { name: en.common.pickDate }));
   fireEvent.click(screen.getByTestId('date-picker-today'));
 };
@@ -125,7 +126,9 @@ describe('the create form', () => {
   it('with a cycle and a day: one row per product, each starting at what a new leg would find waiting', async () => {
     wrap();
     fireEvent.click((await screen.findAllByTestId('create-action'))[0]);
-    // No cycle yet: it says to choose one, and offers no quantities.
+    // Not left, until somebody says so; and with no cycle yet it says to choose one, and offers no quantities.
+    expect(within(fields()).getByRole<HTMLInputElement>('radio', { name: en.shipments.notYet }).checked).toBe(true);
+    fireEvent.click(within(fields()).getByRole('radio', { name: en.shipments.yesPickDay }));
     expect(within(fields()).getByText(en.shipments.departurePickCycle)).toBeTruthy();
     fireEvent.click(within(screen.getByTestId('leg-create-form')).getAllByRole('combobox')[0]);
     fireEvent.click(await screen.findByRole('option', { name: /CYC-1/ }));
@@ -147,7 +150,8 @@ describe('the create form', () => {
 
     fireEvent.click((await screen.findAllByTestId('create-action'))[0]);
     expect(qty('poi-1')).toBeNull();
-    expect(within(fields()).getByText(en.shipments.departurePickCycle)).toBeTruthy();
+    expect(within(fields()).getByRole<HTMLInputElement>('radio', { name: en.shipments.notYet }).checked).toBe(true);
+    expect(within(screen.getByTestId('leg-create-form')).getAllByRole('combobox')[0].textContent).toBe(en.placeholders.chooseCycle);
   });
 });
 

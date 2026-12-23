@@ -7,14 +7,18 @@ import { useApiError } from '@/lib/api-error';
 import { businessToday } from '@/lib/dates';
 import { formatAmount } from '@/lib/numbers';
 import { DatePicker } from '@/components/ui/date-picker';
-import { MoneyInput } from '@/components/ui/money-input';
+import { ChoiceCards } from '@/components/ui/choice-cards';
+import { FieldMark } from '@/components/ui/fields';
+import { BigAmountField, EffectBar, EffectPanel, EffectRow, FormWithEffect } from '@/components/ui/form-parts';
+import { Package, Truck } from '@/components/ui/icons';
+import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
-import { Select } from '@/components/ui/select';
+import { NoteField, PopupSave } from '@/components/ui/popup-parts';
 import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
 import { useToast } from '@/components/ui/toast';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
 import { useRefreshShipment } from './ShipmentDialog';
-import { lossRecovery, type ShipmentLoss } from './shipment-model';
+import { lossRecovery, refundInEgp, type ShipmentLoss } from './shipment-model';
 
 export interface RefundPayer {
   type: 'SHIPPING_PROVIDER' | 'SUPPLIER';
@@ -27,8 +31,9 @@ const CURRENCIES = ['EGP', 'USD', 'AED', 'CNY'];
 /**
  * Record money given back for a loss (BUSINESS_LOGIC §6, amendment 13).
  *
- * The dialog shows the loss, what was refunded so far and what is still
- * unrecovered, all as the server reports them. Whoever pays is one of two:
+ * Beside the form, the loss: what it cost, what was refunded so far and what is
+ * not recovered, as the server reports them, with this refund taken off as it
+ * is typed (owner 2026-12-24). Whoever pays is one of two:
  * the leg's shipping provider or the order's supplier — the server refuses
  * anyone else. The currency's rate is filled from the app's FX rates, as every
  * other money form does, and stays editable.
@@ -38,11 +43,14 @@ const CURRENCIES = ['EGP', 'USD', 'AED', 'CNY'];
  */
 export function RecordRefundDialog({
   loss,
+  leg,
   productName,
   payers,
   onClose,
 }: {
   loss: ShipmentLoss;
+  /** The number of the leg it was lost on. */
+  leg: number;
   productName: string;
   payers: RefundPayer[];
   onClose: () => void;
@@ -57,11 +65,17 @@ export function RecordRefundDialog({
 
   const [payer, setPayer] = useState(() => (payers.length === 1 ? key(payers[0]) : ''));
   const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState('EGP');
+  const [rate, setRate] = useState('1');
   const [recordedOn, setRecordedOn] = useState(() => businessToday());
   const [reason, setReason] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
+
+  const thisRefund = refundInEgp(amount, rate);
+  // In piastres: 550.00 − 200.00 − 350.00 must be nothing, not a sliver of it.
+  const leftCents = Math.round(unrecovered * 100) - Math.round((thisRefund ?? 0) * 100);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -78,8 +92,8 @@ export function RecordRefundDialog({
       setRefusal(t('amountNotPositive'));
       return;
     }
-    const currency = String(fd.get('currency') || 'EGP');
-    const fxRateToEgp = currency === 'EGP' ? 1 : Number(fd.get('fxRateToEgp'));
+    const paidIn = String(fd.get('currency') || 'EGP');
+    const fxRateToEgp = paidIn === 'EGP' ? 1 : Number(fd.get('fxRateToEgp'));
     if (!(fxRateToEgp > 0)) {
       setRefusal(t('rateRequired'));
       return;
@@ -91,7 +105,7 @@ export function RecordRefundDialog({
     try {
       await api.post(`/shipping/losses/${loss.id}/refunds`, {
         amount: value,
-        currency,
+        currency: paidIn,
         fxRateToEgp,
         recordedOn,
         payer: { type: chosen.type, id: chosen.id },
@@ -111,113 +125,126 @@ export function RecordRefundDialog({
   return (
     <Dialog
       data-shipment-dialog="record-refund"
-      title={t('refundTitle')}
-      subtitle={productName}
+      size="wide"
+      title={t('recordRefund')}
+      description={t.rich('refundFor', {
+        product: productName,
+        qty: Number(loss.qty),
+        leg,
+        name: (chunks) => <LatinText>{chunks}</LatinText>,
+      })}
       onClose={onClose}
       busy={pending}
       onSubmit={(e) => void submit(e)}
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('recordRefund')} />
+          <PopupSave pending={pending} label={t('recordRefund')} />
         </>
       }
       bodyClassName="space-y-4"
     >
-      <dl data-testid="refund-summary" className="grid grid-cols-3 gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-        <div>
-          <dt className="text-xs text-muted-foreground">{t('lossCost')}</dt>
-          <dd className="font-medium text-foreground"><Money value={cost} /></dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">{t('refundedSoFar')}</dt>
-          <dd className="font-medium text-foreground"><Money value={refunded} /></dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">{t('unrecovered')}</dt>
-          <dd className="font-medium text-foreground"><Money value={unrecovered} /></dd>
-        </div>
-      </dl>
-
-      <div>
-        <label className="mb-1 block text-sm font-medium text-foreground">
-          {t('payer')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <Select
-          name="payer"
-          required
-          value={payer}
-          onChange={(v) => {
-            setPayer(v);
-            setRefusal(null);
-          }}
-          placeholder={t('payerPlaceholder')}
-          options={payers.map((p) => ({
-            value: key(p),
-            label: p.name,
-            hint: p.type === 'SHIPPING_PROVIDER' ? t('payerProvider') : t('payerSupplier'),
-          }))}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="refund-amount" className="mb-1 block text-sm font-medium text-foreground">
-          {t('refundAmount')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <MoneyInput
+      <FormWithEffect
+        effect={
+          <EffectPanel title={t('theLoss')} testId="refund-summary">
+            <EffectBar
+              total={cost}
+              parts={[
+                { value: refunded, tone: 'info' },
+                { value: thisRefund ?? 0, tone: 'good' },
+              ]}
+            />
+            <EffectRow label={t('lossCost')} value={<Money value={cost} />} />
+            {refunded > 0 && <EffectRow label={t('refundedSoFar')} value={<Money value={refunded} />} tone="info" />}
+            <EffectRow
+              label={t('thisRefund')}
+              value={thisRefund === null ? '—' : <Money value={thisRefund} />}
+              tone={thisRefund === null ? 'plain' : 'good'}
+            />
+            <EffectRow
+              rule
+              label={t('unrecovered')}
+              value={<Money value={Math.max(0, leftCents) / 100} />}
+              tone={leftCents > 0 ? 'bad' : 'good'}
+            />
+          </EffectPanel>
+        }
+      >
+        <BigAmountField
           id="refund-amount"
+          label={t('refundAmount')}
           required
           value={amount}
           onChange={(raw) => {
             setAmount(raw);
             setRefusal(null);
           }}
-          placeholder={unrecovered > 0 ? formatAmount(unrecovered) : tph('money')}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-start text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
+          currency={currency}
+          placeholder={currency === 'EGP' && unrecovered > 0 ? formatAmount(unrecovered) : tph('money')}
+          // Said as it is typed; the server is still the one that refuses it.
+          error={leftCents < 0 ? t('moreThanLoss') : undefined}
         />
-      </div>
 
-      <CurrencyRateFields
-        rateName="fxRateToEgp"
-        currencies={CURRENCIES}
-        defaultCurrency="EGP"
-        currencyLabel={t('currency')}
-        rateLabel={t('fxRate')}
-        required
-      />
-
-      <div>
-        <label className="mb-1 block text-sm font-medium text-foreground">
-          {t('refundedOn')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <DatePicker
-          name="recordedOn"
+        <ChoiceCards
+          name="payer"
+          compact
+          columns="grid-cols-2"
+          legend={
+            <>
+              {t('payer')}
+              <FieldMark required />
+            </>
+          }
+          options={payers.map((p) => ({
+            value: key(p),
+            label: p.type === 'SHIPPING_PROVIDER' ? t('payerProvider') : t('payerSupplier'),
+            description: <LatinText>{p.name}</LatinText>,
+            icon: p.type === 'SHIPPING_PROVIDER' ? Truck : Package,
+          }))}
+          value={payer}
+          onChange={(v) => {
+            setPayer(v);
+            setRefusal(null);
+          }}
           required
-          disableFuture
-          value={recordedOn}
-          onChange={(v) => setRecordedOn(v || businessToday())}
         />
-      </div>
 
-      <div>
-        <label htmlFor="refund-reason" className="mb-1 block text-sm font-medium text-foreground">
-          {t('reason')} <span className="text-xs font-normal text-muted-foreground">({tc('optional')})</span>
-        </label>
-        <textarea
+        <CurrencyRateFields
+          rateName="fxRateToEgp"
+          currencies={CURRENCIES}
+          defaultCurrency="EGP"
+          currencyLabel={t('currency')}
+          rateLabel={t('fxRate')}
+          required
+          onCurrencyChange={setCurrency}
+          onRateChange={setRate}
+          trail={
+            <div>
+              <label className="mb-1 block text-sm font-medium text-foreground">
+                {t('refundedOn')}
+                <FieldMark required />
+              </label>
+              <DatePicker
+                name="recordedOn"
+                required
+                disableFuture
+                value={recordedOn}
+                onChange={(v) => setRecordedOn(v || businessToday())}
+              />
+            </div>
+          }
+        />
+
+        <NoteField
           id="refund-reason"
-          rows={3}
-          maxLength={500}
+          label={t('note')}
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={setReason}
           placeholder={t('refundReasonPlaceholder')}
-          className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
         />
-      </div>
 
-      <DialogAlert message={refusal} />
+        <DialogAlert message={refusal} />
+      </FormWithEffect>
     </Dialog>
   );
 }

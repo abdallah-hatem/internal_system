@@ -160,17 +160,6 @@
       "count": 2
     }
   },
-  "src/components/views/purchases-view.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 13
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "local/no-raw-colors": {
-      "count": 37
-    }
-  },
   "src/lib/api.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

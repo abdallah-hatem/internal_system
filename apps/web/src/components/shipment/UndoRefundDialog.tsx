@@ -10,13 +10,14 @@ import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/u
 import { useRefreshShipment } from './ShipmentDialog';
 import { type ShipmentLossRefund } from './shipment-model';
 import { Money } from '@/components/ui/money';
+import { NoteField, WhatHappens } from '@/components/ui/popup-parts';
 
 /** The longest reason the server takes. */
 const REASON_MAX = 500;
 
 /**
  * Undo a refund on a loss — the money was handed back (BUSINESS_LOGIC §6, §9;
- * B5b). The dialog is the confirm step: it says what will happen, asks why
+ * B5b). The dialog is the confirm step: it says what stops and what stays, asks why
  * (§9: a reason is required), and only the confirm button sends.
  *
  * One request however fast the button is pressed. A refusal — already undone
@@ -78,32 +79,32 @@ export function UndoRefundDialog({ refund, onClose }: { refund: ShipmentLossRefu
       }
       bodyClassName="space-y-4"
     >
-      <p className="text-sm text-foreground">
-        {t.rich('undoRefundConfirm', {
-          amount: () => <Money value={refund.amountEgp} />,
-          payer: refund.payerName ?? '—',
-          name: (chunks) => <bdi>{chunks}</bdi>,
-        })}
-      </p>
-      <div>
-        <label htmlFor="undo-refund-reason" className="mb-1 block text-sm font-medium text-foreground">
-          {t('undoRefundReason')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <textarea
-          id="undo-refund-reason"
-          rows={3}
-          required
-          maxLength={REASON_MAX}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            setRefusal(null);
-          }}
-          placeholder={t('undoRefundReasonPlaceholder')}
-          className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
-        />
-      </div>
+      <WhatHappens
+        rows={[
+          {
+            kind: 'stops',
+            text: t.rich('undoRefundStops', {
+              amount: () => <Money value={refund.amountEgp} />,
+              payer: refund.payerName ?? '—',
+              name: (chunks) => <bdi>{chunks}</bdi>,
+            }),
+          },
+          { kind: 'stops', text: t('undoRefundLoss') },
+          { kind: 'stays', text: t('undoRefundStays') },
+        ]}
+      />
+      <NoteField
+        id="undo-refund-reason"
+        label={t('undoRefundReason')}
+        required
+        maxLength={REASON_MAX}
+        value={reason}
+        onChange={(v) => {
+          setReason(v);
+          setRefusal(null);
+        }}
+        placeholder={t('undoRefundReasonPlaceholder')}
+      />
       <DialogAlert message={refusal} />
     </Dialog>
   );

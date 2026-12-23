@@ -11,6 +11,11 @@ sold at, and a settlement may already have been agreed on those figures.
 Refunding more than the order was worth, counting refunds already recorded, is
 refused.
 
+**2026-12-24 — recording one shows the order beside it** (owner, from approved mockups; built on `feature/popups-b`, not
+merged): what the order cost in pounds, what was refunded so far (undone refunds left out), this refund, and the cost
+after it. More than is left is pointed out as it is typed; the server still refuses it. The order's window lists its
+refunds, each in its own currency and an undone one marked: until then it always said there were none.
+
 **DECIDED 2026-10-10 — goods lost on the way can be refunded.** *Built 2026-10-11 (B5, B5b).* Asked
 for by the owner. Whoever lost them — the shipping company, or the supplier — may
 pay some or all of it back. A refund is recorded against **the loss itself**, from

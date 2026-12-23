@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countOver,
+  countShort,
   fieldValue,
   legLineProgress,
   losableByLine,
@@ -7,6 +9,8 @@ import {
   mayHaveWaiting,
   parseQty,
   receivableByLine,
+  refundInEgp,
+  sumCounts,
   waitingDeliveries,
   type Shipment,
   type ShipmentLeg,
@@ -167,5 +171,35 @@ describe('legLineProgress and parseQty', () => {
     expect(parseQty('-3')).toBe(-3);
     expect(parseQty('abc')).toBeNull();
     expect(parseQty('1e3')).toBeNull();
+  });
+});
+
+describe('the figures a counting pop-up works out', () => {
+  it('sums to the thousandth; empty is nothing; one that is not a count leaves no sum', () => {
+    expect(sumCounts(['0.1', '0.2'])).toBe(0.3);
+    expect(sumCounts(['1,000', '', '5'])).toBe(1005);
+    expect(sumCounts([])).toBe(0);
+    expect(sumCounts(['5', 'x'])).toBeNull();
+    expect(sumCounts(['5', '-1'])).toBeNull();
+  });
+
+  it('over and short are one or the other, never both, and neither for a word', () => {
+    expect([countOver('16', 15), countShort('16', 15)]).toEqual([1, 0]);
+    expect([countOver('13', 15), countShort('13', 15)]).toEqual([0, 2]);
+    expect([countOver('15', 15), countShort('15', 15)]).toEqual([0, 0]);
+    expect([countOver('x', 15), countShort('x', 15)]).toEqual([0, 0]);
+    // Below zero is not "18 short": it is no count at all.
+    expect([countOver('-3', 15), countShort('-3', 15)]).toEqual([0, 0]);
+    expect(countShort('0.2', 0.3)).toBe(0.1);
+  });
+
+  it('a refund in pounds rounds half up on the decimal, as the server does', () => {
+    expect(refundInEgp('100', '50.86')).toBe(5086);
+    // In a float 1.005 × 100 is 100.49999999999999, which rounds to 1.00.
+    expect(refundInEgp('1.005', '1')).toBe(1.01);
+    expect(refundInEgp('0.35', '13.9')).toBe(4.87);
+    for (const [amount, rate] of [['', '1'], ['0', '1'], ['-5', '1'], ['100', ''], ['100', '0'], ['x', '1']]) {
+      expect(refundInEgp(amount, rate), `${amount} at ${rate}`).toBeNull();
+    }
   });
 });

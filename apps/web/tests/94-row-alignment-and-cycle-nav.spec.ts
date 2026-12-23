@@ -133,7 +133,8 @@ test.describe('Field rows stay level when one shows its error', () => {
 
         // The quantity box is level with the product box on a desktop, where
         // they share a line; on a phone the product takes the whole line.
-        const qty = await box(line.locator('input[type="number"]').first());
+        // The stepper around the number, which is the box a reader sees.
+        const qty = await box(line.locator('[data-slot="qty-stepper"]').first());
         const row = await box(line);
         if (vp === '1440') {
           expect(Math.abs(qty.y - picker.y), 'qty drifted from the product box').toBeLessThanOrEqual(1);
