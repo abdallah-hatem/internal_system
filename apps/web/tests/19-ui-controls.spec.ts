@@ -263,8 +263,17 @@ test.describe('Select — short lists', () => {
     expect(await page.locator('select').count()).toBe(0);
   });
 
-  /** A short list: who did it, on the audit log — everyone and the office's few people. */
+  /**
+   * A short list: who did it, on the audit log. How many people the office has
+   * depends on what ran before, so the list is cut to its first two on the way.
+   */
   async function auditPerson(page: Page) {
+    await page.route(/\/users\?/, async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      const partners = body.data.filter((u: { role?: string }) => u.role === 'CORE_PARTNER');
+      await route.fulfill({ response: res, json: { ...body, data: partners.slice(0, 2) } });
+    });
     await login(page);
     await page.goto(`${BASE}/en/settings?view=audit-logs`);
     await openFilters(page);
@@ -276,10 +285,8 @@ test.describe('Select — short lists', () => {
   test('TC-UI-15: a short list opens without a search box', async ({ page }) => {
     await (await auditPerson(page)).click();
 
-    const people = await page.getByRole('listbox').getByRole('option').count();
-    expect(people).toBeGreaterThan(1);
-    expect(people).toBeLessThan(8);
-    // Searching a few names is slower than reading them.
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+    // Searching three names is slower than reading them.
     expect(await page.locator('[data-slot="command-input"]').count()).toBe(0);
   });
 

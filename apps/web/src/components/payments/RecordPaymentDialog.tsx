@@ -365,7 +365,7 @@ function RecordPaymentForm({
           <button
             type="submit"
             disabled={pending || !customerId}
-            className="racing [--racing-h:3rem] inline-flex cursor-pointer items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:flex-1 sm:text-sm"
+            className="main-button inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 bg-primary text-base text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:flex-1 sm:min-h-10 sm:text-sm"
           >
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {tg('savePayment')}

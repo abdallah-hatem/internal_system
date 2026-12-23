@@ -273,7 +273,7 @@ function LedgerEntryForm({
           <button
             type="submit"
             disabled={pending}
-            className="racing inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending && <Loader2 className="h-4 w-4 animate-spin" />}
             {Number(amount) > 0 ? t('saveAmount', { amount: formatMoney(amount, currency) }) : tc('save')}

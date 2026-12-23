@@ -504,7 +504,7 @@ export default function LedgerPage() {
             <button
               type="button"
               onClick={openCreate}
-              className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+              className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               {t('create')}

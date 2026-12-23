@@ -56,7 +56,7 @@ export function GovernorateFees({
           data-testid="set-all-fees"
           disabled={allFee.trim() === ''}
           onClick={() => onSetAll(allFee)}
-          className="min-h-11 cursor-pointer rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
+          className="main-button inline-flex items-center justify-center cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {t('setAllApply')}
         </button>

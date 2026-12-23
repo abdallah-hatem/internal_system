@@ -85,7 +85,7 @@ export function LedgerEditDialog({
           <button
             type="submit"
             disabled={pending || !changed}
-            className="racing inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending && <Loader2 className="size-4 animate-spin" />}
             {tc('save')}

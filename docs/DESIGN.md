@@ -88,7 +88,7 @@ The owner picked these from mockups, since deleted. This list is the record.
 | New purchase order | The order slip builds beside the form (owner 2026-12-24) |
 | New shipping leg | Tap the answers: which way, who carries it, how it is charged, has it left (owner 2026-12-24) |
 | Search, filters and sorting, on every list | Search, one Filters button with a count, one Sort button. The filters open together in one box (the floating sheet on a phone) with "Show N"; no chips and no row of dropdowns (owner 2026-12-24, option B) |
-| Buttons | "Racing": the main button of a page or a pop-up in slanted display capitals with leaning ends, like the stripes. Quiet and small buttons (Cancel, Call, Edit) stay plain. Arabic: Cairo, not slanted or capitals (owner 2026-12-24, option B) |
+| Buttons | Normal ones: rounded, plain words, one size and one red for every main button (`.main-button`). He picked "Racing" (slanted capitals, leaning ends) from a mockup and turned it down the same day: "I need normal one" (owner 2026-12-24). Quiet and small buttons (Cancel, Call, Edit) are outlined or plain |
 | Every other pop-up | The parts in `components/ui/form-parts.tsx`: − and + beside each product, one large amount, a tinted panel with what saving does, the running total in the footer (owner 2026-12-24) |
 
 ## Pagination

@@ -277,7 +277,7 @@ export default function ProductsPage() {
           <Link
             href={createHref}
             data-testid="create-action"
-            className="racing inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
             {t('create')}

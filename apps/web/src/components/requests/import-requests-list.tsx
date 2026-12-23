@@ -341,7 +341,7 @@ function RequestCard({
             type="button"
             disabled={busy}
             onClick={() => send('ANSWERED')}
-            className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+            className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {t('answer')}

@@ -136,7 +136,7 @@ function CustomersPageContent() {
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+          className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           {t('create')}
@@ -236,7 +236,7 @@ function CustomersPageContent() {
                 type="submit"
                 form="customers-1-form"
                 disabled={createMutation.isPending}
-                className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
               >
                 {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('create')}
@@ -269,7 +269,7 @@ function CustomersPageContent() {
                 type="submit"
                 form="customers-3-form"
                 disabled={updateMutation.isPending}
-                className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
               >
                 {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {tc('save')}

@@ -998,7 +998,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               <button
                 type="submit"
                 disabled={isStep1Loading}
-                className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isStep1Loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('saveAndContinueBtn')}
@@ -1268,7 +1268,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               <button
                 type="submit"
                 disabled={isStep2Loading}
-                className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isStep2Loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('saveAndContinueBtn')}
@@ -1441,7 +1441,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
               <button
                 type="submit"
                 disabled={isStep3Loading || isFinishing}
-                className="racing inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {isStep3Loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t('finish')}

@@ -75,7 +75,7 @@ export function UnsoldStockPrompt({
               data-testid="unsold-pay-again"
               disabled={paying}
               onClick={() => onPay(false)}
-              className="racing inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {paying && <Loader2 className="h-4 w-4 animate-spin" />}
               {t('markPaid')}

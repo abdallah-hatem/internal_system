@@ -9,6 +9,10 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
 
 - Never draw transparent or canvas-colored (`bg-background`) bordered buttons or picker triggers — always give them a solid `bg-card` surface so the page canvas does not bleed through (enforced by `local/no-transparent-bordered-buttons` in `apps/web/eslint.config.mjs`). — 2026-12-18
 
+- Office buttons are normal: rounded, plain words, never slanted capitals or cut ends. The owner picked "Racing" buttons
+  from a mockup, then turned them down before they shipped ("i dont like the racing button, I need normal one"). The brand's
+  slant belongs to the logo and to pop-up titles. One shared main button, `.main-button`. — 2026-12-24
+
 - Search, filters and pagination are server-side, always. On 2026-10-25 the owner found the products table searching and
   paging in the browser and asked "how can you do it client from the first place"; 14 lists did it through
   `paginate()`. A new list sends page/pageSize/search/filters to the API from the URL; never `paginate()` or
