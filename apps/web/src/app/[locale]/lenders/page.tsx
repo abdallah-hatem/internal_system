@@ -92,7 +92,7 @@ export default function LendersPage() {
               type="button"
               data-testid="create-action"
               onClick={() => setCreating(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:min-h-10"
+              className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               <Plus className="h-4 w-4" /> {t('create')}
             </button>

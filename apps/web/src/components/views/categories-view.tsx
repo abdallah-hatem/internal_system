@@ -223,7 +223,7 @@ export default function CategoriesPage() {
             type="button"
             data-testid="create-action"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
             {t('create')}
@@ -233,14 +233,10 @@ export default function CategoriesPage() {
       </PhoneCluster>
       <PhoneSheet>
       {/* Search Toolbar */}
-      <ListToolbar
-        search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}
-        onClear={list.filtered ? list.clear : undefined}
-        className="flex-row items-center"
-      >
+      <ListToolbar {...list.toolbar} search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
         {!searching && parents.length > 0 && (
           <button type="button" data-testid="toggle-all"
-            className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold"
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:flex-initial"
             onClick={() => setCollapsed(allClosed ? [] : parents)}>
             {t(allClosed ? 'expandAll' : 'collapseAll')}
           </button>

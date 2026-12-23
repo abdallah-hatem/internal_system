@@ -62,7 +62,7 @@ export function CompanyPage<T extends { id: string }>({
               type="button"
               data-testid="create-action"
               onClick={onCreate}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:min-h-10"
+              className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               <Plus className="h-4 w-4" />
               {createLabel}
@@ -73,7 +73,7 @@ export function CompanyPage<T extends { id: string }>({
       <PhoneSheet>
         <ViewTabs />
         <ViewPanel className="space-y-6">
-          <ListToolbar search={{ value: list.search, onChange: list.setSearch, placeholder: search }} />
+          <ListToolbar {...list.toolbar} search={{ value: list.search, onChange: list.setSearch, placeholder: search }} />
 
           {list.isLoading ? (
             <>

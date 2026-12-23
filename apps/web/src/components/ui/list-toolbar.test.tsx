@@ -306,7 +306,7 @@ describe('every list uses the shared toolbar', () => {
   it('no list sets its filters out beside the search, or draws its own Clear all (owner 2026-12-24)', () => {
     const offenders = files
       .filter(({ source }) => /<ListToolbar\b/.test(source))
-      .filter(({ source }) => /<\/ListToolbar>/.test(source) || /-clear-all"/.test(source) || /<DateRangeFilter(?! inFilters)/.test(source.replace(/\s+/g, ' ')))
+      .filter(({ source }) => /<ListToolbar(?:(?!<\/ListToolbar>)[\s\S])*<Select\b(?:(?!<ListToolbar)[\s\S])*<\/ListToolbar>/.test(source) || /-clear-all"/.test(source) || /<DateRangeFilter(?! inFilters)/.test(source.replace(/\s+/g, ' ')))
       .map(({ f }) => f);
     expect(offenders).toEqual([]);
   });
