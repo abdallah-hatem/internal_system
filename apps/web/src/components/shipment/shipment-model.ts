@@ -409,6 +409,18 @@ export function lossRecovery(loss: ShipmentLoss) {
 }
 
 /**
+ * A refund typed on the form, in pounds, to the cent, half up — what the
+ * server books (`refundEgp`, apps/api `common/loss-refunds.ts`; the office app
+ * cannot import API code). Null until there is an amount and a rate.
+ */
+export function refundInEgp(amount: string, rate: string): number | null {
+  const egpCents = Number(amount) * Number(rate) * 100;
+  if (!(egpCents > 0) || !Number.isFinite(egpCents)) return null;
+  // 15 digits: 1.005 × 100 is 100.49999999999999 in a float, and would round down.
+  return Math.round(Number(egpCents.toPrecision(15))) / 100;
+}
+
+/**
  * The share of what entered a leg that is neither waiting to leave nor on the way — delivered or
  * marked lost — as 0..100, for the row's progress bar.
  */
@@ -426,6 +438,33 @@ export function parseQty(text: string): number | null {
   if (!/^-?\d*\.?\d+$/.test(trimmed) && !/^-?\d+\.?$/.test(trimmed)) return null;
   const n = Number(trimmed);
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * What a form's counts add up to, for its footer. Null while one of them is
+ * not a count — not a number, or below zero — so the footer never shows a
+ * total the form could not send.
+ */
+export function sumCounts(texts: string[]): number | null {
+  let total = 0;
+  for (const text of texts) {
+    const qty = parseQty(text);
+    if (qty === null || qty < 0) return null;
+    total += milli(qty);
+  }
+  return fromMilli(total);
+}
+
+/** How far a typed count is past what there is; 0 when it is not, or is not a number. */
+export function countOver(text: string, max: number): number {
+  const qty = parseQty(text);
+  return qty === null ? 0 : fromMilli(Math.max(0, milli(qty) - milli(max)));
+}
+
+/** How far a typed count is short of what there is; 0 when it is not, or is not a count. */
+export function countShort(text: string, max: number): number {
+  const qty = parseQty(text);
+  return qty === null || qty < 0 ? 0 : fromMilli(Math.max(0, milli(max) - milli(qty)));
 }
 
 /**

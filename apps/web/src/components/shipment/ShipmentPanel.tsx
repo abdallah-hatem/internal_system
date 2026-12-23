@@ -499,11 +499,12 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         <ConfirmActionDialog
           testId="undo-departure"
           title={t('undoDepartureTitle')}
-          message={
-            open.toPreparing
-              ? `${t('undoDepartureConfirm')} ${t('undoDepartureToPreparing')}`
-              : t('undoDepartureConfirm')
-          }
+          happens={[
+            { kind: 'stops', text: t('undoDepartureStops') },
+            ...(open.toPreparing ? [{ kind: 'stops' as const, text: t('undoDepartureToPreparing') }] : []),
+            { kind: 'stays', text: t('undoDepartureStays') },
+          ]}
+          note={t('undoDepartureNote')}
           confirmLabel={t('undoDeparture')}
           successMessage={t('departureUndone')}
           failMessage={t('undoDepartureFailed')}
@@ -534,7 +535,11 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         <ConfirmActionDialog
           testId="delete-delivery"
           title={t('deleteDeliveryTitle')}
-          message={t('deleteDeliveryConfirm')}
+          happens={[
+            { kind: 'stops', text: t('deleteDeliveryStops') },
+            { kind: 'stays', text: t('deleteDeliveryStays') },
+          ]}
+          note={t('deleteDeliveryNote')}
           confirmLabel={t('deleteDelivery')}
           successMessage={t('deliveryDeleted')}
           failMessage={t('deleteDeliveryFailed')}
@@ -546,7 +551,11 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         <ConfirmActionDialog
           testId="take-back-loss"
           title={t('takeBackTitle')}
-          message={t('takeBackConfirm')}
+          happens={[
+            { kind: 'stops', text: t('takeBackStops') },
+            { kind: 'stays', text: t('takeBackStays') },
+          ]}
+          note={t('takeBackNote')}
           confirmLabel={t('takeBack')}
           successMessage={t('lossTakenBack')}
           failMessage={t('takeBackFailed')}
@@ -565,6 +574,7 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         return loss ? (
           <RecordRefundDialog
             loss={loss}
+            leg={legById(open.legId)!.sequence}
             productName={productNames[loss.purchaseOrderItemId] ?? '—'}
             payers={payersFor(open.legId, loss.purchaseOrderItemId)}
             onClose={close}

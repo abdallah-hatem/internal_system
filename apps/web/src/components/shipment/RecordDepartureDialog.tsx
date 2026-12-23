@@ -1,5 +1,4 @@
 'use client';
-import { LatinText } from '@/components/ui/latin-text';
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -9,8 +8,12 @@ import { businessToday } from '@/lib/dates';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useAnnounceStatusMove } from './status-move';
 import { LegRoute } from './LegRoute';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
-import { qtyInputClass, useRefreshShipment } from './ShipmentDialog';
+import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { FieldMark } from '@/components/ui/fields';
+import { Truck } from '@/components/ui/icons';
+import { PopupSave } from '@/components/ui/popup-parts';
+import { CountsHeading, CountsTotal, ProductCounts, type CountRow } from './ProductCounts';
+import { useRefreshShipment } from './ShipmentDialog';
 import { atOriginByLine, departureLinesFrom, fieldValue, type ShipmentLeg } from './shipment-model';
 
 /**
@@ -40,7 +43,7 @@ export function DepartedOnField({
     <div>
       <label className="mb-1 block text-sm font-medium text-foreground">
         {label}
-        {required && <span aria-hidden="true" className="ms-1 text-destructive">*</span>}
+        <FieldMark required={required} optional={false} />
       </label>
       <DatePicker
         name={name}
@@ -67,53 +70,52 @@ export function DepartureQtyFields({
   productNames,
   typed,
   onType,
+  hint = false,
 }: {
   /** Per order line, what waits at the origin — the server's `atOrigin`. */
   waiting: Record<string, number>;
   productNames: Record<string, string>;
   typed: Record<string, string>;
   onType: (id: string, value: string) => void;
+  /** Say that a lower number leaves the rest waiting — where no footer says it. */
+  hint?: boolean;
 }) {
   const t = useTranslations('shipment');
-  const tph = useTranslations('placeholders');
-  const rows = departureRowIds(waiting, typed);
+  const rows = useDepartureRows(waiting, productNames, typed);
   return (
     <div>
-      <p className="mb-2 text-sm font-medium text-foreground">{t('departureQtyPerProduct')}</p>
       {rows.length === 0 ? (
-        <p data-testid="nothing-waiting-to-leave" className="text-sm text-muted-foreground">
-          {t('nothingWaitingToLeave')}
-        </p>
+        <>
+          <p className="mb-2 text-sm font-medium text-foreground">{t('departureQtyPerProduct')}</p>
+          <p data-testid="nothing-waiting-to-leave" className="text-sm text-muted-foreground">
+            {t('nothingWaitingToLeave')}
+          </p>
+        </>
       ) : (
-        <ul className="space-y-2">
-          {rows.map((id) => {
-            const inputId = `departure-qty-${id}`;
-            return (
-              <li key={id} className="grid grid-cols-[1fr_7rem] items-center gap-3">
-                <label htmlFor={inputId} className="min-w-0 text-sm">
-                  <LatinText truncate className="font-medium text-foreground">{productNames[id] ?? '—'}</LatinText>
-                  <span className="text-xs text-muted-foreground">{t('waitingCount', { count: waiting[id] ?? 0 })}</span>
-                </label>
-                <input
-                  id={inputId}
-                  data-testid="departure-qty"
-                  data-line={id}
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={fieldValue(typed, waiting, id)}
-                  onChange={(e) => onType(id, e.target.value)}
-                  placeholder={tph('quantitySmall')}
-                  className={qtyInputClass}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <CountsHeading label={t('departureQtyPerProduct')} rows={rows} onType={onType} />
+          <ProductCounts rows={rows} prefix="departure-qty" onType={onType} />
+        </>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">{t('departureHintParts')}</p>
+      {hint && <p className="mt-2 text-xs text-muted-foreground">{t('departureHintParts')}</p>}
     </div>
   );
+}
+
+/** The counts of a departure: each product at everything waiting, or as typed. */
+function useDepartureRows(
+  waiting: Record<string, number>,
+  productNames: Record<string, string>,
+  typed: Record<string, string>,
+): CountRow[] {
+  const t = useTranslations('shipment');
+  return departureRowIds(waiting, typed).map((id) => ({
+    id,
+    name: productNames[id] ?? '—',
+    hint: t('waitingCount', { count: waiting[id] ?? 0 }),
+    value: fieldValue(typed, waiting, id),
+    max: waiting[id] ?? 0,
+  }));
 }
 
 /** The rows a departure form shows: what waits, plus anything already typed into. */
@@ -166,6 +168,7 @@ export function RecordDepartureDialog({
   const submitting = useRef(false);
 
   const waiting = atOriginByLine(leg);
+  const rows = useDepartureRows(waiting, productNames, typed);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -203,21 +206,30 @@ export function RecordDepartureDialog({
   return (
     <Dialog
       data-shipment-dialog="record-departure"
-      title={t('recordDepartureTitle', { leg: leg.sequence })}
+      title={t('recordDeparture')}
+      description={
+        <span className="inline-flex flex-wrap items-center gap-x-1.5">
+          {t('legHeading', { leg: leg.sequence })}
+          {leg.origin && leg.destination && (
+            <>
+              <span aria-hidden="true">·</span>
+              <LegRoute origin={leg.origin} destination={leg.destination} />
+            </>
+          )}
+        </span>
+      }
       onClose={onClose}
       busy={pending}
       onSubmit={(e) => void submit(e)}
+      footerStart={<CountsTotal rows={rows} hint={(rest) => t(rest ? 'someLeave' : 'allLeave')} />}
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('recordDeparture')} />
+          <PopupSave pending={pending} icon={Truck} label={t('recordDeparture')} />
         </>
       }
-      bodyClassName="space-y-4"
+      bodyClassName="space-y-5"
     >
-      {leg.origin && leg.destination && (
-        <LegRoute className="text-sm text-muted-foreground" origin={leg.origin} destination={leg.destination} />
-      )}
       <DepartedOnField
         label={t('departureDate')}
         required
@@ -226,7 +238,6 @@ export function RecordDepartureDialog({
           setDepartedOn(v || businessToday());
           setRefusal(null);
         }}
-        hint={t('departureHint')}
       />
       <DepartureQtyFields
         waiting={waiting}

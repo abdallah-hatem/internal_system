@@ -281,6 +281,19 @@ this the wizard is only for setting a cycle up. Guesses, open until confirmed (a
 - The departure starts at Cairo's today and cannot be a later day, like a
   delivery.
 
+**DECIDED 2026-12-24 (owner, from approved mockups) — the shipment pop-ups in the new design.** *Built 2026-12-24 on
+`feature/popups-b`, not merged.* No rule, refusal or figure changed; what each pop-up asks and shows did:
+- **Record departure, Record delivery, Receive into stock, Mark lost and a handover's arrival** count each product with
+  − and +, say what there is under its name, and keep a running total in the footer. A count past what there is is
+  pointed out on its line; the server still refuses it. A count that is not a number leaves a dash, never a part total.
+- **Receive into stock** says when fewer are received than came, and how many stay waiting. The unit cost and its
+  override stay on each line.
+- **Mark lost** shows the estimated loss while the counts are typed, and still asks once more before saving.
+- **Record refund** shows the loss beside the amount: lost, refunded so far, this refund, not recovered. In pounds it is
+  the server's own rounding (`refundInEgp`).
+- **Every undo** (a departure, a delivery, a loss, a refund, and a handover's steps) says what stops and what stays
+  before it is confirmed.
+
 **DECIDED 2026-10-11 (owner, I3) — a refused status change offers its fix.**
 When Change status is refused because a leg has not left (`LEG_NOT_DEPARTED`)
 or has had nothing delivered (`LEG_NOT_ARRIVED`), the dialog shows the reason

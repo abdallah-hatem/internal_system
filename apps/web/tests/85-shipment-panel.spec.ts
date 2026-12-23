@@ -148,7 +148,7 @@ test.describe('Shipment panel (F1a)', () => {
     await panel(page).getByTestId('mark-lost').click();
     const lost = shipmentDialog(page, 'mark-lost');
     await lost.getByRole('textbox', { name: new RegExp(product.name) }).fill('5');
-    await lost.getByRole('button', { name: en.shipment.continue }).click();
+    await lost.getByRole('button', { name: en.shipment.markLost }).click();
     await expect(lost.getByTestId('loss-estimate')).toContainText('550.00');
     await lost.getByRole('button', { name: en.shipment.confirmLoss }).click();
     await expect(lost.getByTestId('loss-booked')).toContainText('550.00');
@@ -163,8 +163,7 @@ test.describe('Shipment panel (F1a)', () => {
     await panel(page).getByTestId('record-refund').click();
     const refund = shipmentDialog(page, 'record-refund');
     await expect(refund.getByTestId('refund-summary')).toContainText('550.00');
-    await refund.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: new RegExp(provider.name) }).click();
+    await refund.getByTestId('choice-payer').getByTestId('choice-card').filter({ hasText: provider.name }).click();
     await refund.locator('#refund-amount').fill('200');
     await refund.getByRole('button', { name: en.shipment.recordRefund }).click();
     await expect(refund).toBeHidden();
@@ -286,7 +285,7 @@ test.describe('Shipment panel (F1a)', () => {
     await panel(page).getByTestId('mark-lost').click();
     const lost = shipmentDialog(page, 'mark-lost');
     await lost.getByRole('textbox', { name: new RegExp(product.name) }).fill('10');
-    await lost.getByRole('button', { name: en.shipment.continue }).click();
+    await lost.getByRole('button', { name: en.shipment.markLost }).click();
     await lost.getByRole('button', { name: en.shipment.confirmLoss }).click();
     await lost.getByRole('button', { name: en.shipment.done }).click();
     await expect(cell(page, product.name, 'line-on-the-way')).toHaveText('30');
@@ -306,7 +305,7 @@ test.describe('Shipment panel (F1a)', () => {
     await panel(page).getByTestId('mark-lost').click();
     const lost = shipmentDialog(page, 'mark-lost');
     await lost.getByRole('textbox', { name: new RegExp(product.name) }).fill('2');
-    await lost.getByRole('button', { name: en.shipment.continue }).click();
+    await lost.getByRole('button', { name: en.shipment.markLost }).click();
     await lost.getByRole('button', { name: en.shipment.confirmLoss }).click();
     await lost.getByRole('button', { name: en.shipment.done }).click();
 
@@ -315,8 +314,7 @@ test.describe('Shipment panel (F1a)', () => {
     const summary = refund.getByTestId('refund-summary');
     await expect(summary).toContainText('220.00'); // the loss
     await expect(summary).toContainText('0.00'); // refunded so far
-    await refund.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: new RegExp(supplier.name) }).click();
+    await refund.getByTestId('choice-payer').getByTestId('choice-card').filter({ hasText: supplier.name }).click();
     await refund.locator('#refund-amount').fill('500');
     await refund.locator('#refund-reason').fill('supplier credit');
     await refund.getByRole('button', { name: en.shipment.recordRefund }).click();
@@ -455,7 +453,7 @@ test.describe('Shipment panel (F1a)', () => {
     await panel(page).getByTestId('mark-lost').click();
     const lost = shipmentDialog(page, 'mark-lost');
     await lost.getByRole('textbox', { name: new RegExp(product.name) }).fill('2');
-    await lost.getByRole('button', { name: en.shipment.continue }).click();
+    await lost.getByRole('button', { name: en.shipment.markLost }).click();
     await lost.getByRole('button', { name: en.shipment.confirmLoss }).click();
     await lost.getByRole('button', { name: en.shipment.done }).click();
     release();

@@ -1,5 +1,4 @@
 'use client';
-import { LatinText } from '@/components/ui/latin-text';
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -9,14 +8,21 @@ import { useApiError } from '@/lib/api-error';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FieldLabel } from '@/components/ui/fields';
+import { FooterTotal, QtyList } from '@/components/ui/form-parts';
+import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
+import { PopupSave, QtyField } from '@/components/ui/popup-parts';
+import { useNumberFormat } from '@/lib/numbers';
 import { useAnnounceStatusMove } from './status-move';
-import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
-import { qtyInputClass, useRefreshShipment } from './ShipmentDialog';
+import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { useRefreshShipment } from './ShipmentDialog';
 import {
+  countOver,
+  countShort,
   fieldValue,
   parseQty,
   receivableByLine,
+  sumCounts,
   type ShipmentDelivery,
   type ShipmentLeg,
 } from './shipment-model';
@@ -67,12 +73,13 @@ export function ReceiveDeliveryDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('shipment');
-  const tph = useTranslations('placeholders');
   const tc = useTranslations('common');
   const apiError = useApiError();
   const announce = useAnnounceStatusMove();
   const refresh = useRefreshShipment();
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
+  const n = (v: number) => formatNumber(v, { maximumFractionDigits: 3 });
   const costs = useLandedUnitCosts(cycleId);
 
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -90,6 +97,11 @@ export function ReceiveDeliveryDialog({
   const rows = delivery.lines.filter(
     (l) => prefill[l.id] > 0 || Object.prototype.hasOwnProperty.call(typed, l.id),
   );
+
+  const count = (id: string) => fieldValue(typed, prefill, id);
+  const counted = sumCounts(rows.map((r) => count(r.id)));
+  const toReceive = sumCounts(rows.map((r) => String(prefill[r.id] ?? 0))) ?? 0;
+  const short = sumCounts(rows.map((r) => String(countShort(count(r.id), prefill[r.id] ?? 0)))) ?? 0;
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -152,96 +164,131 @@ export function ReceiveDeliveryDialog({
   return (
     <Dialog
       data-shipment-dialog="receive-delivery"
-      size="lg"
-      title={t('receiveTitle', { date: formatDate(delivery.arrivedOn) })}
+      title={t('receiveIntoStock')}
+      description={t('deliveryOf', { date: formatDate(delivery.arrivedOn) })}
       onClose={onClose}
       busy={pending}
       onSubmit={(e) => void submit(e)}
+      footerStart={
+        rows.length > 0 && (
+          <FooterTotal
+            testId="counts-total"
+            value={t('countOf', { count: counted === null ? '—' : n(counted), total: n(toReceive) })}
+            hint={t('onTheShelf')}
+          />
+        )
+      }
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('receiveIntoStock')} />
+          <PopupSave pending={pending} label={t('receiveIntoStock')} />
         </>
       }
-      bodyClassName="space-y-4"
+      bodyClassName="space-y-5"
     >
-      <p className="text-sm text-muted-foreground">{t('receiveHint')}</p>
-      <div className="max-w-xs">
-        <FieldLabel label={t('receivedOn')} required>
-          <DatePicker
-            name="receivedOn"
-            required
-            disableFuture
-            min={arrivedOn}
-            value={receivedOn}
-            onChange={(day) => {
-              setReceivedOn(day || arrivedOn);
-              setRefusal(null);
-            }}
-          />
-        </FieldLabel>
-      </div>
+      <FieldLabel label={t('receivedOn')} required>
+        <DatePicker
+          name="receivedOn"
+          required
+          disableFuture
+          min={arrivedOn}
+          value={receivedOn}
+          onChange={(day) => {
+            setReceivedOn(day || arrivedOn);
+            setRefusal(null);
+          }}
+        />
+      </FieldLabel>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('nothingWaitingOnDelivery')}</p>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border">
+        <QtyList>
           {rows.map((row) => {
             const id = row.id;
+            const name = productNames[row.purchaseOrderItemId] ?? '—';
+            const left = prefill[id] ?? 0;
             const unit = costs.get(row.purchaseOrderItemId);
+            const over = countOver(count(id), left);
+            const fewer = countShort(count(id), left);
             return (
-              <li key={id} className="field-row grid grid-cols-2 gap-3 p-3 sm:grid-cols-[1fr_7rem_8rem_9rem]">
-                <div className="col-span-2 min-w-0 sm:col-span-1">
-                  <LatinText truncate className="text-sm font-medium text-foreground">
-                    {productNames[row.purchaseOrderItemId] ?? '—'}
-                  </LatinText>
-                  <p className="text-xs text-muted-foreground">
-                    {t('deliveredReceived', { delivered: row.qty, received: row.received })}
-                  </p>
-                </div>
-                <label className="text-xs text-muted-foreground">
-                  {t('receiveQty')}
-                  <input
-                    data-testid="receive-qty"
-                    data-line={id}
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={fieldValue(typed, prefill, id)}
-                    onChange={(e) => {
-                      const value = e.target.value;
+              <li key={id} className="space-y-2.5 px-3.5 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor={`receive-qty-${id}`} className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
+                      <LatinText>{name}</LatinText>
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {/* Counted in before, or part of it lost: how much is left is not what was delivered. */}
+                      {left === row.qty
+                        ? t('deliveredCount', { count: n(row.qty) })
+                        : t('deliveredReceived', { delivered: n(row.qty), received: n(row.received) })}
+                      {fewer > 0 && (
+                        <>
+                          {' · '}
+                          <span data-testid="receive-fewer" className="font-semibold text-warning">
+                            {t(left === row.qty ? 'fewerThanDelivered' : 'fewerThanLeft', { count: n(fewer) })}
+                          </span>
+                        </>
+                      )}
+                      {over > 0 && (
+                        <>
+                          {' · '}
+                          <span data-testid="count-over" className="font-medium text-destructive">
+                            {t('moreThanThere', { count: n(over) })}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </label>
+                  <QtyField
+                    id={`receive-qty-${id}`}
+                    of={name}
+                    value={count(id)}
+                    onChange={(value) => {
                       setTyped((prev) => ({ ...prev, [id]: value }));
                       setRefusal(null);
                     }}
-                    placeholder={tph('quantitySmall')}
-                    className={`mt-1 ${qtyInputClass}`}
+                    max={left}
+                    invalid={over > 0}
+                    placeholder="0"
+                    inputProps={{ 'data-testid': 'receive-qty', 'data-line': id }}
                   />
-                </label>
-                <div className="text-xs text-muted-foreground">
-                  {t('landedUnitCost')}
-                  <p data-testid="receive-unit-cost" className="mt-1 flex h-(--field-h) items-center text-sm text-foreground">
-                    {unit !== undefined ? <Money value={unit} /> : '—'}
-                  </p>
                 </div>
-                <label className="text-xs text-muted-foreground">
-                  {t('costOverride')}
-                  <input
-                    data-testid="receive-cost-override"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={overrides[id] ?? ''}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setOverrides((prev) => ({ ...prev, [id]: value }));
-                    }}
-                    placeholder={t('costOverridePlaceholder')}
-                    className={`mt-1 ${qtyInputClass}`}
-                  />
-                </label>
+                {/* What one costs landed, and a different cost for when this lot's is not that. */}
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                  <span>
+                    {t('landedUnitCost')}{' '}
+                    <span data-testid="receive-unit-cost" className="font-medium text-foreground">
+                      {unit !== undefined ? <Money value={unit} /> : '—'}
+                    </span>
+                  </span>
+                  <label className="flex items-center gap-2">
+                    {t('costOverride')}
+                    <input
+                      data-testid="receive-cost-override"
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={overrides[id] ?? ''}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setOverrides((prev) => ({ ...prev, [id]: value }));
+                        setRefusal(null);
+                      }}
+                      placeholder={t('costOverridePlaceholder')}
+                      className="h-11 w-28 min-w-0 rounded-lg border border-border bg-card px-3 text-base text-foreground tabular-nums placeholder:text-muted-foreground focus:ring-2 focus:ring-ring focus:outline-none sm:h-8 sm:text-sm"
+                    />
+                  </label>
+                </div>
               </li>
             );
           })}
-        </ul>
+        </QtyList>
+      )}
+      {short > 0 && (
+        <p data-testid="receive-short" className="rounded-xl bg-muted px-3.5 py-3 text-sm text-foreground">
+          {t('staysWaitingNote', { count: short, n: n(short) })}
+        </p>
       )}
       <DialogAlert message={refusal} />
     </Dialog>

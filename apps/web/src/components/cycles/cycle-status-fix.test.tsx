@@ -168,7 +168,7 @@ describe('a LEG_NOT_DEPARTED refusal offers Record departure for that leg', () =
       if (!d) throw new Error('no departure dialog');
       return d;
     });
-    expect(within(departure).getByText(en.shipment.recordDepartureTitle.replace('{leg}', '1'))).toBeTruthy();
+    expect(departure.textContent).toContain(en.shipment.legHeading.replace('{leg}', '1'));
     // One dialog at a time: the status dialog steps aside while the fix is open.
     expect(screen.queryByTestId('change-status-dialog')).toBeNull();
 
@@ -209,7 +209,7 @@ describe('a LEG_NOT_ARRIVED refusal offers Record delivery for that leg', () => 
       if (!d) throw new Error('no delivery dialog');
       return d;
     });
-    expect(within(delivery).getByText(en.shipment.recordDeliveryTitle.replace('{leg}', '1'))).toBeTruthy();
+    expect(delivery.textContent).toContain(en.shipment.legHeading.replace('{leg}', '1'));
     expect((within(delivery).getByTestId('delivery-qty') as HTMLInputElement).value).toBe('40');
 
     fireEvent.click(within(delivery).getByRole('button', { name: en.common.cancel }));
