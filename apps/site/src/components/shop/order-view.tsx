@@ -89,6 +89,12 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, [mounted, number]);
 
+  /** The page that follows is shorter: without this the buyer is left at its footer, below the news. */
+  function sent(o: PublicShopOrder) {
+    setOrder(o);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
+
   // Don't flash the phone prompt while restoring an order from this tab.
   if (!mounted || (!order && (busy || (!error && orderPhone(number))))) return <OrderSkeleton />;
 
@@ -106,7 +112,7 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
   }
 
   if (order.paymentMethod === 'INSTAPAY' && order.status === 'AWAITING_PAYMENT' && config.instapay) {
-    return <PayView order={order} phone={phone} config={config} onChange={setOrder} />;
+    return <PayView order={order} phone={phone} config={config} onChange={sent} />;
   }
   return <StatusView order={order} config={config} onRefresh={() => void load(phone)} busy={busy} />;
 }

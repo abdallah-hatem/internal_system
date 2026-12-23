@@ -1,5 +1,5 @@
 import type { PublicShopOrder, ShopOrderStatus } from '@sf/shared';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { rememberOrderPhone } from '@/lib/session';
@@ -118,5 +118,37 @@ describe('order page: the status card', () => {
     await open(order('COD', status, ['AWAITING_CONFIRMATION']));
     expect(statusCard()).toHaveTextContent(en.status[`${status}Body`]);
     expect(refresh()).toBeNull();
+  });
+});
+
+describe('after the transfer picture is sent', () => {
+  const send = () => {
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const form = input.closest('form')!;
+    fireEvent.change(input, { target: { files: [new File(['x'], 'transfer.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.submit(form);
+  };
+
+  // The form sits low on the page and the next page is shorter: a buyer was left at the footer, never told it arrived (2026-12-23).
+  it('the page goes back to its top, where it says the picture arrived', async () => {
+    const top = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    await open(order('INSTAPAY', 'AWAITING_PAYMENT'));
+    top.mockClear();
+    vi.mocked(api.sendProof).mockResolvedValue(order('INSTAPAY', 'PAYMENT_SUBMITTED', ['AWAITING_PAYMENT']));
+    send();
+    await screen.findByTestId('order-status');
+    await waitFor(() => expect(top).toHaveBeenCalledWith(0, 0));
+    top.mockRestore();
+  });
+
+  it('a refused picture leaves the buyer at the form, where the reason is', async () => {
+    const top = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    await open(order('INSTAPAY', 'AWAITING_PAYMENT'));
+    top.mockClear();
+    vi.mocked(api.sendProof).mockRejectedValue(new Error('offline'));
+    send();
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
+    expect(top).not.toHaveBeenCalled();
+    top.mockRestore();
   });
 });

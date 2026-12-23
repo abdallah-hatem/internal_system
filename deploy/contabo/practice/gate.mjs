@@ -36,7 +36,9 @@ http.createServer((req, res) => {
     const [end, sig] = ((req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE)) || '').slice(COOKIE.length).split('.');
     // Made-up products' pictures: the shop's own picture resizer and the emails fetch them with no pass.
     const picture = ['GET', 'HEAD'].includes(req.method) && /^\/api\/v1\/(portal\/images|public\/shop\/banners)\//.test(url.pathname);
-    if (!picture && !(Number(end) > Date.now() / 1000 && same(sig, sign(end)))) return send(403, 'S&F practice shop. Open it with the link you were given.');
+    // The office asks for a transfer picture here by its full address; the API wants a partner's token for it.
+    const proof = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/api\/v1\/shop\/orders\/[\w-]+\/proofs\/[\w-]+$/.test(url.pathname);
+    if (!picture && !proof && !(Number(end) > Date.now() / 1000 && same(sig, sign(end)))) return send(403, 'S&F practice shop. Open it with the link you were given.');
   }
   // Orders and shop accounts send mail to any address typed in: only somebody holding the pass may.
   if (!shop && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/api\/v1\/(public|portal|auth\/portal)\//i.test(url.pathname)) return send(403, 'Use the practice shop for this.');

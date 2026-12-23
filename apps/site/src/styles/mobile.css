@@ -95,7 +95,7 @@
 .buy-action, .checkout-action { display: contents; }
 @media (max-width: 899.98px) {
   .perf-panel {
-    position: relative; isolation: isolate; overflow: hidden; padding: 18px;
+    position: relative; isolation: isolate; overflow: hidden; overflow: clip; /* clip: the dial hangs over the edge, and hidden can still be scrolled sideways */ padding: 18px;
     background: radial-gradient(ellipse at 92% 100%,var(--glow-soft),transparent 72%),
       repeating-linear-gradient(-48deg,transparent 0 6px,color-mix(in srgb,var(--fg) 4%,transparent) 6px 7px),var(--panel);
     border: 1px solid var(--line); border-top: 3px solid var(--red); border-radius: 18px;
