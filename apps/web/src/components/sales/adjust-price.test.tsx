@@ -457,6 +457,19 @@ describe('saving', () => {
     await act(async () => finish({ data: { data: computed(saves()[0].body) } }));
   });
 
+  it('Enter before what it does is on screen sends nothing: neither the first price, nor one typed over it', async () => {
+    await open();
+    await pickLine('Q58');
+    typePrice('1150');
+    const form = saveButton().closest('form')!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(text('adjust-preview-cut')).toContain('300.00'));
+    typePrice('115');
+    expect(within(dialog()).queryByTestId('adjust-preview-cut')).toBeNull();
+    fireEvent.submit(form);
+    expect(saves()).toHaveLength(0);
+  });
+
   it('sends the note when one is written, trimmed', async () => {
     await open();
     await pickLine('Q58');

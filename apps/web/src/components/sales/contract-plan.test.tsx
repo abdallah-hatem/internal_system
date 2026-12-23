@@ -328,6 +328,33 @@ describe('the plan popup', () => {
     expect(state.posts).toHaveLength(1);
   });
 
+  it('two presses inside one frame send one plan', async () => {
+    state.answer = () => new Promise(() => {});
+    await openMonthlyPlan(SALE, vi.fn());
+    act(() => {
+      createBtn().click();
+      createBtn().click();
+    });
+    await waitFor(() => expect(createBtn().disabled).toBe(true));
+    expect(state.posts).toHaveLength(1);
+  });
+
+  it('− and + on the number of instalments stop at 1 and at 36, and re-split the amounts', async () => {
+    await openMonthlyPlan(SALE, vi.fn());
+    const count = screen.getByTestId('contract-count') as HTMLInputElement;
+    const [less, more] = within(count.parentElement!).getAllByRole('button') as HTMLButtonElement[];
+    fireEvent.click(less);
+    fireEvent.click(less);
+    expect(count.value).toBe('1');
+    expect(less.disabled).toBe(true);
+    expect(amount(0).value).toBe('25,200.00');
+    expect(screen.queryByTestId('contract-amount-1')).toBeNull();
+    fireEvent.click(more);
+    expect([amount(0).value, amount(1).value]).toEqual(['12,600.00', '12,600.00']);
+    fireEvent.change(count, { target: { value: '36' } });
+    expect(more.disabled).toBe(true);
+  });
+
   it('a refusal is said in words and the popup stays open with the rows as typed', async () => {
     state.answer = () =>
       Promise.reject({
@@ -340,7 +367,12 @@ describe('the plan popup', () => {
     await act(async () => {
       fireEvent.click(createBtn());
     });
-    await waitFor(() => expect(document.body.textContent).toContain('Al Nour already has an active plan (PLAN-2026-0003)'));
+    await waitFor(() =>
+      expect(screen.getByTestId('contract-refusal').textContent).toContain('Al Nour already has an active plan (PLAN-2026-0003)'),
+    );
+    // Said once, in the pop-up: no toast over it. And Create can be pressed again.
+    expect(document.body.textContent!.split('PLAN-2026-0003')).toHaveLength(2);
+    expect(createBtn().disabled).toBe(false);
     expect(onClose).not.toHaveBeenCalled();
     expect(amount(0).value).toBe('10,000');
   });
