@@ -116,6 +116,13 @@ three `sf-practice-*` images, the two DNS records, and the "practice shop" key i
 
 ---
 
+**Built on GitHub (trial, 2026-12-23).** A push to `practice-build` builds the three practice images on GitHub
+(`.github/workflows/images.yml`) and keeps them at `ghcr.io/abdallah-hatem/sf-practice`, which anyone can download, like
+the code: no key may ever be built in. `/opt/sf-practice/pull.sh [commit]` then puts them on the practice shop: all three
+arrive and name the right commit before any is swapped, and a dropped download is tried four times. `build.sh` still
+builds on the server. Live releases are unchanged. Measured: server 51% busy for 95 s for a normal update (23% at rest),
+against about 76% while it builds; the first download, everything new, took over four minutes at about 65%.
+
 ## The old office on Vercel
 
 Until 2026-12-23 the office ran on three Vercel projects with a Neon database, from the `master` branch. The projects

@@ -8,7 +8,12 @@ sha=${1:-$(git ls-remote --exit-code https://github.com/abdallah-hatem/internal_
 image=ghcr.io/abdallah-hatem/sf-practice
 apps=(api shop office)
 for app in "${apps[@]}"; do
-  docker pull -q "$image:$app-$sha"
+  # This server's downloads drop now and then (2026-12-23). What already arrived is kept between tries.
+  for try in 1 2 3 4; do
+    docker pull -q "$image:$app-$sha" && break
+    [[ $try -lt 4 ]] || { echo "$app did not arrive"; exit 1; }
+    echo "again: try $try failed"; sleep $((try * 5))
+  done
   [[ $(docker inspect "$image:$app-$sha" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') == "$sha" ]] ||
     { echo "$app is not built from $sha"; exit 1; }
 done
