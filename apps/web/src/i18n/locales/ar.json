@@ -139,7 +139,17 @@
     "noOptionsYet": "لا يوجد ما يمكن اختياره بعد",
     "print": "طباعة",
     "brand": "S&F",
-    "searchList": "اكتب لتصفية القائمة"
+    "searchList": "اكتب لتصفية القائمة",
+    "why": "السبب",
+    "sayWhy": "اذكر السبب.",
+    "whyTooShort": "اذكر السبب في {min} أحرف على الأقل.",
+    "effect": {
+      "stops": "يتوقف",
+      "stays": "يبقى",
+      "goesBack": "يعود",
+      "comesOff": "يُخصم",
+      "removed": "يُحذف"
+    }
   },
   "pagination": {
     "showing": "عرض <n>{start}</n> – <n>{end}</n> من <n>{total}</n>",
@@ -2078,7 +2088,6 @@
     "goToSales": "الذهاب إلى المبيعات",
     "loadFailed": "تعذر تحميل العقود",
     "cancelPlan": "إلغاء خطة التقسيط",
-    "cancelReason": "ما سبب إلغاء خطة التقسيط هذه؟",
     "cancelled": "تم إلغاء خطة التقسيط",
     "cancelFailed": "تعذر إلغاء خطة التقسيط",
     "summaryLabel": "العقود بالأرقام",
@@ -2091,7 +2100,14 @@
     "instalmentsPaid": "الأقساط المسددة: {paid} من {total}",
     "agreedOn": "من {date}",
     "recordPayment": "تسجيل دفعة",
-    "cancelShort": "إلغاء الخطة"
+    "cancelShort": "إلغاء الخطة",
+    "cancelTitle": "إلغاء هذه الخطة؟",
+    "cancelConfirm": "إلغاء الخطة",
+    "cancelStops": "{count, plural, =0 {الخطة: لا أقساط باقية} one {القسط الباقي} two {القسطان الباقيان} few {الأقساط الـ{n} الباقية} many {الأقساط الـ{n} الباقية} other {الأقساط الـ{n} الباقية}}",
+    "cancelOwes": "ما على المحل: <amount></amount>",
+    "cancelPayments": "الدفعات المسجلة",
+    "cancelReasonHint": "سيدفع المحل المبلغ كله مرة واحدة",
+    "cancelOwesNoSale": "ما على المحل"
   },
   "errors": {
     "IMAGE_REQUIRED": "اختر صورة لرفعها.",

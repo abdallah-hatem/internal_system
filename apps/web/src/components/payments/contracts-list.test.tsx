@@ -219,19 +219,44 @@ describe('the Contracts list (every shop)', () => {
     expect(api.post).not.toHaveBeenCalled();
 
     ask();
-    const reason = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /why is this instalment plan/i });
+    const reason = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /why/i });
     // A plan is not cancelled for no reason, nor is a refused one forgotten.
     expect([reason.required, reason.minLength, reason.value]).toEqual([true, 3, '']);
     fireEvent.change(reason, { target: { value: '  Shop closed  ' } });
     const form = document.getElementById('cancel-plan-form')!;
     fireEvent.submit(form);
-    expect(await screen.findByText('Could not cancel the instalment plan')).toBeTruthy();
+    // Refused: said in the dialog itself, which keeps what was typed.
+    expect((await within(screen.getByTestId('cancel-plan-dialog')).findByTestId('cancel-plan-refusal')).textContent).toBe(
+      'Could not cancel the instalment plan',
+    );
     expect(reason.value).toBe('  Shop closed  ');
     fireEvent.submit(form);
     await waitFor(() => expect(screen.queryByTestId('cancel-plan-dialog')).toBeNull());
     expect(vi.mocked(api.post).mock.calls[1]).toEqual(['/payment-plans/1/cancel', { reason: 'Shop closed' }]);
     // A completed plan has nothing to cancel.
     expect(within(rowOf('ORD-2026-00003')).queryByRole('button', { name: 'Cancel the instalment plan' })).toBeNull();
+  });
+
+  it('cancelling says what stops and what stays: only instalments not paid yet, and what the sale owes', () => {
+    const inst = (id: string, state: 'PAID' | 'DUE' | 'OVERDUE' | 'UPCOMING') => ({ id, dueOn: '2026-11-21', state });
+    const effects = (over: Partial<Plan>, sale: Plan['saleOrder'] = { id: 's', orderNo: 'ORD-9', outstanding: '28675' }) => {
+      cleanup();
+      state.plans = [plan('9', 'Cairo Bikes', sale, over)];
+      renderList();
+      fireEvent.click(within(rowOf('Cairo Bikes')).getByRole('button', { name: 'Cancel the instalment plan' }));
+      return within(screen.getByTestId('cancel-plan-dialog'))
+        .getAllByRole('listitem')
+        .map((li) => `${li.dataset.ends === 'true' ? '✕' : '✓'} ${li.textContent!.replace(/\s+/g, ' ')}`);
+    };
+    expect(effects({ instalments: [inst('a', 'PAID'), inst('b', 'OVERDUE'), inst('c', 'UPCOMING')] })).toEqual([
+      '✕ Stopsthe 2 instalments still to come',
+      expect.stringMatching(/^✓ Stayswhat the shop owes: 28,675\.00/),
+      '✓ Staysthe payments already made',
+    ]);
+    expect(effects({ instalments: [inst('a', 'PAID'), inst('b', 'DUE')] })[0]).toBe('✕ Stopsthe instalment still to come');
+    expect(effects({ instalments: [inst('a', 'PAID')] })[0]).toBe('✕ Stopsthe plan: no instalment is still to come');
+    // A plan with no sale: what the shop owes in all is not known here, so no figure is claimed.
+    expect(effects({ instalments: [inst('b', 'DUE')] }, null)[1]).toBe('✓ Stayswhat the shop owes');
   });
 
   it('with no contracts, says where one comes from and offers no way to make one here', () => {

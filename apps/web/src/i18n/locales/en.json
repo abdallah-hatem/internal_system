@@ -139,7 +139,17 @@
     "noOptionsYet": "Nothing to choose from yet",
     "print": "Print",
     "brand": "S&F",
-    "searchList": "Type to filter the list"
+    "searchList": "Type to filter the list",
+    "why": "Why",
+    "sayWhy": "Say why.",
+    "whyTooShort": "Say why in at least {min} letters.",
+    "effect": {
+      "stops": "Stops",
+      "stays": "Stays",
+      "goesBack": "Goes back",
+      "comesOff": "Comes off",
+      "removed": "Removed"
+    }
   },
   "pagination": {
     "showing": "Showing <n>{start}</n> – <n>{end}</n> of <n>{total}</n>",
@@ -2078,7 +2088,6 @@
     "goToSales": "Go to Sales",
     "loadFailed": "Could not load the contracts",
     "cancelPlan": "Cancel the instalment plan",
-    "cancelReason": "Why is this instalment plan being cancelled?",
     "cancelled": "Instalment plan cancelled",
     "cancelFailed": "Could not cancel the instalment plan",
     "summaryLabel": "Contracts in figures",
@@ -2091,7 +2100,14 @@
     "instalmentsPaid": "{paid} of {total} instalments paid",
     "agreedOn": "from {date}",
     "recordPayment": "Record payment",
-    "cancelShort": "Cancel plan"
+    "cancelShort": "Cancel plan",
+    "cancelTitle": "Cancel this plan?",
+    "cancelConfirm": "Cancel the plan",
+    "cancelStops": "{count, plural, =0 {the plan: no instalment is still to come} one {the instalment still to come} other {the {n} instalments still to come}}",
+    "cancelOwes": "what the shop owes: <amount></amount>",
+    "cancelPayments": "the payments already made",
+    "cancelReasonHint": "The shop will pay it all at once",
+    "cancelOwesNoSale": "what the shop owes"
   },
   "errors": {
     "IMAGE_REQUIRED": "Choose an image to upload.",
