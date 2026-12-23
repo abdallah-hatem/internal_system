@@ -878,7 +878,7 @@ export function FundingCard({
       )}
       {advancing && (
         <RecordAdvanceDialog
-          partners={data.partners.map((p) => ({ partnerUserId: p.partnerUserId, name: p.name }))}
+          partners={data.partners.map((p) => ({ partnerUserId: p.partnerUserId, name: p.name, balanceEgp: p.balanceEgp }))}
           cycles={[{ id: data.cycleId, code: data.code, currency: data.currency }]}
           cycleId={data.cycleId}
           onClose={() => setAdvancing(false)}
@@ -887,8 +887,10 @@ export function FundingCard({
       {targeting && (
         <FundingTargetDialog
           cycleId={data.cycleId}
+          code={data.code}
           cycleCurrency={data.currency}
           target={target}
+          putIn={data.putIn}
           onClose={() => setTargeting(false)}
         />
       )}

@@ -28,8 +28,10 @@ export function CurrencyRateFields({
   rateLabel,
   required,
   lead,
+  trail,
   big,
   onCurrencyChange,
+  onRateChange,
 }: {
   currencyName?: string;
   rateName: string;
@@ -44,9 +46,20 @@ export function CurrencyRateFields({
    * the first row and the rate gets its own, shown only when there is one.
    */
   lead?: ReactNode;
+  /**
+   * A field that shares the currency's row, after it — the day, say — each
+   * taking half. As with `lead`, the rate comes under them, only when there is one.
+   */
+  trail?: ReactNode;
   /** The picker as tall as a large amount beside it. */
   big?: boolean;
   onCurrencyChange?: (currency: string) => void;
+  /**
+   * The rate as it stands — filled in, typed, or '1' for pounds — for a form
+   * that shows what the amount comes to. Pass a state setter: it is an effect's
+   * dependency, so a new function on every render would run it every render.
+   */
+  onRateChange?: (rate: string) => void;
 }) {
   const tw = useTranslations('wizard');
   const tph = useTranslations('placeholders');
@@ -70,9 +83,20 @@ export function CurrencyRateFields({
   }, [known]);
 
   const isBase = currency === 'EGP';
+  const shared = !!lead || !!trail;
+
+  useEffect(() => onRateChange?.(isBase ? '1' : rate), [onRateChange, isBase, rate]);
 
   return (
-    <div className={lead ? 'field-row grid grid-cols-[minmax(0,1fr)_7rem] gap-3' : 'field-row grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+    <div
+      className={
+        trail
+          ? 'field-row grid grid-cols-2 gap-3'
+          : lead
+            ? 'field-row grid grid-cols-[minmax(0,1fr)_7rem] gap-3'
+            : 'field-row grid grid-cols-1 gap-4 sm:grid-cols-2'
+      }
+    >
       {lead}
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">{currencyLabel}</label>
@@ -96,8 +120,10 @@ export function CurrencyRateFields({
         />
       </div>
 
-      {lead && isBase ? <input type="hidden" name={rateName} value="1" /> : (
-      <div className={lead ? 'col-span-2' : undefined}>
+      {trail}
+
+      {shared && isBase ? <input type="hidden" name={rateName} value="1" /> : (
+      <div className={shared ? 'col-span-2' : undefined}>
         <label className="mb-1 block text-sm font-medium text-foreground">
           {rateLabel}
           {required && !isBase ? <span className="ms-1 text-destructive">*</span> : null}

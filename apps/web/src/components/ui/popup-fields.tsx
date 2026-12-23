@@ -133,3 +133,33 @@ export function EffectFigure({ value, unit, testId }: { value: number | string; 
     </div>
   );
 }
+
+/** Under a big amount: a press puts all of it in. */
+export function FillButton({
+  label,
+  onClick,
+  fieldId,
+  testId,
+}: {
+  label: ReactNode;
+  onClick: () => void;
+  /** The amount's own field, left before its value changes. */
+  fieldId: string;
+  testId?: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={() => {
+        // Safari leaves the caret in the field when a button is tapped, and a
+        // field being typed in keeps its own text.
+        document.getElementById(fieldId)?.blur();
+        onClick();
+      }}
+      className="mt-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 py-1.5 text-start text-xs font-semibold text-foreground hover:border-primary/40 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
+    >
+      <span>{label}</span>
+    </button>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { useApiError } from '@/lib/api-error';
+import { useDialogSend } from '@/lib/use-dialog-send';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogAlert, DialogCancel, type DialogProps } from '@/components/ui/dialog';
 import { DialogSave } from '@/components/ui/dialog-save';
@@ -97,21 +97,16 @@ export function ConfirmDialog({
 } & Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children' | 'onSubmit'> &
   Record<`data-${string}`, unknown>) {
   const tc = useTranslations('common');
-  const apiError = useApiError();
   const autoId = useId();
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  // A second press can land before the first has re-rendered the button.
-  const running = useRef(false);
+  const { pending, refusal, setRefusal, send } = useDialogSend(failed ?? tc('operationFailed'));
   const field = useRef<HTMLTextAreaElement>(null);
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // Opened from inside another form, it must not submit that one too.
     e.stopPropagation();
-    if (running.current) return;
     const why = reason.trim();
     const shortest = ask?.minLength ?? 1;
     if (ask && why.length < shortest) {
@@ -119,16 +114,7 @@ export function ConfirmDialog({
       field.current?.focus();
       return;
     }
-    running.current = true;
-    setPending(true);
-    setRefusal(null);
-    try {
-      await onConfirm(why);
-    } catch (err) {
-      setRefusal(apiError(err, failed ?? tc('operationFailed')));
-      running.current = false;
-      setPending(false);
-    }
+    void send(() => onConfirm(why));
   };
 
   const form = formId ?? `${autoId}-form`;
@@ -148,7 +134,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <form id={form} noValidate onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form id={form} noValidate onSubmit={submit} className="space-y-4">
         <ConfirmEffects effects={effects} />
         {children}
         {ask && (
