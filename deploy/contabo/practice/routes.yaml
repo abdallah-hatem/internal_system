@@ -1,0 +1,24 @@
+http:
+  routers:
+    sf-practice-http:
+      entryPoints: [http]
+      rule: Host(`practice.sfmotostore.com`) || Host(`practice-admin.sfmotostore.com`)
+      middlewares: [sf-practice-tls]
+      service: sf-practice
+    sf-practice-shop:
+      entryPoints: [https]
+      rule: Host(`practice.sfmotostore.com`)
+      tls: {certResolver: letsencrypt}
+      service: sf-practice
+    sf-practice-office:
+      entryPoints: [https]
+      rule: Host(`practice-admin.sfmotostore.com`)
+      tls: {certResolver: letsencrypt}
+      service: sf-practice
+  middlewares:
+    sf-practice-tls:
+      redirectScheme: {scheme: https, permanent: false}
+  services:
+    sf-practice:
+      loadBalancer:
+        servers: [{url: "http://practice-gate:8080"}]

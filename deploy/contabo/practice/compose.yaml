@@ -1,0 +1,49 @@
+# The practice shop (owner 2026-12-23): buying from real phones with nothing real behind it.
+# Its own network, database, pictures and keys. It is not in Coolify, the release or the backups,
+# and `docker compose -p sf-practice down -v` removes all of it. See docs/deployment.md.
+services:
+  practice-db:
+    image: postgres:18-alpine
+    env_file: [db.env]
+    volumes: [db:/var/lib/postgresql]
+    networks: [inside]
+    mem_limit: 384m
+    restart: unless-stopped
+  practice-api:
+    image: sf-practice-api
+    entrypoint: ["node", "--env-file=/run/keys", "dist/src/main.js"]
+    volumes:
+      - ./api.env:/run/keys:ro
+      - uploads:/srv/apps/api/uploads
+    networks: [inside]
+    depends_on: [practice-db]
+    mem_limit: 640m
+    restart: unless-stopped
+  practice-shop:
+    image: sf-practice-shop
+    env_file: [shop.env]
+    networks: [inside]
+    mem_limit: 512m
+    restart: unless-stopped
+  practice-office:
+    image: sf-practice-office
+    networks: [inside]
+    mem_limit: 512m
+    restart: unless-stopped
+  practice-gate:
+    image: node:22-alpine
+    pull_policy: never
+    user: "1000:1000"
+    command: ["node", "/gate.mjs"]
+    env_file: [gate.env]
+    volumes: ["./gate.mjs:/gate.mjs:ro"]
+    networks: [inside, coolify]
+    mem_limit: 128m
+    restart: unless-stopped
+networks:
+  inside:
+  coolify:
+    external: true
+volumes:
+  db:
+  uploads:
