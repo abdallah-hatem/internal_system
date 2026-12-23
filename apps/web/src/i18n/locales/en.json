@@ -3816,10 +3816,7 @@
     "changeTarget": "Change",
     "nothingPaid": "Nobody has paid towards this cycle yet.",
     "recordPayment": "Record payment",
-    "totalToContribute": "Total to contribute (EGP)",
-    "colPartner": "Partner",
-    "colBalance": "In their account",
-    "colShare": "Their share",
+    "totalToContribute": "Total to contribute",
     "colAfter": "Left after",
     "short": "Short <amount></amount> — record their payment first",
     "noNegative": "Each cycle draws only what was paid for it and payouts left in — never a payment made for another cycle. An account never goes below zero. The last partner takes the odd piastre, so the shares add up to the total exactly.",
@@ -3852,7 +3849,6 @@
     "targetFailed": "Could not save the target",
     "title": "Running accounts",
     "hint": "What the business holds of each partner: what they paid suppliers for a cycle, expenses they paid and payouts they left in, less what was drawn into cycles and what they took out. An account never goes below zero.",
-    "balance": "In their account",
     "advanced": "Paid to suppliers",
     "leftIn": "Payouts left in",
     "contributedTotal": "Into cycles",
@@ -3904,7 +3900,8 @@
     "saveTarget": "Save target",
     "putInSoFar": "Put in so far",
     "targetToGo": "{pct}% of the target, <left></left> to go",
-    "targetReached": "The target is reached"
+    "targetReached": "The target is reached",
+    "eachShare": "Each one’s share"
   },
   "takeMoney": {
     "title": "Take money from this cycle",
@@ -4051,29 +4048,29 @@
       "link": "Details",
       "linkLabel": "{name}'s money in this cycle",
       "title": "<name></name>'s money in <cycle></cycle>",
-      "subtitle": "What he paid, and what went into the cycle",
+      "subtitle": "What they paid, and what went into the cycle",
       "forCycle": "Paid for this cycle",
       "untied": "From money tied to no cycle",
       "untiedDrawn": "Drawn into <cycle></cycle>",
       "untiedOther": "Drawn by other cycles",
-      "untiedStill": "Still in his account, tied to no cycle",
+      "untiedStill": "Still in their account, tied to no cycle",
       "noneForCycle": "Nothing paid for this cycle.",
       "total": "Total available",
       "intoCapital": "Into the cycle's capital",
-      "left": "Left in his account",
+      "left": "Left in their account",
       "leftSplit": "<own></own> for this cycle · <untied></untied> tied to no cycle",
       "entered": "Entered directly",
-      "enteredHint": "Contributed without drawing on his account",
+      "enteredHint": "Contributed without drawing on their account",
       "putIn": "Put in so far",
       "empty": "Nothing paid or put in on this cycle yet.",
-      "loadFailed": "Couldn't load his money in this cycle.",
+      "loadFailed": "Couldn't load their money in this cycle.",
       "retry": "Try again"
     },
     "exchangeDetails": {
       "how": "How",
       "howLabel": "How the exchange difference was worked out",
       "title": "Exchange difference on repaying {friends}",
-      "explain": "<lender></lender> paid <foreign></foreign> at <rate></rate> = <cost></cost>; you repaid <pounds></pounds>. Each repayment clears his {currency} at that day’s rate: a lower rate clears more for the same pounds (a gain), a higher one fewer (a loss).",
+      "explain": "<lender></lender> paid <foreign></foreign> at <rate></rate> = <cost></cost>; you repaid <pounds></pounds>. Each repayment clears their {currency} at that day’s rate: a lower rate clears more for the same pounds (a gain), a higher one fewer (a loss).",
       "colDate": "Date",
       "colPaid": "Paid",
       "colRate": "Rate",
@@ -4081,7 +4078,7 @@
       "colDiff": "Difference",
       "gain": "<amount></amount> gained — rate <rate></rate> below <his></his>",
       "loss": "<amount></amount> lost — rate <rate></rate> above <his></his>",
-      "none": "No difference — rate <rate></rate>, the same as his",
+      "none": "No difference — rate <rate></rate>, the same as theirs",
       "total": "On net"
     },
     "equal": {
@@ -4110,7 +4107,8 @@
       "allEven": "Everyone has put in exactly his equal share.",
       "hint": "The agreed split gives everyone the same share, investors too, so each should put in the same: an equal share of what funds the cycle — the cost to fund (goods, every leg’s freight, handovers included, and the cycle’s expenses), or the target when it is higher. The last share carries the odd piastre. Nothing here is recorded."
     },
-    "investorExited": "Exited {day} · paid <paid></paid>"
+    "investorExited": "Exited {day} · paid <paid></paid>",
+    "splitEach": "Each one’s share of the profit"
   },
   "cycleTimeline": {
     "title": "Timeline",

@@ -63,12 +63,12 @@ describe('production’s cycle 2: Mohamed Youssef, repaid in four (owner 2026-11
     const dialog = screen.getByTestId('exchange-breakdown');
     expect(text(dialog)).toContain('Exchange difference on repaying Mohamed Youssef');
     expect(text(screen.getByTestId('exchange-explain'))).toBe(
-      'Mohamed Youssef paid 12,999.13 AED at 15.20 = 197,586.78 EGP; you repaid 197,282.07 EGP. Each repayment clears his AED at that day’s rate: a lower rate clears more for the same pounds (a gain), a higher one fewer (a loss).',
+      'Mohamed Youssef paid 12,999.13 AED at 15.20 = 197,586.78 EGP; you repaid 197,282.07 EGP. Each repayment clears their AED at that day’s rate: a lower rate clears more for the same pounds (a gain), a higher one fewer (a loss).',
     );
     const rows = screen.getAllByTestId('exchange-row');
     expect(rows.map((r) => r.getAttribute('data-result'))).toEqual(['none', 'gain', 'loss', 'loss']);
     expect(rows.map((r) => text(r.querySelector('[data-testid="exchange-row-diff"]')))).toEqual([
-      'No difference — rate 15.20, the same as his',
+      'No difference — rate 15.20, the same as theirs',
       '628.90 EGP gained — rate 15.0443 below 15.20',
       '24.80 EGP lost — rate 15.2675 above 15.20',
       '299.39 EGP lost — rate 15.3431 above 15.20',

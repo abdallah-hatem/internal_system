@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
 import { Money } from '@/components/ui/money';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Skeleton, SkeletonRegion, repeat } from '@/components/ui/skeleton';
+import { EffectPanel, EffectRow, QtyList } from '@/components/ui/form-parts';
+import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { AlertTriangle, Wallet } from '@/components/ui/icons';
 import type { AccountMovement } from '@/components/partners/account-dialogs';
 
@@ -19,10 +20,10 @@ import type { AccountMovement } from '@/components/partners/account-dialogs';
  * the server's (`GET /cycles/:id/partner-money/:partnerUserId`, read from the
  * pots in `common/partner-account.ts`); this only lays them out:
  *
- * 1. what he paid for this cycle — reversed rows struck through, not counted;
+ * 1. what they paid for this cycle — reversed rows struck through, not counted;
  * 2. the money tied to no cycle this cycle drew, or can still draw;
- * 3. total available, into the cycle's capital, left in his account — and,
- *    when part of his contribution was entered by hand, that part and the
+ * 3. total available, into the cycle's capital, left in their account — and,
+ *    when part of their contribution was entered by hand, that part and the
  *    row's "Put in", so the totals explain the figure the link sat beside.
  */
 export interface PartnerMoney {
@@ -127,72 +128,84 @@ function Body({ d }: { d: PartnerMoney }) {
       <section data-testid="money-for-cycle">
         <Heading total={d.forCycle.totalEgp}>{t('forCycle')}</Heading>
         {d.forCycle.movements.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">{t('noneForCycle')}</p>
+          <p className="rounded-xl border border-border px-3.5 py-3 text-sm text-muted-foreground">{t('noneForCycle')}</p>
         ) : (
-          <ul className="divide-y divide-border">
+          <QtyList>
             {d.forCycle.movements.map((m) => (
               <MovementRow key={m.id} m={m} value={m.amountEgp} />
             ))}
-          </ul>
+          </QtyList>
         )}
       </section>
 
       {d.untied.shown && (
         <section data-testid="money-untied">
           <Heading total={d.untied.totalEgp}>{t('untied')}</Heading>
-          <ul className="divide-y divide-border">
+          <QtyList>
             {d.untied.movements.map((m) => (
               <MovementRow key={m.id} m={m} value={m.signedEgp} />
             ))}
-          </ul>
-          <dl className="mt-1 space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
-            {num(d.untied.otherCyclesEgp) !== 0 && (
-              <Line testId="untied-other" label={t('untiedOther')} value={-num(d.untied.otherCyclesEgp)} />
+            {(num(d.untied.otherCyclesEgp) !== 0 || num(d.untied.drawnHereEgp) > 0 || num(d.untied.stillUntiedEgp) > 0) && (
+              <li className="space-y-1.5 px-3.5 py-3 text-xs">
+                {num(d.untied.otherCyclesEgp) !== 0 && (
+                  <EffectRow testId="untied-other" label={t('untiedOther')} value={<Money value={-num(d.untied.otherCyclesEgp)} />} />
+                )}
+                {num(d.untied.drawnHereEgp) > 0 && (
+                  <EffectRow
+                    testId="untied-drawn"
+                    label={t.rich('untiedDrawn', { cycle: () => <bdi dir="ltr">{d.cycleCode}</bdi> })}
+                    value={<Money value={d.untied.drawnHereEgp} />}
+                  />
+                )}
+                {num(d.untied.stillUntiedEgp) > 0 && (
+                  <EffectRow testId="untied-still" label={t('untiedStill')} value={<Money value={d.untied.stillUntiedEgp} />} />
+                )}
+              </li>
             )}
-            {num(d.untied.drawnHereEgp) > 0 && (
-              <Line
-                testId="untied-drawn"
-                label={t.rich('untiedDrawn', { cycle: () => <bdi dir="ltr">{d.cycleCode}</bdi> })}
-                value={d.untied.drawnHereEgp}
-              />
-            )}
-            {num(d.untied.stillUntiedEgp) > 0 && (
-              <Line testId="untied-still" label={t('untiedStill')} value={d.untied.stillUntiedEgp} />
-            )}
-          </dl>
+          </QtyList>
         </section>
       )}
 
-      <dl data-testid="money-totals" className="space-y-1.5 rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
-        <Line testId="money-available" label={t('total')} value={d.totals.availableEgp} />
-        <Line testId="money-into-capital" label={t('intoCapital')} value={d.totals.intoCapitalEgp} />
-        <div className="border-t border-border pt-1.5">
-          <Line testId="money-left" label={t('left')} value={d.totals.leftEgp} strong />
-          {bothLeft && (
-            <p data-testid="money-left-split" className="text-xs text-muted-foreground">
-              {t.rich('leftSplit', {
-                own: () => <Money value={d.totals.leftForCycleEgp} />,
-                untied: () => <Money value={d.totals.leftUntiedEgp} />,
-              })}
-            </p>
-          )}
-        </div>
-        {entered && (
-          <div className="space-y-1.5 border-t border-border pt-1.5">
-            <Line testId="money-entered" label={t('entered')} hint={t('enteredHint')} value={d.totals.enteredEgp} />
-            <Line testId="money-put-in" label={t('putIn')} value={d.totals.putInEgp} strong />
-          </div>
+      <EffectPanel testId="money-totals" className="sm:min-h-0">
+        <EffectRow testId="money-available" label={t('total')} value={<Money value={d.totals.availableEgp} />} />
+        <EffectRow testId="money-into-capital" label={t('intoCapital')} value={<Money value={d.totals.intoCapitalEgp} />} />
+        <EffectRow rule testId="money-left" label={<Strong>{t('left')}</Strong>} value={<Money value={d.totals.leftEgp} />} />
+        {bothLeft && (
+          <p data-testid="money-left-split" className="text-xs text-muted-foreground">
+            {t.rich('leftSplit', {
+              own: () => <Money value={d.totals.leftForCycleEgp} />,
+              untied: () => <Money value={d.totals.leftUntiedEgp} />,
+            })}
+          </p>
         )}
-      </dl>
+        {entered && (
+          <>
+            <EffectRow
+              rule
+              testId="money-entered"
+              label={
+                <>
+                  {t('entered')}
+                  <span className="block text-xs">{t('enteredHint')}</span>
+                </>
+              }
+              value={<Money value={d.totals.enteredEgp} />}
+            />
+            <EffectRow testId="money-put-in" label={<Strong>{t('putIn')}</Strong>} value={<Money value={d.totals.putInEgp} />} />
+          </>
+        )}
+      </EffectPanel>
     </div>
   );
 }
 
+const Strong = ({ children }: { children: ReactNode }) => <span className="font-semibold text-foreground">{children}</span>;
+
 function Heading({ children, total }: { children: ReactNode; total: string }) {
   return (
-    <h3 className="flex items-baseline justify-between gap-3 border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <h3 className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold text-foreground">
       <span>{children}</span>
-      <Money value={total} className="shrink-0 text-sm font-semibold normal-case tracking-normal text-foreground tabular-nums" />
+      <Money value={total} className="shrink-0 tabular-nums" />
     </h3>
   );
 }
@@ -202,7 +215,7 @@ function MovementRow({ m, value }: { m: AccountMovement; value: string }) {
   const { formatDate } = useDateFormat();
   const reversed = !!m.reversedAt;
   return (
-    <li data-testid="money-movement" data-reversed={reversed || undefined} className="flex items-start gap-3 py-2 text-sm">
+    <li data-testid="money-movement" data-reversed={reversed || undefined} className="flex items-start gap-3 px-3.5 py-3 text-sm">
       {/* A column of its own from sm; on a phone a line above the label, so a note has the row's width. */}
       <span className="hidden w-[5.5rem] shrink-0 whitespace-nowrap text-xs leading-5 text-muted-foreground tabular-nums sm:block">
         {formatDate(m.occurredOn)}
@@ -212,7 +225,7 @@ function MovementRow({ m, value }: { m: AccountMovement; value: string }) {
           {formatDate(m.occurredOn)}
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className={cn('font-medium text-foreground', reversed && 'text-muted-foreground line-through')}>
+          <span className={cn('font-semibold text-foreground', reversed && 'text-muted-foreground line-through')}>
             {ta(`kind.${m.kind}`)}
           </span>
           {m.currency !== 'EGP' && (
@@ -234,35 +247,9 @@ function MovementRow({ m, value }: { m: AccountMovement; value: string }) {
       </span>
       <Money
         value={value}
-        className={cn('shrink-0 text-sm tabular-nums', reversed ? 'text-muted-foreground line-through' : 'text-foreground')}
+        className={cn('shrink-0 text-sm font-semibold tabular-nums', reversed ? 'text-muted-foreground line-through' : 'text-foreground')}
       />
     </li>
-  );
-}
-
-function Line({
-  label,
-  value,
-  strong,
-  hint,
-  testId,
-}: {
-  label: ReactNode;
-  value: string | number;
-  strong?: boolean;
-  hint?: string;
-  testId: string;
-}) {
-  return (
-    <div data-testid={testId} className="flex items-baseline justify-between gap-3">
-      <dt className={cn('min-w-0', strong ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-        {label}
-        {hint && <span className="block text-[11px] font-normal text-muted-foreground">{hint}</span>}
-      </dt>
-      <dd className={cn('shrink-0 tabular-nums', strong ? 'font-semibold text-foreground' : 'text-foreground')}>
-        <Money value={value} />
-      </dd>
-    </div>
   );
 }
 
@@ -270,18 +257,20 @@ function MoneySkeleton() {
   return (
     <SkeletonRegion className="space-y-5 py-1">
       {repeat(2, (s) => (
-        <div key={s} className="space-y-2">
-          <Skeleton className="h-4 w-40" />
-          {repeat(2, (i) => (
-            <div key={i} className="flex items-center gap-3 py-1">
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-4 flex-1" />
-              <Skeleton className="h-4 w-24" />
-            </div>
-          ))}
+        <div key={s}>
+          <SkeletonText className="mb-2 w-40" />
+          <div className="divide-y divide-border rounded-xl border border-border">
+            {repeat(2, (i) => (
+              <div key={i} className="flex items-center gap-3 px-3.5 py-3">
+                <SkeletonText size="xs" className="hidden w-20 sm:block" />
+                <SkeletonText className="w-28" />
+                <SkeletonText className="ms-auto w-24" />
+              </div>
+            ))}
+          </div>
         </div>
       ))}
-      <Skeleton className="h-20 w-full rounded-lg" />
+      <Skeleton className="h-32 w-full rounded-xl" />
     </SkeletonRegion>
   );
 }

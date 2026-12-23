@@ -32,8 +32,16 @@ const state = vi.hoisted(() => ({
   investorRefusal: null as null | { code: string; message: string; params?: Record<string, unknown> },
   /** A coded refusal the next `PUT /cycles/:id/split` answers with. */
   splitRefusal: null as null | { code: string; message: string; params?: Record<string, unknown> },
+  /** Refuses the next write to a path ending with this. */
+  refuseNext: null as null | { path: string; code: string; params?: Record<string, unknown> },
 }));
 
+const refusedNext = (url: string) => {
+  const r = state.refuseNext;
+  if (!r || !url.endsWith(r.path)) return null;
+  state.refuseNext = null;
+  return refused({ code: r.code, message: 'English', params: r.params });
+};
 const refused = (error: { code: string; message: string; params?: Record<string, unknown> }) =>
   Promise.reject(Object.assign(new Error(error.message), { isAxiosError: true, response: { status: 400, data: { error } } }));
 
@@ -74,6 +82,8 @@ vi.mock('@/lib/api', () => ({
     },
     post: (url: string, body: unknown) => {
       state.posts.push({ url, body });
+      const no = refusedNext(url);
+      if (no) return no;
       if (url === '/users/investors') {
         if (state.investorRefusal) {
           const error = state.investorRefusal;
@@ -89,6 +99,8 @@ vi.mock('@/lib/api', () => ({
     },
     put: (url: string, body: unknown) => {
       state.puts.push({ url, body });
+      const no = refusedNext(url);
+      if (no) return no;
       if (url.endsWith('/split') && state.splitRefusal) {
         const error = state.splitRefusal;
         state.splitRefusal = null;
@@ -303,6 +315,7 @@ beforeEach(() => {
   state.userReads = 0;
   state.investorRefusal = null;
   state.splitRefusal = null;
+  state.refuseNext = null;
   cycleParticipants =[person('a', 'Abdallah'), person('s', 'Shady'), person('f', 'Fares')];
   totals = { profitBasis: 'NONE', cycleCostEgp: '95000.00', landedEgp: '95000.00', transferredInEgp: '0.00', toFundEgp: '95000.00', lenderFinancedEgp: '0.00' };
 });
@@ -1064,10 +1077,76 @@ describe('the forms it opens', () => {
     typeInto(field('p-s'), '30');
     typeInto(field('p-f'), '20');
     fireEvent.click(within(dialog).getByRole('button', { name: en.common.save }));
-    await waitFor(() => expect(document.body.textContent).toContain('The funding of CYC-2026-0002 can no longer change'));
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('shipment-refusal').textContent).toContain('The funding of CYC-2026-0002 can no longer change'),
+    );
     expect(screen.getByTestId('split-dialog')).toBeTruthy();
     expect(['p-a', 'p-s', 'p-f'].map((id) => field(id).value)).toEqual(['50', '30', '20']);
     expect(state.puts.filter((p) => p.url.startsWith('/cycles/participants/'))).toEqual([]);
+  });
+
+  it('Enter with a split that is not 100 sends nothing; while one is sent a second Enter does nothing', async () => {
+    wrap();
+    fireEvent.click(await screen.findByTestId('change-split'));
+    const dialog = await screen.findByTestId('split-dialog');
+    const field = (id: string) => dialog.querySelector<HTMLInputElement>(`input[data-field="split-${id}"]`)!;
+    const enter = () => fireEvent.submit(dialog.querySelector('form')!);
+    for (const [a, b, c] of [
+      ['50', '30', '20.01'],
+      ['50', '30', '19.99'],
+      ['60', '40', ''],
+    ]) {
+      typeInto(field('p-a'), a);
+      typeInto(field('p-s'), b);
+      typeInto(field('p-f'), c);
+      enter();
+    }
+    expect(state.puts).toEqual([]);
+    typeInto(field('p-s'), '30');
+    typeInto(field('p-f'), '10');
+    enter();
+    enter();
+    await waitFor(() => expect(screen.queryByTestId('split-dialog')).toBeNull());
+    expect(state.puts).toHaveLength(1);
+  });
+
+  it('Contribute refused: said in the pop-up with the total as typed; Enter past what is there sends nothing', async () => {
+    state.funding.partners = state.funding.partners.map((p) => ({ ...p, availableEgp: '100.00' }));
+    wrap();
+    fireEvent.click(await screen.findByTestId('contribute-thirds'));
+    const dialog = await screen.findByTestId('contribute-dialog');
+    const total = dialog.querySelector<HTMLInputElement>('#contribute-total')!;
+    const enter = () => fireEvent.submit(dialog.querySelector('form')!);
+    for (const value of ['300.03', '0', '']) {
+      typeInto(total, value);
+      enter();
+    }
+    expect(state.posts).toEqual([]);
+    typeInto(total, '300');
+    expect(within(dialog).getAllByTestId('contribute-after').map(text)).toEqual(Array(3).fill('Left after 0.00 EGP'));
+    state.refuseNext = { path: '/account-contributions', code: 'ACCOUNT_BALANCE_TOO_LOW', params: { partner: 'Fares', balance: '1', amount: '2', short: '1' } };
+    enter();
+    enter();
+    await waitFor(() => expect(within(dialog).getByTestId('shipment-refusal').textContent).toContain('Fares'));
+    expect(state.posts).toHaveLength(1);
+    expect(total.value).toBe('300');
+  });
+
+  it('Enter amounts refused half way: said in the pop-up, what was typed stays, and the next Save goes on', async () => {
+    cycleParticipants = [person('a', 'Abdallah', '6000'), person('s', 'Shady', '4000'), person('f', 'Fares')];
+    wrap();
+    fireEvent.click(await screen.findByTestId('enter-amounts'));
+    const form = await screen.findByTestId('amounts-form');
+    const amount = (id: string) => form.querySelector<HTMLInputElement>(`input[data-field="contribution-${id}"]`)!;
+    typeInto(amount('p-s'), '4500');
+    typeInto(amount('p-f'), '500');
+    state.refuseNext = { path: '/participants/p-f', code: 'FUNDING_LOCKED_AFTER_SETTLEMENT', params: { cycle: 'CYC-2026-0002', reason: 'SETTLEMENT_APPROVED' } };
+    fireEvent.click(within(form).getByRole('button', { name: en.common.save }));
+    await waitFor(() => expect(within(form).getByTestId('shipment-refusal').textContent).toContain('CYC-2026-0002'));
+    expect(state.puts.map((p) => p.url)).toEqual(['/cycles/participants/p-s', '/cycles/participants/p-f']);
+    expect([amount('p-s').value, amount('p-f').value]).toEqual(['4,500', '500']);
+    fireEvent.click(within(form).getByRole('button', { name: en.common.save }));
+    await waitFor(() => expect(screen.queryByTestId('amounts-form')).toBeNull());
   });
 
   it('Split by contribution clears an agreed split: each percentage written back as none', async () => {

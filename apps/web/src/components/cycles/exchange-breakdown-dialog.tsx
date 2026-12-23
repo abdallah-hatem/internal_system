@@ -6,6 +6,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import { Money } from '@/components/ui/money';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { EXCHANGE_TONE, ExchangeAmount, exchangeResult } from '@/components/lenders/exchange-result';
+import { EffectPanel, EffectRow } from '@/components/ui/form-parts';
 import { cn } from '@/lib/utils';
 
 /**
@@ -79,10 +80,10 @@ export function ExchangeBreakdownDialog({
                 currency: f.currency,
               })}
             </p>
-            <div className="divide-y divide-border text-sm">
+            <div className="divide-y divide-border rounded-xl border border-border text-sm">
               <div
                 aria-hidden="true"
-                className="hidden grid-cols-[6.5rem_minmax(0,1fr)_5rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-3 py-1.5 text-xs text-muted-foreground sm:grid"
+                className="hidden grid-cols-[6.5rem_minmax(0,1fr)_5rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-3 px-3.5 py-2 text-xs text-muted-foreground sm:grid"
               >
                 <span>{t('colDate')}</span>
                 <span className="text-end">{t('colPaid')}</span>
@@ -105,10 +106,10 @@ export function ExchangeBreakdownDialog({
                     key={r.id}
                     data-testid="exchange-row"
                     data-result={diff < 0 ? 'gain' : diff > 0 ? 'loss' : 'none'}
-                    className="grid grid-cols-2 gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[6.5rem_minmax(0,1fr)_5rem_minmax(0,1fr)_minmax(0,1.6fr)] sm:items-baseline"
+                    className="grid grid-cols-2 gap-x-3 gap-y-0.5 px-3.5 py-3 sm:grid-cols-[6.5rem_minmax(0,1fr)_5rem_minmax(0,1fr)_minmax(0,1.6fr)] sm:items-baseline"
                   >
                     <span className="text-xs text-muted-foreground tabular-nums sm:text-sm">{formatDate(r.paidOn)}</span>
-                    <Money value={r.amountEgp} className="text-end tabular-nums text-foreground" />
+                    <Money value={r.amountEgp} className="text-end font-semibold tabular-nums text-foreground" />
                     <span className="text-xs text-muted-foreground tabular-nums sm:text-end sm:text-sm sm:text-foreground">
                       <span className="sm:hidden">{t('colRate')} </span>
                       {rate(r.rateToEgp)}
@@ -126,13 +127,13 @@ export function ExchangeBreakdownDialog({
             </div>
           </section>
         ))}
-        <div
-          data-testid="exchange-total"
-          className="flex items-baseline justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2.5 text-sm font-semibold text-foreground"
-        >
-          <span>{t('total')}</span>
-          <ExchangeAmount diffEgp={totalEgp} />
-        </div>
+        <EffectPanel className="sm:min-h-0">
+          <EffectRow
+            testId="exchange-total"
+            label={<span className="font-semibold text-foreground">{t('total')}</span>}
+            value={<ExchangeAmount diffEgp={totalEgp} />}
+          />
+        </EffectPanel>
       </div>
     </Dialog>
   );
