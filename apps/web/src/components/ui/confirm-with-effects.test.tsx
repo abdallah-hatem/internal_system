@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/i18n/locales/en.json';
-import { ConfirmDialog } from './confirm-dialog';
+import { ConfirmDialog } from './confirm-with-effects';
 
 /** The one design for every confirmation and undo (owner 2026-12-24, picture 20-0). */
 

@@ -11,7 +11,7 @@ import { useCan } from '@/lib/can';
 import { isOffered } from '@/lib/product-status';
 import { useToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 
 /**
  * Deactivate / Reactivate a product, after a short confirm that says what it

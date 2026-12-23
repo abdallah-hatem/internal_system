@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Select } from '@/components/ui/select';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
 import { DialogSave } from '@/components/ui/dialog-save';
 import { FieldLabel } from '@/components/ui/fields';

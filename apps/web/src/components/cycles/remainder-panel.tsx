@@ -26,7 +26,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 import { FundingProgress, FundingTitle, SectionHeading } from './funding-summary';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { CarriedCostsTable } from './carried-costs-table';

@@ -13,7 +13,7 @@ import { useDateFormat } from '@/lib/dates';
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
 import { useToast } from '@/components/ui/toast';
 import { CustomerLink } from '@/components/ui/entity-link';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 import { Money } from '@/components/ui/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';

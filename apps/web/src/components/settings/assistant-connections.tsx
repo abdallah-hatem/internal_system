@@ -12,7 +12,7 @@ import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { useToast } from '../ui/toast';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '../ui/skeleton';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 
 /** One Claude app the partner has signed in, as the API lists it. */
 interface Connection {

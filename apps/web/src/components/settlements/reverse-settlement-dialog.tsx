@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ConfirmDialog, type ConfirmEffect } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, type ConfirmEffect } from '@/components/ui/confirm-with-effects';
 
 /**
  * Reversing a settlement, in the one design for every undo (owner 2026-12-24,

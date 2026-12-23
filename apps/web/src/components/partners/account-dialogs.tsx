@@ -11,7 +11,7 @@ import { useDialogSend } from '@/lib/use-dialog-send';
 import { useToast } from '@/components/ui/toast';
 import { fundingPct } from '@/components/cycles/funding-summary';
 import { ChoiceCards } from '@/components/ui/choice-cards';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
 import { DialogSave } from '@/components/ui/dialog-save';
 import { Money } from '@/components/ui/money';

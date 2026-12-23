@@ -18,7 +18,7 @@ import { Link } from '@/i18n/navigation';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
 import { useToast } from '@/components/ui/toast';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 import { MoveLeftoversDialog } from './move-leftovers-dialog';
 import { TRANSFER_QUERY_KEYS } from './movable-lines';
 import { CarriedCostsTable } from './carried-costs-table';

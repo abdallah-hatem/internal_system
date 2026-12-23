@@ -9,7 +9,7 @@ import { useCan } from '@/lib/can';
 import { branchesKey, type CustomerBranch, type CustomerBranches } from '@/lib/customer-branches';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-with-effects';
 import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
 import { DialogSave } from '@/components/ui/dialog-save';
 import { SwitchField } from '@/components/ui/popup-fields';
