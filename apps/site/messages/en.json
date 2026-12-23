@@ -219,6 +219,8 @@
     "details": "Details",
     "category": "Category",
     "sku": "Code",
+    "previousPicture": "Previous picture",
+    "nextPicture": "Next picture",
     "photoLoading": "Loading picture",
     "viewTag": "VIEW {n} / {total}"
   },

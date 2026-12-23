@@ -219,6 +219,8 @@
     "details": "التفاصيل",
     "category": "القسم",
     "sku": "رمز المنتج",
+    "previousPicture": "الصورة السابقة",
+    "nextPicture": "الصورة التالية",
     "photoLoading": "جارٍ تحميل الصورة",
     "viewTag": "منظر {n} / {total}"
   },
