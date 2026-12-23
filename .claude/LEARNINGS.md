@@ -137,6 +137,9 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   path (`pgrep -f "Docker.app|com.docker"`). — 2026-09-02
 
 ## Deployment
+- Live releases are built on the VPS, not on GitHub. The owner saw the trial's numbers (51% busy for 95 s against ~76% for
+  most of a 19-minute release) and said "no lets keep building on the server". Don't propose it again unless he raises
+  it or a build slows the open shop. The working trial is on the branch `practice-build`. — 2026-12-23
 - **Since 2026-12-23 production is our own server, from `prod`** (`docs/deployment.md`). Entries in this file that name
   Vercel, Neon, `ship-prod.sh` or `apps/storefront` are from before; their lessons hold, their commands do not.
   After a push, "shipped" means `/opt/sf/deployed.sha` is the new commit. — 2026-12-23
