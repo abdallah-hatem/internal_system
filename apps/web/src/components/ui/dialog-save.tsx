@@ -38,6 +38,7 @@ export function DialogSave({
       data-testid={testId}
       onClick={onClick}
       disabled={disabled || pending}
+      aria-busy={pending || undefined}
       className={cn(
         'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-50 max-sm:flex-1 sm:min-h-10 sm:text-sm',
         destructive

@@ -34,6 +34,8 @@ const state = vi.hoisted(() => ({
   saveAnswer: undefined as undefined | (() => Promise<unknown>),
   posts: [] as { url: string; body: { saleItemId: string; newUnitPrice: number; adjustedOn: string; reason?: string } }[],
   gets: [] as string[],
+  /** The preview's whole answer, in place of the computed one. */
+  previewAnswer: null as Record<string, string> | null,
 }));
 
 vi.mock('@/lib/auth-context', () => ({
@@ -78,7 +80,7 @@ vi.mock('@/lib/api', () => ({
       const refusal = state.previewRefusal?.(body) ?? null;
       if (refusal) return Promise.reject({ response: { status: 400, data: { error: refusal } } });
       if (url.endsWith('/price-adjustments') && state.saveAnswer) return state.saveAnswer();
-      return Promise.resolve({ data: { data: computed(body) } });
+      return Promise.resolve({ data: { data: state.previewAnswer ?? computed(body) } });
     },
   },
 }));
@@ -131,6 +133,7 @@ beforeEach(() => {
   state.history = structuredClone(HISTORY);
   state.previewRefusal = null;
   state.saveAnswer = undefined;
+  state.previewAnswer = null;
   state.posts = [];
   state.gets = [];
 });
@@ -259,6 +262,37 @@ describe('the preview', () => {
     typePrice('1000');
     await waitFor(() => expect(text('adjust-preview-cut')).toContain('750.00'));
     expect(text('adjust-preview-owes')).toContain('21,500.00');
+  });
+
+  it('says what one unit loses, and what the line was and becomes; the three add up', async () => {
+    await open();
+    await pickLine('Q58');
+    typePrice('1150');
+    await waitFor(() => expect(text('adjust-preview-cut')).toMatch(/^[-−]300\.00 EGP$/));
+    expect(text('adjust-preview-each')).toBe('100.00 EGP');
+    expect(text('adjust-preview-line-was')).toBe('3,750.00 EGP');
+    expect(text('adjust-preview-line-becomes')).toBe('3,450.00 EGP');
+  });
+
+  it('an old price that was a fraction of a piastre: the line was is what the server takes off on top, not units × the rounded price', async () => {
+    // 1,000.00 over 3 units is 333.333… each; the preview says 333.33 and takes off 100.00.
+    state.previewAnswer = {
+      saleItemId: 'si-q58',
+      product: 'Q58',
+      adjustedOn: businessToday(),
+      previousUnitPrice: '333.33',
+      newUnitPrice: '300.00',
+      qty: '3',
+      amountEgp: '100.00',
+      owedBefore: '1000.00',
+      owedAfter: '900.00',
+    };
+    await open();
+    await pickLine('Q58');
+    typePrice('300');
+    await waitFor(() => expect(text('adjust-preview-line-becomes')).toBe('900.00 EGP'));
+    expect(text('adjust-preview-line-was')).toBe('1,000.00 EGP');
+    expect(text('adjust-preview-owes')).toContain('1,000.00');
   });
 
   it('asks once the typing pauses, not on every keystroke', async () => {
@@ -413,6 +447,8 @@ describe('saving', () => {
 
     fireEvent.click(saveButton());
     fireEvent.click(saveButton());
+    // Enter too, which a disabled button does not stop.
+    fireEvent.submit(saveButton().closest('form')!);
     await waitFor(() => expect(saveButton().disabled).toBe(true));
     expect(saveButton().getAttribute('aria-busy')).toBe('true');
     expect((within(dialog()).getByRole('button', { name: en.common.cancel }) as HTMLButtonElement).disabled).toBe(true);
@@ -462,9 +498,12 @@ describe('saving', () => {
     typePrice('1150');
     await waitFor(() => expect(saveButton().disabled).toBe(false));
     fireEvent.click(saveButton());
-    expect(await screen.findByText(/cycle CYC-2026-0001, which is being settled/)).toBeTruthy();
+    await waitFor(() => expect(text('adjust-price-save-refusal')).toMatch(/cycle CYC-2026-0001, which is being settled/));
     expect(onClose).not.toHaveBeenCalled();
     expect(priceInput().value).toBe('1,150');
+    // Another price is another question: the old answer does not stay under it.
+    typePrice('1100');
+    expect(within(dialog()).queryByTestId('adjust-price-save-refusal')).toBeNull();
   });
 });
 
