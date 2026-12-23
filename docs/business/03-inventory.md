@@ -239,6 +239,15 @@ definition, `apps/api/src/common/list-query.ts`.
   end is not refused: it is empty, with the total, and the office moves to the last page.
 - **Customers by what they owe** (`?sort=balance`, the dashboard tile): worked out over every match on the server,
   then paged — the whole list in that order, not each page sorted on its own.
+- **Sorting and filtering by figures — 2026-12-24 (owner picked the Filters and Sort buttons; which orders and filters each
+  list offers is a GUESS).** All worked out over every match, then paged, and each by the figure its card shows:
+  - Sales: newest, oldest, **largest** (what the order is worth now, §4, so one mostly returned does not lead) and **owes
+    most** (a draft and a cancelled order owe nothing).
+  - Customers: newest, **owes most**, name; and a filter **owes money / settled**, off the same balance.
+  - Products: oldest, newest, name (the Arabic one for an Arabic reader, products without one last), and **most in
+    stock**, every batch added up. Somebody who may not see stock is refused that order, since it would tell him.
+  - Ledger: newest, oldest, largest in pounds; and a date range on the day the money moved, or the day the row was
+    written when none was entered. Both ends are included, in Cairo's days.
 - **Notifications:** the page lists every notification, a page at a time; it used to page the bell's 50 newest.
 - **The Sales list filters by customer** (owner 2026-10-25): a searchable picker beside status and dates, every shop
   and **Walk-in** as its own choice; `?customer=<id>` (`walk-in` for the walk-in buyer) in the URL, sent as

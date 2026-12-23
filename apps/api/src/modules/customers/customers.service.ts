@@ -46,6 +46,7 @@ const CUSTOMER_SORTS = {
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
   // Whoever owes the most first; this order breaks ties before the name does.
   balance: [{ createdAt: 'desc' }, { id: 'desc' }],
+  name: [{ displayName: 'asc' }, { id: 'asc' }],
 } satisfies Record<string, Prisma.CustomerOrderByWithRelationInput[]>;
 
 /** The name, trimmed. Without one the database refused it as an unexpected error. */
@@ -83,15 +84,18 @@ export class CustomersService {
    *   search        name, phone or email, Arabic-forgiving
    *   verification  VERIFIED | UNVERIFIED | ALL (omitted includes both)
    *   type          B2B | B2C
-   *   sort          newest (default) | balance — whoever owes the most first
+   *   owes          yes | no — who owes something now, by the balance shown
+   *   sort          newest (default) | balance — whoever owes the most first | name
    */
   async findAll(
     query: ListQuery & {
       type?: string;
       verification?: string;
+      owes?: string;
     },
   ) {
     const { verification } = query;
+    const owes = filterOf(query.owes, 'owes', ['yes', 'no'] as const);
     const type = filterOf(query.type, 'type', CUSTOMER_TYPES);
     const search = searchOf(query);
     const { key: sort, orderBy } = sortOf(query, CUSTOMER_SORTS);
@@ -122,8 +126,9 @@ export class CustomersService {
 
     // What a customer owes is a sum over their orders, which no ORDER BY on
     // this table can say: every match's balance is worked out (one grouped
-    // query), the matches ordered by it, and only the page's rows loaded.
-    if (sort === 'balance') {
+    // query), the matches ordered by it, and only the page's rows loaded. Who
+    // owes and who does not is read off the same balances.
+    if (sort === 'balance' || owes) {
       const matches = await this.prisma.customer.findMany({
         where,
         orderBy,
@@ -135,9 +140,11 @@ export class CustomersService {
       );
       const ordered = matches
         .map((c) => ({ ...c, owed: Number(owedAll.get(c.id) ?? 0) }))
-        .sort(
-          (a, b) =>
-            b.owed - a.owed || a.displayName.localeCompare(b.displayName),
+        .filter((c) => !owes || c.owed > 0 === (owes === 'yes'))
+        .sort((a, b) =>
+          sort === 'balance'
+            ? b.owed - a.owed || a.displayName.localeCompare(b.displayName)
+            : 0,
         )
         .map((c) => c.id);
       const { pageIds, meta } = pageOfIds(ordered, query);

@@ -51,6 +51,15 @@ const PRODUCT_SORTS = {
   // The Products tab asks for this: the first product added (PRD-000001) on
   // top (owner 2026-11-06). Pickers keep `newest`, the default.
   oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
+  // By the name the reader sees: the Arabic one when there is one.
+  name: [{ name: 'asc' }, { id: 'asc' }],
+  nameAr: [
+    { nameAr: { sort: 'asc', nulls: 'last' } },
+    { name: 'asc' },
+    { id: 'asc' },
+  ],
+  // The most units on the shelf first; this order breaks ties.
+  stock: [{ createdAt: 'asc' }, { id: 'asc' }],
 } satisfies Record<string, Prisma.ProductOrderByWithRelationInput[]>;
 
 /** A category as the Categories list shows it: where it sits in the tree. */
@@ -73,45 +82,61 @@ export class ProductsService {
   async findAll(query: ProductListFilters, viewer: ScopeViewer = 'internal') {
     // Search, category and status: the one where the cards read too.
     const where = productListWhere(query);
-    const { orderBy } = sortOf(query, PRODUCT_SORTS);
+    const { key: sort, orderBy } = sortOf(query, PRODUCT_SORTS);
+    // Who may not see the stock may not have it read out by the order either.
+    if (sort === 'stock' && !seesEveryCycle(viewer)) {
+      throw badRequest(
+        'LIST_SORT_UNKNOWN',
+        'This list cannot be sorted by "stock".',
+        { sort: 'stock', allowed: 'newest, oldest, name' },
+      );
+    }
 
-    const { rows: page, meta } = await listRows(query, {
-      rows: (window) =>
-        this.prisma.product.findMany({
-          where,
-          orderBy,
-          include: {
-            category: true,
-            // The catalogue is shared reference data an investor's cycle pages
-            // need; who else the business buys each part from is not (R1).
-            suppliers: seesEveryCycle(viewer)
-              ? { include: { supplier: true } }
-              : false,
-            prices: true,
-            fileAssets: {
-              where: { variant: 'ORIGINAL' },
-              orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
-              take: 1,
-              select: {
-                objectKey: true,
-                derivatives: {
-                  where: { variant: 'CARD' },
-                  select: { objectKey: true },
-                },
+    const find = (args: {
+      where: Prisma.ProductWhereInput;
+      skip?: number;
+      take?: number;
+      cursor?: { id: string };
+    }) =>
+      this.prisma.product.findMany({
+        orderBy,
+        include: {
+          category: true,
+          // The catalogue is shared reference data an investor's cycle pages
+          // need; who else the business buys each part from is not (R1).
+          suppliers: seesEveryCycle(viewer)
+            ? { include: { supplier: true } }
+            : false,
+          prices: true,
+          fileAssets: {
+            where: { variant: 'ORIGINAL' },
+            orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+            take: 1,
+            select: {
+              objectKey: true,
+              derivatives: {
+                where: { variant: 'CARD' },
+                select: { objectKey: true },
               },
             },
-            // How many are in stock (owner, 2026-10-17: "in products table I need
-            // to see how many in stock"), by the one stock-on-hand rule the
-            // low-stock check uses (common/low-stock.ts). Office only: an
-            // investor's view of the catalogue is not a view of the stock.
-            ...(seesEveryCycle(viewer)
-              ? { inventoryBatches: { select: { remainingQty: true } } }
-              : {}),
           },
-          ...window,
-        }),
-      count: () => this.prisma.product.count({ where }),
-    });
+          // How many are in stock (owner, 2026-10-17: "in products table I need
+          // to see how many in stock"), by the one stock-on-hand rule the
+          // low-stock check uses (common/low-stock.ts). Office only: an
+          // investor's view of the catalogue is not a view of the stock.
+          ...(seesEveryCycle(viewer)
+            ? { inventoryBatches: { select: { remainingQty: true } } }
+            : {}),
+        },
+        ...args,
+      });
+    const { rows: page, meta } =
+      sort === 'stock'
+        ? await this.byStock(where, orderBy, query, find)
+        : await listRows(query, {
+            rows: (window) => find({ where, ...window }),
+            count: () => this.prisma.product.count({ where }),
+          });
     // Each channel's price, set or the default landed + markup (§3,
     // owner 2026-10-18) — the one definition, common/default-price.ts.
     const listPrices = await listPricesFor(this.prisma, page);
@@ -129,6 +154,40 @@ export class ProductsService {
       };
     });
     return { data, meta };
+  }
+
+  /**
+   * A page of the matches with the most units on the shelf first (owner
+   * 2026-12-24). A sum over a product's batches is nothing ORDER BY on this
+   * table can say, so every match's stock is read, by the one stock-on-hand
+   * rule its card shows, and only the page's rows are loaded.
+   */
+  private async byStock<R extends { id: string }>(
+    where: Prisma.ProductWhereInput,
+    orderBy: Prisma.ProductOrderByWithRelationInput[],
+    query: ProductListFilters,
+    find: (args: { where: Prisma.ProductWhereInput }) => Promise<R[]>,
+  ) {
+    const matches = await this.prisma.product.findMany({
+      where,
+      orderBy,
+      select: {
+        id: true,
+        inventoryBatches: { select: { remainingQty: true } },
+      },
+    });
+    const ordered = matches
+      .map((p) => ({
+        id: p.id,
+        units: Number(stockOnHand(p.inventoryBatches)),
+      }))
+      .sort((a, b) => b.units - a.units)
+      .map((p) => p.id);
+    const { pageIds, meta } = pageOfIds(ordered, query);
+    const byId = new Map(
+      (await find({ where: { id: { in: pageIds } } })).map((r) => [r.id, r]),
+    );
+    return { rows: pageIds.map((id) => byId.get(id)!), meta };
   }
 
   /**

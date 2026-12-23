@@ -15,7 +15,7 @@ import { AuditService } from '../audit/audit.service';
 
 import { badRequest, notFound } from '../../common/api-error';
 import { assertUuid, isUuid } from '../../common/uuid';
-import { businessToday } from '../../common/dates';
+import { businessToday, calendarRange, instantRange } from '../../common/dates';
 import {
   CLOSED_CYCLE_STATUSES,
   CYCLE_REQUIRED_CATEGORIES,
@@ -43,6 +43,9 @@ const PAID_BY = {
 /** The Ledger list's orders; the first is the default. Each ends on `id`. */
 const LEDGER_SORTS = {
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
+  // `amount` is always pounds, whatever was paid (§9, L6).
+  largest: [{ amount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<
   string,
   Prisma.FinancialTransactionOrderByWithRelationInput[]
@@ -93,6 +96,8 @@ export class LedgerService {
    *   type       one type code, or several comma-separated
    *   category   one category, exactly as stored
    *   cycleId    one cycle's rows
+   *   from / to  calendar days, YYYY-MM-DD, both included, on the day the money
+   *              moved: the one entered, or the day it was recorded
    *   search     type, category, reason or amount
    */
   async findAll(query: LedgerFilters) {
@@ -153,11 +158,13 @@ export class LedgerService {
     if (types) where.type = { in: types };
     if (typeof category === 'string' && category) where.category = category;
     if (direction) where.direction = direction;
-    if (from || to) {
-      where.createdAt = {
-        ...(from ? { gte: new Date(from) } : {}),
-        ...(to ? { lte: new Date(to) } : {}),
-      };
+    // The day a row shows (§9): `occurredOn`, or the day it was written.
+    const occurred = calendarRange(from, to);
+    if (occurred) {
+      where.OR = [
+        { occurredOn: occurred },
+        { occurredOn: null, createdAt: instantRange(from, to) },
+      ];
     }
     if (search) {
       where.id = {

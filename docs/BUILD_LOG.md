@@ -3,6 +3,13 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups` (not pushed)
+
+- **Product picture slide live** 00:07 Cairo (10c9ccfe); CI run 51447398595 passed in full, with no Vercel mark.
+- **Survey of what still had the old design** (owner), then mockups of all of it; his picks: Suppliers A, Shipping providers A, Lenders A, one lender A, purchase order B, shipping leg C, the only design shown for every other pop-up, filters B (one Filters button, one Sort button), buttons "Racing" on main buttons only. In words in `docs/DESIGN.md`; the mockups go once this ships.
+- **Shared parts first** (`components/ui/form-parts.tsx`, `dialog.tsx`), then three helpers in their own worktrees, `feature/popups-a` (companies and lenders), `-b` (purchase orders and shipping), `-c` (cycles, samples, partners, small confirmations). Filters, sorting and buttons are the main thread's.
+- **Lists sort by figures** (§3): most owed, largest, most in stock, by name; Customers by who owes; the ledger by the day the money moved. `list-sorts.db.spec.ts`, 9 tests, each seen to fail with its rule broken. No "Area" filter on Customers: an address is free text.
+
 ### 2026-12-22 — Dashboard as a briefing, one dark, white by default, on `prod`
 
 - **Dashboard option B** (owner's pick). Three headlines, Needs attention, the other figures as rows. After seeing it he asked for two changes: no empty gap (each side is its own column and both end level, Top products full width below), and active cycles out of Needs attention, since an open cycle is normal. Rules in `docs/business/12-customer-storefront.md`.

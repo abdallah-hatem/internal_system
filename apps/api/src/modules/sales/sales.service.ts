@@ -2,6 +2,7 @@ import {
   filtersOf,
   listRows,
   type ListQuery,
+  pageOfIds,
   searchOf,
   shown,
   sortOf,
@@ -40,6 +41,7 @@ import {
 import { remainderDateRefusal } from '../../common/cycle-remainder';
 import { assertUuid, isUuid } from '../../common/uuid';
 import {
+  orderValueNow,
   VALUE_NOW_ITEM_INCLUDE,
   withValueNow,
 } from '../../common/order-value-now';
@@ -449,6 +451,10 @@ const ORDER_STATUSES = Object.values(OrderStatus);
 /** The Sales list's orders; the first is the default. Each ends on `id`. */
 const SALE_SORTS = {
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
+  // Worked out per order (`byFigure`); this order breaks ties.
+  largest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  owed: [{ createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<string, Prisma.SaleOrderOrderByWithRelationInput[]>;
 
 /** The order is not samples at a shop, or no longer is. */
@@ -588,7 +594,7 @@ export class SalesService {
     const { customerId, channel, from, to } = query;
     const statuses = filtersOf(query.status, 'status', ORDER_STATUSES);
     const search = searchOf(query);
-    const { orderBy } = sortOf(query, SALE_SORTS);
+    const { key: sort, orderBy } = sortOf(query, SALE_SORTS);
     const ordered = instantRange(from, to);
     const buyer =
       customerId !== undefined && customerId !== ''
@@ -616,23 +622,31 @@ export class SalesService {
         : {}),
     };
 
-    const { rows, meta } = await listRows(query, {
-      rows: (window) =>
-        this.prisma.saleOrder.findMany({
-          where,
-          orderBy,
-          include: {
-            customer: true,
-            // The branch it was sold to (§7, 2026-10-25), named on each row.
-            branch: { select: { id: true, name: true } },
-            // What each order is worth now (§4, 2026-10-22) comes with the page:
-            // Prisma loads the returns and the cuts once for every row on it.
-            items: { include: { product: true, ...VALUE_NOW_ITEM_INCLUDE } },
-          },
-          ...window,
-        }),
-      count: () => this.prisma.saleOrder.count({ where }),
-    });
+    const find = (args: {
+      where: Prisma.SaleOrderWhereInput;
+      skip?: number;
+      take?: number;
+      cursor?: { id: string };
+    }) =>
+      this.prisma.saleOrder.findMany({
+        orderBy,
+        include: {
+          customer: true,
+          // The branch it was sold to (§7, 2026-10-25), named on each row.
+          branch: { select: { id: true, name: true } },
+          // What each order is worth now (§4, 2026-10-22) comes with the page:
+          // Prisma loads the returns and the cuts once for every row on it.
+          items: { include: { product: true, ...VALUE_NOW_ITEM_INCLUDE } },
+        },
+        ...args,
+      });
+    const { rows, meta } =
+      sort === 'largest' || sort === 'owed'
+        ? await this.byFigure(sort, where, orderBy, query, find)
+        : await listRows(query, {
+            rows: (window) => find({ where, ...window }),
+            count: () => this.prisma.saleOrder.count({ where }),
+          });
 
     const now = new Date();
     const data = rows.map((o) => ({
@@ -640,6 +654,60 @@ export class SalesService {
       samples: samplesSummary(o, now),
     }));
     return { data, meta };
+  }
+
+  /**
+   * A page of orders by a figure worked out per order (owner 2026-12-24): the
+   * largest by what it is worth now — what its card shows, after returns and
+   * price cuts, not what it first came to — or whoever owes the most. A draft
+   * and a cancelled order owe nothing (§4), whatever their row still says.
+   */
+  private async byFigure<R extends { id: string }>(
+    sort: 'largest' | 'owed',
+    where: Prisma.SaleOrderWhereInput,
+    orderBy: Prisma.SaleOrderOrderByWithRelationInput[],
+    query: ListQuery,
+    find: (args: { where: Prisma.SaleOrderWhereInput }) => Promise<R[]>,
+  ) {
+    const figures =
+      sort === 'owed'
+        ? (
+            await this.prisma.saleOrder.findMany({
+              where,
+              orderBy,
+              select: { id: true, status: true, outstanding: true },
+            })
+          ).map((o) => ({
+            id: o.id,
+            figure: (OWED_STATUSES as readonly string[]).includes(o.status)
+              ? Number(o.outstanding)
+              : 0,
+          }))
+        : (
+            await this.prisma.saleOrder.findMany({
+              where,
+              orderBy,
+              select: {
+                id: true,
+                total: true,
+                items: {
+                  select: {
+                    quantity: true,
+                    lineTotal: true,
+                    ...VALUE_NOW_ITEM_INCLUDE,
+                  },
+                },
+              },
+            })
+          ).map((o) => ({ id: o.id, figure: Number(orderValueNow(o)) }));
+    const { pageIds, meta } = pageOfIds(
+      figures.sort((a, b) => b.figure - a.figure).map((o) => o.id),
+      query,
+    );
+    const byId = new Map(
+      (await find({ where: { id: { in: pageIds } } })).map((r) => [r.id, r]),
+    );
+    return { rows: pageIds.map((id) => byId.get(id)!), meta };
   }
 
   /**

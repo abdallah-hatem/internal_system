@@ -290,7 +290,7 @@ suite('the Sales list, searched, filtered and paged by Postgres', () => {
       );
     });
 
-    it.each(['oldest', 'createdAt', 'id; DROP TABLE sale_orders', 'NEWEST'])(
+    it.each(['cheapest', 'createdAt', 'id; DROP TABLE sale_orders', 'NEWEST'])(
       'an order it does not offer (%s) is refused, not quietly ignored',
       async (sort) => {
         expect(
