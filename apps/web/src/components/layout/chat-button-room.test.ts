@@ -53,10 +53,10 @@ describe('room under the chat button', () => {
   });
 });
 
-describe('the Running accounts sentence names expenses he paid, as the card does', () => {
+describe('the Running accounts sentence names expenses they paid, as the card does', () => {
   it('in English and Arabic', () => {
     const locale = (f: string) => JSON.parse(src(`../i18n/locales/${f}`)).accounts;
-    expect(locale('en.json').hint.toLowerCase()).toContain('expenses he paid');
+    expect(locale('en.json').hint.toLowerCase()).toContain('expenses they paid');
     expect(locale('ar.json').hint).toContain('المصروفات التي دفعها');
   });
 });
