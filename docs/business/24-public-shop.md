@@ -59,6 +59,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   ("Your last order SF-…, Continue") and the empty cart offers the last one. Opening one still asks for the phone when
   the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them;
   an order opened from Track but placed elsewhere is not added.
+- **Save my order on WhatsApp (DECIDED 2026-12-24, owner: "ok build the whatsapp feature").** Until an order is over, its
+  page offers to keep it in WhatsApp: a message to the shop's number, already written, with the order's number and a link
+  to it, and nothing else about the buyer. The buyer presses send, or it is not saved. The link still asks for the mobile.
+  This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.

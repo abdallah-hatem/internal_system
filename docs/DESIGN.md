@@ -143,8 +143,8 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
   "we never ask for a card number, password or OTP".
 - **Motion:** the rev sweep plays once on load; parallax by layer; all of it off under `prefers-reduced-motion`, where
   everything shows its final state.
-- **Both themes, with a switch (owner 2026-12-17: "both with a switch").** It opens white, whatever the
-  system is set to, until the buyer picks dark (owner 2026-12-22); the choice is remembered. Light is the same dashboard in day mode — white dial,
+- **Both themes, with a switch (owner 2026-12-17: "both with a switch").** It opens dark, whatever the
+  system is set to, until the buyer picks white (owner 2026-12-23); the choice is remembered. Light is the same dashboard in day mode — white dial,
   ink segments, red redline and glow, red road grid on white. Stock and
   lamp colours are darkened in light mode for contrast (green `#087A4B`, amber `#A35E00`).
 - **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية

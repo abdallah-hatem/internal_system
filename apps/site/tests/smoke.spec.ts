@@ -89,8 +89,22 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   // The cart emptied once the order existed.
   await expect(page.getByTestId('cart-count')).toHaveCount(0);
 
-  // The rider leaves for the bank app and this page is closed: a new one still offers the order, and asks for the phone.
+  // Saved on WhatsApp: the link in the message opens the order on another phone, once it has the mobile and not before.
   const number = new URL(page.url()).pathname.split('/').pop()!;
+  const message = new URL((await page.getByTestId('save-order').getAttribute('href'))!).searchParams.get('text')!;
+  const link = message.split('\n')[1]!;
+  expect(link).toBe(`${new URL(page.url()).origin}/ar/order/${number}`);
+  const otherPhone = await page.context().browser()!.newContext();
+  const there = await otherPhone.newPage();
+  await there.goto(link);
+  await expect(there.getByRole('heading', { level: 1 })).toHaveText('افتح طلبك');
+  await expect(there.locator('.amt')).toHaveCount(0);
+  await there.getByLabel('رقم الهاتف المحمول').fill('01012345678');
+  await there.getByRole('button', { name: 'عرض الطلب' }).click();
+  await expect(there.locator('.amt .money')).toContainText('3,000.00');
+  await otherPhone.close();
+
+  // The rider leaves for the bank app and this page is closed: a new one still offers the order, and asks for the phone.
   const later = await page.context().newPage();
   await later.goto('/ar/track');
   await expect(later.getByTestId('recent-orders').getByRole('link')).toContainText(number);

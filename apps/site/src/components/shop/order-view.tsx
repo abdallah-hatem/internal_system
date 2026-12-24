@@ -213,6 +213,32 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
   );
 }
 
+/**
+ * The way back for a buyer who loses this page (owner 2026-12-24): their number and its link, kept in their own chats. The
+ * link is to the shop they are in, so it is read from the page: the practice shop runs the real one's build. It says
+ * nothing about them; the page behind it still asks for their mobile.
+ */
+function SaveOrder({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
+  const t = useTranslations('order');
+  const locale = useLocale();
+  if (FINAL.includes(order.status)) return null;
+  const url = `${window.location.origin}/${locale}/order/${encodeURIComponent(order.number)}`;
+  const wa = whatsappLink(config.whatsappNumber, t('saveMessage', { number: order.number, url }));
+  if (!wa) return null;
+  return (
+    <a className="wa-q m-0" href={wa} target="_blank" rel="noopener noreferrer" data-testid="save-order">
+      <Icon name="whatsapp" />
+      <div>
+        <b>{t('saveTitle')}</b>
+        <span>{t('saveBody')}</span>
+      </div>
+      <span className="go">
+        <Forward />
+      </span>
+    </a>
+  );
+}
+
 /** WhatsApp with the order's number already written; the phone and the email under it. */
 function Help({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
   const t = useTranslations('order');
@@ -372,6 +398,7 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
               </div>
             )}
           </div>}
+          <SaveOrder order={order} config={config} />
           <ProofUpload number={order.number} phone={phone} onSent={onChange} />
           {over && (
             <Link href="/products" className="btn btn-ghost">
@@ -477,6 +504,7 @@ function StatusView({ order, phone, config, onSent, onRefresh, busy }: { order: 
               </div>
             )}
           </div>
+          <SaveOrder order={order} config={config} />
           {late && <ProofUpload number={order.number} phone={phone} onSent={onSent} />}
           <div className="card history-card">
             <h2 className="card-h">

@@ -314,8 +314,10 @@ describe('reaching the shop from an order', () => {
     await open(order('INSTAPAY', status), 'en', { phoneNumber: '01000000000', contactEmail: 'shop@example.com' });
     expect(within(at()).getByRole('link', { name: /01000000000/ })).toHaveAttribute('href', 'tel:01000000000');
     expect(within(at()).getByRole('link', { name: /shop@example.com/ })).toHaveAttribute('href', 'mailto:shop@example.com');
-    // WhatsApp carries the order's number, so it is not offered a second time without it.
-    expect(document.querySelectorAll('a[href*="wa.me"]')).toHaveLength(1);
+    // Every WhatsApp link here carries the order's number: it is never offered without it.
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href*="wa.me"]')];
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) expect(decodeURIComponent(a.href)).toContain(NUMBER);
   });
 
   it('with no WhatsApp the others still show; with nothing set there is no empty box', async () => {
@@ -324,5 +326,44 @@ describe('reaching the shop from an order', () => {
     cleanup();
     await open(order('COD', 'SHIPPED'), 'en', { whatsappNumber: '', phoneNumber: '  ' });
     expect(screen.queryByTestId('order-contact')).toBeNull();
+  });
+});
+
+/** Owner 2026-12-24: "how can guest that did not copy the order code know anything ?" */
+describe('saving the order on WhatsApp', () => {
+  const save = (locale: 'en' | 'ar' = 'en') => screen.queryByRole('link', { name: new RegExp(messages[locale].order.saveTitle) });
+  const message = (a: HTMLElement | null) => new URL(a!.getAttribute('href')!).searchParams.get('text')!;
+
+  it.each([
+    ['INSTAPAY', 'AWAITING_PAYMENT'], ['INSTAPAY', 'PAYMENT_SUBMITTED'], ['INSTAPAY', 'PAID'], ['INSTAPAY', 'SHIPPED'],
+    ['COD', 'AWAITING_CONFIRMATION'], ['COD', 'CONFIRMED'], ['COD', 'SHIPPED'],
+  ] as const)('%s %s: there, once', async (method, status) => {
+    await open(order(method, status));
+    expect(save()).toBeVisible();
+    expect(new URL(save()!.getAttribute('href')!).pathname).toBe('/201000000000');
+  });
+
+  it.each(['DELIVERED', 'CANCELLED', 'EXPIRED', 'RETURNED'] as const)('%s: nothing is left to follow, so it is gone', async (status) => {
+    await open(order('INSTAPAY', status));
+    expect(save()).toBeNull();
+  });
+
+  it.each(['en', 'ar'] as const)('%s: the message is the number and the link to it in this shop, and nothing about the buyer', async (locale) => {
+    await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
+    const text = message(save(locale));
+    expect(text.split('\n')).toEqual([messages[locale].order.saveMessage.split('\n')[0]!.replace('{number}', NUMBER), `${window.location.origin}/${locale}/order/${NUMBER}`]);
+    for (const secret of [PHONE, PHONE.slice(1), 'Karim', 'Nasr City', '1575', '1,575', 'Y30']) expect(text).not.toContain(secret);
+  });
+
+  it('stays when the time to pay runs out: they may have paid', async () => {
+    await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), holdExpiresAt: new Date(Date.now() - MIN).toISOString() });
+    expect(screen.getByTestId('time-over')).toBeVisible();
+    expect(save()).toBeVisible();
+  });
+
+  it.each(['', '   ', 'soon'])('the office has no WhatsApp number (%j): not there, and the page still is', async (whatsappNumber) => {
+    await open(order('COD', 'CONFIRMED'), 'en', { whatsappNumber });
+    expect(save()).toBeNull();
+    expect(statusCard()).toBeVisible();
   });
 });
