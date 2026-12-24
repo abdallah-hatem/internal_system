@@ -18,7 +18,8 @@
  *     by its id when it does not exist.
  *
  * Test hooks (never in the real API): POST /__mock/reset, POST /__mock/config
- * (merge into config), POST /__mock/orders/:number/status { status, reason? },
+ * (merge into config), POST /__mock/orders/:number/status { status, reason?, daysAgo? }
+ * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago),
  * POST /__mock/products/:slug { stockBand?, priceEgp?, gone? }.
  */
 import http from 'node:http';
@@ -27,6 +28,7 @@ import {
   EGYPT_GOVERNORATES,
   normaliseEgMobile,
   SHOP_HOLD_MINUTES,
+  SHOP_LATE_PROOF_DAYS,
   SHOP_MAX_QTY_PER_LINE,
   SHOP_PROOF_MAX_BYTES,
   shopPaymentProofFieldsSchema,
@@ -75,7 +77,21 @@ function sniff(b: Uint8Array): string | null {
 const piastres = (s: string) => Math.round(Number(s) * 100);
 const money = (p: number) => (p / 100).toFixed(2);
 
-type MockOrder = PublicShopOrder & { phone: string; key: string };
+/** What the API works out as it answers is worked out here too, never stored. */
+type Derived = 'readAt' | 'paidLate' | 'lateProofUntil';
+type MockOrder = Omit<PublicShopOrder, Derived> & { phone: string; key: string; expiredAt: number | null };
+
+/** As the API's `lateProofUntil`: until when an expired InstaPay order still takes the picture of its transfer. */
+function lateProofUntil(o: MockOrder): string | null {
+  if (o.status !== 'EXPIRED' || o.paymentMethod !== 'INSTAPAY' || o.expiredAt === null) return null;
+  const until = o.expiredAt + SHOP_LATE_PROOF_DAYS * 86_400_000;
+  return until > Date.now() ? new Date(until).toISOString() : null;
+}
+
+function paidLate(o: MockOrder): boolean {
+  const expired = o.timeline.findIndex((e) => e.status === 'EXPIRED');
+  return expired >= 0 && o.timeline.slice(expired).some((e) => e.status === 'PAYMENT_SUBMITTED');
+}
 
 export function createMockApi() {
   let config: ShopConfig = structuredClone(CONFIG);
@@ -100,7 +116,8 @@ export function createMockApi() {
     const rest: Partial<MockOrder> = { ...o };
     delete rest.phone;
     delete rest.key;
-    return rest as PublicShopOrder;
+    delete rest.expiredAt;
+    return { ...rest, readAt: new Date().toISOString(), paidLate: paidLate(o), lateProofUntil: lateProofUntil(o) } as PublicShopOrder;
   }
 
   const findOrder = (number: string, rawPhone: unknown) => {
@@ -134,8 +151,9 @@ export function createMockApi() {
     if (method === 'POST' && (m = path.match(/^\/__mock\/orders\/([^/]+)\/status$/))) {
       const o = orders.get(decodeURIComponent(m[1]!));
       if (!o) return notFound('shopOrder', 'Shop order not found');
-      const { status, reason } = (await req.json()) as { status: ShopOrderStatus; reason?: string };
+      const { status, reason, daysAgo = 0 } = (await req.json()) as { status: ShopOrderStatus; reason?: string; daysAgo?: number };
       o.status = status;
+      o.expiredAt = status === 'EXPIRED' ? Date.now() - daysAgo * 86_400_000 : null;
       o.reason = reason ?? null;
       o.timeline.push({ status, at: new Date().toISOString() });
       // As the API: only an InstaPay order awaiting payment shows a deadline; a cash order waits for its call.
@@ -245,6 +263,7 @@ export function createMockApi() {
         timeline: [{ status, at: now.toISOString() }],
         phone: body.buyer.phone,
         key: body.idempotencyKey,
+        expiredAt: null,
       };
       orders.set(number, order);
       byKey.set(body.idempotencyKey, number);
@@ -267,8 +286,10 @@ export function createMockApi() {
       if (bytes.length === 0) return refuse('PROOF_EMPTY', 'No file was sent.');
       if (bytes.length > SHOP_PROOF_MAX_BYTES) return refuse('PROOF_TOO_LARGE', 'The file is larger than 5 MB.', { mb: SHOP_PROOF_MAX_BYTES / 1048576 });
       if (!sniff(bytes)) return refuse('PROOF_TYPE', 'Send a photo (JPEG, PNG, WebP, HEIC) or a PDF of the transfer.');
-      if (o.status === 'EXPIRED') return refuse('SHOP_ORDER_EXPIRED', `Order ${o.number} expired: its hold ran out before it was paid or confirmed.`, { order: o.number });
-      if (o.status !== 'AWAITING_PAYMENT') return refuse('ORDER_NOT_AWAITING_PAYMENT', `Order ${o.number} is ${o.status}, so a payment proof cannot be sent for it.`, { order: o.number, status: o.status });
+      // Late, an InstaPay order still takes it for SHOP_LATE_PROOF_DAYS (2026-12-24); past that, not here.
+      const late = lateProofUntil(o) !== null;
+      if (o.status === 'EXPIRED' && o.paymentMethod === 'INSTAPAY' && !late) return refuse('SHOP_ORDER_EXPIRED', `Order ${o.number} expired more than ${SHOP_LATE_PROOF_DAYS} days ago, so a picture is no longer taken for it here.`, { order: o.number });
+      if (o.status !== 'AWAITING_PAYMENT' && !late) return refuse('ORDER_NOT_AWAITING_PAYMENT', `Order ${o.number} is ${o.status}, so a payment proof cannot be sent for it.`, { order: o.number, status: o.status });
       o.status = 'PAYMENT_SUBMITTED';
       o.proofsSent += 1;
       o.holdExpiresAt = null;

@@ -1608,7 +1608,8 @@
     "PAYMENT_REVERSED": "{by} reversed {amount} EGP from {shop}: {reason}",
     "ORDER_CANCELLED": "{by} cancelled {orderNo} for {shop} ({total} EGP)",
     "SHOP_ORDER_PLACED": "New shop order {number} from {buyer}",
-    "SHOP_PAYMENT_PROOF_SENT": "{buyer} sent InstaPay proof for {number} — check the money arrived"
+    "SHOP_PAYMENT_PROOF_SENT": "{buyer} sent InstaPay proof for {number} — check the money arrived",
+    "SHOP_PAYMENT_PROOF_LATE": "Late payment: {buyer} sent InstaPay proof for {number} after the time to pay — check the money arrived"
   },
   "notificationInbox": {
     "filters": "Show",
@@ -2710,6 +2711,7 @@
     "TRANSFER_UNDO_REMAINDER": "This move kept {cycle} open; undo it with “Undo keep open” on the remainder cycle page.",
     "EXIT_REMAINDER_OPEN": "{cycle} is open as a remainder; an investor cannot be paid out and removed while it is. Settle it, or undo keep open, first.",
     "SHOP_ORDER_EXPIRED": "Order {order} expired: its hold ran out before it was paid or confirmed.",
+    "SHOP_PAID_LATE_NO_STOCK": "The payment for {order} came late and {product} was sold meanwhile. Cancel the order and send the money back by InstaPay.",
     "SHOP_ORDER_WRONG_STATUS": "Order {order} is {status}, so this cannot be done on it now.",
     "STALE_VERSION": "Order {order} was changed by someone else meanwhile. Open it again.",
     "SPAM": "This order looks automated and was refused.",
@@ -4534,6 +4536,7 @@
     "holdReleased": "Stock no longer held — confirming re-checks it",
     "holdReleasedShort": "No longer held",
     "holdExpired": "Hold ran out",
+    "paidLate": "Paid late",
     "needsAction": "Needs action",
     "openOrder": "Open order {number}",
     "noOrders": "No online orders yet",
@@ -4580,6 +4583,8 @@
       "proofFailed": "This proof could not be loaded.",
       "proofAlt": "Payment proof sent {at}",
       "checkTheBank": "Check the money is in the account before pressing Payment received — a screenshot alone is not proof.",
+      "lateHeld": "The transfer's picture came after the time to pay ran out. The units were still in stock and are held for this order again.",
+      "lateNotHeld": "The transfer's picture came after the time to pay ran out, and the units are no longer held. If they were sold, cancel the order and send the money back.",
       "sale": "Sale",
       "customer": "Customer",
       "noLinkedSale": "No sale is linked to this order.",
@@ -4605,7 +4610,9 @@
     "back": "Back",
     "effect": {
       "paymentReceived": "Records {total} received by InstaPay and creates the sale for {buyer}.",
+      "paymentReceivedLate": "Records {total} received by InstaPay and creates the sale for {buyer}. The payment came late and its units are not held, so the stock is taken now — refused if it sold meanwhile.",
       "paymentNotFound": "No money is recorded. The order goes back to awaiting payment, its units stay held for another {minutes} minutes, and {buyer} is told why.",
+      "paymentNotFoundLate": "No money is recorded. The order goes back to expired, its units go back on sale, and {buyer} is told why. They can still send the right picture for {days} days.",
       "confirm": "Creates the sale for {buyer}, unpaid, on the held units. {total} is collected in cash on delivery.",
       "confirmLapsed": "Creates the sale for {buyer}, unpaid. Its hold ran out, so the stock is taken now — refused if it sold meanwhile. {total} is collected in cash on delivery.",
       "shipCod": "No money moves now. The courier collects {total} in cash on delivery.",

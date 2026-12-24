@@ -206,17 +206,20 @@ test('an InstaPay order with no proof expires 20 minutes after it is placed, and
   pastDeadline(order.number);
   await page.reload();
   await expect(page.getByTestId('order-status')).toContainText('انتهت المهلة');
-  await expect(page.getByText('أُلغي هذا الطلب لأنه لم يُدفع أو يُؤكَّد في الوقت المحدد. يمكنك الطلب من جديد.')).toBeVisible();
+  await expect(page.getByTestId('order-status')).toContainText('إذا كنت قد حوّلت المبلغ فلا تدفع مرة أخرى');
+  await expect(page.locator('.amt')).toHaveCount(0);
   expect((await o.orderByNumber(order.number)).status).toBe('EXPIRED');
-  // A proof sent now is refused with the code, and the units are free again.
-  const late = await request.post(`${API}/public/shop/orders/${order.number}/payment-proof`, {
-    multipart: { phone, file: { name: 'transfer.png', mimeType: 'image/png', buffer: PNG } },
-  });
-  expect(late.status()).toBe(400);
-  expect((await body<Refusal>(late)).error.code).toBe('SHOP_ORDER_EXPIRED');
+  // The units are free again: someone else takes one.
   const again = await placeViaApi(request, orderBody({ productId: q58.id, qty: 1, phone: newPhone() }));
   expect(again.status(), await again.text()).toBe(201);
   placed.push((await body<{ data: PublicShopOrder }>(again)).data.number);
+  // The picture is still taken, and the rider is told it is late and not to pay again (2026-12-24).
+  await page.locator('#proof-file').setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: 'أرسل إثبات الدفع' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('وصلتنا الصورة بعد انتهاء مهلة الدفع');
+  const seen = await o.orderByNumber(order.number);
+  // Fewer than it asked for are left, so none are set aside for it.
+  expect([seen.status, seen.paidLate, seen.unitsHeld]).toEqual(['PAYMENT_SUBMITTED', true, false]);
 });
 
 test('an address the shop does not have answers 404, not 200, in both languages', async ({ page }) => {

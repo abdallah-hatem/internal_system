@@ -4,7 +4,7 @@ import type {
   ShopOrderStatus,
   ShopPaymentMethod,
 } from '@/shared-contract/shop';
-import { SHOP_HOLD_MINUTES } from '@/shared-contract/shop';
+import { SHOP_HOLD_MINUTES, SHOP_LATE_PROOF_DAYS } from '@/shared-contract/shop';
 import { api } from './api';
 
 /**
@@ -62,6 +62,10 @@ export function allowedActions(order: Pick<OfficeShopOrder, 'status' | 'paymentM
   return SHOP_ACTIONS.filter((a) => FROM[a][order.paymentMethod].includes(order.status));
 }
 
+/** Paid after its time ran out, and still going on: an order that ended is not "paid". */
+export const isPaidLate = (order: Pick<OfficeShopOrder, 'status' | 'paidLate'>) =>
+  order.paidLate && order.status !== 'EXPIRED' && order.status !== 'CANCELLED';
+
 export const needsAction = (status: ShopOrderStatus) => NEEDS_ACTION.includes(status);
 
 /** Cancelling a paid order is a refund: the partner sent the money back, and says so. */
@@ -75,15 +79,16 @@ export const cancelIsRefund = (order: Pick<OfficeShopOrder, 'status'>) => order.
 export function moneyEffect(
   action: ShopAction,
   order: Pick<OfficeShopOrder, 'status' | 'paymentMethod' | 'saleOrderId'> &
-    Partial<Pick<OfficeShopOrder, 'holdExpiresAt'>>,
+    Partial<Pick<OfficeShopOrder, 'holdExpiresAt' | 'paidLate' | 'unitsHeld'>>,
   now: number = Date.now(),
 ): string {
   const cod = order.paymentMethod === 'COD';
   switch (action) {
     case 'payment-received':
-      return 'paymentReceived';
+      // A late payment's units may have been sold (§24, 2026-12-24): then the stock is taken now.
+      return order.paidLate && !order.unitsHeld ? 'paymentReceivedLate' : 'paymentReceived';
     case 'payment-not-found':
-      return 'paymentNotFound';
+      return order.paidLate ? 'paymentNotFoundLate' : 'paymentNotFound';
     case 'confirm':
       // Past its hold a cash order's stock is taken again, and may be gone (§24, GUESS 2026-12-17).
       return holdState({ holdExpiresAt: null, ...order }, now).kind === 'released' ? 'confirmLapsed' : 'confirm';
@@ -134,6 +139,7 @@ export function holdState(
 }
 
 export const HOLD_MINUTES = SHOP_HOLD_MINUTES;
+export const LATE_PROOF_DAYS = SHOP_LATE_PROOF_DAYS;
 
 // ─── The API ───────────────────────────────────────────────────────────
 

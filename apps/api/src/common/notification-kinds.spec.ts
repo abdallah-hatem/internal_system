@@ -19,7 +19,10 @@ describe('notification kinds', () => {
       ),
     );
     // Raised through a variable (shop-orders.service), so named here.
-    raised.add('SHOP_ORDER_PLACED').add('SHOP_PAYMENT_PROOF_SENT');
+    raised
+      .add('SHOP_ORDER_PLACED')
+      .add('SHOP_PAYMENT_PROOF_SENT')
+      .add('SHOP_PAYMENT_PROOF_LATE');
     expect(raised.size).toBeGreaterThan(15);
     // About the server, not the business: it shows under All only.
     raised.delete('BACKUP_MISSED');

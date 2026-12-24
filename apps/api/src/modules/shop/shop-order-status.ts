@@ -1,7 +1,8 @@
 import { badRequest, conflict } from '../../common/api-error';
-import type {
-  ShopOrderStatus,
-  ShopPaymentMethod,
+import {
+  SHOP_LATE_PROOF_DAYS,
+  type ShopOrderStatus,
+  type ShopPaymentMethod,
 } from '../../shared-contract/shop';
 
 /**
@@ -14,6 +15,8 @@ import type {
  *   InstaPay: EXPIRED when the hold runs out with no proof sent. A cash order
  *             is not expired by the clock (GUESS 2026-12-17): its hold lapses,
  *             its units go back, and it waits for the call.
+ *             EXPIRED → PAYMENT_SUBMITTED when the buyer's picture arrives late
+ *             (2026-12-24, `takesProof`); not found, it is EXPIRED again.
  *
  * One table, read by every office action and by the tests, so a status the
  * table does not allow cannot be reached by choosing another button.
@@ -31,6 +34,8 @@ interface Move {
   /** The statuses the action starts from, per payment method. */
   from: Record<ShopPaymentMethod, readonly ShopOrderStatus[]>;
   to: ShopOrderStatus;
+  /** Where a payment that came late goes instead: its time to pay is already over. */
+  toWhenLate?: ShopOrderStatus;
 }
 
 export const SHOP_MOVES: Record<ShopAction, Move> = {
@@ -41,6 +46,8 @@ export const SHOP_MOVES: Record<ShopAction, Move> = {
   'payment-not-found': {
     from: { INSTAPAY: ['PAYMENT_SUBMITTED'], COD: [] },
     to: 'AWAITING_PAYMENT',
+    // GUESS 2026-12-24: a late one had no time left to give back.
+    toWhenLate: 'EXPIRED',
   },
   confirm: {
     from: { INSTAPAY: [], COD: ['AWAITING_CONFIRMATION'] },
@@ -115,6 +122,77 @@ export function holdLapsed(
 }
 
 /**
+ * True when the transfer's picture arrived after the time to pay ran out: the
+ * history has the order EXPIRED and a picture after it. Read from the history,
+ * oldest first, so the fact has no column of its own to disagree with.
+ */
+export function paidLate(
+  events: readonly { status: ShopOrderStatus }[],
+): boolean {
+  const expired = events.findIndex((e) => e.status === 'EXPIRED');
+  return (
+    expired >= 0 &&
+    events.slice(expired).some((e) => e.status === 'PAYMENT_SUBMITTED')
+  );
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Until when an expired InstaPay order still takes the picture of its transfer; null once it does not. */
+export function lateProofUntil(
+  order: {
+    status: ShopOrderStatus;
+    paymentMethod: ShopPaymentMethod;
+    holdExpiresAt: Date | null;
+  },
+  now = new Date(),
+): Date | null {
+  if (
+    order.status !== 'EXPIRED' ||
+    order.paymentMethod !== 'INSTAPAY' ||
+    !order.holdExpiresAt
+  )
+    return null;
+  const until = order.holdExpiresAt.getTime() + SHOP_LATE_PROOF_DAYS * DAY;
+  return until > now.getTime() ? new Date(until) : null;
+}
+
+/**
+ * Whether the order takes the picture of a transfer now: in time, late, or a
+ * coded refusal. Late is up to SHOP_LATE_PROOF_DAYS after the time to pay ran
+ * out (2026-12-24: the money may have been sent, so the picture is never
+ * thrown away). Past that the buyer writes to us; a cancelled order takes none.
+ */
+export function takesProof(
+  order: {
+    number: string;
+    status: ShopOrderStatus;
+    paymentMethod: ShopPaymentMethod;
+    holdExpiresAt: Date | null;
+  },
+  now = new Date(),
+): 'IN_TIME' | 'LATE' {
+  if (order.status === 'AWAITING_PAYMENT' && !isLapsed(order, now))
+    return 'IN_TIME';
+  const status = isLapsed(order, now) ? 'EXPIRED' : order.status;
+  if (status !== 'EXPIRED' || order.paymentMethod !== 'INSTAPAY') {
+    throw badRequest(
+      'ORDER_NOT_AWAITING_PAYMENT',
+      `Order ${order.number} is ${order.status}, so a payment proof cannot be sent for it.`,
+      { order: order.number, status: order.status },
+    );
+  }
+  if (!lateProofUntil({ ...order, status }, now)) {
+    throw badRequest(
+      'SHOP_ORDER_EXPIRED',
+      `Order ${order.number} expired more than ${SHOP_LATE_PROOF_DAYS} days ago, so a picture is no longer taken for it here.`,
+      { order: order.number },
+    );
+  }
+  return 'LATE';
+}
+
+/**
  * The status an action takes the order to, or a coded refusal.
  *
  * A lapsed hold is EXPIRED whatever the row still says: the deadline is what
@@ -127,6 +205,8 @@ export function nextStatus(
     paymentMethod: ShopPaymentMethod;
     holdExpiresAt: Date | null;
     version: number;
+    /** `paidLate` of its history. */
+    paidLate?: boolean;
   },
   action: ShopAction,
   version: number,
@@ -154,5 +234,5 @@ export function nextStatus(
       { order: order.number, status: order.status, action },
     );
   }
-  return move.to;
+  return (order.paidLate && move.toWhenLate) || move.to;
 }

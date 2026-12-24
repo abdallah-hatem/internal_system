@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import net from 'node:net';
 import path from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { API, newPhone, office, PNG } from './support';
+import { API, newPhone, office, pastDeadline, PNG } from './support';
 
 /**
  * The mock (mock/server.ts) must answer as the real API does, or the site's
@@ -158,6 +158,28 @@ test('the mock answers every public shop request as the real API does', async ({
   await both('proof: a text file called .png', async (_s, x) => proof(x, { phone, file: { name: 'a.png', bytes: Buffer.from('hello, not an image') } }), st);
   await both('proof: sent', async (_s, x) => proof(x, { phone, file: { name: 'a.png', bytes: PNG } }), st, (s) => expect((s.data as { status: string }).status).toBe('PAYMENT_SUBMITTED'));
   await both('proof: sent again', async (_s, x) => proof(x, { phone, file: { name: 'a.png', bytes: PNG } }), st);
+
+  // Late (2026-12-24): the time to pay ran out, a minute ago and then over a week ago.
+  const late = await both('order: a second one', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone) }), st);
+  const [realNo, mockNo] = [late.real, late.mock].map((s) => (s.data as { number: string }).number) as [string, string];
+  created.push(realNo);
+  const at = { real: { number: realNo }, mock: { number: mockNo } };
+  const expire = async (daysAgo: number) => {
+    pastDeadline(realNo, daysAgo * 24 * 60 + 1);
+    await request.post(`${MOCK}/__mock/orders/${mockNo}/status`, { data: { status: 'EXPIRED', daysAgo } });
+  };
+  const read = async (_s: Side, x: Record<string, string>): Promise<Call> => ({ method: 'GET', path: `/public/shop/orders/${x.number}?phone=${phone}` });
+  const send = async (_s: Side, x: Record<string, string>) => proof(x, { phone, file: { name: 'a.png', bytes: PNG } });
+  const said = (s: Shape) => {
+    const d = s.data as { status: string; paidLate: boolean; lateProofUntil: string | null };
+    return [d.status, d.paidLate, d.lateProofUntil !== null];
+  };
+  await expire(8);
+  await both('read: expired over a week ago', read, at, (s) => expect(said(s)).toEqual(['EXPIRED', false, false]));
+  await both('proof: over a week late', send, at);
+  await expire(0);
+  await both('read: expired just now', read, at, (s) => expect(said(s)).toEqual(['EXPIRED', false, true]));
+  await both('proof: late', send, at, (s) => expect(said(s)).toEqual(['PAYMENT_SUBMITTED', true, false]));
 
   const o = await office(request);
   for (const n of created) await o.cancelOpen(n);

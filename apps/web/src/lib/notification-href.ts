@@ -75,6 +75,7 @@ export function notificationHref(
     // the order itself, opened on Online orders.
     case 'SHOP_ORDER_PLACED':
     case 'SHOP_PAYMENT_PROOF_SENT':
+    case 'SHOP_PAYMENT_PROOF_LATE':
       return payload.shopOrderId ? `/online-orders?order=${payload.shopOrderId}` : '/online-orders';
 
     case 'PAYMENT_RECEIVED':

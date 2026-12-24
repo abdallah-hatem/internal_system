@@ -13,6 +13,9 @@ export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder 
     paymentMethod: 'INSTAPAY',
     createdAt: '2026-12-17T09:00:00.000Z',
     holdExpiresAt: null,
+    readAt: '2026-12-17T09:35:00.000Z',
+    paidLate: false,
+    lateProofUntil: null,
     buyerName: 'Mostafa Adel',
     governorate: 'GIZ',
     city: 'Dokki',
@@ -42,6 +45,7 @@ export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder 
     customerId: null,
     saleOrderId: null,
     saleOrderNo: null,
+    unitsHeld: true,
     proofs: [],
     history: [
       { status: 'AWAITING_PAYMENT', at: '2026-12-17T09:00:00.000Z', by: null, note: null },

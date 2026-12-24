@@ -1,7 +1,9 @@
 import type { PublicShopOrder, ShopOrderStatus } from '@sf/shared';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { formatDateTime } from '@/lib/dates';
 import { rememberOrderPhone } from '@/lib/session';
 import { config } from '@/test/fixtures';
 import { messages, renderIntl } from '@/test/render';
@@ -18,6 +20,9 @@ const NUMBER = 'SF-1234567';
 const PHONE = '01012345678';
 const orderConfig = { instapay: config.instapay, whatsappNumber: '201000000000', deliveryFees: config.deliveryFees };
 
+const MIN = 60e3;
+const DAY = 86_400e3;
+
 function order(paymentMethod: 'INSTAPAY' | 'COD', status: ShopOrderStatus, past: ShopOrderStatus[] = []): PublicShopOrder {
   const at = '2026-12-17T10:00:00.000Z';
   return {
@@ -25,7 +30,10 @@ function order(paymentMethod: 'INSTAPAY' | 'COD', status: ShopOrderStatus, past:
     status,
     paymentMethod,
     createdAt: at,
-    holdExpiresAt: status === 'AWAITING_PAYMENT' ? new Date(Date.now() + 15 * 60e3).toISOString() : null,
+    holdExpiresAt: status === 'AWAITING_PAYMENT' ? new Date(Date.now() + 15 * MIN).toISOString() : null,
+    readAt: new Date().toISOString(),
+    paidLate: false,
+    lateProofUntil: null,
     buyerName: 'Karim',
     governorate: 'CAI',
     city: 'Nasr City',
@@ -150,5 +158,128 @@ describe('after the transfer picture is sent', () => {
     await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
     expect(top).not.toHaveBeenCalled();
     top.mockRestore();
+  });
+});
+
+/**
+ * The time to pay ran out (2026-12-24). The buyer may have sent the money: they were shown where to send it to the last
+ * second and after, their picture was refused, and they were told to order again.
+ */
+describe('the time to pay runs out', () => {
+  const choose = () => fireEvent.change(document.querySelector<HTMLInputElement>('input[type=file]')!, { target: { files: [new File(['x'], 'transfer.jpg', { type: 'image/jpeg' })] } });
+  const send = () => fireEvent.submit(document.querySelector<HTMLInputElement>('#proof-ref')!.closest('form')!);
+  const pass = (ms: number) => {
+    // The page's own clock starts in an effect: let it start before time moves.
+    act(() => {});
+    act(() => void vi.advanceTimersByTime(ms));
+  };
+  const text = () => document.body.textContent!;
+  const address = config.instapay!.address;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.mocked(api.sendProof).mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each(['en', 'ar'] as const)('while the page is open (%s): where and how much to transfer goes, the picture chosen stays and can be sent', async (locale) => {
+    const m = messages[locale].order;
+    await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
+    choose();
+    expect(text()).toContain(address);
+    expect(screen.queryByTestId('time-over')).toBeNull();
+
+    pass(15 * MIN - 1000);
+    expect(screen.getByTestId('instapay-details')).toBeVisible();
+    pass(2000);
+    expect(screen.queryByTestId('instapay-details')).toBeNull();
+    expect(text()).not.toContain(address);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByTestId('time-over')).toHaveTextContent(m.timeOverBody);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(m.timeOverTitle);
+    // Never told to transfer, only to send the picture of one already made.
+    expect(text()).not.toContain(m.placedTitle);
+
+    expect(screen.getByTestId('proof-file')).toHaveTextContent('transfer.jpg');
+    vi.mocked(api.sendProof).mockResolvedValue({ ...order('INSTAPAY', 'PAYMENT_SUBMITTED', ['AWAITING_PAYMENT', 'EXPIRED']), paidLate: true });
+    send();
+    expect(await screen.findByTestId('order-status')).toHaveTextContent(m.proofSentLate);
+    expect(api.sendProof).toHaveBeenCalledTimes(1);
+  });
+
+  it('opened when it is already over: the details are never shown', async () => {
+    await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), holdExpiresAt: new Date(Date.now() - 1000).toISOString() });
+    expect(screen.queryByTestId('instapay-details')).toBeNull();
+    expect(screen.getByTestId('time-over')).toBeVisible();
+  });
+
+  it('is counted by the shop\'s clock: a phone an hour fast or slow has the same 15 minutes', async () => {
+    for (const wrong of [60 * MIN, -60 * MIN]) {
+      const shop = Date.now() - wrong;
+      await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), readAt: new Date(shop).toISOString(), holdExpiresAt: new Date(shop + 15 * MIN).toISOString() });
+      pass(15 * MIN - 2000);
+      expect(screen.getByTestId('instapay-details')).toBeVisible();
+      expect(screen.getAllByRole('timer')[0]).toHaveTextContent(/^00:0\d$/);
+      pass(4000);
+      expect(screen.queryByTestId('instapay-details')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('an expired order takes the picture for as long as the shop says, and says until when', async () => {
+    const until = new Date(Date.now() + 7 * DAY).toISOString();
+    await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), lateProofUntil: until });
+    expect(statusCard()).toHaveTextContent(en.status.EXPIREDBodySend.replace('{time}', formatDateTime(until, 'en')));
+    expect(statusCard()).toHaveTextContent(/do not pay again/i);
+    choose();
+    vi.mocked(api.sendProof).mockResolvedValue({ ...order('INSTAPAY', 'PAYMENT_SUBMITTED', ['AWAITING_PAYMENT', 'EXPIRED']), paidLate: true });
+    send();
+    await waitFor(() => expect(statusCard()).toHaveTextContent(en.order.proofSentLate));
+    expect(vi.mocked(api.sendProof).mock.calls[0]).toEqual([NUMBER, expect.objectContaining({ phone: PHONE })]);
+  });
+
+  it('once the days are over: no form, but still not "order again" alone — who to write to', async () => {
+    await open(order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']));
+    expect(document.querySelector('input[type=file]')).toBeNull();
+    expect(statusCard()).toHaveTextContent(en.status.EXPIREDBodyWrite);
+    expect(statusCard()).toHaveTextContent(/WhatsApp/);
+  });
+
+  it('not found after a late picture: the reason, and the form again', async () => {
+    await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED']), paidLate: true, reason: 'Nothing arrived', lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() });
+    expect(statusCard()).toHaveTextContent(en.order.notFoundLate);
+    expect(statusCard()).toHaveTextContent('Nothing arrived');
+    expect(document.querySelector('input[type=file]')).not.toBeNull();
+  });
+
+  it('a cash order that expired never speaks of a transfer', async () => {
+    await open(order('COD', 'EXPIRED', ['AWAITING_CONFIRMATION']));
+    expect(text()).not.toMatch(/transfer|InstaPay|pay again/i);
+    expect(document.querySelector('input[type=file]')).toBeNull();
+  });
+});
+
+describe('order page: what it says about money that has not arrived', () => {
+  it('a picture in time is not called late', async () => {
+    await open(order('INSTAPAY', 'PAYMENT_SUBMITTED', ['AWAITING_PAYMENT']));
+    expect(statusCard()).toHaveTextContent(en.order.proofSent);
+    expect(statusCard()).not.toHaveTextContent(/ran out/);
+  });
+
+  it('"not found" names the time to send the right picture by, and says not to pay twice', async () => {
+    const o = { ...order('INSTAPAY', 'AWAITING_PAYMENT', ['PAYMENT_SUBMITTED']), reason: 'Nothing arrived' };
+    await open(o);
+    const said = en.order.notFoundPayment.replace('{time}', formatDateTime(o.holdExpiresAt!, 'en'));
+    expect(document.body.textContent).toContain(said);
+    expect(said).toMatch(/do not pay again/);
+  });
+
+  it.each(['EXPIRED', 'CANCELLED'] as const)('%s never says the payment is done', async (status) => {
+    await open(order('INSTAPAY', status, ['AWAITING_PAYMENT']));
+    expect(document.body.textContent).not.toContain(en.order.safeBodyPaid);
   });
 });

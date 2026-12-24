@@ -26,7 +26,7 @@ import {
   shopOrderKey,
   type ShopAction,
 } from '@/lib/shop-orders';
-import { ShopStatusPill } from './shop-status-pill';
+import { PaidLatePill, ShopStatusPill } from './shop-status-pill';
 import { ShopActionDialog } from './shop-action-dialog';
 import { WhatsappResult } from './whatsapp-result';
 import { HoldLeft } from './hold-left';
@@ -175,6 +175,7 @@ export function OnlineOrderDetail({
           <span className="flex flex-wrap items-center gap-2">
             <LatinText className="font-mono font-bold">{order.number}</LatinText>
             <ShopStatusPill status={order.status} />
+            <PaidLatePill order={order} />
           </span>
         }
         onClose={onClose}
@@ -218,6 +219,12 @@ export function OnlineOrderDetail({
               <HoldLeft order={order} withLabel />
             </div>
           </div>
+
+          {order.paidLate && order.status === 'PAYMENT_SUBMITTED' && (
+            <p data-testid="late-payment" className="rounded-lg bg-warning/15 px-3 py-2 text-sm text-foreground">
+              {td(order.unitsHeld ? 'lateHeld' : 'lateNotHeld')}
+            </p>
+          )}
 
           {order.reason && (
             <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">

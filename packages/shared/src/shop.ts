@@ -72,6 +72,11 @@ export const SHOP_MAX_LINES = 20;
  * The buyer is never told items are held for them — only the deadline to pay.
  */
 export const SHOP_HOLD_MINUTES = 20;
+/**
+ * Days after the time to pay ran out in which the InstaPay picture is still taken, as a late payment (§24, GUESS
+ * 2026-12-24). Money that was sent is never turned away because the page was closed; past this the buyer writes to us.
+ */
+export const SHOP_LATE_PROOF_DAYS = 7;
 
 // ─── Catalogue ─────────────────────────────────────────────────────────────
 
@@ -269,6 +274,8 @@ export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
  * Either:   CANCELLED (by the office, with a reason)
  * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never expires on the clock: its hold lapses and it
  *           waits for the call.
+ *           EXPIRED → PAYMENT_SUBMITTED when the picture arrives within SHOP_LATE_PROOF_DAYS (`paidLate`), and back to
+ *           EXPIRED when the office does not find that money (2026-12-24).
  */
 export const shopOrderStatusSchema = z.enum([
   'AWAITING_PAYMENT',
@@ -329,6 +336,12 @@ export const publicShopOrderSchema = z.object({
   createdAt: z.string(),
   /** While AWAITING_PAYMENT: the deadline to send the proof. Null otherwise (a cash order has no deadline to show). */
   holdExpiresAt: z.string().nullable(),
+  /** The API's clock as it answered: what is left to pay is counted from it, never from a phone set to the wrong hour. */
+  readAt: z.string(),
+  /** The transfer's picture arrived after the time to pay ran out. */
+  paidLate: z.boolean(),
+  /** While EXPIRED: until when the picture of a transfer is still taken. Null when it is not taken any more. */
+  lateProofUntil: z.string().nullable(),
   buyerName: z.string(),
   governorate: governorateCodeSchema,
   city: z.string(),
@@ -370,6 +383,8 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   /** Set once the order became a sale (payment received, or COD confirmed). */
   saleOrderId: z.string().uuid().nullable(),
   saleOrderNo: z.string().nullable(),
+  /** Its units are set aside now. False on a late payment whose units were sold meanwhile. */
+  unitsHeld: z.boolean(),
   proofs: z.array(
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),

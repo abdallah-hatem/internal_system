@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { filterShows, pickFilter } from '@/components/ui/list-filters.testing';
@@ -117,6 +117,23 @@ describe('the Online orders list', () => {
     expect(shown.map((r) => r.getAttribute('data-needs-action'))).toEqual(['true', 'true', null, null]);
     const listCall = get.mock.calls.find(([u, p]) => u === '/shop/orders' && p.pageSize !== 1)!;
     expect(listCall[1]).not.toHaveProperty('status');
+  });
+
+  it('a payment that came late is marked on its row, and read out with it', async () => {
+    rows = [
+      makeOrder({ id: id(1), number: 'SHOP-1', paidLate: true }),
+      makeOrder({ id: id(2), number: 'SHOP-2' }),
+      makeOrder({ id: id(3), number: 'SHOP-3', paidLate: true, status: 'EXPIRED' }),
+    ];
+    render(wrap(<OnlineOrdersList />));
+    const shown = await screen.findAllByTestId('online-order-row');
+    expect(shown.map((r) => within(r).queryByTestId('paid-late')?.textContent)).toEqual([
+      en.onlineOrders.paidLate,
+      undefined,
+      undefined,
+    ]);
+    expect(document.getElementById(`order-summary-${id(1)}`)?.textContent).toContain(en.onlineOrders.paidLate);
+    expect(document.getElementById(`order-summary-${id(2)}`)?.textContent).not.toContain(en.onlineOrders.paidLate);
   });
 
   it('the To ship card requests both preparing statuses', async () => {

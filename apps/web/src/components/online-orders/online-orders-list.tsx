@@ -23,12 +23,12 @@ import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
 import { useServerList } from '@/lib/server-list';
-import { SHOP_ORDERS_KEY, needsAction } from '@/lib/shop-orders';
+import { SHOP_ORDERS_KEY, isPaidLate, needsAction } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail, governorateName } from './online-order-detail';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
-import { ShopStatusPill } from './shop-status-pill';
+import { PaidLatePill, ShopStatusPill } from './shop-status-pill';
 import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter } from './status-filters';
 
 /**
@@ -229,7 +229,9 @@ export function OnlineOrdersList() {
                     )}
                   >
                     <span id={`order-summary-${o.id}`} className="sr-only">
-                      {o.buyerName} · {codeLabel('shopOrderStatus', o.status)} · <Money value={o.totalEgp} />
+                      {o.buyerName} · {codeLabel('shopOrderStatus', o.status)} ·{' '}
+                      {isPaidLate(o) && `${t('paidLate')} · `}
+                      <Money value={o.totalEgp} />
                     </span>
                     <span className="flex min-w-0 items-center gap-3">
                       <span
@@ -271,6 +273,7 @@ export function OnlineOrdersList() {
                     </span>
                     <span className="col-start-2 row-start-1 flex min-w-0 flex-col items-end gap-1 text-xs @min-[55rem]:col-auto @min-[55rem]:row-auto @min-[55rem]:max-w-none @min-[55rem]:items-start">
                       <ShopStatusPill status={o.status} className="whitespace-normal text-start" />
+                      <PaidLatePill order={o} />
                       <HoldLeft order={o} compact withLabel />
                     </span>
                     <span className="col-start-2 row-start-2 text-end @min-[55rem]:col-auto @min-[55rem]:row-auto">

@@ -332,6 +332,8 @@
     "needFile": "Choose the transfer screenshot first.",
     "payBy": "Pay by {time}. Once you send the proof, we check it and confirm your order.",
     "expiredHold": "The time to pay has passed.",
+    "timeOverTitle": "The time to pay has run out",
+    "timeOverBody": "Already transferred? Do not pay again: send the picture of the transfer here and we will check it. If you have not transferred, do not do it now. You can order again.",
     "nextTitle": "After you send the proof",
     "next1Title": "We check our account",
     "next1Body": "We make sure the money really arrived, not from the screenshot alone.",
@@ -356,8 +358,10 @@
     "statusTitle": "Order {number}",
     "statusLead": "Placed {date}.",
     "proofSent": "Proof received. We are checking our account now.",
+    "proofSentLate": "We received your picture after the time to pay ran out. We are checking our account now. Do not pay again.",
     "reasonLabel": "Our note",
-    "notFoundPayment": "We could not find your transfer. Check the amount and send the proof again.",
+    "notFoundPayment": "We could not find your transfer. Check it and send the right picture before {time}. If you already paid, do not pay again.",
+    "notFoundLate": "We could not find your transfer. Check it and send the right picture. If you already paid, do not pay again.",
     "trip": "Order progress",
     "timeline": "History",
     "paidWith": "Payment: {method}",
@@ -383,6 +387,8 @@
     "EXPIRED": "Expired",
     "CANCELLEDBody": "This order was cancelled. Nothing more is needed from you.",
     "EXPIREDBody": "This order was cancelled because it wasn't paid or confirmed in time. You can order again.",
+    "EXPIREDBodySend": "The time to pay ran out, so this order was cancelled. If you already transferred, do not pay again: send the picture of the transfer here, until {time}. If you did not pay, you can order again.",
+    "EXPIREDBodyWrite": "The time to pay ran out, so this order was cancelled. If you already transferred, do not pay again: send us the order number on WhatsApp. If you did not pay, you can order again.",
     "RETURNEDBody": "The order came back to us and nothing was charged.",
     "DELIVEREDBody": "Delivered. Ride safe!",
     "orderAgain": "Order again",
@@ -458,7 +464,7 @@
     "STOCK_TAKEN_MEANWHILE": "Someone bought some of that stock while your order was being placed. Try again.",
     "SHOP_QTY_LIMIT": "At most {max} of one product per order. Lower the quantity.",
     "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for an order with another phone number. Press Place order again to start a new one.",
-    "SHOP_ORDER_EXPIRED": "This order expired: it wasn't paid in time. Place it again.",
+    "SHOP_ORDER_EXPIRED": "The time to send a picture for this order has passed. If you already transferred, do not pay again: send us the order number on WhatsApp.",
     "thisProduct": "this product"
   }
 }

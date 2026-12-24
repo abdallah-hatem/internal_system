@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type and RefundMethod an enum value; neither is data access
 import { Prisma, RefundMethod } from '@prisma/client';
 
@@ -26,13 +26,41 @@ import {
   type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
-import { NEEDS_ACTION, nextStatus, type ShopAction } from './shop-order-status';
+import {
+  NEEDS_ACTION,
+  nextStatus,
+  paidLate,
+  type ShopAction,
+} from './shop-order-status';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
 type Tx = Prisma.TransactionClient;
-type Row = Prisma.ShopOrderGetPayload<{ include: { lines: true } }>;
+/** What an action reads of the order, under its lock. */
+const ROW_INCLUDE = {
+  lines: true,
+  events: { select: { status: true }, orderBy: { at: 'asc' as const } },
+} satisfies Prisma.ShopOrderInclude;
+type Row = Prisma.ShopOrderGetPayload<{ include: typeof ROW_INCLUDE }> & {
+  /** Its picture came after the time to pay ran out (`shop-order-status.ts`). */
+  paidLate: boolean;
+};
 type Sale = Awaited<ReturnType<SalesService['createConfirmedWithin']>>;
+
+/** The money came late and its units were sold meanwhile: what the partner does about it, not a bare "not enough". */
+function lateWithoutStock(order: string, err: unknown): unknown {
+  const body =
+    err instanceof HttpException
+      ? (err.getResponse() as { code?: string; params?: { product?: string } })
+      : undefined;
+  if (body?.code !== 'NOT_ENOUGH_STOCK') return err;
+  const product = body.params?.product ?? '';
+  return badRequest(
+    'SHOP_PAID_LATE_NO_STOCK',
+    `The payment for ${order} came late and ${product} was sold meanwhile. Cancel the order and send the money back by InstaPay.`,
+    { order, product },
+  );
+}
 
 const FEE_TYPE = 'OTHER_INCOME';
 /**
@@ -225,7 +253,11 @@ export class ShopOfficeService {
 
   // ── The buttons ─────────────────────────────────────────────────────
 
-  /** InstaPay money found: the sale, paid in full by InstaPay, on the held stock. */
+  /**
+   * InstaPay money found: the sale, paid in full by InstaPay, on the held
+   * stock. A late payment (2026-12-24) may hold none: then the sale takes it
+   * from the shelf, and is refused in words that say what to do when it is gone.
+   */
   async paymentReceived(
     id: string,
     body: unknown,
@@ -246,7 +278,9 @@ export class ShopOfficeService {
           o,
           actorId,
           'INSTAPAY',
-        ));
+        ).catch((err: unknown) => {
+          throw o.paidLate ? lateWithoutStock(o.number, err) : err;
+        }));
         await this.recordFee(tx, o, actorId);
         return {
           saleOrderId: sale.order.id,
@@ -260,7 +294,12 @@ export class ShopOfficeService {
     return result;
   }
 
-  /** The money was not there: back to awaiting payment, the hold renewed for another SHOP_HOLD_MINUTES. */
+  /**
+   * The money was not there: back to awaiting payment, the hold renewed for
+   * another SHOP_HOLD_MINUTES. A late payment has no time to give back (GUESS
+   * 2026-12-24): it is EXPIRED again, its units go back on sale, and the days
+   * in which the right picture is still taken start again now.
+   */
   async paymentNotFound(
     id: string,
     body: unknown,
@@ -275,6 +314,14 @@ export class ShopOfficeService {
       actorId,
       imageBase,
       async (tx, o) => {
+        if (o.paidLate) {
+          const now = new Date();
+          await tx.inventoryReservation.updateMany({
+            where: { shopOrderId: o.id, status: 'ACTIVE' },
+            data: { status: 'RELEASED', releasedAt: now },
+          });
+          return { holdExpiresAt: now, reason };
+        }
         const holdExpiresAt = new Date(
           Date.now() + SHOP_HOLD_MINUTES * 60 * 1000,
         );
@@ -591,10 +638,10 @@ export class ShopOfficeService {
     await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${id}::uuid FOR UPDATE`;
     const o = await tx.shopOrder.findUnique({
       where: { id },
-      include: { lines: true },
+      include: ROW_INCLUDE,
     });
     if (!o) throw notFound('shopOrder');
-    return o;
+    return { ...o, paidLate: paidLate(o.events) };
   }
 
   private async find(id: string) {

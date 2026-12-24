@@ -246,7 +246,7 @@ test('the picture sent twice at once is one picture', async ({ request }) => {
   expect((await o.orderByNumber(number!)).proofs).toHaveLength(1);
 });
 
-test('a picture arriving as the time runs out: refused in words, and the pieces are free', async ({ request }) => {
+test('a picture arriving as the time runs out: kept once as a late payment, and the pieces go to one buyer only', async ({ request }) => {
   const q58 = await product(request, SLUG.q58);
   const o = await office(request);
   const left = await available(o, q58.id);
@@ -255,11 +255,42 @@ test('a picture arriving as the time runs out: refused in words, and the pieces 
   const sweep = () => request.get(`${API}/jobs/sweep-holds`, { headers: { Authorization: 'Bearer local-cron-secret' } });
   const [late, late2, swept, next] = await Promise.all([proof(request, number!, phone), proof(request, number!, phone), sweep(), place(request, { productId: q58.id, qty: left })]);
   expect(swept.status()).toBe(200);
-  for (const r of [late, late2]) expect(await code(r)).toBe('SHOP_ORDER_EXPIRED');
-  expect(next.res.status(), await next.res.text()).toBe(201);
-  const dead = await o.orderByNumber(number!);
-  expect(dead.status).toBe('EXPIRED');
-  expect(dead.proofs).toHaveLength(0);
+  await onlyOneWon([late, late2], /ORDER_NOT_AWAITING_PAYMENT/);
+  const at = await o.orderByNumber(number!);
+  expect([at.status, at.paidLate, at.proofs.length]).toEqual(['PAYMENT_SUBMITTED', true, 1]);
+  expect(at.history.map((h) => h.status)).toEqual(['AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED']);
+  // Set aside for it again, or sold to the next buyer: never both, never neither.
+  expect(next.res.status() < 300, await next.res.text()).toBe(!at.unitsHeld);
+  if (at.unitsHeld) expect(await code(next.res)).toMatch(/NOT_ENOUGH_STOCK/);
+  expect(await available(o, q58.id)).toBe(0);
+});
+
+test('a late picture whose pieces were sold: kept, and "Payment received" says to send the money back', async ({ request }) => {
+  const q58 = await product(request, SLUG.q58);
+  const o = await office(request);
+  const left = await available(o, q58.id);
+  const { number, phone } = await place(request, { productId: q58.id, qty: left });
+  pastDeadline(number!);
+  expect((await place(request, { productId: q58.id, qty: left })).res.status()).toBe(201);
+  expect((await proof(request, number!, phone)).status()).toBe(200);
+  const at = await o.orderByNumber(number!);
+  expect([at.status, at.paidLate, at.unitsHeld]).toEqual(['PAYMENT_SUBMITTED', true, false]);
+  expect(await code(await press(request, o, at, 'payment-received'))).toBe('SHOP_PAID_LATE_NO_STOCK');
+  // Not found: expired again, not twenty more minutes.
+  expect((await o.act(number!, 'payment-not-found', { reason: 'Nothing arrived' })).order.status).toBe('EXPIRED');
+});
+
+test('a picture eight days late is refused, and says who to write to', async ({ request, page }) => {
+  const y30 = await product(request, SLUG.y30);
+  const { number, phone } = await place(request, { productId: y30.id });
+  pastDeadline(number!, 8 * 24 * 60);
+  expect(await code(await proof(request, number!, phone))).toBe('SHOP_ORDER_EXPIRED');
+  await page.goto('/en/track');
+  await page.locator('#lk-number').fill(number!);
+  await page.locator('#lk-phone').pressSequentially(phone);
+  await page.getByRole('button', { name: 'Show my order' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('send us the order number on WhatsApp');
+  await expect(page.locator('#proof-file')).toHaveCount(0);
 });
 
 test('a picture sent in time keeps the pieces past the 20 minutes, until a partner decides', async ({ request }) => {

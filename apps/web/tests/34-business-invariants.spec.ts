@@ -3247,7 +3247,7 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect((await act(request, headers, o.id, 'payment-received', { version: o.version })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
   });
 
-  test('TC-INV-105: an InstaPay order with no proof in 20 minutes expires, holds nothing, and cannot be paid', async ({ request }) => {
+  test('TC-INV-105: an InstaPay order with no proof in 20 minutes expires, holds nothing, and a picture after that is a late payment', async ({ request }) => {
     const { headers, product } = await shopProduct(request, `ShopExpire ${Date.now()}`, 2);
     const unpaid = checkout(product.id, { lines: [{ productId: product.id, qty: 2 }] });
     const placed = await placeOrder(request, unpaid);
@@ -3274,7 +3274,17 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const placed2 = await placeOrder(request, mine);
     psqlStdin(`UPDATE shop_orders SET hold_expires_at = now() - interval '1 minute' WHERE number = '${placed2.order.number}'`);
     const proof = await sendProof(request, placed2.order.number, mine.buyer.phone);
-    expect(proof.error.code).toBe('SHOP_ORDER_EXPIRED');
+    // Kept, not thrown away (2026-12-24): the money may have been sent. Checked as late, its units held again.
+    expect(proof.status, JSON.stringify(proof.error)).toBe(200);
+    expect([proof.order.status, proof.order.paidLate]).toEqual(['PAYMENT_SUBMITTED', true]);
+    const seen = await officeOrder(request, headers, placed2.order.number);
+    expect([seen.paidLate, seen.unitsHeld]).toEqual([true, true]);
+    // Not found: expired again, nothing held, and no money anywhere.
+    const gone = await act(request, headers, seen.id, 'payment-not-found', { version: seen.version, reason: 'Nothing arrived' });
+    expect([gone.data.order.status, gone.data.order.unitsHeld]).toEqual(['EXPIRED', false]);
+    // Eight days on it is taken no more.
+    psqlStdin(`UPDATE shop_orders SET hold_expires_at = now() - interval '8 days' WHERE number = '${placed2.order.number}'`);
+    expect((await sendProof(request, placed2.order.number, mine.buyer.phone)).error.code).toBe('SHOP_ORDER_EXPIRED');
     const sweep = await request.get(`${API}/jobs/sweep-holds`, { headers: { Authorization: 'Bearer local-cron-secret' } });
     expect(sweep.ok()).toBeTruthy();
   });

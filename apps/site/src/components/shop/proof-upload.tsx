@@ -55,7 +55,8 @@ export function ProofUpload({ number, phone, onSent }: { number: string; phone: 
     try {
       onSent(await api.sendProof(number, { file, phone, reference }));
     } catch (err) {
-      // The order moved on (the office acted, or the hold ran out): show it as it is now rather than a form that cannot work.
+      // The order moved on (the office acted, or it ended too long ago to take a picture): show it as it is now rather than
+      // a form that cannot work.
       if (err instanceof ApiError && (err.code === 'ORDER_NOT_AWAITING_PAYMENT' || err.code === 'SHOP_ORDER_EXPIRED')) {
         const now = await api.order(number, phone).catch(() => null);
         if (now && now.status !== 'AWAITING_PAYMENT') {

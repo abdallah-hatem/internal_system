@@ -48,6 +48,12 @@ suite('shop orders (Postgres)', () => {
   let partner: string;
   let productId: string;
   const send = jest.fn().mockResolvedValue(true);
+  /** What the partners were told, and the pictures kept, without a push or a disk. */
+  const told = jest.fn((_to: string[], _news: { eventType: string }) =>
+    Promise.resolve({ count: 1 }),
+  );
+  const news = () => told.mock.calls.map(([, n]) => n.eventType);
+  const files = new Map<string, Buffer>();
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url } } });
@@ -61,9 +67,15 @@ suite('shop orders (Postgres)', () => {
     orders = new ShopOrdersService(
       db,
       new ShopSettingsService(db, audit),
-      {} as NotificationsService,
+      { createForMultipleUsers: told } as unknown as NotificationsService,
       { send } as unknown as ShopEmailService,
     );
+    (orders as unknown as { storage: unknown }).storage = {
+      put: (key: string, bytes: Buffer) => {
+        files.set(key, bytes);
+        return Promise.resolve();
+      },
+    };
     office = new ShopOfficeService(db, orders, sales, payments, returns, audit);
 
     const tag = randomUUID().slice(0, 8);
@@ -217,6 +229,56 @@ suite('shop orders (Postgres)', () => {
       '',
     );
 
+  const order = (id: string) =>
+    prisma.shopOrder.findUniqueOrThrow({
+      where: { id },
+      include: { reservations: true },
+    });
+  const codeOf = async (p: Promise<unknown>) => {
+    try {
+      await p;
+    } catch (e) {
+      return (
+        (e as HttpException).getResponse() as { code?: string } | undefined
+      )?.code;
+    }
+    return undefined;
+  };
+  /** The batch's units: what is on it, and what the shelf can still sell. */
+  const shelf = async (product: string) => {
+    const b = await prisma.inventoryBatch.findFirstOrThrow({
+      where: { productId: product },
+    });
+    return Number(b.saleableQty);
+  };
+  const PNG = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(16),
+  ]);
+  /** The picture of the transfer, sent from the order page. */
+  const picture = async (
+    id: string,
+    over: { phone?: string; bytes?: Buffer } = {},
+  ) => {
+    const { number, buyerPhone } = await order(id);
+    const bytes = over.bytes ?? PNG;
+    return orders.addProof(
+      number,
+      { phone: over.phone ?? buyerPhone, reference: 'REF1' },
+      { buffer: bytes, size: bytes.length },
+      '',
+    );
+  };
+  const notFound = async (id: string) =>
+    office.paymentNotFound(
+      id,
+      { version: await version(id), reason: 'Nothing arrived' },
+      partner,
+      '',
+    );
+  const active = async (id: string) =>
+    (await order(id)).reservations.filter((r) => r.status === 'ACTIVE');
+
   describe("today's online sales", () => {
     it('counts the goods of orders that became a sale today, and nothing else', async () => {
       const now = new Date();
@@ -332,29 +394,6 @@ suite('shop orders (Postgres)', () => {
   });
 
   describe('the 20-minute hold (owner 2026-12-17)', () => {
-    const order = (id: string) =>
-      prisma.shopOrder.findUniqueOrThrow({
-        where: { id },
-        include: { reservations: true },
-      });
-    const codeOf = async (p: Promise<unknown>) => {
-      try {
-        await p;
-      } catch (e) {
-        return (
-          (e as HttpException).getResponse() as { code?: string } | undefined
-        )?.code;
-      }
-      return undefined;
-    };
-    /** The batch's units: what is on it, and what the shelf can still sell. */
-    const shelf = async (product: string) => {
-      const b = await prisma.inventoryBatch.findFirstOrThrow({
-        where: { productId: product },
-      });
-      return Number(b.saleableQty);
-    };
-
     it('only signed orders belong to the matching shopper, even with one phone and retries', async () => {
       await seedShopSettings(prisma);
       const product = await productWithStock(4);
@@ -595,28 +634,7 @@ suite('shop orders (Postgres)', () => {
       expect(still.reservations.map((r) => r.status)).toEqual(['ACTIVE']);
     });
 
-    it('… and lazily, when the buyer sends a proof late or the office opens it', async () => {
-      const late = await placed('INSTAPAY', 1, 100, {
-        proof: false,
-        minutesAgo: 21,
-      });
-      const { number, buyerPhone } = await order(late);
-      const png = Buffer.concat([
-        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-        Buffer.alloc(16),
-      ]);
-      expect(
-        await codeOf(
-          orders.addProof(
-            number,
-            { phone: buyerPhone },
-            { buffer: png, size: png.length },
-            '',
-          ),
-        ),
-      ).toBe('SHOP_ORDER_EXPIRED');
-      expect((await order(late)).status).toBe('EXPIRED');
-
+    it('… and lazily, when the office opens it', async () => {
       const other = await placed('INSTAPAY', 1, 100, {
         proof: false,
         minutesAgo: 25,
@@ -708,6 +726,272 @@ suite('shop orders (Postgres)', () => {
       await act(id, 'confirm');
       expect((await order(id)).status).toBe('CONFIRMED');
       expect(await shelf(product)).toBe(0);
+    });
+  });
+
+  /**
+   * The picture of a transfer sent after the time to pay ran out (§24,
+   * 2026-12-24). It was refused and thrown away: the money was sent, nobody
+   * was told, and the buyer was asked to order again.
+   */
+  describe('a transfer picture after the time ran out', () => {
+    const WEEK = 7 * 24 * 60;
+    const lateOrder = (opts: { product?: string; minutesAgo?: number } = {}) =>
+      placed('INSTAPAY', 1, 100, { proof: false, minutesAgo: 21, ...opts });
+    const statuses = async (id: string) =>
+      (await orders.load(id)).events.map((e) => e.status);
+    beforeEach(() => {
+      told.mockClear();
+      files.clear();
+    });
+
+    it.each(['before', 'after'] as const)(
+      'is kept, said to be late, and its units taken again with no clock — sent %s the clock marked it',
+      async (sweep) => {
+        const product = await productWithStock(1);
+        const id = await lateOrder({ product });
+        if (sweep === 'after') await orders.expireLapsed();
+        const seen = await picture(id);
+        expect(seen).toMatchObject({
+          status: 'PAYMENT_SUBMITTED',
+          paidLate: true,
+          proofsSent: 1,
+          lateProofUntil: null,
+        });
+        expect(files.size).toBe(1);
+        expect(await statuses(id)).toEqual([
+          'AWAITING_PAYMENT',
+          'EXPIRED',
+          'PAYMENT_SUBMITTED',
+        ]);
+        expect((await active(id)).map((r) => r.expiresAt)).toEqual([null]);
+        // The partners' bell says it is late.
+        expect(news()).toEqual(['SHOP_PAYMENT_PROOF_LATE']);
+
+        const row = await office.detail(id, '');
+        expect(row).toMatchObject({ paidLate: true, unitsHeld: true });
+        await act(id, 'paymentReceived');
+        expect((await order(id)).status).toBe('PAID');
+        expect(await shelf(product)).toBe(0);
+      },
+    );
+
+    it('one in time is not late: said as before, and not found gives the 20 minutes again', async () => {
+      const id = await placed('INSTAPAY', 1, 100, {
+        proof: false,
+        minutesAgo: 19,
+      });
+      expect(await picture(id)).toMatchObject({
+        status: 'PAYMENT_SUBMITTED',
+        paidLate: false,
+      });
+      expect(news()).toEqual(['SHOP_PAYMENT_PROOF_SENT']);
+      await notFound(id);
+      expect((await order(id)).status).toBe('AWAITING_PAYMENT');
+    });
+
+    it('its units sold meanwhile: the picture is kept, "Payment received" is refused in its own words, and nothing is recorded', async () => {
+      const product = await productWithStock(1);
+      const id = await lateOrder({ product });
+      await orders.expireLapsed();
+      await act(await placed('COD', 1, 100, { product }), 'confirm');
+
+      expect(await picture(id)).toMatchObject({
+        status: 'PAYMENT_SUBMITTED',
+        paidLate: true,
+        proofsSent: 1,
+      });
+      expect(await active(id)).toEqual([]);
+      expect((await office.detail(id, '')).unitsHeld).toBe(false);
+
+      const sales = await prisma.saleOrder.count();
+      const v = await version(id);
+      expect(await codeOf(act(id, 'paymentReceived'))).toBe(
+        'SHOP_PAID_LATE_NO_STOCK',
+      );
+      const o = await order(id);
+      expect([o.status, o.version, o.saleOrderId]).toEqual([
+        'PAYMENT_SUBMITTED',
+        v,
+        null,
+      ]);
+      expect(await prisma.saleOrder.count()).toBe(sales);
+
+      // The stock came back before a partner looked: the money is taken.
+      await prisma.inventoryBatch.updateMany({
+        where: { productId: product },
+        data: { receivedQty: 2, remainingQty: 1, saleableQty: 1 },
+      });
+      await act(id, 'paymentReceived');
+      expect((await order(id)).status).toBe('PAID');
+      expect(await shelf(product)).toBe(0);
+    });
+
+    it('sets aside all of the order or none of it', async () => {
+      const [one, two] = [await productWithStock(5), await productWithStock(1)];
+      const id = await lateOrder({ product: one });
+      await prisma.shopOrder.update({
+        where: { id },
+        data: {
+          subtotal: 150,
+          total: 225,
+          lines: {
+            create: { productId: two, qty: 1, unitPrice: 50, lineTotal: 50 },
+          },
+        },
+      });
+      await orders.expireLapsed();
+      await act(await placed('COD', 1, 100, { product: two }), 'confirm');
+      await picture(id);
+      expect(await active(id)).toEqual([]);
+    });
+
+    it('not found: expired again, its units on sale, the reason given, and the right picture still taken for a week from now', async () => {
+      const product = await productWithStock(1);
+      const id = await lateOrder({ product, minutesAgo: 20 + WEEK - 5 });
+      await picture(id);
+      expect(await active(id)).toHaveLength(1);
+      const { order: seen } = await notFound(id);
+      expect(seen).toMatchObject({
+        status: 'EXPIRED',
+        reason: 'Nothing arrived',
+        unitsHeld: false,
+      });
+      const left = Date.parse(seen.lateProofUntil!) - Date.now();
+      expect(left).toBeGreaterThan(7 * DAY - MINUTE);
+      expect(left).toBeLessThanOrEqual(7 * DAY);
+      expect(await active(id)).toEqual([]);
+      // Another picture: checked again, still late.
+      expect(await picture(id)).toMatchObject({
+        status: 'PAYMENT_SUBMITTED',
+        paidLate: true,
+        proofsSent: 2,
+      });
+      await act(id, 'paymentReceived');
+      expect((await order(id)).status).toBe('PAID');
+    });
+
+    it('is taken for 7 days and not a minute more', async () => {
+      const last = await lateOrder({ minutesAgo: 20 + WEEK - 1 });
+      expect((await picture(last)).status).toBe('PAYMENT_SUBMITTED');
+
+      const over = await lateOrder({ minutesAgo: 20 + WEEK + 1 });
+      await orders.expireLapsed();
+      const { number, buyerPhone } = await order(over);
+      expect(
+        (await orders.readPublic(number, buyerPhone, '')).lateProofUntil,
+      ).toBeNull();
+      files.clear();
+      told.mockClear();
+      expect(await codeOf(picture(over))).toBe('SHOP_ORDER_EXPIRED');
+      expect(files.size).toBe(0);
+      expect(told).not.toHaveBeenCalled();
+      expect((await order(over)).status).toBe('EXPIRED');
+    });
+
+    it('meets the same checks as one in time: phone, type, size, something in it', async () => {
+      const id = await lateOrder();
+      await orders.expireLapsed();
+      expect(await codeOf(picture(id, { phone: '01099999999' }))).toBe(
+        'NOT_FOUND',
+      );
+      expect(await codeOf(picture(id, { bytes: Buffer.from('MZ not') }))).toBe(
+        'PROOF_TYPE',
+      );
+      expect(await codeOf(picture(id, { bytes: Buffer.alloc(0) }))).toBe(
+        'PROOF_EMPTY',
+      );
+      expect(
+        await codeOf(
+          picture(id, {
+            bytes: Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]),
+          }),
+        ),
+      ).toBe('PROOF_TOO_LARGE');
+      expect(files.size).toBe(0);
+      expect((await order(id)).status).toBe('EXPIRED');
+    });
+
+    it('a cancelled order takes none, nor does an old cash order that expired', async () => {
+      const id = await placed('INSTAPAY', 1, 100, { proof: false });
+      await withReason(id, 'cancel');
+      expect(await codeOf(picture(id))).toBe('ORDER_NOT_AWAITING_PAYMENT');
+      const cash = await placed('COD', 1, 100);
+      await prisma.shopOrder.update({
+        where: { id: cash },
+        data: { status: 'EXPIRED' },
+      });
+      expect(await codeOf(picture(cash))).toBe('ORDER_NOT_AWAITING_PAYMENT');
+      expect(files.size).toBe(0);
+    });
+
+    it('the clock and the picture at the same moment: always kept, held once', async () => {
+      for (let i = 0; i < 6; i++) {
+        const product = await productWithStock(1);
+        const id = await lateOrder({ product });
+        const both = [() => orders.expireLapsed(), () => picture(id)];
+        if (i % 2) both.reverse();
+        await Promise.all(both.map((f) => f()));
+        expect(await statuses(id)).toEqual([
+          'AWAITING_PAYMENT',
+          'EXPIRED',
+          'PAYMENT_SUBMITTED',
+        ]);
+        expect(await active(id)).toHaveLength(1);
+      }
+    });
+
+    it('two pictures at once: one is taken, the other refused, the units held once', async () => {
+      const product = await productWithStock(5);
+      const id = await lateOrder({ product });
+      const codes = await Promise.all([
+        codeOf(picture(id)),
+        codeOf(picture(id)),
+      ]);
+      expect(codes.filter((c) => c === undefined)).toHaveLength(1);
+      expect(codes).toContain('ORDER_NOT_AWAITING_PAYMENT');
+      expect((await active(id)).map((r) => Number(r.qty))).toEqual([1]);
+      expect(
+        await prisma.shopPaymentProof.count({ where: { shopOrderId: id } }),
+      ).toBe(1);
+    });
+
+    it('two late orders racing for the last unit: both pictures kept, one holds it', async () => {
+      const product = await productWithStock(1);
+      const ids = [await lateOrder({ product }), await lateOrder({ product })];
+      await orders.expireLapsed();
+      await Promise.all(ids.map((id) => picture(id)));
+      const held = await Promise.all(ids.map(active));
+      expect(held.map((h) => h.length).sort()).toEqual([0, 1]);
+      for (const id of ids)
+        expect((await order(id)).status).toBe('PAYMENT_SUBMITTED');
+    });
+
+    it('a picture while a partner cancels: one of them wins, never both', async () => {
+      for (let i = 0; i < 4; i++) {
+        const id = await placed('INSTAPAY', 1, 100, { proof: false });
+        const v = await version(id);
+        const cancel = () =>
+          office.cancel(id, { version: v, reason: 'Sold out' }, partner, '');
+        const [cancelled, sent] = await Promise.all([
+          codeOf(cancel()),
+          codeOf(picture(id)),
+        ]);
+        const { status } = await order(id);
+        if (cancelled === undefined) {
+          expect([status, sent]).toEqual([
+            'CANCELLED',
+            'ORDER_NOT_AWAITING_PAYMENT',
+          ]);
+          expect(await active(id)).toEqual([]);
+        } else {
+          expect([status, cancelled, sent]).toEqual([
+            'PAYMENT_SUBMITTED',
+            'STALE_VERSION',
+            undefined,
+          ]);
+        }
+      }
     });
   });
 });

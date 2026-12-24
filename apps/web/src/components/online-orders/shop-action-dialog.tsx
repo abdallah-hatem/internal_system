@@ -10,6 +10,7 @@ import { apiErrorCode, useApiError } from '@/lib/api-error';
 import { useNumberFormat } from '@/lib/numbers';
 import {
   HOLD_MINUTES,
+  LATE_PROOF_DAYS,
   NEEDS_REASON,
   cancelIsRefund,
   moneyEffect,
@@ -97,6 +98,7 @@ export function ShopActionDialog({
     total: isolate(formatMoney(order.totalEgp)),
     buyer: order.buyerName,
     minutes: HOLD_MINUTES,
+    days: LATE_PROOF_DAYS,
   });
   const takesMoney = action === 'payment-received' || (action === 'deliver' && order.paymentMethod === 'COD');
 

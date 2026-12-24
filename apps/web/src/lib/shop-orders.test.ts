@@ -9,7 +9,7 @@ import type { ShopSettings } from '@/shared-contract/shop';
 describe("a shop notification's link", () => {
   it('opens the order itself on Online orders', () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    for (const eventType of ['SHOP_ORDER_PLACED', 'SHOP_PAYMENT_PROOF_SENT']) {
+    for (const eventType of ['SHOP_ORDER_PLACED', 'SHOP_PAYMENT_PROOF_SENT', 'SHOP_PAYMENT_PROOF_LATE']) {
       expect(notificationHref({ eventType, payloadJson: { shopOrderId: id } })).toBe(`/online-orders?order=${id}`);
       expect(notificationHref({ eventType, payloadJson: {} })).toBe('/online-orders');
     }

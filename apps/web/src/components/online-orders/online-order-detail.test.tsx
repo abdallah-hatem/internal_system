@@ -165,6 +165,68 @@ describe('the confirm dialog says what the money does', () => {
   });
 });
 
+/** A picture sent after the time to pay ran out (§24, 2026-12-24): kept, but the partner must see it is late. */
+describe('a payment that came late', () => {
+  const late = (over: Partial<OfficeShopOrder> = {}) => makeOrder({ paidLate: true, ...over });
+
+  it('says so beside the status, and whether its units are held again', () => {
+    renderDetail(late());
+    expect(screen.getByTestId('paid-late').textContent).toBe(en.onlineOrders.paidLate);
+    expect(screen.getByTestId('late-payment').textContent).toBe(en.onlineOrders.detail.lateHeld);
+    cleanup();
+    renderDetail(late({ unitsHeld: false }), 'ar');
+    expect(screen.getByTestId('paid-late').textContent).toBe(ar.onlineOrders.paidLate);
+    expect(screen.getByTestId('late-payment').textContent).toBe(ar.onlineOrders.detail.lateNotHeld);
+  });
+
+  it('one in time says nothing of the kind, nor does one that ended', () => {
+    renderDetail(makeOrder());
+    expect(screen.queryByTestId('paid-late')).toBeNull();
+    expect(screen.queryByTestId('late-payment')).toBeNull();
+    cleanup();
+    for (const status of ['EXPIRED', 'CANCELLED'] as const) {
+      renderDetail(late({ status, unitsHeld: false }));
+      expect(screen.queryByTestId('paid-late')).toBeNull();
+      expect(screen.queryByTestId('late-payment')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('"Payment received" says the stock is taken now only when the units are not held', () => {
+    renderDetail(late({ unitsHeld: false }));
+    press('payment-received');
+    expect(screen.getByTestId('money-effect').textContent).toContain('refused if it sold meanwhile');
+    cleanup();
+    renderDetail(late());
+    press('payment-received');
+    expect(screen.getByTestId('money-effect').textContent).not.toContain('sold meanwhile');
+  });
+
+  it('"Payment not found" says it goes back to expired, not to 20 more minutes', () => {
+    renderDetail(late());
+    press('payment-not-found');
+    const effect = screen.getByTestId('money-effect').textContent!;
+    expect(effect).toContain('back to expired');
+    expect(effect).toContain('7 days');
+    expect(effect).not.toContain('20');
+    cleanup();
+    renderDetail(makeOrder());
+    press('payment-not-found');
+    expect(screen.getByTestId('money-effect').textContent).toContain('another 20 minutes');
+  });
+
+  it('refused because the stock went: the dialog says to cancel and send the money back', async () => {
+    renderDetail(late({ unitsHeld: false }));
+    answer = () => refusal('SHOP_PAID_LATE_NO_STOCK', { order: 'SHOP-2026-00042', product: 'LS2 FF353 helmet' });
+    press('payment-received');
+    confirm();
+    const alert = await screen.findByTestId('shop-action-error');
+    expect(alert.textContent).toBe(
+      'The payment for SHOP-2026-00042 came late and LS2 FF353 helmet was sold meanwhile. Cancel the order and send the money back by InstaPay.',
+    );
+  });
+});
+
 describe('sending an action', () => {
   it('sends the version the screen showed, once, however often it is pressed', async () => {
     renderDetail(makeOrder({ version: 7 }));
