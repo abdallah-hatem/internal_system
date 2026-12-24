@@ -84,6 +84,22 @@ describe('shop sign-in with simulated identity providers', () => {
     expect(await unseal(await seal(flow, 'login', -2), 'login')).toBeNull();
   });
 
+  it.each([
+    ['opened by its address', 'GET', undefined],
+    ['sent by another site', 'POST', 'https://other.example.com'],
+    ['sent by a page that hides where it is', 'POST', 'null'],
+  ])('sign-out and sign-in %s: back to the account, nothing done, and never a page of code', async (_what, method, from) => {
+    const route = await import('@/app/api/account/[action]/route');
+    const go = (action: string) => route[method as 'GET' | 'POST'](request(action, { method, headers: from ? { origin: from } : {} }), context(action.split('?')[0]!));
+    const out = await go('logout?locale=en');
+    expect([out.status, out.headers.get('location')]).toEqual([303, host + '/en/account']);
+    const start = await go('start?provider=google&locale=ar&next=checkout');
+    expect([start.status, start.headers.get('location')]).toEqual([303, host + '/ar/account?error=login&next=checkout']);
+    const apple = await route.GET(request('apple'), context('apple'));
+    expect(apple.headers.get('location')).toBe(host + '/ar/account?error=login');
+    for (const r of [out, start, apple]) expect(r.headers.get('set-cookie')).toBeNull();
+  });
+
   it('binds checkout to the active session, browser origin and order key', async () => {
     const { seal, sessionName } = await import('./shop-auth');
     const { POST } = await import('@/app/api/account/[action]/route');

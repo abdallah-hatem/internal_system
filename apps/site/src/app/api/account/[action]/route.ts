@@ -15,8 +15,12 @@ async function handle(req: NextRequest, context: Context) {
   const params = req.nextUrl.searchParams;
   const locale = params.get('locale') === 'en' ? 'en' : 'ar';
   const checkout = params.get('next') === 'checkout';
+  const back = (failed: boolean) => {
+    const query = [failed && 'error=login', failed && checkout && 'next=checkout'].filter(Boolean).join('&');
+    return redirect('/' + locale + '/account' + (query && '?' + query));
+  };
   if (action === 'google' || action === 'apple') {
-    if (req.method !== (action === 'apple' ? 'POST' : 'GET')) return refusal();
+    if (req.method !== (action === 'apple' ? 'POST' : 'GET')) return back(true);
     const flow = await unseal<Flow>(req.cookies.get(flowName)?.value, 'login');
     const failed = redirect('/' + (flow?.locale ?? locale) + '/account?error=login' + (flow?.checkout ? '&next=checkout' : ''));
     if (!flow) return failed;
@@ -33,7 +37,10 @@ async function handle(req: NextRequest, context: Context) {
     }
   }
 
-  if (req.method !== 'POST' || req.headers.get('origin') !== origin) return refusal();
+  const ours = req.method === 'POST' && req.headers.get('origin') === origin;
+  // A person is looking at the answer to these two: they get the account page, never a line of code.
+  if (!ours && (action === 'logout' || action === 'start')) return back(action === 'start');
+  if (!ours) return refusal();
   if (action === 'logout') {
     const response = redirect('/' + locale + (checkout ? '/checkout' : '/account'));
     for (const name of [sessionName, flowName]) response.cookies.set(name, '', { ...cookie, maxAge: 0 });
@@ -55,7 +62,7 @@ async function handle(req: NextRequest, context: Context) {
     });
     return response;
   } catch {
-    return redirect('/' + locale + '/account?error=login' + (checkout ? '&next=checkout' : ''));
+    return back(true);
   }
 }
 

@@ -42,6 +42,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     metadataBase: new URL(siteUrl()),
     title: { default: t('title'), template: `%s · ${t('siteName')}` },
     description: t('description'),
+    // Sign-in and sign-out are taken only from the shop's own pages. Without this a page under a stricter rule (the live
+    // gateway's) sends its own forms as from nowhere, and they are refused. Other sites are still told nothing.
+    referrer: 'same-origin',
     alternates: { canonical: `/${locale}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])) },
     openGraph: { siteName: t('siteName'), locale: locale === 'ar' ? 'ar_EG' : 'en_US', type: 'website' },
   };

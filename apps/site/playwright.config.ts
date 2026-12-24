@@ -12,6 +12,9 @@ const MOCK_PORT = process.env.MOCK_PORT ?? '3011';
 const MOCK = `http://localhost:${MOCK_PORT}/api/v1`;
 const SITE = `http://localhost:${SITE_PORT}`;
 
+/** Made up for these tests: a spec signs its own shopper in with it. */
+export const SHOP_SESSION_SECRET = 'made-up-for-the-browser-tests-only-0001';
+
 export default defineConfig({
   testDir: './tests',
   // tests/real-api runs against the real API: playwright.real-api.config.ts.
@@ -27,6 +30,6 @@ export default defineConfig({
   ],
   webServer: [
     { command: 'node mock/server.ts', url: `${MOCK}/public/shop/config`, reuseExistingServer: true, env: { MOCK_PORT } },
-    { command: `npx next dev -p ${SITE_PORT}`, url: `${SITE}/ar`, reuseExistingServer: true, timeout: 120_000, env: { NEXT_PUBLIC_API_URL: MOCK } },
+    { command: `npx next dev -p ${SITE_PORT}`, url: `${SITE}/ar`, reuseExistingServer: true, timeout: 120_000, env: { NEXT_PUBLIC_API_URL: MOCK, SHOP_ORIGIN: SITE, SHOP_SESSION_SECRET } },
   ],
 });
