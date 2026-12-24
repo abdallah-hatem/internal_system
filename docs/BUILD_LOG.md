@@ -3,6 +3,25 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Built, in review, not pushed
+- **Free delivery is off** on the real and the practice shop (owner: "just turn it off now"): the amount is empty, and its sentence is gone from the Delivery and returns page in both languages. The feature is kept.
+- **Stuck on dark** (owner, on practice): changing the language built `<html>` dark again, and the button did nothing until React had started (2 s on a fast line, 8 s on a weak one). The `<head>` script holds the choice and takes the press now.
+- **Fonts cut** (owner: "yes cut the store fonts and show me before and after"). On a phone's first visit:
+
+  | | Before | After |
+  |---|---|---|
+  | Files, English home | 13, 285 KB | 6, 78 KB |
+  | Files, Arabic home | 13, 285 KB | 6, 97 KB |
+  | First words, 4G | 0.80 s | 0.51 s (Arabic 0.53) |
+  | All letters right, 4G | 1.0 s | 0.51 s (Arabic 0.56) |
+  | All letters right, weak signal | 4.4 s | 1.9 s (Arabic 2.1) |
+
+  Measured on this Mac with the speed held down, not on the live site. 32 screens compared pixel by pixel: the same but for faint edges in the logo and the language switch.
+- **Save my order on WhatsApp** (owner: "ok build the whatsapp feature"): `docs/specs/2026-12-24-save-order-on-whatsapp.md`.
+- **Search on the delivery map** (owner: "there should be a searchbar"): `docs/specs/2026-12-24-delivery-map-search.md`. Photon blocked this Mac's address after about 30 quick test requests, so the search may say "not working" from here for a while.
+- **Found on the way:** a five-figure amount to transfer was cut on phones under 380 px wide.
+- 342 store unit tests pass; the new browser tests pass here on phone and computer.
+
 ### 2026-12-24 — Every dropdown redesigned: live 10:38 Cairo
 
 Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no database change); every address checked. GitHub run 51544012653, its first browser-test run: 1,353 passed, every reference picture matched, 8 failed, all one mistake in `19-ui-controls` (it looked for the category field by a name the page never gave it). Lookup fixed; its steps pass on the real form; GitHub checks it at the next push.
@@ -23,6 +42,7 @@ Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no datab
 ### 2026-12-24 — The strip behind the phone's notch is dark in light mode too
 - Owner: "can in admin pwa the navbar background be always dark even in light mode", "the background of notch in my iphone". The header was dark, but an iPhone colours that strip from `body`, which was light grey. On a phone `body` is now the header's dark, and so is the login's top in dark mode.
 - Seen on a simulated iPhone (iOS 26.3) with the app installed on the home screen, in light mode: login, dashboard, Customers, the menu and a pop-up. It changed without reinstalling the app. Three new tests in `74-phone-nav`, failing before the fix; 2,899 unit tests pass.
+- Pushed 13:07 as `7d8b681f`, live about 13:20, every address checked 13:37. GitHub run 51572091273: all passed.
 
 ### 2026-12-24 — The store made ready to open, on `feature/store-opening`, not pushed
 
