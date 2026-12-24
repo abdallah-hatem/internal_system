@@ -1,10 +1,12 @@
 'use client';
 
-import { shopDeliveryDays, type ShopConfig, type ShopProduct } from '@sf/shared';
+import type { ShopConfig, ShopProduct } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { Locale } from '@/i18n/routing';
+import { deliveryGroups } from '@/lib/delivery-groups';
 import { pick } from '@/lib/localise';
+import { fromPiastres } from '@/lib/money';
 import { productSpecs } from '@/lib/product-specs';
 import { Money } from './money';
 import { Icon } from '@/components/ui/icons';
@@ -47,7 +49,13 @@ export function ProductDetails({ content, description, sku, fees, freeFrom }: {
           <p>{t('fees')}</p>
           {freeFrom !== null && <p>{t('freeFrom')} <Money amount={freeFrom} /></p>}
           {!fees.length && <p>{t('noFees')}</p>}
-          {fees.map(f => <div className="fee-row" key={f.governorate}><Icon name="pin" /><span>{pick(locale, f.nameEn, f.nameAr)}<small>{t('days', shopDeliveryDays(f.governorate))}</small></span><Money amount={f.feeEgp} /></div>)}
+          {deliveryGroups(fees).map(({ piastres, days, places }) => (
+            <div className="fee-row" key={places[0]!.governorate}>
+              <Icon name="pin" />
+              <span>{places.map((f) => pick(locale, f.nameEn, f.nameAr)).join(locale === 'ar' ? '، ' : ', ')}<small>{t('days', days)}</small></span>
+              <Money amount={fromPiastres(piastres)} />
+            </div>
+          ))}
         </>}
         <p className="part-code">{t('sku')} <bdi>{sku}</bdi></p>
       </div>

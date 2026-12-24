@@ -8,6 +8,7 @@ import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { fontsAhead } from '@/lib/fonts';
 import { pick } from '@/lib/localise';
+import { Chips } from './chips';
 import { PagedResults } from './page-link';
 import { Pagination } from './pagination';
 import { ProductCard } from './product-card';
@@ -75,7 +76,7 @@ export async function Catalogue({
         <div className="only-ph"><SearchBox variant="catalogue" /></div>
       </header>
       <div className="tools">
-        <nav className="chips scrollbar-clean" aria-label={t('categoryLabel')}>
+        <Chips label={t('categoryLabel')} chosen={category?.id}>
           <Link scroll={false} href={{ pathname: '/products', query: query({}) }} className="chip" aria-current={!category ? 'page' : undefined}>
             {t('allCategories')}
           </Link>
@@ -89,7 +90,7 @@ export async function Catalogue({
               {t('clear')}
             </Link>
           )}
-        </nav>
+        </Chips>
         <div className="catalogue-bar">
           <div className="only-ph catalogue-count" aria-live="polite">
             {perf('productCount', { count: list.meta.total })}

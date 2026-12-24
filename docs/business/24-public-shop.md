@@ -22,6 +22,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   comes before what is sold out, even before a starred product. A sort the buyer picks (price, newest) is left alone.
 - **DECIDED 2026-12-24** ("Similar products on the product page: need"): under a product, up to four others that can be
   ordered now, its own category first, then the rest of the shop. Never a sold-out one; none to show, no heading.
+- The chosen category is scrolled into view when its page opens, and the list fades only at an edge that hides
+  something (2026-12-24).
 
 ### Home banners
 
@@ -93,6 +95,9 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
   the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
   The days count from the order's confirmation (GUESS).
+- **Delivery prices on a product (2026-12-24, the phone audit):** governorates with the same price and days share one
+  row, cheapest first, and the delivery line under the price starts with the lowest fee ("Delivery from 75.00 EGP"). No
+  fees set, no price said. A fee of 0 is a fee like any other, shown as 0.00 as checkout does; it is never called free.
 - **Free delivery — off since 2026-12-24.** Superseded the same day: it was from 4,000 EGP of goods (see "Placing an
   order").
 - **Returns — DECIDED 2026-12-24** ("the customer pays delivery, if faulty he dont pay delivery"): the buyer pays to send

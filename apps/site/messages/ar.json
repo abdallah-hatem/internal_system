@@ -243,6 +243,7 @@
     "viewTag": "منظر {n} / {total}",
     "related": "قد يعجبك أيضًا",
     "promiseCash": "ادفع نقدًا عند الاستلام أو عبر إنستاباي",
+    "promiseFrom": "رسوم التوصيل تبدأ من <amount></amount>.",
     "promiseDays": "القاهرة خلال {min} إلى {max} أيام، والمحافظات الأخرى خلال {min2} إلى {max2} أيام",
     "promiseFree": "توصيل مجاني للطلبات من <amount></amount>",
     "promiseReturn": "14 يومًا للإرجاع"

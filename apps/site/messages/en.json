@@ -243,6 +243,7 @@
     "viewTag": "VIEW {n} / {total}",
     "related": "You may also like",
     "promiseCash": "Pay in cash when it arrives, or by InstaPay",
+    "promiseFrom": "Delivery from <amount></amount>.",
     "promiseDays": "Cairo in {min} to {max} days, elsewhere in {min2} to {max2}",
     "promiseFree": "Free delivery from <amount></amount>",
     "promiseReturn": "14 days to return it"

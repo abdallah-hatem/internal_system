@@ -156,7 +156,7 @@
   .info-tabs button[aria-pressed=true] { color: var(--fg); border-color: var(--red); }
   .detail-body { padding-block: 14px 4px; color: var(--fg2); white-space: pre-line; overflow-wrap: anywhere; }
   .part-code { font-size: 13px; margin-top: 10px; color: var(--mut); }
-  .fee-row { display: flex; align-items: center; gap: 8px; padding-block: 10px; border-top: 1px solid var(--line); margin-top: 6px; overflow-wrap: anywhere; }
+  .fee-row { display: flex; align-items: center; gap: 8px; padding-block: 10px; overflow-wrap: anywhere; }
   .fee-row .money { margin-inline-start: auto; font-size: 21px; }
   .fee-row .ic { color: var(--redtx); }
   html:has(.buy-action,.checkout-action) { --bar-space: 74px; }
@@ -247,7 +247,7 @@
   html[lang=en] :is(.catalogue,.lookup-page,.order-page,.account-page) .perf-panel .page-h {
     font: italic 800 36px/1 var(--fig); letter-spacing: -.005em; text-transform: uppercase;
   }
-  .catalogue-head .h-srch { height: 46px; background: var(--field); border-color: var(--line2); padding-inline: 12px; }
+  .catalogue-head .h-srch { height: 46px; background: var(--field); border-color: var(--line2); --pad: 12px; }
   .catalogue .tools { gap: 4px; margin-block: 12px 10px; grid-template-columns: minmax(0,1fr); }
   .catalogue .chip { border-radius: 12px; font-size: 13px; padding-inline: 15px; }
   .catalogue-bar,.catalogue-count { display: flex; align-items: center; gap: 8px; }
