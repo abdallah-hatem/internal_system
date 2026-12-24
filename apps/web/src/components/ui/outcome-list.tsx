@@ -30,7 +30,7 @@ export function OutcomeList({ items }: { items: readonly Outcome[] }) {
           <li key={i} data-outcome={item.kind} data-ends={ends} className="flex items-center justify-between gap-3 px-3.5 py-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">{t(item.kind)}</p>
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{item.what}</p>
+              <p className="text-sm text-muted-foreground first-letter:uppercase [overflow-wrap:anywhere]">{item.what}</p>
             </div>
             <Icon aria-hidden="true" className={cn('size-4.5 shrink-0', ends ? 'text-destructive' : 'text-success')} />
           </li>
