@@ -221,6 +221,7 @@ export function RecordAdvanceDialog({
           {!cycleId && (
             <FieldLabel label={t('forCycle')} required>
               <Select
+                kind="cycle"
                 name="cycle"
                 required
                 value={cycle}

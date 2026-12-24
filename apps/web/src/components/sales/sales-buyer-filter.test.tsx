@@ -1,9 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import en from '@/i18n/locales/en.json';
+import { pickIn, rowsOf, shows } from '@/components/ui/list-filters.testing';
 import type { CustomerBranch } from '@/lib/customer-branches';
 import { SalesBuyerFilter } from './sales-buyer-filter';
 
@@ -85,14 +86,10 @@ function renderFilter(start = { customer: '', branch: '' }) {
   );
 }
 
-const customerPicker = () => within(screen.getByTestId('sales-customer-filter')).getByRole('combobox');
+const customerFilter = () => screen.getByTestId('sales-customer-filter');
 const branchFilter = () => screen.queryByTestId('sales-branch-filter');
 const url = () => screen.getByTestId('url').textContent;
-
-function choose(picker: HTMLElement, name: RegExp) {
-  fireEvent.click(picker);
-  fireEvent.click(screen.getByRole('option', { name }));
-}
+const names = async (filter: HTMLElement) => (await rowsOf(filter)).map((o) => o.textContent);
 
 beforeEach(() => {
   changes.length = 0;
@@ -105,13 +102,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Sales list customer filter', () => {
-  it('walk-in is its own choice, beside every shop', () => {
+  it('everyone, then walk-in as its own choice, then every shop', async () => {
     renderFilter();
-    fireEvent.click(customerPicker());
-    const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names[0]).toMatch(en.sales.walkInCustomer);
-    expect(names.join('|')).toMatch(/Ahmad Zogmar.*Koshary.*Nile Motors/);
-    fireEvent.click(screen.getAllByRole('option')[0]);
+    expect(await names(customerFilter())).toEqual([
+      en.placeholders.allCustomers,
+      en.sales.walkInCustomer,
+      'Ahmad Zogmar',
+      'Koshary',
+      'Nile Motors',
+    ]);
+    expect(shows(customerFilter())).toBe(en.placeholders.allCustomers);
+    await pickIn(customerFilter(), en.sales.walkInCustomer);
     expect(url()).toBe('customer=walk-in&branch=');
     // The walk-in buyer has no branches, and none are asked for.
     expect(branchFilter()).toBeNull();
@@ -120,7 +121,7 @@ describe('the Sales list customer filter', () => {
 
   it('a customer with no branches shows no branch filter', async () => {
     renderFilter();
-    choose(customerPicker(), /Nile Motors/);
+    await pickIn(customerFilter(), 'Nile Motors');
     await waitFor(() => expect(asked).toContain(`/customers/${PLAIN.id}/branches`));
     await act(async () => {});
     expect(branchFilter()).toBeNull();
@@ -128,12 +129,10 @@ describe('the Sales list customer filter', () => {
 
   it('a customer with branches shows each of them and "On the owner"; one picked goes in the URL', async () => {
     renderFilter();
-    choose(customerPicker(), /Ahmad Zogmar/);
+    await pickIn(customerFilter(), 'Ahmad Zogmar');
     await waitFor(() => expect(branchFilter()).not.toBeNull());
-    fireEvent.click(within(branchFilter()!).getByRole('combobox'));
-    const names = screen.getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['Mokattam', 'Master', `LS2 (${en.branches.archivedTag})`, en.branches.noBranch]);
-    fireEvent.click(screen.getByRole('option', { name: 'Master' }));
+    expect(await names(branchFilter()!)).toEqual([en.branches.allBranches, 'Mokattam', 'Master', `LS2 (${en.branches.archivedTag})`, en.branches.noBranch]);
+    await pickIn(branchFilter()!, 'Master');
     expect(url()).toBe('customer=c-zogmar&branch=b-master');
   });
 
@@ -143,7 +142,7 @@ describe('the Sales list customer filter', () => {
     renderFilter({ customer: ZOGMAR.id, branch: 'b-mok' });
     await waitFor(() => expect(branchFilter()).not.toBeNull());
 
-    choose(customerPicker(), /Koshary/);
+    await pickIn(customerFilter(), 'Koshary');
     // One change: the new customer and no branch — never Koshary with Mokattam.
     expect(changes).toEqual([{ customer: KOSHARY.id, branch: null }]);
     expect(url()).toBe('customer=c-koshary&branch=');
@@ -152,17 +151,15 @@ describe('the Sales list customer filter', () => {
 
     await act(async () => release([branch('b-dokki', 'Dokki')]));
     await waitFor(() => expect(branchFilter()).not.toBeNull());
-    fireEvent.click(within(branchFilter()!).getByRole('combobox'));
-    expect(screen.queryByRole('option', { name: 'Mokattam' })).toBeNull();
-    expect(screen.getByRole('option', { name: 'Dokki' })).toBeTruthy();
+    expect(await names(branchFilter()!)).toEqual([en.branches.allBranches, 'Dokki', en.branches.noBranch]);
   });
 
   it('back to the first customer (the second visit) shows its branches again, none picked', async () => {
     renderFilter({ customer: ZOGMAR.id, branch: 'b-mok' });
     await waitFor(() => expect(branchFilter()).not.toBeNull());
-    choose(customerPicker(), /Nile Motors/);
+    await pickIn(customerFilter(), 'Nile Motors');
     await waitFor(() => expect(branchFilter()).toBeNull());
-    choose(customerPicker(), /Ahmad Zogmar/);
+    await pickIn(customerFilter(), 'Ahmad Zogmar');
     await waitFor(() => expect(branchFilter()).not.toBeNull());
     expect(url()).toBe('customer=c-zogmar&branch=');
   });
@@ -170,8 +167,8 @@ describe('the Sales list customer filter', () => {
   it('clearing the customer clears the branch too', async () => {
     renderFilter({ customer: ZOGMAR.id, branch: 'b-mok' });
     await waitFor(() => expect(branchFilter()).not.toBeNull());
-    // The picker's own clear (×), pressed as a pointer does.
-    fireEvent.pointerDown(within(screen.getByTestId('sales-customer-filter')).getByRole('button', { name: 'Clear' }));
+    // "All customers" is the first row, and what clearing is.
+    await pickIn(customerFilter(), en.placeholders.allCustomers);
     expect(changes.at(-1)).toEqual({ customer: null, branch: null });
     expect(url()).toBe('customer=&branch=');
     expect(branchFilter()).toBeNull();

@@ -390,6 +390,7 @@ export function ContractPlanDialog({
                 {t('every')}
               </label>
               <Select
+                kind="period"
                 id="contract-interval"
                 value={interval}
                 onChange={(v) => {

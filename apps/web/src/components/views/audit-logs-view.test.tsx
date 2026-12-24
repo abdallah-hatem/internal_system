@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ar from '@/i18n/locales/ar.json';
-import { openFilters } from '@/components/ui/list-filters.testing';
+import { filterShows, pickFilter, rowsOf } from '@/components/ui/list-filters.testing';
 import en from '@/i18n/locales/en.json';
 import AuditLogsView from './audit-logs-view';
 
@@ -152,37 +152,10 @@ const records = () =>
   [...document.querySelectorAll('[data-testid="audit-actor"]')].map(
     (c) => c.closest('[data-testid="audit-sentence"]')!.textContent!.match(/ORD-[\w-]+|PAY-\w+/)![0],
   );
-const whoTrigger = () => {
-  openFilters();
-  return within(screen.getByTestId('audit-actor-filter')).getByRole('combobox');
-};
-const typeTrigger = () => {
-  openFilters();
-  return within(screen.getByTestId('audit-type-filter')).getByRole('combobox');
-};
-const actionTrigger = () => {
-  openFilters();
-  return within(screen.getByTestId('audit-action-filter')).getByRole('combobox');
-};
-
-async function pickWho(name: string) {
-  fireEvent.click(whoTrigger());
-  const option = (await screen.findAllByRole('option')).find((o) => o.textContent === name);
-  if (!option) throw new Error(`no option ${name}`);
-  fireEvent.click(option);
-}
-
-async function pickType(label: string) {
-  fireEvent.click(typeTrigger());
-  const option = (await screen.findAllByRole('option')).find((o) => o.textContent === label);
-  fireEvent.click(option!);
-}
-
-async function pickAction(label: string) {
-  fireEvent.click(actionTrigger());
-  const option = (await screen.findAllByRole('option')).find((o) => o.textContent === label);
-  fireEvent.click(option!);
-}
+const who = () => filterShows('audit-actor-filter');
+const pickWho = (name: string) => pickFilter('audit-actor-filter', name);
+const pickType = (label: string) => pickFilter('audit-type-filter', label);
+const pickAction = (label: string) => pickFilter('audit-action-filter', label);
 
 const allLoaded = () => waitFor(() => expect(records()).toHaveLength(ROWS.length));
 
@@ -202,9 +175,8 @@ describe('the audit log’s Who filter', () => {
   it('lists Everyone, then the office’s people by name — never by email, and not shops or investors', async () => {
     renderIn();
     await allLoaded();
-    expect(whoTrigger().textContent).toContain('Everyone');
-    fireEvent.click(whoTrigger());
-    const options = (await screen.findAllByRole('option')).map((o) => o.textContent);
+    expect(who()).toContain('Everyone');
+    const options = (await rowsOf(screen.getByTestId('audit-actor-filter'))).map((o) => o.textContent);
     expect(options).toEqual(['Everyone', 'Abdallah', 'Fares', 'Shady', 'support@x.test']);
   });
 
@@ -220,7 +192,7 @@ describe('the audit log’s Who filter', () => {
     renderIn('ar');
     await waitFor(() => expect(actors()).toHaveLength(ROWS.length));
     expect(actors()).toEqual(['Abdallah', 'Fares', 'Shady', 'Fares', ar.auditLogs.systemActor, ar.auditLogs.formerUser]);
-    expect(whoTrigger().textContent).toContain(ar.auditLogs.everyone);
+    expect(who()).toContain(ar.auditLogs.everyone);
   });
 
   it('choosing Fares shows only Fares’s rows, asks the API for him, and writes him into the address beside the view', async () => {
@@ -231,7 +203,7 @@ describe('the audit log’s Who filter', () => {
     expect(new Set(actors())).toEqual(new Set(['Fares']));
     expect(gets.some((g) => g.url === '/audit-logs' && g.params.actorUserId === FARES)).toBe(true);
     expect(nav.replace).toHaveBeenLastCalledWith(`/en/settings?view=audit-logs&actor=${FARES}`);
-    expect(whoTrigger().textContent).toContain('Fares');
+    expect(who()).toContain('Fares');
   });
 
   it('with the record type too: Fares’s sale orders only', async () => {
@@ -271,14 +243,14 @@ describe('the audit log’s Who filter', () => {
     await pickWho('Everyone');
     await allLoaded();
     expect(nav.replace).toHaveBeenLastCalledWith('/en/settings?view=audit-logs');
-    expect(whoTrigger().textContent).toContain('Everyone');
+    expect(who()).toContain('Everyone');
   });
 
   it('a second visit: the person is read back from the address, and only their rows are asked for', async () => {
     nav.set(`view=audit-logs&actor=${SHADY}`);
     renderIn();
     await waitFor(() => expect(records()).toEqual(['ORD-2026-00003']));
-    expect(whoTrigger().textContent).toContain('Shady');
+    expect(who()).toContain('Shady');
     // Never an unfiltered fetch first: the address names a person, so the list waits for the people.
     expect(gets.filter((g) => g.url === '/audit-logs').every((g) => g.params.actorUserId === SHADY)).toBe(true);
   });
@@ -287,7 +259,7 @@ describe('the audit log’s Who filter', () => {
     nav.set(`view=audit-logs&actor=${GHOST}`);
     renderIn();
     await allLoaded();
-    expect(whoTrigger().textContent).toContain('Everyone');
+    expect(who()).toContain('Everyone');
     expect(gets.some((g) => g.params.actorUserId === GHOST)).toBe(false);
   });
 
@@ -295,7 +267,7 @@ describe('the audit log’s Who filter', () => {
     nav.set('view=audit-logs&actor=fares');
     renderIn();
     await allLoaded();
-    expect(whoTrigger().textContent).toContain('Everyone');
+    expect(who()).toContain('Everyone');
     expect(gets.some((g) => 'actorUserId' in g.params)).toBe(false);
   });
 

@@ -377,6 +377,7 @@ function PaymentsPageContent() {
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">{t('selectOrder')}</label>
               <Select
+                kind="order"
                 name="saleId"
                 required
                 placeholder={tph('chooseSaleOrder')}

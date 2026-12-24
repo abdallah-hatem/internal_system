@@ -169,6 +169,7 @@ export function BannerEditor({
                 <CmsField label={t('destination')} required>
                   {({ id }) => (
                     <Select
+                      kind="banner"
                       id={id}
                       value={row.targetId}
                       onChange={(targetId) => patch(row.id, { targetId })}

@@ -92,11 +92,7 @@ test.describe('Cursors', () => {
     // lesson is that `.first()` is a guess about ordering, and a modal makes
     // that guess wrong without making it look wrong.
     await openFilters(page);
-    const trigger = page.locator('#category-filter');
-    await expect(trigger).toBeVisible({ timeout: 10_000 });
-    await trigger.click();
-
-    const options = page.locator('[role="option"]');
+    const options = page.getByTestId('products-category-filter').getByRole('option');
     await expect(options.first()).toBeVisible({ timeout: 10_000 });
 
     // Positive assertion first: there are rows to be wrong about.

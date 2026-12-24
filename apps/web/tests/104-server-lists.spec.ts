@@ -237,7 +237,7 @@ test.describe('Sales: filter by customer (owner 2026-10-25)', () => {
     await page.reload();
     await expect(table.getByTestId('sale-row')).toHaveCount(3);
     await openFilters(page);
-    await expect(page.getByTestId('sales-customer-filter')).toContainText(f.many.displayName);
+    await expect(page.getByTestId('sales-customer-filter').locator('[data-chosen]')).toContainText(f.many.displayName);
 
     // Walk-in is a choice of its own.
     await pickCustomer(page, en.sales.walkInCustomer);
@@ -249,9 +249,10 @@ test.describe('Sales: filter by customer (owner 2026-10-25)', () => {
 
     // Clear: every shop again.
     await openFilters(page);
-    await page.getByTestId('sales-customer-filter').getByRole('button', { name: 'Clear' }).dispatchEvent('pointerdown');
+    const everyone = page.getByTestId('sales-customer-filter').getByRole('option', { name: en.placeholders.allCustomers });
+    await everyone.click();
     await expect(page).not.toHaveURL(/customer=/);
-    await expect(page.getByTestId('sales-customer-filter')).toContainText(en.placeholders.allCustomers);
+    await expect(everyone).toHaveAttribute('data-chosen', 'true');
     await closeFilters(page);
   });
 
@@ -333,9 +334,9 @@ test.describe('Sales: filter by branch, for a customer with branches (§7, owner
 /** Open the Sales list's customer picker, type the name, choose it. */
 async function pickCustomer(page: Page, name: string) {
   await openFilters(page);
-  await page.getByTestId('sales-customer-filter').getByRole('combobox').click();
+  const shops = page.getByTestId('sales-customer-filter');
   const search = page.getByPlaceholder(en.placeholders.searchCustomers);
   if (await search.isVisible()) await search.fill(name);
-  await page.getByRole('option', { name, exact: false }).first().click();
+  await shops.getByRole('option', { name, exact: false }).first().click();
   await closeFilters(page);
 }

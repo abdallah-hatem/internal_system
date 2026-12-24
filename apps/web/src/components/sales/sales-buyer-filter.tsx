@@ -1,8 +1,9 @@
 'use client';
 
+import { User, Walk } from '@/components/ui/icons';
 import { useTranslations } from 'next-intl';
 import { FilterGroup } from '@/components/ui/list-toolbar';
-import { Select, type SelectOption } from '@/components/ui/select';
+import { FilterPicker, type SelectOption } from '@/components/ui/select';
 import { NO_BRANCH } from '@/components/customers/customer-branches';
 import { useCustomerBranches } from '@/lib/customer-branches';
 
@@ -39,22 +40,22 @@ export function SalesBuyerFilter({
   const { branches } = useCustomerBranches(shop);
 
   const customerOptions: SelectOption[] = [
-    { value: WALK_IN_FILTER, label: t('walkInCustomer') },
+    { value: WALK_IN_FILTER, label: t('walkInCustomer'), icon: Walk },
     ...customers.map((c) => ({ value: c.id, label: c.displayName })),
   ];
   const branchOptions: SelectOption[] = [
     ...branches.map((b) => ({ value: b.id, label: b.archivedAt ? `${b.name} (${tb('archivedTag')})` : b.name })),
-    { value: NO_BRANCH, label: tb('noBranch') },
+    { value: NO_BRANCH, label: tb('noBranch'), icon: User },
   ];
 
   return (
     <>
       {/* One shop's orders, or the walk-in buyer's. */}
       <FilterGroup testId="sales-customer-filter" label={tc('filterBy.customer')}>
-        <Select
+        <FilterPicker
+          kind="customer"
           value={customer}
           onChange={(id) => onChange({ customer: id || null, branch: null })}
-          clearable
           placeholder={tph('allCustomers')}
           searchPlaceholder={tph('searchCustomers')}
           options={customerOptions}
@@ -63,10 +64,10 @@ export function SalesBuyerFilter({
       {/* Its branches, only for a customer that has them (§7). */}
       {shop && branches.length > 0 && (
         <FilterGroup testId="sales-branch-filter" label={tc('filterBy.branch')}>
-          <Select
+          <FilterPicker
+            kind="branch"
             value={branch}
             onChange={(id) => onChange({ branch: id || null })}
-            clearable
             placeholder={tb('allBranches')}
             options={branchOptions}
           />

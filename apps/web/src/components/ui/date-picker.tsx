@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { CalendarDays, ChevronLeft, ChevronRight, X } from '@/components/ui/icons';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { fieldName, PickerClear, pickerField, PickerMark, PickerPanel, pickerRow, PickerValue } from '@/components/ui/picker';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { intlFor } from '@/lib/numbers';
 
@@ -200,7 +200,7 @@ export function Calendar({
   }
 
   const navButton =
-    'inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-40';
+    'inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-sm:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-40';
 
   return (
     <div className={cn('w-full select-none', className)} dir={rtl ? 'rtl' : 'ltr'}>
@@ -223,7 +223,7 @@ export function Calendar({
           onClick={() => setMode((m) => (m === 'days' ? 'months' : 'days'))}
           className={cn(
             'rounded-lg px-2.5 py-1 text-sm font-semibold transition-colors',
-            'hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+            'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
             mode === 'months' ? 'bg-primary/10 text-primary' : 'text-foreground',
           )}
         >
@@ -256,7 +256,7 @@ export function Calendar({
                 }}
                 className={cn(
                   'rounded-lg py-2 text-sm transition-colors',
-                  'hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                  'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
                   isViewed ? 'bg-primary text-primary-foreground hover:bg-primary' : 'text-foreground',
                 )}
               >
@@ -271,7 +271,7 @@ export function Calendar({
             {weekdays.map((w, i) => (
               <div
                 key={i}
-                className="pb-1 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
+                className="pb-1 text-center text-xs font-medium text-muted-foreground"
               >
                 {w}
               </div>
@@ -307,9 +307,9 @@ export function Calendar({
                     onSelect(d);
                   }}
                   className={cn(
-                    'flex h-9 w-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors',
+                    'flex h-9 w-full items-center justify-center rounded-lg text-sm tabular-nums transition-colors max-sm:h-11',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                    'hover:bg-accent',
+                    'hover:bg-muted',
                     outside && 'text-muted-foreground/45',
                     !outside && 'text-foreground',
                     isToday && !isSelected && 'font-semibold text-primary ring-1 ring-inset ring-primary/40',
@@ -354,10 +354,19 @@ export interface DatePickerProps {
   disableFuture?: boolean;
   className?: string;
   id?: string;
+  /** Beside another on a phone (From, To): no mark there once a day is chosen, so the day is not cut short. */
+  compact?: boolean;
+  /** For looking back at what happened: the days offered are behind us, though a later one may be picked. */
+  past?: boolean;
 }
 
+/** The days offered beside the calendar: those behind us for something that happened, those ahead for something due. */
+const PAST_DAYS = [['today', 0], ['yesterday', -1], ['weekAgo', -7]] as const;
+const COMING_DAYS = [['today', 0], ['tomorrow', 1], ['inWeek', 7], ['inTwoWeeks', 14]] as const;
+
 /**
- * A date field built on Radix Popover.
+ * A date field: the field and panel every dropdown has (`picker.tsx`), with the
+ * usual days beside the calendar.
  *
  * `<input type="date">` is the browser's own control: it renders differently in
  * every browser, ignores the app's styling, and its picker is a system popup
@@ -380,6 +389,8 @@ export function DatePicker({
   disableFuture = false,
   className,
   id,
+  compact = false,
+  past = false,
 }: DatePickerProps) {
   const t = useTranslations('common');
   const { formatDate } = useDateFormat();
@@ -390,6 +401,22 @@ export function DatePicker({
 
   const [open, setOpen] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [panelTitle, setPanelTitle] = useState('');
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const changeOpen = (next: boolean) => {
+    if (next) setPanelTitle(fieldName(triggerRef.current) || (placeholder ?? t('pickDate')));
+    setOpen(next);
+  };
+
+  // The day it is for this field: Cairo's where the server refuses a later one (§7a).
+  const today = disableFuture ? parseISODate(businessToday())! : startOfDay(new Date());
+  const first = parseISODate(min);
+  const last = parseISODate(max);
+  const behind = past || disableFuture || (!!last && last <= today);
+  const quick = (behind ? PAST_DAYS : COMING_DAYS)
+    .map(([key, n]) => ({ key, day: addDays(today, n) }))
+    .filter(({ day }) => (!first || day >= first) && (!last || day <= last));
+  const near = selected && [...PAST_DAYS.slice(0, 2), COMING_DAYS[1]].find(([, n]) => sameDay(selected, addDays(today, n)));
   const showClear = (clearable ?? !required) && !!selected && !disabled;
 
   const commit = (next: string) => {
@@ -420,76 +447,62 @@ export function DatePicker({
         />
       )}
 
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+      <PickerPanel
+        title={panelTitle}
+        open={open}
+        setOpen={changeOpen}
+        className="w-[27rem]"
+        trigger={
           <button
             id={id}
+            ref={triggerRef}
             type="button"
             disabled={disabled}
             data-slot="date-picker-trigger"
             data-date-picker={name}
             aria-label={placeholder ?? t('pickDate')}
-            className={cn(
-              'flex w-full items-center gap-2 rounded-lg border border-border bg-card shadow-xs',
-              'px-3 py-2 text-start text-sm transition-colors',
-              'hover:border-gray-300',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-ring',
-              'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
-              open && 'border-ring ring-2 ring-ring/20',
-              invalid && !open && 'border-destructive ring-2 ring-destructive/20',
-            )}
+            className={pickerField({ open, invalid })}
           >
-            {/* Not on a phone once a day is chosen: two pickers side by side
-                there had "11 أكتوبر 2026" cut to "11 أكتوبر 6…" (I2). */}
-            <CalendarDays className={cn('h-4 w-4 shrink-0 text-muted-foreground', selected && 'hidden sm:block')} />
-            <span className={cn('flex-1 truncate', selected ? 'text-foreground' : 'text-muted-foreground')}>
-              {selected ? formatDate(current) : (placeholder ?? t('pickDate'))}
-            </span>
-
-            {showClear && (
+            {/* Not on a phone once a day is chosen, where two sit side by side:
+                there "11 أكتوبر 2026" was cut to "11 أكتوبر 6…" (I2). */}
+            <PickerMark
+              mark={{ icon: CalendarDays }}
+              className={cn(!selected && 'text-muted-foreground', disabled && 'bg-card', compact && selected && 'max-sm:hidden')}
+            />
+            <PickerValue end={near ? t(`dateQuick.${near[0]}`) : undefined}>
               <span
-                role="button"
-                tabIndex={-1}
-                aria-label={t('clear')}
-                onPointerDown={(e) => {
-                  // Stop the trigger from toggling the popover open.
-                  e.preventDefault();
-                  e.stopPropagation();
-                  commit('');
-                }}
-                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                data-slot="date-picker-value"
+                className={cn('block max-w-full min-w-0 grow truncate', selected && !disabled ? 'text-foreground' : 'text-muted-foreground')}
               >
-                <X className="h-3.5 w-3.5" />
+                {selected ? formatDate(current) : (placeholder ?? t('pickDate'))}
               </span>
-            )}
+            </PickerValue>
+
+            {showClear && <PickerClear label={t('clear')} onClear={() => commit('')} />}
+            <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180', disabled && 'invisible')} />
           </button>
-        </PopoverTrigger>
-
-        <PopoverContent align="start" sideOffset={4} className="w-[19rem] max-w-[calc(100vw-1rem)] p-3">
-          <Calendar
-            selected={selected}
-            min={parseISODate(min)}
-            max={parseISODate(max)}
-            disableFuture={disableFuture}
-            onSelect={(d) => {
-              commit(toISODate(d));
-              setOpen(false);
-            }}
-          />
-
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-            <button
-              type="button"
-              data-testid="date-picker-today"
-              onClick={() => {
-                commit(disableFuture ? businessToday() : toISODate(new Date()));
-                setOpen(false);
-              }}
-              className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            >
-              {t('today')}
-            </button>
-
+        }
+      >
+        <div className="scrollbar-clean flex min-h-0 flex-col gap-3 overflow-y-auto sm:flex-row sm:gap-0 sm:border-t sm:border-border">
+          <div className="flex flex-wrap gap-2 sm:w-32 sm:shrink-0 sm:flex-col sm:gap-0.5 sm:border-e sm:border-border sm:p-2">
+            {quick.map(({ key, day }) => {
+              const on = sameDay(day, selected);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  data-testid={`date-picker-${key}`}
+                  onClick={() => {
+                    commit(toISODate(day));
+                    setOpen(false);
+                  }}
+                  className={cn(pickerRow(on), 'min-h-11 max-sm:w-auto max-sm:flex-1 max-sm:justify-center max-sm:whitespace-nowrap sm:min-h-9', !on && 'max-sm:bg-muted')}
+                >
+                  {t(`dateQuick.${key}`)}
+                </button>
+              );
+            })}
             {!required && (
               <button
                 type="button"
@@ -498,14 +511,25 @@ export function DatePicker({
                   commit('');
                   setOpen(false);
                 }}
-                className="rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="min-h-11 cursor-pointer rounded-lg px-3 text-start text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:mt-auto sm:min-h-9"
               >
                 {t('clear')}
               </button>
             )}
           </div>
-        </PopoverContent>
-      </Popover>
+          <Calendar
+            className="min-w-0 flex-1 sm:p-3"
+            selected={selected}
+            min={first}
+            max={last}
+            disableFuture={disableFuture}
+            onSelect={(d) => {
+              commit(toISODate(d));
+              setOpen(false);
+            }}
+          />
+        </div>
+      </PickerPanel>
 
       {invalid && (
         <p role="alert" data-slot="date-picker-error" className="mt-1 text-xs text-destructive">

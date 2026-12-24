@@ -111,7 +111,7 @@ describe('Select isolates Latin text inside Arabic (finding #21)', () => {
   ];
 
   it('the chosen label sits in a <bdi>, so its own direction decides truncation', () => {
-    show('ar', <Select options={options} defaultValue="a" />);
+    show('ar', <Select kind="supplier" options={options} defaultValue="a" />);
     const value = screen.getByRole('combobox').querySelector('[data-slot="select-value"]')!;
     expect(value.tagName).toBe('BDI');
     expect(value.textContent).toBe('Guangzhou Trading Co.');
@@ -119,7 +119,7 @@ describe('Select isolates Latin text inside Arabic (finding #21)', () => {
   });
 
   it('every option label and hint is isolated too', () => {
-    show('ar', <Select options={options} />);
+    show('ar', <Select kind="supplier" options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
     for (const o of options) {
       const label = screen.getByText(o.label);
@@ -129,7 +129,7 @@ describe('Select isolates Latin text inside Arabic (finding #21)', () => {
   });
 
   it('the placeholder is translated rather than English in an Arabic form', () => {
-    show('ar', <Select options={options} />);
+    show('ar', <Select kind="supplier" options={options} />);
     expect(screen.getByRole('combobox').textContent).toContain(ar.common.selectPlaceholder);
   });
 });
@@ -138,7 +138,7 @@ describe('the shared empty slot is EmptyState (finding #32)', () => {
   const options = ['One', 'Two', 'Three', 'Four'].map((l) => ({ value: l, label: l }));
 
   it("a picker's no-match slot renders EmptyState with the translated text", () => {
-    show('ar', <Select options={options} />);
+    show('ar', <Select kind="supplier" options={options} />);
     fireEvent.click(screen.getByRole('combobox'));
     fireEvent.change(document.querySelector('[cmdk-input]')!, { target: { value: 'zzzz' } });
     const empty = document.querySelector('[data-slot="empty-state"]');
@@ -148,7 +148,7 @@ describe('the shared empty slot is EmptyState (finding #32)', () => {
   });
 
   it('a search that matches nothing says so, whatever the empty-list text is', () => {
-    show('en', <Select options={options} emptyText="No cycles" />);
+    show('en', <Select kind="supplier" options={options} emptyText="No cycles" />);
     fireEvent.click(screen.getByRole('combobox'));
     fireEvent.change(document.querySelector('[cmdk-input]')!, { target: { value: 'zzzz' } });
     expect(document.querySelector('[data-slot="empty-state"]')?.textContent).toBe(en.common.noOptionsMatch);
@@ -158,14 +158,14 @@ describe('the shared empty slot is EmptyState (finding #32)', () => {
   // the empty message lived only behind the search box, which a short list
   // does not have.
   it('a picker with nothing to choose says so, in the reader\'s language, never a blank strip', () => {
-    show('ar', <Select options={[]} />);
+    show('ar', <Select kind="supplier" options={[]} />);
     fireEvent.click(screen.getByRole('combobox'));
     const empty = document.querySelector('[data-testid="select-empty"] [data-slot="empty-state"]');
     expect(empty?.textContent).toBe(ar.common.noOptionsYet);
   });
 
   it("an empty picker shows the caller's text and its hint — why it is empty, where the first one is made", () => {
-    show('en', <Select options={[]} emptyText="No cycles yet" emptyHint="Start one under Import Cycles." />);
+    show('en', <Select kind="supplier" options={[]} emptyText="No cycles yet" emptyHint="Start one under Import Cycles." />);
     fireEvent.click(screen.getByRole('combobox'));
     const empty = document.querySelector('[data-testid="select-empty"]');
     expect(empty?.textContent).toContain('No cycles yet');
@@ -173,7 +173,7 @@ describe('the shared empty slot is EmptyState (finding #32)', () => {
   });
 
   it('a list with options never shows the empty-list state', () => {
-    show('en', <Select options={options.slice(0, 2)} />);
+    show('en', <Select kind="supplier" options={options.slice(0, 2)} />);
     fireEvent.click(screen.getByRole('combobox'));
     expect(document.querySelector('[data-testid="select-empty"]')).toBeNull();
   });

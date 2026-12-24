@@ -10,6 +10,7 @@ import { useApiError } from '@/lib/api-error';
 import { isOffered, isSellable } from '@/lib/product-status';
 import { selectOnFocus } from '@/lib/select-on-focus';
 import { saleOrderTotals } from '@/lib/sale-totals';
+import { owesEnd } from '@/components/ui/option-list';
 import { Select } from '@/components/ui/select';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Money } from '@/components/ui/money';
@@ -21,7 +22,7 @@ import { LatinText } from '@/components/ui/latin-text';
 import { ProductSearch, type SearchProduct } from '@/components/sales/product-search';
 import { invalidFields } from '@/components/ui/validated-form';
 import { useCodeLabel } from '@/lib/labels';
-import { PAYMENT_METHODS } from '@/components/payments/RecordPaymentDialog';
+import { METHOD_ICONS, PAYMENT_METHODS } from '@/components/payments/RecordPaymentDialog';
 import { usePriceCheck } from '@/lib/price-check';
 import { listPriceOf, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
@@ -55,6 +56,8 @@ export interface SaleFormProduct {
   name: string;
   sku: string;
   status?: string | null;
+  /** Its first picture, for the picker. */
+  primaryImageKey?: string | null;
   prices?: { channel: string; amount: number | string; effectiveTo?: string | null }[];
   /**
    * Each channel's price as the API resolved it — set, or the default landed +
@@ -614,6 +617,7 @@ export function SaleOrderForm({
         label,
         keywords,
         sku: p.sku,
+        imageKey: p.primaryImageKey,
         // The count belongs where the product is chosen, not in an error after
         // the order is built. Tag last, so a hint in either language still
         // starts with the category.
@@ -623,6 +627,17 @@ export function SaleOrderForm({
         onOrder: lines.filter((l) => l.productId === p.id).reduce((n, l) => n + (Number(l.quantity) || 0), 0),
       };
     });
+
+  const customerOptions = customers.map((c) => {
+    const owed = Number(c.outstandingBalance ?? 0);
+    return {
+      value: c.id,
+      label: c.displayName,
+      hint: codeLabel('customerType', c.type),
+      // Only what is owed: "owes 0" on every other row is noise.
+      ...(owed > 0 ? owesEnd(owed, tb('owesAmount', { amount: formatAmount(owed) })) : {}),
+    };
+  });
 
   const buyerKnown = walkIn || !!customerId;
   const folded = isPhone && buyerKnown && !editing;
@@ -998,44 +1013,42 @@ export function SaleOrderForm({
               </label>
               {walkIn ? (
                 <Select
+                  kind="payment"
                   name="paymentMethod"
                   value={method}
                   placeholder={tph('choosePaymentMethod')}
                   onChange={setMethod}
-                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: codeLabel('paymentMethod', m) }))}
+                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: codeLabel('paymentMethod', m), icon: METHOD_ICONS[m] }))}
                 />
               ) : fromSamples ? (
                 // The samples were left with this shop: the sale is to it.
                 <Select
+                  kind="customer"
                   name="customerId"
                   required
                   disabled
                   value={customerId}
                   onChange={() => {}}
                   placeholder={tph('chooseCustomer')}
-                  options={customers.map((c) => ({ value: c.id, label: c.displayName, hint: codeLabel('customerType', c.type) }))}
+                  options={customerOptions}
                 />
               ) : (
                 <FieldWithQuickCreate entity="customer" onCreated={(c) => onCustomerChange(c.id, c)}>
                   <Select
+                    kind="customer"
                     name="customerId"
                     required
                     value={customerId}
                     onChange={(id) => onCustomerChange(id)}
                     placeholder={tph('chooseCustomer')}
                     searchPlaceholder={tph('searchCustomers')}
-                    options={customers.map((c) => ({ value: c.id, label: c.displayName, hint: codeLabel('customerType', c.type) }))}
+                    options={customerOptions}
                   />
                 </FieldWithQuickCreate>
               )}
               {walkIn && (
                 <p data-testid="walk-in-paid" className="mt-1 text-xs text-muted-foreground">
                   {t('walkInPaidBy', { method: codeLabel('paymentMethod', method) })}
-                </p>
-              )}
-              {owes !== null && (
-                <p className="mt-1 text-xs">
-                  <Owes amount={owes} />
                 </p>
               )}
             </div>
@@ -1046,6 +1059,7 @@ export function SaleOrderForm({
                   <FieldMark optional />
                 </label>
                 <Select
+                  kind="branch"
                   name="branchId"
                   value={chosenBranch ?? ''}
                   onChange={(id) => setPickedBranch({ customerId, branchId: id })}
@@ -1053,7 +1067,7 @@ export function SaleOrderForm({
                   options={openBranches.map((b) => ({
                     value: b.id,
                     label: b.isDefault ? `${b.name} · ${tb('defaultTag')}` : b.name,
-                    hint: tb('owesAmount', { amount: formatAmount(b.owed) }),
+                    ...owesEnd(Number(b.owed), tb('owesAmount', { amount: formatAmount(b.owed) })),
                   }))}
                 />
                 <p data-testid="sale-branch-hint" className="mt-1 text-xs text-muted-foreground">
@@ -1089,6 +1103,7 @@ export function SaleOrderForm({
             <div>
               <label className="mb-1 block text-sm font-medium text-foreground">{t('channel')}</label>
               <Select
+                kind="channel"
                 name="channel"
                 value={channel}
                 placeholder={tph('chooseChannel')}
@@ -1104,6 +1119,7 @@ export function SaleOrderForm({
             <div>
               <label className="mb-1 block text-sm font-medium text-foreground">{t('currency')}</label>
               <Select
+                kind="currency"
                 name="currency"
                 value={currency}
                 placeholder={tph('chooseCurrency')}

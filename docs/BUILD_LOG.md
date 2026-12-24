@@ -3,6 +3,17 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-24 — Every dropdown redesigned, on `feature/dropdowns`, not pushed
+
+- **Asked:** "filtered dropdowns and dropdowns ingeneral needs redesign mockup now"; picked from the mockups: "I choose B for all (but white not black but same design) and for every state I choose C".
+- **Built** once, in `components/ui/picker.tsx` (panel, mark, field, clear button) and `option-list.tsx`: `Select`, `DatePicker`, Filters, Sort and New Order's product search all use it. What it looks like: `docs/DESIGN.md`.
+  `Select` now requires `kind`, so a new dropdown without one does not compile.
+- **Long filters** are open in their column on a computer (`FilterPicker`), "All customers" first; on a phone a field that opens a sheet.
+- **Added while there:** product pictures in the purchase, cycle and request pickers and in New Order's search; what each shop owes beside its name in New Order and Record payment (once: the line under New Order's field said it again and is gone on a computer); Today, Yesterday, A week ago beside the calendar (Tomorrow, In a week, In two weeks where a date may be ahead).
+- **Found by a real tap, not by the tests:** on a phone the ✕ in a field cleared it and then opened its list. It acted on the press, so the tap landed on the field under it. Now it acts on the click.
+- **Decided, not asked:** a list with no search box can be reached with Tab; names keep room before the figure does.
+- **Browser tests** follow (`tests/support/ui.ts` `pickFilter`, the shared controls, server lists, ledger, cursors). They and the reference pictures run on GitHub after the push; some pictures will need replacing.
+
 ### 2026-12-24 — The store made ready to open, on `feature/store-opening`, not pushed
 
 - **Audit of the store** (owner: "can you make audit on the store … compare with other live e comeerce website"): logic, look and a comparison with other shops, on the page "Store check before opening". He said "do them" to "Fix before opening". Rules in §24, marked DECIDED 2026-12-24.
@@ -17,7 +28,9 @@
 - **Three faults found on the way that also touched the office:** two returns saved at once could bring back the same unit; a payment typed in at the moment of Delivered counted twice; cancelling a partly returned sale put its units back twice. The last is now refused on Sales (`ORDER_PARTLY_RETURNED`): record a return for the rest. `scripts/check-data.sh` 40.4 looks for it.
 - **Phone and email on the order page**, beside WhatsApp.
 - **Checked on the fully merged branch (425d77da):** store unit tests 289; API 2,930 (811 database tests skipped there); office 2,868 and 131 static checks; 15 database specs, each on its own database, all pass; types clean, lint without errors. Browser tests run on GitHub after the push. No pictures taken yet of the new order-page states.
-- **Not pushed.** The five columns go on the live database first, on their own; then the push; then the store email in live settings.
+- **Pushed** 2026-12-24 about 03:37 Cairo (`7f33ef8e` on `prod`, fast-forward from `e545031d`), at the owner's word ("yes add the columns and push the store fixes live").
+  The five columns went on the live database first, on their own (`20261224030000_store_contact`, after that night's backup); all five empty, the shop still closed.
+  **Live 03:59 Cairo**, every address checked. GitHub run 51483947528 is the first real run of the repaired browser tests.
 - **Left as it is:** the headset in the home page's dial is a drawing of none of ours; the owner has been told.
 
 ### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`

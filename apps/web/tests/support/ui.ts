@@ -71,15 +71,22 @@ export async function closeFilters(page: Page) {
   await expect(page.getByTestId('filters-show')).toHaveCount(0);
 }
 
-/** Pick in one filter, by its choice or from its picker, and close them. */
+/**
+ * Pick in one filter and close them: a choice, a row of a long list (open in its
+ * column on a computer), or a row of the sheet its field opens on a phone.
+ */
 export async function pickFilter(page: Page, testId: string, name: string | RegExp) {
   await openFilters(page);
   const filter = page.getByTestId(testId);
-  const picker = filter.getByRole('combobox');
+  const field = filter.locator('[data-slot="select-trigger"]');
+  const column = filter.locator('[data-slot="filter-list"]');
   const exact = typeof name === 'string';
-  if (await picker.count()) {
-    await picker.click();
+  if (await field.count()) {
+    await field.click();
     await page.getByRole('option', { name, exact }).click();
+  } else if (await column.count()) {
+    await column.getByRole('option', { name, exact }).click();
+    await expect(column.getByRole('option', { name, exact })).toHaveAttribute('data-chosen', 'true');
   } else {
     await filter.getByRole('button', { name, exact }).click();
     await expect(filter.getByRole('button', { name, exact })).toHaveAttribute('aria-pressed', 'true');

@@ -117,6 +117,7 @@ export function RunningCostsSection() {
             {t('period')}
           </label>
           <Select
+            kind="period"
             id="running-costs-period"
             className="w-44"
             value={period}

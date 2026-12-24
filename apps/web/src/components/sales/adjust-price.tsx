@@ -277,6 +277,7 @@ export function AdjustPriceDialog({ sale, onClose }: { sale: AdjustSale; onClose
           >
             <FieldLabel label={t('line')} required>
               <Select
+                kind="product"
                 id="adjust-line"
                 value={lineId}
                 onChange={edit(setChosenLine)}

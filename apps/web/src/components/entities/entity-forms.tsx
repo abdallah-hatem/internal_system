@@ -137,6 +137,7 @@ function CategoryFields({ record }: { record?: any }) {
       </div>
       <FieldLabel label={t('parentCategory')}>
         <Select
+          kind="category"
           name="parentId"
           defaultValue={record?.parentId || ''}
           placeholder={t('noParent')}
@@ -326,6 +327,7 @@ export function ProductFields({ record, onCategory }: { record?: any; onCategory
             the purchase order away to make one. */}
         <FieldWithQuickCreate entity="category" onCreated={(c) => chooseCategory(c.id, c)}>
           <Select
+            kind="category"
             name="category"
             value={categoryId}
             onChange={(id) => chooseCategory(id)}
@@ -417,6 +419,7 @@ function SupplierFields({ record }: { record?: any }) {
           />
           {card === OTHER_COUNTRY ? (
             <Select
+              kind="country"
               name="country"
               required
               value={listed}

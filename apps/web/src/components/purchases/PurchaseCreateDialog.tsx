@@ -41,6 +41,7 @@ interface ProductChoice {
   name: string;
   nameAr?: string | null;
   status?: string;
+  primaryImageKey?: string | null;
 }
 
 /** A line as typed. The numbers stay text until they are sent. */
@@ -162,6 +163,7 @@ export function PurchaseCreateDialog({
                 <FieldMark required />
               </label>
               <Select
+                kind="cycle"
                 name="cycleId"
                 required
                 value={cycleId}
@@ -187,6 +189,7 @@ export function PurchaseCreateDialog({
               </label>
               <FieldWithQuickCreate entity="supplier" onCreated={(made) => setSupplierId(made.id)}>
                 <Select
+                  kind="supplier"
                   name="supplierId"
                   required
                   value={supplierId}
@@ -234,6 +237,7 @@ export function PurchaseCreateDialog({
                           </label>
                           <FieldWithQuickCreate entity="product" onCreated={(made) => change(line.key, { productId: made.id })}>
                             <Select
+                              kind="product"
                               id={`${id}-product`}
                               value={line.productId}
                               onChange={(productId) => change(line.key, { productId })}
@@ -243,6 +247,7 @@ export function PurchaseCreateDialog({
                                 value: p.id,
                                 label: localName(p, locale),
                                 hint: p.sku,
+                                imageKey: p.primaryImageKey,
                                 keywords: otherName(p, locale),
                               }))}
                             />

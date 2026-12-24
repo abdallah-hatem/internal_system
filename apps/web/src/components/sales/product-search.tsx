@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, Search } from '@/components/ui/icons';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
+import { markOf, PickerMark } from '@/components/ui/picker';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { searchFinds } from '@/lib/localized-name';
 import { cn } from '@/lib/utils';
@@ -18,6 +19,8 @@ export interface SearchProduct {
   /** Everything else it is found by: SKU, the other language, the category. */
   keywords: string;
   sku: string;
+  /** Its first picture. */
+  imageKey?: string | null;
   price: number | null;
   disabled: boolean;
   /** Units of it on the order already; 0 when it is not. */
@@ -172,7 +175,7 @@ export function ProductSearch({
         onInteractOutside={(e) => {
           if (field.current?.contains(e.target as Node)) e.preventDefault();
         }}
-        className="scrollbar-clean max-h-[min(20rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-1"
+        className="scrollbar-clean max-h-[min(20rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain p-1.5"
       >
         {choices.length === 0 ? (
           <p role="status" className="px-3 py-4 text-center text-sm text-muted-foreground">
@@ -194,19 +197,24 @@ export function ProductSearch({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => take(c)}
                 className={cn(
-                  'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-1.5 text-sm',
+                  'flex min-h-12 items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-sm',
                   c.product.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-                  i === at && 'bg-accent text-foreground',
+                  i === at && 'bg-muted text-foreground',
                 )}
               >
                 {c.again ? (
-                  <span className="inline-flex items-center gap-1.5 ps-3 text-xs font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 ps-11 text-xs font-medium text-muted-foreground">
                     <Plus className="size-3.5" />
                     {t('addAgain')}
                   </span>
                 ) : (
                   <>
-                    <span className="min-w-0">
+                    <PickerMark
+                      large
+                      mark={markOf('product', { value: c.product.id, label: c.product.label, imageKey: c.product.imageKey })!}
+                      className={cn(i === at && !c.product.imageKey && 'bg-card')}
+                    />
+                    <span className="min-w-0 flex-1">
                       <span className="block font-medium text-foreground">
                         <LatinText>{c.product.label}</LatinText>
                       </span>

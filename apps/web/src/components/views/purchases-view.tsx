@@ -2,7 +2,7 @@
 import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { LatinText } from '@/components/ui/latin-text';
-import { Select } from '@/components/ui/select';
+import { FilterPicker } from '@/components/ui/select';
 import { ProductLink } from '@/components/ui/entity-link';
 import { Money } from '@/components/ui/money';
 
@@ -263,11 +263,10 @@ export default function PurchasesPage() {
               />
             </FilterGroup>
             <FilterGroup label={tc('filterBy.cycle')} testId="purchases-cycle-filter">
-              <Select
-                className="w-full"
+              <FilterPicker
+                kind="cycle"
                 value={cycleFilter}
                 onChange={(id) => list.set('cycle', id || null)}
-                clearable
                 placeholder={tph('allCycles')}
                 searchPlaceholder={tph('searchCycles')}
                 options={allCyclesList.map((c) => ({ value: c.id, label: c.code }))}

@@ -73,6 +73,7 @@ export function ReturnRefundMethod({
     <div>
       <label className="mb-1 block text-sm font-medium text-foreground">{t('refundMethod')}</label>
       <Select
+        kind="payment"
         name="refundMethod"
         placeholder={placeholder}
         value={method}

@@ -3,7 +3,7 @@
 import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from '@/components/products/product-image';
 import { NoMatch } from '@/components/ui/no-match';
-import { Select } from '@/components/ui/select';
+import { FilterPicker } from '@/components/ui/select';
 import { Money } from '@/components/ui/money';
 import { AuthedImage } from '@/components/ui/authed-image';
 import { Link } from '@/i18n/navigation';
@@ -296,12 +296,10 @@ export default function ProductsPage() {
         filters={
           <>
             <FilterGroup label={tc('filterBy.category')} testId="products-category-filter">
-              <Select
-                id="category-filter"
-                className="w-full"
+              <FilterPicker
+                kind="category"
                 value={categoryFilter}
                 onChange={(id) => list.set('category', id || null)}
-                clearable
                 placeholder={tph('allCategories')}
                 searchPlaceholder={tph('searchCategories')}
                 options={categoryList.map((cat) => namedOption(cat, String(locale)))}

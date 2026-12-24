@@ -287,6 +287,7 @@ export default function SettlementsPage() {
               {t('selectCycle')}
             </label>
             <Select
+              kind="cycle"
               id="cycle-select"
               className="min-w-0 flex-1 sm:w-64 sm:flex-none"
               value={chosenCycle}

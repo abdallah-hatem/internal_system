@@ -101,6 +101,14 @@
     "clearDates": "Clear dates",
     "dateAny": "Any date",
     "dateChoose": "Choose dates",
+    "dateQuick": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "weekAgo": "A week ago",
+      "tomorrow": "Tomorrow",
+      "inWeek": "In a week",
+      "inTwoWeeks": "In two weeks"
+    },
     "datePresets": {
       "today": "Today",
       "yesterday": "Yesterday",

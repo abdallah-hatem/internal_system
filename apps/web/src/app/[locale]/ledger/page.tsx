@@ -2,7 +2,7 @@
 import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { Money } from '../../../components/ui/money';
-import { Select } from '../../../components/ui/select';
+import { FilterPicker } from '../../../components/ui/select';
 
 import { useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -537,59 +537,54 @@ export default function LedgerPage() {
                 onChange={(r) => list.setMany({ from: r.from || null, to: r.to || null })}
               />
             </FilterGroup>
-            <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
-              <FilterGroup label={tc('filterBy.type')} testId="ledger-type-filter">
-                <Select
-                  className="w-full"
-                  value={typeFilter}
-                  onChange={(v) => list.set('type', v || null)}
-                  clearable
-                  placeholder={t('allTypes')}
-                  searchPlaceholder={tph('searchTypes')}
-                  options={[...new Set(Object.values(TYPE_KEYS))].map((label) => ({
-                    value: label,
-                    label: t(label),
-                  }))}
-                />
-              </FilterGroup>
-              {/* The one manual list (L6), in words, then any other category the
-                  ledger holds — a flow's, or free text from before — as written. */}
-              <FilterGroup label={tc('filterBy.category')} testId="ledger-category-filter">
-                <Select
-                  className="w-full"
-                  value={categoryFilter}
-                  onChange={(v) => list.set('category', v || null)}
-                  clearable
-                  placeholder={t('allCategories')}
-                  searchPlaceholder={tph('searchCategories')}
-                  options={[
-                    ...MANUAL_CATEGORIES.map((c) => ({
-                      value: c,
-                      label: codeLabel('ledgerCategory', c),
-                      hint: manualKindOf(c) === 'EXPENSE' ? t('kindExpense') : t('kindIncome'),
-                    })),
-                    ...categoriesInUse
-                      .filter((c) => !manualKindOf(c))
-                      .sort()
-                      .map((c) => ({ value: c, label: categoryLabel(c) })),
-                  ]}
-                />
-              </FilterGroup>
-              <FilterGroup label={tc('filterBy.cycle')} testId="ledger-cycle-filter">
-                <Select
-                  className="w-full"
-                  value={cycleFilter}
-                  clearable
-                  placeholder={t('allCycles')}
-                  searchPlaceholder={tph('searchCycles')}
-                  onChange={(v) => list.set('cycleId', v || null)}
-                  options={[
-                    { value: 'none', label: t('noCycleFilter') },
-                    ...cycles.map((c) => ({ value: c.id, label: c.code })),
-                  ]}
-                />
-              </FilterGroup>
-            </div>
+            <FilterGroup label={tc('filterBy.type')} testId="ledger-type-filter">
+              <FilterPicker
+                kind="type"
+                value={typeFilter}
+                onChange={(v) => list.set('type', v || null)}
+                placeholder={t('allTypes')}
+                searchPlaceholder={tph('searchTypes')}
+                options={[...new Set(Object.values(TYPE_KEYS))].map((label) => ({
+                  value: label,
+                  label: t(label),
+                }))}
+              />
+            </FilterGroup>
+            {/* The one manual list (L6), in words, then any other category the
+                ledger holds — a flow's, or free text from before — as written. */}
+            <FilterGroup label={tc('filterBy.category')} testId="ledger-category-filter">
+              <FilterPicker
+                kind="category"
+                value={categoryFilter}
+                onChange={(v) => list.set('category', v || null)}
+                placeholder={t('allCategories')}
+                searchPlaceholder={tph('searchCategories')}
+                options={[
+                  ...MANUAL_CATEGORIES.map((c) => ({
+                    value: c,
+                    label: codeLabel('ledgerCategory', c),
+                    hint: manualKindOf(c) === 'EXPENSE' ? t('kindExpense') : t('kindIncome'),
+                  })),
+                  ...categoriesInUse
+                    .filter((c) => !manualKindOf(c))
+                    .sort()
+                    .map((c) => ({ value: c, label: categoryLabel(c) })),
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={tc('filterBy.cycle')} testId="ledger-cycle-filter">
+              <FilterPicker
+                kind="cycle"
+                value={cycleFilter}
+                placeholder={t('allCycles')}
+                searchPlaceholder={tph('searchCycles')}
+                onChange={(v) => list.set('cycleId', v || null)}
+                options={[
+                  { value: 'none', label: t('noCycleFilter') },
+                  ...cycles.map((c) => ({ value: c.id, label: c.code })),
+                ]}
+              />
+            </FilterGroup>
           </>
         }
         sort={listSort(list, {

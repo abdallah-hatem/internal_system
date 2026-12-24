@@ -1,10 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { weekStartOf } from '@/components/analytics/pnl-weeks';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FilterChoices } from '@/components/ui/list-toolbar';
+import { cn } from '@/lib/utils';
 import { Select } from '@/components/ui/select';
 import { businessToday } from '@/lib/dates';
 
@@ -81,6 +82,11 @@ export function DateRangeFilter({
   const t = useTranslations('common');
   const set = Boolean(value.from || value.to);
   const [choice, setChoice] = useState<Preset | 'custom' | null>(null);
+  // Under seven choices in a column, the two fields came up below its edge.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (inFilters && choice === 'custom') root.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest' });
+  }, [inFilters, choice]);
   // Cleared from outside (Clear all): back to "Any date", the fields away with it.
   const [wasSet, setWasSet] = useState(set);
   if (wasSet !== set) {
@@ -126,7 +132,7 @@ export function DateRangeFilter({
   return (
     // The fields are side by side on a phone too: two full-width rows of date
     // for one filter pushed the list a screen down.
-    <div className="relative grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" data-testid={`${idPrefix}-date-range`}>
+    <div ref={root} className={cn('relative grid grid-cols-2 items-center gap-2 sm:flex', inFilters ? 'sm:flex-col' : 'sm:flex-wrap')} data-testid={`${idPrefix}-date-range`}>
       {inFilters && (
         <div className="col-span-2 sm:w-full">
           <FilterChoices label={t('date')} testId={`${idPrefix}-date-choices`} value={picked} options={ranges} onChange={pick} />
@@ -135,6 +141,7 @@ export function DateRangeFilter({
       {!fieldsOnly && !inFilters && (
         <div data-testid={`${idPrefix}-date-menu`} className="col-span-2 sm:w-44">
           <Select
+            kind="date"
             searchable={false}
             className="w-full"
             placeholder={t('date')}
@@ -146,7 +153,9 @@ export function DateRangeFilter({
       )}
       {fields && <>
       <DatePicker
-        className="min-w-0 sm:w-44"
+        compact
+        past
+        className={cn('min-w-0', inFilters ? 'sm:w-full sm:px-1' : 'sm:w-44')}
         name={`${idPrefix}From`}
         value={value.from}
         max={value.to || undefined}
@@ -154,7 +163,9 @@ export function DateRangeFilter({
         onChange={(from) => pickDays({ ...value, from })}
       />
       <DatePicker
-        className="min-w-0 sm:w-44"
+        compact
+        past
+        className={cn('min-w-0', inFilters ? 'sm:w-full sm:px-1' : 'sm:w-44')}
         name={`${idPrefix}To`}
         value={value.to}
         min={value.from || undefined}

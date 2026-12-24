@@ -223,11 +223,11 @@ test.describe('Record money in or out (L6)', () => {
     await page.getByPlaceholder(en.ledger.search).fill('');
 
     await openFilters(page);
-    await page.getByTestId('ledger-category-filter').getByRole('combobox').click();
+    const kinds = page.getByTestId('ledger-category-filter');
     for (const c of ['rent', 'extra_freight', 'interest'] as const) {
-      await expect(page.getByRole('option', { name: new RegExp(`^${esc(en.codes.ledgerCategory[c])}`) }).first()).toBeVisible();
+      await expect(kinds.getByRole('option', { name: new RegExp(`^${esc(en.codes.ledgerCategory[c])}`) }).first()).toBeVisible();
     }
-    await page.getByRole('option', { name: new RegExp(`^${en.codes.ledgerCategory.rent}`) }).first().click();
+    await kinds.getByRole('option', { name: new RegExp(`^${en.codes.ledgerCategory.rent}`) }).first().click();
     await closeFilters(page);
     const rows = page.locator('table tbody tr:has(button[aria-pressed])').filter({ visible: true });
     await expect(rows.first()).toContainText(en.codes.ledgerCategory.rent);
@@ -347,7 +347,6 @@ test.describe('Screenshots', () => {
         await expect(dialog(page)).toHaveCount(0);
 
         await openFilters(page);
-        await page.getByTestId('ledger-category-filter').getByRole('combobox').click();
         await shot(page, `ledger-category-filter-${tag}`);
         await page.keyboard.press('Escape');
 

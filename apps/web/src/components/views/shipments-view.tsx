@@ -19,7 +19,7 @@ import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-to
 import { Money } from '@/components/ui/money';
 import { NoMatch } from '@/components/ui/no-match';
 import { Pagination } from '@/components/ui/pagination';
-import { Select } from '@/components/ui/select';
+import { FilterPicker } from '@/components/ui/select';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 
 interface CycleOption {
@@ -174,11 +174,10 @@ export default function ShipmentsPage() {
               />
             </FilterGroup>
             <FilterGroup label={tc('filterBy.cycle')} testId="shipments-cycle-filter">
-              <Select
-                className="w-full"
+              <FilterPicker
+                kind="cycle"
                 value={cycleFilter}
                 onChange={(id) => list.set('cycle', id || null)}
-                clearable
                 placeholder={tph('allCycles')}
                 searchPlaceholder={tph('searchCycles')}
                 options={cycleList.map((c) => ({ value: c.id, label: c.code }))}

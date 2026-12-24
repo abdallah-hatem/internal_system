@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, CheckCheck, CheckCircle2, Clock, PackageOpen, Plus, Trash2, Undo2 } from '@/components/ui/icons';
+import { Banknote, CheckCheck, CheckCircle2, Clock, PackageOpen, Plus, Trash2, Undo2, Building2 } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
@@ -592,7 +592,7 @@ function usePayerOptions(payers: FreightPayer[]) {
   const t = useTranslations('handovers');
   return useMemo(
     () => [
-      { value: BUSINESS, label: t('paidByBusiness') },
+      { value: BUSINESS, label: t('paidByBusiness'), icon: Building2 },
       ...payers.map((p) => ({
         value: p.id,
         label: p.name,
@@ -816,6 +816,7 @@ export function HandOverDialog({
         <label className="mb-1 block text-sm font-medium text-foreground">{t('forwarder')}</label>
         <FieldWithQuickCreate entity="provider" onCreated={(p) => setProviderId(p.id)}>
           <Select
+            kind="provider"
             name="providerId"
             value={providerId}
             onChange={setProviderId}
@@ -841,6 +842,7 @@ export function HandOverDialog({
           placeholder={tph('money')}
         />
         <Select
+          kind="currency"
           name="freightCurrency"
           placeholder={tph('chooseCurrency')}
           value={currency}
@@ -884,7 +886,7 @@ export function HandOverDialog({
         {!paysNothing && (
           <div>
             <label className="mb-1 block text-sm font-medium text-foreground">{t('paidBy')}</label>
-            <Select name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => setPaidBy(v || BUSINESS)} options={options} />
+            <Select kind="person" name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => setPaidBy(v || BUSINESS)} options={options} />
             <PayerHint payer={payer} currency={currency} />
           </div>
         )}
@@ -1055,7 +1057,7 @@ export function FreightPaymentDialog({
 
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">{t('paidBy')}</label>
-        <Select name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => setPaidBy(v || BUSINESS)} options={options} />
+        <Select kind="person" name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => setPaidBy(v || BUSINESS)} options={options} />
         <PayerHint payer={payer} currency={currency} />
       </div>
 
@@ -1158,6 +1160,7 @@ export function RecordArrivalDialog({
           <FieldMark required />
         </label>
         <Select
+          kind="handover"
           name="handoverId"
           value={from}
           onChange={setFrom}

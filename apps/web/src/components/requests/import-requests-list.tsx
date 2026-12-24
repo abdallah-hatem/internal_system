@@ -293,12 +293,19 @@ function RequestCard({
               {t('nowStockedAs')}
             </label>
             <Select
+              kind="product"
               value={productId}
               onChange={setProductId}
               placeholder={t('pickProduct')}
               searchPlaceholder={tph('searchProducts')}
               clearable
-              options={productList.map((p) => ({ value: p.id, label: localName(p, locale), hint: p.sku, keywords: otherName(p, locale) }))}
+              options={productList.map((p) => ({
+                value: p.id,
+                label: localName(p, locale),
+                hint: p.sku,
+                imageKey: p.primaryImageKey,
+                keywords: otherName(p, locale),
+              }))}
             />
           </div>
         )}

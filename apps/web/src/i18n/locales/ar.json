@@ -101,6 +101,14 @@
     "clearDates": "مسح التواريخ",
     "dateAny": "أي تاريخ",
     "dateChoose": "اختيار التواريخ",
+    "dateQuick": {
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "weekAgo": "قبل أسبوع",
+      "tomorrow": "غدًا",
+      "inWeek": "بعد أسبوع",
+      "inTwoWeeks": "بعد أسبوعين"
+    },
     "datePresets": {
       "today": "اليوم",
       "yesterday": "أمس",

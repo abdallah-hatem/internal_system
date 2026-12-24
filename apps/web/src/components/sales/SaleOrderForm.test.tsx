@@ -836,7 +836,10 @@ describe('SaleOrderForm — the fast sheet (owner 2026-12-22)', () => {
 
   it('what the shop owes, and what it will owe after — not for a walk-in, samples, or another currency', () => {
     renderSheet();
-    expect(screen.getByTestId('sale-owes').textContent).toContain('6,200.50');
+    // At the end of the customer field, once: the line under it said it again.
+    const customerField = document.querySelector('input[name="customerId"]')!.parentElement!;
+    expect(customerField.querySelector('[data-slot="picker-end"]')!.textContent).toContain('6,200.50');
+    expect(screen.queryByTestId('sale-owes')).toBeNull();
     expect(screen.queryByTestId('owes-after')).toBeNull();
     pick(3, 'Piston kit');
     expect(screen.getByTestId('owes-after').textContent).toContain('8,000.50');
@@ -848,6 +851,7 @@ describe('SaleOrderForm — the fast sheet (owner 2026-12-22)', () => {
     fireEvent.click(screen.getByTestId('walk-in-switch'));
     expect(screen.queryByTestId('owes-after')).toBeNull();
     expect(screen.queryByTestId('sale-owes')).toBeNull();
+    expect(document.querySelector('[data-slot="picker-end"]')?.textContent ?? '').not.toContain('6,200.50');
   });
 });
 

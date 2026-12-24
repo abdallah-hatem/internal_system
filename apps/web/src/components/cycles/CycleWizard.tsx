@@ -1073,6 +1073,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                   onCreated={(sup) => setPoSupplierId(sup.id)}
                 >
                 <Select
+                  kind="supplier"
                   key={poSupplierId || 'empty-supplier'}
                   name="supplierId"
                   required
@@ -1094,6 +1095,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                   {t('currency')} <span className="text-destructive">*</span>
                 </label>
                 <Select
+                  kind="currency"
                   name="currency"
                   required
                   value={effectivePoCurrency}
@@ -1187,6 +1189,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                           onCreated={(prod) => updateLineItem(idx, 'productId', prod.id)}
                         >
                         <Select
+                          kind="product"
                           value={item.productId}
                           onChange={(v) => updateLineItem(idx, 'productId', v)}
                           required
@@ -1196,6 +1199,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                             value: p.id,
                             label: localName(p, locale),
                             hint: p.sku,
+                            imageKey: p.primaryImageKey,
                             keywords: otherName(p, locale),
                           }))}
                         />
@@ -1328,6 +1332,7 @@ export default function CycleWizard({ existingCycleId }: { existingCycleId?: str
                         onCreated={(pr) => setLegProviderId(prefix, pr.id)}
                       >
                       <Select
+                        kind="provider"
                         name={`${prefix}providerId`}
                         required
                         // A provider chosen or created here wins; then one

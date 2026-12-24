@@ -47,6 +47,7 @@ export function AddParticipantForm({
 
   const personPicker = (
     <Select
+      kind="person"
       name="userId"
       required
       value={userId}
@@ -94,6 +95,7 @@ export function AddParticipantForm({
         <div>
           <label className="mb-1 block text-sm font-medium text-foreground">{t('participantType')}</label>
           <Select
+            kind="type"
             name="participantType"
             value={type}
             placeholder={tph('chooseParticipantType')}

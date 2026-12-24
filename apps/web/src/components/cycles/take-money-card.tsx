@@ -566,6 +566,7 @@ export function TakeMoneyDialog({
         >
           <FieldLabel label={t('person')} required>
             <Select
+              kind="person"
               name="person"
               required
               value={who}

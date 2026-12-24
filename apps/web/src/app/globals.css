@@ -940,6 +940,15 @@ form [aria-invalid="true"][data-validated] {
   }
 }
 
+/* The three stripes beside a dropdown panel's name (components/ui/picker.tsx);
+   a phone's sheet draws the same ones beside its title, below. */
+.race-stripes {
+  flex: none;
+  width: 18px;
+  height: 14px;
+  background: repeating-linear-gradient(105deg, var(--color-night-red) 0 5px, transparent 5px 9px);
+}
+
 /* ── Floating deck: a dialog on a phone (owner 2026-12-23) ──
  *
  * The page steps back, and the card rides up with a gap all round. The frame is

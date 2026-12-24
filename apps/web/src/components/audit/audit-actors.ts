@@ -1,5 +1,6 @@
 'use client';
 
+import { Users } from '@/components/ui/icons';
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAllRecords } from '@/lib/list-all';
@@ -43,7 +44,7 @@ export function useAuditActors(actorParam: string) {
     for (const u of users) byId.set(u.id, u.partner?.displayName?.trim() || u.email);
 
     const options: SelectOption[] = [
-      { value: EVERYONE, label: t('everyone') },
+      { value: EVERYONE, label: t('everyone'), icon: Users },
       ...users
         .filter((u) => OFFICE_ROLES.has(u.role ?? ''))
         .map((u) => ({ value: u.id, label: byId.get(u.id)! }))

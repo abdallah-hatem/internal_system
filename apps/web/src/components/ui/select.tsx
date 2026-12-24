@@ -2,36 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, ChevronsUpDown, X } from '@/components/ui/icons';
+import { ChevronDown } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
-import { searchFinds } from '@/lib/localized-name';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { isTouchScreen } from '@/lib/use-phone';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import { EmptyState } from '@/components/ui/empty-state';
+import { isTouchScreen, useIsPhone } from '@/lib/use-phone';
+import { OptionList, type SelectOption } from '@/components/ui/option-list';
+import { fieldName, markOf, PICKER_KINDS, PickerClear, pickerField, PickerMark, PickerPanel, PickerValue, type PickerKind } from '@/components/ui/picker';
+
+export type { SelectOption } from '@/components/ui/option-list';
 
 /** Lists shorter than this are faster to scan than to search. */
 const SEARCH_THRESHOLD = 4;
-
-export interface SelectOption {
-  value: string;
-  label: string;
-  /** Second line, e.g. an SKU or a cycle's status. */
-  hint?: string;
-  /**
-   * More text the search box matches but nobody sees — a product's name in
-   * the other language, so "تيل" finds a row labelled "Brake pads" on /en.
-   */
-  keywords?: string;
-  disabled?: boolean;
-}
 
 /**
  * A searchable select, built on Radix Popover and cmdk.
@@ -53,11 +33,12 @@ export interface SelectOption {
  * (SEARCH_THRESHOLD). On three currencies a search field is noise, and it also
  * steals the first keystroke from someone who just wants to arrow down.
  *
- * Labels sit in `<bdi>`: a Latin name inside an Arabic form is isolated, so it
- * truncates at its own end rather than losing its start, and a trailing "." in
- * "Guangzhou Trading Co." stays after the name instead of jumping in front of it.
+ * `kind` says what it lists: the mark in the empty field and in front of each
+ * row (`picker.tsx`). On a phone the list opens as the floating sheet.
  */
 export function Select({
+  kind,
+  title,
   name,
   options,
   value,
@@ -75,6 +56,9 @@ export function Select({
   listMinWidth,
   searchable,
 }: {
+  kind: PickerKind;
+  /** The panel's name, when the label above the field is not it. */
+  title?: string;
   /** Whether the list has a search box; by its length when not given. */
   searchable?: boolean;
   name?: string;
@@ -106,15 +90,16 @@ export function Select({
 
   const t = useTranslations('common');
   const [open, setOpen] = useState(false);
-  // On a touch screen the search box is read-only until it is tapped: a
-  // read-only box cannot raise the keyboard, so scrolling the list (or any
-  // focus cmdk moves around) no longer opens it over the options (owner
-  // 2026-10-26 — not focusing it on open was not enough). Re-armed on close.
-  const [searchArmed, setSearchArmed] = useState(false);
-  /** Open or close, and disarm the search box whenever it closes. */
+  const [panelTitle, setPanelTitle] = useState('');
+  const isPhone = useIsPhone();
   const changeOpen = (next: boolean) => {
+    if (next) {
+      // Match the panel to the trigger so the control reads as one element rather
+      // than a button with an unrelated menu hanging off it.
+      setWidth(triggerRef.current?.offsetWidth);
+      setPanelTitle(title ?? (fieldName(triggerRef.current) || (placeholder ?? t('selectPlaceholder'))));
+    }
     setOpen(next);
-    if (!next) setSearchArmed(false);
   };
   const [invalid, setInvalid] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -129,10 +114,9 @@ export function Select({
     [options, selected],
   );
 
-  // Match the panel to the trigger so the control reads as one element rather
-  // than a button with an unrelated menu hanging off it.
+  // A long list opens at what was chosen, not at its top.
   useEffect(() => {
-    if (open) setWidth(triggerRef.current?.offsetWidth);
+    if (open) commandRef.current?.querySelector('[data-chosen]')?.scrollIntoView?.({ block: 'nearest' });
   }, [open]);
 
   const commit = (v: string) => {
@@ -166,8 +150,35 @@ export function Select({
         />
       )}
 
-      <Popover open={open} onOpenChange={changeOpen}>
-        <PopoverTrigger asChild>
+      <PickerPanel
+        title={panelTitle}
+        count={options.length || undefined}
+        open={open}
+        setOpen={changeOpen}
+        panelRef={panelRef}
+        phoneBody="flex flex-col overflow-hidden"
+        style={
+          width
+            ? {
+                width,
+                minWidth: `min(${listMinWidth ?? '14rem'}, calc(100vw - 1rem))`,
+              }
+            : undefined
+        }
+        onOpenAutoFocus={(e) => {
+          // With a search box on a computer, Radix puts the cursor in it.
+          if (showSearch && !isTouchScreen()) return;
+          // No search box: nothing inside is tabbable, so Radix would leave
+          // focus on the panel and cmdk — which listens on its own root —
+          // would never see the arrow keys. On a touch screen, the search box
+          // waits to be tapped: focusing it raised the keyboard over the list
+          // it was opened to show (owner 2026-10-23/24, the installed app too).
+          e.preventDefault();
+          // cmdk forwards root focus to its input. Keep touch focus on
+          // the panel until the user explicitly taps the search field.
+          (showSearch ? panelRef : commandRef).current?.focus();
+        }}
+        trigger={
           <button
             id={id}
             ref={triggerRef}
@@ -176,155 +187,115 @@ export function Select({
             data-slot="select-trigger"
             aria-expanded={open}
             disabled={disabled}
-            className={cn(
-              'flex w-full items-center gap-2 rounded-lg border border-border bg-card shadow-xs',
-              'px-3 py-2 text-start text-sm font-medium transition-colors',
-              'hover:border-primary/45',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary',
-              'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
-              open && 'border-primary ring-2 ring-primary/15',
-              invalid && !open && 'border-destructive ring-2 ring-destructive/20',
-            )}
+            className={pickerField({ open, invalid })}
           >
-            <bdi
-              data-slot="select-value"
-              className={cn(
-                'block min-w-0 flex-1 truncate text-start',
-                selectedOption ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {selectedOption?.label ?? placeholder ?? t('selectPlaceholder')}
-            </bdi>
-
-            {clearable && selectedOption && !disabled && (
-              <span
-                role="button"
-                tabIndex={-1}
-                aria-label="Clear"
-                onPointerDown={(e) => {
-                  // Stop the trigger from toggling the popover open.
-                  e.preventDefault();
-                  e.stopPropagation();
-                  commit('');
-                }}
-                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            <PickerMark
+              mark={(selectedOption && markOf(kind, selectedOption)) ?? { icon: PICKER_KINDS[kind] }}
+              className={cn(!selectedOption && 'text-muted-foreground', disabled && 'bg-card')}
+            />
+            <PickerValue end={selectedOption?.end} endTone={selectedOption?.endTone}>
+              <bdi
+                data-slot="select-value"
+                className={cn(
+                  'block max-w-full min-w-0 grow truncate text-start',
+                  // Room for nine characters or so, then the figure: a long name gives way to it.
+                  selectedOption?.end && 'basis-36',
+                  selectedOption && !disabled ? 'text-foreground' : 'text-muted-foreground',
+                )}
               >
-                <X className="h-3.5 w-3.5" />
-              </span>
-            )}
+                {selectedOption?.label ?? placeholder ?? t('selectPlaceholder')}
+              </bdi>
+            </PickerValue>
 
-            <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground opacity-70" />
+            {clearable && selectedOption && !disabled && <PickerClear label={t('clear')} onClear={() => commit('')} />}
+
+            <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180', disabled && 'invisible')} />
           </button>
-        </PopoverTrigger>
-
-        <PopoverContent
-          ref={panelRef}
-          tabIndex={-1}
-          align="start"
-          sideOffset={4}
-          style={
-            width
-              ? {
-                  width,
-                  ...(listMinWidth && {
-                    minWidth: `min(${listMinWidth}, calc(100vw - 1rem))`,
-                    maxWidth: 'calc(100vw - 1rem)',
-                  }),
-                }
-              : undefined
-          }
-          className="p-0"
-          onOpenAutoFocus={(e) => {
-            // With a search box on a computer, Radix puts the cursor in it.
-            if (showSearch && !isTouchScreen()) return;
-            // No search box: nothing inside is tabbable, so Radix would leave
-            // focus on the panel and cmdk — which listens on its own root —
-            // would never see the arrow keys. On a touch screen, the search box
-            // waits to be tapped: focusing it raised the keyboard over the list
-            // it was opened to show (owner 2026-10-23/24, the installed app too).
-            e.preventDefault();
-            // cmdk forwards root focus to its input. Keep touch focus on
-            // the panel until the user explicitly taps the search field.
-            (showSearch ? panelRef : commandRef).current?.focus();
-          }}
-        >
-          <Command
-            ref={commandRef}
-            // Filter on the hint too, so an SKU or a cycle status finds its row;
-            // Arabic spelling differences forgiven (§3, 2026-10-15).
-            filter={(itemValue, search) => {
-              const opt = options.find((o) => o.value === itemValue);
-              const haystack = `${opt?.label ?? ''} ${opt?.hint ?? ''} ${opt?.keywords ?? ''}`;
-              return searchFinds(haystack, search) ? 1 : 0;
-            }}
-          >
-            {showSearch && (
-              <CommandInput
-                placeholder={searchPlaceholder ?? t('searchList')}
-                className="h-9"
-                readOnly={isTouchScreen() && !searchArmed}
-                onPointerDown={() => setSearchArmed(true)}
-              />
-            )}
-            <CommandList>
-              {/* Nothing to choose at all: say so, and why. It used to open
-                  as a blank strip — the empty message lived only behind the
-                  search box, which a short list does not have (owner,
-                  2026-10-15). */}
-              {options.length === 0 ? (
-                <div data-testid="select-empty">
-                  <EmptyState size="compact" icon={null} title={emptyText ?? t('noOptionsYet')} description={emptyHint} />
-                </div>
-              ) : (
-                showSearch && (
-                  <CommandEmpty className="p-0">
-                    <EmptyState size="compact" icon={null} title={t('noOptionsMatch')} />
-                  </CommandEmpty>
-                )
-              )}
-              <CommandGroup>
-                {options.map((opt) => (
-                  <CommandItem
-                    key={opt.value}
-                    value={opt.value}
-                    disabled={opt.disabled}
-                    onSelect={commit}
-                    className="gap-2"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <bdi
-                        className={cn(
-                          'block truncate text-start',
-                          opt.value === selected && 'font-medium',
-                        )}
-                      >
-                        {opt.label}
-                      </bdi>
-                      {opt.hint && (
-                        <bdi className="block truncate text-start text-xs text-muted-foreground">
-                          {opt.hint}
-                        </bdi>
-                      )}
-                    </span>
-                    <Check
-                      className={cn(
-                        'h-4 w-4 shrink-0 text-primary',
-                        opt.value === selected ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+        }
+      >
+        <OptionList
+          kind={kind}
+          options={options}
+          chosen={selected}
+          onPick={commit}
+          search={showSearch}
+          searchPlaceholder={searchPlaceholder}
+          label={panelTitle}
+          emptyText={emptyText}
+          emptyHint={emptyHint}
+          commandRef={commandRef}
+          className={isPhone ? 'h-auto' : undefined}
+          // As tall while it is searched as before, so the sheet does not jump at each letter.
+          listClassName={isPhone ? cn('max-h-none min-h-0 flex-1', showSearch && 'min-h-[45dvh]') : undefined}
+        />
+      </PickerPanel>
 
       {invalid && (
         <p role="alert" data-slot="select-error" className="mt-1 text-xs text-destructive">
           {t('required')}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Above this many, a column in Filters has a search box over it. */
+const COLUMN_SEARCH = 8;
+/** cmdk cannot hold an empty value: the "All customers" row's own. */
+const ANY = '__any';
+
+/**
+ * A long filter: every customer, category or cycle. On a computer its choices
+ * are open in their own column, "All customers" first; on a phone, where the
+ * columns are stacked, it is a field that opens the list as a sheet.
+ */
+export function FilterPicker({
+  kind,
+  value,
+  options,
+  onChange,
+  placeholder,
+  searchPlaceholder,
+  clearable = true,
+}: {
+  kind: PickerKind;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  /** "All customers": what an empty value means. */
+  placeholder: string;
+  searchPlaceholder?: string;
+  /** `false` when the options have their own "everyone". */
+  clearable?: boolean;
+}) {
+  const isPhone = useIsPhone();
+  if (isPhone) {
+    return (
+      <Select
+        kind={kind}
+        className="w-full"
+        value={value}
+        onChange={onChange}
+        clearable={clearable}
+        placeholder={placeholder}
+        searchPlaceholder={searchPlaceholder}
+        options={options}
+      />
+    );
+  }
+  return (
+    <div data-slot="filter-list">
+      <OptionList
+        kind={kind}
+        compact
+        options={clearable ? [{ value: ANY, label: placeholder }, ...options] : options}
+        chosen={value || ANY}
+        onPick={(v) => onChange(v === ANY ? '' : v)}
+        search={options.length > COLUMN_SEARCH}
+        searchPlaceholder={searchPlaceholder}
+        label={placeholder}
+        listClassName="max-h-60"
+      />
     </div>
   );
 }

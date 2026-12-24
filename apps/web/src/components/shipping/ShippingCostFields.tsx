@@ -256,7 +256,7 @@ export function ShippingCostFields({
           )}
           <div>
             <label htmlFor={`${uid}-currency`} className={caption}>{t('currency')}</label>
-            <Select id={`${uid}-currency`} name={n('currency')} value={currency} placeholder={tph('chooseCurrency')} onChange={pickCurrency} options={currencies} />
+            <Select kind="currency" id={`${uid}-currency`} name={n('currency')} value={currency} placeholder={tph('chooseCurrency')} onChange={pickCurrency} options={currencies} />
           </div>
         </div>
 
@@ -306,6 +306,7 @@ export function ShippingCostFields({
       <div>
         <label className={label}>{t('chargedBy')}</label>
         <Select
+          kind="basis"
           name={n('costBasis')}
           value={basis}
           placeholder={tph('chooseCostBasis')}
@@ -412,6 +413,7 @@ export function ShippingCostFields({
         <div>
           <label className={label}>{t('currency')}</label>
           <Select
+            kind="currency"
             name={n('currency')}
             value={currency}
             placeholder={tph('chooseCurrency')}

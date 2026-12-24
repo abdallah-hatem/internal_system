@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useDateFormat } from '@/lib/dates';
 import { useState, type ReactNode } from 'react';
 import { Pagination, PAGE_SIZE } from '@/components/ui/pagination';
-import { Select } from '@/components/ui/select';
+import { FilterPicker } from '@/components/ui/select';
 import { FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { useCodeLabel } from '@/lib/labels';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -132,22 +132,20 @@ export default function AuditLogsPage() {
         filters={
           <>
             <FilterGroup label={tc('filterBy.action')} testId="audit-action-filter">
-              <Select
-                className="w-full"
+              <FilterPicker
+                kind="action"
                 value={actionFilter}
                 onChange={(v) => list.set('action', v || null)}
-                clearable
                 placeholder={t('allActions')}
                 searchPlaceholder={t('searchActions')}
                 options={AUDIT_ACTIONS.map((a) => ({ value: a, label: codeLabel('auditAction', a) }))}
               />
             </FilterGroup>
             <FilterGroup label={tc('filterBy.record')} testId="audit-type-filter">
-              <Select
-                className="w-full"
+              <FilterPicker
+                kind="record"
                 value={entityFilter}
                 onChange={(v) => list.set('entity', v || null)}
-                clearable
                 placeholder={tph('allRecordTypes')}
                 searchPlaceholder={tph('searchTypes')}
                 options={AUDIT_ENTITY_TYPES.map((type) => ({ value: type, label: codeLabel('entityType', type) }))}
@@ -155,8 +153,9 @@ export default function AuditLogsPage() {
             </FilterGroup>
             {/* Who did it: the office's people by name, not by email. */}
             <FilterGroup label={tc('filterBy.person')} testId="audit-actor-filter">
-              <Select
-                className="w-full"
+              <FilterPicker
+                kind="person"
+                clearable={false}
                 value={actor || EVERYONE}
                 onChange={(next) => list.set('actor', next === EVERYONE ? null : next)}
                 placeholder={t('everyone')}

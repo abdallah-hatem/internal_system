@@ -9,6 +9,7 @@
  */
 import { pickCard, openFilters } from './support/ui';
 import { test, expect, Page } from '@playwright/test';
+import en from '../src/i18n/locales/en.json';
 import { WEB as BASE } from './support/env';
 
 const EMAIL = 'abdallah@motoparts.com';
@@ -22,19 +23,23 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
 }
 
+/** A new product's category: the field, and its list open. */
+const category = (page: Page) => page.getByRole('combobox', { name: en.products.category });
+async function openCategoryList(page: Page) {
+  await page.goto(`${BASE}/en/products/new`);
+  await category(page).click();
+  await expect(page.getByRole('listbox')).toBeVisible();
+}
+
 test.describe('Searchable select', () => {
-  // The product category filter, not the settlement cycle picker: the seed
+  // A new product's category, not the settlement cycle picker: the seed
   // creates five categories but only two cycles, and a two-option list is
   // deliberately rendered without a search box. Anchor the search tests on a
   // list that is long enough by construction.
-  const CATEGORY_FILTER = '#category-filter';
 
   async function openCategories(page: Page) {
     await login(page);
-    await page.goto(`${BASE}/en/products`);
-    await openFilters(page);
-    await page.locator(CATEGORY_FILTER).click();
-    await expect(page.getByRole('listbox')).toBeVisible();
+    await openCategoryList(page);
   }
 
   /** The panel's own search box — the page has search inputs of its own. */
@@ -88,7 +93,7 @@ test.describe('Searchable select', () => {
 
   test('TC-UI-04: arrow keys and Enter pick an option without the mouse', async ({ page }) => {
     await openCategories(page);
-    const trigger = page.locator(CATEGORY_FILTER); // `id` lands on the trigger button
+    const trigger = category(page);
 
     // "Parts" leaves more than one match, so ArrowDown has somewhere to go.
     await panelSearch(page).fill('Parts');
@@ -101,7 +106,7 @@ test.describe('Searchable select', () => {
 
   test('TC-UI-05: Escape closes the list and keeps the previous value', async ({ page }) => {
     await openCategories(page);
-    const trigger = page.locator(CATEGORY_FILTER); // `id` lands on the trigger button
+    const trigger = category(page);
 
     await panelSearch(page).fill('Parts');
     await page.keyboard.press('ArrowDown');
@@ -119,7 +124,7 @@ test.describe('Searchable select', () => {
 
   test('TC-UI-06: clicking outside closes the list', async ({ page }) => {
     await openCategories(page);
-    await page.locator('h1').first().click();
+    await page.locator('h1').filter({ visible: true }).first().click();
     await expect(page.getByRole('listbox')).toHaveCount(0);
   });
 });
@@ -277,24 +282,23 @@ test.describe('Select — short lists', () => {
     await login(page);
     await page.goto(`${BASE}/en/settings?view=audit-logs`);
     await openFilters(page);
-    const filter = page.getByTestId('audit-actor-filter').getByRole('combobox');
-    await expect(filter).toContainText('Everyone');
+    // Open in its own column on a computer (owner 2026-12-24).
+    const filter = page.getByTestId('audit-actor-filter');
+    await expect(filter.locator('[data-chosen]')).toHaveText('Everyone');
     return filter;
   }
 
   test('TC-UI-15: a short list opens without a search box', async ({ page }) => {
-    await (await auditPerson(page)).click();
+    const filter = await auditPerson(page);
 
-    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+    await expect(filter.getByRole('option')).toHaveCount(3);
     // Searching three names is slower than reading them.
-    expect(await page.locator('[data-slot="command-input"]').count()).toBe(0);
+    await expect(filter.locator('[data-slot="command-input"]')).toHaveCount(0);
   });
 
   test('TC-UI-16: a long list still gets its search box', async ({ page }) => {
     await login(page);
-    await page.goto(`${BASE}/en/products`);
-    await openFilters(page);
-    await page.locator('#category-filter').click();
+    await openCategoryList(page);
 
     expect(await page.getByRole('listbox').getByRole('option').count()).toBeGreaterThan(3);
     expect(await page.locator('[data-slot="command-input"]').count()).toBe(1);
@@ -302,14 +306,15 @@ test.describe('Select — short lists', () => {
 
   test('TC-UI-17: without a search box the arrow keys still work', async ({ page }) => {
     const filter = await auditPerson(page);
-    // Nothing inside the panel is tabbable when there is no search input, so
-    // this is really a test that focus lands somewhere cmdk can hear.
-    await filter.click();
-    await expect(page.locator('[data-slot="command-input"]')).toHaveCount(0);
+    // No row of its own takes Tab and there is no search input, so this is
+    // really a test that the list itself can be reached and hears the arrows.
+    const list = filter.locator('[cmdk-root]');
+    await expect(list).toHaveAttribute('tabindex', '0');
+    await list.focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
 
-    await expect(filter).not.toContainText('Everyone');
+    await expect(filter.locator('[data-chosen]')).not.toHaveText('Everyone');
     await expect(page).toHaveURL(/[?&]actor=/);
   });
 

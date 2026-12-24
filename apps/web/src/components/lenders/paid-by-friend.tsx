@@ -302,6 +302,7 @@ function AddFinancingForm({
       {orders.length > 1 && (
         <FieldLabel label={t('purchaseOrder')} required>
           <Select
+            kind="order"
             name="purchaseOrderId"
             required
             value={orderId}
@@ -319,6 +320,7 @@ function AddFinancingForm({
       <FieldLabel label={t('lender')} required>
         <FieldWithQuickCreate entity="lender" onCreated={(l) => setLenderId(l.id)}>
           <Select
+            kind="lender"
             name="lenderId"
             required
             value={lenderId}
@@ -332,6 +334,7 @@ function AddFinancingForm({
       <div className="field-row grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FieldLabel label={t('paidInCurrency')} required>
           <Select
+            kind="currency"
             name="currency"
             required
             value={currency}

@@ -120,6 +120,7 @@ export function CarrierField({
   const picker = (
     <FieldWithQuickCreate entity="provider" onCreated={(made) => setChosen(made.id)}>
       <Select
+        kind="provider"
         id={pickerId}
         name="providerId"
         required={required || someoneElse}

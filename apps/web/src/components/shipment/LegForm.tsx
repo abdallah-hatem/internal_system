@@ -340,6 +340,7 @@ export function LegCreateForm({
               <FieldMark required />
             </label>
             <Select
+              kind="cycle"
               name="cycleId"
               required
               value={cycleId}

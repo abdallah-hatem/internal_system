@@ -1,13 +1,12 @@
 'use client';
 
-import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowUpDown, Check, Funnel, Search } from '@/components/ui/icons';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { useIsPhone } from '@/lib/use-phone';
 import { useNumberFormat } from '@/lib/numbers';
-import { Dialog } from '@/components/ui/dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PickerPanel, pickerRow } from '@/components/ui/picker';
 
 /**
  * The search box every office list puts above its rows.
@@ -98,8 +97,8 @@ export function listSort(
  *     sort={listSort(list, { newest: tc('sorts.newest'), oldest: tc('sorts.oldest') })}
  *   />
  *
- * The filters open together: a box under the button, and on a phone the
- * floating sheet every pop-up is. A choice applies at once, so "Show 12" only
+ * The filters open together: a board with a column for each question under the
+ * button, and on a phone the floating sheet every pop-up is, one under the other. A choice applies at once, so "Show 12" only
  * closes it, and its number is the list's own. A list with nothing to filter or
  * sort by has no such button rather than an empty one.
  */
@@ -208,57 +207,6 @@ function ResultsLine({
 const TOOL =
   'inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:flex-initial';
 
-/** Something that opens from a toolbar button: a box under it, the sheet on a phone. */
-function ToolPanel({
-  trigger,
-  title,
-  open,
-  setOpen,
-  footer,
-  width,
-  children,
-}: {
-  trigger: ReactElement<Record<string, unknown>>;
-  title: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  footer?: ReactNode;
-  width: string;
-  children: ReactNode;
-}) {
-  const isPhone = useIsPhone();
-  if (isPhone) {
-    return (
-      <>
-        {cloneElement(trigger, { onClick: () => setOpen(true), 'aria-haspopup': 'dialog', 'aria-expanded': open })}
-        {open && (
-          <Dialog title={title} onClose={() => setOpen(false)} footer={footer} data-list-panel="">
-            {children}
-          </Dialog>
-        )}
-      </>
-    );
-  }
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        aria-label={title}
-        data-list-panel=""
-        className={cn(
-          'flex max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] flex-col rounded-xl border-border bg-card p-0 shadow-xl',
-          width,
-        )}
-      >
-        <div className="scrollbar-clean min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
-        {footer && <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">{footer}</div>}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function FiltersButton({
   active,
   total,
@@ -276,11 +224,14 @@ function FiltersButton({
   const { formatNumber } = useNumberFormat();
   const [open, setOpen] = useState(false);
   return (
-    <ToolPanel
+    <PickerPanel
       title={t('filters')}
       open={open}
       setOpen={setOpen}
-      width="w-[32rem]"
+      align="end"
+      sideOffset={8}
+      className="w-max min-w-72"
+      data-list-panel=""
       trigger={
         <button
           type="button"
@@ -326,8 +277,14 @@ function FiltersButton({
         </>
       }
     >
-      <div className="space-y-5">{children}</div>
-    </ToolPanel>
+      {/* A column each, a hairline between them; they wrap when the screen is
+          narrow, and the last line fills its width. */}
+      <div className="scrollbar-clean min-h-0 flex-1 overflow-y-auto overscroll-contain max-sm:contents">
+        <div data-slot="filter-board" className="flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:gap-px sm:border-t sm:border-border sm:bg-border">
+          {children}
+        </div>
+      </div>
+    </PickerPanel>
   );
 }
 
@@ -336,11 +293,14 @@ function SortButton({ value, options, onChange }: ListSort) {
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value) ?? options[0];
   return (
-    <ToolPanel
+    <PickerPanel
       title={t('sortBy')}
       open={open}
       setOpen={setOpen}
-      width="w-64"
+      align="end"
+      sideOffset={8}
+      className="w-64"
+      data-list-panel=""
       trigger={
         <button
           type="button"
@@ -354,7 +314,7 @@ function SortButton({ value, options, onChange }: ListSort) {
         </button>
       }
     >
-      <div role="group" aria-label={t('sortBy')} className="-m-2 flex flex-col">
+      <div role="group" aria-label={t('sortBy')} className="flex flex-col gap-0.5 sm:p-2 sm:pt-0">
         {options.map((o) => {
           const on = o.value === current?.value;
           return (
@@ -367,26 +327,23 @@ function SortButton({ value, options, onChange }: ListSort) {
                 onChange(o.value);
                 setOpen(false);
               }}
-              className={cn(
-                'flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-start text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-10',
-                on && 'font-bold',
-              )}
+              className={cn(pickerRow(on), 'min-h-12 sm:min-h-10')}
             >
               {o.label}
-              {on && <Check className="size-4 text-primary" />}
+              {on && <Check className="size-4 shrink-0 text-current" />}
             </button>
           );
         })}
       </div>
-    </ToolPanel>
+    </PickerPanel>
   );
 }
 
-/** One question in the filters: its name, then its choices or a picker. */
+/** One question in the filters, a column of the board: its name, then its choices or a long list (`FilterPicker`). */
 export function FilterGroup({ label, children, testId }: { label: ReactNode; children: ReactNode; testId?: string }) {
   return (
-    <div data-testid={testId}>
-      <p className="mb-2 text-sm font-semibold text-foreground">{label}</p>
+    <div data-testid={testId} data-slot="filter-group" className="sm:w-48 sm:flex-auto sm:bg-card sm:p-2">
+      <p className="mb-2 text-sm font-semibold text-foreground sm:mb-1 sm:px-3 sm:pt-1 sm:text-xs sm:text-muted-foreground">{label}</p>
       {children}
     </div>
   );
@@ -394,7 +351,9 @@ export function FilterGroup({ label, children, testId }: { label: ReactNode; chi
 
 /**
  * A filter's few choices, all in view, one chosen. A list too long to read at
- * a glance (every customer, every category) is a `Select` instead.
+ * a glance (every customer, every category) is a `FilterPicker` instead. Rows
+ * in the column; on a phone, where a row each would be a screen long, they sit
+ * side by side.
  */
 export function FilterChoices<V extends string>({
   label,
@@ -410,7 +369,7 @@ export function FilterChoices<V extends string>({
   testId?: string;
 }) {
   return (
-    <div role="group" aria-label={label} data-testid={testId} data-slot="filter-choices" className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} data-testid={testId} data-slot="filter-choices" className="flex flex-wrap gap-2 sm:flex-col sm:gap-0.5">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -420,12 +379,10 @@ export function FilterChoices<V extends string>({
             aria-pressed={on}
             data-value={o.value}
             onClick={() => onChange(o.value)}
-            className={cn(
-              'min-h-11 cursor-pointer rounded-lg border px-3.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9 sm:px-3',
-              on ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-card text-foreground hover:bg-muted',
-            )}
+            className={cn(pickerRow(on), 'min-h-11 max-sm:w-auto max-sm:px-3.5 sm:min-h-9', !on && 'max-sm:bg-muted')}
           >
             {o.label}
+            {on && <Check className="size-4 shrink-0 text-current max-sm:hidden" />}
           </button>
         );
       })}

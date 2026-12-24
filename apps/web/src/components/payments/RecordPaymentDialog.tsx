@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, Check, CheckCheck, Landmark, Loader2, Route, Smartphone } from '@/components/ui/icons';
+import { AlertTriangle, Banknote, Check, CheckCheck, Landmark, Loader2, Route, Smartphone, Store } from '@/components/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
@@ -16,6 +16,7 @@ import { splitOldestFirst } from '@/lib/payment-split';
 import { cn } from '@/lib/utils';
 import { ChoiceCards } from '@/components/ui/choice-cards';
 import { FieldMark } from '@/components/ui/fields';
+import { owesEnd } from '@/components/ui/option-list';
 import { Select } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -42,6 +43,8 @@ export interface PaymentCustomer {
   id: string;
   displayName: string;
   currency?: string | null;
+  /** What it owes, on the Customers list's answer. */
+  outstandingBalance?: number | string | null;
 }
 
 /** A branch the owner's payment can go to (§7, 2026-10-25). */
@@ -112,7 +115,7 @@ function toGoes(o: { id: string; orderNo?: string; outstanding: number | string;
   };
 }
 
-const METHOD_ICONS = { CASH: Banknote, BANK_TRANSFER: Landmark, CHEQUE: CheckCheck, MOBILE_WALLET: Smartphone } as const;
+export const METHOD_ICONS = { CASH: Banknote, BANK_TRANSFER: Landmark, CHEQUE: CheckCheck, MOBILE_WALLET: Smartphone } as const;
 
 /**
  * Record a payment — the one form for it (UX #3, rule 11).
@@ -340,6 +343,9 @@ function RecordPaymentForm({
   const customerOptions = (Array.isArray(customers) ? customers : []).map((c) => ({
     value: c.id,
     label: c.displayName,
+    ...(num(c.outstandingBalance ?? 0) > 0
+      ? owesEnd(num(c.outstandingBalance ?? 0), tb('owesAmount', { amount: formatAmount(num(c.outstandingBalance ?? 0)) }))
+      : {}),
   }));
 
   return (
@@ -376,6 +382,7 @@ function RecordPaymentForm({
                 <FieldMark required />
               </label>
               <Select
+                kind="customer"
                 name="customerId"
                 required
                 value={customerId}
@@ -394,6 +401,7 @@ function RecordPaymentForm({
             <div>
               <label className="mb-1 block text-sm font-medium text-foreground">{tb('payTo')}</label>
               <Select
+                kind="branch"
                 name="branchId"
                 value={branchId}
                 placeholder={tph('chooseBranch')}
@@ -402,8 +410,8 @@ function RecordPaymentForm({
                   setRefusal(null);
                 }}
                 options={[
-                  { value: '', label: tb('payAll') },
-                  ...branches.map((b) => ({ value: b.id, label: b.name, hint: tb('owesAmount', { amount: formatAmount(num(b.owed)) }) })),
+                  { value: '', label: tb('payAll'), icon: Store },
+                  ...branches.map((b) => ({ value: b.id, label: b.name, ...owesEnd(num(b.owed), tb('owesAmount', { amount: formatAmount(num(b.owed)) })) })),
                 ]}
               />
             </div>

@@ -5,7 +5,7 @@ import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCan } from '@/lib/can';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Loader2 } from '@/components/ui/icons';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Loader2, Building2 } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
@@ -156,7 +156,7 @@ function LedgerEntryForm({
   });
   const paidByOptions = useMemo(
     () => [
-      { value: PAID_BY_BUSINESS, label: t('paidByBusiness') },
+      { value: PAID_BY_BUSINESS, label: t('paidByBusiness'), icon: Building2 },
       ...(Array.isArray(holders) ? holders : [])
         .filter((h) => h.active)
         .map((h) => ({ value: h.partnerUserId, label: h.name })),
@@ -388,6 +388,7 @@ function LedgerEntryForm({
             )}
           </label>
           <Select
+            kind="cycle"
             id="ledger-cycle"
             name="cycleId"
             value={cycleId}
@@ -420,6 +421,7 @@ function LedgerEntryForm({
             {t('paidBy')}
           </label>
           <Select
+            kind="person"
             id="ledger-paid-by"
             name="paidBy"
             value={paidBy}

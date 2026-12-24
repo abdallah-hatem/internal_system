@@ -186,6 +186,7 @@ export function MoveLeftoversDialog({
                   <FieldMark required />
                 </label>
                 <Select
+                  kind="cycle"
                   id="move-target"
                   value={toCycleId}
                   onChange={(v) => {

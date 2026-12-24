@@ -104,6 +104,7 @@ export function CurrencyRateFields({
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">{currencyLabel}</label>
         <Select
+          kind="currency"
           name={currencyName}
           className={big ? '[&_[role=combobox]]:h-14' : undefined}
           value={currency}

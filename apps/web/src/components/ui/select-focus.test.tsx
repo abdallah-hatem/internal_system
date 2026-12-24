@@ -43,7 +43,7 @@ afterEach(() => {
 async function open(n = 12) {
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
-      <Select name="customer" options={options(n)} placeholder="Choose a customer" />
+      <Select kind="customer" name="customer" options={options(n)} placeholder="Choose a customer" />
     </NextIntlClientProvider>,
   );
   await act(async () => {

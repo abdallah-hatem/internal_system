@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { useServerList } from '@/lib/server-list';
 import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
-import { Select } from '@/components/ui/select';
+import { FilterPicker } from '@/components/ui/select';
 import { namedOption } from '@/components/entities/entity-forms';
 
 /**
@@ -57,11 +57,10 @@ export function InventoryToolbar({ list }: { list: ReturnType<typeof useServerLi
       filters={
         <>
           <FilterGroup label={tc('filterBy.category')} testId="inventory-category-filter">
-            <Select
-              className="w-full"
+            <FilterPicker
+              kind="category"
               value={list.get('category')}
               onChange={(id) => list.set('category', id || null)}
-              clearable
               placeholder={tph('allCategories')}
               searchPlaceholder={tph('searchCategories')}
               options={categoryList.map((cat) => namedOption(cat, locale))}
