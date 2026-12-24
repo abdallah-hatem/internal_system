@@ -1,4 +1,5 @@
-import type { GovernorateCode, ShopConfig, ShopPaymentMethod } from '@sf/shared';
+import { shopPriceChangedSchema, type GovernorateCode, type ShopConfig, type ShopPaymentMethod } from '@sf/shared';
+import { ApiError } from './api';
 import { toPiastres } from './money';
 
 export type MethodState =
@@ -48,4 +49,19 @@ export function freeDeliveryGap(config: Pick<ShopConfig, 'freeDeliveryFromEgp'>,
   if (config.freeDeliveryFromEgp === null) return null;
   const gap = toPiastres(config.freeDeliveryFromEgp) - subtotalPiastres;
   return gap > 0 ? gap : null;
+}
+
+/** What an order comes to, in piastres. */
+export interface Figures {
+  goods: number;
+  delivery: number;
+  total: number;
+}
+
+/** The order's figures as the API has them now, when that is why it refused (PRICE_CHANGED). */
+export function changedFigures(err: unknown): Figures | null {
+  if (!(err instanceof ApiError) || err.code !== 'PRICE_CHANGED') return null;
+  const now = shopPriceChangedSchema.safeParse(err.params);
+  if (!now.success) return null;
+  return { goods: toPiastres(now.data.subtotalEgp), delivery: toPiastres(now.data.deliveryFeeEgp), total: toPiastres(now.data.totalEgp) };
 }

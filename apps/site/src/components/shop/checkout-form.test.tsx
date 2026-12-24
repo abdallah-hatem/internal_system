@@ -245,3 +245,123 @@ describe('checkout', () => {
     expect(hint.textContent).not.toMatch(/ساعة|محجوز|حجز/);
   });
 });
+
+/** §24, 2026-12-24: an order shown at 565 was placed at 765 without a word. */
+describe('checkout: the total the buyer saw', () => {
+  const filled = { name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد' };
+  const priceChanged = (subtotalEgp: string, deliveryFeeEgp: string, totalEgp: string) =>
+    new ApiError('PRICE_CHANGED', 'English from the API', 400, { subtotalEgp, deliveryFeeEgp, totalEgp });
+  const open = async (over: Partial<Parameters<typeof CheckoutForm>[0]> = {}) => {
+    renderIntl(<CheckoutForm config={config} initial={filled} {...over} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+  };
+  const agree = () => screen.getByRole('button', { name: ar.checkout.placeAgreed });
+  const ready = async (button: () => HTMLElement) => waitFor(() => expect(button()).toBeEnabled());
+  const sent = (n: number) => vi.mocked(api.placeOrder).mock.calls[n]![0];
+  const total = () => document.querySelector('.sum .tot')!;
+
+  it('is sent with the order, delivery included', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    await open();
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(sent(0).seenTotalEgp).toBe('1575.00');
+  });
+
+  it.each([
+    ['up', '1700.00', '75.00', '1775.00', '1,775.00'],
+    ['down', '1300.00', '75.00', '1375.00', '1,375.00'],
+  ])('that went %s: the page shows the new figures and says what changed, and only a second press orders', async (_way, goods, fee, now, shown) => {
+    const user = userEvent.setup();
+    // The product still reads at the old price, as a cached answer would: the API's figures win.
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged(goods, fee, now)).mockResolvedValueOnce(placed);
+    await open();
+    await user.click(placeButton());
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(ar.errors.PRICE_CHANGED);
+    expect(notice).toHaveTextContent(`الإجمالي: كان 1,575.00 ج.م، والآن ${shown} ج.م.`);
+    expect(notice).toHaveTextContent('المنتجات: كانت 1,500.00 ج.م');
+    // The fee did not move, so nothing is said of it.
+    expect(notice).not.toHaveTextContent('التوصيل');
+    await ready(agree);
+    expect(total()).toHaveTextContent(shown);
+    expect(push).not.toHaveBeenCalled();
+    expect(useCart.getState().lines).toHaveLength(1);
+
+    await user.click(agree());
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
+    expect(sent(1).seenTotalEgp).toBe(now);
+    expect(sent(1).idempotencyKey).toBe(sent(0).idempotencyKey);
+  });
+
+  it('a delivery fee that changed is named, and it can change again before they agree', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder)
+      .mockRejectedValueOnce(priceChanged('1500.00', '145.00', '1645.00'))
+      .mockRejectedValueOnce(priceChanged('1500.00', '0.00', '1500.00'))
+      .mockResolvedValueOnce(placed);
+    await open();
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('التوصيل: كان 75.00 ج.م، والآن 145.00 ج.م.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('المنتجات');
+    await ready(agree);
+    await user.click(agree());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('التوصيل: كان 145.00 ج.م، والآن 0.00 ج.م.'));
+    await ready(agree);
+    expect(total()).toHaveTextContent('1,500.00');
+    await user.click(agree());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect([0, 1, 2].map((n) => sent(n).seenTotalEgp)).toEqual(['1575.00', '1645.00', '1500.00']);
+  });
+
+  it('changing the basket works the total out again, at today’s price', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged('1200.00', '75.00', '1275.00')).mockResolvedValueOnce(placed);
+    await open();
+    vi.mocked(api.product).mockResolvedValue({ ...y30, priceEgp: '1200.00' });
+    await user.click(placeButton());
+    await ready(agree);
+    await user.click(screen.getAllByRole('button', { name: ar.product.qtyMore })[0]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(total()).toHaveTextContent('2,475.00');
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(sent(1).seenTotalEgp).toBe('2475.00');
+  });
+
+  it('a new total past the cash limit says that too, before they agree to pay by InstaPay', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged('6000.00', '75.00', '6075.00')).mockResolvedValueOnce(placed);
+    await open();
+    await user.click(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) }));
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.COD_LIMIT);
+    await ready(agree);
+    expect(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) })).toBeDisabled();
+    expect(api.placeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refusal without its figures is still said, and asks nothing of a total it does not know', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(new ApiError('PRICE_CHANGED', 'x', 400, { totalEgp: 'soon' }));
+    await open();
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.PRICE_CHANGED);
+    await ready(placeButton);
+    expect(total()).toHaveTextContent('1,575.00');
+  });
+
+  it('any other refusal after they agreed is the one shown, at the total they agreed to', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder)
+      .mockRejectedValueOnce(priceChanged('1700.00', '75.00', '1775.00'))
+      .mockRejectedValueOnce(new ApiError('NOT_ENOUGH_STOCK', 'x', 400, { product: 'Y30 Headset' }));
+    await open();
+    await user.click(placeButton());
+    await ready(agree);
+    await user.click(agree());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('الكمية المتبقية من سماعة Y30 لا تكفي'));
+    expect(total()).toHaveTextContent('1,775.00');
+  });
+});

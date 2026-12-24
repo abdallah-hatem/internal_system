@@ -59,6 +59,15 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   price fixes it.
 - **DECIDED:** the price charged is the server's price, by the same rule, at the moment the order is placed. The cart's
   price is never read. Each line keeps the price it was placed at; a price changed afterwards does not change the order.
+- **The buyer pays the total they saw, or is asked again (2026-12-24; the owner approved the fix, the details are GUESS).**
+  Checkout sends the total it showed, delivery included (`seenTotalEgp`). When the server's own total differs, up or
+  down, by any amount, nothing is written and the order is refused `PRICE_CHANGED` with the new goods, fee and total.
+  The page shows those figures, says what each was and is now, and the button becomes "Accept and place order"; only that
+  press orders, with the same key. It is never the price charged, only a check. An order already placed comes back for
+  its key whatever the prices are now.
+  - GUESS: the price is checked before the stock and the cash limit, so a new price is never hidden behind another
+    refusal. If the new total passes the cash limit, the page says that too, before they accept.
+  - GUESS: a page opened before this existed sends no total and is charged the price of the moment, as before.
 - **DECIDED:** the stock shown is a band — In stock / Only a few left / Out of stock — never a count. Worked out from what
   can be sold now (verified batches less every live hold, a shop order's included), with the website's band rule
   (low at the product's minimum, else 5).
@@ -82,7 +91,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Idempotent (DECIDED):** the checkout page makes one key; placing again with it returns the same order (200), never a
   second — the unique index settles two that arrive together. GUESS: a key answers only to the phone that placed it;
   another phone gets `IDEMPOTENCY_KEY_REUSED`, never the first buyer's address.
-- Refused: shop closed (`SHOP_CLOSED`); maintenance on (`MAINTENANCE`); cash on delivery switched off (`COD_DISABLED`); InstaPay
+- Refused: a total that is not the one the buyer saw (`PRICE_CHANGED`, above); shop closed (`SHOP_CLOSED`); maintenance on (`MAINTENANCE`); cash on delivery switched off (`COD_DISABLED`); InstaPay
   with no address set (`INSTAPAY_UNAVAILABLE`); a governorate not delivered to (`GOVERNORATE_NOT_DELIVERED`); cash on
   delivery above the cap (`COD_LIMIT`, on the total with the fee); a phone that is not an Egyptian mobile
   (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted).
@@ -91,6 +100,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   set).
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
   number **and** the phone; either wrong is the same 404.
+  GUESS 2026-12-24: the seven digits alone, or `SF3432333` without the dash, are read as `SF-3432333`; still only with the phone.
 - **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
 
 ### The hold
@@ -212,7 +222,8 @@ proof file, or another buyer's order. A refusal about stock names the product, n
 ### Spam
 
 - GUESS: writes (`POST /public/shop/orders`, the proof upload) are capped per address — 10 every 10 minutes; reads of
-  an order 60 (`TOO_MANY_REQUESTS`). In memory per instance; loopback is not counted outside production (the test
+  an order 60 (`TOO_MANY_REQUESTS`). A `PRICE_CHANGED` refusal is not counted, because our price moved and not the buyer
+  (GUESS 2026-12-24: at most 10 of those in 10 minutes, so a script gains nothing by it). In memory per instance; loopback is not counted outside production (the test
   suites). Cloudflare Turnstile only if fake orders appear.
 - A honeypot field (`website`) a person never sees: anything in it is refused (`SPAM`).
 

@@ -26,6 +26,7 @@ import {
   createShopOrderSchema,
   EGYPT_GOVERNORATES,
   normaliseEgMobile,
+  normaliseShopOrderNumber,
   SHOP_HOLD_MINUTES,
   SHOP_MAX_QTY_PER_LINE,
   SHOP_PROOF_MAX_BYTES,
@@ -34,6 +35,7 @@ import {
   type PublicShopOrder,
   type ShopConfig,
   type ShopOrderStatus,
+  type ShopPriceChanged,
   type ShopProduct,
 } from '@sf/shared';
 import { CATEGORIES, CONFIG, PRODUCTS } from './data.ts';
@@ -105,7 +107,7 @@ export function createMockApi() {
 
   const findOrder = (number: string, rawPhone: unknown) => {
     const phone = typeof rawPhone === 'string' ? normaliseEgMobile(rawPhone.trim()) : '';
-    const o = orders.get(decodeURIComponent(number).toUpperCase());
+    const o = orders.get(normaliseShopOrderNumber(decodeURIComponent(number)));
     return o && phone && o.phone === phone ? o : null;
   };
 
@@ -210,9 +212,6 @@ export function createMockApi() {
         }
         picked.push(p);
       }
-      for (const p of picked) {
-        if (p.stockBand === 'OUT_OF_STOCK') return refuse('NOT_ENOUGH_STOCK', `There is not enough of ${p.name} for this order.`, { product: p.name });
-      }
       const lines = picked.map((p) => {
         const qty = wanted.get(p.id)!;
         return { productId: p.id, slug: p.slug, name: p.name, nameAr: p.nameAr, image: p.images[0] ?? null, qty, unitPriceEgp: p.priceEgp, lineTotalEgp: money(piastres(p.priceEgp) * qty) };
@@ -221,6 +220,16 @@ export function createMockApi() {
       const free = config.freeDeliveryFromEgp !== null && subtotal >= piastres(config.freeDeliveryFromEgp);
       const deliveryFee = free ? 0 : piastres(fee.feeEgp);
       const total = subtotal + deliveryFee;
+      if (body.seenTotalEgp !== undefined && piastres(body.seenTotalEgp) !== total) {
+        return refuse('PRICE_CHANGED', `The total is now ${money(total)} EGP, not the ${body.seenTotalEgp} EGP the buyer saw; nothing was ordered.`, {
+          subtotalEgp: money(subtotal),
+          deliveryFeeEgp: money(deliveryFee),
+          totalEgp: money(total),
+        } satisfies ShopPriceChanged);
+      }
+      for (const p of picked) {
+        if (p.stockBand === 'OUT_OF_STOCK') return refuse('NOT_ENOUGH_STOCK', `There is not enough of ${p.name} for this order.`, { product: p.name });
+      }
       if (body.paymentMethod === 'COD' && config.codMaxTotalEgp !== null && total > piastres(config.codMaxTotalEgp)) {
         return refuse('COD_LIMIT', `Cash on delivery is for orders up to ${config.codMaxTotalEgp} EGP; pay by InstaPay instead.`, { max: config.codMaxTotalEgp });
       }

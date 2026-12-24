@@ -2720,6 +2720,7 @@
     "SHOP_QTY_LIMIT": "الحد الأقصى {max} من المنتج الواحد في الطلب.",
     "PRODUCT_UNAVAILABLE": "{product} غير متاح للبيع في المتجر.",
     "COD_LIMIT": "الدفع عند الاستلام للطلبات حتى {max} جنيه؛ ادفع عن طريق InstaPay.",
+    "PRICE_CHANGED": "الإجمالي الآن {totalEgp} جنيه (المنتجات {subtotalEgp}، التوصيل {deliveryFeeEgp})، ولم يُسجَّل أي طلب. راجعه ثم اطلب مرة أخرى.",
     "IDEMPOTENCY_KEY_REUSED": "تم استخدام صفحة الدفع هذه لطلب آخر. أعد تحميل الصفحة وحاول مرة أخرى.",
     "PROOF_TOO_LARGE": "حجم الملف أكبر من {mb} ميجابايت.",
     "PROOF_TYPE": "أرسل صورة (JPEG أو PNG أو WebP أو HEIC) أو ملف PDF للتحويل.",

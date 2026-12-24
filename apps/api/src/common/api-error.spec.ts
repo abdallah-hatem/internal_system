@@ -1,4 +1,10 @@
-import { badRequest, notFound, conflict, unauthorized } from './api-error';
+import {
+  badRequest,
+  notFound,
+  conflict,
+  isRefusal,
+  unauthorized,
+} from './api-error';
 
 /**
  * The contract between the API and every client: a stable code, an English
@@ -93,5 +99,16 @@ describe('api-error', () => {
       expect(body(e).message).toBe('That import cycle is gone');
       expect(body(e).params).toEqual({ entity: 'cycle' });
     });
+  });
+
+  it('isRefusal reads the code, and only on a refusal', () => {
+    expect(isRefusal(badRequest('PRICE_CHANGED', 'x'), 'PRICE_CHANGED')).toBe(
+      true,
+    );
+    expect(
+      isRefusal(badRequest('OTHER', 'PRICE_CHANGED'), 'PRICE_CHANGED'),
+    ).toBe(false);
+    for (const other of [new Error('PRICE_CHANGED'), null, undefined, 'x'])
+      expect(isRefusal(other, 'PRICE_CHANGED')).toBe(false);
   });
 });

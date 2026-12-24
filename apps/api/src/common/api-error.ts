@@ -62,6 +62,13 @@ export function notFound(entity: string, english?: string) {
   });
 }
 
+/** Was this thrown as the refusal `code`? By the code, never the text. */
+export function isRefusal(e: unknown, code: string): boolean {
+  if (!(e instanceof HttpException)) return false;
+  const body = e.getResponse();
+  return typeof body === 'object' && 'code' in body && body.code === code;
+}
+
 /** `purchaseOrderItem` -> `Purchase order item`, for the English fallback. */
 function englishNoun(key: string): string {
   const words = key

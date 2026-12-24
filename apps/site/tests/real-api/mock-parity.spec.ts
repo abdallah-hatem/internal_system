@@ -139,6 +139,11 @@ test('the mock answers every public shop request as the real API does', async ({
   await both('order: 6 + 6 of one', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { lines: [{ productId: x.y30, qty: 6 }, { productId: x.y30, qty: 6 }] }) }), st);
   await both('order: unknown governorate', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { address: { governorate: 'XXX', city: 'مدينة نصر', line: '12 شارع عباس العقاد' } }) }), st);
 
+  await both('order: not the total the buyer saw', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { key: sameKey, seenTotalEgp: '1.00' }) }), st, (s) => {
+    expect(s.code).toBe('PRICE_CHANGED');
+    expect(s.params).toMatchObject({ subtotalEgp: '1500.00' });
+  });
+
   const first = await both('order: placed', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { key: sameKey }) }), st, (s) => {
     expect((s.data as { status: string }).status).toBe('AWAITING_PAYMENT');
     expect((s.data as { number: string }).number).toMatch(/^SF-\d{7}$/);
@@ -149,6 +154,7 @@ test('the mock answers every public shop request as the real API does', async ({
   await both('order: same key, same phone', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { key: sameKey }) }), st, (s) => expect(s.status).toBe(200));
   await both('order: same key, other phone', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, newPhone(), { key: sameKey }) }), st);
   await both('read: wrong phone', async (_s, x) => ({ method: 'GET', path: `/public/shop/orders/${x.number}?phone=01099999999` }), st);
+  await both('read: the seven digits alone', async (_s, x) => ({ method: 'GET', path: `/public/shop/orders/${x.number!.slice(3)}?phone=${phone}` }), st, (s) => expect(s.status).toBe(200));
   await both('read: right phone as +20, number in lower case', async (_s, x) => ({ method: 'GET', path: `/public/shop/orders/${x.number!.toLowerCase()}?phone=%2B20${phone.slice(1)}` }), st);
 
   const proof = (x: Record<string, string>, form: Call['form']): Call => ({ method: 'POST', path: `/public/shop/orders/${x.number}/payment-proof`, form });

@@ -282,14 +282,17 @@
     "deliveryPickValue": "choose a governorate",
     "free": "Free",
     "total": "Total",
-    "estimate": "We confirm the final price when you place the order.",
+    "estimate": "You pay the total shown here. If it changes, we ask you first.",
     "place": "Place order",
     "placing": "Placing your order…",
     "holdHint": "Send the transfer within {minutes} minutes of placing the order, or the order is cancelled.",
     "holdHintCod": "Once placed, we call you to confirm before preparing it.",
     "closed": "We are not taking orders right now. You can still browse, and your cart is kept.",
     "fixErrors": "Check the highlighted fields.",
-    "pricesChanged": "Prices were updated since you opened the cart. Check the total before placing."
+    "changedProducts": "Products: {was} before, {now} now.",
+    "changedDelivery": "Delivery: {was} before, {now} now.",
+    "changedTotal": "Total: {was} before, {now} now.",
+    "placeAgreed": "Accept and place order"
   },
   "field": {
     "required": "Fill this in.",
@@ -439,6 +442,7 @@
     "GENERIC": "Something went wrong. Try again, or message us on WhatsApp.",
     "SHOP_CLOSED": "We are not taking orders right now. Your cart is kept; try again later.",
     "MAINTENANCE": "The shop is closed for a short while. Try again soon.",
+    "PRICE_CHANGED": "The total changed while you were ordering, so nothing has been ordered yet. Check the new total, then confirm.",
     "COD_LIMIT": "Cash on delivery is not available for an order this size. Pay by InstaPay, or order less.",
     "COD_DISABLED": "Cash on delivery is not available right now. Pay by InstaPay.",
     "INSTAPAY_UNAVAILABLE": "InstaPay is not available right now. Choose cash on delivery.",

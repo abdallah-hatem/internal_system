@@ -14,9 +14,15 @@ import {
   shopOrderStatusSchema,
   createShopOrderSchema,
 } from '../../shared-contract/shop';
-import { RateLimitGuard, clientIp } from '../../common/guards/rate-limit.guard';
+import {
+  RateLimitGuard,
+  clientIp,
+  takeBackAttempt,
+} from '../../common/guards/rate-limit.guard';
+import { badRequest } from '../../common/api-error';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ShopOfficeController } from './shop-office.controller';
+import { ShopPublicController } from './shop-public.controller';
 import { ShopEmailService } from './shop-email.service';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
@@ -354,6 +360,18 @@ describe('parseOrRefuse', () => {
       ).toBe('PHONE_INVALID');
     }
   });
+  it('takes a mobile in English digits only (owner 2026-12-24): Arabic and Persian ones are refused, never converted', () => {
+    for (const phone of ['٠١٠١٢٣٤٥٦٧٨', '۰۱۰۱۲۳۴۵۶۷۸', '0101234567٨']) {
+      expect(
+        codeOf(() =>
+          parseOrRefuse(createShopOrderSchema, {
+            ...good,
+            buyer: { ...good.buyer, phone },
+          }),
+        ),
+      ).toBe('PHONE_INVALID');
+    }
+  });
   it('refuses zero, negative and fractional quantities, and an empty cart', () => {
     for (const lines of [
       [],
@@ -427,6 +445,85 @@ describe('RateLimitGuard', () => {
     const prod = guard({ NODE_ENV: 'production' });
     for (let i = 0; i < 3; i++) prod.canActivate(ctxFor('127.0.0.1'));
     expect(() => prod.canActivate(ctxFor('127.0.0.1'))).toThrow(HttpException);
+  });
+
+  describe('an attempt taken back (the price moved, not the buyer)', () => {
+    const attempt = (g: RateLimitGuard, ip = '41.1.1.1') => {
+      const ctx = ctxFor(ip);
+      const req = ctx.switchToHttp().getRequest<object>();
+      const same = {
+        ...ctx,
+        switchToHttp: () => ({ getRequest: () => req }),
+      } as unknown as ExecutionContext;
+      const allowed = codeOf(() => g.canActivate(same)) === undefined;
+      return { allowed, takeBack: () => takeBackAttempt(req) };
+    };
+
+    it('does not count towards the limit', () => {
+      const g = guard();
+      attempt(g).takeBack();
+      attempt(g).takeBack();
+      for (let i = 0; i < 3; i++) expect(attempt(g).allowed).toBe(true);
+      expect(attempt(g).allowed).toBe(false);
+    });
+
+    it('is taken back once, and a refused call has nothing to take back', () => {
+      const g = guard();
+      const first = attempt(g);
+      attempt(g);
+      attempt(g);
+      const over = attempt(g);
+      expect(over.allowed).toBe(false);
+      over.takeBack();
+      expect(attempt(g).allowed).toBe(false);
+      first.takeBack();
+      first.takeBack();
+      expect(attempt(g).allowed).toBe(true);
+      expect(attempt(g).allowed).toBe(false);
+    });
+
+    it('is capped, so a script sending a wrong total is stopped too', () => {
+      const g = guard();
+      let through = 0;
+      for (let i = 0; i < 50; i++) {
+        const a = attempt(g);
+        if (a.allowed) through++;
+        a.takeBack();
+      }
+      expect(through).toBe(6); // the limit of 3, and 3 taken back
+      expect(attempt(g, '41.2.2.2').allowed).toBe(true);
+    });
+
+    it('is what checkout does for PRICE_CHANGED, and for no other refusal', async () => {
+      const g = guard();
+      const place = async (code: string) => {
+        const ctx = ctxFor('41.3.3.3');
+        const req = {
+          ...ctx.switchToHttp().getRequest<object>(),
+          get: () => undefined,
+          protocol: 'http',
+        };
+        g.canActivate({
+          ...ctx,
+          switchToHttp: () => ({ getRequest: () => req }),
+        } as unknown as ExecutionContext);
+        const controller = new ShopPublicController(
+          { get: () => 'http://api.test' } as unknown as ConfigService,
+          {} as never,
+          {} as never,
+          { place: () => Promise.reject(badRequest(code, code)) } as never,
+        );
+        await expect(
+          controller.place({}, req as never, {} as never),
+        ).rejects.toMatchObject({ response: { code } });
+      };
+      await place('PRICE_CHANGED');
+      await place('PRICE_CHANGED');
+      for (let i = 0; i < 3; i++) await place('NOT_ENOUGH_STOCK');
+      await expect(place('NOT_ENOUGH_STOCK')).rejects.toMatchObject({
+        response: { code: 'TOO_MANY_REQUESTS' },
+      });
+    });
   });
 
   it('reads the first forwarded hop', () => {

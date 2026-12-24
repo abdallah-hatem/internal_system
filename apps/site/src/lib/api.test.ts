@@ -12,6 +12,7 @@ describe('the shop API client reads the code, never the status', () => {
     // As the real API sends them (apps/api/src/modules/shop): every refusal 400 but these.
     [400, 'SHOP_CLOSED'],
     [400, 'NOT_ENOUGH_STOCK'],
+    [400, 'PRICE_CHANGED'],
     [400, 'ORDER_NOT_AWAITING_PAYMENT'],
     [400, 'PRODUCT_UNAVAILABLE'],
     [409, 'IDEMPOTENCY_KEY_REUSED'],

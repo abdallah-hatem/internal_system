@@ -2,7 +2,7 @@
 
 import { SHOP_HOLD_MINUTES, type DeliveryPin, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
 import { Forward, Icon } from '@/components/ui/icons';
 import { RadioCard } from '@/components/ui/radio-card';
@@ -12,7 +12,7 @@ import type { Locale } from '@/i18n/routing';
 import { api, ApiError } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { buildOrder, EMPTY_CHECKOUT, type CheckoutField, type CheckoutInput } from '@/lib/checkout';
-import { deliveryFee, freeDeliveryGap, paymentMethods, settleMethod } from '@/lib/checkout-rules';
+import { changedFigures, deliveryFee, freeDeliveryGap, paymentMethods, settleMethod, type Figures } from '@/lib/checkout-rules';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { nextPhoneValue } from '@/lib/phone';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
@@ -22,6 +22,14 @@ import { pick, productName } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { DeliveryMap, type PinChoice } from './delivery-map';
 import { Money } from './money';
+
+/** The API refused the total this basket was shown at. Its own figures stand until the basket or the governorate changes. */
+interface PriceChange {
+  basket: string;
+  was: Figures;
+  now: Figures;
+  wasCod: boolean;
+}
 
 type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
@@ -37,10 +45,12 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const router = useRouter();
   const errorText = useErrorText();
   const clearCart = useCart((s) => s.clear);
-  const { lines, priced, subtotal, soldOut, loading, failed, refresh } = useCartProducts();
+  const { lines, priced, subtotal: estimate, soldOut, loading, failed, refresh } = useCartProducts();
   const [input, setInput] = useState<CheckoutInput>(() => ({ ...EMPTY_CHECKOUT, ...initial }));
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
+  const [change, setChange] = useState<PriceChange | null>(null);
+  const changeNotice = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pin, setPin] = useState<PinChoice | null>(() => (initialPin ? { point: initialPin, confirmed: false } : null));
   const [step, setStep] = useState(0);
@@ -56,12 +66,22 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const inFlight = useRef(false);
   const cur = currencyLabel(locale);
 
-  const fee = deliveryFee(config, input.governorate || null, subtotal);
-  const total = subtotal + (fee?.piastres ?? 0);
+  // The API's figures over our own estimate: a product read a moment ago may still carry the old price.
+  const basket = `${lines.map((l) => `${l.productId}:${l.qty}`).join('|')}@${input.governorate}`;
+  const changed = change?.basket === basket ? change : null;
+  const subtotal = changed ? changed.now.goods : estimate;
+  const fee = changed ? { piastres: changed.now.delivery, free: changed.now.delivery === 0 } : deliveryFee(config, input.governorate || null, subtotal);
+  const total = changed ? changed.now.total : subtotal + (fee?.piastres ?? 0);
   const methods = useMemo(() => paymentMethods(config, total), [config, total]);
   const method = settleMethod(methods, input.paymentMethod);
   const gap = freeDeliveryGap(config, subtotal);
   const govName = config.deliveryFees.find((f) => f.governorate === input.governorate);
+  const inWords = (piastres: number) => `${formatAmount(fromPiastres(piastres))} ${cur}`;
+
+  // On a phone the button is fixed over the page: bring what changed to where the buyer is looking.
+  useEffect(() => {
+    if (change) changeNotice.current?.scrollIntoView({ block: 'center' });
+  }, [change]);
 
   const update = (k: keyof CheckoutInput, value: string) => {
     if (k === 'governorate' && value !== input.governorate) setPin(null);
@@ -97,6 +117,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       return;
     }
     if (pin) built.order.address.pin = pin.point;
+    built.order.seenTotalEgp = fromPiastres(total);
     if (mobile && step < 2) {
       move(step + 1);
       return;
@@ -112,14 +133,21 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     } catch (err) {
       // The key answered to another phone (a retry after the number was changed): the next tap starts afresh.
       if (err instanceof ApiError && err.code === 'IDEMPOTENCY_KEY_REUSED') clearCheckoutKey();
-      setApiError(
-        errorText(err, {
-          productName: (raw) => {
-            const hit = priced.find((p) => p.product.name === raw || p.product.id === raw);
-            return hit ? productName(locale, hit.product) : null;
-          },
-        }),
-      );
+      const now = changedFigures(err);
+      if (now) {
+        setChange({ basket, was: { goods: subtotal, delivery: fee?.piastres ?? 0, total }, now, wasCod: method === 'COD' });
+        // The fees and limits came with the page: read them again too.
+        router.refresh();
+      } else {
+        setApiError(
+          errorText(err, {
+            productName: (raw) => {
+              const hit = priced.find((p) => p.product.name === raw || p.product.id === raw);
+              return hit ? productName(locale, hit.product) : null;
+            },
+          }),
+        );
+      }
       refresh();
       inFlight.current = false;
       setSubmitting(false);
@@ -143,7 +171,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   );
 
   return (
-    <form className="co performance-checkout" data-step={step} onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : undefined}>
+    <form className="co performance-checkout" data-step={step} onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : changed ? 'co-price-changed' : undefined}>
       <section className="only-ph perf-panel checkout-steps">
         <div className="perf-label"><bdi>{`0${step + 1} / 03`}</bdi></div>
         <h2 className="disp" tabIndex={-1} ref={stepTitle} aria-live="polite">{t('performance.' + steps[step])}</h2>
@@ -277,6 +305,18 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               {t('cart.outOfStockBlock')}
             </p>
           )}
+          {changed && !apiError && (
+            <div className="notice warn mt-3" id="co-price-changed" role="alert" ref={changeNotice}>
+              <Icon name="warning" />
+              <div>
+                <b className="block">{t('errors.PRICE_CHANGED')}</b>
+                {changed.was.goods !== changed.now.goods && <p>{t('checkout.changedProducts', { was: inWords(changed.was.goods), now: inWords(changed.now.goods) })}</p>}
+                {changed.was.delivery !== changed.now.delivery && <p>{t('checkout.changedDelivery', { was: inWords(changed.was.delivery), now: inWords(changed.now.delivery) })}</p>}
+                <p>{t('checkout.changedTotal', { was: inWords(changed.was.total), now: inWords(changed.now.total) })}</p>
+                {changed.wasCod && method !== 'COD' && <p>{t('errors.COD_LIMIT')}</p>}
+              </div>
+            </div>
+          )}
           {apiError && (
             <p className="notice bad mt-3" id="co-api-error" role="alert">
               <Icon name="warning" />
@@ -292,7 +332,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             </button>}
             <button type="submit" className={step === 2 ? 'btn btn-red place' : 'btn btn-red place only-desk'} disabled={blocked || submitting} aria-busy={submitting}>
             {submitting ? <span className="spin" aria-hidden="true" /> : <Icon name="check" weight="bold" />}
-            {submitting ? t('checkout.placing') : t('checkout.place')}
+            {submitting ? t('checkout.placing') : t(changed ? 'checkout.placeAgreed' : 'checkout.place')}
           </button>
           </div>
           {config.ordersOpen && (

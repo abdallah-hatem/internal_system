@@ -58,6 +58,15 @@ export const egMobileSchema = z
   .transform(normaliseEgMobile)
   .refine((v) => EG_MOBILE_RE.test(v), { message: 'PHONE_INVALID' });
 
+/** An order number: `SF-` and seven digits. */
+export const SHOP_ORDER_NUMBER_RE = /^SF-\d{7}$/;
+/** People leave out the SF or the dash: "3432333" and "sf3432333" are SF-3432333. Anything else is only trimmed and upper-cased. */
+export function normaliseShopOrderNumber(raw: string): string {
+  const v = raw.trim().toUpperCase();
+  const digits = /^(?:SF)?[\s-]*(\d{7})$/.exec(v)?.[1];
+  return digits ? `SF-${digits}` : v;
+}
+
 // ─── Money ─────────────────────────────────────────────────────────────────
 
 /** A non-negative amount in EGP as a decimal string with two places, e.g. "1500.00". */
@@ -305,10 +314,24 @@ export const createShopOrderSchema = z.object({
     .array(z.object({ productId: z.string().uuid(), qty: z.number().int().min(1).max(SHOP_MAX_QTY_PER_LINE) }))
     .min(1)
     .max(SHOP_MAX_LINES),
+  /**
+   * The total the buyer saw, delivery included. Never the price charged: when the API's own total differs, up or down,
+   * nothing is written and the order is refused PRICE_CHANGED with the new figures. The shop always sends it; optional
+   * for a page opened before it existed (2026-12-24).
+   */
+  seenTotalEgp: moneyStringSchema.optional(),
   /** Honeypot: a real buyer never fills it. Anything here is refused as spam. */
   website: z.string().max(0).optional(),
 });
 export type CreateShopOrder = z.infer<typeof createShopOrderSchema>;
+
+/** What a PRICE_CHANGED refusal carries: the order's figures as they are now. */
+export const shopPriceChangedSchema = z.object({
+  subtotalEgp: moneyStringSchema,
+  deliveryFeeEgp: moneyStringSchema,
+  totalEgp: moneyStringSchema,
+});
+export type ShopPriceChanged = z.infer<typeof shopPriceChangedSchema>;
 
 export const shopOrderLineSchema = z.object({
   productId: z.string().uuid(),
