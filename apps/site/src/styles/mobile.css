@@ -187,6 +187,7 @@
   .member-profile small { display: block; }
   .member-profile > .ic { margin-inline-start: auto; font-size: 23px; }
   .initials { display: grid; place-items: center; width: 50px; height: 50px; flex: none; background: var(--glow-soft); border: 1px solid var(--red); border-radius: 50%; color: var(--redtx); font-size: 18px; font-weight: 800; }
+  html[lang=en] .account-page .account-panel .disp { font: italic 800 36px/1 var(--disp); text-transform: uppercase; }
   .member .card .money { font-size: 20px; }
 }
 @media (max-width: 375px) {
@@ -205,7 +206,10 @@
 .shop-empty a { margin-top: 8px; }
 .lookup-page > header { margin-bottom: 16px; }
 .lookup-ref { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 18px; }
-.lookup-ref bdi { margin-inline-start: auto; font-weight: 850; overflow-wrap: anywhere; }
+.lookup-ref bdi { margin-inline-start: auto; font-weight: 850; }
+/* An order on the account page: number over its day, then status, total and arrow. */
+.order-row { display: grid; grid-template: "no st money go" auto "day st money go" auto / minmax(0,1fr) auto auto auto; align-items: center; column-gap: 12px; }
+.order-row .meta { display: contents; } .order-row .day { grid-area: day; } .order-row .st { grid-area: st; } .order-row .money { grid-area: money; } .order-row > .ic { grid-area: go; }
 .shop-loading .placeholder { display: block; border: 0; border-radius: 9px; background: var(--line); box-shadow: none; }
 .shop-loading .skeleton-title { font-size: 20px; line-height: 1.35; height: 2lh; }
 .skeleton-panel,.skeleton-stack { display: grid; gap: 13px; }
@@ -235,6 +239,8 @@
   .catalogue-bar { justify-content: space-between; }
   .catalogue-bar label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .catalogue-count { flex-wrap: wrap; gap: 0 12px; font-weight: 800; font-size: 14px; }
+  html[lang=en] :is(.lookup-page,.order-page) .perf-panel .page-h { font-style: italic; text-transform: uppercase; letter-spacing: -.005em; }
+  html[lang] :is(.lookup-page,.order-page,.account-page) .perf-label { font-size: 12px; }
   .catalogue-count a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--redtx); }
   .catalogue .pc { border-radius: 16px; }
   .catalogue .pc-art { background: var(--tile); }

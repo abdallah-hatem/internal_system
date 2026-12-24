@@ -52,7 +52,7 @@ export default async function Account({ params, searchParams }: Props) {
           </section>
           {delivery && <section className="only-ph card delivery-card">
             <h2><Icon name="pin" />{perf('last')}</h2>
-            <p>{[delivery.line, delivery.city, area?.[locale]].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')}</p>
+            <p><bdi>{[delivery.line, delivery.city, area?.[locale]].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')}</bdi></p>
             {delivery.email && <><h2><Icon name="info" />{perf('updates')}</h2><p><bdi>{delivery.email}</bdi></p></>}
           </section>}
           <div className="only-ph"><SignOut /></div>
@@ -69,7 +69,7 @@ export default async function Account({ params, searchParams }: Props) {
         </section>
       )}
       <Link className="mx-auto mb-10 flex min-h-11 w-fit items-center gap-2 font-bold text-fg-2 hover:text-red-tx" href="/track">
-        <Icon name="truck" />{t('track')}
+        <Icon name="truck" />{t(shopper ? 'trackOther' : 'track')}
       </Link>
     </div>
   );

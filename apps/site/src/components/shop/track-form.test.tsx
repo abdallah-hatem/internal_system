@@ -50,8 +50,12 @@ describe('tracking an order by its number', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('the example has as many digits as a real number', () => {
-    for (const m of [messages.en, messages.ar]) expect(m.order.numberPlaceholder).toMatch(/SF-\d{7}$/);
+  // Words before it in the Arabic field landed at its far end: «مثال» read after the number (2026-12-24).
+  it('the example is a number alone, with as many digits as a real one', () => {
+    for (const m of [messages.en, messages.ar]) {
+      expect(m.order.numberPlaceholder).toMatch(/^SF-\d{7}$/);
+      expect(m.order.referencePlaceholder).toMatch(/^\d+$/);
+    }
   });
 });
 

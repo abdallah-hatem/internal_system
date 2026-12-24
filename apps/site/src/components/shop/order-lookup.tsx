@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icons';
 import { isEgMobile, nextPhoneValue } from '@/lib/phone';
 import { useEnglishDigits } from '@/lib/use-english-digits';
 import { normaliseEgMobile, normaliseShopOrderNumber } from '@sf/shared';
+import { OrderNo } from './order-no';
 
 /** Number + phone. Opening an order needs both, so nobody reads someone else's address by guessing numbers. */
 export function OrderLookup({
@@ -44,7 +45,7 @@ export function OrderLookup({
 
   return (
     <form className="card max-w-xl lookup-form" onSubmit={submit} noValidate>
-      {fixedNumber && <div className="lookup-ref"><Icon name="receipt" />{t('order.number')} <bdi>{fixedNumber}</bdi></div>}
+      {fixedNumber && <div className="lookup-ref"><Icon name="receipt" />{t('order.number')} <OrderNo>{fixedNumber}</OrderNo></div>}
       {!fixedNumber && (
         <Field id="lk-number" label={t('order.number')} required error={numberError}>
           <div className={numberError ? 'in ltr bad' : 'in ltr'}>
