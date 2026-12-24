@@ -43,7 +43,9 @@ core partners only) the stock comes back through a RELEASE movement, the status
 becomes CANCELLED and `outstanding` is **0**; `total` stays as the record of what
 the order was. Refused: an order already CANCELLED or RETURNED
 (`ORDER_ALREADY_CLOSED`), anything paid against it (`ORDER_PAID_CANNOT_CANCEL`,
-above). Cancel on samples still at a shop is "Returned" (§4 "Samples at shops").
+above), and since 2026-12-24 an order part of which was already returned
+(`ORDER_PARTLY_RETURNED`: cancelling put that part on the shelf a second time; the
+rest is recorded as a return). Cancel on samples still at a shop is "Returned" (§4 "Samples at shops").
 Checked by `apps/api/src/modules/sales/sales.cancel.db.spec.ts`. Orders cancelled
 before the fix keep their old balance until corrected; check-data 12.2 lists them.
 

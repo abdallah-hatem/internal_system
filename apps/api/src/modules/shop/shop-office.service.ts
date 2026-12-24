@@ -17,6 +17,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { ReturnsService } from '../returns/returns.service';
 import {
   shopCancelSchema,
+  shopDeliverSchema,
   shopOrderStatusSchema,
   shopPaymentMethodSchema,
   shopReasonSchema,
@@ -32,6 +33,12 @@ import {
   paidLate,
   type ShopAction,
 } from './shop-order-status';
+import {
+  cashDue,
+  cashRefused,
+  SALE_CASH_SELECT,
+  saleIsOver,
+} from './shop-cash';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
@@ -370,9 +377,14 @@ export class ShopOfficeService {
     );
   }
 
-  /** Delivered. For cash on delivery the cash is recorded: exactly the total, once. */
+  /**
+   * Delivered. For cash on delivery the cash is recorded, once: what the sale
+   * still owes for its goods, and the delivery fee (`shop-cash.ts`). The buyer
+   * may keep only part of the order (2026-12-24), so that can be less than the
+   * total — but never an amount the partner was not shown.
+   */
   async deliver(id: string, body: unknown, actorId: string, imageBase: string) {
-    const { version } = parseOrRefuse(shopVersionSchema, body);
+    const { version, cashEgp } = parseOrRefuse(shopDeliverSchema, body);
     const done: {
       paid?: Awaited<ReturnType<PaymentsService['recordWithin']>>;
     } = {};
@@ -384,38 +396,37 @@ export class ShopOfficeService {
       imageBase,
       async (tx, o) => {
         if (o.paymentMethod !== 'COD') return {};
+        // The sale is locked: a return or a payment recorded by hand at this
+        // moment lands before what it owes is read, or waits.
+        await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${o.saleOrderId!}::uuid FOR UPDATE`;
         const sale = await tx.saleOrder.findUniqueOrThrow({
           where: { id: o.saleOrderId! },
-          select: {
-            id: true,
-            customerId: true,
-            outstanding: true,
-            total: true,
-          },
+          select: { id: true, customerId: true, ...SALE_CASH_SELECT },
         });
-        // The sale owes its goods and nothing has been paid on it; anything else
-        // means someone recorded money by hand, and taking the total again would
-        // collect it twice.
-        if (!new Prisma.Decimal(sale.outstanding).equals(o.subtotal)) {
+        const due = cashDue(o, sale);
+        if ('refusal' in due) throw cashRefused(due.refusal, o.number);
+        if (!due.total.equals(cashEgp ?? o.total)) {
           throw badRequest(
-            'SHOP_SALE_ALREADY_PAID',
-            `The sale for ${o.number} already has money recorded on it, so the cash cannot be taken again.`,
-            { order: o.number },
+            'SHOP_CASH_CHANGED',
+            `The cash to take for ${o.number} is now ${due.total.toFixed(2)}: its sale changed. Check the amount and press again.`,
+            { order: o.number, total: due.total.toFixed(2) },
           );
         }
-        done.paid = await this.payments.recordWithin(
-          tx,
-          {
-            customerId: sale.customerId,
-            amount: Number(o.subtotal),
-            currency: 'EGP',
-            receivedOn: new Date(businessToday()),
-            method: 'CASH',
-            reference: o.number,
-            orderId: sale.id,
-          },
-          actorId,
-        );
+        if (due.goods.gt(0)) {
+          done.paid = await this.payments.recordWithin(
+            tx,
+            {
+              customerId: sale.customerId,
+              amount: Number(due.goods),
+              currency: 'EGP',
+              receivedOn: new Date(businessToday()),
+              method: 'CASH',
+              reference: o.number,
+              orderId: sale.id,
+            },
+            actorId,
+          );
+        }
         await this.recordFee(tx, o, actorId);
         return {};
       },
@@ -430,7 +441,9 @@ export class ShopOfficeService {
   /**
    * Refused at the door (cash on delivery): the sale is returned through the
    * existing return — the units go back to the batches they left, the sale
-   * owes nothing — and no money is recorded.
+   * owes nothing — and no money is recorded. Only what is still out comes back:
+   * units a partner already returned on the sale are not returned twice, and
+   * with none left this only closes the order (2026-12-24).
    */
   async returned(
     id: string,
@@ -447,12 +460,7 @@ export class ShopOfficeService {
       imageBase,
       reason,
       async (o) => {
-        await this.returnWholeSale(
-          o,
-          reason,
-          RefundMethod.CREDIT_NOTE,
-          actorId,
-        );
+        await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
       },
     );
   }
@@ -501,11 +509,18 @@ export class ShopOfficeService {
       async (o) => {
         if (o.status !== 'PAID') {
           // A confirmed cash order: nothing was paid, so the sale is cancelled
-          // and its units go back.
-          await this.sales.cancelOrder(o.saleOrderId!, actorId);
+          // and its units go back — or, once part of it was returned, the rest
+          // is returned too. Cancelling would put that part back twice.
+          const { closed, returned } = await this.stillOut(o.saleOrderId!);
+          if (closed) return;
+          if (returned) {
+            await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
+          } else {
+            await this.sales.cancelOrder(o.saleOrderId!, actorId);
+          }
           return;
         }
-        await this.returnWholeSale(o, reason, RefundMethod.CASH, actorId);
+        await this.returnRest(o, reason, RefundMethod.CASH, actorId);
         await this.prisma.$transaction((tx) => this.undoFee(tx, o, actorId));
       },
     );
@@ -776,26 +791,50 @@ export class ShopOfficeService {
     });
   }
 
-  /** Every unit of the sale back, through the existing return. */
-  private async returnWholeSale(
+  /** What of a sale has not come back yet, and whether it is over: returned whole, or cancelled, by hand. */
+  private async stillOut(saleOrderId: string) {
+    const sale = await this.prisma.saleOrder.findUniqueOrThrow({
+      where: { id: saleOrderId },
+      select: {
+        status: true,
+        items: {
+          select: {
+            id: true,
+            quantity: true,
+            returnItems: { select: { qty: true } },
+          },
+        },
+      },
+    });
+    const items = sale.items.map((i) => ({
+      saleItemId: i.id,
+      qty: i.returnItems.reduce(
+        (left, r) => left.sub(r.qty),
+        new Prisma.Decimal(i.quantity),
+      ),
+    }));
+    return {
+      closed: saleIsOver(sale.status),
+      returned: sale.items.some((i) => i.returnItems.length > 0),
+      items: items.filter((i) => i.qty.gt(0)),
+    };
+  }
+
+  /** Every unit of the sale that is still out comes back, through the existing return. */
+  private async returnRest(
     o: Row,
     reason: string,
     refundMethod: RefundMethod,
     actorId: string,
   ) {
-    const items = await this.prisma.saleItem.findMany({
-      where: { saleOrderId: o.saleOrderId! },
-      select: { id: true, quantity: true },
-    });
+    const { closed, items } = await this.stillOut(o.saleOrderId!);
+    if (closed || items.length === 0) return;
     await this.returns.create(
       {
         saleOrderId: o.saleOrderId!,
         reason: `${o.number}: ${reason}`,
         refundMethod,
-        items: items.map((i) => ({
-          saleItemId: i.id,
-          qty: Number(i.quantity),
-        })),
+        items: items.map((i) => ({ ...i, qty: Number(i.qty) })),
       },
       actorId,
     );

@@ -654,6 +654,11 @@ export class PaymentsService {
       );
     }
 
+    // Locked before what it owes is read: two payments at once both read the
+    // same balance, and the second wrote over the first (2026-12-24).
+    if (isUuid(saleOrderId)) {
+      await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${saleOrderId}::uuid FOR UPDATE`;
+    }
     const order = await tx.saleOrder.findUnique({
       where: { id: saleOrderId },
     });

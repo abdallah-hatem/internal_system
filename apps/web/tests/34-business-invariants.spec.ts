@@ -3322,6 +3322,38 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect(moneyRows(order.id, order.saleOrderId).payments).toBe(750);
   });
 
+  test('TC-INV-107b: the buyer keeps part of a COD order — the cash taken is what the sale still owes and the fee, once', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopPart ${Date.now()}`, 5, 250);
+    const bringBack = async (saleOrderId: string, qty: number) => {
+      const saleItemId = psqlQuery(`SELECT id FROM sale_items WHERE sale_order_id = '${saleOrderId}'`);
+      const res = await request.post(`${API}/returns`, { headers, data: { saleOrderId, reason: 'Kept the rest', items: [{ saleItemId, qty }] } });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    };
+    const { order } = await codConfirmed(request, headers, product.id, 3);
+    const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
+    const version = shipped.data.order.version;
+    await bringBack(order.saleOrderId, 1);
+    const seen = await officeOrder(request, headers, order.number);
+    const due = (500 + Number(order.deliveryFeeEgp)).toFixed(2);
+    expect(seen.cashDueEgp).toBe(due);
+    // The total nobody owes any more is not taken, shown or not.
+    expect((await act(request, headers, order.id, 'deliver', { version })).error.code).toBe('SHOP_CASH_CHANGED');
+    expect((await act(request, headers, order.id, 'deliver', { version, cashEgp: order.totalEgp })).error.code).toBe('SHOP_CASH_CHANGED');
+    const done = await act(request, headers, order.id, 'deliver', { version, cashEgp: due });
+    expect(done.status, JSON.stringify(done.error)).toBe(200);
+    expect(moneyRows(order.id, order.saleOrderId)).toEqual({ payments: 500, fee: Number(order.deliveryFeeEgp) });
+
+    // All of it back by hand: nothing to take, and "refused at the door" closes it without a second return.
+    const { order: whole } = await codConfirmed(request, headers, product.id, 2);
+    const out = await act(request, headers, whole.id, 'ship', { version: whole.version });
+    await bringBack(whole.saleOrderId, 2);
+    expect((await act(request, headers, whole.id, 'deliver', { version: out.data.order.version })).error.code).toBe('SHOP_SALE_RETURNED');
+    const closed = await act(request, headers, whole.id, 'returned', { version: out.data.order.version, reason: 'Kept none' });
+    expect(closed.data.order.status).toBe('RETURNED');
+    expect(psqlQuery(`SELECT count(*) FROM sale_returns WHERE sale_order_id = '${whole.saleOrderId}'`)).toBe('1');
+    expect(moneyRows(whole.id, whole.saleOrderId)).toEqual({ payments: 0, fee: 0 });
+  });
+
   test('TC-INV-108: refused at the door puts the units back and records no money', async ({ request }) => {
     // Three: two go to the door and come back, so two can be ordered again only if they did.
     const { headers, product } = await shopProduct(request, `ShopRefused ${Date.now()}`, 3, 250);

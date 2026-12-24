@@ -162,12 +162,23 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - GUESS: confirmed by phone. *Awaiting confirmation* → a partner calls → **Confirm** makes the sale (unpaid, on the held
   units, or on the shelf again if its 20-minute hold lapsed — see the hold) → *Confirmed*. Nothing is prepared before
   that call.
-- **Delivered — cash received:** records a **cash** payment of the sale's goods, plus the fee as other income — exactly
-  the order total, once. GUESS: "received" means the courier has the cash; when the courier pays S&F is not tracked
-  in the first version. Refused (`SHOP_SALE_ALREADY_PAID`) if money was already recorded on the sale by hand.
-- **Refused at the door → Returned:** the sale is returned through the existing sale return (credit note: it owes
-  nothing), the units go back to the batches they left, and **no money** is recorded. OPEN (GUESS no): does the buyer
-  owe the delivery fee? Nothing is charged.
+- **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
+  other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
+  cash; when the courier pays S&F is not tracked in the first version.
+- **The buyer keeps only part (2026-12-24; "Delivered" and "Refused at the door" were both refused for ever):** the
+  office records the return of the rest on the sale, as any return, then presses Delivered.
+  - The office shows the exact cash to take (`cashDueEgp`) on the order and again before the partner confirms, with why
+    it is less. The delivery fee is still due in full.
+  - The press carries the amount that was shown. If the sale changed meanwhile it is refused (`SHOP_CASH_CHANGED`) and
+    the new amount is shown.
+  - Money recorded on the sale **by hand** is still refused (`SHOP_SALE_ALREADY_PAID`): reverse that payment, then press
+    Delivered. The two are told apart by the sale's payments, not by what it owes; a reversed payment does not count.
+  - Everything already returned by hand, or the sale cancelled on the Sales page: there is no cash, so Delivered is
+    refused (`SHOP_SALE_RETURNED`) and not offered (GUESS 2026-12-24: no fee is charged). Refused at the door closes it.
+- **Refused at the door → Returned:** what is still out of the sale is returned through the existing sale return (credit
+  note: it owes nothing), the units go back to the batches they left, and **no money** is recorded. Units already
+  returned by hand are not returned twice; with none left, it only closes the order (2026-12-24). OPEN (GUESS no): does
+  the buyer owe the delivery fee? Nothing is charged.
 - GUESS: the CMS can cap cash orders (`codMaxTotalEgp`, off until set).
 
 ### Shipping, delivery, cancelling
@@ -176,11 +187,12 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   (`SHOP_ORDER_WRONG_STATUS`). Shipped → Delivered.
 - **Cancel** (with a reason) from any status before shipping. GUESS: a shipped order is not cancelled — it ends
   Delivered or (cash) Returned; a return after delivery is the existing sale return. Before a sale exists the hold is
-  released. A confirmed cash order's sale is cancelled (units back, it owes nothing).
+  released. A confirmed cash order's sale is cancelled (units back, it owes nothing); when part of it was already returned
+  by hand, the rest is returned instead, and when all of it was, only the order is closed (2026-12-24).
 - **Cancel after payment is a refund (DECIDED):** the partner sends the money back by InstaPay, then cancels with
   `refunded: true`; without it the cancel is refused (`REFUND_REQUIRED`). The refund is recorded as the existing
   return, refunded in cash (the goods' revenue and cash go back out), and the fee's income is undone by a reversal row
-  — so the sale never shows paid money that was sent back. GUESS: cancelling while a proof is being checked
+  — so the sale never shows paid money that was sent back. Only what is still out is returned (2026-12-24). GUESS: cancelling while a proof is being checked
   (`PAYMENT_SUBMITTED`) records no refund — no money was recorded received; if some did arrive the partner sends it back.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
@@ -245,6 +257,8 @@ Tested on a throwaway database on every push (`apps/site/tests/real-api/races.sp
 
 - Buyers after the last pieces, or a buyer and a counter sale: only what is there is sold; the rest are told there is not enough.
 - Two partners pressing buttons on one order: one wins, the other is told the order changed. The sale, the money, the delivery fee and a refund are each recorded once.
+- Delivered while a return or a payment is recorded by hand on its sale: the sale is locked by all three (2026-12-24), so the
+  goods are paid once, and what was paid and what came back never exceed what was sold.
 - A picture as the 20 minutes run out is kept, once, as a late payment (2026-12-24). The pieces go to it or to the next
   buyer, never to both. One sent in time keeps them until a partner decides.
 - **OPEN:** the same transfer picture sent for two orders is not noticed. A partner still checks the money in the bank.

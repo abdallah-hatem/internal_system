@@ -385,6 +385,14 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   saleOrderNo: z.string().nullable(),
   /** Its units are set aside now. False on a late payment whose units were sold meanwhile. */
   unitsHeld: z.boolean(),
+  /**
+   * Cash on delivery, from the sale until it is delivered: the cash to take at the door, which is what the sale still
+   * owes for its goods plus the delivery fee. Less than `totalEgp` once part was returned. Null otherwise, and when
+   * `cashRefusal` says why there is none to take.
+   */
+  cashDueEgp: moneyStringSchema.nullable(),
+  /** The refusal "Delivered" would meet: every unit already came back, or money was recorded on the sale by hand. */
+  cashRefusal: z.enum(['SHOP_SALE_RETURNED', 'SHOP_SALE_ALREADY_PAID']).nullable(),
   proofs: z.array(
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),
@@ -413,6 +421,12 @@ export type ShopTodaySummary = z.infer<typeof shopTodaySummarySchema>;
 
 export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
 export const shopVersionSchema = z.object({ version: z.number().int() });
+/**
+ * POST /shop/orders/:id/deliver. For cash on delivery `cashEgp` is the amount the partner was shown (`cashDueEgp`). A
+ * return recorded on the sale meanwhile changes it, and then the press is refused (SHOP_CASH_CHANGED) rather than
+ * recording a figure nobody saw. Left out, it stands for the order's total.
+ */
+export const shopDeliverSchema = shopVersionSchema.extend({ cashEgp: moneyStringSchema.optional() });
 /**
  * POST /shop/orders/:id/cancel. Once money was received (PAID), cancelling is a refund: the partner sends it back by
  * InstaPay and says so with `refunded: true`, and the API records it (the existing return, refunded in cash). Without

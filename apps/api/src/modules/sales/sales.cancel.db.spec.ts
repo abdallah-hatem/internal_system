@@ -5,6 +5,7 @@ import { PrismaClient } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AuditService } from '../audit/audit.service';
 import { PaymentsService } from '../payments/payments.service';
+import { ReturnsService } from '../returns/returns.service';
 import { SalesService } from './sales.service';
 import { owedBy } from '../../common/customer-balance';
 
@@ -138,6 +139,39 @@ suite('cancelling a sale against Postgres', () => {
     const after = await read(made.data.id);
     expect(after.status).toBe('CANCELLED');
     expect(Number(after.outstanding)).toBe(0);
+  });
+
+  it('part of it already returned: refused, and that part is not put back twice', async () => {
+    const { product, batch, shop } = await setUp();
+    const made = await order(shop.id, product.id, true);
+    const sale = await prisma.saleOrder.findUniqueOrThrow({
+      where: { id: made.data.id },
+      include: { items: true },
+    });
+    const returns = new ReturnsService(
+      prisma as unknown as PrismaService,
+      { log: jest.fn() } as unknown as AuditService,
+    );
+    await returns.create(
+      {
+        saleOrderId: sale.id,
+        reason: 'wrong size',
+        items: [{ saleItemId: sale.items[0].id, qty: 1 }],
+      },
+      actor,
+    );
+    expect(await refusal(sales.cancelOrder(sale.id, actor))).toBe(
+      'ORDER_PARTLY_RETURNED',
+    );
+    const after = await read(sale.id);
+    expect([after.status, Number(after.outstanding)]).toEqual([
+      'CONFIRMED',
+      750,
+    ]);
+    const b = await prisma.inventoryBatch.findUniqueOrThrow({
+      where: { id: batch.id },
+    });
+    expect(Number(b.remainingQty)).toBe(7);
   });
 
   it('the second time is refused, and the stock comes back once', async () => {

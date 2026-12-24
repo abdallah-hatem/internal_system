@@ -58,8 +58,12 @@ export const NEEDS_ACTION: readonly ShopOrderStatus[] = ['PAYMENT_SUBMITTED', 'A
 /** The statuses whose units are held on a clock. */
 const ON_A_CLOCK: readonly ShopOrderStatus[] = ['AWAITING_PAYMENT', 'AWAITING_CONFIRMATION'];
 
-export function allowedActions(order: Pick<OfficeShopOrder, 'status' | 'paymentMethod'>): ShopAction[] {
-  return SHOP_ACTIONS.filter((a) => FROM[a][order.paymentMethod].includes(order.status));
+export function allowedActions(
+  order: Pick<OfficeShopOrder, 'status' | 'paymentMethod'> & Partial<Pick<OfficeShopOrder, 'cashRefusal'>>,
+): ShopAction[] {
+  return SHOP_ACTIONS.filter(
+    (a) => FROM[a][order.paymentMethod].includes(order.status) && !(a === 'deliver' && order.cashRefusal),
+  );
 }
 
 /** Paid after its time ran out, and still going on: an order that ended is not "paid". */
@@ -79,10 +83,12 @@ export const cancelIsRefund = (order: Pick<OfficeShopOrder, 'status'>) => order.
 export function moneyEffect(
   action: ShopAction,
   order: Pick<OfficeShopOrder, 'status' | 'paymentMethod' | 'saleOrderId'> &
-    Partial<Pick<OfficeShopOrder, 'holdExpiresAt' | 'paidLate' | 'unitsHeld'>>,
+    Partial<Pick<OfficeShopOrder, 'holdExpiresAt' | 'paidLate' | 'unitsHeld' | 'cashRefusal'>>,
   now: number = Date.now(),
 ): string {
   const cod = order.paymentMethod === 'COD';
+  // Every unit already came back by hand on the Sales page (§24, 2026-12-24).
+  const over = order.cashRefusal === 'SHOP_SALE_RETURNED';
   switch (action) {
     case 'payment-received':
       // A late payment's units may have been sold (§24, 2026-12-24): then the stock is taken now.
@@ -97,9 +103,10 @@ export function moneyEffect(
     case 'deliver':
       return cod ? 'deliverCod' : 'deliverPaid';
     case 'returned':
-      return 'returned';
+      return over ? 'returnedClosed' : 'returned';
     case 'cancel':
       if (cancelIsRefund(order)) return 'cancelRefund';
+      if (over) return 'cancelSaleClosed';
       return order.saleOrderId ? 'cancelSale' : 'cancelHold';
   }
 }
@@ -158,6 +165,8 @@ export interface ShopActionBody {
   reason?: string;
   /** Cancel after payment: the partner sent the money back (`REFUND_REQUIRED` without it). */
   refunded?: boolean;
+  /** Delivered, cash on delivery: the amount the partner was shown (`SHOP_CASH_CHANGED` when it is another by then). */
+  cashEgp?: string;
 }
 
 export async function runShopAction(id: string, action: ShopAction, body: ShopActionBody): Promise<OfficeShopActionResult> {

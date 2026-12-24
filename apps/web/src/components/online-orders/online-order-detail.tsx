@@ -83,6 +83,7 @@ export function OnlineOrderDetail({
   const t = useTranslations('onlineOrders');
   const tp = useTranslations('deliveryPin');
   const td = useTranslations('onlineOrders.detail');
+  const te = useTranslations('errors');
   const locale = useLocale();
   const qc = useQueryClient();
   const apiError = useApiError();
@@ -216,6 +217,9 @@ export function OnlineOrderDetail({
             <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-sm">
               <div><p className="text-xs text-muted-foreground">{td('method')}</p><p className="font-semibold">{codeLabel('shopPaymentMethod', order.paymentMethod)}</p></div>
               <div><p className="text-xs text-muted-foreground">{td('placedAt')}</p><p className="font-semibold">{formatDate(order.createdAt, { includeTime: true })}</p></div>
+              {order.cashDueEgp && order.cashDueEgp !== order.totalEgp && (
+                <div data-testid="cash-due"><p className="text-xs text-muted-foreground">{td('cashDue')}</p><p className="font-semibold"><Money value={order.cashDueEgp} /></p></div>
+              )}
               <HoldLeft order={order} withLabel />
             </div>
           </div>
@@ -223,6 +227,13 @@ export function OnlineOrderDetail({
           {order.paidLate && order.status === 'PAYMENT_SUBMITTED' && (
             <p data-testid="late-payment" className="rounded-lg bg-warning/15 px-3 py-2 text-sm text-foreground">
               {td(order.unitsHeld ? 'lateHeld' : 'lateNotHeld')}
+            </p>
+          )}
+
+          {/* The words "Delivered" would be refused with, before it is pressed: the button is not offered. */}
+          {order.cashRefusal && (
+            <p data-testid="cash-refusal" className="rounded-lg bg-warning/15 px-3 py-2 text-sm text-foreground">
+              {te(order.cashRefusal, { order: order.number })}
             </p>
           )}
 

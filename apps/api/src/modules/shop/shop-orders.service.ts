@@ -24,6 +24,7 @@ import {
 } from '../../shared-contract/shop';
 import { shopPrices } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
+import { cashDue, SALE_CASH_SELECT } from './shop-cash';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
   EXPIRES_ON_A_CLOCK,
@@ -81,7 +82,7 @@ export const ORDER_INCLUDE = {
     },
   },
   proofs: { orderBy: { createdAt: 'asc' as const } },
-  saleOrder: { select: { orderNo: true } },
+  saleOrder: { select: { orderNo: true, ...SALE_CASH_SELECT } },
   // Whether its units are set aside now (§24: a late payment may have none).
   _count: {
     select: { reservations: { where: { status: 'ACTIVE' as const } } },
@@ -827,6 +828,12 @@ export class ShopOrdersService {
   }
 
   presentOffice(o: LoadedOrder, imageBase: string): OfficeShopOrder {
+    const cash =
+      o.paymentMethod === 'COD' &&
+      (o.status === 'CONFIRMED' || o.status === 'SHIPPED') &&
+      o.saleOrder
+        ? cashDue(o, o.saleOrder)
+        : null;
     return {
       ...this.presentPublic(o, imageBase),
       holdExpiresAt:
@@ -847,6 +854,8 @@ export class ShopOrdersService {
       saleOrderId: o.saleOrderId,
       saleOrderNo: o.saleOrder?.orderNo ?? null,
       unitsHeld: o._count.reservations > 0,
+      cashDueEgp: cash && 'total' in cash ? cash.total.toFixed(2) : null,
+      cashRefusal: cash && 'refusal' in cash ? cash.refusal : null,
       // Behind the office's login, never a public link (§24).
       proofs: o.proofs.map((p) => ({
         id: p.id,

@@ -102,6 +102,11 @@ class FakeDb {
     }
   }
 
+  /** The sale's row lock; one connection here, so there is nobody to wait for. */
+  $queryRaw() {
+    return Promise.resolve([]);
+  }
+
   private matches(row: Row, where: Row = {}): boolean {
     return Object.entries(where).every(([key, cond]) => {
       const value = row[key];

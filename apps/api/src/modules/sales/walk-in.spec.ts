@@ -209,7 +209,9 @@ describe('the walk-in record is reserved', () => {
   });
 
   it('Return on a walk-in order asking for credit → WALK_IN_REFUND_IN_MONEY', async () => {
-    const prisma = {
+    const tx = {
+      $executeRaw: () => Promise.resolve(0),
+      $queryRaw: () => Promise.resolve([]),
       saleOrder: {
         findUnique: jest.fn(() =>
           Promise.resolve({
@@ -223,7 +225,9 @@ describe('the walk-in record is reserved', () => {
           }),
         ),
       },
-      $transaction: jest.fn(),
+    };
+    const prisma = {
+      $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
     } as unknown as PrismaService;
     const returns = new ReturnsService(prisma, audit);
     expect(

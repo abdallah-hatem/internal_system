@@ -16,15 +16,24 @@ import {
   moneyEffect,
   runShopAction,
   type ShopAction,
+  type ShopActionBody,
 } from '@/lib/shop-orders';
 import { actionLabelKey } from './action-labels';
 
 /**
  * Refusals that mean the order on screen is no longer the order on the server
- * — someone else moved it, or its hold ran out. The screen reads it again
+ * — someone else moved it, its sale changed, or its hold ran out. The screen reads it again
  * rather than leaving a button that will only be refused once more.
  */
-export const REFETCH_ON: ReadonlySet<string> = new Set(['STALE_VERSION', 'SHOP_ORDER_WRONG_STATUS', 'SHOP_ORDER_EXPIRED']);
+export const REFETCH_ON: ReadonlySet<string> = new Set([
+  'STALE_VERSION',
+  'SHOP_ORDER_WRONG_STATUS',
+  'SHOP_ORDER_EXPIRED',
+  // Its sale changed on the Sales page: another amount to take, or none.
+  'SHOP_CASH_CHANGED',
+  'SHOP_SALE_RETURNED',
+  'SHOP_SALE_ALREADY_PAID',
+]);
 
 /** A Latin figure inside an Arabic sentence stays one left-to-right run. */
 const isolate = (s: string) => `⁦${s}⁩`;
@@ -64,7 +73,7 @@ export function ShopActionDialog({
   // frame sees `isPending` still false and would send the action twice.
   const sending = useRef(false);
   const run = useMutation({
-    mutationFn: (body: { reason?: string; refunded?: boolean }) =>
+    mutationFn: (body: Omit<ShopActionBody, 'version'>) =>
       runShopAction(order.id, action, { version: order.version, ...body }),
     onSuccess: onDone,
     onSettled: () => {
@@ -90,12 +99,15 @@ export function ShopActionDialog({
     run.mutate({
       ...(needsReason ? { reason } : {}),
       ...(refund ? { refunded: true } : {}),
+      ...(action === 'deliver' && order.cashDueEgp ? { cashEgp: order.cashDueEgp } : {}),
     });
   };
 
   const fee = Number(order.deliveryFeeEgp);
+  // Cash on delivery takes what its sale owes now, which part returned makes less than the order's total.
+  const total = (action === 'deliver' || action === 'ship') && order.cashDueEgp ? order.cashDueEgp : order.totalEgp;
   const effect = t(`effect.${moneyEffect(action, order)}`, {
-    total: isolate(formatMoney(order.totalEgp)),
+    total: isolate(formatMoney(total)),
     buyer: order.buyerName,
     minutes: HOLD_MINUTES,
     days: LATE_PROOF_DAYS,
@@ -135,9 +147,14 @@ export function ShopActionDialog({
           {takesMoney && fee > 0 && (
             <span className="mt-1 block text-xs font-normal text-muted-foreground">
               {t('effect.feeSplit', {
-                subtotal: isolate(formatMoney(order.subtotalEgp)),
+                subtotal: isolate(formatMoney(Number(total) - fee)),
                 fee: isolate(formatMoney(order.deliveryFeeEgp)),
               })}
+            </span>
+          )}
+          {total !== order.totalEgp && (
+            <span data-testid="cash-less" className="mt-1 block text-xs font-normal text-muted-foreground">
+              {t('effect.cashLess', { total: isolate(formatMoney(order.totalEgp)) })}
             </span>
           )}
         </p>

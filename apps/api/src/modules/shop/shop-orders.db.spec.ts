@@ -1,7 +1,9 @@
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import type { HttpException } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this suite talks to a real, throwaway Postgres; that is its point
-import { PrismaClient, RefundMethod } from '@prisma/client';
+import { Prisma, PrismaClient, RefundMethod } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AuditService } from '../audit/audit.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -45,6 +47,8 @@ suite('shop orders (Postgres)', () => {
   let orders: ShopOrdersService;
   let cycleId: string;
   let returns: ReturnsService;
+  let payments: PaymentsService;
+  let sales: SalesService;
   let partner: string;
   let productId: string;
   const send = jest.fn().mockResolvedValue(true);
@@ -59,8 +63,8 @@ suite('shop orders (Postgres)', () => {
     prisma = new PrismaClient({ datasources: { db: { url } } });
     const db = prisma as unknown as PrismaService;
     const audit = { log: () => Promise.resolve() } as unknown as AuditService;
-    const payments = new PaymentsService(db, audit);
-    const sales = new SalesService(db, audit, payments, {
+    payments = new PaymentsService(db, audit);
+    sales = new SalesService(db, audit, payments, {
       createForMultipleUsers: () => Promise.resolve({ count: 0 }),
     });
     returns = new ReturnsService(db, audit);
@@ -991,6 +995,337 @@ suite('shop orders (Postgres)', () => {
             undefined,
           ]);
         }
+      }
+    });
+  });
+
+  /**
+   * A cash order whose buyer keeps only part of it (2026-12-24). The office
+   * records the return on the sale; "Delivered" and "Refused at the door" were
+   * then both refused for ever, because the sale owed less than the goods.
+   */
+  describe('a cash order that came back in part, or whole, by hand', () => {
+    const FEE = 75;
+    /** 3 units at 100 plus the fee, out with the courier. */
+    async function shipped(product?: string) {
+      const id = await placed('COD', 3, 100, { product, fee: FEE });
+      await act(id, 'confirm');
+      await act(id, 'ship');
+      return id;
+    }
+    const saleOf = async (id: string) =>
+      prisma.saleOrder.findUniqueOrThrow({
+        where: { id: (await order(id)).saleOrderId! },
+        include: {
+          items: { include: { returnItems: true } },
+          paymentAllocations: { include: { payment: true } },
+        },
+      });
+    /** What a partner records on the Sales page. */
+    const bringBack = async (id: string, qty: number) => {
+      const sale = await saleOf(id);
+      return returns.create(
+        {
+          saleOrderId: sale.id,
+          reason: 'Buyer kept the rest',
+          items: [{ saleItemId: sale.items[0].id, qty }],
+        },
+        partner,
+      );
+    };
+    const payByHand = async (id: string, amount: number) => {
+      const sale = await saleOf(id);
+      const made = await payments.create(
+        {
+          customerId: sale.customerId,
+          amount,
+          currency: 'EGP',
+          receivedOn: new Date().toISOString().slice(0, 10),
+          method: 'CASH',
+          orderId: sale.id,
+        },
+        partner,
+      );
+      return (made as { data: { id: string } }).data.id;
+    };
+    const shown = async (id: string) => {
+      const o = await office.detail(id, '');
+      return [o.cashDueEgp, o.cashRefusal];
+    };
+    const deliver = async (id: string, cashEgp?: string) =>
+      office.deliver(
+        id,
+        { version: await version(id), ...(cashEgp && { cashEgp }) },
+        partner,
+        '',
+      );
+    const paidOn = async (id: string) =>
+      (await saleOf(id)).paymentAllocations
+        .filter((a) => a.payment.status === 'RECORDED')
+        .map((a) => Number(a.amount));
+    const fees = async (id: string) =>
+      (
+        await prisma.financialTransaction.findMany({
+          where: { relatedType: 'SHOP_ORDER', relatedId: id },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).map((r) => `${r.direction} ${Number(r.amount)}`);
+    const returnedQty = async (id: string) =>
+      (await saleOf(id)).items[0].returnItems.reduce(
+        (n, r) => n + Number(r.qty),
+        0,
+      );
+
+    it('untouched: the cash to take is the order total, shown only while it is due', async () => {
+      const id = await placed('COD', 3, 100, { fee: FEE });
+      expect(await shown(id)).toEqual([null, null]);
+      await act(id, 'confirm');
+      expect(await shown(id)).toEqual(['375.00', null]);
+      await act(id, 'ship');
+      expect(await shown(id)).toEqual(['375.00', null]);
+      // An office page from before this change sends no amount: the total stands.
+      await deliver(id);
+      expect(await paidOn(id)).toEqual([300]);
+      expect(await fees(id)).toEqual(['INFLOW 75']);
+      expect(await shown(id)).toEqual([null, null]);
+      // Paid long before the door: there is no cash to speak of.
+      const instapay = await placed('INSTAPAY', 1, 100);
+      await act(instapay, 'paymentReceived');
+      await act(instapay, 'ship');
+      expect(await shown(instapay)).toEqual([null, null]);
+    });
+
+    it('one of three came back: Delivered takes what is owed and the fee, once', async () => {
+      const product = await productWithStock(5);
+      const id = await shipped(product);
+      await bringBack(id, 1);
+      expect(await shown(id)).toEqual(['275.00', null]);
+
+      // The partner still looks at the old amount, or none at all: told, nothing recorded.
+      for (const seen of [undefined, '375.00', '274.99', '0']) {
+        expect(await codeOf(deliver(id, seen))).toBe('SHOP_CASH_CHANGED');
+      }
+      expect(await paidOn(id)).toEqual([]);
+      expect(await fees(id)).toEqual([]);
+      expect((await order(id)).status).toBe('SHIPPED');
+
+      await deliver(id, '275.00');
+      expect((await order(id)).status).toBe('DELIVERED');
+      expect(await paidOn(id)).toEqual([200]);
+      expect(await fees(id)).toEqual(['INFLOW 75']);
+      const sale = await saleOf(id);
+      expect([sale.status, Number(sale.outstanding)]).toEqual(['PAID', 0]);
+      expect(await shelf(product)).toBe(3);
+      // The second time.
+      expect(await codeOf(deliver(id, '275.00'))).toBe(
+        'SHOP_ORDER_WRONG_STATUS',
+      );
+      expect(await paidOn(id)).toEqual([200]);
+    });
+
+    it('delivery was free: nothing but the goods still owed', async () => {
+      const id = await placed('COD', 3, 100, { fee: 0 });
+      await act(id, 'confirm');
+      await act(id, 'ship');
+      await bringBack(id, 2);
+      await deliver(id, '100.00');
+      expect(await paidOn(id)).toEqual([100]);
+      expect(await fees(id)).toEqual([]);
+    });
+
+    it('money recorded by hand is still refused, even with part returned; reversed, it goes on', async () => {
+      const id = await shipped();
+      await bringBack(id, 1);
+      const payment = await payByHand(id, 50);
+      expect(await shown(id)).toEqual([null, 'SHOP_SALE_ALREADY_PAID']);
+      for (const seen of ['225.00', '275.00', undefined]) {
+        expect(await codeOf(deliver(id, seen))).toBe('SHOP_SALE_ALREADY_PAID');
+      }
+      expect(await paidOn(id)).toEqual([50]);
+      expect(await fees(id)).toEqual([]);
+
+      await payments.reverse(payment, 'Recorded by mistake', partner);
+      expect(await shown(id)).toEqual(['275.00', null]);
+      await deliver(id, '275.00');
+      expect(await paidOn(id)).toEqual([200]);
+    });
+
+    it('paid in full by hand is told apart from returned whole: both owe nothing', async () => {
+      const paid = await shipped();
+      await payByHand(paid, 300);
+      expect(await codeOf(deliver(paid, '75.00'))).toBe(
+        'SHOP_SALE_ALREADY_PAID',
+      );
+      const back = await shipped();
+      await bringBack(back, 3);
+      expect(await shown(back)).toEqual([null, 'SHOP_SALE_RETURNED']);
+      expect(await codeOf(deliver(back, '75.00'))).toBe('SHOP_SALE_RETURNED');
+      expect(await fees(back)).toEqual([]);
+    });
+
+    it('everything came back by hand: "Refused at the door" closes it and returns nothing twice', async () => {
+      const product = await productWithStock(5);
+      const id = await shipped(product);
+      await bringBack(id, 3);
+      expect(await shelf(product)).toBe(5);
+      await withReason(id, 'returned');
+      expect((await order(id)).status).toBe('RETURNED');
+      expect(await shelf(product)).toBe(5);
+      expect(await returnedQty(id)).toBe(3);
+      expect(await paidOn(id)).toEqual([]);
+      expect(await fees(id)).toEqual([]);
+      expect(await codeOf(withReason(id, 'returned'))).toBe(
+        'SHOP_ORDER_WRONG_STATUS',
+      );
+    });
+
+    it('part came back by hand: "Refused at the door" returns only the rest', async () => {
+      const product = await productWithStock(5);
+      const id = await shipped(product);
+      await bringBack(id, 1);
+      await withReason(id, 'returned');
+      expect(await returnedQty(id)).toBe(3);
+      expect(await shelf(product)).toBe(5);
+      const sale = await saleOf(id);
+      expect([sale.status, Number(sale.outstanding)]).toEqual(['RETURNED', 0]);
+      expect((await order(id)).status).toBe('RETURNED');
+    });
+
+    it.each([0, 1, 3])(
+      'confirmed, %s of 3 returned by hand, then cancelled: every unit on the shelf once',
+      async (back) => {
+        const product = await productWithStock(5);
+        const id = await placed('COD', 3, 100, { product });
+        await act(id, 'confirm');
+        if (back) await bringBack(id, back);
+        await withReason(id, 'cancel');
+        expect((await order(id)).status).toBe('CANCELLED');
+        expect(await shelf(product)).toBe(5);
+        const sale = await saleOf(id);
+        expect(Number(sale.outstanding)).toBe(0);
+        expect(sale.status).toBe(back ? 'RETURNED' : 'CANCELLED');
+      },
+    );
+
+    it('a paid order returned by hand can still be cancelled: the rest refunded, the fee undone once', async () => {
+      for (const back of [1, 3]) {
+        const product = await productWithStock(5);
+        const id = await placed('INSTAPAY', 3, 100, { product, fee: FEE });
+        await act(id, 'paymentReceived');
+        await bringBack(id, back);
+        await withReason(id, 'cancel', { refunded: true });
+        expect((await order(id)).status).toBe('CANCELLED');
+        expect(await shelf(product)).toBe(5);
+        expect(await returnedQty(id)).toBe(3);
+        const refunds = await prisma.saleReturn.findMany({
+          where: { saleOrderId: (await saleOf(id)).id },
+        });
+        expect(refunds.reduce((n, r) => n + Number(r.refundEgp), 0)).toBe(300);
+        expect(await fees(id)).toEqual(['INFLOW 75', 'OUTFLOW 75']);
+      }
+    });
+
+    it('a cash order sale cancelled by hand on the Sales page: the order can still be closed', async () => {
+      const id = await placed('COD', 3, 100);
+      await act(id, 'confirm');
+      await sales.cancelOrder((await saleOf(id)).id, partner);
+      expect(await shown(id)).toEqual([null, 'SHOP_SALE_RETURNED']);
+      await withReason(id, 'cancel');
+      expect((await order(id)).status).toBe('CANCELLED');
+    });
+
+    it('what it leaves behind passes scripts/check-data.sh 40.4', async () => {
+      const id = await shipped();
+      await bringBack(id, 1);
+      await deliver(id, '275.00');
+      const script = readFileSync(
+        join(__dirname, '../../../../../scripts/check-data.sh'),
+        'utf8',
+      );
+      const from = script.indexOf('SELECT 40.4,');
+      const check = script.slice(from, script.indexOf('\nSQL', from));
+      const broken = async () =>
+        prisma.$queryRaw<{ count: bigint }[]>(
+          Prisma.sql`${Prisma.raw(check.replace(/^SELECT 40\.4, '[^']*',/, 'SELECT'))} AND o.id = ${id}::uuid`,
+        );
+      expect(Number((await broken())[0].count)).toBe(0);
+      // It still sees a delivery whose cash was never recorded.
+      await prisma.payment.updateMany({
+        where: { reference: (await order(id)).number },
+        data: { status: 'REVERSED' },
+      });
+      expect(Number((await broken())[0].count)).toBe(1);
+      await prisma.payment.updateMany({
+        where: { reference: (await order(id)).number },
+        data: { status: 'RECORDED' },
+      });
+    });
+
+    const settle = (work: Promise<unknown>[]) =>
+      Promise.all(work.map((w) => codeOf(w)));
+
+    it('two partners press Delivered at once: one is refused, the cash is taken once', async () => {
+      const id = await shipped();
+      await bringBack(id, 1);
+      const v = await version(id);
+      const press = () =>
+        office.deliver(id, { version: v, cashEgp: '275.00' }, partner, '');
+      const codes = await settle([press(), press()]);
+      expect(codes.filter((c) => c === undefined)).toHaveLength(1);
+      expect(await paidOn(id)).toEqual([200]);
+      expect(await fees(id)).toEqual(['INFLOW 75']);
+    });
+
+    it('Delivered and a return at the same moment: what was paid and what came back never exceed what was sold', async () => {
+      for (let i = 0; i < 6; i++) {
+        const id = await shipped();
+        await settle([deliver(id), bringBack(id, 1)]);
+        const sale = await saleOf(id);
+        const paid = (await paidOn(id)).reduce((a, b) => a + b, 0);
+        const credited = (
+          await prisma.saleReturn.findMany({
+            where: { saleOrderId: sale.id, refundMethod: 'CREDIT_NOTE' },
+          })
+        ).reduce((n, r) => n + Number(r.refundEgp), 0);
+        expect(paid + credited + Number(sale.outstanding)).toBe(300);
+        expect(Number(sale.outstanding)).toBeGreaterThanOrEqual(0);
+        if ((await order(id)).status === 'DELIVERED') expect(paid).toBe(300);
+      }
+    });
+
+    it('Delivered and a payment recorded by hand at the same moment: the goods are paid once', async () => {
+      for (let i = 0; i < 6; i++) {
+        const id = await shipped();
+        await settle([deliver(id), payByHand(id, 300)]);
+        expect(await paidOn(id)).toEqual([300]);
+        expect(Number((await saleOf(id)).outstanding)).toBe(0);
+      }
+    });
+
+    it('two returns of the same unit at once: it comes back once', async () => {
+      for (let i = 0; i < 4; i++) {
+        const product = await productWithStock(5);
+        const id = await shipped(product);
+        await bringBack(id, 2);
+        const codes = await settle([bringBack(id, 1), bringBack(id, 1)]);
+        expect(codes.filter((c) => c === undefined)).toHaveLength(1);
+        expect(codes).toContain('ONLY_CONFIRMED_RETURNABLE');
+        expect(await returnedQty(id)).toBe(3);
+        expect(await shelf(product)).toBe(5);
+      }
+    });
+
+    it('a return while the order is refused at the door: no unit comes back twice', async () => {
+      for (let i = 0; i < 4; i++) {
+        const product = await productWithStock(5);
+        const id = await shipped(product);
+        await settle([withReason(id, 'returned'), bringBack(id, 1)]);
+        // Whichever came first, pressing again finishes it.
+        if ((await order(id)).status !== 'RETURNED') {
+          await withReason(id, 'returned');
+        }
+        expect(await returnedQty(id)).toBe(3);
+        expect(await shelf(product)).toBe(5);
       }
     });
   });

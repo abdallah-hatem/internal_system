@@ -41,9 +41,11 @@ cash back. The 2,000 vanished.
 - **No method named**: a walk-in is cash (as before); a shop is a credit note when
   the refund fits within what is owed, and **cash** when it does not, so the API
   never defaults into the refusal.
-- A second return is checked against what the first left: the outstanding is read
-  again inside the return's transaction, under the `RET-` lock, so two returns at
-  once cannot both fit against the same figure.
+- A second return is checked against what the first left: the whole return is
+  worked out inside its transaction, under the `RET-` lock and the sale's own
+  (2026-12-24), so two returns at once cannot both fit against the same figure,
+  nor bring the same unit back twice, and a payment landing in between is not
+  written over.
 - The office's return dialog works out the refund of the lines picked (each unit at
   the price it is held at, as the API does) and, once it is more than is owed,
   picks Cash and disables the credit note with the reason under it.
