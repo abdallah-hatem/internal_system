@@ -37,9 +37,10 @@ export function AddToCartButton({
       show('cart.full', 'warn', { max: SHOP_MAX_LINES });
       return;
     }
-    if (result === 'capped') show('cart.capped', 'warn', { max: SHOP_MAX_QTY_PER_LINE });
-    setDone(true);
+    if (result !== 'added') show('cart.capped', 'warn', { max: SHOP_MAX_QTY_PER_LINE });
     if (timer.current) clearTimeout(timer.current);
+    // Green only when something went in.
+    setDone(result !== 'atMost');
     timer.current = setTimeout(() => setDone(false), 1400);
   };
 
@@ -57,7 +58,7 @@ export function AddToCartButton({
   }
   return (
     <button type="button" className={done ? 'btn btn-red done' : 'btn btn-red'} onClick={onClick} disabled={soldOut} aria-disabled={preview || undefined}>
-      <Icon name={done ? 'check' : 'cart'} />
+      {!soldOut && <Icon name={done ? 'check' : 'cart'} />}
       <span>{soldOut ? t('soldOut') : done ? t('added') : t('addToCart')}</span>
     </button>
   );

@@ -131,12 +131,14 @@ export function SearchBox({ variant }: { variant: 'header' | 'hero' | 'catalogue
           (links[next] ?? input.current)?.focus();
         }
       }}
+      onClick={(e) => {
+        // The rim of the box, outside the field and the button.
+        if (e.target === e.currentTarget) input.current?.focus();
+      }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (home) {
-          input.current?.focus();
-          setOpen(true);
-        }
+        if (home || !value.trim()) input.current?.focus();
+        if (home) setOpen(true);
         navigate(value);
       }}
     >

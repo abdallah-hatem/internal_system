@@ -22,6 +22,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   comes before what is sold out, even before a starred product. A sort the buyer picks (price, newest) is left alone.
 - **DECIDED 2026-12-24** ("Similar products on the product page: need"): under a product, up to four others that can be
   ordered now, its own category first, then the rest of the shop. Never a sold-out one; none to show, no heading.
+- The chosen category is scrolled into view when its page opens, and the list fades only at an edge that hides
+  something (2026-12-24).
 
 ### Home banners
 
@@ -43,6 +45,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - Core partners edit bilingual summaries, full descriptions, features, ordered specifications, compatibility, installation and box contents. The readiness checklist guides editing and does not control publication.
 - The first three saved specifications are highlights. The full table uses the saved order. Omit unverified specifications and hide empty sections. Existing products retain their descriptions. Missing Arabic details fall back to English.
 - The product page shows every picture in the office's order (it stopped at 12, silently, until 2026-12-23). The small ones sit in one row that slides once there are more than 4 on a phone or 6 on a computer, with a line and a count under it ("3 / 20"); a swipe on the big picture goes to the next or the one before, following the language's direction, and a computer has two arrows (owner: "lets see it as slide"). The first is the product photo on the stage. Every later one is shown large and uncropped, because detail pictures carry words: edge to edge and square on a phone, a framed card in a slightly shorter stage on a computer (owner 2026-12-23). Detail pictures are our own: our photo, facts already on the page, Arabic and English together (2026-12-23).
+- **On a phone the stage has its full, square height from the first picture on** (2026-12-24, the phone audit, point 9), so the row of small ones never moves when another picture opens.
+- **The pictures open full screen (2026-12-24, the phone audit).** A tap or click on the big one shows it at its largest size: swipe or arrows to the next (following the language's direction), pinch or double tap to zoom, drag to look around. Close, Escape or the phone's Back closes it, back on the picture last seen. GUESS: zoom goes up to 4 times, a double tap to 2.5.
 - Store preview uses the same product layout as the shop. Draft text stays in the browser until Save. Gallery changes take effect immediately. Preview cannot add to cart or start checkout. The normal listing and ordering rules still apply.
 
 ### Mobile catalogue and order tracking
@@ -94,12 +98,26 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
   the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
   The days count from the order's confirmation (GUESS).
+- **Delivery prices on a product (2026-12-24, the phone audit):** governorates with the same price and days share one
+  row, cheapest first, and the delivery line under the price starts with the lowest fee ("Delivery from 75.00 EGP"). No
+  fees set, no price said. A fee of 0 is a fee like any other, shown as 0.00 as checkout does; it is never called free.
 - **Free delivery — off since 2026-12-24.** Superseded the same day: it was from 4,000 EGP of goods (see "Placing an
   order").
 - **Returns — DECIDED 2026-12-24** ("the customer pays delivery, if faulty he dont pay delivery"): the buyer pays to send
   an item back; if it is faulty we pay. GUESS, for the owner to check: 14 days from delivery, unused and complete; a wrong
   or damaged item counts as our fault too; 30 days for something that stops working; money back by InstaPay within 7 days
   of getting it back; the first delivery fee is refunded only when the mistake was ours. Not checked by a lawyer.
+
+### The cart
+
+From the phone audit (2026-12-24); the details are GUESS.
+
+- Removing a product offers **Undo** for 6 seconds: it comes back at its place with its quantity. Only the last one
+  removed can be undone. Coming back never promises stock: a product sold out meanwhile returns as sold out.
+- The heading counts pieces, like the badge. On a phone the bar at the bottom shows the subtotal beside the button.
+- With a sold-out product in it, the cart's button says "Remove the sold-out item" and brings that product into view. It
+  removes nothing by itself.
+- At the limit of 10 of one product, adding more says so and nothing turns green "Added".
 
 ### What can be bought
 

@@ -23,6 +23,9 @@
   --dim: #9ba6b6;
   --red: #f62e39;
   --red-hi: #ff4d57;
+  /* Red under white words (4.6:1): buttons, badges, the chosen chip. Bars, lamps and the logo keep --red (2026-12-24). */
+  --red-fill: #e2212e;
+  --red-fill-hi: #cc1a27;
   --redtx: #ff7e85;
   --on-red: #ffffff;
   --glow: rgba(246, 46, 57, 0.55);
@@ -86,6 +89,8 @@
   --dim: #6f7989;
   --red: #f62e39;
   --red-hi: #e3202c;
+  --red-fill: #e2212e;
+  --red-fill-hi: #cc1a27;
   --redtx: #d01c28;
   --on-red: #ffffff;
   --glow: rgba(246, 46, 57, 0.38);

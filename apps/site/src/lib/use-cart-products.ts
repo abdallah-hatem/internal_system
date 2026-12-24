@@ -1,7 +1,7 @@
 'use client';
 
 import type { ShopProduct } from '@sf/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, isNotFound } from './api';
 import { useCart, type CartLine } from './cart';
 import { toPiastres } from './money';
@@ -14,10 +14,16 @@ export interface PricedLine {
   lineTotal: number; // piastres
 }
 
+const keyOf = (l: CartLine) => `${l.productId}:${l.slug}`;
+
 /**
  * The cart's lines with today's products and prices, read from the API — never
  * from storage. A product the API no longer lists (404) is taken out of the
  * cart and the buyer is told how many went.
+ *
+ * Only a line that was not read yet is asked for, so taking one out leaves the
+ * others, and their prices, on screen. One put back shows what was read before
+ * and is read again behind it: it may have sold out meanwhile.
  */
 export function useCartProducts() {
   const mounted = useMounted();
@@ -25,24 +31,23 @@ export function useCartProducts() {
   const reconcile = useCart((s) => s.reconcile);
   const show = useNotice((s) => s.show);
   const [products, setProducts] = useState<Record<string, ShopProduct>>({});
-  const [loading, setLoading] = useState(true);
+  const [reloading, setReloading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
-  const slugKey = lines.map((l) => `${l.productId}:${l.slug}`).join('|');
+  const read = useRef(new Set<string>());
+  const slugKey = lines.map(keyOf).join('|');
 
   useEffect(() => {
     if (!mounted) return;
-    let alive = true;
     const current = useCart.getState().lines;
-    if (current.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the fetch below is the external system; an empty cart ends it before it starts
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setFailed(false);
+    read.current = new Set(current.map(keyOf).filter((k) => read.current.has(k)));
+    const wanted = current.filter((l) => !read.current.has(keyOf(l)));
+    if (wanted.length === 0) return;
+    // Every price is on screen already: a failed second read is no reason to take the cart away.
+    const quiet = !reloading && wanted.every((l) => products[l.productId]);
+    let alive = true;
     void Promise.all(
-      current.map(async (l) => {
+      wanted.map(async (l) => {
         try {
           return { l, p: await api.product(l.slug) };
         } catch (err) {
@@ -61,24 +66,24 @@ export function useCartProducts() {
           else {
             next[l.productId] = p;
             if (p.slug !== l.slug) slugs[l.productId] = p.slug;
+            read.current.add(keyOf({ ...l, slug: p.slug }));
           }
         }
-        setProducts(next);
-        if (gone.length) {
-          reconcile(gone, slugs);
-          show('cart.removedGone', 'warn', { count: gone.length });
-        }
-        setLoading(false);
+        setProducts((known) => ({ ...known, ...next }));
+        if (gone.length || Object.keys(slugs).length) reconcile(gone, slugs);
+        if (gone.length) show('cart.removedGone', 'warn', { count: gone.length });
+        setFailed(false);
+        setReloading(false);
       })
       .catch(() => {
-        if (!alive) return;
+        if (!alive || quiet) return;
         setFailed(true);
-        setLoading(false);
+        setReloading(false);
       });
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch when the set of products changes, not when a quantity does
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read when the set of products changes, not when a quantity does
   }, [mounted, slugKey, tick]);
 
   const priced: PricedLine[] = useMemo(
@@ -90,6 +95,12 @@ export function useCartProducts() {
   );
   const subtotal = priced.reduce((s, p) => s + p.lineTotal, 0);
   const soldOut = priced.filter((p) => p.product.stockBand === 'OUT_OF_STOCK');
-  const refresh = useCallback(() => setTick((n) => n + 1), []);
-  return { mounted, lines, priced, subtotal, soldOut, loading: !mounted || loading, failed, refresh };
+  const missing = lines.some((l) => !products[l.productId]);
+  const refresh = useCallback(() => {
+    read.current.clear();
+    setFailed(false);
+    setReloading(true);
+    setTick((n) => n + 1);
+  }, []);
+  return { mounted, lines, priced, subtotal, soldOut, loading: !mounted || reloading || (missing && !failed), failed, refresh };
 }
