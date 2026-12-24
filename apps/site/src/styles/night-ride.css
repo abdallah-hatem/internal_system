@@ -531,6 +531,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 /* ───────────── PAY (InstaPay) — calm: glow only on the amount ───────────── */
 .pay { display: grid; gap: 14px; padding-bottom: 30px; margin-top: 14px; }
 .pay-main, .pay-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.pay-slip { display: grid; gap: 12px; }
 .amt { text-align: center; padding: 22px 16px 18px; border-radius: 18px; position: relative; overflow: hidden; background: radial-gradient(80% 90% at 50% 120%, rgba(246, 46, 57, 0.22), transparent 70%), var(--field); border: 1px solid var(--line2); container-type: inline-size; }
 /* The amount follows its box, not the screen: a five-figure one fits beside the summary too. */
 .amt > span { font-size: 14px; color: var(--fg2); font-weight: 700; }
@@ -548,8 +549,6 @@ html[lang="en"] .p-name { font-size: 46px; }
 /* A long value (an InstaPay address) breaks mid-word only when it cannot fit its line. */
 .kv b { display: block; font: 700 20px/1.3 var(--latin); color: var(--fg); direction: ltr; text-align: end; overflow-wrap: anywhere; }
 [dir="ltr"] .kv b { text-align: start; }
-/* On a phone the copy button sits under the value, as the amount's does: an address never breaks to make room for it. */
-@media (max-width: 899.98px) { .kv { flex-wrap: wrap; } .kv > div { flex-basis: 100%; } }
 .kv.note { border-color: color-mix(in srgb, var(--amb) 55%, transparent); background: color-mix(in srgb, var(--amb) 6%, var(--field)); }
 .kv.note small { color: var(--amb); }
 .kv-foot { font-size: 13px; color: var(--fg2); line-height: 1.6; margin: -4px 4px 0; }
@@ -720,6 +719,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .prose p { margin: 0; }
 .prose ul { margin: 6px 0; padding-inline-start: 20px; list-style: disc; }
 .prose li::marker { color: var(--red); }
+.prose a { color: var(--fg); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .promises { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; font-size: 14px; color: var(--fg2); }
 .promises li { display: flex; align-items: center; gap: 10px; }
 .promises .ic { font-size: 20px; color: var(--fg); flex: none; }

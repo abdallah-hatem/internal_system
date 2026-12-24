@@ -3,7 +3,9 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderIntl } from '@/test/render';
 import { productSpecs } from '@/lib/product-specs';
-import { ActiveOrder } from './account-actions';
+import { formatDay } from '@/lib/dates';
+import { orderPhone } from '@/lib/session';
+import { ActiveOrder, OrderList } from './account-actions';
 
 vi.mock('@/i18n/navigation', async () => (await import('@/test/navigation-mock')).navigationMock);
 
@@ -44,5 +46,22 @@ describe('account tracking', () => {
   it('leaves the tracker out for empty or completed histories', () => {
     renderIntl(<><ActiveOrder orders={[]} /><ActiveOrder orders={['RETURNED','CANCELLED','EXPIRED','DELIVERED'].map(status => ({ ...sample, status }))} /></>);
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('the orders on the account page', () => {
+  it.each(['en', 'ar'] as const)('%s: the day as the rest of the shop writes it, in Latin digits', (locale) => {
+    // 22:30 UTC on the 23rd is the 24th in Cairo.
+    renderIntl(<OrderList orders={[{ ...sample, createdAt: '2026-12-23T22:30:00.000Z' }]} />, locale);
+    expect(screen.getByRole('link')).toHaveTextContent(formatDay('2026-12-24T10:00:00.000Z', locale));
+    expect(document.body.textContent).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
+  });
+  it('a tap keeps the phone for that order in this tab, and never puts it in the link', () => {
+    renderIntl(<OrderList orders={[sample, { ...sample, number: 'SF-124', phone: '01111111111' }]} />, 'en');
+    const second = screen.getAllByRole('link')[1]!;
+    expect(second).toHaveAttribute('href', '/order/SF-124');
+    fireEvent.click(second);
+    expect(orderPhone('SF-124')).toBe('01111111111');
+    expect(orderPhone('SF-123')).toBeNull();
   });
 });

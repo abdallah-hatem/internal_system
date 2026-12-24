@@ -74,19 +74,26 @@
   body:has(.cart-view .place) { padding-bottom: calc(var(--tab-space) + 66px); }
   html:has(.cart-view .place) { scroll-padding-bottom: calc(var(--tab-space) + 66px); }
   .tracking-banner { display: flex; flex-direction: column; padding: 20px; background: linear-gradient(135deg,var(--panel),var(--glow-soft)); border: 1px solid var(--line); border-radius: 18px; margin: 10px 0 16px; }
-  html[lang] .tracking-banner .page-h { font-size: 14px; color: var(--redtx); padding: 0; }
+  html[lang] .tracking-banner .page-h { font-size: 14px; padding: 0; }
   .tracking-title { display: flex; align-items: center; justify-content: space-between; font-size: 30px; gap: 12px; }
   .tracking-title .ic { color: var(--redtx); font-size: 38px; }
   .tracking-banner .trip { order: 1; margin-bottom: 0; gap: 4px; }
-  .tracking-banner .trip li { font-size: 11px; overflow-wrap: anywhere; color: var(--mut); }
-  @media (max-width: 359px) { .tracking-banner .trip { gap: 2px; } .tracking-banner .trip li { font-size: 9.5px; } }
+  /* Six words do not fit side by side: the one the order is at is shown, under its bar, and the rest are read aloud. */
+  .tracking-banner .trip li { font-size: 12px; min-height: 34px; display: flex; justify-content: center; white-space: nowrap; }
+  .tracking-banner .trip li:first-child { justify-content: start; }
+  .tracking-banner .trip li:last-child { justify-content: end; }
+  .tracking-banner .trip li:not(.now) > span { position: absolute; clip-path: inset(50%); }
   .tracking-banner .trip li::after { display: none; }
   .tracking-banner .trip li::before { inset-inline: 0; height: 5px; border-radius: 3px; }
   .tracking-banner .trip :is(.now,.done)::before { background: var(--red); }
+  /* Delivered: the bars alone, green. Its name is the title above them. */
+  .tracking-banner[data-done=true] .trip li { min-height: 5px; padding: 0; }
+  .tracking-banner[data-done=true] .trip .done::before { background: var(--ok); top: 0; }
   .hist { gap: 0; }
   .hist li { position: relative; display: grid; gap: 2px; padding: 0 0 18px; padding-inline-start: 32px; border: none; font-weight: 700; }
   .hist li::before { content: ""; position: absolute; top: 5px; inset-inline-start: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
   .hist li:first-child::before { background: var(--red); box-shadow: 0 0 0 4px var(--glow-soft); }
+  [data-done=true] .hist li:first-child::before { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent); }
   .hist li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 9px; top: 20px; bottom: -1px; border-inline-start: 1px solid var(--line2); }
 }
 
@@ -180,6 +187,7 @@
   .review-details p,.delivery-card p,.member-profile small { color: var(--mut); font-size: 14px; overflow-wrap: anywhere; }
   .account-page .account-panel { margin-top: 12px; }
   .account-page .account-panel .disp { max-width: none; }
+  html[lang=en] .account-page .account-panel .disp { font: italic 800 36px/1 var(--disp); text-transform: uppercase; }
   .account-page .member { padding-top: 6px !important; gap: 14px !important; }
   .active-order .money { font-size: 23px; }
   .active-order .btn { width: 100%; margin-top: 15px; min-height: 48px; background: var(--panel); }
@@ -205,7 +213,10 @@
 .shop-empty a { margin-top: 8px; }
 .lookup-page > header { margin-bottom: 16px; }
 .lookup-ref { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 18px; }
-.lookup-ref bdi { margin-inline-start: auto; font-weight: 850; overflow-wrap: anywhere; }
+.lookup-ref bdi { margin-inline-start: auto; font-weight: 850; }
+/* An order on the account page: number over its day, then status, total and arrow. */
+.order-row { display: grid; grid-template: "no st money go" auto "day st money go" auto / minmax(0,1fr) auto auto auto; align-items: center; column-gap: 12px; }
+.order-row .meta { display: contents; } .order-row .day { grid-area: day; } .order-row .st { grid-area: st; } .order-row .money { grid-area: money; } .order-row > .ic { grid-area: go; }
 .shop-loading .placeholder { display: block; border: 0; border-radius: 9px; background: var(--line); box-shadow: none; }
 .shop-loading .skeleton-title { font-size: 20px; line-height: 1.35; height: 2lh; }
 .skeleton-panel,.skeleton-stack { display: grid; gap: 13px; }
@@ -228,6 +239,8 @@
   html[lang=en] :is(.catalogue,.lookup-page,.order-page) .perf-panel .page-h {
     font: 800 36px/1 var(--fig); letter-spacing: -.025em;
   }
+  html[lang=en] :is(.lookup-page,.order-page) .perf-panel .page-h { font-style: italic; text-transform: uppercase; letter-spacing: -.005em; }
+  html[lang] :is(.lookup-page,.order-page,.account-page) .perf-label { font-size: 12px; }
   .catalogue-head .h-srch { height: 46px; background: var(--field); border-color: var(--line2); padding-inline: 12px; }
   .catalogue .tools { gap: 4px; margin-block: 12px 10px; grid-template-columns: minmax(0,1fr); }
   .catalogue .chip { border-radius: 12px; font-size: 13px; padding-inline: 15px; }
@@ -251,15 +264,18 @@
   .order-page .tracking-banner::before { top: -65px; opacity: .28; }
   .order-page .tracking-banner { margin: 0 0 10px; padding: 15px; }
   .order-reference,.order-balance { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
-  html[lang] .order-page .perf-panel .order-reference .page-h { margin: 0; font: 800 14px/1.4 var(--ui); letter-spacing: 0; }
+  html[lang] .order-page .perf-panel .order-reference .page-h { margin: 0; font: 800 14px/1.4 var(--ui); letter-spacing: 0; text-transform: none; color: var(--redtx); }
   .order-reference .copy { min-height: 44px; }
   .order-page .perf-panel .tracking-title { font-size: 26px; line-height: 1.18; max-width: none; }
   html[lang=en] .order-page .tracking-title { font-size: clamp(28px,8vw,38px); }
   .tracking-title .ic { flex: none; }
   .order-balance { font-size: 13px; font-weight: 700; color: var(--fg2); }
   .order-balance .money { font-size: 24px; color: var(--fg); }
+  :is(.order-page,.member) .money .cur { font-size: max(12px,.5em); }
   .tracking-banner[data-ended=true] { border-top-color: var(--amb); }
   .tracking-banner[data-ended=true] .tracking-title .ic { color: var(--amb); }
+  .tracking-banner[data-done=true] { border-top-color: var(--ok); }
+  .tracking-banner[data-done=true] .tracking-title .ic { color: var(--ok); }
   .order-page .trip { margin-top: 10px; }
   .order-page .trip li { padding-inline: 0; padding-top: 17px; }
   .order-page .trip .now { color: var(--fg); }
@@ -267,6 +283,30 @@
   .order-page .status-heading { font-size: 16px; }
   .order-page .status-card .notice { background: none; border: none; padding: 0; color: var(--fg2); font-size: 15px; }
   .order-page .history-card .hist li:last-child { padding-bottom: 0; }
+  /* Paying: a value and its Copy to a row, all in view before the buyer leaves for the bank app. */
+  .order-page .timer { padding: 10px 14px; }
+  .order-page .timer svg { width: 40px; height: 40px; }
+  .order-page .timer .t { font-size: 24px; }
+  .order-page .timer span { margin-top: 2px; line-height: 1.4; }
+  .pay-slip { padding: 0; gap: 0; overflow: clip; }
+  .pay-slip .amt { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 12px; align-items: center; text-align: start; padding: 12px 14px; border: 0; border-radius: 0; }
+  .pay-slip .amt > :not(.copy) { grid-column: 1; }
+  .pay-slip .amt .money { justify-content: start; font-size: clamp(20px,8cqi,30px); margin-top: 0; }
+  .pay-slip .amt .cur { font-size: 14px; }
+  /* As wide as "Copied", so the value beside it does not break anew on the tap. */
+  .pay-slip .copy { min-width: 97px; padding-inline: 8px; justify-content: center; }
+  .pay-slip .amt .exact { margin-top: 0; }
+  .pay-slip .amt .copy { grid-area: 1 / 2 / span 3; margin: 0; }
+  .pay-slip .kv { flex-wrap: nowrap; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  .pay-slip .kv b { font-size: 17px; }
+  .pay-slip .kv-foot { background: var(--field); margin: 0; padding: 0 14px 12px; }
+  .pay-slip .app-row { padding: 12px 14px; border-top: 1px solid var(--line); }
+  /* An account order at 320: number and total, then its day and status. The arrow keeps the end of the row. */
+  .order-row { grid-template: "no money go" auto "meta meta go" auto / minmax(0,1fr) auto auto; gap: 3px 10px; }
+  .order-row .meta { grid-area: meta; display: flex; gap: 12px; } .order-row .st { min-width: 0; }
+  .order-page .sum { grid-template-columns: minmax(0,1fr); container-type: inline-size; }
+  .order-page .qx { margin-inline: 4px; }
+  .order-page .sum .tot { flex-wrap: wrap; } .order-page .sum .tot .money { font-size: clamp(24px,10.5cqi,38px); margin-inline-start: auto; }
   .shop-loading .skeleton-panel { margin-top: 0; }
   .shop-loading .skeleton-title { font-size: 15px; }
   .shop-loading .pc-info { gap: 3px; }

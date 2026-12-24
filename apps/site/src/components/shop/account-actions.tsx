@@ -2,12 +2,15 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
 import { useCart } from '@/lib/cart';
+import { formatDay } from '@/lib/dates';
 import { useMounted } from '@/lib/use-mounted';
 import { clearShopSession, rememberOrderPhone } from '@/lib/session';
 import type { History } from '@/lib/shop-auth';
 import { Forward, Icon } from '@/components/ui/icons';
 import { Money } from './money';
+import { OrderNo } from './order-no';
 
 export function GuestLink({ checkout }: { checkout: boolean }) {
   const t = useTranslations('account');
@@ -36,20 +39,18 @@ export function SignOut({ checkout = false }: { checkout?: boolean }) {
 
 export function OrderList({ orders }: Pick<History, 'orders'>) {
   const t = useTranslations('status');
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   return (
     <ul className="divide-y divide-line">
       {orders.map((o) => (
         <li key={o.number}>
           <Link href={'/order/' + o.number} onClick={() => rememberOrderPhone(o.number, o.phone)}
-            className="flex flex-wrap items-center gap-3 py-4 hover:text-red-tx">
-            <span className="flex-1">
-              <bdi className="font-bold">{o.number}</bdi>
-              <span className="block text-sm text-mut">
-                {new Date(o.createdAt).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' })}
-              </span>
+            className="order-row py-4 hover:text-red-tx">
+            <OrderNo className="font-bold">{o.number}</OrderNo>
+            <span className="meta text-sm">
+              <span className="day text-mut">{formatDay(o.createdAt, locale)}</span>
+              <span className="st text-fg-2">{t(o.status)}</span>
             </span>
-            <span className="text-sm text-fg-2">{t(o.status)}</span>
             <Money amount={o.total} /><Forward />
           </Link>
         </li>
@@ -70,7 +71,7 @@ export function ActiveOrder({ orders }: Pick<History, 'orders'>) {
   if (!active) return null;
   return (
     <section className="only-ph perf-panel active-order">
-      <div className="perf-label">{t('performance.current')} · <bdi>{active.number}</bdi></div>
+      <div className="perf-label">{t('performance.current')} · <OrderNo>{active.number}</OrderNo></div>
       <h2 className="disp">{t('status.' + active.status)}</h2>
       <Money amount={active.total} />
       <div className="perf-progress" aria-hidden="true">

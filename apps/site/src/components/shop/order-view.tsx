@@ -3,7 +3,7 @@
 import { SHOP_HOLD_MINUTES, type PublicShopOrder, type ShopConfig, type ShopOrderStatus } from '@sf/shared';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Forward, Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
@@ -20,6 +20,7 @@ import { CopyButton } from './copy-button';
 import { Money } from './money';
 import { OrderSkeleton } from './shop-skeletons';
 import { OrderLookup } from './order-lookup';
+import { OrderNo } from './order-no';
 import { ProofUpload } from './proof-upload';
 import { TripMeter } from './trip-meter';
 
@@ -127,7 +128,7 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
   if (order.paymentMethod === 'INSTAPAY' && order.status === 'AWAITING_PAYMENT' && config.instapay) {
     return <PayView order={order} phone={phone} config={config} skew={skew} onChange={sent} />;
   }
-  return <StatusView order={order} phone={phone} config={config} onSent={sent} onRefresh={() => void load(phone)} busy={busy} />;
+  return <StatusView order={order} phone={phone} config={config} skew={skew} onSent={sent} onRefresh={() => void load(phone)} busy={busy} />;
 }
 
 function skewOf(o: PublicShopOrder): number {
@@ -175,7 +176,10 @@ function HoldTimer({ until, skew }: { until: string; skew: number }) {
         <b className="t num" role="timer">
           {countdown(until, now)}
         </b>
-        <span>{left > 0 ? t('payBy', { time: formatDateTime(until, locale) }) : t('expiredHold')}</span>
+        <span>
+          {left > 0 ? t('payBy', { time: formatDateTime(until, locale) }) : t('expiredHold')}
+          {left > 0 && <i className="only-desk not-italic">{` ${t('payAfter')}`}</i>}
+        </span>
       </div>
     </div>
   );
@@ -190,7 +194,7 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
     <div className="card">
       <h2 className="card-h">
         <Icon name="receipt" />
-        {t('summary', { number: order.number })}
+        <span>{t.rich('summary', { number: order.number, n: (c) => <OrderNo>{c}</OrderNo> })}</span>
       </h2>
       <div className="sum m-0">
         {order.lines.map((l) => (
@@ -203,7 +207,7 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
           </div>
         ))}
         <div>
-          <span>{t('delivery', { place: gov ? pick(locale, gov.nameEn, gov.nameAr) : order.city })}</span>
+          <span>{t.rich('delivery', { place: gov ? pick(locale, gov.nameEn, gov.nameAr) : order.city, b: (c) => <bdi>{c}</bdi> })}</span>
           {Number(order.deliveryFeeEgp) === 0 ? <span className="free">{tc('free')}</span> : <Money amount={order.deliveryFeeEgp} />}
         </div>
         <div className="tot">
@@ -256,7 +260,7 @@ function Help({ order, config }: { order: PublicShopOrder; config: OrderConfig }
           <Icon name="whatsapp" />
           <div>
             <b>{aboutTransfer(order) ? t('helpTitle') : t('helpTitleOrder')}</b>
-            <span>{t.rich('helpBody', { number, n: (c) => <bdi className="latin whitespace-nowrap">{c}</bdi> })}</span>
+            <span>{t.rich('helpBody', { number, n: (c) => <OrderNo className="latin">{c}</OrderNo> })}</span>
           </div>
           <span className="go">
             <Forward />
@@ -271,6 +275,19 @@ function Help({ order, config }: { order: PublicShopOrder; config: OrderConfig }
         </div>
       )}
     </div>
+  );
+}
+
+/** After the picture's form, and quieter than it: whoever has paid must not take it for the next step (2026-12-24). */
+function NotPaid() {
+  const t = useTranslations();
+  return (
+    <p className="flex flex-wrap items-center justify-center gap-x-2 text-sm text-fg-2">
+      {t('order.notPaid')}
+      <Link href="/products" className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">
+        {t('status.orderAgain')}
+      </Link>
+    </p>
   );
 }
 
@@ -319,6 +336,12 @@ function Trip({ order }: { order: PublicShopOrder }) {
   return <TripMeter label={t('order.trip')} steps={['PLACED', ...steps].map((s) => t(`trip.${s}`))} current={tripIndex(order)} />;
 }
 
+/** The address may part before its "@" when it cannot fit a line, and only then inside a word. */
+function addressParts(address: string) {
+  const [name, ...bank] = address.split(/(?=@)/);
+  return <>{name}{bank.map((part, i) => <Fragment key={i}><wbr />{part}</Fragment>)}</>;
+}
+
 /**
  * Where to transfer, how much, and by when. The moment the time is over the address, the amount and the QR code go: money
  * sent then would arrive for an order that has ended. The picture can still be sent (2026-12-24), so the form stays, with
@@ -334,7 +357,7 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
     <div className="pb-4 order-page">
       <header className="tracking-banner perf-panel">
         <Trip order={order} />
-        <span className="only-ph perf-label"><Icon name="receipt" /><bdi>{order.number}</bdi></span>
+        <span className="only-ph perf-label"><Icon name="receipt" /><OrderNo>{order.number}</OrderNo></span>
         <h1 className="disp page-h">{t(over ? 'order.timeOverTitle' : 'order.placedTitle')}</h1>
       </header>
       {over ? (
@@ -343,7 +366,7 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
           <span>{t('order.timeOverBody')}</span>
         </p>
       ) : (
-        <p className="lead">{t.rich('order.placedIntro', { number: order.number, b: (c) => <b className="latin text-fg">{c}</b> })}</p>
+        <p className="lead">{t.rich('order.placedIntro', { number: order.number, b: (c) => <OrderNo className="latin font-bold text-fg">{c}</OrderNo> })}</p>
       )}
       {order.reason && order.proofsSent > 0 && (
         <p className="notice warn mt-3" role="status">
@@ -354,35 +377,35 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
             </b>
             {t('order.reasonLabel')}
             {': '}
-            {order.reason}
+            <bdi>{order.reason}</bdi>
           </span>
         </p>
       )}
       <div className="pay">
         <div className="pay-main">
-          {timer && <div className="only-ph">{timer}</div>}
-          {!over && <div className="card grid gap-3" data-testid="instapay-details">
+          {timer && !over && <div className="only-ph">{timer}</div>}
+          {!over && <div className="card pay-slip" data-testid="instapay-details">
             <div className="amt">
               <span>{t('order.amountLabel')}</span>
               <Money amount={order.totalEgp} />
               <span className="exact">{t('order.exact')}</span>
-              <CopyButton value={order.totalEgp} label={t('order.copyAmount')} />
+              <CopyButton value={order.totalEgp} name={t('order.copyAmount')} full />
             </div>
             <div className="kv">
               <div>
                 <small>{t('order.address')}</small>
-                <b>{ip.address}</b>
+                <b>{addressParts(ip.address)}</b>
               </div>
-              <CopyButton value={ip.address} />
+              <CopyButton value={ip.address} name={t('order.copyAddress')} />
             </div>
             {/* dir="auto" isolates a Latin account name inside the Arabic sentence, so the two never reorder each other. */}
             <p className="kv-foot">{t.rich('order.accountName', { name: ip.accountName, b: (c) => <b dir="auto">{c}</b> })}</p>
             <div className="kv note">
               <div>
                 <small>{t('order.noteLabel')}</small>
-                <b>{order.number}</b>
+                <b><OrderNo>{order.number}</OrderNo></b>
               </div>
-              <CopyButton value={order.number} />
+              <CopyButton value={order.number} name={t('order.copyNumber')} />
             </div>
             {(ip.qrUrl || ip.link) && (
               <div className="app-row">
@@ -401,13 +424,9 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
               </div>
             )}
           </div>}
-          <SaveOrder order={order} config={config} />
           <ProofUpload number={order.number} phone={phone} onSent={onChange} />
-          {over && (
-            <Link href="/products" className="btn btn-ghost">
-              {t('status.orderAgain')}
-            </Link>
-          )}
+          {over && <NotPaid />}
+          <SaveOrder order={order} config={config} />
         </div>
         <div className="pay-side">
           {timer && <div className="only-desk">{timer}</div>}
@@ -436,9 +455,9 @@ function useStatusBody(order: PublicShopOrder): string {
     case 'EXPIRED':
       // The money may have been sent all the same: where the picture goes, or, once it is not taken here, who to write to.
       if (order.paymentMethod === 'COD') return t('status.EXPIREDBody');
-      return order.lateProofUntil
-        ? t('status.EXPIREDBodySend', { time: formatDateTime(order.lateProofUntil, locale) })
-        : t('status.EXPIREDBodyWrite');
+      if (!order.lateProofUntil) return t('status.EXPIREDBodyWrite');
+      // A picture already looked at and not found: which to send now, not the same request again.
+      return t(order.reason ? 'order.notFoundPayment' : 'status.EXPIREDBodySend', { time: formatDateTime(order.lateProofUntil, locale) });
     case 'CANCELLED':
       // Their money first: sent back, or how to have it sent back. A cash order had none to send.
       return order.cancelMoney ? t(`status.CANCELLEDBody${order.cancelMoney}`, { amount }) : t('status.CANCELLEDBody');
@@ -447,20 +466,23 @@ function useStatusBody(order: PublicShopOrder): string {
   }
 }
 
-function StatusView({ order, phone, config, onSent, onRefresh, busy }: { order: PublicShopOrder; phone: string; config: OrderConfig; onSent: (o: PublicShopOrder) => void; onRefresh: () => void; busy: boolean }) {
+function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy }: { order: PublicShopOrder; phone: string; config: OrderConfig; skew: number; onSent: (o: PublicShopOrder) => void; onRefresh: () => void; busy: boolean }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
+  // The days to send a late picture can end with the page open too: from then on nothing here asks for it.
+  const tooLate = useTimeOver(read.lateProofUntil, skew);
+  const order = tooLate ? { ...read, lateProofUntil: null } : read;
   const ended = ENDED.includes(order.status);
   const final = FINAL.includes(order.status);
   const body = useStatusBody(order);
   const late = order.status === 'EXPIRED' && !!order.lateProofUntil;
   return (
     <div className="pb-4 order-page">
-      <header className="tracking-banner perf-panel" data-ended={ended}>
+      <header className="tracking-banner perf-panel" data-ended={ended} data-done={order.status === 'DELIVERED'}>
         {!ended && <Trip order={order} />}
         <div className="order-reference">
-          <h1 className="disp page-h pt-2">{t('order.statusTitle', { number: order.number })}</h1>
-          <div className="only-ph"><CopyButton value={order.number} /></div>
+          <h1 className="disp page-h pt-2">{t.rich('order.statusTitle', { number: order.number, n: (c) => <OrderNo>{c}</OrderNo> })}</h1>
+          <div className="only-ph"><CopyButton value={order.number} name={t('order.copyNumber')} /></div>
         </div>
         <div className="only-ph tracking-title disp" aria-live="polite">
           {order.status === 'AWAITING_CONFIRMATION' ? t('performance.received') : t(`status.${order.status}`)}
@@ -471,7 +493,7 @@ function StatusView({ order, phone, config, onSent, onRefresh, busy }: { order: 
           <Money amount={order.totalEgp} />
         </div>
       </header>
-      <p className="lead">
+      <p className={late ? 'lead only-desk' : 'lead'}>
         {t('order.statusLead', { date: formatDateTime(order.createdAt, locale) })}{' '}
         <span className="only-desk">{t('order.paidWith', { method: t(`checkout.${order.paymentMethod}`) })}</span>
       </p>
@@ -482,13 +504,12 @@ function StatusView({ order, phone, config, onSent, onRefresh, busy }: { order: 
               <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
               {t(`status.${order.status}`)}
             </p>
-            {late && order.reason && <p className="font-bold">{t('order.notFoundLate')}</p>}
             <p className={ended ? 'notice warn' : 'notice good'}>{body}</p>
             {order.reason && (
               <p className="text-sm text-fg-2">
                 <b>{t('order.reasonLabel')}</b>
                 {': '}
-                {order.reason}
+                <bdi>{order.reason}</bdi>
               </p>
             )}
             {!final && (
@@ -499,17 +520,18 @@ function StatusView({ order, phone, config, onSent, onRefresh, busy }: { order: 
                 </button>
               </div>
             )}
-            {ended && (
+            {ended && !late && (
               <div>
-                <Link href="/products" className={late ? 'btn btn-ghost' : 'btn btn-red'}>
+                <Link href="/products" className="btn btn-red">
                   {t('status.orderAgain')}
                 </Link>
               </div>
             )}
           </div>
-          <SaveOrder order={order} config={config} />
           {late && <ProofUpload number={order.number} phone={phone} onSent={onSent} />}
-          <div className="card history-card">
+          {late && <NotPaid />}
+          <SaveOrder order={order} config={config} />
+          <div className="card history-card" data-done={order.status === 'DELIVERED'}>
             <h2 className="card-h">
               <Icon name="clock" />
               {t('order.timeline')}

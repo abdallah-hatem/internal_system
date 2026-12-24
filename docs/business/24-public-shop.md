@@ -74,11 +74,11 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   to it, and nothing else about the buyer. An expired order is not over while it still takes the transfer picture. The
   buyer presses send, or it is not saved. The link still asks for the mobile.
   This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not; while an
-  InstaPay order waits to be paid it sits above the transfer picture, before they leave for the bank app; Track says the
-  number may be in their WhatsApp chat with us.
+  InstaPay order waits to be paid it sits below the transfer picture (it was above until the phone audit, 2026-12-24:
+  paying took more than four screens); Track says the number may be in their WhatsApp chat with us.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
-- The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
+- The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh. On a phone only the step the order is at is named under the bars, and a delivered order's bars and dots are green (GUESS, 2026-12-24).
 
 ### Reaching the shop, and its pages
 
@@ -89,7 +89,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   a complete address (`CONTACT_EMAIL_INVALID`).
 - **DECIDED 2026-12-24:** About, Delivery & returns, Terms and Privacy have full texts in both languages, seeded and
   edited in the CMS. In a page, an empty line parts blocks, a short first line over more lines is a heading, and lines
-  starting with "-" are a list.
+  starting with "-" are a list. "Delivery & returns page" («صفحة التوصيل والإرجاع») written in one becomes a link to it,
+  when it has a text and is not the page being read (2026-12-24). Everything else typed is shown as plain text.
 - **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
   the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
   The days count from the order's confirmation (GUESS).
@@ -191,10 +192,14 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **At zero, while the page is open (2026-12-24):** the InstaPay address, the amount and the QR code go, and the page
   says instead: already transferred? do not pay again, send the picture here. The upload stays, with the picture already
   chosen in it. The time is counted by the shop's clock (`readAt`), not the phone's.
+- **The picture comes before "Order again" (2026-12-24, phone audit):** wherever a picture is still taken after the time
+  ran out, its form follows the message at once and "Did not transfer? Order again" is a quiet link under it. The button
+  used to be the only one in view, so a buyer who had paid could pay twice.
 
 ### InstaPay: proof and approval
 
-- The order page shows the total, S&F's InstaPay address and name, and the order number to write in the transfer.
+- The order page shows the total, S&F's InstaPay address and name, and the order number to write in the transfer, each
+  with its own Copy, and the picture's form right after them.
 - **Proof (GUESS: screenshot required, reference optional):** an image (JPEG, PNG, WebP, HEIC) or a PDF, at most 5 MB,
   recognised by its first bytes, not its name (`PROOF_TYPE`, `PROOF_TOO_LARGE`, `PROOF_EMPTY`). Only with the
   right number and phone, while *Awaiting payment* or late (below); otherwise `ORDER_NOT_AWAITING_PAYMENT`. Stored privately;
@@ -222,6 +227,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   - **How late (GUESS 2026-12-24):** 7 days from the end of the time to pay (`SHOP_LATE_PROOF_DAYS`), or from the last
     "not found". After that `SHOP_ORDER_EXPIRED`: do not pay again, send us the order number on WhatsApp. The order page says
     until when.
+    When those days end with the page open, the form goes and the page says to write to us (2026-12-24).
   - A cancelled order takes no picture, and neither does a cash order.
 - **The delivery fee (GUESS):** the sale is the goods. The fee is recorded beside it as **other income**
   (`other_income`, §9) — it raises net profit, is not Revenue — and the courier's bill is an expense
