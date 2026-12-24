@@ -3298,11 +3298,31 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const done = await act(request, headers, order.id, 'cancel', { version: paid.data.order.version, reason: 'Buyer changed his mind', refunded: true });
     expect(done.status, JSON.stringify(done.error)).toBe(200);
     expect(done.data.order.status).toBe('CANCELLED');
+    // The buyer is told how much was sent back (2026-12-24).
+    expect(done.data.order.cancelMoney).toBe('REFUNDED');
+    expect(done.data.whatsappText).toContain(Number(order.totalEgp).toLocaleString('en-US', { minimumFractionDigits: 2 }));
     const saleId = done.data.order.saleOrderId;
     expect(psqlQuery(`SELECT status FROM sale_orders WHERE id = '${saleId}'`)).toBe('RETURNED');
     expect(psqlQuery(`SELECT refund_method || ' ' || refund_egp FROM sale_returns WHERE sale_order_id = '${saleId}'`)).toBe('CASH 600.00');
     expect(moneyRows(order.id, saleId).fee).toBe(0); // the fee's income undone too
     expect(await canStillOrder(request, product.id, 2)).not.toBeNull();
+  });
+
+  test('TC-INV-106b: cancelling while a transfer is checked — the partner answers for the money, and no money is recorded', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopAnswer ${Date.now()}`, 4, 300);
+    const { order } = await proofSent(request, headers, product.id, 2);
+    const cancel = (o: any, extra: Record<string, unknown>) => act(request, headers, o.id, 'cancel', { version: o.version, reason: 'Sold out', ...extra });
+    expect((await cancel(order, {})).error.code).toBe('SHOP_MONEY_ANSWER_REQUIRED');
+    expect((await cancel(order, { moneyArrived: true })).error.code).toBe('REFUND_REQUIRED');
+    const rows = () => psqlQuery(`SELECT count(*) FROM financial_transactions WHERE related_id = '${order.id}'`);
+    const done = await cancel(order, { moneyArrived: true, refunded: true });
+    expect(done.status, JSON.stringify(done.error)).toBe(200);
+    expect([done.data.order.status, done.data.order.cancelMoney, done.data.order.reason]).toEqual(['CANCELLED', 'SENT_BACK', 'Sold out']);
+    expect(done.data.order.history.at(-1)).toMatchObject({ note: 'Sold out', money: 'SENT_BACK' });
+    expect(rows()).toBe('0');
+    const { order: other } = await proofSent(request, headers, product.id, 2);
+    const no = await cancel(other, { moneyArrived: false });
+    expect(no.data.order.cancelMoney).toBe('IF_SENT');
   });
 
   test('TC-INV-107: COD delivered records exactly the total, once', async ({ request }) => {

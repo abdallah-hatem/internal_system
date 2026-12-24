@@ -192,8 +192,18 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Cancel after payment is a refund (DECIDED):** the partner sends the money back by InstaPay, then cancels with
   `refunded: true`; without it the cancel is refused (`REFUND_REQUIRED`). The refund is recorded as the existing
   return, refunded in cash (the goods' revenue and cash go back out), and the fee's income is undone by a reversal row
-  — so the sale never shows paid money that was sent back. Only what is still out is returned (2026-12-24). GUESS: cancelling while a proof is being checked
-  (`PAYMENT_SUBMITTED`) records no refund — no money was recorded received; if some did arrive the partner sends it back.
+  — so the sale never shows paid money that was sent back. Only what is still out is returned (2026-12-24).
+- **Cancel with a picture sent and no sale yet (2026-12-24):** the money may have arrived all the same, so the partner
+  answers "Did the money arrive?" (`SHOP_MONEY_ANSWER_REQUIRED` without an answer). If it did, they say it was sent back
+  (`REFUND_REQUIRED` otherwise). No money was recorded received, so none is recorded refunded (GUESS, as before): the
+  answer is kept in the order's history. Asked for a picture that was not found before, too.
+- **What the buyer is told about money (2026-12-24; "nothing more is needed from you" was said to everyone):** on the page,
+  in the email and in the WhatsApp text.
+  - Paid, then cancelled: how much was sent back by InstaPay (the order total).
+  - A transfer that had arrived while being checked: it was sent back. No figure, since none was recorded (GUESS).
+  - Any other InstaPay order: if you already transferred, send us the order number on WhatsApp and we will send it back.
+    Also when the partner answered that it did not arrive (GUESS: a transfer can land later).
+  - Cash on delivery: nothing more is needed from you.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
 - **Returns after delivery (GUESS):** 14 days, unused, original packaging (Egypt's consumer protection law gives 14
@@ -205,7 +215,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   action; `SHOP_PAYMENT_PROOF_LATE` when it came after the time to pay), in the bell and pushed, after the commit; a failure is logged and never fails the order.
 - **Buyer (decided 2026-12-20)** — one email per status change for orders with an email address, in the order's language (Arabic or English, from checkout):
   placed (with the InstaPay details), proof received, paid, payment not found (with the reason), confirmed, shipped,
-  delivered, returned, cancelled (with the reason), expired.
+  delivered, returned, cancelled (with the reason, and what happened to their money), expired.
   - **The time to pay by** is in the payment message and in "payment not found" (2026-12-24), in Cairo time.
   - **Expired** says, on the page, in the email and in the WhatsApp text: if you already transferred, do not pay again, send
     the picture (or the order number on WhatsApp); and only then that they can order again (2026-12-24).

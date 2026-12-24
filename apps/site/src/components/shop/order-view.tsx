@@ -381,12 +381,13 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
 function useStatusBody(order: PublicShopOrder): string {
   const t = useTranslations();
   const locale = useLocale() as Locale;
+  const amount = `${formatAmount(order.totalEgp)} ${locale === 'ar' ? 'ج.م' : 'EGP'}`;
   switch (order.status) {
     case 'PAYMENT_SUBMITTED':
       return t(order.paidLate ? 'order.proofSentLate' : 'order.proofSent');
     case 'SHIPPED':
       return order.paymentMethod === 'COD'
-        ? t('status.SHIPPEDBodyCod', { amount: `${formatAmount(order.totalEgp)} ${locale === 'ar' ? 'ج.م' : 'EGP'}` })
+        ? t('status.SHIPPEDBodyCod', { amount })
         : t('status.SHIPPEDBodyInstapay');
     case 'EXPIRED':
       // The money may have been sent all the same: where the picture goes, or, once it is not taken here, who to write to.
@@ -394,6 +395,9 @@ function useStatusBody(order: PublicShopOrder): string {
       return order.lateProofUntil
         ? t('status.EXPIREDBodySend', { time: formatDateTime(order.lateProofUntil, locale) })
         : t('status.EXPIREDBodyWrite');
+    case 'CANCELLED':
+      // Their money first: sent back, or how to have it sent back. A cash order had none to send.
+      return order.cancelMoney ? t(`status.CANCELLEDBody${order.cancelMoney}`, { amount }) : t('status.CANCELLEDBody');
     default:
       return t(`status.${order.status}Body`);
   }

@@ -33,6 +33,7 @@ import {
   paidLate,
   type ShopAction,
 } from './shop-order-status';
+import { cancelNote, type CancelAnswer } from './shop-cancel-money';
 import {
   cashDue,
   cashRefused,
@@ -47,6 +48,7 @@ type Tx = Prisma.TransactionClient;
 const ROW_INCLUDE = {
   lines: true,
   events: { select: { status: true }, orderBy: { at: 'asc' as const } },
+  _count: { select: { proofs: true } },
 } satisfies Prisma.ShopOrderInclude;
 type Row = Prisma.ShopOrderGetPayload<{ include: typeof ROW_INCLUDE }> & {
   /** Its picture came after the time to pay ran out (`shop-order-status.ts`). */
@@ -470,17 +472,24 @@ export class ShopOfficeService {
    * money was received (PAID) it is a refund: the partner says he sent it back
    * (`refunded: true`) and it is recorded — the goods as the existing return,
    * refunded in cash, and the delivery fee's income undone.
+   *
+   * With a picture sent and no sale yet, the money may have arrived all the
+   * same (2026-12-24): the partner says whether it did, and then that it was
+   * sent back. No money was recorded received, so none is recorded refunded;
+   * the answer stays in the history and the buyer is told.
    */
   async cancel(id: string, body: unknown, actorId: string, imageBase: string) {
-    const { version, reason, refunded } = parseOrRefuse(shopCancelSchema, body);
-    const peek = await this.find(id);
-    if (peek.status === 'PAID' && refunded !== true) {
-      throw badRequest(
+    const parsed = parseOrRefuse(shopCancelSchema, body);
+    const { version, refunded, moneyArrived } = parsed;
+    const reason = cancelNote(parsed.reason, null);
+    const refundRequired = (o: { number: string; total: Prisma.Decimal }) =>
+      badRequest(
         'REFUND_REQUIRED',
-        `${peek.number} was paid. Send the money back by InstaPay first, then cancel with the refund recorded.`,
-        { order: peek.number, total: peek.total.toFixed(2) },
+        `The money for ${o.number} is with us. Send it back by InstaPay first, then cancel and say it was sent back.`,
+        { order: o.number, total: o.total.toFixed(2) },
       );
-    }
+    const peek = await this.find(id);
+    if (peek.status === 'PAID' && refunded !== true) throw refundRequired(peek);
     if (!peek.saleOrderId) {
       // Nothing was sold yet: only the hold goes.
       return this.move(
@@ -490,13 +499,29 @@ export class ShopOfficeService {
         actorId,
         imageBase,
         async (tx, o) => {
+          let answer: CancelAnswer | null = null;
+          if (o.paymentMethod === 'INSTAPAY') {
+            if (moneyArrived === undefined && o._count.proofs > 0) {
+              throw badRequest(
+                'SHOP_MONEY_ANSWER_REQUIRED',
+                `The buyer of ${o.number} sent a picture of a transfer. Say whether the money arrived before cancelling.`,
+                { order: o.number },
+              );
+            }
+            if (moneyArrived && refunded !== true) throw refundRequired(o);
+            if (moneyArrived !== undefined)
+              answer = moneyArrived ? 'SENT_BACK' : 'NOT_ARRIVED';
+          }
           await tx.inventoryReservation.updateMany({
             where: { shopOrderId: o.id, status: 'ACTIVE' },
             data: { status: 'RELEASED', releasedAt: new Date() },
           });
-          return { holdExpiresAt: null, reason };
+          return {
+            holdExpiresAt: null,
+            reason,
+            note: cancelNote(reason, answer),
+          };
         },
-        reason,
       );
     }
     return this.claimThen(
@@ -547,14 +572,16 @@ export class ShopOfficeService {
       customerId?: string;
       holdExpiresAt?: Date | null;
       reason?: string | null;
+      /** What the history keeps, when it is more than the reason the buyer is told. */
+      note?: string;
     }>,
-    note?: string,
+    reason?: string,
   ): Promise<OfficeShopActionResult> {
     if (!isUuid(id)) throw notFound('shopOrder');
     const before = await this.prisma.$transaction(async (tx) => {
       const o = await this.lock(tx, id);
       const to = nextStatus(o, action, version);
-      const changes = await work(tx, o);
+      const { note, ...changes } = await work(tx, o);
       await tx.shopOrder.update({
         where: { id },
         data: {
@@ -562,7 +589,11 @@ export class ShopOfficeService {
           status: to,
           version: { increment: 1 },
           events: {
-            create: { status: to, byUserId: actorId, note: note ?? null },
+            create: {
+              status: to,
+              byUserId: actorId,
+              note: note ?? reason ?? null,
+            },
           },
         },
       });

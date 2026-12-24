@@ -159,7 +159,7 @@ describe('the confirm dialog says what the money does', () => {
     press('cancel');
     expect(screen.getByTestId('money-effect').textContent).toMatch(/Records a refund of .*2,225\.00 EGP/);
     cleanup();
-    renderDetail(makeOrder({ status: 'AWAITING_PAYMENT' }));
+    renderDetail(makeOrder({ status: 'AWAITING_PAYMENT', proofsSent: 0 }));
     press('cancel');
     expect(screen.getByTestId('money-effect').textContent).toMatch(/held units are released/);
   });
@@ -335,6 +335,89 @@ describe('sending an action', () => {
     confirm();
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Buyer asked to cancel', refunded: true });
+  });
+
+  describe('cancelling with a picture sent (§24, 2026-12-24)', () => {
+    const cancel = (locale: 'en' | 'ar' = 'en', over: Partial<OfficeShopOrder> = {}) => {
+      renderDetail(makeOrder(over), locale);
+      press('cancel');
+      fireEvent.change(within(dialog()).getByRole('textbox'), { target: { value: 'Sold out' } });
+    };
+    const answer_ = (name: string) => fireEvent.click(within(dialog()).getByRole('radio', { name }));
+    const problem = () => screen.getByTestId('shop-action-error').textContent;
+
+    it.each(['en', 'ar'] as const)('asks whether the money arrived (%s), and sends nothing until it is answered', async (locale) => {
+      const words = (locale === 'en' ? en : ar).onlineOrders;
+      cancel(locale);
+      expect(within(dialog()).getByRole('radiogroup', { name: words.moneyArrived.question })).toBeTruthy();
+      // Nothing is chosen for the partner, and the refund is not asked for yet.
+      expect(within(dialog()).getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false);
+      expect(within(dialog()).queryByRole('checkbox')).toBeNull();
+      confirm();
+      await flush();
+      expect(problem()).toBe(words.moneyArrived.required);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it('it did not arrive: sent as that', async () => {
+      cancel();
+      expect(screen.getByTestId('money-effect').textContent).toContain('No money is recorded in the books');
+      answer_('No, it did not arrive');
+      confirm();
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Sold out', moneyArrived: false });
+    });
+
+    it('it arrived: only once the partner says it was sent back', async () => {
+      cancel();
+      answer_('Yes, it arrived');
+      confirm();
+      await flush();
+      expect(problem()).toBe(en.onlineOrders.refundRequired);
+      expect(post).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog()).getByRole('checkbox', { name: en.onlineOrders.moneyArrived.sentBack }));
+      confirm();
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Sold out', moneyArrived: true, refunded: true });
+    });
+
+    it('ticked, then changed to "no": a refund is not claimed', async () => {
+      cancel();
+      answer_('Yes, it arrived');
+      fireEvent.click(within(dialog()).getByRole('checkbox'));
+      answer_('No, it did not arrive');
+      confirm();
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Sold out', moneyArrived: false });
+    });
+
+    it('not asked with no picture, of a paid order, or of cash on delivery', () => {
+      for (const over of [
+        { status: 'AWAITING_PAYMENT', proofsSent: 0 },
+        { status: 'PAID', saleOrderId: '33333333-3333-4333-8333-333333333333' },
+        { status: 'AWAITING_CONFIRMATION', paymentMethod: 'COD', proofsSent: 0 },
+      ] as Partial<OfficeShopOrder>[]) {
+        cancel('en', over);
+        expect(within(dialog()).queryByRole('radio')).toBeNull();
+        cleanup();
+      }
+      // A picture not found before, cancelled while waiting for the right one: asked.
+      cancel('en', { status: 'AWAITING_PAYMENT', proofsSent: 1 });
+      expect(within(dialog()).getAllByRole('radio')).toHaveLength(2);
+    });
+
+    it('the answer is in the history afterwards, in words', () => {
+      const at = '2026-12-17T10:00:00.000Z';
+      const history = [{ status: 'CANCELLED' as const, at, by: 'Shady', note: 'Sold out', money: 'SENT_BACK' as const }];
+      renderDetail(makeOrder({ status: 'CANCELLED', history }));
+      expect(screen.getByTestId('history-money').textContent).toBe(en.onlineOrders.detail.moneySentBack);
+      cleanup();
+      renderDetail(makeOrder({ status: 'CANCELLED', history: [{ ...history[0], money: 'NOT_ARRIVED' }] }), 'ar');
+      expect(screen.getByTestId('history-money').textContent).toBe(ar.onlineOrders.detail.moneyNotArrived);
+      cleanup();
+      renderDetail(makeOrder());
+      expect(screen.queryByTestId('history-money')).toBeNull();
+    });
   });
 
   it('STALE_VERSION closes the dialog, says why, and reads the order again', async () => {

@@ -456,6 +456,11 @@ export function OnlineOrderDetail({
                           <bdi>{h.note}</bdi>
                         </p>
                       )}
+                      {h.money && (
+                        <p data-testid="history-money" className="mt-1 text-xs font-semibold text-foreground">
+                          {td(h.money === 'SENT_BACK' ? 'moneySentBack' : 'moneyNotArrived')}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ol>

@@ -105,7 +105,11 @@ describe('mock API refuses as the real API does', () => {
     expect(publicShopOrderSchema.parse((late.body as { data: unknown }).data)).toMatchObject({ status: 'PAYMENT_SUBMITTED', paidLate: true, lateProofUntil: null });
     await move({ status: 'EXPIRED', daysAgo: 7 });
     expect(await refusal(mock, send())).toEqual({ status: 400, code: 'SHOP_ORDER_EXPIRED' });
-    await move({ status: 'CANCELLED' });
+    const cancelled = await move({ status: 'CANCELLED' });
+    expect(publicShopOrderSchema.parse(cancelled.body)).toMatchObject({ cancelMoney: 'IF_SENT' });
+    expect((await move({ status: 'CANCELLED', moneySentBack: true })).body).toMatchObject({ cancelMoney: 'SENT_BACK' });
     expect(await refusal(mock, send())).toEqual({ status: 400, code: 'ORDER_NOT_AWAITING_PAYMENT' });
+    await move({ status: 'PAID' });
+    expect((await move({ status: 'CANCELLED' })).body).toMatchObject({ cancelMoney: 'REFUNDED' });
   });
 });

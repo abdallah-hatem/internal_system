@@ -351,6 +351,12 @@ export const publicShopOrderSchema = z.object({
   totalEgp: moneyStringSchema,
   /** The office's reason the last time it did not find the payment, or cancelled. */
   reason: z.string().nullable(),
+  /**
+   * While CANCELLED, for InstaPay: what the buyer is told about money. `REFUNDED`: they had paid, and the total was sent
+   * back. `SENT_BACK`: a transfer that was still being checked was sent back. `IF_SENT`: if they transferred, they write
+   * to us and it is sent back. Null for cash on delivery and every other status.
+   */
+  cancelMoney: z.enum(['REFUNDED', 'SENT_BACK', 'IF_SENT']).nullable(),
   proofsSent: z.number().int(),
   timeline: z.array(z.object({ status: shopOrderStatusSchema, at: z.string() })),
 });
@@ -397,7 +403,14 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),
   history: z.array(
-    z.object({ status: shopOrderStatusSchema, at: z.string(), by: z.string().nullable(), note: z.string().nullable() }),
+    z.object({
+      status: shopOrderStatusSchema,
+      at: z.string(),
+      by: z.string().nullable(),
+      note: z.string().nullable(),
+      /** On a cancellation: whether the transfer being checked had arrived, as the partner answered. */
+      money: z.enum(['SENT_BACK', 'NOT_ARRIVED']).nullable(),
+    }),
   ),
 });
 export type OfficeShopOrder = z.infer<typeof officeShopOrderSchema>;
@@ -431,5 +444,12 @@ export const shopDeliverSchema = shopVersionSchema.extend({ cashEgp: moneyString
  * POST /shop/orders/:id/cancel. Once money was received (PAID), cancelling is a refund: the partner sends it back by
  * InstaPay and says so with `refunded: true`, and the API records it (the existing return, refunded in cash). Without
  * it the cancel is refused (REFUND_REQUIRED), so the sale never shows paid money that was sent back.
+ *
+ * An InstaPay order with a picture and no sale yet: `moneyArrived` says whether the transfer reached us
+ * (SHOP_MONEY_ANSWER_REQUIRED without it). If it did, `refunded: true` is needed as above. Nothing was recorded received,
+ * so nothing is recorded refunded: the answer is kept in the order's history and the buyer is told.
  */
-export const shopCancelSchema = shopReasonSchema.extend({ refunded: z.boolean().optional() });
+export const shopCancelSchema = shopReasonSchema.extend({
+  refunded: z.boolean().optional(),
+  moneyArrived: z.boolean().optional(),
+});

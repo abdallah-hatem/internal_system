@@ -1329,4 +1329,168 @@ suite('shop orders (Postgres)', () => {
       }
     });
   });
+
+  /** Cancelling says what happened to the buyer's money (2026-12-24). */
+  describe('cancelling an order whose money may have arrived', () => {
+    const cancel = async (id: string, over: Record<string, unknown> = {}) =>
+      office.cancel(
+        id,
+        { version: await version(id), reason: 'Sold out', ...over },
+        partner,
+        '',
+      );
+    /** A picture really sent, so there is one to answer for. */
+    const checking = async (product?: string) => {
+      const id = await placed('INSTAPAY', 2, 100, { product, proof: false });
+      await picture(id);
+      return id;
+    };
+    const ledger = () => prisma.financialTransaction.count();
+    const buyerSees = async (id: string) => {
+      const o = await order(id);
+      return orders.readPublic(o.number, o.buyerPhone, '');
+    };
+
+    it('a picture was sent: asks whether the money arrived, before anything changes', async () => {
+      const id = await checking();
+      for (const over of [{}, { refunded: true }]) {
+        expect(await codeOf(cancel(id, over))).toBe(
+          'SHOP_MONEY_ANSWER_REQUIRED',
+        );
+      }
+      expect(await codeOf(cancel(id, { moneyArrived: 'yes' }))).toBe(
+        'VALIDATION_FAILED',
+      );
+      expect((await order(id)).status).toBe('PAYMENT_SUBMITTED');
+      expect(await active(id)).toHaveLength(1);
+    });
+
+    it('it arrived: only once it was sent back; the buyer is told, the history keeps it, the books do not', async () => {
+      const product = await productWithStock(2);
+      const id = await checking(product);
+      const before = await ledger();
+      for (const over of [{}, { refunded: false }]) {
+        expect(await codeOf(cancel(id, { moneyArrived: true, ...over }))).toBe(
+          'REFUND_REQUIRED',
+        );
+      }
+      const done = await cancel(id, { moneyArrived: true, refunded: true });
+      expect(done.order).toMatchObject({
+        status: 'CANCELLED',
+        reason: 'Sold out',
+        cancelMoney: 'SENT_BACK',
+        saleOrderId: null,
+      });
+      expect(done.order.history.at(-1)).toMatchObject({
+        status: 'CANCELLED',
+        note: 'Sold out',
+        money: 'SENT_BACK',
+      });
+      expect(done.whatsappText).toContain('أعدنا إليك المبلغ');
+      expect(done.whatsappText).not.toContain('[money');
+      const seen = await buyerSees(id);
+      expect([seen.cancelMoney, seen.reason]).toEqual([
+        'SENT_BACK',
+        'Sold out',
+      ]);
+      expect(JSON.stringify(seen)).not.toContain('[money');
+      expect(await ledger()).toBe(before);
+      expect(await active(id)).toEqual([]);
+      // The second time.
+      expect(
+        await codeOf(cancel(id, { moneyArrived: true, refunded: true })),
+      ).toBe('SHOP_ORDER_WRONG_STATUS');
+    });
+
+    it('it did not arrive: the buyer is still told what to do if they sent it', async () => {
+      const id = await checking();
+      const done = await cancel(id, { moneyArrived: false });
+      expect(done.order.cancelMoney).toBe('IF_SENT');
+      expect(done.order.history.at(-1)?.money).toBe('NOT_ARRIVED');
+      expect(done.whatsappText).toContain('إذا كنت قد حوّلت المبلغ');
+      expect(done.whatsappText).toContain(done.order.number);
+    });
+
+    it('no picture: nothing is asked, and the buyer is told all the same', async () => {
+      const id = await placed('INSTAPAY', 1, 100, { proof: false });
+      const done = await cancel(id);
+      expect(done.order.cancelMoney).toBe('IF_SENT');
+      expect(done.order.history.at(-1)?.money).toBeNull();
+    });
+
+    it('a picture not found before, then cancelled while waiting: still asked', async () => {
+      const id = await checking();
+      await notFound(id);
+      expect((await order(id)).status).toBe('AWAITING_PAYMENT');
+      expect(await codeOf(cancel(id))).toBe('SHOP_MONEY_ANSWER_REQUIRED');
+      expect((await cancel(id, { moneyArrived: false })).order.status).toBe(
+        'CANCELLED',
+      );
+    });
+
+    it('late, its stock sold: cancelled with the money sent back', async () => {
+      const product = await productWithStock(2);
+      const id = await placed('INSTAPAY', 2, 100, {
+        product,
+        proof: false,
+        minutesAgo: 30,
+      });
+      await placed('INSTAPAY', 2, 100, { product });
+      await picture(id);
+      expect(await codeOf(act(id, 'paymentReceived'))).toBe(
+        'SHOP_PAID_LATE_NO_STOCK',
+      );
+      const done = await cancel(id, { moneyArrived: true, refunded: true });
+      expect(done.order.cancelMoney).toBe('SENT_BACK');
+    });
+
+    it('paid: refunded in the books, and the buyer is told how much', async () => {
+      const id = await placed('INSTAPAY', 2, 100, { fee: 75 });
+      await act(id, 'paymentReceived');
+      // Answering the other question does not stand in for the refund.
+      expect(await codeOf(cancel(id, { moneyArrived: false }))).toBe(
+        'REFUND_REQUIRED',
+      );
+      const done = await cancel(id, { refunded: true });
+      expect(done.order.cancelMoney).toBe('REFUNDED');
+      expect(done.whatsappText).toContain('275.00 جنيه');
+      expect(done.order.history.at(-1)?.money).toBeNull();
+    });
+
+    it('cash on delivery: no question, and not a word about a transfer', async () => {
+      for (const confirmed of [false, true]) {
+        const id = await placed('COD', 1, 100);
+        if (confirmed) await act(id, 'confirm');
+        const done = await cancel(id, { moneyArrived: true });
+        expect(done.order.cancelMoney).toBeNull();
+        expect(done.order.history.at(-1)?.money).toBeNull();
+        expect(done.whatsappText).not.toMatch(/إنستاباي|حوّل/);
+      }
+    });
+
+    it('two partners at once, with different answers: one answer stands', async () => {
+      for (let i = 0; i < 4; i++) {
+        const id = await checking();
+        const v = await version(id);
+        const press = (over: Record<string, unknown>) =>
+          office.cancel(
+            id,
+            { version: v, reason: 'x y', ...over },
+            partner,
+            '',
+          );
+        const codes = await Promise.all([
+          codeOf(press({ moneyArrived: true, refunded: true })),
+          codeOf(press({ moneyArrived: false })),
+        ]);
+        expect(codes.filter((c) => c === undefined)).toHaveLength(1);
+        expect(codes).toContain('STALE_VERSION');
+        const told = await office.detail(id, '');
+        expect(
+          told.history.filter((h) => h.status === 'CANCELLED'),
+        ).toHaveLength(1);
+        expect(told.cancelMoney).toBe(codes[0] ? 'IF_SENT' : 'SENT_BACK');
+      }
+    });
+  });
 });

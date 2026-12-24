@@ -75,6 +75,10 @@ export const needsAction = (status: ShopOrderStatus) => NEEDS_ACTION.includes(st
 /** Cancelling a paid order is a refund: the partner sent the money back, and says so. */
 export const cancelIsRefund = (order: Pick<OfficeShopOrder, 'status'>) => order.status === 'PAID';
 
+/** Cancelling with a picture sent and no sale yet: the money may have arrived, so the partner says (§24, 2026-12-24). */
+export const cancelAsksForMoney = (order: Pick<OfficeShopOrder, 'paymentMethod' | 'saleOrderId'> & { proofsSent?: number }) =>
+  order.paymentMethod === 'INSTAPAY' && !order.saleOrderId && (order.proofsSent ?? 0) > 0;
+
 /**
  * What an action does with money, as a key under `onlineOrders.effect` and its
  * values. The confirm dialog says it before anything is pressed (owner: "Records
@@ -83,7 +87,7 @@ export const cancelIsRefund = (order: Pick<OfficeShopOrder, 'status'>) => order.
 export function moneyEffect(
   action: ShopAction,
   order: Pick<OfficeShopOrder, 'status' | 'paymentMethod' | 'saleOrderId'> &
-    Partial<Pick<OfficeShopOrder, 'holdExpiresAt' | 'paidLate' | 'unitsHeld' | 'cashRefusal'>>,
+    Partial<Pick<OfficeShopOrder, 'holdExpiresAt' | 'paidLate' | 'unitsHeld' | 'cashRefusal' | 'proofsSent'>>,
   now: number = Date.now(),
 ): string {
   const cod = order.paymentMethod === 'COD';
@@ -107,6 +111,7 @@ export function moneyEffect(
     case 'cancel':
       if (cancelIsRefund(order)) return 'cancelRefund';
       if (over) return 'cancelSaleClosed';
+      if (cancelAsksForMoney(order)) return 'cancelChecking';
       return order.saleOrderId ? 'cancelSale' : 'cancelHold';
   }
 }
@@ -165,6 +170,8 @@ export interface ShopActionBody {
   reason?: string;
   /** Cancel after payment: the partner sent the money back (`REFUND_REQUIRED` without it). */
   refunded?: boolean;
+  /** Cancel with a picture sent and no sale yet: whether the money arrived (`SHOP_MONEY_ANSWER_REQUIRED` without it). */
+  moneyArrived?: boolean;
   /** Delivered, cash on delivery: the amount the partner was shown (`SHOP_CASH_CHANGED` when it is another by then). */
   cashEgp?: string;
 }

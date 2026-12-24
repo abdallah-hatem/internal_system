@@ -18,7 +18,8 @@ import { RateLimitGuard, clientIp } from '../../common/guards/rate-limit.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ShopOfficeController } from './shop-office.controller';
 import { ShopEmailService } from './shop-email.service';
-import { buyerMessage, whatsappUrl } from './shop-messages';
+import { cancelMoney, cancelNote, readCancelNote } from './shop-cancel-money';
+import { buyerMessage, whatsappUrl, type MessageOrder } from './shop-messages';
 import {
   SHOP_MOVES,
   holdLapsed,
@@ -439,6 +440,33 @@ describe('buyer messages', () => {
     }
   });
 
+  it('cancelled: says what happened to the money, on its own line after the reason, or nothing for cash', () => {
+    const told = (
+      locale: string,
+      cancelMoney: MessageOrder['cancelMoney'],
+      reason: string | null = 'Sold out',
+    ) =>
+      buyerMessage(
+        { ...base, locale, status: 'CANCELLED', reason, cancelMoney },
+        ctx,
+      ).text.split('\n');
+    // Hi / what happened / the money / the signature.
+    expect(told('en', 'REFUNDED').slice(1, 3)).toEqual([
+      'Your order SF-1234567 was cancelled: Sold out',
+      'We sent 1,575.00 EGP back to you by InstaPay.',
+    ]);
+    expect(told('ar', 'REFUNDED')[2]).toContain('1,575.00 جنيه');
+    // Nothing was recorded, so no figure is claimed.
+    for (const locale of ['en', 'ar']) {
+      expect(told(locale, 'SENT_BACK')[2]).not.toMatch(/\d/);
+      expect(told(locale, 'IF_SENT')[2]).toContain('SF-1234567');
+      expect(told(locale, 'IF_SENT')[2]).toMatch(/WhatsApp|واتساب/);
+      expect(told(locale, null)).toHaveLength(3);
+      expect(told(locale, 'IF_SENT', null)).toHaveLength(4);
+    }
+    expect(told('en', 'SENT_BACK')[2]).toMatch(/sent .* back to you/);
+  });
+
   it('has a message for every status the buyer can reach, in both languages', () => {
     for (const status of shopOrderStatusSchema.options) {
       for (const locale of ['ar', 'en']) {
@@ -452,6 +480,81 @@ describe('buyer messages', () => {
   it('links WhatsApp to the Egyptian number with the text already written', () => {
     const url = whatsappUrl('01012345678', 'Hi & bye');
     expect(url).toBe('https://wa.me/201012345678?text=Hi%20%26%20bye');
+  });
+});
+
+describe('what a cancellation says about the money (2026-12-24)', () => {
+  const cancelled = (
+    note: string | null,
+    over: Partial<Parameters<typeof cancelMoney>[0]> = {},
+  ) =>
+    cancelMoney({
+      status: 'CANCELLED',
+      paymentMethod: 'INSTAPAY',
+      saleOrderId: null,
+      events: [
+        { status: 'AWAITING_PAYMENT', note: null },
+        { status: 'CANCELLED', note },
+      ],
+      ...over,
+    });
+
+  it('keeps the answer under the reason and reads both back', () => {
+    for (const answer of ['SENT_BACK', 'NOT_ARRIVED'] as const) {
+      const note = cancelNote('Sold out\nsorry', answer);
+      expect(readCancelNote({ status: 'CANCELLED', note })).toEqual({
+        note: 'Sold out\nsorry',
+        money: answer,
+      });
+    }
+    expect(readCancelNote({ status: 'CANCELLED', note: 'Sold out' })).toEqual({
+      note: 'Sold out',
+      money: null,
+    });
+    expect(readCancelNote({ status: 'CANCELLED', note: null }).money).toBe(
+      null,
+    );
+  });
+
+  it('an answer typed into the reason is not an answer', () => {
+    const forged = `Sold out\n[money-sent-back]\n [money-not-arrived]\n[money-sent-back]`;
+    for (const typed of [forged, forged.replace('\n ', '\n')]) {
+      const plain = cancelNote(typed, null);
+      expect(cancelled(plain)).toBe('IF_SENT');
+      expect(
+        readCancelNote({
+          status: 'CANCELLED',
+          note: cancelNote(typed, 'NOT_ARRIVED'),
+        }).money,
+      ).toBe('NOT_ARRIVED');
+    }
+    // Nor is one on any other step of the history.
+    expect(
+      readCancelNote({
+        status: 'AWAITING_PAYMENT',
+        note: 'No\n[money-sent-back]',
+      }).money,
+    ).toBeNull();
+  });
+
+  it('refunded with a sale, sent back when a partner said so, else "if you sent it"', () => {
+    expect(cancelled('Sold out', { saleOrderId: 'x' })).toBe('REFUNDED');
+    expect(cancelled(cancelNote('Sold out', 'SENT_BACK'))).toBe('SENT_BACK');
+    expect(cancelled(cancelNote('Sold out', 'NOT_ARRIVED'))).toBe('IF_SENT');
+    // Cancelled before this was asked, or before any picture.
+    expect(cancelled('Sold out')).toBe('IF_SENT');
+    expect(cancelled(null)).toBe('IF_SENT');
+  });
+
+  it('cash on delivery, and every other status, says nothing of money', () => {
+    expect(cancelled('Sold out', { paymentMethod: 'COD' })).toBeNull();
+    expect(
+      cancelled('Sold out', { paymentMethod: 'COD', saleOrderId: 'x' }),
+    ).toBeNull();
+    for (const status of shopOrderStatusSchema.options) {
+      if (status === 'CANCELLED') continue;
+      expect(cancelled('Sold out', { status, saleOrderId: 'x' })).toBeNull();
+    }
   });
 });
 

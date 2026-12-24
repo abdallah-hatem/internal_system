@@ -1,5 +1,6 @@
 import { BUSINESS_TIMEZONE } from '../../common/dates';
 import type {
+  PublicShopOrder,
   ShopOrderStatus,
   ShopPaymentMethod,
 } from '../../shared-contract/shop';
@@ -27,6 +28,8 @@ export interface MessageOrder {
   payBy?: Date | null;
   /** The transfer's picture came after the time to pay ran out (§24, 2026-12-24). */
   paidLate?: boolean;
+  /** While CANCELLED: what happened to their transfer (`shop-cancel-money.ts`). */
+  cancelMoney?: PublicShopOrder['cancelMoney'];
 }
 
 export interface MessageContext {
@@ -178,16 +181,36 @@ export function buyerMessage(
               `Your order ${n} came back`,
               `Your order ${n} was not accepted on delivery and has come back to us.`,
             ];
-      case 'CANCELLED':
+      case 'CANCELLED': {
+        // Their money, on its own line: the reason is the office's words, with
+        // or without a full stop.
+        const about = {
+          REFUNDED: {
+            ar: `أعدنا إليك ${total} عبر إنستاباي.`,
+            en: `We sent ${total} back to you by InstaPay.`,
+          },
+          SENT_BACK: {
+            ar: 'أعدنا إليك المبلغ الذي حوّلته عبر إنستاباي.',
+            en: 'We sent the money you transferred back to you by InstaPay.',
+          },
+          IF_SENT: {
+            ar: `إذا كنت قد حوّلت المبلغ، فأرسل لنا رقم الطلب ${n} على واتساب وسنعيده إليك.`,
+            en: `If you already transferred, send us the order number ${n} on WhatsApp and we will send your money back.`,
+          },
+        };
+        const money = order.cancelMoney
+          ? `\n${about[order.cancelMoney][l]}`
+          : '';
         return l === 'ar'
           ? [
               `تم إلغاء طلبك ${n}`,
-              `تم إلغاء طلبك ${n}${reason ? `: ${reason}` : '.'}`,
+              `تم إلغاء طلبك ${n}${reason ? `: ${reason}` : '.'}${money}`,
             ]
           : [
               `Your order ${n} was cancelled`,
-              `Your order ${n} was cancelled${reason ? `: ${reason}` : '.'}`,
+              `Your order ${n} was cancelled${reason ? `: ${reason}` : '.'}${money}`,
             ];
+      }
       case 'EXPIRED': {
         // A cash order is not expired by the clock any more; those that were
         // had no transfer to speak of.

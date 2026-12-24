@@ -35,6 +35,7 @@ export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder 
     deliveryFeeEgp: '25.00',
     totalEgp: '2225.00',
     reason: null,
+    cancelMoney: null,
     proofsSent: 1,
     timeline: [{ status: 'AWAITING_PAYMENT', at: '2026-12-17T09:00:00.000Z' }],
     version: 7,
@@ -50,8 +51,8 @@ export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder 
     cashRefusal: null,
     proofs: [],
     history: [
-      { status: 'AWAITING_PAYMENT', at: '2026-12-17T09:00:00.000Z', by: null, note: null },
-      { status: 'PAYMENT_SUBMITTED', at: '2026-12-17T09:30:00.000Z', by: null, note: null },
+      { status: 'AWAITING_PAYMENT', at: '2026-12-17T09:00:00.000Z', by: null, note: null, money: null },
+      { status: 'PAYMENT_SUBMITTED', at: '2026-12-17T09:30:00.000Z', by: null, note: null, money: null },
     ],
     ...over,
   };

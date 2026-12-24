@@ -34,6 +34,7 @@ function order(paymentMethod: 'INSTAPAY' | 'COD', status: ShopOrderStatus, past:
     readAt: new Date().toISOString(),
     paidLate: false,
     lateProofUntil: null,
+    cancelMoney: null,
     buyerName: 'Karim',
     governorate: 'CAI',
     city: 'Nasr City',
@@ -276,6 +277,28 @@ describe('order page: what it says about money that has not arrived', () => {
     const said = en.order.notFoundPayment.replace('{time}', formatDateTime(o.holdExpiresAt!, 'en'));
     expect(document.body.textContent).toContain(said);
     expect(said).toMatch(/do not pay again/);
+  });
+
+  it.each(['en', 'ar'] as const)('cancelled (%s): how much was sent back, or what to do if they already transferred', async (locale) => {
+    const s = messages[locale].status;
+    const said: Record<string, string> = {};
+    for (const cancelMoney of ['REFUNDED', 'SENT_BACK', 'IF_SENT'] as const) {
+      await open({ ...order('INSTAPAY', 'CANCELLED', ['AWAITING_PAYMENT']), cancelMoney }, locale);
+      said[cancelMoney] = statusCard().textContent!;
+      cleanup();
+    }
+    expect(said.REFUNDED).toContain(s.CANCELLEDBodyREFUNDED.replace('{amount}', `1,575.00 ${locale === 'ar' ? 'ج.م' : 'EGP'}`));
+    expect(said.SENT_BACK).toContain(s.CANCELLEDBodySENT_BACK);
+    expect(said.SENT_BACK).not.toContain('1,575');
+    expect(said.IF_SENT).toContain(s.CANCELLEDBodyIF_SENT);
+    // "Nothing more is needed" is never told to someone whose money may be with us.
+    expect(said.IF_SENT).not.toMatch(/Nothing more is needed|لا يلزمك/);
+  });
+
+  it('a cancelled cash order needs nothing more, and never speaks of a transfer', async () => {
+    await open(order('COD', 'CANCELLED', ['AWAITING_CONFIRMATION']));
+    expect(statusCard()).toHaveTextContent(en.status.CANCELLEDBody);
+    expect(statusCard()).not.toHaveTextContent(/transfer|InstaPay/);
   });
 
   it.each(['EXPIRED', 'CANCELLED'] as const)('%s never says the payment is done', async (status) => {

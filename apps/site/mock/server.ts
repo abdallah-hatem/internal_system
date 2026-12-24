@@ -18,8 +18,8 @@
  *     by its id when it does not exist.
  *
  * Test hooks (never in the real API): POST /__mock/reset, POST /__mock/config
- * (merge into config), POST /__mock/orders/:number/status { status, reason?, daysAgo? }
- * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago),
+ * (merge into config), POST /__mock/orders/:number/status { status, reason?, daysAgo?, moneySentBack? }
+ * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago; `moneySentBack`: a CANCELLED one's transfer went back),
  * POST /__mock/products/:slug { stockBand?, priceEgp?, gone? }.
  */
 import http from 'node:http';
@@ -78,8 +78,8 @@ const piastres = (s: string) => Math.round(Number(s) * 100);
 const money = (p: number) => (p / 100).toFixed(2);
 
 /** What the API works out as it answers is worked out here too, never stored. */
-type Derived = 'readAt' | 'paidLate' | 'lateProofUntil';
-type MockOrder = Omit<PublicShopOrder, Derived> & { phone: string; key: string; expiredAt: number | null };
+type Derived = 'readAt' | 'paidLate' | 'lateProofUntil' | 'cancelMoney';
+type MockOrder = Omit<PublicShopOrder, Derived> & { phone: string; key: string; expiredAt: number | null; moneySentBack: boolean };
 
 /** As the API's `lateProofUntil`: until when an expired InstaPay order still takes the picture of its transfer. */
 function lateProofUntil(o: MockOrder): string | null {
@@ -91,6 +91,13 @@ function lateProofUntil(o: MockOrder): string | null {
 function paidLate(o: MockOrder): boolean {
   const expired = o.timeline.findIndex((e) => e.status === 'EXPIRED');
   return expired >= 0 && o.timeline.slice(expired).some((e) => e.status === 'PAYMENT_SUBMITTED');
+}
+
+/** As the API's `cancelMoney`: what the buyer of a cancelled InstaPay order is told about their transfer. */
+function cancelMoney(o: MockOrder): PublicShopOrder['cancelMoney'] {
+  if (o.status !== 'CANCELLED' || o.paymentMethod !== 'INSTAPAY') return null;
+  if (o.timeline.some((e) => e.status === 'PAID')) return 'REFUNDED';
+  return o.moneySentBack ? 'SENT_BACK' : 'IF_SENT';
 }
 
 export function createMockApi() {
@@ -117,7 +124,8 @@ export function createMockApi() {
     delete rest.phone;
     delete rest.key;
     delete rest.expiredAt;
-    return { ...rest, readAt: new Date().toISOString(), paidLate: paidLate(o), lateProofUntil: lateProofUntil(o) } as PublicShopOrder;
+    delete rest.moneySentBack;
+    return { ...rest, readAt: new Date().toISOString(), paidLate: paidLate(o), lateProofUntil: lateProofUntil(o), cancelMoney: cancelMoney(o) } as PublicShopOrder;
   }
 
   const findOrder = (number: string, rawPhone: unknown) => {
@@ -151,8 +159,9 @@ export function createMockApi() {
     if (method === 'POST' && (m = path.match(/^\/__mock\/orders\/([^/]+)\/status$/))) {
       const o = orders.get(decodeURIComponent(m[1]!));
       if (!o) return notFound('shopOrder', 'Shop order not found');
-      const { status, reason, daysAgo = 0 } = (await req.json()) as { status: ShopOrderStatus; reason?: string; daysAgo?: number };
+      const { status, reason, daysAgo = 0, moneySentBack = false } = (await req.json()) as { status: ShopOrderStatus; reason?: string; daysAgo?: number; moneySentBack?: boolean };
       o.status = status;
+      o.moneySentBack = moneySentBack;
       o.expiredAt = status === 'EXPIRED' ? Date.now() - daysAgo * 86_400_000 : null;
       o.reason = reason ?? null;
       o.timeline.push({ status, at: new Date().toISOString() });
@@ -263,7 +272,7 @@ export function createMockApi() {
         timeline: [{ status, at: now.toISOString() }],
         phone: body.buyer.phone,
         key: body.idempotencyKey,
-        expiredAt: null,
+        expiredAt: null, moneySentBack: false,
       };
       orders.set(number, order);
       byKey.set(body.idempotencyKey, number);
