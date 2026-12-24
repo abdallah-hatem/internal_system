@@ -5,7 +5,8 @@
 ## Current stage
 ### 2026-12-24 — Every dropdown redesigned: live 10:38 Cairo
 
-Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no database change); every address checked. GitHub run 51544012653 is its first browser-test run.
+Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no database change); every address checked. GitHub run 51544012653, its first browser-test run: 1,353 passed, every reference picture matched, 8 failed, all one mistake in `19-ui-controls` (it looked for the category field by a name the page never gave it). Lookup fixed; its steps pass on the real form; GitHub checks it at the next push.
+- **Practice shop brought to the same version** (owner: "yes update the practice store to match the real one") with `deploy/contabo/practice/update.sh`; the real shop's pages, banners, contacts and free-delivery amount copied in, its test InstaPay, orders and products kept. Two banners open the nearest category practice has.
 
 - **Asked:** "filtered dropdowns and dropdowns ingeneral needs redesign mockup now"; picked from the mockups: "I choose B for all (but white not black but same design) and for every state I choose C".
 - **Built** once, in `components/ui/picker.tsx` (panel, mark, field, clear button) and `option-list.tsx`: `Select`, `DatePicker`, Filters, Sort and New Order's product search all use it. What it looks like: `docs/DESIGN.md`.

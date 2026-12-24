@@ -9,7 +9,6 @@
  */
 import { pickCard, openFilters } from './support/ui';
 import { test, expect, Page } from '@playwright/test';
-import en from '../src/i18n/locales/en.json';
 import { WEB as BASE } from './support/env';
 
 const EMAIL = 'abdallah@motoparts.com';
@@ -23,8 +22,12 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
 }
 
-/** A new product's category: the field, and its list open. */
-const category = (page: Page) => page.getByRole('combobox', { name: en.products.category });
+/**
+ * A new product's category: the field, and its list open. Found by the value it
+ * submits: its label is a word above it, not the button's accessible name
+ * (GitHub 2026-12-24: looked up by name, eight tests waited for nothing).
+ */
+const category = (page: Page) => page.locator('div:has(> input[name="category"]) [data-slot="select-trigger"]');
 async function openCategoryList(page: Page) {
   await page.goto(`${BASE}/en/products/new`);
   await category(page).click();

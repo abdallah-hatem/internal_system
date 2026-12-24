@@ -107,6 +107,8 @@ Buying from real phones, with real mail and alerts and nothing real behind it (o
   `practice-admin.sfmotostore.com` has its own login. Keys are in `~/.config/sf-store/practice/`, never in the repo.
 - Its network holds only its own database, API, shop, office and gateway. **Never join it to `sf-review`** and never give
   it a key from `/opt/sf`. It is outside Coolify, the release and the backups: a release does not update it.
+  `bash /opt/sf-practice/update.sh` does (about ten minutes): it brings it to the live version, keeps its orders, products and
+  settings, and puts the old version back if the new one does not answer.
 - Its gateway refuses shop orders and shop accounts through the office address, since those send mail to any address.
 - It is made of a seeded database (`npm run db:seed:shop`) with new passwords, the live API image tagged
   `sf-practice-api`, and two builds with its own addresses (`build.sh` there waits for a running release first).
