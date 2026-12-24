@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetRecentOrders, recentOrders, rememberOrder } from './recent-orders';
+import { checkoutKey, clearCheckoutKey, clearShopSession, orderPhone, rememberOrderPhone } from './session';
+
+const KEY = 'sf-recent-orders';
+const DAY = 24 * 60 * 60e3;
+const now = Date.parse('2026-12-24T10:00:00Z');
+const at = (daysAgo: number) => new Date(now - daysAgo * DAY).toISOString();
+const numbers = (n = now) => recentOrders(n).map((o) => o.number);
+
+/** Private windows and locked-down browsers: even reading the property throws. */
+function blocked() {
+  for (const area of ['localStorage', 'sessionStorage'] as const) {
+    vi.spyOn(window, area, 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+  }
+}
+const full = () =>
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  clearShopSession();
+});
+
+describe('the orders kept on this device', () => {
+  it('keeps the number and the date, and nothing else', () => {
+    rememberOrder('SF-1234567', now);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual([{ number: 'SF-1234567', at: at(0) }]);
+  });
+
+  it('keeps the last 3, newest first, and the same one once', () => {
+    ['SF-1000001', 'SF-1000002', 'SF-1000003', 'SF-1000004', 'SF-1000003'].forEach((n, i) => rememberOrder(n, now + i));
+    expect(numbers()).toEqual(['SF-1000003', 'SF-1000004', 'SF-1000002']);
+  });
+
+  it('forgets one after 30 days, from the device as well as the page', () => {
+    rememberOrder('SF-1000001', now);
+    rememberOrder('SF-1000002', now + DAY);
+    expect(numbers(now + 30 * DAY - 1)).toEqual(['SF-1000002', 'SF-1000001']);
+    expect(numbers(now + 30 * DAY)).toEqual(['SF-1000002']);
+    expect(localStorage.getItem(KEY)).not.toContain('SF-1000001');
+    expect(numbers(now + 90 * DAY)).toEqual([]);
+  });
+
+  it.each([
+    ['not JSON', '{oops'],
+    ['a number', '5'],
+    ['null', 'null'],
+    ['an object', '{"number":"SF-1234567"}'],
+    ['rows of rubbish', JSON.stringify([null, 5, 'x', {}, { number: 7, at: at(0) }, { number: 'SF-1234567' }, { number: 'SF-1234567', at: 'soon' }])],
+    ['something that is not an order number', JSON.stringify([{ number: '../../account', at: at(0) }, { number: 'SF-12', at: at(0) }])],
+    ['a date years ahead', JSON.stringify([{ number: 'SF-1234567', at: at(-400) }])],
+  ])('reads %s as no orders, and still remembers the next', (_what, stored) => {
+    localStorage.setItem(KEY, stored);
+    expect(numbers()).toEqual([]);
+    rememberOrder('SF-7654321', now);
+    expect(numbers()).toEqual(['SF-7654321']);
+  });
+
+  it('drops anything stored beside the number and the date, and rows past the third', () => {
+    const row = (n: number) => ({ number: `SF-100000${n}`, at: at(n), phone: '01012345678' });
+    localStorage.setItem(KEY, JSON.stringify([row(1), row(2), row(3), row(4)]));
+    expect(recentOrders(now)).toEqual([1, 2, 3].map((n) => ({ number: `SF-100000${n}`, at: at(n) })));
+    expect(localStorage.getItem(KEY)).not.toMatch(/phone|010123|SF-1000004/);
+  });
+
+  it('never keeps what is not an order number', () => {
+    for (const n of ['', '1234567', 'sf-1234567', 'SF-12345678', '01012345678']) rememberOrder(n, now);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('signing out forgets them: the next person on this device is not shown them', () => {
+    rememberOrder('SF-1234567', now);
+    clearShopSession();
+    expect(numbers()).toEqual([]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('storage that is blocked or full never breaks a page', () => {
+  it.each([
+    ['blocked', blocked],
+    ['full', full],
+  ])('%s: nothing throws, and this page still knows its order', (_what, breakIt) => {
+    breakIt();
+    const key = checkoutKey();
+    // The same key for a retry, or one checkout could become two orders.
+    expect(checkoutKey()).toBe(key);
+    clearCheckoutKey();
+    expect(checkoutKey()).not.toBe(key);
+    rememberOrderPhone('SF-1234567', '01012345678');
+    expect(orderPhone('SF-1234567')).toBe('01012345678');
+    rememberOrder('SF-1234567', now);
+    expect(numbers()).toEqual(['SF-1234567']);
+    forgetRecentOrders();
+    expect(numbers()).toEqual([]);
+  });
+
+  it('rubbish where the tab keeps its key and phones is read as nothing', () => {
+    sessionStorage.setItem('sf-checkout-key', 'rubbish');
+    expect(checkoutKey()).toMatch(/^[0-9a-f-]{36}$/);
+    expect(checkoutKey()).toBe(sessionStorage.getItem('sf-checkout-key'));
+    for (const bad of ['null', '5', '{oops', '{"SF-1234567":{"a":1}}']) {
+      sessionStorage.setItem('sf-order-phones', bad);
+      expect(orderPhone('SF-1234567')).toBeNull();
+    }
+    rememberOrderPhone('SF-1234567', '01012345678');
+    expect(orderPhone('SF-1234567')).toBe('01012345678');
+  });
+});

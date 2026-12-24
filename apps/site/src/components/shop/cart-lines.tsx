@@ -11,6 +11,7 @@ import type { PricedLine } from '@/lib/use-cart-products';
 import { Money } from './money';
 import { ProductVisual } from './product-visual';
 import { QtyStepper } from './qty-stepper';
+import { RecentOrders } from './recent-orders';
 import { StockBand } from './stock-band';
 
 /** The cart's lines: picture, name, stock in words, line total, quantity and remove. */
@@ -53,11 +54,14 @@ export function CartLines({ items }: { items: PricedLine[] }) {
 export function EmptyCart() {
   const t = useTranslations('cart');
   return (
-    <div className="card shop-empty mt-4">
-      <Icon name="cart" />
-      <h2>{t('empty')}</h2>
-      <Link href="/products" className="btn btn-red">{t('emptyCta')}</Link>
-    </div>
+    <>
+      <div className="card shop-empty mt-4">
+        <Icon name="cart" />
+        <h2>{t('empty')}</h2>
+        <Link href="/products" className="btn btn-red">{t('emptyCta')}</Link>
+      </div>
+      <RecentOrders most={1} className="mt-3.5" />
+    </>
   );
 }
 

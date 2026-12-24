@@ -44,6 +44,14 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 - On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.
 - The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
+- **The last orders are kept on the device (2026-12-24; the owner approved the fix, the details are GUESS).** Paying by
+  InstaPay means leaving the page, and a guest who closed it had lost the number. The browser now keeps the last 3
+  orders placed on it for 30 days: the number and the date only, never the phone, name or address. Track lists them
+  ("Your last order SF-…, Continue") and the empty cart offers the last one. Opening one still asks for the phone when
+  the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them;
+  an order opened from Track but placed elsewhere is not added.
+- Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
+  until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
 
 ### What can be bought

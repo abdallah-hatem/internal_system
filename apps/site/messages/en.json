@@ -310,7 +310,7 @@
     "lookupIntro": "For your privacy, enter the mobile number you ordered with.",
     "lookupSubmit": "Open order",
     "number": "Order number",
-    "numberPlaceholder": "e.g. SF-10427",
+    "numberPlaceholder": "e.g. SF-1234567",
     "notFound": "No order matches that number and mobile. Check both and try again.",
     "placedTitle": "One more step: pay with InstaPay",
     "placedIntro": "Your order <b>{number}</b> is in. Transfer the exact amount, then upload the screenshot here.",
@@ -409,7 +409,10 @@
   "track": {
     "title": "Track your order",
     "intro": "Enter the order number and the mobile you ordered with.",
-    "submit": "Show my order"
+    "submit": "Show my order",
+    "lastOrder": "Your last order <n>{number}</n>",
+    "earlierOrder": "Order <n>{number}</n>",
+    "continueOrder": "Continue"
   },
   "pages": {
     "about": "About us",

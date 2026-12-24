@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icons';
 import { isEgMobile, nextPhoneValue } from '@/lib/phone';
-import { normaliseEgMobile } from '@sf/shared';
+import { normaliseEgMobile, normaliseShopOrderNumber } from '@sf/shared';
 
 /** Number + phone. Opening an order needs both, so nobody reads someone else's address by guessing numbers. */
 export function OrderLookup({
@@ -29,7 +29,7 @@ export function OrderLookup({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const next: typeof errs = {};
-    const n = number.trim().toUpperCase();
+    const n = normaliseShopOrderNumber(number);
     if (!n) next.number = t('field.required');
     if (!isEgMobile(phone)) next.phone = phone ? t('field.phone') : t('field.required');
     setErrs(next);

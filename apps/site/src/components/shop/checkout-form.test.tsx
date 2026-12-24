@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import { useCart } from '@/lib/cart';
+import { recentOrders } from '@/lib/recent-orders';
+import { clearShopSession } from '@/lib/session';
 import { config, y30 } from '@/test/fixtures';
 import { messages, push, renderIntl } from '@/test/render';
 import { CheckoutForm } from './checkout-form';
@@ -363,5 +365,50 @@ describe('checkout: the total the buyer saw', () => {
     await user.click(agree());
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('الكمية المتبقية من سماعة Y30 لا تكفي'));
     expect(total()).toHaveTextContent('1,775.00');
+  });
+});
+
+/** §24, 2026-12-24: paying means leaving the page, and a guest who closed it had lost the number. */
+describe('checkout: the order is kept on the device', () => {
+  const filled = { name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد', email: 'rider@example.com' };
+  const real = { ...(placed as object), number: 'SF-1234567' } as never;
+  const place = async () => {
+    renderIntl(<CheckoutForm config={config} initial={filled} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await userEvent.setup().click(placeButton());
+  };
+
+  it('its number and date outlive the tab; the phone, name and address do not', async () => {
+    vi.mocked(api.placeOrder).mockResolvedValue(real);
+    await place();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-1234567'));
+    expect(recentOrders().map((o) => o.number)).toEqual(['SF-1234567']);
+    const device = JSON.stringify({ ...localStorage });
+    expect(device).toContain('SF-1234567');
+    for (const mine of [filled.phone, filled.name, filled.line, filled.city, filled.email]) expect(device).not.toContain(mine);
+  });
+
+  it('an order that was refused leaves no number', async () => {
+    vi.mocked(api.placeOrder).mockRejectedValue(new ApiError('SHOP_CLOSED', 'x', 400));
+    await place();
+    await screen.findByRole('alert');
+    expect(recentOrders()).toEqual([]);
+  });
+
+  it('storage with no room left does not make a placed order read as failed', async () => {
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      vi.mocked(api.placeOrder).mockResolvedValue(real);
+      await place();
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-1234567'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(useCart.getState().lines).toEqual([]);
+      expect(api.placeOrder).toHaveBeenCalledTimes(1);
+    } finally {
+      full.mockRestore();
+      clearShopSession();
+    }
   });
 });

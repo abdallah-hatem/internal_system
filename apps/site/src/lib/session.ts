@@ -1,3 +1,7 @@
+import { createShopOrderSchema } from '@sf/shared';
+import { forgetRecentOrders } from './recent-orders';
+import { readJson, tabStorage } from './storage';
+
 /**
  * Small browser-only memories.
  * - The idempotency key of the checkout in progress: made once, kept across
@@ -7,14 +11,6 @@
  */
 const KEY = 'sf-checkout-key';
 const PHONES = 'sf-order-phones';
-
-function store(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
 
 function uuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -27,41 +23,41 @@ function uuid(): string {
 }
 
 export function checkoutKey(): string {
-  const s = store();
-  const existing = s?.getItem(KEY);
-  if (existing) return existing;
+  const existing = tabStorage.getItem(KEY);
+  // Anything else stored there would be refused by the API at every try.
+  if (existing && createShopOrderSchema.shape.idempotencyKey.safeParse(existing).success) return existing;
   const key = uuid();
-  s?.setItem(KEY, key);
+  tabStorage.setItem(KEY, key);
   return key;
 }
 
 export function clearCheckoutKey(): void {
-  store()?.removeItem(KEY);
+  tabStorage.removeItem(KEY);
 }
 
+/** Signing out: the next person on this device is not shown this one's orders. */
 export function clearShopSession() {
-  store()?.removeItem(PHONES);
+  tabStorage.removeItem(PHONES);
   clearCheckoutKey();
+  forgetRecentOrders();
 }
 
-function phones(): Record<string, string> {
-  try {
-    return JSON.parse(store()?.getItem(PHONES) ?? '{}') as Record<string, string>;
-  } catch {
-    return {};
-  }
+function phones(): Record<string, unknown> {
+  const stored = readJson(tabStorage, PHONES);
+  return stored && typeof stored === 'object' ? { ...stored } : {};
 }
 
 export function rememberOrderPhone(number: string, phone: string): void {
-  store()?.setItem(PHONES, JSON.stringify({ ...phones(), [number]: phone }));
+  tabStorage.setItem(PHONES, JSON.stringify({ ...phones(), [number]: phone }));
 }
 
 export function orderPhone(number: string): string | null {
-  return phones()[number] ?? null;
+  const phone = phones()[number];
+  return typeof phone === 'string' ? phone : null;
 }
 
 export function forgetOrderPhone(number: string): void {
   const all = phones();
   delete all[number];
-  store()?.setItem(PHONES, JSON.stringify(all));
+  tabStorage.setItem(PHONES, JSON.stringify(all));
 }

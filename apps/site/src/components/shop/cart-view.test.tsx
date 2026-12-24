@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { ApiError, api } from '@/lib/api';
 import { useCart } from '@/lib/cart';
+import { rememberOrder } from '@/lib/recent-orders';
 import { config, q58, screws, y30 } from '@/test/fixtures';
 import { messages, renderIntl } from '@/test/render';
 import { CartView } from './cart-view';
@@ -65,6 +66,26 @@ describe('cart page', () => {
     expect(screen.getByRole('button', { name: ar.cart.continue })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'إزالة سماعة Y30' }));
     expect(await screen.findByRole('link', { name: ar.cart.continue })).toBeInTheDocument();
+  });
+
+  it('an empty cart offers the last order placed here, and only the shop when there is none', async () => {
+    useCart.setState({ lines: [] });
+    const { unmount } = renderIntl(<CartView config={config} />);
+    expect((await screen.findAllByRole('link')).map((l) => l.getAttribute('href'))).toEqual(['/products']);
+    unmount();
+    rememberOrder('SF-1000001');
+    rememberOrder('SF-1000002');
+    renderIntl(<CartView config={config} />);
+    expect((await screen.findAllByRole('link')).map((l) => l.getAttribute('href'))).toEqual(['/products', '/order/SF-1000002']);
+  });
+
+  it('a cart with something in it does not', async () => {
+    rememberOrder('SF-1000001');
+    vi.mocked(api.product).mockResolvedValue(y30);
+    useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 1 }] });
+    renderIntl(<CartView config={config} />);
+    await screen.findByRole('link', { name: 'سماعة Y30' });
+    expect(screen.queryByTestId('recent-orders')).toBeNull();
   });
 
   it('the quantity stepper stops at 10', async () => {

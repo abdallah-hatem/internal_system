@@ -15,6 +15,7 @@ import { buildOrder, EMPTY_CHECKOUT, type CheckoutField, type CheckoutInput } fr
 import { changedFigures, deliveryFee, freeDeliveryGap, paymentMethods, settleMethod, type Figures } from '@/lib/checkout-rules';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { nextPhoneValue } from '@/lib/phone';
+import { rememberOrder } from '@/lib/recent-orders';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
 import { useCartProducts } from '@/lib/use-cart-products';
 import { useErrorText } from '@/lib/use-error-text';
@@ -127,6 +128,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     try {
       const order = await (sid ? api.placeOrder(built.order, sid) : api.placeOrder(built.order));
       rememberOrderPhone(order.number, built.order.buyer.phone);
+      rememberOrder(order.number);
       clearCheckoutKey();
       clearCart();
       router.push(`/order/${encodeURIComponent(order.number)}`);
