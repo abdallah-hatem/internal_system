@@ -32,6 +32,18 @@ export interface RateLimitRule {
 export const RateLimit = (limit: number, windowMs: number) =>
   SetMetadata(RATE_LIMIT_KEY, { limit, windowMs } satisfies RateLimitRule);
 
+const TAKE_BACK = Symbol('takeBackAttempt');
+
+/**
+ * Take this call off its address's count: it was refused for something the
+ * caller did not do (a price that moved during checkout, §24 "Spam"). At most
+ * `limit` a window, so no caller can go on for free. Nothing to do when the
+ * guard did not count it.
+ */
+export function takeBackAttempt(req: object): void {
+  (req as { [TAKE_BACK]?: () => void })[TAKE_BACK]?.();
+}
+
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 interface Req {
@@ -39,6 +51,7 @@ interface Req {
   headers: Record<string, string | string[] | undefined>;
   route?: { path?: string };
   method?: string;
+  [TAKE_BACK]?: () => void;
 }
 
 @Injectable()
@@ -67,9 +80,7 @@ export class RateLimitGuard implements CanActivate {
     }
     const key = `${req.method} ${req.route?.path ?? ''} ${ip}`;
     const now = Date.now();
-    const recent = (this.hits.get(key) ?? []).filter(
-      (t) => t > now - rule.windowMs,
-    );
+    const recent = this.within(key, now, rule.windowMs);
     if (recent.length >= rule.limit) {
       this.hits.set(key, recent);
       throw new HttpException(
@@ -83,8 +94,21 @@ export class RateLimitGuard implements CanActivate {
     }
     recent.push(now);
     this.hits.set(key, recent);
+    req[TAKE_BACK] = () => {
+      const spared = this.within(`spared ${key}`, now, rule.windowMs);
+      const counted = this.hits.get(key) ?? [];
+      const mine = counted.indexOf(now);
+      if (mine < 0 || spared.length >= rule.limit) return;
+      this.hits.set(key, counted.toSpliced(mine, 1));
+      this.hits.set(`spared ${key}`, [...spared, now]);
+      delete req[TAKE_BACK];
+    };
     if (this.hits.size > 10_000) this.sweep(now);
     return true;
+  }
+
+  private within(key: string, now: number, windowMs: number) {
+    return (this.hits.get(key) ?? []).filter((t) => t > now - windowMs);
   }
 
   /** Forget addresses with nothing recent, so the map cannot grow without end. */

@@ -2720,6 +2720,7 @@
     "SHOP_QTY_LIMIT": "At most {max} of one product per order.",
     "PRODUCT_UNAVAILABLE": "{product} is not for sale on the shop.",
     "COD_LIMIT": "Cash-on-delivery payment is for orders up to {max} EGP; pay by InstaPay instead.",
+    "PRICE_CHANGED": "The total is now {totalEgp} EGP (products {subtotalEgp}, delivery {deliveryFeeEgp}), so nothing was ordered. Check it and order again.",
     "IDEMPOTENCY_KEY_REUSED": "This checkout was already used for another order. Reload the page and try again.",
     "PROOF_TOO_LARGE": "The file is larger than {mb} MB.",
     "PROOF_TYPE": "Send a photo (JPEG, PNG, WebP, HEIC) or a PDF of the transfer.",

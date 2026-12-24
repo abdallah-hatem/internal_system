@@ -23,7 +23,9 @@ import { Surface } from '../../common/surface';
 import {
   RateLimit,
   RateLimitGuard,
+  takeBackAttempt,
 } from '../../common/guards/rate-limit.guard';
+import { isRefusal } from '../../common/api-error';
 import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
 import { shopperFor } from './shop-identity';
 import { apiBase } from './api-base';
@@ -129,11 +131,13 @@ export class ShopPublicController {
             'checkout:' + (typeof key === 'string' ? key : ''),
             this.config.get('SHOP_TICKET_SECRET'),
           );
-    const { order, created } = await this.orders.place(
-      body,
-      apiBase(this.config, req),
-      shopper,
-    );
+    const { order, created } = await this.orders
+      .place(body, apiBase(this.config, req), shopper)
+      .catch((e: unknown) => {
+        // Our price moved, not the buyer: asking again is not spam (§24).
+        if (isRefusal(e, 'PRICE_CHANGED')) takeBackAttempt(req);
+        throw e;
+      });
     // eslint-disable-next-line no-restricted-syntax -- see the parameter above
     res.status(created ? 201 : 200);
     return { data: order };

@@ -56,7 +56,13 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
 
   await expect(page).toHaveURL(/\/ar\/checkout$/);
   await page.getByLabel('الاسم بالكامل').fill('أحمد مصطفى');
+  // English digits only (owner 2026-12-24): Arabic ones are not taken, and the field says why.
+  const digitsNote = page.getByText('اكتب الرقم بالأرقام الإنجليزية (من 0 إلى 9).');
+  await page.getByLabel('رقم الهاتف المحمول').fill('٠١٠١٢٣٤٥٦٧٨');
+  await expect(page.getByLabel('رقم الهاتف المحمول')).toHaveValue('');
+  await expect(digitsNote).toBeVisible();
   await page.getByLabel('رقم الهاتف المحمول').fill('+20 101 234 5678');
+  await expect(digitsNote).toHaveCount(0);
   await expect(page.getByLabel('رقم الهاتف المحمول')).toHaveValue('01012345678');
   await page.getByRole('combobox', { name: 'المحافظة' }).click();
   await page.getByRole('option', { name: 'القاهرة', exact: true }).click();
@@ -82,6 +88,20 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
 
   // The cart emptied once the order existed.
   await expect(page.getByTestId('cart-count')).toHaveCount(0);
+
+  // The rider leaves for the bank app and this page is closed: a new one still offers the order, and asks for the phone.
+  const number = new URL(page.url()).pathname.split('/').pop()!;
+  const later = await page.context().newPage();
+  await later.goto('/ar/track');
+  await expect(later.getByTestId('recent-orders').getByRole('link')).toContainText(number);
+  await later.goto('/ar/cart');
+  await later.getByTestId('recent-orders').getByRole('link').click();
+  await expect(later).toHaveURL(new RegExp(`/ar/order/${number}$`));
+  await expect(later.getByText('sf.moto@instapay')).toHaveCount(0);
+  await later.getByLabel('رقم الهاتف المحمول').pressSequentially('01012345678');
+  await later.getByRole('button', { name: 'عرض الطلب' }).click();
+  await expect(later.getByText('sf.moto@instapay')).toBeVisible();
+  await later.close();
 
   // Send proof → the page turns into the status view.
   await page.locator('#proof-file').setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });

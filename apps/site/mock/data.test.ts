@@ -1,5 +1,5 @@
 import { paginatedSchema } from './contract.ts';
-import { publicShopOrderSchema, shopCategorySchema, shopConfigSchema, shopProductSchema } from '@sf/shared';
+import { publicShopOrderSchema, shopCategorySchema, shopConfigSchema, shopPriceChangedSchema, shopProductSchema } from '@sf/shared';
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, CONFIG, PRODUCTS } from './data.ts';
 import { createMockApi } from './server.ts';
@@ -83,6 +83,19 @@ describe('mock API refuses as the real API does', () => {
     expect((await mock.handle(order({ idempotencyKey }))).status).toBe(201);
     expect((await mock.handle(order({ idempotencyKey }))).status).toBe(200);
     expect(await refusal(mock, order({ idempotencyKey, buyer: { name: 'منى علي', phone: '01112345678' } }))).toEqual({ status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
+  });
+
+  it('a total that is not the one the buyer saw is a 400 with the new figures, and the same key then orders', async () => {
+    const mock = createMockApi();
+    const idempotencyKey = crypto.randomUUID();
+    const res = await mock.handle(order({ idempotencyKey, seenTotalEgp: '1.00' }));
+    expect(res.status).toBe(400);
+    const { code, params } = (res.body as { error: { code: string; params: unknown } }).error;
+    expect(code).toBe('PRICE_CHANGED');
+    const { totalEgp } = shopPriceChangedSchema.parse(params);
+    expect((await mock.handle(order({ idempotencyKey, seenTotalEgp: totalEgp }))).status).toBe(201);
+    // Placed: it comes back whatever total is sent.
+    expect((await mock.handle(order({ idempotencyKey, seenTotalEgp: '1.00' }))).status).toBe(200);
   });
 
   it('a proof for an order not awaiting payment is a 400', async () => {

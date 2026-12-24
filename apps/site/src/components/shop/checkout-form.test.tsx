@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import { useCart } from '@/lib/cart';
+import { recentOrders } from '@/lib/recent-orders';
+import { clearShopSession } from '@/lib/session';
 import { config, y30 } from '@/test/fixtures';
 import { messages, push, renderIntl } from '@/test/render';
 import { CheckoutForm } from './checkout-form';
@@ -243,5 +245,212 @@ describe('checkout', () => {
     const hint = screen.getByText(/حوّل المبلغ خلال/);
     expect(hint.textContent).toContain('20 دقيقة');
     expect(hint.textContent).not.toMatch(/ساعة|محجوز|حجز/);
+  });
+});
+
+/** §24, 2026-12-24: an order shown at 565 was placed at 765 without a word. */
+describe('checkout: the total the buyer saw', () => {
+  const filled = { name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد' };
+  const priceChanged = (subtotalEgp: string, deliveryFeeEgp: string, totalEgp: string) =>
+    new ApiError('PRICE_CHANGED', 'English from the API', 400, { subtotalEgp, deliveryFeeEgp, totalEgp });
+  const open = async (over: Partial<Parameters<typeof CheckoutForm>[0]> = {}) => {
+    renderIntl(<CheckoutForm config={config} initial={filled} {...over} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+  };
+  const agree = () => screen.getByRole('button', { name: ar.checkout.placeAgreed });
+  const ready = async (button: () => HTMLElement) => waitFor(() => expect(button()).toBeEnabled());
+  const sent = (n: number) => vi.mocked(api.placeOrder).mock.calls[n]![0];
+  const total = () => document.querySelector('.sum .tot')!;
+
+  it('is sent with the order, delivery included', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    await open();
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(sent(0).seenTotalEgp).toBe('1575.00');
+  });
+
+  it.each([
+    ['up', '1700.00', '75.00', '1775.00', '1,775.00'],
+    ['down', '1300.00', '75.00', '1375.00', '1,375.00'],
+  ])('that went %s: the page shows the new figures and says what changed, and only a second press orders', async (_way, goods, fee, now, shown) => {
+    const user = userEvent.setup();
+    // The product still reads at the old price, as a cached answer would: the API's figures win.
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged(goods, fee, now)).mockResolvedValueOnce(placed);
+    await open();
+    await user.click(placeButton());
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(ar.errors.PRICE_CHANGED);
+    expect(notice).toHaveTextContent(`الإجمالي: كان 1,575.00 ج.م، والآن ${shown} ج.م.`);
+    expect(notice).toHaveTextContent('المنتجات: كانت 1,500.00 ج.م');
+    // The fee did not move, so nothing is said of it.
+    expect(notice).not.toHaveTextContent('التوصيل');
+    await ready(agree);
+    expect(total()).toHaveTextContent(shown);
+    expect(push).not.toHaveBeenCalled();
+    expect(useCart.getState().lines).toHaveLength(1);
+
+    await user.click(agree());
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
+    expect(sent(1).seenTotalEgp).toBe(now);
+    expect(sent(1).idempotencyKey).toBe(sent(0).idempotencyKey);
+  });
+
+  it('a delivery fee that changed is named, and it can change again before they agree', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder)
+      .mockRejectedValueOnce(priceChanged('1500.00', '145.00', '1645.00'))
+      .mockRejectedValueOnce(priceChanged('1500.00', '0.00', '1500.00'))
+      .mockResolvedValueOnce(placed);
+    await open();
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('التوصيل: كان 75.00 ج.م، والآن 145.00 ج.م.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('المنتجات');
+    await ready(agree);
+    await user.click(agree());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('التوصيل: كان 145.00 ج.م، والآن 0.00 ج.م.'));
+    await ready(agree);
+    expect(total()).toHaveTextContent('1,500.00');
+    await user.click(agree());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect([0, 1, 2].map((n) => sent(n).seenTotalEgp)).toEqual(['1575.00', '1645.00', '1500.00']);
+  });
+
+  it('changing the basket works the total out again, at today’s price', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged('1200.00', '75.00', '1275.00')).mockResolvedValueOnce(placed);
+    await open();
+    vi.mocked(api.product).mockResolvedValue({ ...y30, priceEgp: '1200.00' });
+    await user.click(placeButton());
+    await ready(agree);
+    await user.click(screen.getAllByRole('button', { name: ar.product.qtyMore })[0]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(total()).toHaveTextContent('2,475.00');
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(sent(1).seenTotalEgp).toBe('2475.00');
+  });
+
+  it('a new total past the cash limit says that too, before they agree to pay by InstaPay', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged('6000.00', '75.00', '6075.00')).mockResolvedValueOnce(placed);
+    await open();
+    await user.click(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) }));
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.COD_LIMIT);
+    await ready(agree);
+    expect(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) })).toBeDisabled();
+    expect(api.placeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refusal without its figures is still said, and asks nothing of a total it does not know', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(new ApiError('PRICE_CHANGED', 'x', 400, { totalEgp: 'soon' }));
+    await open();
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.PRICE_CHANGED);
+    await ready(placeButton);
+    expect(total()).toHaveTextContent('1,575.00');
+  });
+
+  it('any other refusal after they agreed is the one shown, at the total they agreed to', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder)
+      .mockRejectedValueOnce(priceChanged('1700.00', '75.00', '1775.00'))
+      .mockRejectedValueOnce(new ApiError('NOT_ENOUGH_STOCK', 'x', 400, { product: 'Y30 Headset' }));
+    await open();
+    await user.click(placeButton());
+    await ready(agree);
+    await user.click(agree());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('الكمية المتبقية من سماعة Y30 لا تكفي'));
+    expect(total()).toHaveTextContent('1,775.00');
+  });
+});
+
+/** §24, 2026-12-24: paying means leaving the page, and a guest who closed it had lost the number. */
+describe('checkout: the order is kept on the device', () => {
+  const filled = { name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد', email: 'rider@example.com' };
+  const real = { ...(placed as object), number: 'SF-1234567' } as never;
+  const place = async () => {
+    renderIntl(<CheckoutForm config={config} initial={filled} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await userEvent.setup().click(placeButton());
+  };
+
+  it('its number and date outlive the tab; the phone, name and address do not', async () => {
+    vi.mocked(api.placeOrder).mockResolvedValue(real);
+    await place();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-1234567'));
+    expect(recentOrders().map((o) => o.number)).toEqual(['SF-1234567']);
+    const device = JSON.stringify({ ...localStorage });
+    expect(device).toContain('SF-1234567');
+    for (const mine of [filled.phone, filled.name, filled.line, filled.city, filled.email]) expect(device).not.toContain(mine);
+  });
+
+  it('an order that was refused leaves no number', async () => {
+    vi.mocked(api.placeOrder).mockRejectedValue(new ApiError('SHOP_CLOSED', 'x', 400));
+    await place();
+    await screen.findByRole('alert');
+    expect(recentOrders()).toEqual([]);
+  });
+
+  it('storage with no room left does not make a placed order read as failed', async () => {
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      vi.mocked(api.placeOrder).mockResolvedValue(real);
+      await place();
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-1234567'));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(useCart.getState().lines).toEqual([]);
+      expect(api.placeOrder).toHaveBeenCalledTimes(1);
+    } finally {
+      full.mockRestore();
+      clearShopSession();
+    }
+  });
+});
+
+/** Owner 2026-12-24: "no only english". The digits were dropped without a word. */
+describe('checkout: the phone in Arabic digits', () => {
+  const phone = () => document.querySelector<HTMLInputElement>('#co-phone')!;
+  const note = ar.field.englishDigits;
+
+  it.each([
+    ['Arabic', '٠١٠١٢٣٤٥٦٧٨'],
+    ['Persian', '۰۱۰۱۲۳۴۵۶۷۸'],
+  ])('%s digits, typed or pasted, leave the field as it was and say why until it is written in English', async (_what, digits) => {
+    const user = userEvent.setup();
+    renderIntl(<CheckoutForm config={config} />);
+    await user.type(phone(), '010');
+    await user.type(phone(), digits[1]!);
+    expect(phone()).toHaveValue('010');
+    expect(phone()).toHaveAccessibleDescription(note);
+    expect(phone()).toBeInvalid();
+    await user.type(phone(), '1');
+    expect(phone()).toHaveValue('0101');
+    expect(screen.queryByText(note)).toBeNull();
+    await user.clear(phone());
+    await user.paste(digits);
+    expect(phone()).toHaveValue('');
+    expect(phone()).toHaveAccessibleDescription(note);
+    await user.type(phone(), '01012345678');
+    expect(phone()).toHaveValue('01012345678');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('a good number already there still orders', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    renderIntl(<CheckoutForm config={config} initial={{ name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد' }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await user.click(phone());
+    await user.paste('٠١٢');
+    expect(phone()).toHaveAccessibleDescription(note);
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(vi.mocked(api.placeOrder).mock.calls[0]![0].buyer.phone).toBe('01012345678');
   });
 });

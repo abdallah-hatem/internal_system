@@ -295,20 +295,24 @@
     "deliveryPickValue": "choose a governorate",
     "free": "Free",
     "total": "Total",
-    "estimate": "We confirm the final price when you place the order.",
+    "estimate": "You pay the total shown here. If it changes, we ask you first.",
     "place": "Place order",
     "placing": "Placing your order…",
     "holdHint": "Send the transfer within {minutes} minutes of placing the order, or the order is cancelled.",
     "holdHintCod": "Once placed, we call you to confirm before preparing it.",
     "closed": "We are not taking orders right now. You can still browse, and your cart is kept.",
     "fixErrors": "Check the highlighted fields.",
-    "pricesChanged": "Prices were updated since you opened the cart. Check the total before placing."
+    "changedProducts": "Products: {was} before, {now} now.",
+    "changedDelivery": "Delivery: {was} before, {now} now.",
+    "changedTotal": "Total: {was} before, {now} now.",
+    "placeAgreed": "Accept and place order"
   },
   "field": {
     "required": "Fill this in.",
     "nameShort": "Write your full name (at least 2 letters).",
     "tooLong": "That is too long.",
     "phone": "Enter an Egyptian mobile: 11 digits starting 010, 011, 012 or 015.",
+    "englishDigits": "Write the number in English digits (0-9).",
     "governorate": "Choose the governorate we deliver to.",
     "cityShort": "Write your city or area.",
     "addressShort": "Write the full address so the courier finds you (at least 5 letters).",
@@ -320,7 +324,7 @@
     "lookupIntro": "For your privacy, enter the mobile number you ordered with.",
     "lookupSubmit": "Open order",
     "number": "Order number",
-    "numberPlaceholder": "e.g. SF-10427",
+    "numberPlaceholder": "e.g. SF-1234567",
     "notFound": "No order matches that number and mobile. Check both and try again.",
     "placedTitle": "One more step: pay with InstaPay",
     "placedIntro": "Your order <b>{number}</b> is in. Transfer the exact amount, then upload the screenshot here.",
@@ -419,7 +423,10 @@
   "track": {
     "title": "Track your order",
     "intro": "Enter the order number and the mobile you ordered with.",
-    "submit": "Show my order"
+    "submit": "Show my order",
+    "lastOrder": "Your last order <n>{number}</n>",
+    "earlierOrder": "Order <n>{number}</n>",
+    "continueOrder": "Continue"
   },
   "pages": {
     "about": "About us",
@@ -453,6 +460,7 @@
     "GENERIC": "Something went wrong. Try again, or message us on WhatsApp.",
     "SHOP_CLOSED": "We are not taking orders right now. Your cart is kept; try again later.",
     "MAINTENANCE": "The shop is closed for a short while. Try again soon.",
+    "PRICE_CHANGED": "The total changed while you were ordering, so nothing has been ordered yet. Check the new total, then confirm.",
     "COD_LIMIT": "Cash on delivery is not available for an order this size. Pay by InstaPay, or order less.",
     "COD_DISABLED": "Cash on delivery is not available right now. Pay by InstaPay.",
     "INSTAPAY_UNAVAILABLE": "InstaPay is not available right now. Choose cash on delivery.",

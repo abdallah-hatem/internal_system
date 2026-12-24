@@ -1,5 +1,10 @@
 import { EG_MOBILE_RE, normaliseEgMobile } from '@sf/shared';
 
+/** Arabic (٠-٩) or Persian (۰-۹) digits: refused with a word, never converted (owner 2026-12-24). */
+export function hasArabicDigits(raw: string): boolean {
+  return /[\u0660-\u0669\u06f0-\u06f9]/.test(raw);
+}
+
 /**
  * What the phone field holds after a keystroke or a paste.
  *

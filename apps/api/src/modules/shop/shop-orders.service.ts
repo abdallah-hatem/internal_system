@@ -17,10 +17,12 @@ import {
   SHOP_PROOF_MAX_BYTES,
   createShopOrderSchema,
   normaliseEgMobile,
+  normaliseShopOrderNumber,
   shopPaymentProofFieldsSchema,
   type OfficeShopOrder,
   type PublicShopOrder,
   type ShopOrderStatus,
+  type ShopPriceChanged,
 } from '../../shared-contract/shop';
 import { shopPrices } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
@@ -246,8 +248,9 @@ export class ShopOrdersService {
         const order = await this.load(placed.id);
         return { order: this.presentPublic(order, imageBase), created: true };
       } catch (e) {
-        if (!isUniqueViolation(e)) throw e;
-        // The same key placed by a request that arrived alongside this one.
+        // The same key placed by a request that arrived alongside this one: that
+        // order is the answer, whatever this one was refused for meanwhile (it
+        // took the last unit, or the price moved in between).
         const winner = await this.byKey(
           input.idempotencyKey,
           input.buyer.phone,
@@ -257,8 +260,8 @@ export class ShopOrdersService {
             order: this.presentPublic(winner, imageBase),
             created: false,
           };
-        // Otherwise the random number was taken: try another.
-        if (attempt >= 3) throw e;
+        // Otherwise only a random number already taken is worth another try.
+        if (!isUniqueViolation(e) || attempt >= 3) throw e;
       }
     }
   }
@@ -293,22 +296,6 @@ export class ShopOrdersService {
         }
       }
 
-      // Locked before the shelf and its holds are read (§3, 2026-11-29): two
-      // checkouts racing for the last unit queue here, and the second reads
-      // the first one's hold.
-      await lockBatchesOf(tx, ids);
-      const available = await availableByProduct(tx, ids);
-      for (const p of products) {
-        if (wanted.get(p.id)!.gt(available.get(p.id) ?? D(0))) {
-          // Never the count: the public API says only that there is not enough.
-          throw badRequest(
-            'NOT_ENOUGH_STOCK',
-            `There is not enough of ${p.name} for this order.`,
-            { product: p.name },
-          );
-        }
-      }
-
       // The server's price now: retail, else the default. Whatever the cart said is not read.
       const lines = products.map((p) => {
         const unit = D(prices.get(p.id)!);
@@ -325,6 +312,37 @@ export class ShopOrdersService {
         s.freeDeliveryFromEgp !== null && subtotal.gte(s.freeDeliveryFromEgp);
       const deliveryFee = free ? D(0) : feeEgp;
       const total = subtotal.add(deliveryFee);
+      // The buyer agreed to the total they saw, and to no other (§24,
+      // 2026-12-24). Before the stock, so a price is never changed on them
+      // behind a refusal about something else.
+      if (input.seenTotalEgp !== undefined && !total.eq(input.seenTotalEgp)) {
+        throw badRequest(
+          'PRICE_CHANGED',
+          `The total is now ${total.toFixed(2)} EGP, not the ${input.seenTotalEgp} EGP the buyer saw; nothing was ordered.`,
+          {
+            subtotalEgp: subtotal.toFixed(2),
+            deliveryFeeEgp: deliveryFee.toFixed(2),
+            totalEgp: total.toFixed(2),
+          } satisfies ShopPriceChanged,
+        );
+      }
+
+      // Locked before the shelf and its holds are read (§3, 2026-11-29): two
+      // checkouts racing for the last unit queue here, and the second reads
+      // the first one's hold.
+      await lockBatchesOf(tx, ids);
+      const available = await availableByProduct(tx, ids);
+      for (const p of products) {
+        if (wanted.get(p.id)!.gt(available.get(p.id) ?? D(0))) {
+          // Never the count: the public API says only that there is not enough.
+          throw badRequest(
+            'NOT_ENOUGH_STOCK',
+            `There is not enough of ${p.name} for this order.`,
+            { product: p.name },
+          );
+        }
+      }
+
       if (
         input.paymentMethod === 'COD' &&
         s.codMaxTotalEgp !== null &&
@@ -467,7 +485,7 @@ export class ShopOrdersService {
     const normalised =
       typeof phone === 'string' ? normaliseEgMobile(phone.trim()) : '';
     const order = await this.prisma.shopOrder.findUnique({
-      where: { number: String(number ?? '').toUpperCase() },
+      where: { number: normaliseShopOrderNumber(String(number ?? '')) },
       include: ORDER_INCLUDE,
     });
     if (!order || !normalised || order.buyerPhone !== normalised) {

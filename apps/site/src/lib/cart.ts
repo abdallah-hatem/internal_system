@@ -3,6 +3,7 @@
 import { SHOP_MAX_LINES, SHOP_MAX_QTY_PER_LINE, type ShopProduct } from '@sf/shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { deviceStorage } from './storage';
 
 /**
  * The cart lives in this browser only. A line keeps the product's id, slug and
@@ -83,7 +84,7 @@ export const useCart = create<CartState>()(
     {
       name: CART_STORAGE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => deviceStorage),
       partialize: (s) => ({ lines: s.lines }),
       merge: (persisted, current) => ({
         ...current,

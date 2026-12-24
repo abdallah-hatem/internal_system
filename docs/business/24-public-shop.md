@@ -51,6 +51,14 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 - On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.
 - The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
+- **The last orders are kept on the device (2026-12-24; the owner approved the fix, the details are GUESS).** Paying by
+  InstaPay means leaving the page, and a guest who closed it had lost the number. The browser now keeps the last 3
+  orders placed on it for 30 days: the number and the date only, never the phone, name or address. Track lists them
+  ("Your last order SF-…, Continue") and the empty cart offers the last one. Opening one still asks for the phone when
+  the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them;
+  an order opened from Track but placed elsewhere is not added.
+- Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
+  until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
 
 ### Reaching the shop, and its pages
@@ -85,6 +93,15 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   price fixes it.
 - **DECIDED:** the price charged is the server's price, by the same rule, at the moment the order is placed. The cart's
   price is never read. Each line keeps the price it was placed at; a price changed afterwards does not change the order.
+- **The buyer pays the total they saw, or is asked again (2026-12-24; the owner approved the fix, the details are GUESS).**
+  Checkout sends the total it showed, delivery included (`seenTotalEgp`). When the server's own total differs, up or
+  down, by any amount, nothing is written and the order is refused `PRICE_CHANGED` with the new goods, fee and total.
+  The page shows those figures, says what each was and is now, and the button becomes "Accept and place order"; only that
+  press orders, with the same key. It is never the price charged, only a check. An order already placed comes back for
+  its key whatever the prices are now.
+  - GUESS: the price is checked before the stock and the cash limit, so a new price is never hidden behind another
+    refusal. If the new total passes the cash limit, the page says that too, before they accept.
+  - GUESS: a page opened before this existed sends no total and is charged the price of the moment, as before.
 - **DECIDED:** the stock shown is a band — In stock / Only a few left / Out of stock — never a count. Worked out from what
   can be sold now (verified batches less every live hold, a shop order's included), with the website's band rule
   (low at the product's minimum, else 5).
@@ -108,15 +125,21 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Idempotent (DECIDED):** the checkout page makes one key; placing again with it returns the same order (200), never a
   second — the unique index settles two that arrive together. GUESS: a key answers only to the phone that placed it;
   another phone gets `IDEMPOTENCY_KEY_REUSED`, never the first buyer's address.
-- Refused: shop closed (`SHOP_CLOSED`); maintenance on (`MAINTENANCE`); cash on delivery switched off (`COD_DISABLED`); InstaPay
+- Refused: a total that is not the one the buyer saw (`PRICE_CHANGED`, above); shop closed (`SHOP_CLOSED`); maintenance on (`MAINTENANCE`); cash on delivery switched off (`COD_DISABLED`); InstaPay
   with no address set (`INSTAPAY_UNAVAILABLE`); a governorate not delivered to (`GOVERNORATE_NOT_DELIVERED`); cash on
   delivery above the cap (`COD_LIMIT`, on the total with the fee); a phone that is not an Egyptian mobile
   (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted).
+- **English digits only (DECIDED 2026-12-24, owner: "no only english").** A phone or an order number is written in
+  English digits (0-9). Arabic (٠-٩) and Persian (۰-۹) digits are never accepted or converted, by the page or the
+  server. Typed or pasted, they leave the field as it was, and the field says at once to write the number in English
+  digits, until its value changes. This holds at checkout and on the two tracking fields. GUESS: the sentence does not
+  stop an order when the field already holds a good number.
 - **Delivery fee (GUESS):** per governorate, set in the CMS; seeded at Cairo/Giza 75 and every other governorate 100 —
   OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp` (4,000 since
   2026-12-24).
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
   number **and** the phone; either wrong is the same 404.
+  GUESS 2026-12-24: the seven digits alone, or `SF3432333` without the dash, are read as `SF-3432333`; still only with the phone.
 - **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
 
 ### The hold
@@ -237,7 +260,8 @@ proof file, or another buyer's order. A refusal about stock names the product, n
 ### Spam
 
 - GUESS: writes (`POST /public/shop/orders`, the proof upload) are capped per address — 10 every 10 minutes; reads of
-  an order 60 (`TOO_MANY_REQUESTS`). In memory per instance; loopback is not counted outside production (the test
+  an order 60 (`TOO_MANY_REQUESTS`). A `PRICE_CHANGED` refusal is not counted, because our price moved and not the buyer
+  (GUESS 2026-12-24: at most 10 of those in 10 minutes, so a script gains nothing by it). In memory per instance; loopback is not counted outside production (the test
   suites). Cloudflare Turnstile only if fake orders appear.
 - The gateway passes on the visitor's own address and only that one. Until 2026-12-24 it passed none, so the API counted all
   buyers together and ten orders in ten minutes would have closed checkout for everybody.

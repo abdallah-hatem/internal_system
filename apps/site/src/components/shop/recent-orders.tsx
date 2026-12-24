@@ -1,0 +1,37 @@
+'use client';
+
+import { useLocale, useTranslations } from 'next-intl';
+import { Forward, Icon } from '@/components/ui/icons';
+import { Link } from '@/i18n/navigation';
+import type { Locale } from '@/i18n/routing';
+import { formatDay } from '@/lib/dates';
+import { recentOrders } from '@/lib/recent-orders';
+import { useMounted } from '@/lib/use-mounted';
+
+/** "Your last order SF-…, continue": the orders placed on this device. Opening one still asks for the phone. */
+export function RecentOrders({ most, className = '' }: { most: number; className?: string }) {
+  const t = useTranslations('track');
+  const locale = useLocale() as Locale;
+  const mounted = useMounted();
+  const orders = mounted ? recentOrders().slice(0, most) : [];
+  if (orders.length === 0) return null;
+  return (
+    <ul className={`card divide-y divide-line py-1! ${className}`} data-testid="recent-orders">
+      {orders.map((o, i) => (
+        <li key={o.number}>
+          <Link href={`/order/${o.number}`} className="flex min-h-11 flex-wrap items-center gap-3 py-3 hover:text-red-tx">
+            <Icon name="receipt" className="text-xl text-red-tx" />
+            <span className="flex-1">
+              <b>{t.rich(i === 0 ? 'lastOrder' : 'earlierOrder', { number: o.number, n: (c) => <bdi className="latin whitespace-nowrap">{c}</bdi> })}</b>
+              <span className="block text-sm text-mut">{formatDay(o.at, locale)}</span>
+            </span>
+            <span className="flex items-center gap-1.5 text-sm font-bold">
+              {t('continueOrder')}
+              <Forward />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

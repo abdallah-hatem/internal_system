@@ -106,6 +106,35 @@ test('a lost response after the API commits can be retried without a second orde
   }
 });
 
+test('a delivery fee that changes during checkout is shown and agreed to before anything is ordered', async ({ page, request }) => {
+  const phone = newPhone();
+  const o = await office(request);
+  const settings = await o.settings();
+  await checkout(page);
+  await fill(page, phone);
+  await advancePhone(page, 0);
+  await advancePhone(page, 1);
+  const total = page.locator('.sum .tot .money');
+  await expect(total).toContainText('1,575.00');
+  try {
+    await o.putSettings({ ...settings, deliveryFees: settings.deliveryFees.map((f) => (f.governorate === 'CAI' ? { ...f, feeEgp: '145.00' } : f)) });
+    await place(page).click();
+    const notice = page.locator('#co-price-changed');
+    await expect(notice).toContainText('Delivery: 75.00 EGP before, 145.00 EGP now.');
+    await expect(notice).toContainText('Total: 1,575.00 EGP before, 1,645.00 EGP now.');
+    await expect(notice).toBeInViewport();
+    await expect(total).toContainText('1,645.00');
+    await expect(page).toHaveURL(/\/en\/checkout$/);
+    expect(await o.ordersFor(phone)).toHaveLength(0);
+    await place(page).click();
+    const number = await orderNumber(page);
+    expect((await o.orderByNumber(number)).totalEgp).toBe('1645.00');
+  } finally {
+    await o.putSettings(settings);
+    for (const row of await o.ordersFor(phone)) await o.cancelOpen(row.number);
+  }
+});
+
 test('guest corrects a bad proof, resubmits after rejection and tracks InstaPay through delivery', async ({ page, request, context }) => {
   const phone = newPhone();
   const o = await office(request);
