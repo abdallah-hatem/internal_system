@@ -1,10 +1,12 @@
 import { shopProductSortSchema, type ShopCategory, type ShopProductSort } from '@sf/shared';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
 import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
+import { fontsAhead } from '@/lib/fonts';
 import { pick } from '@/lib/localise';
 import { PagedResults } from './page-link';
 import { Pagination } from './pagination';
@@ -65,6 +67,7 @@ export async function Catalogue({
 
   return (
     <div className="wrap pb-16 catalogue">
+      <FontsAhead files={fontsAhead.list()} />
       {/* The buyer's own words keep their case and direction: only the frame around them is display type. */}
       <header className="perf-panel catalogue-head">
         <span className="only-ph perf-label"><Icon name="grid" />{nav('shop')}</span>

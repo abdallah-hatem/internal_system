@@ -150,6 +150,10 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
 - **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية
   not موتوسيكل, نتصل بك not هنكلّمك. A label that grows in MSA is shortened rather than left to wrap a button
   («أضف للسلة»). Guarded by `apps/site/src/lib/msa-words.test.ts`.
+- **Fonts (2026-12-24).** A page fetches only the font files it draws with: 3 to 8, not all 13. The faces are in
+  `styles/fonts.css`, what a page asks for ahead is in `lib/fonts.ts`. The wordmark and the language switch have files of
+  those letters alone, so changing "S&F", "EN" or "عربي" means making the file again. `tests/fonts.spec.ts` fails on a font
+  fetched and not drawn, or drawn from a wrong address.
 - **Navigation.** At 900 px and above, show Shop, Delivery & Returns, Track Order and Contact Us. The contact link uses the shop’s WhatsApp number and disappears when no number is configured. Keep categories in the catalogue. Below 900 px, retain the five bottom tabs.
 - **Language switch.** Keep EN and عربي in a fixed order, highlight the current language and retain the page and query parameters when switching.
 - **Product photos.** The office and store use the same saved product photos. Show the localized “No photo” state for missing images. The homepage hero artwork is separate.

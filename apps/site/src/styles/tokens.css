@@ -128,7 +128,16 @@
 
 /* Type: Cairo for Arabic, Figtree for English UI; Barlow Condensed for figures and English display; Chakra Petch for readouts. */
 :root {
-  /* Cairo is two self-hosted files (lib/fonts.ts); this is the one family the rest of the CSS names. */
+  /* The faces are in fonts.css. Cairo is two files; --ff-cairo is the one family the rest of the CSS names. */
+  --ff-cairo-arabic: cairoArabic;
+  --ff-cairo-latin: cairoLatin;
+  --ff-figtree: figtree, "figtree Fallback";
+  --ff-barlow: barlow, "barlow Fallback";
+  --ff-chakra: chakra, "chakra Fallback";
+  --ff-archivo: archivo, "archivo Fallback";
+  /* The language switch: the other language's name comes from a file of those letters alone. */
+  --ff-lang-en: langEn;
+  --ff-lang-ar: var(--ff-cairo);
   --ff-cairo: var(--ff-cairo-latin), var(--ff-cairo-arabic);
   --latin: var(--ff-cairo-arabic), var(--ff-figtree), system-ui, -apple-system, "Segoe UI", sans-serif;
   --ui: var(--ff-cairo), "Noto Sans Arabic", "Geeza Pro", Tahoma, system-ui, sans-serif;
@@ -145,6 +154,8 @@
   --dur-slow: 400ms;
 }
 html[lang="en"] {
+  --ff-lang-en: var(--ff-figtree);
+  --ff-lang-ar: langAr;
   /* Arabic typed or shown on /en (a name, an address) gets Cairo, not a system font. Cairo's Arabic half comes first:
      its unicode-range is Arabic only, so Latin still falls through to Figtree — after Figtree, Figtree's own
      metric-adjusted Arial fallback (which has Arabic glyphs) would catch the Arabic first. */

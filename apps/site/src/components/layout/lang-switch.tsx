@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
+import { LANGUAGE_NAMES } from '@/lib/drawn-words';
 
 function LanguageLink({ locale, label }: { locale: Locale; label: string }) {
   const t = useTranslations('nav');
@@ -24,7 +25,7 @@ export function LangSwitch() {
   return (
     <div className="lang" dir="ltr">
       {(['en', 'ar'] as const).map(locale => {
-        const label = locale === 'en' ? 'EN' : 'عربي';
+        const label = LANGUAGE_NAMES[locale];
         return current === locale ? (
           <span key={locale} lang={locale} aria-current="true">{label}</span>
         ) : (

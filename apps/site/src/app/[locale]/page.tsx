@@ -1,5 +1,6 @@
 import type { ShopProduct } from '@sf/shared';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
 import { Suspense } from 'react';
 import { Lamp, Lamps } from '@/components/shop/lamps';
@@ -11,6 +12,7 @@ import { Forward, Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
+import { fontsAhead } from '@/lib/fonts';
 import { pick } from '@/lib/localise';
 
 export const revalidate = 120;
@@ -32,6 +34,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
 
   return (
     <>
+      <FontsAhead files={fontsAhead.home(locale)} />
       <div className="wrap only-ph home-search">
         <Suspense fallback={null}><SearchBox variant="hero" /></Suspense>
       </div>

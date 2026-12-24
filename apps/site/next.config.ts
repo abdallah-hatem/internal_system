@@ -39,7 +39,12 @@ const allowsLocal = hosts.some(
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // @sf/shared lives two folders up (packages/shared), linked by npm.
-  turbopack: { root: path.join(__dirname, '../..') },
+  turbopack: {
+    root: path.join(__dirname, '../..'),
+    // lib/fonts.ts imports a font as `x.woff2?url` for its address, to ask for it ahead. Only those: a rule for every
+    // .woff2 leaves the addresses in styles/fonts.css as they were written, and they lead nowhere.
+    rules: { '*.woff2': { condition: { query: /url/ }, type: 'asset' } },
+  },
   outputFileTracingRoot: path.join(__dirname, '../..'),
   // The server image runs only the files Next.js traces. Local runs keep the default output.
   ...(process.env.BUILD_STANDALONE === '1' ? { output: 'standalone' as const } : {}),

@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { BootScript } from '@/components/layout/boot-script';
+import { FontsAhead } from '@/components/layout/fonts';
 import { Footer } from '@/components/layout/footer';
 import { SearchProvider } from '@/components/layout/header-search';
 import { Header } from '@/components/layout/header';
@@ -12,8 +13,8 @@ import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/close
 import { TapFeedback } from '@/components/layout/tap-feedback';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
+import { fontsAhead } from '@/lib/fonts';
 import { api } from '@/lib/api';
-import { fontVariables } from '@/lib/fonts';
 import { DEFAULT_THEME } from '@/lib/theme';
 import { pick, siteUrl } from '@/lib/localise';
 
@@ -54,9 +55,10 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const brand = config ? pick(locale, config.brandNameEn, config.brandNameAr) : 'S&F';
 
   return (
-    <html {...htmlAttrs(locale)} className={fontVariables} data-theme={DEFAULT_THEME} suppressHydrationWarning>
+    <html {...htmlAttrs(locale)} data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
         <BootScript />
+        <FontsAhead files={fontsAhead.every(locale)} />
       </head>
       <body>
         <NextIntlClientProvider>

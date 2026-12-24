@@ -1,3 +1,4 @@
+import { FontsAhead } from '@/components/layout/fonts';
 import { ProductCard } from '@/components/shop/product-card';
 import { ProductView } from '@/components/shop/product-view';
 import { productSpecs } from '@/lib/product-specs';
@@ -7,6 +8,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE, isNotFound } from '@/lib/api';
+import { fontsAhead } from '@/lib/fonts';
 import { pick, productName, siteUrl } from '@/lib/localise';
 import { relatedProducts } from '@/lib/related';
 import { alternates } from '@/lib/seo';
@@ -71,6 +73,7 @@ export default async function ProductPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p, locale)).replace(/</g, '\\u003c') }} />
+      <FontsAhead files={fontsAhead.product(locale)} />
       <ProductView product={p} config={config} />
       {others.length > 0 && (
         <section className="sec wrap related" aria-labelledby="related-h">

@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/ui/icons';
+import { WORDMARK } from '@/lib/drawn-words';
 import { whatsappLink } from '@/lib/localise';
 
 export async function ClosedBand({ maintenance = false }: { maintenance?: boolean }) {
@@ -18,7 +19,7 @@ function Brand() {
   return (
     <span className="brand" aria-hidden="true">
       <span className="brand-bars" />
-      <span className="brand-word">{'S&F'}</span>
+      <span className="brand-word">{WORDMARK}</span>
     </span>
   );
 }

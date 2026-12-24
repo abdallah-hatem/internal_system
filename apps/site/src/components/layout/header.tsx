@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Link } from '@/i18n/navigation';
 import { Icon } from '@/components/ui/icons';
+import { WORDMARK } from '@/lib/drawn-words';
 import { HeaderNav } from './header-nav';
 import { SearchBox } from './header-search';
 import { LangSwitch } from './lang-switch';
@@ -22,7 +23,7 @@ export async function Header({ whatsapp = '', brand, minimal = false }: { whatsa
           <Link href="/" className="brand" aria-label={brand}>
             <span className="brand-bars" aria-hidden="true" />
             <span className="brand-word" aria-hidden="true">
-              {'S&F'}
+              {WORDMARK}
             </span>
           </Link>
           {!minimal && <HeaderNav whatsapp={whatsapp} />}
