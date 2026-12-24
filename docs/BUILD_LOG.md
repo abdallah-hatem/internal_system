@@ -13,8 +13,11 @@
 - **`feature/store-checkout` merged** (512b42a5). A total that moved during checkout is refused (`PRICE_CHANGED`) with the new figures, and the buyer accepts it before anything is ordered; that refusal does not count against their ten tries. The last three order numbers stay on the buyer's device for 30 days, on Track and on an empty cart. Arabic digits are not taken and the field says why. "3432333" finds SF-3432333. No migration. Its guesses are marked in §24.
 - **Checkout says how long delivery takes** once a governorate is chosen (`shopDeliveryDays`), and the currency no longer drops to its own line in the changed-total notice.
 - **Office static checks repaired and put in CI** (69e7773c): the `unit/*.test.mjs` guards never ran on GitHub, and 13 had been failing unseen. Most were out of date (Payments is back in the menu); real ones fixed: two Arabic hints with Arabic digits, product editor fields with no example.
-- **Checked on the merged branch:** store unit tests 271, office 2,845 and 131 static checks, API shop, website and common 1,179, five database specs 41, types and lint clean; a phone walk of checkout with a price change in the middle. Browser tests run on GitHub after the push.
-- **Still to merge:** `feature/store-orders`.
+- **`feature/store-orders` merged** (425d77da). A transfer picture is still taken for 7 days after the order ran out, and the order goes ahead only if the stock is still there (`SHOP_PAID_LATE_NO_STOCK`); a cash buyer who keeps part pays for that part and the full delivery fee (`SHOP_CASH_CHANGED`); cancelling a paid order asks what happened to the money and tells the buyer (`SHOP_MONEY_ANSWER_REQUIRED`). No migration. Guesses marked in §24: the 7 days, a late order with no stock ends Expired, no delivery fee when everything comes back.
+- **Three faults found on the way that also touched the office:** two returns saved at once could bring back the same unit; a payment typed in at the moment of Delivered counted twice; cancelling a partly returned sale put its units back twice. The last is now refused on Sales (`ORDER_PARTLY_RETURNED`): record a return for the rest. `scripts/check-data.sh` 40.4 looks for it.
+- **Phone and email on the order page**, beside WhatsApp.
+- **Checked on the fully merged branch (425d77da):** store unit tests 289; API 2,930 (811 database tests skipped there); office 2,868 and 131 static checks; 15 database specs, each on its own database, all pass; types clean, lint without errors. Browser tests run on GitHub after the push. No pictures taken yet of the new order-page states.
+- **Not pushed.** The five columns go on the live database first, on their own; then the push; then the store email in live settings.
 - **Left as it is:** the headset in the home page's dial is a drawing of none of ours; the owner has been told.
 
 ### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`
@@ -33,7 +36,9 @@
 - **Guesses to confirm:** a purchase order saved with no rate is saved at 1 (open in docs §15). A purchase order cannot be edited, as before. Deleting a shipping provider does not check the handovers that name it as forwarder.
 - **Browser tests run only on GitHub** (owner, 2026-12-24: "e2e testing are done on git right not here", "here just quick tests"). Locally: unit tests, types and lint.
 - **Store settings** (owner): WhatsApp number and InstaPay address saved on the live shop. Still empty: the InstaPay account name. The shop stays closed.
-- **Live** 03:01 Cairo, 24 December (e545031d), API, store and office; every address answers. CI run 51471644758 still running.
+- **Live** 03:01 Cairo, 24 December (e545031d), API, store and office; every address answers.
+- **CI run 51471644758 on it failed: 22 browser tests and 12 pictures.** One real fault: every list jumped down as its rows landed, because the results line appeared with them (12 tests); fixed in `list-toolbar.tsx` with a unit test seen to fail first. The rest were out of date: one settlement test looked for the old question and left a settlement approved, which broke the next four; four alignment tests did not know the centred count box; one ledger test looked for the category outside Filters; the 12 pictures showed the old design and were replaced after looking at both languages. Fixed on `feature/store-opening` (1cec8065); GitHub confirms after the push.
+- **Dropdowns and the filter panel** (owner: "filtered dropdowns and dropdowns ingeneral needs redesign mockup now"): three working options on the page "Office dropdowns", A One piece, B Night, C Tiles. Waiting for his pick; nothing built.
 - **Store audit and a comparison with live shops** asked for by the owner: done, entry above.
 
 ### 2026-12-22 — Dashboard as a briefing, one dark, white by default, on `prod`
