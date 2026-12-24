@@ -2,8 +2,9 @@ import { SHOP_ORDER_NUMBER_RE } from '@sf/shared';
 import { deviceStorage, readJson } from './storage';
 
 /**
- * The last few orders placed on this device, so a guest who closed the page to
- * pay can find theirs again (§24, 2026-12-24). The number and the date only:
+ * The last few orders placed or opened on this device, so a guest who closed the
+ * page to pay, or came back by a link on another phone, can find theirs again
+ * (§24, 2026-12-24). The number and the date only:
  * never the phone, the name or the address. The number opens nothing without
  * the phone it was placed with.
  */
@@ -14,7 +15,7 @@ const KEEP_DAYS = 30;
 
 export interface RecentOrder {
   number: string;
-  /** When it was placed, by this device's clock. */
+  /** When it was placed. */
   at: string;
 }
 
@@ -37,10 +38,12 @@ export function recentOrders(now = Date.now()): RecentOrder[] {
   return kept;
 }
 
-export function rememberOrder(number: string, now = Date.now()): void {
-  if (!SHOP_ORDER_NUMBER_RE.test(number)) return;
+/** `placed` is the order's own day: opening an old one does not make it the last order. */
+export function rememberOrder(number: string, placed = Date.now(), now = placed): void {
+  if (!SHOP_ORDER_NUMBER_RE.test(number) || !(now - placed < KEEP_DAYS * DAY)) return;
   const others = recentOrders(now).filter((o) => o.number !== number);
-  save([{ number, at: new Date(now).toISOString() }, ...others].slice(0, KEEP));
+  const all = [{ number, at: new Date(placed).toISOString() }, ...others];
+  save(all.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, KEEP));
 }
 
 export function forgetRecentOrders(): void {

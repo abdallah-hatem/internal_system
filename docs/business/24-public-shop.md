@@ -57,8 +57,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   InstaPay means leaving the page, and a guest who closed it had lost the number. The browser now keeps the last 3
   orders placed on it for 30 days: the number and the date only, never the phone, name or address. Track lists them
   ("Your last order SF-…, Continue") and the empty cart offers the last one. Opening one still asks for the phone when
-  the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them;
-  an order opened from Track but placed elsewhere is not added.
+  the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them.
+  An order placed elsewhere is added once it is opened here with the right mobile (2026-12-24, owner asked to have it back
+  in the browser from their history, which no browser lets a site read), by the day it was placed, so an old one does not
+  become "your last order".
 - **Finding the place on the delivery map (2026-12-24, owner: "there should be a searchbar for user to search for his
   place").** The map opens on the governorate the buyer chose, and they can search it by area, street or building. The pin
   stays optional and must still be confirmed. GUESS: only a building takes the pin; an area or a street moves the map and

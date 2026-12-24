@@ -37,6 +37,21 @@ describe('the orders kept on this device', () => {
     expect(numbers()).toEqual(['SF-1000003', 'SF-1000004', 'SF-1000002']);
   });
 
+  it('one opened again takes its place by the day it was placed, not the day it was opened', () => {
+    rememberOrder('SF-1000003', now);
+    rememberOrder('SF-1000001', now - 5 * DAY, now);
+    rememberOrder('SF-1000002', now - 2 * DAY, now);
+    expect(numbers()).toEqual(['SF-1000003', 'SF-1000002', 'SF-1000001']);
+    // A fourth, older than the three kept, does not push one of them out.
+    rememberOrder('SF-1000000', now - 9 * DAY, now);
+    expect(numbers()).toEqual(['SF-1000003', 'SF-1000002', 'SF-1000001']);
+  });
+
+  it.each([['older than 30 days', now - 31 * DAY], ['with no readable date', NaN]])('one %s is not kept', (_what, placed) => {
+    rememberOrder('SF-1000001', placed, now);
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   it('forgets one after 30 days, from the device as well as the page', () => {
     rememberOrder('SF-1000001', now);
     rememberOrder('SF-1000002', now + DAY);

@@ -1,8 +1,9 @@
 import type { PublicShopOrder, ShopOrderStatus } from '@sf/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { formatDateTime } from '@/lib/dates';
 import { rememberOrderPhone } from '@/lib/session';
 import { config } from '@/test/fixtures';
@@ -326,6 +327,30 @@ describe('reaching the shop from an order', () => {
     cleanup();
     await open(order('COD', 'SHIPPED'), 'en', { whatsappNumber: '', phoneNumber: '  ' });
     expect(screen.queryByTestId('order-contact')).toBeNull();
+  });
+});
+
+/** Owner 2026-12-24: "see his order so we can put in local storage ?" A browser hides its history; the order's own page may keep it. */
+describe('an order opened on another phone is kept there too', () => {
+  const kept = () => localStorage.getItem('sf-recent-orders');
+  beforeEach(() => localStorage.clear());
+
+  it('with the right mobile: its number and the day it was placed, and nothing about the buyer', async () => {
+    const o = order('COD', 'CONFIRMED');
+    vi.mocked(api.order).mockResolvedValue(o);
+    renderIntl(<OrderView number={NUMBER} config={orderConfig} />, 'en');
+    expect(kept()).toBeNull();
+    await userEvent.type(await screen.findByRole('textbox'), `${PHONE}{Enter}`);
+    await screen.findByTestId('order-status');
+    expect(JSON.parse(kept()!)).toEqual([{ number: NUMBER, at: new Date(o.createdAt).toISOString() }]);
+  });
+
+  it('with the wrong mobile: nothing is kept', async () => {
+    vi.mocked(api.order).mockRejectedValue(new ApiError('NOT_FOUND', 'no', 404));
+    renderIntl(<OrderView number={NUMBER} config={orderConfig} />, 'en');
+    await userEvent.type(await screen.findByRole('textbox'), '01099999999{Enter}');
+    await screen.findByText(en.order.notFound);
+    expect(kept()).toBeNull();
   });
 });
 
