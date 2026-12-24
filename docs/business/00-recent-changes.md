@@ -13,7 +13,7 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
-**The store: a way back to an order, a search on the map, and free delivery off** — 2026-12-24, owner. Not live yet;
+**The store: a way back to an order, a search on the map, and free delivery off** — 2026-12-24, owner. Live the same day;
 guesses marked in §24.
 
 - "how can guest that did not copy the order code know anything ?": the order page offers "Save my order on WhatsApp".

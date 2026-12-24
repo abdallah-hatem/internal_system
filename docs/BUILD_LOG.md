@@ -3,7 +3,9 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
-### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Built, in review, not pushed
+### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Live 14:50 Cairo
+
+Pushed 14:41 as `53a0c377` at the owner's word ("yes push it live and add the privacy line"); no database change; every address checked. GitHub run 51587124615 started with it. The privacy page on the real and the practice shop says, in both languages, that map search words go to Photon.
 - **Free delivery is off** on the real and the practice shop (owner: "just turn it off now"): the amount is empty, and its sentence is gone from the Delivery and returns page in both languages. The feature is kept.
 - **Stuck on dark** (owner, on practice): changing the language built `<html>` dark again, and the button did nothing until React had started (2 s on a fast line, 8 s on a weak one). The `<head>` script holds the choice and takes the press now.
 - **Fonts cut** (owner: "yes cut the store fonts and show me before and after"). On a phone's first visit:
