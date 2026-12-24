@@ -445,7 +445,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .fld .hint-s { display: block; font-size: 12px; color: var(--mut); margin-top: 6px; }
 .fld .err { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; font-weight: 700; color: var(--redtx); margin-top: 6px; }
 .in { width: 100%; min-height: 54px; border-radius: 12px; background: var(--field); border: 1.5px solid var(--line2); padding-inline: 14px; font-size: 16px; color: var(--fg); font-weight: 600; display: flex; align-items: center; gap: 8px; position: relative; }
-.in:focus-within { border-color: var(--red); box-shadow: 0 0 0 4px var(--glow-soft); }
+.in:focus-within { border-color: var(--fg); box-shadow: 0 0 0 1.5px var(--fg); }
+/* Red is for a mistake only (owner 2026-12-24), focused or not. */
 .in.bad { border-color: var(--red); }
 /* dir="auto" reads an empty field as left to right, which puts an Arabic hint at the wrong end. */
 [dir="rtl"] .in:not(.ltr) :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }
@@ -453,8 +454,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .shop-select { cursor: pointer; justify-content: space-between; text-align: start; }
 .shop-select[data-placeholder] { color: var(--mut); }
 .shop-select:disabled { opacity: .6; cursor: not-allowed; }
-.shop-select[data-state="open"] { border-color: var(--red); box-shadow: 0 0 0 4px var(--glow-soft); }
-.shop-select[data-state="open"] .ic { color: var(--redtx); transform: rotate(180deg); }
+.shop-select[data-state="open"]:not(.bad) { border-color: var(--fg); box-shadow: 0 0 0 1.5px var(--fg); }
+.shop-select[data-state="open"] .ic { transform: rotate(180deg); }
 .shop-options {
   z-index: 100; width: var(--radix-select-trigger-width);
   max-height: min(340px, var(--radix-select-content-available-height));
