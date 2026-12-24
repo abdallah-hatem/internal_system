@@ -75,6 +75,7 @@ export function QtyStepper({
         <Minus className="size-3.5" />
       </button>
       <input
+        data-count-box=""
         id={id}
         type="text"
         inputMode="decimal"

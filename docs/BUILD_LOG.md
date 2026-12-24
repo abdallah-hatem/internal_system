@@ -3,7 +3,7 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
-### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups` (not pushed)
+### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`
 
 - **Product picture slide live** 00:07 Cairo (10c9ccfe); CI run 51447398595 passed in full, with no Vercel mark.
 - **Survey of what still had the old design** (owner), then mockups of all of it; his picks: Suppliers A, Shipping providers A, Lenders A, one lender A, purchase order B, shipping leg C, the only design shown for every other pop-up, filters B (one Filters button, one Sort button), buttons "Racing" on main buttons only (taken back later that day, below). In words in `docs/DESIGN.md`; the mockups go once this ships.
@@ -12,6 +12,14 @@
 - **One Filters and one Sort button on every list** (`list-toolbar.tsx`): a box under the button on a computer, the sheet on a phone. What the list opens on is said in words beside the count; Clear all resets the order too; a filter value nobody offers no longer counts as one. The old pills, always-open date fields and per-list Clear all are gone (guard in `list-toolbar.test.tsx`).
 - **Main buttons are normal** (owner, same day: "i dont like the racing button, I need normal one"). Racing was built and taken off before anything was pushed. What stays is one shared main button, `.main-button` in globals.css: before, each screen drew its own, in two reds at night. Guard: `main-button.test.tsx`. The big button at the foot of a phone pop-up lost its slanted capitals too; pop-up titles keep them.
 - **Browser tests** open filters through `openFilters`, `pickFilter` and `sortBy` in `tests/support/ui.ts` (16 files moved over, not yet run: they run on GitHub).
+- **Helpers merged.** A: Suppliers, Shipping providers, Lenders and one lender as cards, with what was bought, carried and owed (new figures from the API, so the API must ship with or before the office). B: a purchase order fills in its slip as it is typed; a shipping leg is added by tapping answers; the shipment pop-ups. C: change status, leftovers, damage, funding, partner money, samples, lower a price, pay out, contracts and the small confirmations.
+- **One of each shared part afterwards.** Every "are you sure?" is `ConfirmDialog` with what stops, goes back and stays (`outcome-list.tsx`), and a refusal is said inside the pop-up. Cancel an order, write off samples, reverse a payment and reverse a ledger entry moved to it last (`confirm-money.test.ts`). One Cancel button, guarded.
+- **Wrong figures found on the way and fixed:** a discount given as a percentage was taken off as an amount, on the purchase order card and in a new cycle's running total; a supplier's refunds were never listed; a double click could save an order twice.
+- **Also fixed:** a lender's name had one letter's width on a phone; a delete the server would refuse is off, with the reason; Arabic in large figures fell to Arial (`fonts.test.ts`); a count box shows its number in the middle.
+- **Guesses to confirm:** a purchase order saved with no rate is saved at 1 (open in docs §15). A purchase order cannot be edited, as before. Deleting a shipping provider does not check the handovers that name it as forwarder.
+- **Browser tests run only on GitHub** (owner, 2026-12-24: "e2e testing are done on git right not here", "here just quick tests"). Locally: unit tests, types and lint.
+- **Store settings** (owner): WhatsApp number and InstaPay address saved on the live shop. Still empty: the InstaPay account name. The shop stays closed.
+- **Store audit and a comparison with live shops** asked for by the owner; running.
 
 ### 2026-12-22 — Dashboard as a briefing, one dark, white by default, on `prod`
 
@@ -134,7 +142,7 @@
 - **CI run 51170387632 (cb036b3f, 2026-12-23): 1,340 passed, 11 failed, 20 pictures differ.** No fault in the money: nine tests
   still looked for the old New order row, one read an empty hidden element, two found the arrow cursor on the chosen language
   (fixed). The 20 pictures are the approved redesigns, looked at and taken as the new references.
-- **Before the shop opens:** its WhatsApp number in Website CMS is still the placeholder 201000000000.
+- **Before the shop opens:** its WhatsApp number in Website CMS was the placeholder 201000000000 (set 2026-12-24).
 - **Browser tests run on GitHub only** (owner, 2026-12-22): on the Mac, only small quick tests.
 - **Docs brought up to date** (owner, 2026-12-22): design guide (controls, lists, the layout of each page), where things
   stand (the two systems), releases without CI, the rules index and its change list.
@@ -648,7 +656,7 @@ branch only (GUESS); one short heading per samples order instead of a sentence r
 State of the product and of production's data: `docs/where-things-stand.md`.
 
 ## Waiting on the owner
-- **Shop, before launch:** the InstaPay address, account name and QR; delivery fees per governorate and who delivers;
+- **Shop, before launch:** the InstaPay account name (the address was set 2026-12-24; the QR is optional); delivery fees per governorate and who delivers;
   the domain; an email provider key (Resend or similar) if buyers should get email. — 2026-12-17
 - Every guess the system is built on and every open question (88 items) is on the Rules Review page,
   `https://claude.ai/artifact/Dcr2nHwoT8gygvVhu3bBrG`; his answers are saved in its database (`answers`, one document per

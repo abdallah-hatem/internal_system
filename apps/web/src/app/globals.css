@@ -489,6 +489,10 @@ input:is([inputmode="decimal"], [inputmode="numeric"], [type="number"]) {
 [dir="rtl"] input[dir="ltr"]:is([inputmode="decimal"], [inputmode="numeric"], [type="number"]) {
   text-align: right;
 }
+/* The one exception: a count between its − and + sits in the middle of them (QtyStepper). */
+input[data-count-box]:is([inputmode="decimal"], [inputmode="numeric"]) {
+  text-align: center;
+}
 
 /* Toast animation */
 /* The empty list's rev counter (components/ui/idle-gauge.tsx): one sweep, then zero. */
