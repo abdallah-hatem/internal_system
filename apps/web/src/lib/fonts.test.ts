@@ -12,6 +12,12 @@ describe('the fonts', () => {
 
   it('are all here', () => expect(faces.length).toBeGreaterThanOrEqual(5));
 
+  // next/font's default is 'swap': the installed app opened in a stand-in font and its text changed shape five times in
+  // the first second, once for each file (owner 2026-12-24).
+  it('none is drawn in a stand-in first', () => {
+    for (const face of faces) expect(face.slice(0, face.indexOf('});'))).toContain("display: 'block'");
+  });
+
   it('none that Arabic can reach has an Arial fallback before Cairo', () => {
     for (const face of faces) {
       const name = face.match(/variable: '([^']+)'/)![1];

@@ -202,7 +202,9 @@ export function Dialog({
       // the home indicator's height under its buttons on a card that never
       // reached the bottom edge — an empty strip on every phone (owner 2026-10-17).
       className={cn(
-        'fixed inset-0 z-[60] flex items-center justify-center overflow-hidden p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]',
+        // `clip`, not `hidden`: hidden still scrolls when asked, and a list that brings its chosen row into view while
+        // the card rides up from under the screen pulled the whole card up, then let it drop (owner 2026-12-24).
+        'fixed inset-0 z-[60] flex items-center justify-center overflow-clip p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]',
         'max-sm:items-end max-sm:px-2.5 max-sm:pt-[calc(1.75rem+env(safe-area-inset-top,0px))] max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]',
         className,
       )}

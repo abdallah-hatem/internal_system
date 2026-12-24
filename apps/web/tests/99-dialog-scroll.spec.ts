@@ -304,3 +304,49 @@ for (const locale of ['en', 'ar'] as const) {
     });
   }
 }
+
+/**
+ * A list opened in a sheet brings its row into view while the sheet is still
+ * riding up from under the screen. The layer behind the card scrolled for it,
+ * so the sheet shot to the top of the phone and dropped back (owner 2026-12-24).
+ */
+test.describe('A dropdown on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const chosen of [false, true]) {
+    test(`TC-DLG-${chosen ? '31' : '30'} its sheet rides up and stops, never higher, with ${chosen ? 'the last row' : 'nothing'} chosen`, async ({ page }) => {
+      await login(page);
+      await page.goto(`${BASE}/en/products/new`);
+      const field = page.locator('div:has(> input[name="category"]) [data-slot="select-trigger"]');
+      if (chosen) {
+        await field.tap();
+        await page.getByRole('option').last().tap();
+        await expect(page.locator('[data-dialog-card]')).toHaveCount(0);
+      }
+
+      // Every frame of the ride: where the card's top is, and how far its layer was scrolled.
+      const ride = page.evaluate(
+        () =>
+          new Promise<{ top: number; scrolled: number }[]>((done) => {
+            const frames: { top: number; scrolled: number }[] = [];
+            const until = performance.now() + 2500;
+            const frame = () => {
+              const card = document.querySelector('[data-dialog-card]');
+              if (card) frames.push({ top: card.getBoundingClientRect().top, scrolled: card.parentElement!.scrollTop });
+              if (performance.now() < until) requestAnimationFrame(frame);
+              else done(frames);
+            };
+            requestAnimationFrame(frame);
+          }),
+      );
+      await field.tap();
+      const frames = await ride;
+
+      expect(frames.length, 'the sheet was seen').toBeGreaterThan(3);
+      const rest = frames[frames.length - 1].top;
+      expect(Math.max(...frames.map((f) => f.scrolled)), 'its layer never scrolled').toBe(0);
+      expect(Math.min(...frames.map((f) => f.top)), 'it never went above where it stops').toBeGreaterThanOrEqual(rest - 2);
+      if (chosen) await expect(page.locator('[data-chosen]')).toBeInViewport();
+    });
+  }
+});

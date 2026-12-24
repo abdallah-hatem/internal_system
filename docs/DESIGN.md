@@ -18,6 +18,7 @@
 ## Typography
 - **Display headings (EN):** Barlow Condensed Bold/ExtraBold, uppercase on `h1`/`h2`, tight tracking.
 - **UI & Tabular Numbers (EN):** Figtree (500–800) with `tabular-nums lining-nums`.
+- **Text waits for its own font** (`display: 'block'` in `lib/fonts.ts`), never a stand-in that is then swapped (owner 2026-12-24).
 - **Arabic (RTL):** Cairo (500–900), normal case, generous line-height, never skewed or tightly tracked.
 - **Brand wordmark:** Archivo skewed italic with three racing-red vertical stripes.
 
