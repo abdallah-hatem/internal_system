@@ -231,9 +231,11 @@ export default function CategoriesPage() {
       <PhoneSheet>
       {/* Search Toolbar */}
       <ListToolbar {...list.toolbar} search={{ value: list.search, onChange: list.setSearch, placeholder: t('search') }}>
-        {!searching && parents.length > 0 && (
-          <button type="button" data-testid="toggle-all"
-            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:h-10 sm:flex-initial"
+        {/* Drawn while they load too: on a phone it has a row of its own, and
+            coming late it pushed every card down under the finger. */}
+        {!searching && (isLoading || parents.length > 0) && (
+          <button type="button" data-testid="toggle-all" disabled={isLoading}
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default disabled:bg-card disabled:text-muted-foreground sm:h-10 sm:flex-initial"
             onClick={() => setCollapsed(allClosed ? [] : parents)}>
             {t(allClosed ? 'expandAll' : 'collapseAll')}
           </button>

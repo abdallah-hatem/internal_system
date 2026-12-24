@@ -30,6 +30,8 @@ const list = vi.hoisted(() => ({
   total: 0,
   search: '',
   filtered: false,
+  isLoading: false,
+  parentIds: undefined as undefined | string[],
   setSearch: vi.fn(),
   clear: vi.fn(),
   options: undefined as undefined | { path: string; queryKey: string },
@@ -40,8 +42,8 @@ vi.mock('@/lib/server-list', () => ({
     return {
       rows: list.rows,
       total: list.total,
-      meta: {},
-      isLoading: false,
+      meta: { parentIds: list.parentIds },
+      isLoading: list.isLoading,
       reloading: false,
       filtered: list.filtered,
       search: list.search,
@@ -57,7 +59,7 @@ vi.mock('@/lib/server-list', () => ({
 
 afterEach(() => {
   cleanup();
-  Object.assign(list, { rows: [], total: 0, search: '', filtered: false, options: undefined });
+  Object.assign(list, { rows: [], total: 0, search: '', filtered: false, isLoading: false, parentIds: undefined, options: undefined });
   list.setSearch.mockReset();
   list.clear.mockReset();
 });
@@ -125,5 +127,32 @@ describe('Categories search (§3)', () => {
     show('en');
     expect(screen.getByText(en.categories.emptyTitle)).toBeTruthy();
     expect(screen.queryByText(en.common.noMatch)).toBeNull();
+  });
+});
+
+describe('Collapse all holds its place (CI 2026-12-24: at 390px the cards landed a row lower than their skeletons)', () => {
+  const button = () => screen.queryByTestId('toggle-all') as HTMLButtonElement | null;
+
+  it('is there while the categories load, but does nothing yet; then it works', () => {
+    list.isLoading = true;
+    show('en');
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.textContent).toBe(en.categories.collapseAll);
+    cleanup();
+    Object.assign(list, { isLoading: false, parentIds: ['c1'], rows: [category('c1', 'Helmets', 'خوذ')], total: 1 });
+    show('en');
+    expect(button()?.disabled).toBe(false);
+    fireEvent.click(button()!);
+    expect(button()?.textContent).toBe(en.categories.expandAll);
+  });
+
+  it('is not there for a search, loading or loaded, nor with nothing to collapse', () => {
+    Object.assign(list, { isLoading: true, search: 'خوذ', filtered: true });
+    show('en');
+    expect(button()).toBeNull();
+    cleanup();
+    Object.assign(list, { isLoading: false, search: '', filtered: false, parentIds: [] });
+    show('en');
+    expect(button()).toBeNull();
   });
 });
