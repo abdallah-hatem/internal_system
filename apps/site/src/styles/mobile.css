@@ -94,6 +94,9 @@
 
 /* Performance: mobile product, checkout and account share the same dial and actions. */
 .buy-action, .checkout-action { display: contents; }
+/* Solid, so nothing shows through the bar, and grey: the reason is the line above it. Placing the order keeps its colour. */
+.checkout-action .btn-red:disabled:not([aria-busy="true"]) { opacity: 1; background: var(--sold); color: var(--mut); box-shadow: none; }
+.checkout-action > :is(.notice, .reload) { margin-top: 12px; }
 @media (max-width: 899.98px) {
   .perf-panel {
     position: relative; isolation: isolate; overflow: hidden; overflow: clip; /* clip: the dial hangs over the edge, and hidden can still be scrolled sideways */ padding: 18px;
@@ -150,6 +153,11 @@
     display: flex; gap: 12px; justify-content: space-between; align-items: center;
     background: var(--carbon); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px #0001;
   }
+  .checkout-action { flex-wrap: wrap; }
+  .checkout-action > :is(.notice, .reload) { flex: 1 0 100%; margin-top: 0; }
+  .checkout-action > .notice { padding: 8px 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .checkout-action > .reload .btn { width: 100%; min-height: 44px; font-size: 14px; }
+  body:has(.checkout-action > :is(.notice, .reload)) { padding-bottom: calc(var(--tab-space) + 200px); }
   .buy-action .money,.checkout-action .money { font-size: 25px; line-height: 1.1; }
   .buy-action .btn,.checkout-action .btn { width: auto; min-width: 47%; min-height: 50px; font-size: 16px; margin: 0; padding-inline: 14px; }
   .checkout-page > .trip,.checkout-page:has(.performance-checkout:not([data-step="0"])) .checkout-identity { display: none; }

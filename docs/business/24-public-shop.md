@@ -74,6 +74,17 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not; while an
   InstaPay order waits to be paid it sits above the transfer picture, before they leave for the bank app; Track says the
   number may be in their WhatsApp chat with us.
+- **Checkout on a phone, after the audit (2026-12-24; the owner approved the points, the details are GUESS).**
+  - Delivery, Payment and Review are stops of the phone's Back button, and a refresh stays on its step. A refresh or
+    Forward never opens a step whose details before it are not right. Neither ever sends an order.
+  - What was typed, how they pay and a confirmed pin stay in that browser tab until the order is placed: through Back,
+    another page, the other language and a refresh. Never on the device. It belongs to the signed-in session or to the
+    guest: signing out clears it, and what a guest typed is not carried into an account they then sign in to. Over saved
+    details, only the fields the buyer changed win. Agreeing to a new total is never remembered.
+  - Why an order was refused, or cannot go on (sold out, no way to pay for this total, prices did not load), is said right
+    above the button and read out. It goes once the buyer changes what it was about.
+  - When nobody can order (the shop is closed, or has no way to pay or no delivery fees), the page says so first and the
+    form is left out, on a computer too. The cart stays, with the way back to the products and WhatsApp.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
@@ -114,7 +125,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **The buyer pays the total they saw, or is asked again (2026-12-24; the owner approved the fix, the details are GUESS).**
   Checkout sends the total it showed, delivery included (`seenTotalEgp`). When the server's own total differs, up or
   down, by any amount, nothing is written and the order is refused `PRICE_CHANGED` with the new goods, fee and total.
-  The page shows those figures, says what each was and is now, and the button becomes "Accept and place order"; only that
+  The page shows those figures, says what each was and is now, and the button becomes "Accept & order"; only that
   press orders, with the same key. It is never the price charged, only a check. An order already placed comes back for
   its key whatever the prices are now.
   - GUESS: the price is checked before the stock and the cash limit, so a new price is never hidden behind another

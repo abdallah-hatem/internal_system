@@ -1,4 +1,4 @@
-import { createShopOrderSchema, type CreateShopOrder, type ShopPaymentMethod } from '@sf/shared';
+import { createShopOrderSchema, type CreateShopOrder, type DeliveryPin, type ShopPaymentMethod } from '@sf/shared';
 import type { CartLine } from './cart';
 
 export type CheckoutField = 'name' | 'phone' | 'governorate' | 'city' | 'line' | 'notes' | 'email' | 'paymentMethod' | 'lines';
@@ -14,6 +14,9 @@ export interface CheckoutInput {
   paymentMethod: ShopPaymentMethod | null;
   website: string;
 }
+
+/** A place on the map: sent with the order only once the buyer confirmed it. */
+export type PinChoice = { point: DeliveryPin; confirmed: boolean };
 
 export const EMPTY_CHECKOUT: CheckoutInput = { name: '', phone: '', governorate: '', city: '', line: '', notes: '', email: '', paymentMethod: null, website: '' };
 
@@ -64,6 +67,19 @@ export function buildOrder(input: CheckoutInput, lines: CartLine[], idempotencyK
   }
   if (signedIn && !input.email.trim()) errors.email = 'required';
   return { ok: false, errors };
+}
+
+/** As the form reads, from the top: the first mistake is the one the buyer meets first. */
+const READING_ORDER: CheckoutField[] = ['name', 'phone', 'governorate', 'city', 'line', 'notes', 'email', 'paymentMethod', 'lines'];
+
+export function firstWrong(errors: Partial<Record<CheckoutField, unknown>>): CheckoutField | undefined {
+  return READING_ORDER.find((f) => errors[f]);
+}
+
+/** Whether the delivery details are all there: everything an order needs but the goods and how they are paid for. */
+export function deliveryDone(input: CheckoutInput, signedIn: boolean): boolean {
+  const built = buildOrder(input, [], '', 'ar', signedIn);
+  return built.ok || Object.keys(built.errors).every((f) => f === 'lines' || f === 'paymentMethod');
 }
 
 function messageFor(field: CheckoutField, code: string, input: CheckoutInput): FieldMessage {

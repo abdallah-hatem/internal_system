@@ -220,8 +220,9 @@ test('closed checkout retains the cart, reopening allows removal and an empty ca
     await o.putSettings({ ...settings, ordersOpen: false });
     await page.reload();
     await expect(page.getByTestId('cart-count')).toHaveText('1');
-    await expect(page.locator('form.co')).toContainText('We are not taking orders right now');
-    await expect(place(page)).toBeDisabled();
+    await expect(page.locator('#main').getByRole('alert')).toContainText('We are not taking orders right now');
+    await expect(page.getByTestId('cart-line')).toHaveCount(1);
+    await expect(place(page)).toHaveCount(0);
   } finally {
     await o.putSettings(settings);
   }

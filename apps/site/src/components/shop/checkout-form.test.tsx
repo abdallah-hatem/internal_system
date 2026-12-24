@@ -224,22 +224,38 @@ describe('checkout', () => {
     expect(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) })).toBeChecked();
   });
 
-  it('with orders closed, Place order is disabled and says why', async () => {
-    renderIntl(<CheckoutForm config={{ ...config, ordersOpen: false }} />);
-    await screen.findAllByRole('link', { name: 'سماعة Y30' });
-    expect(placeButton()).toBeDisabled();
-    expect(screen.getByText(ar.checkout.closed)).toBeInTheDocument();
+  /** Owner 2026-12-24, the phone audit: the whole form was there, and the reason was three screens down. */
+  it.each([
+    ['closed', { ordersOpen: false }, ar.checkout.closed],
+    ['with no way to pay', { instapay: null, codEnabled: false }, ar.checkout.noMethods],
+    ['with no delivery fees', { deliveryFees: [] }, ar.performance.noFees],
+  ])('a shop %s says so before anything else, with no form to fill and nothing to press', async (_why, over, says) => {
+    renderIntl(<CheckoutForm config={{ ...config, ...over }} />);
+    await screen.findByRole('link', { name: 'سماعة Y30' });
+    const reason = screen.getByRole('alert');
+    expect(reason).toHaveTextContent(says);
+    expect(reason.compareDocumentPosition(screen.getByTestId('cart-line')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('button', { name: ar.checkout.place })).toBeNull();
+    expect(screen.queryByText(ar.checkout.holdHint.replace('{minutes}', '20'))).toBeNull();
+    expect(screen.getByRole('link', { name: ar.cart.emptyCta })).toHaveAttribute('href', '/products');
+    expect(screen.getByRole('link', { name: ar.footer.contact })).toHaveAttribute('href', expect.stringContaining('wa.me'));
   });
 
-  it('with orders closed, no hint about paying or our call: there is no order to pay for', async () => {
+  it('a shop that closes while they check out keeps what they typed for when it opens', async () => {
     const user = userEvent.setup();
-    renderIntl(<CheckoutForm config={{ ...config, ordersOpen: false }} />);
+    const at = (ordersOpen: boolean) => <CheckoutForm config={{ ...config, ordersOpen }} />;
+    const first = renderIntl(at(true));
     await screen.findAllByRole('link', { name: 'سماعة Y30' });
-    const holdHint = ar.checkout.holdHint.replace('{minutes}', '20');
-    expect(screen.queryByText(holdHint)).toBeNull();
-    await user.click(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) }));
-    expect(screen.queryByText(ar.checkout.holdHintCod)).toBeNull();
-    expect(screen.getByText(ar.checkout.estimate)).toBeInTheDocument();
+    await fillValid(user);
+    first.unmount();
+    const closed = renderIntl(at(false));
+    expect(await screen.findByText(ar.checkout.closed)).toBeInTheDocument();
+    closed.unmount();
+    renderIntl(at(true));
+    expect(screen.getByLabelText(ar.checkout.name, { exact: false })).toHaveValue('أحمد مصطفى');
+    expect(screen.getByRole('combobox', { name: ar.checkout.governorate })).toHaveTextContent('القاهرة');
   });
 
   it('free-text fields take their direction from what is typed, so Arabic on /en reads in order', async () => {
@@ -467,5 +483,111 @@ describe('checkout: the phone in Arabic digits', () => {
     await user.click(placeButton());
     await waitFor(() => expect(push).toHaveBeenCalled());
     expect(vi.mocked(api.placeOrder).mock.calls[0]![0].buyer.phone).toBe('01012345678');
+  });
+});
+
+/** Owner 2026-12-24, the phone audit: Back, another page, the other language and a refresh emptied the checkout. */
+describe('checkout: what was typed comes back', () => {
+  const saved = { name: 'Saved Name', phone: '01000000000', governorate: 'GIZ', city: 'Dokki', line: '1 Saved Street', email: 'me@example.com' };
+  const field = (name: string) => document.querySelector<HTMLInputElement>(`#co-${name}`)!;
+  const open = async (props: Partial<Parameters<typeof CheckoutForm>[0]> = {}) => {
+    const page = renderIntl(<CheckoutForm config={config} {...props} />, 'en');
+    await screen.findAllByRole('link', { name: 'Y30 Headset' });
+    return page;
+  };
+
+  it('for a guest: every field, how they pay and a confirmed pin; not the robots’ field, and nothing on the device', async () => {
+    const user = userEvent.setup();
+    const page = await open({ initialPin: { lat: 30, lng: 31 } });
+    await user.type(field('name'), 'Ahmed Mostafa');
+    await user.type(field('phone'), '01012345678');
+    await user.type(field('city'), 'Nasr City');
+    await user.type(field('line'), '12 Abbas');
+    await user.type(field('notes'), 'Call first');
+    await user.type(field('email'), 'a@b.co');
+    await user.type(field('website'), 'http://spam');
+    await user.click(screen.getByRole('radio', { name: /Cash on delivery/ }));
+    await user.click(screen.getByRole('button', { name: 'Confirm pin' }));
+    page.unmount();
+    await open({ initialPin: { lat: 30, lng: 31 } });
+    expect(Object.fromEntries(['name', 'phone', 'city', 'line', 'notes', 'email', 'website'].map((f) => [f, field(f).value]))).toEqual({
+      name: 'Ahmed Mostafa', phone: '01012345678', city: 'Nasr City', line: '12 Abbas', notes: 'Call first', email: 'a@b.co', website: '',
+    });
+    expect(screen.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Confirm pin' })).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Ahmed|01012345678|Abbas/);
+  });
+
+  it('over a shopper’s saved details, but only the fields they changed: the rest are read fresh', async () => {
+    const user = userEvent.setup();
+    const page = await open({ sid: 'one', initial: saved });
+    await user.clear(field('city'));
+    await user.type(field('city'), 'Haram');
+    page.unmount();
+    await open({ sid: 'one', initial: { ...saved, name: 'Newer Name' } });
+    expect(field('city')).toHaveValue('Haram');
+    expect(field('name')).toHaveValue('Newer Name');
+  });
+
+  it.each([['another shopper', 'two'], ['a guest', undefined]])('never to %s in the same tab, not even after the first one is back', async (_who, sid) => {
+    const user = userEvent.setup();
+    const first = await open({ sid: 'one' });
+    await user.type(field('name'), 'Ahmed Mostafa');
+    first.unmount();
+    const other = await open({ sid });
+    expect(field('name')).toHaveValue('');
+    other.unmount();
+    await open({ sid: 'one' });
+    expect(field('name')).toHaveValue('');
+  });
+
+  it('a removed pin stays removed, and changing the governorate drops the one that was confirmed', async () => {
+    const user = userEvent.setup();
+    const pin = { lat: 30, lng: 31 };
+    let page = await open({ sid: 'one', initial: saved, initialPin: pin });
+    await user.click(screen.getByRole('button', { name: 'Remove pin' }));
+    page.unmount();
+    page = await open({ sid: 'one', initial: saved, initialPin: pin });
+    expect(screen.queryByRole('button', { name: 'Remove pin' })).toBeNull();
+    page.unmount();
+    clearShopSession();
+    page = await open({ sid: 'one', initial: saved, initialPin: pin });
+    await user.click(screen.getByRole('button', { name: 'Confirm pin' }));
+    await user.click(screen.getByRole('combobox', { name: 'Governorate' }));
+    await user.click(await screen.findByRole('option', { name: 'Cairo' }));
+    page.unmount();
+    await open({ sid: 'one', initial: saved, initialPin: pin });
+    expect(screen.queryByRole('button', { name: 'Remove pin' })).toBeNull();
+  });
+
+  it('not once the order is placed; still there when it was refused', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(new ApiError('NETWORK', 'offline', 0)).mockResolvedValueOnce(placed);
+    const good = { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' };
+    let page = await open({ initial: good });
+    await user.type(field('notes'), 'Call first');
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await screen.findByText(messages.en.errors.NETWORK);
+    page.unmount();
+    page = await open({ initial: good });
+    expect(field('notes')).toHaveValue('Call first');
+    expect(api.placeOrder).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    page.unmount();
+    useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 1 }] });
+    await open({ initial: good });
+    expect(field('notes')).toHaveValue('');
+  });
+
+  it('a refusal says no more once the buyer changed what it was about', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValue(new ApiError('NOT_ENOUGH_STOCK', 'x', 400, { product: 'Y30 Headset' }));
+    await open({ initial: { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' } });
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/isn't enough of Y30/);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Place order' })).toBeEnabled());
+    await user.click(screen.getAllByRole('button', { name: messages.en.product.qtyMore })[0]!);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

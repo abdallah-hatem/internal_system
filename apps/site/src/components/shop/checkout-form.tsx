@@ -2,28 +2,31 @@
 
 import { shopDeliveryDays, SHOP_HOLD_MINUTES, type DeliveryPin, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
 import { Forward, Icon } from '@/components/ui/icons';
 import { RadioCard } from '@/components/ui/radio-card';
 import { Select } from '@/components/ui/select';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, ApiError } from '@/lib/api';
 import { useCart } from '@/lib/cart';
-import { buildOrder, EMPTY_CHECKOUT, type CheckoutField, type CheckoutInput } from '@/lib/checkout';
-import { changedFigures, deliveryFee, freeDeliveryGap, paymentMethods, settleMethod, type Figures } from '@/lib/checkout-rules';
+import { buildOrder, deliveryDone, EMPTY_CHECKOUT, firstWrong, type CheckoutField, type CheckoutInput, type PinChoice } from '@/lib/checkout';
+import { clearDraft, keepInDraft, readDraft } from '@/lib/checkout-draft';
+import { changedFigures, deliveryFee, freeDeliveryGap, noOrders, paymentMethods, settleMethod, type Figures } from '@/lib/checkout-rules';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { nextPhoneValue } from '@/lib/phone';
 import { rememberOrder } from '@/lib/recent-orders';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
 import { useCartProducts } from '@/lib/use-cart-products';
+import { STEP_TITLE, useCheckoutSteps } from '@/lib/use-checkout-steps';
 import { useEnglishDigits } from '@/lib/use-english-digits';
 import { useErrorText } from '@/lib/use-error-text';
-import { pick, productName } from '@/lib/localise';
+import { pick, productName, whatsappLink } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
-import { DeliveryMap, type PinChoice } from './delivery-map';
+import { DeliveryMap } from './delivery-map';
 import { Money } from './money';
+import { OrderSkeleton } from './shop-skeletons';
 
 /** The API refused the total this basket was shown at. Its own figures stand until the basket or the governorate changes. */
 interface PriceChange {
@@ -33,7 +36,10 @@ interface PriceChange {
   wasCod: boolean;
 }
 
-type CheckoutConfig = Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
+/** Refusals about the shop's own settings, which came with the page: it is out of date, so it is read again. */
+const SETTINGS_CHANGED = new Set(['SHOP_CLOSED', 'COD_DISABLED', 'COD_LIMIT', 'INSTAPAY_UNAVAILABLE', 'GOVERNORATE_NOT_DELIVERED']);
+
+type CheckoutConfig = Pick<ShopConfig, 'whatsappNumber' | 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
 export function CheckoutForm({ config, initial, initialPin, sid }: {
   config: CheckoutConfig;
@@ -51,27 +57,21 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const [input, setInput] = useState<CheckoutInput>(() => ({ ...EMPTY_CHECKOUT, ...initial }));
   const phoneDigits = useEnglishDigits();
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
-  const [apiError, setApiError] = useState<string | null>(null);
+  /** Why the order was refused. It stands until the buyer changes something: the basket, a field, how they pay. */
+  const [refusal, setRefusal] = useState<{ basket: string; text: string } | null>(null);
   const [change, setChange] = useState<PriceChange | null>(null);
   const changeNotice = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pin, setPin] = useState<PinChoice | null>(() => (initialPin ? { point: initialPin, confirmed: false } : null));
-  const [step, setStep] = useState(0);
-  const stepTitle = useRef<HTMLHeadingElement>(null);
-  const steps = ['delivery', 'payment', 'review'];
-  function move(to: number) {
-    setStep(to);
-    requestAnimationFrame(() => {
-      stepTitle.current?.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-    });
-  }
+  const who = sid ?? 'guest';
+  const signedIn = Boolean(sid);
   const inFlight = useRef(false);
   const cur = currencyLabel(locale);
 
   // The API's figures over our own estimate: a product read a moment ago may still carry the old price.
   const basket = `${lines.map((l) => `${l.productId}:${l.qty}`).join('|')}@${input.governorate}`;
   const changed = change?.basket === basket ? change : null;
+  const apiError = refusal?.basket === basket ? refusal.text : null;
   const subtotal = changed ? changed.now.goods : estimate;
   const fee = changed ? { piastres: changed.now.delivery, free: changed.now.delivery === 0 } : deliveryFee(config, input.governorate || null, subtotal);
   const total = changed ? changed.now.total : subtotal + (fee?.piastres ?? 0);
@@ -87,55 +87,103 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (change) changeNotice.current?.scrollIntoView({ block: 'center' });
   }, [change]);
 
+  const choosePin = useCallback((next: PinChoice | null) => {
+    setPin(next);
+    keepInDraft(who, { pin: next });
+  }, [who]);
   const update = (k: keyof CheckoutInput, value: string) => {
-    if (k === 'governorate' && value !== input.governorate) setPin(null);
+    if (k === 'governorate' && value !== input.governorate) choosePin(null);
     const taken = k === 'phone' ? phoneDigits.take(input.phone, value, nextPhoneValue) : value;
     setInput((s) => ({ ...s, [k]: taken }));
+    if (k !== 'website') keepInDraft(who, { input: { [k]: taken } });
+    setRefusal(null);
     if (errors[k as CheckoutField]) setErrors((er) => ({ ...er, [k]: undefined }));
   };
 
   const set = (k: keyof CheckoutInput) => (e: { target: { value: string } }) => update(k, e.target.value);
 
-  const governoratesAvailable = config.deliveryFees.length > 0;
-  const blocked = !governoratesAvailable || (!!input.governorate && !govName) || !config.ordersOpen || loading || failed || lines.length === 0 || soldOut.length > 0 || methods.every((m) => !m.available);
+  const stopped = noOrders(config);
+  const payable = methods.some((m) => m.available);
+  const blocked = !!stopped || (!!input.governorate && !govName) || loading || failed || lines.length === 0 || soldOut.length > 0 || !payable;
+  const over = () => t('checkout.codOver', { max: `${formatAmount(config.codMaxTotalEgp ?? '0')} ${cur}` });
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (inFlight.current || blocked) return;
-    setApiError(null);
-    const mobile = window.matchMedia?.('(max-width: 899.98px)').matches;
-    const key = checkoutKey();
-    const built = buildOrder({ ...input, paymentMethod: method }, lines, key, locale, Boolean(sid));
+  /** The order as it stands, or what is wrong with it said beside its field, and where to look. */
+  function check() {
+    const built = buildOrder({ ...input, paymentMethod: method }, lines, checkoutKey(), locale, signedIn);
     if (!built.ok) {
       const shown: Partial<Record<CheckoutField, string>> = {};
       for (const [f, m] of Object.entries(built.errors)) shown[f as CheckoutField] = t(`field.${m}`);
       setErrors(shown);
-      const first = Object.keys(built.errors)[0];
-      if (mobile && step > 0 && first !== 'paymentMethod') move(0);
-      const focus = () => document.getElementById(`co-${first}`)?.focus();
-      if (mobile && step > 0) requestAnimationFrame(focus);
-      else focus();
-      return;
+      return { order: null, wrong: `co-${firstWrong(built.errors)}` };
     }
-    if (pin && !pin.confirmed) {
-      document.getElementById('confirm-pin')?.focus();
-      return;
-    }
+    if (!govName) return { order: null, wrong: 'co-governorate' };
+    if (pin && !pin.confirmed) return { order: null, wrong: 'confirm-pin' };
     if (pin) built.order.address.pin = pin.point;
     built.order.seenTotalEgp = fromPiastres(total);
-    if (mobile && step < 2) {
-      move(step + 1);
+    return { order: built.order, wrong: null };
+  }
+
+  const names = ['delivery', 'payment', 'review'];
+  /** The last step these details allow. A pin that is not confirmed yet goes no further than the step that asks. */
+  const furthest = (i: CheckoutInput, p: PinChoice | null) =>
+    deliveryDone(i, signedIn) && config.deliveryFees.some((f) => f.governorate === i.governorate) && (!p || p.confirmed) ? 2 : 0;
+  const steps = useCheckoutSteps(0, () => furthest(input, pin), () => check().wrong);
+  const { step } = steps;
+
+  // The server knows nothing of what was typed in this tab, so it comes back right after the first render.
+  useLayoutEffect(() => {
+    const draft = readDraft(who);
+    const back = { ...input, ...draft?.input };
+    const place = draft?.pin === undefined ? pin : draft.pin;
+    if (draft) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the tab's storage is the external system; it cannot be read while rendering
+      setInput(back);
+      setPin(place);
+    }
+    steps.begin(0, furthest(back, place));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form opens
+  }, []);
+  const away = (!!stopped || (!loading && lines.length === 0)) && !submitting;
+  useEffect(() => {
+    if (!away) return;
+    // No steps here, so Back leaves at once; and this is said at the top of the page.
+    steps.rewind();
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the form goes away, not at every render
+  }, [away]);
+
+  // Nothing they may pay with (the total went over the limit for cash): the step that says so also has the quantities.
+  const stuck = step === 2 && !payable && !loading && !failed && !changed;
+  useEffect(() => {
+    if (stuck) steps.move(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when it becomes so, not at every render
+  }, [stuck]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (inFlight.current || blocked) return;
+    setRefusal(null);
+    const phone = window.matchMedia?.('(max-width: 899.98px)').matches;
+    const { order: ready, wrong } = check();
+    if (!ready) {
+      if (phone) steps.move(0, wrong);
+      else steps.look(wrong);
+      return;
+    }
+    if (phone && step < 2) {
+      steps.move(step + 1);
       return;
     }
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const order = await (sid ? api.placeOrder(built.order, sid) : api.placeOrder(built.order));
-      rememberOrderPhone(order.number, built.order.buyer.phone);
+      const order = await (sid ? api.placeOrder(ready, sid) : api.placeOrder(ready));
+      rememberOrderPhone(order.number, ready.buyer.phone);
       rememberOrder(order.number);
       clearCheckoutKey();
+      clearDraft();
       clearCart();
-      router.push(`/order/${encodeURIComponent(order.number)}`);
+      steps.rewind(() => router.push(`/order/${encodeURIComponent(order.number)}`));
     } catch (err) {
       // The key answered to another phone (a retry after the number was changed): the next tap starts afresh.
       if (err instanceof ApiError && err.code === 'IDEMPOTENCY_KEY_REUSED') clearCheckoutKey();
@@ -145,14 +193,14 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
         // The fees and limits came with the page: read them again too.
         router.refresh();
       } else {
-        setApiError(
-          errorText(err, {
-            productName: (raw) => {
-              const hit = priced.find((p) => p.product.name === raw || p.product.id === raw);
-              return hit ? productName(locale, hit.product) : null;
-            },
-          }),
-        );
+        const text = errorText(err, {
+          productName: (raw) => {
+            const hit = priced.find((p) => p.product.name === raw || p.product.id === raw);
+            return hit ? productName(locale, hit.product) : null;
+          },
+        });
+        setRefusal({ basket, text });
+        if (err instanceof ApiError && SETTINGS_CHANGED.has(err.code)) router.refresh();
       }
       refresh();
       inFlight.current = false;
@@ -167,8 +215,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const arrives = govName && t('checkout.arrives', shopDeliveryDays(govName.governorate));
   const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
 
-  if (!loading && lines.length === 0) return <EmptyCart />;
-
+  // The order is placed and its page is on the way: the cart it emptied is not news.
+  if (!loading && lines.length === 0) return submitting ? <OrderSkeleton /> : <EmptyCart />;
 
   const linesCard = (
     <>
@@ -180,24 +228,52 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     </>
   );
 
+  if (stopped) {
+    const wa = whatsappLink(config.whatsappNumber, '');
+    return (
+      <div className="mt-4 grid gap-3.5">
+        <p className="notice warn" role="alert">
+          <Icon name="warning" />
+          {t(stopped === 'closed' ? 'checkout.closed' : stopped === 'noMethods' ? 'checkout.noMethods' : 'performance.noFees')}
+        </p>
+        <div className="grid gap-2.5 sm:flex">
+          <Link href="/products" className="btn btn-red">{t('cart.emptyCta')}</Link>
+          {wa && (
+            <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer">
+              <Icon name="whatsapp" className="text-wa" />
+              {t('footer.contact')}
+            </a>
+          )}
+        </div>
+        <div className="card">{linesCard}</div>
+      </div>
+    );
+  }
+
+  const comma = locale === 'ar' ? '، ' : ', ';
+  // What stands in the way of the button, said right above it.
+  const why = soldOut.length > 0 ? t('cart.outOfStockBlock') : null;
+  const whyPhone = why || loading || failed ? null : input.governorate && !govName ? t('field.governorate') : payable ? null : over();
+
   return (
     <form className="co performance-checkout" data-step={step} onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : changed ? 'co-price-changed' : undefined}>
       <section className="only-ph perf-panel checkout-steps">
         <div className="perf-label"><bdi>{`0${step + 1} / 03`}</bdi></div>
-        <h2 className="disp" tabIndex={-1} ref={stepTitle} aria-live="polite">{t('performance.' + steps[step])}</h2>
-        <div className="perf-progress" aria-hidden="true">{steps.map((s, i) => <i key={s} data-on={i <= step} />)}</div>
-        {step > 0 && <button type="button" className="step-back" disabled={submitting} onClick={() => move(step - 1)}><Icon name="caretLeft" className="flip" />{t('performance.back')}</button>}
+        <h2 className="disp" id={STEP_TITLE} tabIndex={-1} aria-live="polite">{t('performance.' + names[step])}</h2>
+        <div className="perf-progress" aria-hidden="true">{names.map((s, i) => <i key={s} data-on={i <= step} />)}</div>
+        {step > 0 && <button type="button" className="step-back" disabled={submitting} onClick={() => steps.back()}><Icon name="caretLeft" className="flip" />{t('performance.back')}</button>}
       </section>
       <div className="co-main grid gap-3.5">
         {step === 2 && (
           <section className="card only-ph review-details">
-            <div><Icon name="pin" /><h3>{t('performance.recipient')}</h3><button type="button" disabled={submitting} onClick={() => move(0)}>{t('performance.edit')}</button></div>
-            <strong dir="auto">{input.name}</strong>
-            <p><bdi>{input.phone}</bdi> {input.email && <bdi> · {input.email}</bdi>}</p>
-            <p>{[input.line, input.city, govName && pick(locale, govName.nameEn, govName.nameAr)].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')}</p>
-            {pin?.confirmed && <p>{t('deliveryMap.confirmed')} · <bdi dir="ltr">{pin.point.lat}, {pin.point.lng}</bdi></p>}
+            <div><Icon name="pin" /><h3>{t('performance.recipient')}</h3><button type="button" disabled={submitting} onClick={() => steps.move(0)}>{t('performance.edit')}</button></div>
+            <strong><bdi>{input.name}</bdi></strong>
+            <p><bdi dir="ltr">{input.phone}</bdi></p>
+            {input.email && <p><bdi dir="ltr">{input.email}</bdi></p>}
+            <p><bdi>{input.line}</bdi>{comma}<bdi>{input.city}</bdi>{govName && comma + pick(locale, govName.nameEn, govName.nameAr)}</p>
+            {pin?.confirmed && <p>{t('deliveryMap.confirmed')}</p>}
             {input.notes && <p dir="auto">{input.notes}</p>}
-            <div><Icon name="money" /><h3>{t('performance.method')}</h3><button type="button" disabled={submitting} onClick={() => move(1)}>{t('performance.edit')}</button></div>
+            <div><Icon name="money" /><h3>{t('performance.method')}</h3><button type="button" disabled={submitting} onClick={() => steps.move(1)}>{t('performance.edit')}</button></div>
             <strong>{method && t(`checkout.${method}`)}</strong>
           </section>
         )}
@@ -240,7 +316,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               <textarea id="co-line" dir="auto" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
             </div>
           </Field>
-          <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={setPin} />
+          <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={choosePin} />
           <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')}>
             <div className="in">
               <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />
@@ -261,27 +337,20 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             <Icon name="money" />
             {t('checkout.howPay')}
           </legend>
-          {methods.length === 0 ? (
-            <p className="notice warn clear-both">
-              <Icon name="warning" />
-              {t('checkout.noMethods')}
-            </p>
-          ) : (
-            <div className="pays clear-both" role="radiogroup" aria-label={t('checkout.howPay')}>
-              {methods.map((m) => (
-                <RadioCard key={m.method} name="paymentMethod"
-                  value={m.method}
-                  checked={method === m.method}
-                  disabled={!m.available}
-                  onPick={() => setInput((s) => ({ ...s, paymentMethod: m.method }))}
-                  icon={<Icon name={m.method === 'INSTAPAY' ? 'phone' : 'cash'} />}
-                  title={t(`checkout.${m.method}`)}
-                  body={t(`checkout.${m.method}Body`)}
-                  note={m.available ? null : t('checkout.codOver', { max: `${formatAmount(config.codMaxTotalEgp ?? '0')} ${cur}` })}
-                />
-              ))}
-            </div>
-          )}
+          <div className="pays clear-both" role="radiogroup" aria-label={t('checkout.howPay')}>
+            {methods.map((m) => (
+              <RadioCard key={m.method} name="paymentMethod"
+                value={m.method}
+                checked={method === m.method}
+                disabled={!m.available}
+                onPick={() => update('paymentMethod', m.method)}
+                icon={<Icon name={m.method === 'INSTAPAY' ? 'phone' : 'cash'} />}
+                title={t(`checkout.${m.method}`)}
+                body={t(`checkout.${m.method}Body`)}
+                note={m.available ? null : over()}
+              />
+            ))}
+          </div>
           {err('paymentMethod') && <p className="err mt-2">{err('paymentMethod')}</p>}
         </fieldset>
       </div>
@@ -298,23 +367,11 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               {fee ? fee.free ? <span className="free">{t('checkout.free')}</span> : <Money amount={fromPiastres(fee.piastres)} /> : <span className="text-sm text-mut">{t('checkout.deliveryPickValue')}</span>}
             </div>
             <div className="tot">
-              <span>{t('checkout.total')}</span>
+              <span>{t(fee ? 'checkout.total' : 'performance.subtotal')}</span>
               <Money amount={fromPiastres(total)} />
             </div>
           </div>
           {gap !== null && !loading && <p className="hint">{t('cart.freeGap', { amount: `${formatAmount(fromPiastres(gap))} ${cur}` })}</p>}
-          {!config.ordersOpen && (
-            <p className="notice warn mt-3">
-              <Icon name="warning" />
-              {t('checkout.closed')}
-            </p>
-          )}
-          {soldOut.length > 0 && (
-            <p className="notice warn mt-3">
-              <Icon name="warning" />
-              {t('cart.outOfStockBlock')}
-            </p>
-          )}
           {changed && !apiError && (
             <div className="notice warn mt-3" id="co-price-changed" role="alert" ref={changeNotice}>
               <Icon name="warning" />
@@ -327,15 +384,23 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               </div>
             </div>
           )}
-          {apiError && (
-            <p className="notice bad mt-3" id="co-api-error" role="alert">
-              <Icon name="warning" />
-              {apiError}
-            </p>
-          )}
-          {!governoratesAvailable && <p className="notice warn">{t('performance.noFees')}</p>}
-          {failed && <button type="button" className="btn btn-ghost" onClick={refresh}>{t('cart.loadFailed')}<Icon name="refresh" /></button>}
           <div className="checkout-action">
+            {apiError ? (
+              <p className="notice bad" id="co-api-error" role="alert">
+                <Icon name="warning" />
+                {apiError}
+              </p>
+            ) : (why || whyPhone) && (
+              <p className={why ? 'notice warn' : 'notice warn only-ph'} role="alert">
+                <Icon name="warning" />
+                {why || whyPhone}
+              </p>
+            )}
+            {failed && (
+              <div className="reload" role="alert">
+                <button type="button" className="btn btn-ghost" onClick={refresh}>{t('cart.loadFailed')}<Icon name="refresh" /></button>
+              </div>
+            )}
             <div className="only-ph"><small>{t(fee ? 'performance.total' : 'performance.subtotal')}</small><Money amount={fromPiastres(total)} /></div>
             {step < 2 && <button type="submit" className="btn btn-red only-ph advance" disabled={blocked || submitting}>
               {t('performance.next')}<Forward />
@@ -345,12 +410,10 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             {submitting ? t('checkout.placing') : t(changed ? 'checkout.placeAgreed' : 'checkout.place')}
           </button>
           </div>
-          {config.ordersOpen && (
-            <p className="hint">
-              <Icon name="info" />
-              {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { minutes: config.holdMinutes || SHOP_HOLD_MINUTES })}
-            </p>
-          )}
+          <p className="hint">
+            <Icon name="info" />
+            {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { minutes: config.holdMinutes || SHOP_HOLD_MINUTES })}
+          </p>
           <p className="hint mt-1">{t('checkout.estimate')}</p>
         </div>
       </aside>

@@ -21,3 +21,9 @@
 .delivery-map [role="option"][aria-selected="true"] { background: color-mix(in srgb, var(--redtx) 14%, var(--field)); }
 @media (hover: hover) { .delivery-map [role="option"]:hover { background: color-mix(in srgb, var(--redtx) 14%, var(--field)); } }
 .delivery-map [data-testid="map-says"] { margin-top: 12px; }
+@media (max-width: 899.98px) {
+  .delivery-map button:not(.btn) { min-height: 44px; }
+  .delivery-map .pin-map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+  /* The search and what it found fit between the header and the checkout's bar; on a small phone the list scrolls. */
+  .delivery-map [role="listbox"]:not([hidden]) { max-height: max(62px, calc(100dvh - var(--tab-space, 0px) - 230px)); overflow-y: auto; overscroll-behavior: contain; }
+}

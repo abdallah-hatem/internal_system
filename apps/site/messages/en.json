@@ -314,7 +314,7 @@
     "changedProducts": "Products: {was} before, {now} now.",
     "changedDelivery": "Delivery: {was} before, {now} now.",
     "changedTotal": "Total: {was} before, {now} now.",
-    "placeAgreed": "Accept and place order"
+    "placeAgreed": "Accept & order"
   },
   "field": {
     "required": "Fill this in.",

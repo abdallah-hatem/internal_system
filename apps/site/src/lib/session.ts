@@ -1,4 +1,5 @@
 import { createShopOrderSchema } from '@sf/shared';
+import { clearDraft } from './checkout-draft';
 import { forgetRecentOrders } from './recent-orders';
 import { readJson, tabStorage } from './storage';
 
@@ -35,10 +36,11 @@ export function clearCheckoutKey(): void {
   tabStorage.removeItem(KEY);
 }
 
-/** Signing out: the next person on this device is not shown this one's orders. */
+/** Signing out: the next person on this device is not shown this one's orders, nor what they were typing. */
 export function clearShopSession() {
   tabStorage.removeItem(PHONES);
   clearCheckoutKey();
+  clearDraft();
   forgetRecentOrders();
 }
 

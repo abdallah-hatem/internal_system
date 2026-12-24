@@ -1,16 +1,18 @@
 'use client';
 
-import type { DeliveryPin, GovernorateCode } from '@sf/shared';
+import type { GovernorateCode } from '@sf/shared';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLng, Map as LeafletMap, Marker } from 'leaflet';
 import { Icon } from '@/components/ui/icons';
+import { underHeader } from '@/lib/in-view';
+import type { PinChoice } from '@/lib/checkout';
 import { GOVERNORATE_CENTRE, type Place } from '@/lib/places';
 import { PlaceSearch } from './place-search';
 import 'leaflet/dist/leaflet.css';
 import './delivery-map.css';
 
-export type PinChoice = { point: DeliveryPin; confirmed: boolean };
+export type { PinChoice };
 
 export function DeliveryMap({
   value,
@@ -26,6 +28,7 @@ export function DeliveryMap({
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'error' | 'offline' | 'moved'>('loading');
   const request = useRef(0);
+  const card = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const marker = useRef<Marker | null>(null);
@@ -92,6 +95,11 @@ export function DeliveryMap({
     };
   }, [open, onChange, centre]);
 
+  // On a phone the row is often low on the screen, and the map would open under the bar.
+  useEffect(() => {
+    if (open && card.current && window.matchMedia?.('(max-width: 899.98px)').matches) underHeader(card.current);
+  }, [open]);
+
   const ready = state !== 'loading';
   useEffect(() => {
     const view = map.current;
@@ -150,7 +158,7 @@ export function DeliveryMap({
   }
 
   return (
-    <section className="delivery-map" aria-label={t('title')}>
+    <section className="delivery-map" ref={card} aria-label={t('title')}>
       <div className="pin-row">
         <strong>
           <Icon name="pin" /> {t('title')}
