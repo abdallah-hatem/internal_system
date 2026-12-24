@@ -12,15 +12,19 @@ import './home-banners.css';
 export function HomeBanners({
   banners,
   first = false,
+  swipe = false,
 }: {
   banners: NonNullable<ShopConfig['banners']>;
   first?: boolean;
+  /** Phones: every banner in one row that swipes, so the products come right after it. The grids are then for wider screens. */
+  swipe?: boolean;
 }) {
   const t = useTranslations('promos');
   const locale = useLocale() as Locale;
   if (!banners.length) return null;
   return (
-    <div className={first ? 'wrap promos promos-first' : 'wrap promos'}>
+    <div className={['wrap promos', first && 'promos-first', swipe ? 'promos-swipe only-ph' : 'only-desk'].filter(Boolean).join(' ')}
+      {...(swipe && { role: 'region', 'aria-label': t('heading') })}>
       {first && (
         <div className="sec-h">
           <h2 className="disp" id="promo-heading">

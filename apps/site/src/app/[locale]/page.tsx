@@ -39,43 +39,46 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
         <Suspense fallback={null}><SearchBox variant="hero" /></Suspense>
       </div>
       <Hero title={title} lead={lead} />
-      <HomeBanners banners={banners.slice(0, 2)} first />
-      {categories.length > 0 && (
-        <section className="sec wrap" aria-labelledby="cats-h">
-          <div className="sec-h">
-            <h2 id="cats-h" className="disp">
-              {t('categories')}
-            </h2>
-            <Link href="/products" className="only-ph">{t('seeAll')}<Forward /></Link>
-          </div>
-          <div className="cats">
-            {categories.map((c) => (
-              <CategoryTile key={c.id} category={c} />
-            ))}
-          </div>
-        </section>
-      )}
-      <HomeBanners banners={banners.slice(2, 4)} />
-      <section className="sec wrap pt-0" aria-labelledby="best-h">
-        <div className="sec-h">
-          <h2 id="best-h" className="disp">
-            {t('bestSellers')}
-          </h2>
-          <Link href="/products">
-            {t('seeAll')}
-            <Forward />
-          </Link>
-        </div>
-        {board.length === 0 ? (
-          <p className="lead">{t('empty')}</p>
-        ) : (
-          <div className="board">
-            {board.map((p, i) => (
-              <ProductCard key={p.id} product={p} position={i + 1} />
-            ))}
-          </div>
+      <HomeBanners banners={banners} swipe />
+      <div className="home-flow">
+        <HomeBanners banners={banners.slice(0, 2)} first />
+        {categories.length > 0 && (
+          <section className="sec wrap" aria-labelledby="cats-h">
+            <div className="sec-h">
+              <h2 id="cats-h" className="disp">
+                {t('categories')}
+              </h2>
+              <Link href="/products" className="only-ph">{t('seeAll')}<Forward /></Link>
+            </div>
+            <div className="cats">
+              {categories.map((c) => (
+                <CategoryTile key={c.id} category={c} />
+              ))}
+            </div>
+          </section>
         )}
-      </section>
+        <HomeBanners banners={banners.slice(2, 4)} />
+        <section className="sec wrap home-best pt-0" aria-labelledby="best-h">
+          <div className="sec-h">
+            <h2 id="best-h" className="disp">
+              {t('bestSellers')}
+            </h2>
+            <Link href="/products">
+              {t('seeAll')}
+              <Forward />
+            </Link>
+          </div>
+          {board.length === 0 ? (
+            <p className="lead">{t('empty')}</p>
+          ) : (
+            <div className="board">
+              {board.map((p, i) => (
+                <ProductCard key={p.id} product={p} position={i + 1} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
       <HomeBanners banners={banners.slice(4, 6)} />
       <section className="sec wrap pt-0" aria-label={t('reasons')}>
         <Lamps label={t('reasons')}>

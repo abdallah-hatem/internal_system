@@ -22,6 +22,16 @@
 .promo-content .money,.promo-content .money :is(.num,.cur) { color: white; font: inherit; font-weight: 750; }
 .promo-action { margin-top: min(2cqw,14px); padding: 0 min(3cqw,24px); min-height: clamp(36px,7.5cqw,50px); border-radius: 8px; background: white; color: #11151d; }
 .promo:has(.money) .promo-action { background: #d61729; color: white; }
+@media (max-width: 899.98px) {
+  /* Owner 2026-12-24, "A for all go": the row of banners, the products, then the categories. */
+  .home-flow { display: flex; flex-direction: column; }
+  .home-flow .home-best { order: -1; padding-block-start: 14px; }
+  .promos-swipe { padding-block: 14px 0; }
+  .promos-swipe .promo-grid { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -18px; padding-inline: 18px; scroll-padding-inline: 18px; }
+  .promos-swipe .promo { flex: 0 0 min(86%,360px); scroll-snap-align: start; max-height: none; }
+  .promos-swipe .promo:only-child { flex-basis: 100%; }
+  .promos-swipe .promo-content { min-height: 150px; padding-block: 12px; }
+}
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .promo img { transition: transform .35s; }
   .promo:hover img { transform: scale(1.04); }

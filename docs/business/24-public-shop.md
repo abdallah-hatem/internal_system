@@ -28,6 +28,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - Up to eight, set by a core partner in Website CMS. Each opens a product or a category, with its own picture and titles.
 - **DECIDED 2026-12-24** (owner: "i can delete banner manually and make as much banners as i need"): the partner manages
   banners. The shop never marks or hides one because its product sold out.
+- **DECIDED 2026-12-24** (owner picked "A" from pictures): on a phone the home page shows every banner in one row that
+  swipes, in the partner's order, then the best sellers, then the categories. On a computer the order did not change.
 - A banner whose product is not listed is hidden. **DECIDED 2026-12-22** (owner: "push the 4 banners that we had"): a
   category's banner always shows; while the category lists nothing it opens all products, and its own page once it does.
 - **Categories — DECIDED 2026-12-22** (owner: "I need to control what category shows in store, and also automatically show
