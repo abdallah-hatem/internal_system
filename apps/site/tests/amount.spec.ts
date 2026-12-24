@@ -25,5 +25,12 @@ for (const [width, locale] of [[320, 'ar'], [360, 'en'], [390, 'ar'], [900, 'en'
       return [...box.querySelectorAll('.money > *')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left + 8 || r.right > b.right - 8; }).map((e) => e.textContent);
     });
     expect(cut).toEqual([]);
+    // Nor do the prices of the order's own card stick out of it (2026-12-24: at 320 in Arabic, from 10,000 up).
+    const out = await page.locator('.card:has(.sum)').evaluate((card) => {
+      const b = card.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(card).paddingLeft);
+      return [...card.querySelectorAll('.sum .money > *, .sum .free')].filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left + pad - 1 || r.right > b.right - pad + 1; }).map((e) => e.textContent);
+    });
+    expect(out).toEqual([]);
   });
 }

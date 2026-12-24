@@ -6,7 +6,7 @@ export function TripMeter({ steps, current, label }: { steps: string[]; current:
     <ol className="trip" style={{ '--n': steps.length } as CSSProperties} aria-label={label}>
       {steps.map((s, i) => (
         <li key={`${i}-${s}`} className={i < current ? 'done' : i === current ? 'now' : undefined} aria-current={i === current ? 'step' : undefined}>
-          {s}
+          <span>{s}</span>
         </li>
       ))}
     </ol>

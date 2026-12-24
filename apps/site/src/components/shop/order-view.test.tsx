@@ -251,11 +251,67 @@ describe('the time to pay runs out', () => {
     expect(statusCard()).toHaveTextContent(/WhatsApp/);
   });
 
-  it('not found after a late picture: the reason, and the form again', async () => {
-    await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED']), paidLate: true, reason: 'Nothing arrived', lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() });
-    expect(statusCard()).toHaveTextContent(en.order.notFoundLate);
+  it('not found after a late picture: the reason, until when, and the form again', async () => {
+    const until = new Date(Date.now() + 7 * DAY).toISOString();
+    await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED']), paidLate: true, reason: 'Nothing arrived', lateProofUntil: until });
+    expect(statusCard()).toHaveTextContent(en.order.notFoundPayment.replace('{time}', formatDateTime(until, 'en')));
     expect(statusCard()).toHaveTextContent('Nothing arrived');
     expect(document.querySelector('input[type=file]')).not.toBeNull();
+  });
+
+  /** 2026-12-24: the only button in view was "Order again", and the form lay under the tabs: a buyer who had paid could pay twice. */
+  describe('the picture comes before "Order again"', () => {
+    const again = (locale: 'en' | 'ar') => screen.getAllByRole('link', { name: messages[locale].status.orderAgain });
+    const inOrder = (...els: Element[]) => els.slice(1).every((el, i) => els[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!;
+    const save = () => screen.getByTestId('save-order');
+
+    it.each(['en', 'ar'] as const)('an expired order that still takes it (%s): what happened, the form, then "Order again", once', async (locale) => {
+      await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() }, locale);
+      expect(again(locale)).toHaveLength(1);
+      expect(inOrder(statusCard(), input(), again(locale)[0]!, save())).toBe(true);
+      expect(statusCard()).not.toContainElement(again(locale)[0]!);
+    });
+
+    it.each(['en', 'ar'] as const)('the time runs out with the page open (%s): the same order', async (locale) => {
+      await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
+      expect(screen.queryByRole('link', { name: messages[locale].status.orderAgain })).toBeNull();
+      pass(15 * MIN + 1000);
+      expect(again(locale)).toHaveLength(1);
+      expect(inOrder(screen.getByTestId('time-over'), input(), again(locale)[0]!, save())).toBe(true);
+    });
+
+    it.each([0, 60 * MIN, -60 * MIN])('the days to send it end with the page open (phone out by %i ms): it is no longer asked for', async (wrong) => {
+      const shop = Date.now() - wrong;
+      await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), readAt: new Date(shop).toISOString(), lateProofUntil: new Date(shop + 5 * MIN).toISOString() });
+      pass(5 * MIN - 2000);
+      expect(input()).not.toBeNull();
+      pass(4000);
+      expect(input()).toBeNull();
+      expect(statusCard()).toHaveTextContent(en.status.EXPIREDBodyWrite);
+      expect(statusCard()).not.toHaveTextContent(/send the picture/);
+      expect(again('en')).toHaveLength(1);
+      expect(screen.queryByTestId('save-order')).toBeNull();
+    });
+
+    it('sent once, it is not asked for again: not after sending, and not on coming back', async () => {
+      await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() });
+      const after = { ...order('INSTAPAY', 'PAYMENT_SUBMITTED', ['AWAITING_PAYMENT', 'EXPIRED']), paidLate: true };
+      vi.mocked(api.sendProof).mockResolvedValue(after);
+      choose();
+      send();
+      await waitFor(() => expect(statusCard()).toHaveTextContent(en.order.proofSentLate));
+      expect(input()).toBeNull();
+      cleanup();
+      await open(after);
+      expect(input()).toBeNull();
+      expect(screen.queryByRole('link', { name: en.status.orderAgain })).toBeNull();
+    });
+
+    it('a cash order that expired has only "Order again", in its card', async () => {
+      await open(order('COD', 'EXPIRED', ['AWAITING_CONFIRMATION']));
+      expect(statusCard()).toContainElement(again('en')[0]!);
+    });
   });
 
   it('a cash order that expired never speaks of a transfer', async () => {
@@ -395,5 +451,43 @@ describe('saving the order on WhatsApp', () => {
     await open(order('COD', 'CONFIRMED'), 'en', { whatsappNumber });
     expect(save()).toBeNull();
     expect(statusCard()).toBeVisible();
+  });
+});
+
+/** 2026-12-24: paying took more than four screens, with the picture's form under the WhatsApp card. */
+describe('paying: everything to copy, then the picture, then the rest', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it.each(['en', 'ar'] as const)('%s: amount, address and number each have their own Copy; the form is next, then WhatsApp', async (locale) => {
+    const m = messages[locale].order;
+    await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
+    const box = screen.getByTestId('instapay-details');
+    const steps = [button(m.copyAmount), button(m.copyAddress), button(m.copyNumber), document.querySelector('input[type=file]')!, screen.getByTestId('save-order')];
+    steps.slice(0, 3).forEach((b) => expect(box).toContainElement(b as HTMLElement));
+    steps.slice(1).forEach((el, i) => expect(steps[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+    // The warning about another name, and the time left, stay.
+    expect(box).toHaveTextContent(config.instapay!.accountName);
+    expect(screen.getAllByRole('timer').length).toBeGreaterThan(0);
+  });
+
+  it('each copies its own value whole, says so, and can be pressed again', async () => {
+    const user = userEvent.setup();
+    const address = `${'a'.repeat(40)}.motorcycles@instapay`;
+    await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), totalEgp: '116250.00' }, 'en', { instapay: { ...config.instapay!, address } });
+    for (const [name, value] of [[en.order.copyAmount, '116250.00'], [en.order.copyAddress, address], [en.order.copyNumber, NUMBER]] as const) {
+      const copy = button(name);
+      await user.click(copy);
+      expect(await navigator.clipboard.readText()).toBe(value);
+      expect(copy).toHaveTextContent(en.common.copied);
+    }
+    await user.click(await screen.findByRole('button', { name: en.order.copyAmount }, { timeout: 3000 }));
+    expect(await navigator.clipboard.readText()).toBe('116250.00');
+  });
+});
+
+describe('what a person typed keeps its own direction', () => {
+  it('an area outside the list, and our note, are each set apart from the English around them', async () => {
+    await open({ ...order('COD', 'CANCELLED'), governorate: 'XX', city: '12 شارع النصر', reason: 'لم نصل إليك 3 مرات' } as unknown as PublicShopOrder);
+    for (const typed of ['12 شارع النصر', 'لم نصل إليك 3 مرات']) expect(screen.getByText(typed).tagName).toBe('BDI');
   });
 });
