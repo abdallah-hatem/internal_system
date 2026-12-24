@@ -25,9 +25,9 @@ const SIZES = [
   { name: '390', width: 390, height: 844 },
 ] as const;
 
-const NUMERIC = 'input:is([inputmode="decimal"], [inputmode="numeric"], [type="number"])';
+const NUMERIC = 'input:is([inputmode="decimal"], [inputmode="numeric"], [type="number"]):not([data-count-box])';
 
-/** The physical side each visible numeric field's text starts on. */
+/** The physical side each visible numeric field's text starts on. A count between its minus and plus is in the middle of them (globals.css). */
 async function sides(scope: Locator) {
   return scope.locator(NUMERIC).evaluateAll((els) =>
     els
@@ -154,6 +154,7 @@ for (const locale of ['en', 'ar'] as Locale[]) {
       await page.getByRole('button', { name: m.purchases.addItem }).filter({ visible: true }).first().click();
       await expect(po.locator(NUMERIC).nth(1)).toBeVisible();
       await expectStart(po, locale, 'New purchase order');
+      await expect(po.locator('[data-count-box]').filter({ visible: true }).first()).toHaveCSS('text-align', 'center');
       await shot(page, `purchase-${tag}`);
       await page.getByRole('dialog').getByRole('button', { name: m.common.close, exact: true }).click();
       await expect(po.locator(NUMERIC)).toHaveCount(0);

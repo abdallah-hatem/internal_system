@@ -169,6 +169,15 @@ describe('ListToolbar', () => {
     expect(screen.queryByTestId('list-count')).toBeNull();
   });
 
+  it('holds the results line\'s place while the first answer is on its way, saying nothing yet', () => {
+    const { rerender } = render(<List busy />);
+    const line = screen.getByTestId('list-count');
+    expect(line.textContent).toBe('');
+    rerender(<List total={12} />);
+    expect(screen.getByTestId('list-count')).toBe(line);
+    expect(line.textContent).toBe('12 results');
+  });
+
   it('on a phone both open as the sheet, named, and closed by its X', () => {
     screenIsPhone(true);
     render(<List total={3} />);

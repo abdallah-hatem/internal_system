@@ -163,7 +163,9 @@ export function ListToolbar({
           </div>
         )}
       </div>
-      {(total !== undefined || onClear) && (
+      {/* Its place is held while the first answer is on its way: added with the
+          rows, it pushed the whole list down as they landed. */}
+      {(total !== undefined || busy || onClear) && (
         <ResultsLine total={total} busy={busy} note={note} onClear={onClear} />
       )}
       {after}

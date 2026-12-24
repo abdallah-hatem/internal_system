@@ -18,7 +18,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { API, apiCtx } from './support/fixtures';
 import { psqlStdin } from './support/database';
 import { leftoverWorld } from './support/leftovers';
-import { BASE, day, login, messages, pickDate, type Locale, openFilters } from './support/ui';
+import { BASE, day, closeFilters, login, messages, pickDate, type Locale, openFilters } from './support/ui';
 import { ownRunningCosts } from './support/running-costs';
 
 // Running costs a test here records are undone after it, so they do not come out of payouts later specs make (§8, 2026-12-22).
@@ -222,12 +222,13 @@ test.describe('Record money in or out (L6)', () => {
     await expect(legacy).toContainText(`Office chairs ${stamp}`);
     await page.getByPlaceholder(en.ledger.search).fill('');
 
-    const filter = page.getByRole('combobox').filter({ hasText: en.ledger.allCategories });
-    await filter.click();
+    await openFilters(page);
+    await page.getByTestId('ledger-category-filter').getByRole('combobox').click();
     for (const c of ['rent', 'extra_freight', 'interest'] as const) {
       await expect(page.getByRole('option', { name: new RegExp(`^${esc(en.codes.ledgerCategory[c])}`) }).first()).toBeVisible();
     }
     await page.getByRole('option', { name: new RegExp(`^${en.codes.ledgerCategory.rent}`) }).first().click();
+    await closeFilters(page);
     const rows = page.locator('table tbody tr:has(button[aria-pressed])').filter({ visible: true });
     await expect(rows.first()).toContainText(en.codes.ledgerCategory.rent);
     // Waited for, not read once: the newest row is the rent entry above, so the
@@ -346,7 +347,7 @@ test.describe('Screenshots', () => {
         await expect(dialog(page)).toHaveCount(0);
 
         await openFilters(page);
-        await page.getByRole('combobox').filter({ hasText: m.ledger.allCategories }).click();
+        await page.getByTestId('ledger-category-filter').getByRole('combobox').click();
         await shot(page, `ledger-category-filter-${tag}`);
         await page.keyboard.press('Escape');
 

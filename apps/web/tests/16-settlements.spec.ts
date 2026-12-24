@@ -268,12 +268,13 @@ test.describe('Settlement actions from the page', () => {
 
     // The reason lands on the balancing ledger entries and in the audit log, so
     // it has to come from the person reversing — it used to be hardcoded.
-    const reason = page.getByLabel(/why is this being reversed/i);
+    const dialog = page.getByTestId('reverse-settlement-dialog');
+    const reason = dialog.getByLabel(/^why/i);
     await expect(reason).toBeVisible();
     await reason.fill('Reopened after a settlement check');
 
     const call = page.waitForResponse((r) => r.url().includes('/reverse') && r.request().method() === 'POST');
-    await page.getByRole('button', { name: /^reverse$/i }).last().click();
+    await dialog.getByRole('button', { name: /^reverse$/i }).click();
     const response = await call;
 
     expect(JSON.parse(response.request().postData() || '{}').reason).toBe(
