@@ -10,6 +10,11 @@
 - **Built in the first:** what can be bought listed before what is sold out; up to four products that can be ordered under a product; phone, email and four social links from Website CMS in the footer and under the pages; full About, Delivery & returns, Terms and Privacy in both languages; delivery days, free delivery and returns beside the price; photos on a light tile at night (black bags could not be seen); the gateway passes each visitor's own address (before, ten orders in ten minutes from anybody closed checkout for everybody). Migration `20261224030000_store_contact`, five empty columns, to be applied on its own before the push.
 - **Owner's answers:** English digits only; he manages banners himself and the shop marks none as sold out; 1 to 3 days in Cairo, 3 to 7 elsewhere; free delivery from 4,000; the buyer pays to return an item unless it is faulty; the headset is Y20 MAX, one unit in the box.
 - **Real store content** written 02:49 Cairo through the app's services: the eight page texts, the phone, free delivery, a Q58 Max banner made from its own photo (the old one showed another headset), Arabic names for five products, "Y20 MAX 2" renamed Y20 MAX with its address. Old values and script in the private `store-content-20261224` folder. The email waits for the migration.
+- **`feature/store-checkout` merged** (512b42a5). A total that moved during checkout is refused (`PRICE_CHANGED`) with the new figures, and the buyer accepts it before anything is ordered; that refusal does not count against their ten tries. The last three order numbers stay on the buyer's device for 30 days, on Track and on an empty cart. Arabic digits are not taken and the field says why. "3432333" finds SF-3432333. No migration. Its guesses are marked in §24.
+- **Checkout says how long delivery takes** once a governorate is chosen (`shopDeliveryDays`), and the currency no longer drops to its own line in the changed-total notice.
+- **Office static checks repaired and put in CI** (69e7773c): the `unit/*.test.mjs` guards never ran on GitHub, and 13 had been failing unseen. Most were out of date (Payments is back in the menu); real ones fixed: two Arabic hints with Arabic digits, product editor fields with no example.
+- **Checked on the merged branch:** store unit tests 271, office 2,845 and 131 static checks, API shop, website and common 1,179, five database specs 41, types and lint clean; a phone walk of checkout with a price change in the middle. Browser tests run on GitHub after the push.
+- **Still to merge:** `feature/store-orders`.
 - **Left as it is:** the headset in the home page's dial is a drawing of none of ours; the owner has been told.
 
 ### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`
@@ -28,7 +33,8 @@
 - **Guesses to confirm:** a purchase order saved with no rate is saved at 1 (open in docs §15). A purchase order cannot be edited, as before. Deleting a shipping provider does not check the handovers that name it as forwarder.
 - **Browser tests run only on GitHub** (owner, 2026-12-24: "e2e testing are done on git right not here", "here just quick tests"). Locally: unit tests, types and lint.
 - **Store settings** (owner): WhatsApp number and InstaPay address saved on the live shop. Still empty: the InstaPay account name. The shop stays closed.
-- **Store audit and a comparison with live shops** asked for by the owner; running.
+- **Live** 03:01 Cairo, 24 December (e545031d), API, store and office; every address answers. CI run 51471644758 still running.
+- **Store audit and a comparison with live shops** asked for by the owner: done, entry above.
 
 ### 2026-12-22 — Dashboard as a briefing, one dark, white by default, on `prod`
 
