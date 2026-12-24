@@ -3,7 +3,9 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
-### 2026-12-24 — Every dropdown redesigned, on `feature/dropdowns`, not pushed
+### 2026-12-24 — Every dropdown redesigned: live 10:38 Cairo
+
+Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no database change); every address checked. GitHub run 51544012653 is its first browser-test run.
 
 - **Asked:** "filtered dropdowns and dropdowns ingeneral needs redesign mockup now"; picked from the mockups: "I choose B for all (but white not black but same design) and for every state I choose C".
 - **Built** once, in `components/ui/picker.tsx` (panel, mark, field, clear button) and `option-list.tsx`: `Select`, `DatePicker`, Filters, Sort and New Order's product search all use it. What it looks like: `docs/DESIGN.md`.
@@ -30,7 +32,7 @@
 - **Checked on the fully merged branch (425d77da):** store unit tests 289; API 2,930 (811 database tests skipped there); office 2,868 and 131 static checks; 15 database specs, each on its own database, all pass; types clean, lint without errors. Browser tests run on GitHub after the push. No pictures taken yet of the new order-page states.
 - **Pushed** 2026-12-24 about 03:37 Cairo (`7f33ef8e` on `prod`, fast-forward from `e545031d`), at the owner's word ("yes add the columns and push the store fixes live").
   The five columns went on the live database first, on their own (`20261224030000_store_contact`, after that night's backup); all five empty, the shop still closed.
-  **Live 03:59 Cairo**, every address checked. The store email (`orders@sfmotostore.com`, already forwarded to the business Gmail) was then set in the live settings; nothing else there changed. Saving those settings blanks any field it is not sent: always send the whole row. GitHub run 51483947528, the first real run of the repaired browser tests: 1,360 passed, every reference picture matched, one failed (22 and 12 the run before). The one was real: on a phone "Collapse All" on Categories came in after the cards and pushed them down. Fixed on `feature/dropdowns`, ships with it.
+  **Live 03:59 Cairo**, every address checked. The store email (`orders@sfmotostore.com`, already forwarded to the business Gmail) was then set in the live settings; nothing else there changed. Saving those settings blanks any field it is not sent: always send the whole row. GitHub run 51483947528, the first real run of the repaired browser tests: 1,360 passed, every reference picture matched, one failed (22 and 12 the run before). The one was real: on a phone "Collapse All" on Categories came in after the cards and pushed them down. Fixed in `2fa43733`, live with the dropdowns.
 - **Left as it is:** the headset in the home page's dial is a drawing of none of ours; the owner has been told.
 
 ### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`
