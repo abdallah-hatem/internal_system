@@ -170,9 +170,9 @@ describe('after the transfer picture is sent', () => {
 describe('the time to pay runs out', () => {
   const choose = () => fireEvent.change(document.querySelector<HTMLInputElement>('input[type=file]')!, { target: { files: [new File(['x'], 'transfer.jpg', { type: 'image/jpeg' })] } });
   const send = () => fireEvent.submit(document.querySelector<HTMLInputElement>('#proof-ref')!.closest('form')!);
-  const pass = (ms: number) => {
-    // The page's own clock starts in an effect: let it start before time moves.
-    act(() => {});
+  const pass = async (ms: number) => {
+    // The page's own clock starts in an effect, a moment after the page is there: time moved before it moves nothing.
+    while (vi.getTimerCount() === 0) await new Promise((r) => setTimeout(r));
     act(() => void vi.advanceTimersByTime(ms));
   };
   const text = () => document.body.textContent!;
@@ -195,9 +195,9 @@ describe('the time to pay runs out', () => {
     expect(text()).toContain(address);
     expect(screen.queryByTestId('time-over')).toBeNull();
 
-    pass(15 * MIN - 1000);
+    await pass(15 * MIN - 1000);
     expect(screen.getByTestId('instapay-details')).toBeVisible();
-    pass(2000);
+    await pass(2000);
     expect(screen.queryByTestId('instapay-details')).toBeNull();
     expect(text()).not.toContain(address);
     expect(screen.queryByRole('img')).toBeNull();
@@ -223,10 +223,10 @@ describe('the time to pay runs out', () => {
     for (const wrong of [60 * MIN, -60 * MIN]) {
       const shop = Date.now() - wrong;
       await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), readAt: new Date(shop).toISOString(), holdExpiresAt: new Date(shop + 15 * MIN).toISOString() });
-      pass(15 * MIN - 2000);
+      await pass(15 * MIN - 2000);
       expect(screen.getByTestId('instapay-details')).toBeVisible();
       expect(screen.getAllByRole('timer')[0]).toHaveTextContent(/^00:0\d$/);
-      pass(4000);
+      await pass(4000);
       expect(screen.queryByTestId('instapay-details')).toBeNull();
       cleanup();
     }
@@ -276,7 +276,7 @@ describe('the time to pay runs out', () => {
     it.each(['en', 'ar'] as const)('the time runs out with the page open (%s): the same order', async (locale) => {
       await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
       expect(screen.queryByRole('link', { name: messages[locale].status.orderAgain })).toBeNull();
-      pass(15 * MIN + 1000);
+      await pass(15 * MIN + 1000);
       expect(again(locale)).toHaveLength(1);
       expect(inOrder(screen.getByTestId('time-over'), input(), again(locale)[0]!, save())).toBe(true);
     });
@@ -284,9 +284,9 @@ describe('the time to pay runs out', () => {
     it.each([0, 60 * MIN, -60 * MIN])('the days to send it end with the page open (phone out by %i ms): it is no longer asked for', async (wrong) => {
       const shop = Date.now() - wrong;
       await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), readAt: new Date(shop).toISOString(), lateProofUntil: new Date(shop + 5 * MIN).toISOString() });
-      pass(5 * MIN - 2000);
+      await pass(5 * MIN - 2000);
       expect(input()).not.toBeNull();
-      pass(4000);
+      await pass(4000);
       expect(input()).toBeNull();
       expect(statusCard()).toHaveTextContent(en.status.EXPIREDBodyWrite);
       expect(statusCard()).not.toHaveTextContent(/send the picture/);

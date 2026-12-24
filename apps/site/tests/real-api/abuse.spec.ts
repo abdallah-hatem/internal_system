@@ -206,7 +206,7 @@ test('an InstaPay order with no proof expires 20 minutes after it is placed, and
   pastDeadline(order.number);
   await page.reload();
   await expect(page.getByTestId('order-status')).toContainText('انتهت المهلة');
-  await expect(page.getByTestId('order-status')).toContainText('إذا كنت قد حوّلت المبلغ فلا تدفع مرة أخرى');
+  await expect(page.getByTestId('order-status')).toContainText('هل حوّلت المبلغ؟ لا تدفع مرة أخرى');
   await expect(page.locator('.amt')).toHaveCount(0);
   expect((await o.orderByNumber(order.number)).status).toBe('EXPIRED');
   // The units are free again: someone else takes one.

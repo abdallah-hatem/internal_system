@@ -116,7 +116,8 @@ test('a delivery fee that changes during checkout is shown and agreed to before 
   await fill(page, phone);
   await advancePhone(page, 0);
   await advancePhone(page, 1);
-  const total = page.locator('.sum .tot .money');
+  // The phone's folded cart holds them too, unseen on a computer.
+  const total = page.locator('.sum .tot .money').filter({ visible: true });
   await expect(total).toContainText('1,575.00');
   try {
     await o.putSettings({ ...settings, deliveryFees: settings.deliveryFees.map((f) => (f.governorate === 'CAI' ? { ...f, feeEgp: '145.00' } : f)) });
@@ -230,6 +231,7 @@ test('closed checkout retains the cart, reopening allows removal and an empty ca
   }
   await page.reload();
   await expect(place(page)).toBeEnabled();
+  await openCart(page);
   await page.getByRole('button', { name: /Remove Y30/ }).click();
   await expect(page.getByText('Your cart is empty.')).toBeVisible();
   await expect(place(page)).toHaveCount(0);
