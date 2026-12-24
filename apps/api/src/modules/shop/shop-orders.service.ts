@@ -26,11 +26,16 @@ import {
 } from '../../shared-contract/shop';
 import { shopPrices } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
+import { cancelMoney, readCancelNote } from './shop-cancel-money';
+import { cashDue, SALE_CASH_SELECT } from './shop-cash';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
   EXPIRES_ON_A_CLOCK,
   HOLD_ON_A_CLOCK,
   isLapsed,
+  lateProofUntil,
+  paidLate,
+  takesProof,
 } from './shop-order-status';
 import {
   ShopSettingsService,
@@ -80,7 +85,11 @@ export const ORDER_INCLUDE = {
     },
   },
   proofs: { orderBy: { createdAt: 'asc' as const } },
-  saleOrder: { select: { orderNo: true } },
+  saleOrder: { select: { orderNo: true, ...SALE_CASH_SELECT } },
+  // Whether its units are set aside now (§24: a late payment may have none).
+  _count: {
+    select: { reservations: { where: { status: 'ACTIVE' as const } } },
+  },
 } satisfies Prisma.ShopOrderInclude;
 
 export type LoadedOrder = Prisma.ShopOrderGetPayload<{
@@ -509,6 +518,11 @@ export class ShopOrdersService {
    * The buyer's transfer screenshot. Kept privately; never replaces an
    * earlier one. The order moves to PAYMENT_SUBMITTED and its hold stops
    * running out while the office checks the money arrived.
+   *
+   * A picture that arrives after the time to pay ran out is kept the same way
+   * (2026-12-24): the money may have been sent. The order is checked as a late
+   * payment, the partners are told it is late, and its units are set aside
+   * again when all of them are still free.
    */
   async addProof(
     number: string,
@@ -517,9 +531,7 @@ export class ShopOrdersService {
     imageBase: string,
   ) {
     const f = parseOrRefuse(shopPaymentProofFieldsSchema, fields);
-    const order = await this.expireIfLapsed(
-      await this.byNumberAndPhone(number, f.phone),
-    );
+    const order = await this.byNumberAndPhone(number, f.phone);
     if (!file?.buffer?.length)
       throw badRequest('PROOF_EMPTY', 'No file was sent.');
     if (file.buffer.length > SHOP_PROOF_MAX_BYTES) {
@@ -534,70 +546,97 @@ export class ShopOrdersService {
         'Send a photo (JPEG, PNG, WebP, HEIC) or a PDF of the transfer.',
       );
     }
-    this.assertAwaitingPayment(order);
+    takesProof(order);
 
     const objectKey = `shop-proofs/${order.id}/${crypto.randomUUID()}.${EXT[mime]}`;
     await this.storage.put(objectKey, file.buffer);
 
-    await this.prisma.$transaction(async (tx) => {
+    const late = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${order.id}::uuid FOR UPDATE`;
-      const now = await tx.shopOrder.findUniqueOrThrow({
+      const o = await tx.shopOrder.findUniqueOrThrow({
         where: { id: order.id },
+        include: { lines: true },
       });
       // Read again under the lock: the office or the clock may have moved it.
-      this.assertAwaitingPayment(now);
+      const now = new Date();
+      const isLate = takesProof(o, now) === 'LATE';
+      if (isLate) {
+        // The clock may not have marked it yet; the history says both.
+        if (o.status !== 'EXPIRED') await this.markExpired(tx, o.id, now);
+        await this.holdAgainIfFree(tx, o);
+      } else {
+        // No clock while the office checks (GUESS 2026-12-17, plan §3).
+        await tx.inventoryReservation.updateMany({
+          where: { shopOrderId: o.id, status: 'ACTIVE' },
+          data: { expiresAt: null },
+        });
+      }
       await tx.shopPaymentProof.create({
         data: {
-          shopOrderId: order.id,
+          shopOrderId: o.id,
           objectKey,
           mimeType: mime,
           sizeBytes: file.buffer.length,
           reference: f.reference || null,
         },
       });
-      // No clock while the office checks (GUESS 2026-12-17, plan §3).
-      await tx.inventoryReservation.updateMany({
-        where: { shopOrderId: order.id, status: 'ACTIVE' },
-        data: { expiresAt: null },
-      });
       await tx.shopOrder.update({
-        where: { id: order.id },
+        where: { id: o.id },
         data: {
           status: 'PAYMENT_SUBMITTED',
           holdExpiresAt: null,
           version: { increment: 1 },
           events: {
-            create: { status: 'PAYMENT_SUBMITTED', note: f.reference || null },
+            create: {
+              status: 'PAYMENT_SUBMITTED',
+              note: f.reference || null,
+              // After the EXPIRED it may follow in this same instant.
+              at: new Date(now.getTime() + 1),
+            },
           },
         },
       });
+      return isLate;
     });
 
     const updated = await this.load(order.id);
-    await this.tellPartners('SHOP_PAYMENT_PROOF_SENT', updated);
+    await this.tellPartners(
+      late ? 'SHOP_PAYMENT_PROOF_LATE' : 'SHOP_PAYMENT_PROOF_SENT',
+      updated,
+    );
     await this.tellBuyer(updated);
     return this.presentPublic(updated, imageBase);
   }
 
-  private assertAwaitingPayment(order: {
-    number: string;
-    status: ShopOrderStatus;
-    holdExpiresAt: Date | null;
-  }) {
-    if (isLapsed(order) || order.status === 'EXPIRED') {
-      throw badRequest(
-        'SHOP_ORDER_EXPIRED',
-        `Order ${order.number} expired: its hold ran out before it was paid or confirmed.`,
+  /**
+   * A late payment's units, set aside again with no clock, as a picture in
+   * time does — all of them or none: half an order kept for a buyer whose
+   * money may not be there helps nobody. Without them the picture is still
+   * kept, and "Payment received" looks at the shelf (§24).
+   */
+  private async holdAgainIfFree(
+    tx: Prisma.TransactionClient,
+    order: {
+      id: string;
+      number: string;
+      lines: { productId: string; qty: number }[];
+    },
+  ) {
+    const wanted = new Map<string, Prisma.Decimal>();
+    for (const l of order.lines) {
+      wanted.set(l.productId, D(l.qty).add(wanted.get(l.productId) ?? 0));
+    }
+    const ids = [...wanted.keys()];
+    await lockBatchesOf(tx, ids);
+    const available = await availableByProduct(tx, ids);
+    if (ids.some((id) => wanted.get(id)!.gt(available.get(id) ?? D(0)))) return;
+    await holdUnits(tx, { shopOrderId: order.id }, wanted, null, () =>
+      conflict(
+        'STALE_VERSION',
+        `Order ${order.number} was changed by someone else meanwhile. Open it again.`,
         { order: order.number },
-      );
-    }
-    if (order.status !== 'AWAITING_PAYMENT') {
-      throw badRequest(
-        'ORDER_NOT_AWAITING_PAYMENT',
-        `Order ${order.number} is ${order.status}, so a payment proof cannot be sent for it.`,
-        { order: order.number, status: order.status },
-      );
-    }
+      ),
+    );
   }
 
   // ── The clock ───────────────────────────────────────────────────────
@@ -649,29 +688,44 @@ export class ShopOrdersService {
       await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${id}::uuid FOR UPDATE`;
       const order = await tx.shopOrder.findUniqueOrThrow({ where: { id } });
       if (!isLapsed(order, now)) return false;
-      await tx.inventoryReservation.updateMany({
-        where: { shopOrderId: id, status: 'ACTIVE' },
-        data: { status: 'RELEASED', releasedAt: now },
-      });
-      await tx.shopOrder.update({
-        where: { id },
-        data: {
-          status: 'EXPIRED',
-          version: { increment: 1 },
-          events: { create: { status: 'EXPIRED' } },
-        },
-      });
+      await this.markExpired(tx, id, new Date());
       return true;
     });
     if (done) await this.tellBuyer(await this.load(id));
     return done;
   }
 
+  /**
+   * The order row is locked by the caller. `holdExpiresAt` stays: the days a
+   * late picture is still taken count from it.
+   */
+  private async markExpired(
+    tx: Prisma.TransactionClient,
+    id: string,
+    now: Date,
+  ) {
+    await tx.inventoryReservation.updateMany({
+      where: { shopOrderId: id, status: 'ACTIVE' },
+      data: { status: 'RELEASED', releasedAt: now },
+    });
+    await tx.shopOrder.update({
+      where: { id },
+      data: {
+        status: 'EXPIRED',
+        version: { increment: 1 },
+        events: { create: { status: 'EXPIRED', at: now } },
+      },
+    });
+  }
+
   // ── Telling people ──────────────────────────────────────────────────
 
   /** The partners' bell (and phones). After the commit; a failure is logged, never thrown. */
   private async tellPartners(
-    code: 'SHOP_ORDER_PLACED' | 'SHOP_PAYMENT_PROOF_SENT',
+    code:
+      | 'SHOP_ORDER_PLACED'
+      | 'SHOP_PAYMENT_PROOF_SENT'
+      | 'SHOP_PAYMENT_PROOF_LATE',
     order: LoadedOrder,
   ) {
     try {
@@ -718,6 +772,9 @@ export class ShopOrdersService {
         buyerPhone: order.buyerPhone,
         total: order.total.toFixed(2),
         reason: order.reason,
+        payBy: order.holdExpiresAt,
+        paidLate: paidLate(order.events),
+        cancelMoney: cancelMoney(order),
       },
       {
         instapay: instapayOf(toSettings(row)),
@@ -742,6 +799,7 @@ export class ShopOrdersService {
   // ── What each side sees ─────────────────────────────────────────────
 
   presentPublic(o: LoadedOrder, imageBase: string): PublicShopOrder {
+    const now = new Date();
     return {
       number: o.number,
       status: o.status,
@@ -753,6 +811,9 @@ export class ShopOrdersService {
         EXPIRES_ON_A_CLOCK.includes(o.status) && o.holdExpiresAt
           ? o.holdExpiresAt.toISOString()
           : null,
+      readAt: now.toISOString(),
+      paidLate: paidLate(o.events),
+      lateProofUntil: lateProofUntil(o, now)?.toISOString() ?? null,
       buyerName: o.buyerName,
       governorate: o.governorate as PublicShopOrder['governorate'],
       city: o.city,
@@ -778,6 +839,7 @@ export class ShopOrdersService {
       deliveryFeeEgp: o.deliveryFee.toFixed(2),
       totalEgp: o.total.toFixed(2),
       reason: o.reason,
+      cancelMoney: cancelMoney(o),
       proofsSent: o.proofs.length,
       timeline: o.events.map((e) => ({
         status: e.status,
@@ -787,6 +849,12 @@ export class ShopOrdersService {
   }
 
   presentOffice(o: LoadedOrder, imageBase: string): OfficeShopOrder {
+    const cash =
+      o.paymentMethod === 'COD' &&
+      (o.status === 'CONFIRMED' || o.status === 'SHIPPED') &&
+      o.saleOrder
+        ? cashDue(o, o.saleOrder)
+        : null;
     return {
       ...this.presentPublic(o, imageBase),
       holdExpiresAt:
@@ -806,6 +874,9 @@ export class ShopOrdersService {
       customerId: o.customerId,
       saleOrderId: o.saleOrderId,
       saleOrderNo: o.saleOrder?.orderNo ?? null,
+      unitsHeld: o._count.reservations > 0,
+      cashDueEgp: cash && 'total' in cash ? cash.total.toFixed(2) : null,
+      cashRefusal: cash && 'refusal' in cash ? cash.refusal : null,
       // Behind the office's login, never a public link (§24).
       proofs: o.proofs.map((p) => ({
         id: p.id,
@@ -817,7 +888,7 @@ export class ShopOrdersService {
         status: e.status,
         at: e.at.toISOString(),
         by: e.by ? (e.by.partner?.displayName ?? e.by.email) : null,
-        note: e.note,
+        ...readCancelNote(e),
       })),
     };
   }

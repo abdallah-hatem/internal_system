@@ -87,6 +87,11 @@ export const SHOP_MAX_LINES = 20;
  * The buyer is never told items are held for them — only the deadline to pay.
  */
 export const SHOP_HOLD_MINUTES = 20;
+/**
+ * Days after the time to pay ran out in which the InstaPay picture is still taken, as a late payment (§24, GUESS
+ * 2026-12-24). Money that was sent is never turned away because the page was closed; past this the buyer writes to us.
+ */
+export const SHOP_LATE_PROOF_DAYS = 7;
 
 // ─── Catalogue ─────────────────────────────────────────────────────────────
 
@@ -288,6 +293,8 @@ export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
  * Either:   CANCELLED (by the office, with a reason)
  * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never expires on the clock: its hold lapses and it
  *           waits for the call.
+ *           EXPIRED → PAYMENT_SUBMITTED when the picture arrives within SHOP_LATE_PROOF_DAYS (`paidLate`), and back to
+ *           EXPIRED when the office does not find that money (2026-12-24).
  */
 export const shopOrderStatusSchema = z.enum([
   'AWAITING_PAYMENT',
@@ -362,6 +369,12 @@ export const publicShopOrderSchema = z.object({
   createdAt: z.string(),
   /** While AWAITING_PAYMENT: the deadline to send the proof. Null otherwise (a cash order has no deadline to show). */
   holdExpiresAt: z.string().nullable(),
+  /** The API's clock as it answered: what is left to pay is counted from it, never from a phone set to the wrong hour. */
+  readAt: z.string(),
+  /** The transfer's picture arrived after the time to pay ran out. */
+  paidLate: z.boolean(),
+  /** While EXPIRED: until when the picture of a transfer is still taken. Null when it is not taken any more. */
+  lateProofUntil: z.string().nullable(),
   buyerName: z.string(),
   governorate: governorateCodeSchema,
   city: z.string(),
@@ -371,6 +384,12 @@ export const publicShopOrderSchema = z.object({
   totalEgp: moneyStringSchema,
   /** The office's reason the last time it did not find the payment, or cancelled. */
   reason: z.string().nullable(),
+  /**
+   * While CANCELLED, for InstaPay: what the buyer is told about money. `REFUNDED`: they had paid, and the total was sent
+   * back. `SENT_BACK`: a transfer that was still being checked was sent back. `IF_SENT`: if they transferred, they write
+   * to us and it is sent back. Null for cash on delivery and every other status.
+   */
+  cancelMoney: z.enum(['REFUNDED', 'SENT_BACK', 'IF_SENT']).nullable(),
   proofsSent: z.number().int(),
   timeline: z.array(z.object({ status: shopOrderStatusSchema, at: z.string() })),
 });
@@ -403,11 +422,28 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   /** Set once the order became a sale (payment received, or COD confirmed). */
   saleOrderId: z.string().uuid().nullable(),
   saleOrderNo: z.string().nullable(),
+  /** Its units are set aside now. False on a late payment whose units were sold meanwhile. */
+  unitsHeld: z.boolean(),
+  /**
+   * Cash on delivery, from the sale until it is delivered: the cash to take at the door, which is what the sale still
+   * owes for its goods plus the delivery fee. Less than `totalEgp` once part was returned. Null otherwise, and when
+   * `cashRefusal` says why there is none to take.
+   */
+  cashDueEgp: moneyStringSchema.nullable(),
+  /** The refusal "Delivered" would meet: every unit already came back, or money was recorded on the sale by hand. */
+  cashRefusal: z.enum(['SHOP_SALE_RETURNED', 'SHOP_SALE_ALREADY_PAID']).nullable(),
   proofs: z.array(
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),
   history: z.array(
-    z.object({ status: shopOrderStatusSchema, at: z.string(), by: z.string().nullable(), note: z.string().nullable() }),
+    z.object({
+      status: shopOrderStatusSchema,
+      at: z.string(),
+      by: z.string().nullable(),
+      note: z.string().nullable(),
+      /** On a cancellation: whether the transfer being checked had arrived, as the partner answered. */
+      money: z.enum(['SENT_BACK', 'NOT_ARRIVED']).nullable(),
+    }),
   ),
 });
 export type OfficeShopOrder = z.infer<typeof officeShopOrderSchema>;
@@ -432,8 +468,21 @@ export type ShopTodaySummary = z.infer<typeof shopTodaySummarySchema>;
 export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
 export const shopVersionSchema = z.object({ version: z.number().int() });
 /**
+ * POST /shop/orders/:id/deliver. For cash on delivery `cashEgp` is the amount the partner was shown (`cashDueEgp`). A
+ * return recorded on the sale meanwhile changes it, and then the press is refused (SHOP_CASH_CHANGED) rather than
+ * recording a figure nobody saw. Left out, it stands for the order's total.
+ */
+export const shopDeliverSchema = shopVersionSchema.extend({ cashEgp: moneyStringSchema.optional() });
+/**
  * POST /shop/orders/:id/cancel. Once money was received (PAID), cancelling is a refund: the partner sends it back by
  * InstaPay and says so with `refunded: true`, and the API records it (the existing return, refunded in cash). Without
  * it the cancel is refused (REFUND_REQUIRED), so the sale never shows paid money that was sent back.
+ *
+ * An InstaPay order with a picture and no sale yet: `moneyArrived` says whether the transfer reached us
+ * (SHOP_MONEY_ANSWER_REQUIRED without it). If it did, `refunded: true` is needed as above. Nothing was recorded received,
+ * so nothing is recorded refunded: the answer is kept in the order's history and the buyer is told.
  */
-export const shopCancelSchema = shopReasonSchema.extend({ refunded: z.boolean().optional() });
+export const shopCancelSchema = shopReasonSchema.extend({
+  refunded: z.boolean().optional(),
+  moneyArrived: z.boolean().optional(),
+});

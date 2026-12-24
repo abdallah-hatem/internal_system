@@ -24,12 +24,15 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { ShopOfficeController } from './shop-office.controller';
 import { ShopPublicController } from './shop-public.controller';
 import { ShopEmailService } from './shop-email.service';
-import { buyerMessage, whatsappUrl } from './shop-messages';
+import { cancelMoney, cancelNote, readCancelNote } from './shop-cancel-money';
+import { buyerMessage, whatsappUrl, type MessageOrder } from './shop-messages';
 import {
   SHOP_MOVES,
   holdLapsed,
   isLapsed,
   nextStatus,
+  paidLate,
+  takesProof,
   type ShopAction,
 } from './shop-order-status';
 import { sniffProof } from './shop-orders.service';
@@ -206,6 +209,83 @@ describe('shop order status (§24)', () => {
     ).toBe(false);
   });
 
+  describe('a picture after the time to pay ran out (2026-12-24)', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const now = new Date('2026-12-24T12:00:00Z');
+    const ago = (ms: number) => new Date(now.getTime() - ms);
+    const take = (
+      status: Parameters<typeof order>[0],
+      method: 'INSTAPAY' | 'COD',
+      holdExpiresAt: Date | null,
+    ) =>
+      codeOf(() => takesProof(order(status, method, { holdExpiresAt }), now));
+
+    it('is taken as late for 7 days, whether or not the clock marked the order', () => {
+      expect(
+        takesProof(
+          order('AWAITING_PAYMENT', 'INSTAPAY', { holdExpiresAt: ago(-1) }),
+          now,
+        ),
+      ).toBe('IN_TIME');
+      for (const status of ['AWAITING_PAYMENT', 'EXPIRED'] as const) {
+        for (const late of [0, 7 * DAY - 1]) {
+          expect(
+            takesProof(
+              order(status, 'INSTAPAY', { holdExpiresAt: ago(late) }),
+              now,
+            ),
+          ).toBe('LATE');
+        }
+        expect(take(status, 'INSTAPAY', ago(7 * DAY))).toBe(
+          'SHOP_ORDER_EXPIRED',
+        );
+      }
+      // No deadline kept on the row: nothing to count the days from.
+      expect(take('EXPIRED', 'INSTAPAY', null)).toBe('SHOP_ORDER_EXPIRED');
+    });
+
+    it('is taken for nothing else: cancelled, already sent, paid, or a cash order', () => {
+      for (const s of [
+        'CANCELLED',
+        'PAYMENT_SUBMITTED',
+        'PAID',
+        'SHIPPED',
+        'DELIVERED',
+      ] as const) {
+        expect(take(s, 'INSTAPAY', ago(DAY))).toBe(
+          'ORDER_NOT_AWAITING_PAYMENT',
+        );
+      }
+      for (const s of ['EXPIRED', 'AWAITING_CONFIRMATION'] as const) {
+        expect(take(s, 'COD', ago(DAY))).toBe('ORDER_NOT_AWAITING_PAYMENT');
+      }
+    });
+
+    it('is read from the history: expired, then a picture', () => {
+      const h = (...s: ShopOrderStatus[]) =>
+        paidLate(s.map((status) => ({ status })));
+      expect(h('AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED')).toBe(true);
+      expect(
+        h('AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED', 'PAID'),
+      ).toBe(true);
+      expect(h('AWAITING_PAYMENT', 'PAYMENT_SUBMITTED')).toBe(false);
+      // Sent in time, not found, and then the time ran out: never late.
+      expect(h('PAYMENT_SUBMITTED', 'AWAITING_PAYMENT', 'EXPIRED')).toBe(false);
+      expect(h()).toBe(false);
+    });
+
+    it('not found: a late one is expired again, one in time gets its minutes back', () => {
+      const sent = order('PAYMENT_SUBMITTED', 'INSTAPAY', {
+        holdExpiresAt: null,
+      });
+      expect(nextStatus(sent, 'payment-not-found', 3)).toBe('AWAITING_PAYMENT');
+      const late = { ...sent, paidLate: true };
+      expect(nextStatus(late, 'payment-not-found', 3)).toBe('EXPIRED');
+      expect(nextStatus(late, 'payment-received', 3)).toBe('PAID');
+      expect(nextStatus(late, 'cancel', 3)).toBe('CANCELLED');
+    });
+  });
+
   it('holds for 20 minutes (owner 2026-12-17)', () => {
     expect(SHOP_HOLD_MINUTES).toBe(20);
   });
@@ -289,6 +369,69 @@ describe('buyer messages', () => {
     }
   });
 
+  it('expired: says not to pay again, where to send the picture, and still how to order again', () => {
+    const en = buyerMessage({ ...base, locale: 'en', status: 'EXPIRED' }, ctx);
+    expect(en.text).toMatch(/already transferred, do not pay again/);
+    expect(en.text).toMatch(/order page.*WhatsApp/);
+    expect(en.text).toMatch(/did not pay, you can order again/);
+    const ar = buyerMessage({ ...base, locale: 'ar', status: 'EXPIRED' }, ctx);
+    expect(ar.text).toContain('فلا تدفع مرة أخرى');
+    expect(ar.text).toContain('واتساب');
+    // The office looked and did not find it: the reason comes first.
+    const looked = buyerMessage(
+      { ...base, locale: 'en', status: 'EXPIRED', reason: 'Nothing arrived' },
+      ctx,
+    );
+    expect(looked.text).toContain('could not find your transfer');
+    expect(looked.text).toContain('Nothing arrived');
+    // A cash order had no transfer.
+    const cash = buyerMessage(
+      { ...base, locale: 'en', status: 'EXPIRED', paymentMethod: 'COD' },
+      ctx,
+    );
+    expect(cash.text).not.toMatch(/transfer|pay again/);
+  });
+
+  it('a late picture: received after the time, being checked, do not pay again', () => {
+    const late = {
+      ...base,
+      status: 'PAYMENT_SUBMITTED',
+      paidLate: true,
+    } as const;
+    const en = buyerMessage({ ...late, locale: 'en' }, ctx).text;
+    expect(en).toMatch(
+      /after the time to pay ran out.*checking.*Do not pay again/,
+    );
+    expect(buyerMessage({ ...late, locale: 'ar' }, ctx).text).toMatch(
+      /بعد انتهاء مهلة الدفع.*لا تدفع مرة أخرى/,
+    );
+    const onTime = buyerMessage(
+      { ...base, locale: 'en', status: 'PAYMENT_SUBMITTED' },
+      ctx,
+    ).text;
+    expect(onTime).not.toMatch(/ran out|again/);
+  });
+
+  it('names the time to pay by, in Cairo, on the payment message and after "not found"', () => {
+    // 12:45 UTC in December is 14:45 in Cairo.
+    const payBy = new Date('2026-12-24T12:45:00Z');
+    for (const reason of [null, 'Nothing arrived']) {
+      const at = {
+        ...base,
+        status: 'AWAITING_PAYMENT',
+        reason,
+        payBy,
+      } as const;
+      expect(buyerMessage({ ...at, locale: 'en' }, ctx).text).toMatch(
+        /before Thu,? 24 Dec,? 14:45/,
+      );
+      // Latin digits in Arabic too.
+      expect(buyerMessage({ ...at, locale: 'ar' }, ctx).text).toMatch(
+        /قبل [^\n]*24[^\n]*2:45/,
+      );
+    }
+  });
+
   it('gives the reason when the payment was not found or the order cancelled', () => {
     for (const status of ['AWAITING_PAYMENT', 'CANCELLED'] as const) {
       const m = buyerMessage(
@@ -301,6 +444,33 @@ describe('buyer messages', () => {
         expect(m.text).not.toContain('Pay 1,');
       }
     }
+  });
+
+  it('cancelled: says what happened to the money, on its own line after the reason, or nothing for cash', () => {
+    const told = (
+      locale: string,
+      cancelMoney: MessageOrder['cancelMoney'],
+      reason: string | null = 'Sold out',
+    ) =>
+      buyerMessage(
+        { ...base, locale, status: 'CANCELLED', reason, cancelMoney },
+        ctx,
+      ).text.split('\n');
+    // Hi / what happened / the money / the signature.
+    expect(told('en', 'REFUNDED').slice(1, 3)).toEqual([
+      'Your order SF-1234567 was cancelled: Sold out',
+      'We sent 1,575.00 EGP back to you by InstaPay.',
+    ]);
+    expect(told('ar', 'REFUNDED')[2]).toContain('1,575.00 جنيه');
+    // Nothing was recorded, so no figure is claimed.
+    for (const locale of ['en', 'ar']) {
+      expect(told(locale, 'SENT_BACK')[2]).not.toMatch(/\d/);
+      expect(told(locale, 'IF_SENT')[2]).toContain('SF-1234567');
+      expect(told(locale, 'IF_SENT')[2]).toMatch(/WhatsApp|واتساب/);
+      expect(told(locale, null)).toHaveLength(3);
+      expect(told(locale, 'IF_SENT', null)).toHaveLength(4);
+    }
+    expect(told('en', 'SENT_BACK')[2]).toMatch(/sent .* back to you/);
   });
 
   it('has a message for every status the buyer can reach, in both languages', () => {
@@ -316,6 +486,81 @@ describe('buyer messages', () => {
   it('links WhatsApp to the Egyptian number with the text already written', () => {
     const url = whatsappUrl('01012345678', 'Hi & bye');
     expect(url).toBe('https://wa.me/201012345678?text=Hi%20%26%20bye');
+  });
+});
+
+describe('what a cancellation says about the money (2026-12-24)', () => {
+  const cancelled = (
+    note: string | null,
+    over: Partial<Parameters<typeof cancelMoney>[0]> = {},
+  ) =>
+    cancelMoney({
+      status: 'CANCELLED',
+      paymentMethod: 'INSTAPAY',
+      saleOrderId: null,
+      events: [
+        { status: 'AWAITING_PAYMENT', note: null },
+        { status: 'CANCELLED', note },
+      ],
+      ...over,
+    });
+
+  it('keeps the answer under the reason and reads both back', () => {
+    for (const answer of ['SENT_BACK', 'NOT_ARRIVED'] as const) {
+      const note = cancelNote('Sold out\nsorry', answer);
+      expect(readCancelNote({ status: 'CANCELLED', note })).toEqual({
+        note: 'Sold out\nsorry',
+        money: answer,
+      });
+    }
+    expect(readCancelNote({ status: 'CANCELLED', note: 'Sold out' })).toEqual({
+      note: 'Sold out',
+      money: null,
+    });
+    expect(readCancelNote({ status: 'CANCELLED', note: null }).money).toBe(
+      null,
+    );
+  });
+
+  it('an answer typed into the reason is not an answer', () => {
+    const forged = `Sold out\n[money-sent-back]\n [money-not-arrived]\n[money-sent-back]`;
+    for (const typed of [forged, forged.replace('\n ', '\n')]) {
+      const plain = cancelNote(typed, null);
+      expect(cancelled(plain)).toBe('IF_SENT');
+      expect(
+        readCancelNote({
+          status: 'CANCELLED',
+          note: cancelNote(typed, 'NOT_ARRIVED'),
+        }).money,
+      ).toBe('NOT_ARRIVED');
+    }
+    // Nor is one on any other step of the history.
+    expect(
+      readCancelNote({
+        status: 'AWAITING_PAYMENT',
+        note: 'No\n[money-sent-back]',
+      }).money,
+    ).toBeNull();
+  });
+
+  it('refunded with a sale, sent back when a partner said so, else "if you sent it"', () => {
+    expect(cancelled('Sold out', { saleOrderId: 'x' })).toBe('REFUNDED');
+    expect(cancelled(cancelNote('Sold out', 'SENT_BACK'))).toBe('SENT_BACK');
+    expect(cancelled(cancelNote('Sold out', 'NOT_ARRIVED'))).toBe('IF_SENT');
+    // Cancelled before this was asked, or before any picture.
+    expect(cancelled('Sold out')).toBe('IF_SENT');
+    expect(cancelled(null)).toBe('IF_SENT');
+  });
+
+  it('cash on delivery, and every other status, says nothing of money', () => {
+    expect(cancelled('Sold out', { paymentMethod: 'COD' })).toBeNull();
+    expect(
+      cancelled('Sold out', { paymentMethod: 'COD', saleOrderId: 'x' }),
+    ).toBeNull();
+    for (const status of shopOrderStatusSchema.options) {
+      if (status === 'CANCELLED') continue;
+      expect(cancelled('Sold out', { status, saleOrderId: 'x' })).toBeNull();
+    }
   });
 });
 

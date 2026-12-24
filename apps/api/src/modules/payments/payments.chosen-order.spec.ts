@@ -93,6 +93,8 @@ function fakePrisma(initial: Store) {
   const db = { store: initial };
 
   const client: any = {
+    // The sale's row lock (2026-12-24): one caller at a time here.
+    $queryRaw: () => Promise.resolve([]),
     customer: {
       findUnique: async ({ where }: any) =>
         db.store.customers.find((c) => c.id === where.id) ?? null,

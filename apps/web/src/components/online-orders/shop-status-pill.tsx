@@ -1,7 +1,9 @@
 'use client';
 
-import type { ShopOrderStatus } from '@/shared-contract/shop';
+import { useTranslations } from 'next-intl';
+import type { OfficeShopOrder, ShopOrderStatus } from '@/shared-contract/shop';
 import { useCodeLabel } from '@/lib/labels';
+import { isPaidLate } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
 
 /**
@@ -36,6 +38,20 @@ export function ShopStatusPill({ status, className }: { status: ShopOrderStatus;
       )}
     >
       {codeLabel('shopOrderStatus', status)}
+    </span>
+  );
+}
+
+/** Beside the status: the transfer's picture came after the time to pay ran out (§24, 2026-12-24). */
+export function PaidLatePill({ order }: { order: Pick<OfficeShopOrder, 'status' | 'paidLate'> }) {
+  const t = useTranslations('onlineOrders');
+  if (!isPaidLate(order)) return null;
+  return (
+    <span
+      data-testid="paid-late"
+      className="inline-flex items-center whitespace-nowrap rounded-full bg-destructive/12 px-2.5 py-0.5 text-xs font-semibold text-destructive"
+    >
+      {t('paidLate')}
     </span>
   );
 }

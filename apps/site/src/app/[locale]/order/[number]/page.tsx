@@ -20,7 +20,7 @@ export default async function OrderPage({ params }: Props) {
   const config = await api.config();
   return (
     <div className="wrap">
-      <OrderView number={decodeURIComponent(number)} config={{ instapay: config.instapay, whatsappNumber: config.whatsappNumber, deliveryFees: config.deliveryFees }} />
+      <OrderView number={decodeURIComponent(number)} config={{ instapay: config.instapay, deliveryFees: config.deliveryFees, whatsappNumber: config.whatsappNumber, phoneNumber: config.phoneNumber, contactEmail: config.contactEmail }} />
     </div>
   );
 }

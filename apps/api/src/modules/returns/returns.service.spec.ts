@@ -15,8 +15,8 @@ import { ReturnsService } from './returns.service';
  * vanished: nothing owed went down, no credit was kept anywhere, and no
  * REFUND_PAID left the books although the partner had handed the cash back.
  *
- * The order and every write are held in memory: the rule is decided before
- * and inside the return's transaction, and this proves what each case writes.
+ * The order and every write are held in memory: the rule is decided inside
+ * the return's transaction, and this proves what each case writes.
  * The batch arithmetic itself is covered against Postgres in the db specs.
  */
 
@@ -78,7 +78,7 @@ function world(order: Order) {
 
   const tx = {
     $executeRaw: () => Promise.resolve(0),
-    // The batch row lock (`lockBatches`, 2026-11-29).
+    // The row locks: the sale's (2026-12-24) and its batches' (2026-11-29).
     $queryRaw: () => Promise.resolve([]),
     saleReturn: {
       findFirst: () => Promise.resolve(null),
@@ -119,8 +119,16 @@ function world(order: Order) {
     inventoryMovement: { create: () => Promise.resolve({}) },
     saleItem: { findMany: () => Promise.resolve(items()) },
     saleOrder: {
-      findUniqueOrThrow: () =>
-        Promise.resolve({ outstanding: order.outstanding }),
+      findUnique: () =>
+        Promise.resolve({
+          id: order.id,
+          orderNo: order.orderNo,
+          status: order.status,
+          outstanding: order.outstanding,
+          currency: 'EGP',
+          customer: { isWalkIn: order.isWalkIn },
+          items: items(),
+        }),
       update: ({
         data,
       }: {
@@ -140,18 +148,6 @@ function world(order: Order) {
   };
 
   const prisma = {
-    saleOrder: {
-      findUnique: () =>
-        Promise.resolve({
-          id: order.id,
-          orderNo: order.orderNo,
-          status: order.status,
-          outstanding: order.outstanding,
-          currency: 'EGP',
-          customer: { isWalkIn: order.isWalkIn },
-          items: items(),
-        }),
-    },
     $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
   } as unknown as PrismaService;
 
@@ -309,9 +305,9 @@ describe('a return on a credit note cannot credit more than is owed', () => {
     expect(w.order.outstanding.toFixed(2)).toBe('300.00');
   });
 
-  it('owed went down between the read and the lock → refused inside the transaction', async () => {
+  it('owed went down before the lock → refused by what it owes then', async () => {
     const w = world(shopOrder({ status: 'CONFIRMED', outstanding: D(2000) }));
-    // Another return took 1,800 off after this one read 2,000.
+    // Another return took 1,800 off while this one waited for the sale.
     const service = w.service as unknown as {
       prisma: {
         $transaction: (

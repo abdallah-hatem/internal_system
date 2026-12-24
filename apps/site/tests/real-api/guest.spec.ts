@@ -73,6 +73,7 @@ test('guest returns from sign-in with cart intact, fixes invalid details and tra
   await track(other, number, phone);
   await expect(other.getByTestId('order-status')).toContainText('Cancelled');
   await expect(other.getByTestId('order-status')).toContainText('Buyer changed their mind');
+  await expect(other.getByTestId('order-status')).toContainText('Nothing more is needed from you.');
   await expect(other.locator('#proof-file')).toHaveCount(0);
 });
 

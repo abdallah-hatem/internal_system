@@ -5,25 +5,37 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { OfficeShopActionResult, OfficeShopOrder } from '@/shared-contract/shop';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ChoiceCards } from '@/components/ui/choice-cards';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { apiErrorCode, useApiError } from '@/lib/api-error';
 import { useNumberFormat } from '@/lib/numbers';
 import {
   HOLD_MINUTES,
+  LATE_PROOF_DAYS,
   NEEDS_REASON,
+  cancelAsksForMoney,
   cancelIsRefund,
   moneyEffect,
   runShopAction,
   type ShopAction,
+  type ShopActionBody,
 } from '@/lib/shop-orders';
 import { actionLabelKey } from './action-labels';
 
 /**
  * Refusals that mean the order on screen is no longer the order on the server
- * — someone else moved it, or its hold ran out. The screen reads it again
+ * — someone else moved it, its sale changed, or its hold ran out. The screen reads it again
  * rather than leaving a button that will only be refused once more.
  */
-export const REFETCH_ON: ReadonlySet<string> = new Set(['STALE_VERSION', 'SHOP_ORDER_WRONG_STATUS', 'SHOP_ORDER_EXPIRED']);
+export const REFETCH_ON: ReadonlySet<string> = new Set([
+  'STALE_VERSION',
+  'SHOP_ORDER_WRONG_STATUS',
+  'SHOP_ORDER_EXPIRED',
+  // Its sale changed on the Sales page: another amount to take, or none.
+  'SHOP_CASH_CHANGED',
+  'SHOP_SALE_RETURNED',
+  'SHOP_SALE_ALREADY_PAID',
+]);
 
 /** A Latin figure inside an Arabic sentence stays one left-to-right run. */
 const isolate = (s: string) => `⁦${s}⁩`;
@@ -34,7 +46,8 @@ const REASON_MAX = 300;
  * "Are you sure", saying what the money does before anything is pressed
  * (owner: "Records 2,225.00 EGP received by InstaPay and creates the sale").
  * Sends the version the screen showed; a reason where the buyer is told one;
- * and, cancelling a paid order, the partner's word that the money went back.
+ * and, cancelling, the partner's word that the money went back: of a paid order,
+ * or of a transfer still being checked that turns out to have arrived.
  */
 export function ShopActionDialog({
   order,
@@ -57,13 +70,15 @@ export function ShopActionDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const needsReason = NEEDS_REASON.has(action);
   const refund = action === 'cancel' && cancelIsRefund(order);
+  const asksForMoney = action === 'cancel' && !refund && cancelAsksForMoney(order);
+  const [arrived, setArrived] = useState<'' | 'no' | 'yes'>('');
   const label = t(`action.${actionLabelKey(action, order)}`);
 
   // Held from the press, not from the re-render: a second click in the same
   // frame sees `isPending` still false and would send the action twice.
   const sending = useRef(false);
   const run = useMutation({
-    mutationFn: (body: { reason?: string; refunded?: boolean }) =>
+    mutationFn: (body: Omit<ShopActionBody, 'version'>) =>
       runShopAction(order.id, action, { version: order.version, ...body }),
     onSuccess: onDone,
     onSettled: () => {
@@ -83,20 +98,27 @@ export function ShopActionDialog({
     const data = new FormData(e.currentTarget);
     const reason = String(data.get('reason') ?? '').trim();
     if (needsReason && reason.length < 2) return setProblem(t('reasonTooShort'));
-    if (refund && data.get('refunded') !== 'on') return setProblem(t('refundRequired'));
+    if (asksForMoney && !arrived) return setProblem(t('moneyArrived.required'));
+    const sentBack = refund || arrived === 'yes';
+    if (sentBack && data.get('refunded') !== 'on') return setProblem(t('refundRequired'));
     setProblem(null);
     sending.current = true;
     run.mutate({
       ...(needsReason ? { reason } : {}),
-      ...(refund ? { refunded: true } : {}),
+      ...(asksForMoney ? { moneyArrived: arrived === 'yes' } : {}),
+      ...(sentBack ? { refunded: true } : {}),
+      ...(action === 'deliver' && order.cashDueEgp ? { cashEgp: order.cashDueEgp } : {}),
     });
   };
 
   const fee = Number(order.deliveryFeeEgp);
+  // Cash on delivery takes what its sale owes now, which part returned makes less than the order's total.
+  const total = (action === 'deliver' || action === 'ship') && order.cashDueEgp ? order.cashDueEgp : order.totalEgp;
   const effect = t(`effect.${moneyEffect(action, order)}`, {
-    total: isolate(formatMoney(order.totalEgp)),
+    total: isolate(formatMoney(total)),
     buyer: order.buyerName,
     minutes: HOLD_MINUTES,
+    days: LATE_PROOF_DAYS,
   });
   const takesMoney = action === 'payment-received' || (action === 'deliver' && order.paymentMethod === 'COD');
 
@@ -133,9 +155,14 @@ export function ShopActionDialog({
           {takesMoney && fee > 0 && (
             <span className="mt-1 block text-xs font-normal text-muted-foreground">
               {t('effect.feeSplit', {
-                subtotal: isolate(formatMoney(order.subtotalEgp)),
+                subtotal: isolate(formatMoney(Number(total) - fee)),
                 fee: isolate(formatMoney(order.deliveryFeeEgp)),
               })}
+            </span>
+          )}
+          {total !== order.totalEgp && (
+            <span data-testid="cash-less" className="mt-1 block text-xs font-normal text-muted-foreground">
+              {t('effect.cashLess', { total: isolate(formatMoney(order.totalEgp)) })}
             </span>
           )}
         </p>
@@ -162,6 +189,22 @@ export function ShopActionDialog({
         )}
         {refund && (
           <Checkbox name="refunded" className="font-medium" label={t('refundConfirm', { total: isolate(formatMoney(order.totalEgp)) })} />
+        )}
+        {asksForMoney && (
+          <div className="space-y-3">
+            <ChoiceCards
+              name="moneyArrived"
+              legend={t('moneyArrived.question')}
+              options={[
+                { value: 'no', label: t('moneyArrived.no') },
+                { value: 'yes', label: t('moneyArrived.yes') },
+              ]}
+              value={arrived}
+              onChange={(v) => setArrived(v as 'no' | 'yes')}
+              compact
+            />
+            {arrived === 'yes' && <Checkbox name="refunded" className="font-medium" label={t('moneyArrived.sentBack')} />}
+          </div>
         )}
         <DialogAlert message={problem} testId="shop-action-error" />
       </div>

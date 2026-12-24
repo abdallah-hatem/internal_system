@@ -104,7 +104,8 @@ export async function office(request: APIRequestContext) {
   const cancelOpen = async (number: string) => {
     const o = await orderByNumber(number);
     if (['AWAITING_PAYMENT', 'AWAITING_CONFIRMATION', 'PAYMENT_SUBMITTED'].includes(o.status)) {
-      await act(number, 'cancel', { reason: 'e2e clean-up' });
+      // With a picture sent, cancelling asks whether the money arrived (2026-12-24). It never does here.
+      await act(number, 'cancel', { reason: 'e2e clean-up', ...(o.proofsSent > 0 && { moneyArrived: false }) });
     }
   };
   /** Undoes an order wherever it got to, the way a partner would, so a run leaves the shelf as it found it. */

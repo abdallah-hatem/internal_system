@@ -144,7 +144,7 @@ test('one partner approves while another cancels: one of them happens, whole', a
     const at = await o.orderByNumber(number!);
     const tries = [
       () => press(request, o, at, 'payment-received'),
-      () => press(request, o, at, 'cancel', { reason: 'no answer' }),
+      () => press(request, o, at, 'cancel', { reason: 'no answer', moneyArrived: false }),
       () => press(request, o, at, 'payment-not-found', { reason: 'not in the bank' }),
     ];
     await onlyOneWon(await Promise.all((round % 2 ? tries : tries.reverse()).map((t) => t())), /STALE_VERSION|ORDER_|REFUND_REQUIRED/);
@@ -246,7 +246,7 @@ test('the picture sent twice at once is one picture', async ({ request }) => {
   expect((await o.orderByNumber(number!)).proofs).toHaveLength(1);
 });
 
-test('a picture arriving as the time runs out: refused in words, and the pieces are free', async ({ request }) => {
+test('a picture arriving as the time runs out: kept once as a late payment, and the pieces go to one buyer only', async ({ request }) => {
   const q58 = await product(request, SLUG.q58);
   const o = await office(request);
   const left = await available(o, q58.id);
@@ -255,11 +255,59 @@ test('a picture arriving as the time runs out: refused in words, and the pieces 
   const sweep = () => request.get(`${API}/jobs/sweep-holds`, { headers: { Authorization: 'Bearer local-cron-secret' } });
   const [late, late2, swept, next] = await Promise.all([proof(request, number!, phone), proof(request, number!, phone), sweep(), place(request, { productId: q58.id, qty: left })]);
   expect(swept.status()).toBe(200);
-  for (const r of [late, late2]) expect(await code(r)).toBe('SHOP_ORDER_EXPIRED');
-  expect(next.res.status(), await next.res.text()).toBe(201);
-  const dead = await o.orderByNumber(number!);
-  expect(dead.status).toBe('EXPIRED');
-  expect(dead.proofs).toHaveLength(0);
+  await onlyOneWon([late, late2], /ORDER_NOT_AWAITING_PAYMENT/);
+  const at = await o.orderByNumber(number!);
+  expect([at.status, at.paidLate, at.proofs.length]).toEqual(['PAYMENT_SUBMITTED', true, 1]);
+  expect(at.history.map((h) => h.status)).toEqual(['AWAITING_PAYMENT', 'EXPIRED', 'PAYMENT_SUBMITTED']);
+  // Set aside for it again, or sold to the next buyer: never both, never neither.
+  expect(next.res.status() < 300, await next.res.text()).toBe(!at.unitsHeld);
+  if (at.unitsHeld) expect(await code(next.res)).toMatch(/NOT_ENOUGH_STOCK/);
+  expect(await available(o, q58.id)).toBe(0);
+});
+
+test('a late picture whose pieces were sold: kept, and "Payment received" says to send the money back', async ({ request }) => {
+  const q58 = await product(request, SLUG.q58);
+  const o = await office(request);
+  const left = await available(o, q58.id);
+  const { number, phone } = await place(request, { productId: q58.id, qty: left });
+  pastDeadline(number!);
+  expect((await place(request, { productId: q58.id, qty: left })).res.status()).toBe(201);
+  expect((await proof(request, number!, phone)).status()).toBe(200);
+  const at = await o.orderByNumber(number!);
+  expect([at.status, at.paidLate, at.unitsHeld]).toEqual(['PAYMENT_SUBMITTED', true, false]);
+  expect(await code(await press(request, o, at, 'payment-received'))).toBe('SHOP_PAID_LATE_NO_STOCK');
+  // Not found: expired again, not twenty more minutes.
+  expect((await o.act(number!, 'payment-not-found', { reason: 'Nothing arrived' })).order.status).toBe('EXPIRED');
+});
+
+test('cancelling with a picture sent: the partner answers for the money, and the buyer is told on the page', async ({ request, page }) => {
+  const y30 = await product(request, SLUG.y30);
+  const o = await office(request);
+  const { number, phone } = await place(request, { productId: y30.id });
+  await proof(request, number!, phone);
+  const at = await o.orderByNumber(number!);
+  expect(await code(await press(request, o, at, 'cancel', { reason: 'Sold out' }))).toBe('SHOP_MONEY_ANSWER_REQUIRED');
+  expect(await code(await press(request, o, at, 'cancel', { reason: 'Sold out', moneyArrived: true }))).toBe('REFUND_REQUIRED');
+  await o.act(number!, 'cancel', { reason: 'Sold out', moneyArrived: false });
+  await page.goto('/en/track');
+  await page.locator('#lk-number').fill(number!);
+  await page.locator('#lk-phone').pressSequentially(phone);
+  await page.getByRole('button', { name: 'Show my order' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('If you already transferred, send us the order number on WhatsApp');
+  await expect(page.getByTestId('order-status')).not.toContainText('Nothing more is needed');
+});
+
+test('a picture eight days late is refused, and says who to write to', async ({ request, page }) => {
+  const y30 = await product(request, SLUG.y30);
+  const { number, phone } = await place(request, { productId: y30.id });
+  pastDeadline(number!, 8 * 24 * 60);
+  expect(await code(await proof(request, number!, phone))).toBe('SHOP_ORDER_EXPIRED');
+  await page.goto('/en/track');
+  await page.locator('#lk-number').fill(number!);
+  await page.locator('#lk-phone').pressSequentially(phone);
+  await page.getByRole('button', { name: 'Show my order' }).click();
+  await expect(page.getByTestId('order-status')).toContainText('send us the order number on WhatsApp');
+  await expect(page.locator('#proof-file')).toHaveCount(0);
 });
 
 test('a picture sent in time keeps the pieces past the 20 minutes, until a partner decides', async ({ request }) => {
@@ -343,6 +391,16 @@ for (const locale of ['ar', 'en'] as const) {
     await o.act(three.number!, 'cancel', { reason: 'REASON-9' });
     const last = await check(c, three.number!, [words.cod, words.cancel]);
     expect(last[1].text).toContain('REASON-9');
+    expect(last[1].text).not.toMatch(/InstaPay|إنستاباي/);
+
+    // Cancelled with a transfer in it: told what happened to the money (2026-12-24).
+    const d = `sent-back-${locale}-${Date.now()}@example.test`;
+    const four = await place(request, { productId: screws.id, email: d, locale });
+    await proof(request, four.number!, four.phone);
+    await o.act(four.number!, 'cancel', { reason: 'REASON-11', moneyArrived: true, refunded: true });
+    const back = await check(d, four.number!, [words.pay, words.got, words.cancel]);
+    expect(back[2].text).toMatch(locale === 'ar' ? /أعدنا إليك المبلغ/ : /sent the money you transferred back to you/);
+    expect(back[2].text + back[2].html).not.toContain('[money');
   });
 }
 

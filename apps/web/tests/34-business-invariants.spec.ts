@@ -3247,7 +3247,7 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect((await act(request, headers, o.id, 'payment-received', { version: o.version })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
   });
 
-  test('TC-INV-105: an InstaPay order with no proof in 20 minutes expires, holds nothing, and cannot be paid', async ({ request }) => {
+  test('TC-INV-105: an InstaPay order with no proof in 20 minutes expires, holds nothing, and a picture after that is a late payment', async ({ request }) => {
     const { headers, product } = await shopProduct(request, `ShopExpire ${Date.now()}`, 2);
     const unpaid = checkout(product.id, { lines: [{ productId: product.id, qty: 2 }] });
     const placed = await placeOrder(request, unpaid);
@@ -3274,7 +3274,17 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const placed2 = await placeOrder(request, mine);
     psqlStdin(`UPDATE shop_orders SET hold_expires_at = now() - interval '1 minute' WHERE number = '${placed2.order.number}'`);
     const proof = await sendProof(request, placed2.order.number, mine.buyer.phone);
-    expect(proof.error.code).toBe('SHOP_ORDER_EXPIRED');
+    // Kept, not thrown away (2026-12-24): the money may have been sent. Checked as late, its units held again.
+    expect(proof.status, JSON.stringify(proof.error)).toBe(200);
+    expect([proof.order.status, proof.order.paidLate]).toEqual(['PAYMENT_SUBMITTED', true]);
+    const seen = await officeOrder(request, headers, placed2.order.number);
+    expect([seen.paidLate, seen.unitsHeld]).toEqual([true, true]);
+    // Not found: expired again, nothing held, and no money anywhere.
+    const gone = await act(request, headers, seen.id, 'payment-not-found', { version: seen.version, reason: 'Nothing arrived' });
+    expect([gone.data.order.status, gone.data.order.unitsHeld]).toEqual(['EXPIRED', false]);
+    // Eight days on it is taken no more.
+    psqlStdin(`UPDATE shop_orders SET hold_expires_at = now() - interval '8 days' WHERE number = '${placed2.order.number}'`);
+    expect((await sendProof(request, placed2.order.number, mine.buyer.phone)).error.code).toBe('SHOP_ORDER_EXPIRED');
     const sweep = await request.get(`${API}/jobs/sweep-holds`, { headers: { Authorization: 'Bearer local-cron-secret' } });
     expect(sweep.ok()).toBeTruthy();
   });
@@ -3288,11 +3298,31 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const done = await act(request, headers, order.id, 'cancel', { version: paid.data.order.version, reason: 'Buyer changed his mind', refunded: true });
     expect(done.status, JSON.stringify(done.error)).toBe(200);
     expect(done.data.order.status).toBe('CANCELLED');
+    // The buyer is told how much was sent back (2026-12-24).
+    expect(done.data.order.cancelMoney).toBe('REFUNDED');
+    expect(done.data.whatsappText).toContain(Number(order.totalEgp).toLocaleString('en-US', { minimumFractionDigits: 2 }));
     const saleId = done.data.order.saleOrderId;
     expect(psqlQuery(`SELECT status FROM sale_orders WHERE id = '${saleId}'`)).toBe('RETURNED');
     expect(psqlQuery(`SELECT refund_method || ' ' || refund_egp FROM sale_returns WHERE sale_order_id = '${saleId}'`)).toBe('CASH 600.00');
     expect(moneyRows(order.id, saleId).fee).toBe(0); // the fee's income undone too
     expect(await canStillOrder(request, product.id, 2)).not.toBeNull();
+  });
+
+  test('TC-INV-106b: cancelling while a transfer is checked — the partner answers for the money, and no money is recorded', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopAnswer ${Date.now()}`, 4, 300);
+    const { order } = await proofSent(request, headers, product.id, 2);
+    const cancel = (o: any, extra: Record<string, unknown>) => act(request, headers, o.id, 'cancel', { version: o.version, reason: 'Sold out', ...extra });
+    expect((await cancel(order, {})).error.code).toBe('SHOP_MONEY_ANSWER_REQUIRED');
+    expect((await cancel(order, { moneyArrived: true })).error.code).toBe('REFUND_REQUIRED');
+    const rows = () => psqlQuery(`SELECT count(*) FROM financial_transactions WHERE related_id = '${order.id}'`);
+    const done = await cancel(order, { moneyArrived: true, refunded: true });
+    expect(done.status, JSON.stringify(done.error)).toBe(200);
+    expect([done.data.order.status, done.data.order.cancelMoney, done.data.order.reason]).toEqual(['CANCELLED', 'SENT_BACK', 'Sold out']);
+    expect(done.data.order.history.at(-1)).toMatchObject({ note: 'Sold out', money: 'SENT_BACK' });
+    expect(rows()).toBe('0');
+    const { order: other } = await proofSent(request, headers, product.id, 2);
+    const no = await cancel(other, { moneyArrived: false });
+    expect(no.data.order.cancelMoney).toBe('IF_SENT');
   });
 
   test('TC-INV-107: COD delivered records exactly the total, once', async ({ request }) => {
@@ -3310,6 +3340,38 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const again = await act(request, headers, order.id, 'deliver', { version: delivered.data.order.version });
     expect(again.error.code).toBe('SHOP_ORDER_WRONG_STATUS');
     expect(moneyRows(order.id, order.saleOrderId).payments).toBe(750);
+  });
+
+  test('TC-INV-107b: the buyer keeps part of a COD order — the cash taken is what the sale still owes and the fee, once', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopPart ${Date.now()}`, 5, 250);
+    const bringBack = async (saleOrderId: string, qty: number) => {
+      const saleItemId = psqlQuery(`SELECT id FROM sale_items WHERE sale_order_id = '${saleOrderId}'`);
+      const res = await request.post(`${API}/returns`, { headers, data: { saleOrderId, reason: 'Kept the rest', items: [{ saleItemId, qty }] } });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    };
+    const { order } = await codConfirmed(request, headers, product.id, 3);
+    const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
+    const version = shipped.data.order.version;
+    await bringBack(order.saleOrderId, 1);
+    const seen = await officeOrder(request, headers, order.number);
+    const due = (500 + Number(order.deliveryFeeEgp)).toFixed(2);
+    expect(seen.cashDueEgp).toBe(due);
+    // The total nobody owes any more is not taken, shown or not.
+    expect((await act(request, headers, order.id, 'deliver', { version })).error.code).toBe('SHOP_CASH_CHANGED');
+    expect((await act(request, headers, order.id, 'deliver', { version, cashEgp: order.totalEgp })).error.code).toBe('SHOP_CASH_CHANGED');
+    const done = await act(request, headers, order.id, 'deliver', { version, cashEgp: due });
+    expect(done.status, JSON.stringify(done.error)).toBe(200);
+    expect(moneyRows(order.id, order.saleOrderId)).toEqual({ payments: 500, fee: Number(order.deliveryFeeEgp) });
+
+    // All of it back by hand: nothing to take, and "refused at the door" closes it without a second return.
+    const { order: whole } = await codConfirmed(request, headers, product.id, 2);
+    const out = await act(request, headers, whole.id, 'ship', { version: whole.version });
+    await bringBack(whole.saleOrderId, 2);
+    expect((await act(request, headers, whole.id, 'deliver', { version: out.data.order.version })).error.code).toBe('SHOP_SALE_RETURNED');
+    const closed = await act(request, headers, whole.id, 'returned', { version: out.data.order.version, reason: 'Kept none' });
+    expect(closed.data.order.status).toBe('RETURNED');
+    expect(psqlQuery(`SELECT count(*) FROM sale_returns WHERE sale_order_id = '${whole.saleOrderId}'`)).toBe('1');
+    expect(moneyRows(whole.id, whole.saleOrderId)).toEqual({ payments: 0, fee: 0 });
   });
 
   test('TC-INV-108: refused at the door puts the units back and records no money', async ({ request }) => {

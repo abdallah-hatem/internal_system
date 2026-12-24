@@ -3449,9 +3449,20 @@ export class SalesService {
       return this.returnSamples(id, actorId);
     }
     const outcome = await this.prisma.$transaction(async (tx) => {
+      // The sale before its batches, as a return takes them, so the two queue.
+      if (isUuid(id)) {
+        await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${id}::uuid FOR UPDATE`;
+      }
       const order = await tx.saleOrder.findUnique({
         where: { id },
-        include: { items: { include: { allocations: true } } },
+        include: {
+          items: {
+            include: {
+              allocations: true,
+              returnItems: { select: { id: true }, take: 1 },
+            },
+          },
+        },
       });
       if (!order) throw notFound('order');
       if (order.status === 'CANCELLED' || order.status === 'RETURNED') {
@@ -3463,6 +3474,16 @@ export class SalesService {
       // Samples the shop already decided on: returned or written off. Cancel
       // would put back stock that is already back, or never coming back.
       if (isSamplesStatus(order.status)) throw notOpenSamples(order);
+
+      // Part of it already came back (2026-12-24): the units below go back
+      // whole, so that part would be on the shelf twice. The rest is a return.
+      if (order.items.some((i) => (i.returnItems ?? []).length > 0)) {
+        throw badRequest(
+          'ORDER_PARTLY_RETURNED',
+          `Part of ${order.orderNo} was already returned, so it cannot be cancelled. Record a return for the rest instead.`,
+          { order: order.orderNo },
+        );
+      }
 
       // DECIDED 2026-08-23: an order that has been paid against cannot be
       // cancelled.

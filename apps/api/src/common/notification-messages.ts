@@ -87,6 +87,19 @@ export const NOTIFICATION_MESSAGES = {
       body: '{total} جنيه',
     },
   },
+  // The same, after the time to pay ran out (2026-12-24): the stock may be gone.
+  SHOP_PAYMENT_PROOF_LATE: {
+    en: {
+      title:
+        'Late payment: {buyer} sent InstaPay proof for {number} after the time to pay — check the money arrived',
+      body: '{total} EGP',
+    },
+    ar: {
+      title:
+        'دفع متأخر: {buyer} أرسل إثبات تحويل InstaPay للطلب {number} بعد انتهاء المهلة — راجع وصول المبلغ',
+      body: '{total} جنيه',
+    },
+  },
   LOW_STOCK_DETECTED: {
     en: { title: 'Low stock detected: {products}' },
     ar: { title: 'مخزون منخفض: {products}' },

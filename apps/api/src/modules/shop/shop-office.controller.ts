@@ -97,7 +97,7 @@ export class ShopOfficeController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'The money was not found: back to awaiting payment, hold renewed 24 h',
+      'The money was not found: awaiting payment again for 20 minutes (a late one: expired again)',
   })
   async paymentNotFound(
     @Param('id') id: string,

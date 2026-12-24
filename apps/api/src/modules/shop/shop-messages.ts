@@ -1,4 +1,6 @@
+import { BUSINESS_TIMEZONE } from '../../common/dates';
 import type {
+  PublicShopOrder,
   ShopOrderStatus,
   ShopPaymentMethod,
 } from '../../shared-contract/shop';
@@ -22,6 +24,12 @@ export interface MessageOrder {
   buyerPhone: string;
   total: string;
   reason: string | null;
+  /** While AWAITING_PAYMENT: the time to pay runs out then. */
+  payBy?: Date | null;
+  /** The transfer's picture came after the time to pay ran out (§24, 2026-12-24). */
+  paidLate?: boolean;
+  /** While CANCELLED: what happened to their transfer (`shop-cancel-money.ts`). */
+  cancelMoney?: PublicShopOrder['cancelMoney'];
 }
 
 export interface MessageContext {
@@ -43,6 +51,21 @@ function money(value: string, locale: ShopLocale): string {
   return locale === 'ar' ? `${text} جنيه` : `${text} EGP`;
 }
 
+/** A day and time in Cairo with Latin digits, as the order page writes it. */
+function cairoTime(at: Date, locale: ShopLocale): string {
+  return new Intl.DateTimeFormat(
+    locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB',
+    {
+      timeZone: BUSINESS_TIMEZONE,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    },
+  ).format(at);
+}
+
 /** Every order status must have a buyer notification. */
 export function buyerMessage(
   order: MessageOrder,
@@ -55,20 +78,26 @@ export function buyerMessage(
   const hi =
     l === 'ar' ? `مرحبًا ${order.buyerName}،` : `Hi ${order.buyerName},`;
   const reason = order.reason ?? '';
+  // Read later than it was sent, a "20 minutes" says nothing: the time does.
+  const by = order.payBy
+    ? l === 'ar'
+      ? ` قبل ${cairoTime(order.payBy, l)}`
+      : ` before ${cairoTime(order.payBy, l)}`
+    : '';
 
   const lines = ((): [string, string] => {
     switch (order.status) {
       case 'AWAITING_PAYMENT': {
         const pay = ctx.instapay
           ? l === 'ar'
-            ? `ادفع ${total} عبر إنستاباي إلى ${ctx.instapay.address} (${ctx.instapay.accountName})، واكتب رقم الطلب ${n} في ملاحظة التحويل، ثم ارفع صورة التحويل من صفحة الطلب.`
-            : `Pay ${total} by InstaPay to ${ctx.instapay.address} (${ctx.instapay.accountName}), write ${n} in the transfer's note, then upload the screenshot on the order page.`
+            ? `ادفع ${total}${by} عبر إنستاباي إلى ${ctx.instapay.address} (${ctx.instapay.accountName})، واكتب رقم الطلب ${n} في ملاحظة التحويل، ثم ارفع صورة التحويل من صفحة الطلب.`
+            : `Pay ${total}${by} by InstaPay to ${ctx.instapay.address} (${ctx.instapay.accountName}), write ${n} in the transfer's note, then upload the screenshot on the order page.`
           : '';
         // Sent again after "payment not found", with the office's reason.
         const again = reason
           ? l === 'ar'
-            ? `لم نجد تحويلك: ${reason}. راجع التحويل وارفع الإيصال الصحيح. لا تدفع مرة أخرى إذا تم التحويل.`
-            : `We could not find your transfer: ${reason}. Check your transfer and upload the correct receipt. If you already paid, do not pay again.`
+            ? `لم نجد تحويلك: ${reason}. راجع التحويل وارفع الإيصال الصحيح${by}. لا تدفع مرة أخرى إذا تم التحويل.`
+            : `We could not find your transfer: ${reason}. Check your transfer and upload the correct receipt${by}. If you already paid, do not pay again.`
           : '';
         return l === 'ar'
           ? [
@@ -91,6 +120,17 @@ export function buyerMessage(
               `We received your order ${n} for ${total} (cash on delivery). We will call you shortly to confirm it.`,
             ];
       case 'PAYMENT_SUBMITTED':
+        if (order.paidLate) {
+          return l === 'ar'
+            ? [
+                `استلمنا صورة التحويل للطلب ${n}`,
+                `استلمنا صورة التحويل للطلب ${n} بعد انتهاء مهلة الدفع. نراجع وصول المبلغ الآن وسنبلغك بالنتيجة. لا تدفع مرة أخرى.`,
+              ]
+            : [
+                `We got your payment proof for ${n}`,
+                `We received the transfer screenshot for ${n} after the time to pay ran out. We are checking the money has arrived and will let you know. Do not pay again.`,
+              ];
+        }
         return l === 'ar'
           ? [
               `استلمنا صورة التحويل للطلب ${n}`,
@@ -141,26 +181,66 @@ export function buyerMessage(
               `Your order ${n} came back`,
               `Your order ${n} was not accepted on delivery and has come back to us.`,
             ];
-      case 'CANCELLED':
+      case 'CANCELLED': {
+        // Their money, on its own line: the reason is the office's words, with
+        // or without a full stop.
+        const about = {
+          REFUNDED: {
+            ar: `أعدنا إليك ${total} عبر إنستاباي.`,
+            en: `We sent ${total} back to you by InstaPay.`,
+          },
+          SENT_BACK: {
+            ar: 'أعدنا إليك المبلغ الذي حوّلته عبر إنستاباي.',
+            en: 'We sent the money you transferred back to you by InstaPay.',
+          },
+          IF_SENT: {
+            ar: `إذا كنت قد حوّلت المبلغ، فأرسل لنا رقم الطلب ${n} على واتساب وسنعيده إليك.`,
+            en: `If you already transferred, send us the order number ${n} on WhatsApp and we will send your money back.`,
+          },
+        };
+        const money = order.cancelMoney
+          ? `\n${about[order.cancelMoney][l]}`
+          : '';
         return l === 'ar'
           ? [
               `تم إلغاء طلبك ${n}`,
-              `تم إلغاء طلبك ${n}${reason ? `: ${reason}` : '.'}`,
+              `تم إلغاء طلبك ${n}${reason ? `: ${reason}` : '.'}${money}`,
             ]
           : [
               `Your order ${n} was cancelled`,
-              `Your order ${n} was cancelled${reason ? `: ${reason}` : '.'}`,
+              `Your order ${n} was cancelled${reason ? `: ${reason}` : '.'}${money}`,
             ];
-      case 'EXPIRED':
+      }
+      case 'EXPIRED': {
+        // A cash order is not expired by the clock any more; those that were
+        // had no transfer to speak of.
+        if (order.paymentMethod === 'COD') {
+          return l === 'ar'
+            ? [
+                `انتهت مهلة طلبك ${n}`,
+                `انتهت مهلة طلبك ${n} قبل تأكيده، فأُلغي الطلب. يمكنك الطلب من جديد في أي وقت.`,
+              ]
+            : [
+                `Your order ${n} expired`,
+                `Your order ${n} expired before it was confirmed, so it was cancelled. You can order again any time.`,
+              ];
+        }
+        // With a reason, the office looked for the money and did not find it.
+        const notFound = reason
+          ? l === 'ar'
+            ? `لم نجد تحويلك للطلب ${n}: ${reason}.\n`
+            : `We could not find your transfer for ${n}: ${reason}.\n`
+          : '';
         return l === 'ar'
           ? [
-              `انتهت مهلة طلبك ${n}`,
-              `انتهت مهلة طلبك ${n} قبل الدفع أو التأكيد، فأُلغي الطلب. يمكنك الطلب من جديد في أي وقت.`,
+              `انتهت مهلة الدفع للطلب ${n}`,
+              `${notFound}انتهت مهلة الدفع للطلب ${n}، فأُلغي الطلب. إذا كنت قد حوّلت المبلغ فلا تدفع مرة أخرى: أرسل صورة التحويل من صفحة الطلب، أو أرسل لنا رقم الطلب على واتساب. وإذا لم تدفع، يمكنك الطلب من جديد في أي وقت.`,
             ]
           : [
-              `Your order ${n} expired`,
-              `Your order ${n} expired before it was paid or confirmed, so it was cancelled. You can order again any time.`,
+              `The time to pay for ${n} ran out`,
+              `${notFound}The time to pay for order ${n} ran out, so it was cancelled. If you already transferred, do not pay again: send the picture of the transfer on the order page, or send us the order number on WhatsApp. If you did not pay, you can order again any time.`,
             ];
+      }
     }
   })();
   const sign = `— ${brand}`;

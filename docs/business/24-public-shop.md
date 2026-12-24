@@ -163,16 +163,19 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   server (`GET /jobs/sweep-holds` runs it by hand); and lazily
   whenever an order is read, a proof is sent, the office list is opened, or an order is placed.
 - GUESS: once a proof is sent the hold stops running while the office checks. "Payment not found" restarts it for
-  another 20 minutes from the rejection.
-- An expired or cancelled order holds nothing. An expired order cannot be approved, confirmed, cancelled or paid
-  (`SHOP_ORDER_EXPIRED`).
+  another 20 minutes from the rejection (a late payment has no time to give back — see below).
+- An expired or cancelled order holds nothing. An expired order cannot be approved, confirmed or cancelled
+  (`SHOP_ORDER_EXPIRED`); the buyer's picture is the one thing it still takes.
+- **At zero, while the page is open (2026-12-24):** the InstaPay address, the amount and the QR code go, and the page
+  says instead: already transferred? do not pay again, send the picture here. The upload stays, with the picture already
+  chosen in it. The time is counted by the shop's clock (`readAt`), not the phone's.
 
 ### InstaPay: proof and approval
 
 - The order page shows the total, S&F's InstaPay address and name, and the order number to write in the transfer.
 - **Proof (GUESS: screenshot required, reference optional):** an image (JPEG, PNG, WebP, HEIC) or a PDF, at most 5 MB,
   recognised by its first bytes, not its name (`PROOF_TYPE`, `PROOF_TOO_LARGE`, `PROOF_EMPTY`). Only with the
-  right number and phone, and only while *Awaiting payment* (`ORDER_NOT_AWAITING_PAYMENT`; an expired one `SHOP_ORDER_EXPIRED`). Stored privately;
+  right number and phone, while *Awaiting payment* or late (below); otherwise `ORDER_NOT_AWAITING_PAYMENT`. Stored privately;
   only core partners read it, through the office API. A second proof is a second file — nothing is replaced. The order
   becomes *Payment sent — checking* (`PAYMENT_SUBMITTED`).
 - **DECIDED:** a partner checks the money really arrived — the screenshot alone is never proof.
@@ -180,7 +183,24 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     verified), on the held units, through `SalesService` like any sale — and a payment of the goods, method
     `INSTAPAY`, dated today in Cairo, so it reads **Paid** and counts in the dashboard like any other. Only once: a
     second click or a second partner gets `STALE_VERSION` or `SHOP_ORDER_WRONG_STATUS`.
-  - **Payment not found:** with a reason; back to *Awaiting payment*; the buyer is told and may send proof again.
+  - **Payment not found:** with a reason; back to *Awaiting payment*; the buyer is told, with the time to send the right
+    picture by, and may send proof again.
+- **A picture after the time ran out (2026-12-24; it was refused and thrown away, and the buyer told to order again):**
+  the money may have been sent, so the picture of an order that *Expired* unpaid is kept, with the same checks.
+  - The order goes to *Payment sent — checking* as a **late payment**. Partners are told it is late
+    (`SHOP_PAYMENT_PROOF_LATE`), and the office list and the order say **Paid late**. "Late" is read from the history
+    (expired, then a picture); it has no column.
+  - The buyer is told: received after the time to pay ran out, we are checking, do not pay again.
+  - Its units are taken again with no clock when **all** of them are still free, as a picture in time does. When they are
+    not, none are taken and the picture is still kept; the order says its units are not held.
+  - **Payment received** then works when the stock is there. When it is not, it is refused in its own words
+    (`SHOP_PAID_LATE_NO_STOCK`): the partner cancels and sends the money back.
+  - **Payment not found** on a late one (GUESS 2026-12-24): *Expired* again, with the reason; its units go back on sale.
+    There is no time left to give back.
+  - **How late (GUESS 2026-12-24):** 7 days from the end of the time to pay (`SHOP_LATE_PROOF_DAYS`), or from the last
+    "not found". After that `SHOP_ORDER_EXPIRED`: do not pay again, send us the order number on WhatsApp. The order page says
+    until when.
+  - A cancelled order takes no picture, and neither does a cash order.
 - **The delivery fee (GUESS):** the sale is the goods. The fee is recorded beside it as **other income**
   (`other_income`, §9) — it raises net profit, is not Revenue — and the courier's bill is an expense
   (`transport_delivery`) when paid. Payment received therefore records exactly the order total: the sale's payment for
@@ -191,12 +211,23 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - GUESS: confirmed by phone. *Awaiting confirmation* → a partner calls → **Confirm** makes the sale (unpaid, on the held
   units, or on the shelf again if its 20-minute hold lapsed — see the hold) → *Confirmed*. Nothing is prepared before
   that call.
-- **Delivered — cash received:** records a **cash** payment of the sale's goods, plus the fee as other income — exactly
-  the order total, once. GUESS: "received" means the courier has the cash; when the courier pays S&F is not tracked
-  in the first version. Refused (`SHOP_SALE_ALREADY_PAID`) if money was already recorded on the sale by hand.
-- **Refused at the door → Returned:** the sale is returned through the existing sale return (credit note: it owes
-  nothing), the units go back to the batches they left, and **no money** is recorded. OPEN (GUESS no): does the buyer
-  owe the delivery fee? Nothing is charged.
+- **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
+  other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
+  cash; when the courier pays S&F is not tracked in the first version.
+- **The buyer keeps only part (2026-12-24; "Delivered" and "Refused at the door" were both refused for ever):** the
+  office records the return of the rest on the sale, as any return, then presses Delivered.
+  - The office shows the exact cash to take (`cashDueEgp`) on the order and again before the partner confirms, with why
+    it is less. The delivery fee is still due in full.
+  - The press carries the amount that was shown. If the sale changed meanwhile it is refused (`SHOP_CASH_CHANGED`) and
+    the new amount is shown.
+  - Money recorded on the sale **by hand** is still refused (`SHOP_SALE_ALREADY_PAID`): reverse that payment, then press
+    Delivered. The two are told apart by the sale's payments, not by what it owes; a reversed payment does not count.
+  - Everything already returned by hand, or the sale cancelled on the Sales page: there is no cash, so Delivered is
+    refused (`SHOP_SALE_RETURNED`) and not offered (GUESS 2026-12-24: no fee is charged). Refused at the door closes it.
+- **Refused at the door → Returned:** what is still out of the sale is returned through the existing sale return (credit
+  note: it owes nothing), the units go back to the batches they left, and **no money** is recorded. Units already
+  returned by hand are not returned twice; with none left, it only closes the order (2026-12-24). OPEN (GUESS no): does
+  the buyer owe the delivery fee? Nothing is charged.
 - GUESS: the CMS can cap cash orders (`codMaxTotalEgp`, off until set).
 
 ### Shipping, delivery, cancelling
@@ -205,12 +236,23 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   (`SHOP_ORDER_WRONG_STATUS`). Shipped → Delivered.
 - **Cancel** (with a reason) from any status before shipping. GUESS: a shipped order is not cancelled — it ends
   Delivered or (cash) Returned; a return after delivery is the existing sale return. Before a sale exists the hold is
-  released. A confirmed cash order's sale is cancelled (units back, it owes nothing).
+  released. A confirmed cash order's sale is cancelled (units back, it owes nothing); when part of it was already returned
+  by hand, the rest is returned instead, and when all of it was, only the order is closed (2026-12-24).
 - **Cancel after payment is a refund (DECIDED):** the partner sends the money back by InstaPay, then cancels with
   `refunded: true`; without it the cancel is refused (`REFUND_REQUIRED`). The refund is recorded as the existing
   return, refunded in cash (the goods' revenue and cash go back out), and the fee's income is undone by a reversal row
-  — so the sale never shows paid money that was sent back. GUESS: cancelling while a proof is being checked
-  (`PAYMENT_SUBMITTED`) records no refund — no money was recorded received; if some did arrive the partner sends it back.
+  — so the sale never shows paid money that was sent back. Only what is still out is returned (2026-12-24).
+- **Cancel with a picture sent and no sale yet (2026-12-24):** the money may have arrived all the same, so the partner
+  answers "Did the money arrive?" (`SHOP_MONEY_ANSWER_REQUIRED` without an answer). If it did, they say it was sent back
+  (`REFUND_REQUIRED` otherwise). No money was recorded received, so none is recorded refunded (GUESS, as before): the
+  answer is kept in the order's history. Asked for a picture that was not found before, too.
+- **What the buyer is told about money (2026-12-24; "nothing more is needed from you" was said to everyone):** on the page,
+  in the email and in the WhatsApp text.
+  - Paid, then cancelled: how much was sent back by InstaPay (the order total).
+  - A transfer that had arrived while being checked: it was sent back. No figure, since none was recorded (GUESS).
+  - Any other InstaPay order: if you already transferred, send us the order number on WhatsApp and we will send it back.
+    Also when the partner answered that it did not arrive (GUESS: a transfer can land later).
+  - Cash on delivery: nothing more is needed from you.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
 - **Returns after delivery:** the rules are under "Reaching the shop, and its pages"; recorded as the existing sale return.
@@ -218,10 +260,13 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 ### Telling the buyer and the office
 
 - **Office (§10):** every active core partner gets `SHOP_ORDER_PLACED` and `SHOP_PAYMENT_PROOF_SENT` (the one that needs
-  action), in the bell and pushed, after the commit; a failure is logged and never fails the order.
+  action; `SHOP_PAYMENT_PROOF_LATE` when it came after the time to pay), in the bell and pushed, after the commit; a failure is logged and never fails the order.
 - **Buyer (decided 2026-12-20)** — one email per status change for orders with an email address, in the order's language (Arabic or English, from checkout):
   placed (with the InstaPay details), proof received, paid, payment not found (with the reason), confirmed, shipped,
-  delivered, returned, cancelled (with the reason), expired.
+  delivered, returned, cancelled (with the reason, and what happened to their money), expired.
+  - **The time to pay by** is in the payment message and in "payment not found" (2026-12-24), in Cairo time.
+  - **Expired** says, on the page, in the email and in the WhatsApp text: if you already transferred, do not pay again, send
+    the picture (or the order number on WhatsApp); and only then that they can order again (2026-12-24).
   - **Google and Apple** are the storefront sign-in options. Signed-in checkout requires a valid order email and prefills the verified provider address when available. Guest checkout keeps email optional. Only the signed-in identity links orders to an account.
   - **A signed-in buyer's details come back** at checkout from their last order placed while signed in: name, phone, governorate,
     city, address, delivery notes, email and, since 2026-12-23, the map pin. All can be changed. The pin comes back
@@ -273,7 +318,10 @@ Tested on a throwaway database on every push (`apps/site/tests/real-api/races.sp
 
 - Buyers after the last pieces, or a buyer and a counter sale: only what is there is sold; the rest are told there is not enough.
 - Two partners pressing buttons on one order: one wins, the other is told the order changed. The sale, the money, the delivery fee and a refund are each recorded once.
-- A picture after the 20 minutes is refused and the pieces are free; one sent in time keeps them until a partner decides.
+- Delivered while a return or a payment is recorded by hand on its sale: the sale is locked by all three (2026-12-24), so the
+  goods are paid once, and what was paid and what came back never exceed what was sold.
+- A picture as the 20 minutes run out is kept, once, as a late payment (2026-12-24). The pieces go to it or to the next
+  buyer, never to both. One sent in time keeps them until a partner decides.
 - **OPEN:** the same transfer picture sent for two orders is not noticed. A partner still checks the money in the bank.
 
 ### Where it lives

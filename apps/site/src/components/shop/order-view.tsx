@@ -10,6 +10,7 @@ import type { Locale } from '@/i18n/routing';
 import { api, isNotFound } from '@/lib/api';
 import { countdown, formatDateTime } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
+import { ContactLinks, type ContactDetails } from '@/components/layout/contact';
 import { pick, productName, whatsappLink } from '@/lib/localise';
 import { rememberOrderPhone, orderPhone } from '@/lib/session';
 import { useErrorText } from '@/lib/use-error-text';
@@ -21,7 +22,7 @@ import { OrderLookup } from './order-lookup';
 import { ProofUpload } from './proof-upload';
 import { TripMeter } from './trip-meter';
 
-type OrderConfig = Pick<ShopConfig, 'instapay' | 'whatsappNumber' | 'deliveryFees'>;
+type OrderConfig = Pick<ShopConfig, 'instapay' | 'deliveryFees'> & Omit<ContactDetails, 'social'>;
 
 const INSTAPAY_STEPS: ShopOrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID', 'SHIPPED', 'DELIVERED'];
 const COD_STEPS: ShopOrderStatus[] = ['AWAITING_CONFIRMATION', 'CONFIRMED', 'SHIPPED', 'DELIVERED'];
@@ -29,10 +30,16 @@ const ENDED: ShopOrderStatus[] = ['CANCELLED', 'EXPIRED', 'RETURNED'];
 /** Nothing more will happen to these: no Refresh, no "what happens next". */
 const FINAL: ShopOrderStatus[] = [...ENDED, 'DELIVERED'];
 
-/** Before the money is in our account, an InstaPay buyer is still dealing with a transfer; after it, nobody is. */
+/**
+ * Before the money is in our account, an InstaPay buyer is still dealing with a transfer; after it, nobody is. One whose
+ * time ran out may have sent it (2026-12-24).
+ */
 function aboutTransfer(o: Pick<PublicShopOrder, 'status' | 'paymentMethod'>): boolean {
-  return o.paymentMethod === 'INSTAPAY' && (o.status === 'AWAITING_PAYMENT' || o.status === 'PAYMENT_SUBMITTED');
+  return o.paymentMethod === 'INSTAPAY' && ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'EXPIRED'].includes(o.status);
 }
+
+/** The money is in our account: only then does the page say the payment is done. */
+const PAID_UP: ShopOrderStatus[] = ['PAID', 'SHIPPED', 'DELIVERED'];
 
 type StepKey = 'next1' | 'next2' | 'next3' | 'next4' | 'nextCod1' | 'nextCod2' | 'nextCod3';
 
@@ -58,6 +65,8 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
   const errorText = useErrorText();
   const [phone, setPhone] = useState<string | null>(null);
   const [order, setOrder] = useState<PublicShopOrder | null>(null);
+  /** The shop's clock less this phone's: a phone an hour out must neither hide the InstaPay details nor give more time. */
+  const [skew, setSkew] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +79,7 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
         rememberOrderPhone(number, p);
         setPhone(p);
         setOrder(o);
+        setSkew(skewOf(o));
       } catch (err) {
         setOrder(null);
         setPhone(null);
@@ -92,6 +102,7 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
   /** The page that follows is shorter: without this the buyer is left at its footer, below the news. */
   function sent(o: PublicShopOrder) {
     setOrder(o);
+    setSkew(skewOf(o));
     requestAnimationFrame(() => window.scrollTo(0, 0));
   }
 
@@ -112,26 +123,42 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
   }
 
   if (order.paymentMethod === 'INSTAPAY' && order.status === 'AWAITING_PAYMENT' && config.instapay) {
-    return <PayView order={order} phone={phone} config={config} onChange={sent} />;
+    return <PayView order={order} phone={phone} config={config} skew={skew} onChange={sent} />;
   }
-  return <StatusView order={order} config={config} onRefresh={() => void load(phone)} busy={busy} />;
+  return <StatusView order={order} phone={phone} config={config} onSent={sent} onRefresh={() => void load(phone)} busy={busy} />;
 }
 
-function useNow(active: boolean) {
+function skewOf(o: PublicShopOrder): number {
+  const skew = Date.parse(o.readAt) - Date.now();
+  return Number.isFinite(skew) ? skew : 0;
+}
+
+function useNow(skew: number) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!active) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [active]);
-  return now;
+  }, []);
+  return now + skew;
+}
+
+/** True from the moment the time to pay is over, while the page is open too. Read each second: a timeout sleeps with the phone. */
+function useTimeOver(until: string | null, skew: number) {
+  const over = () => until !== null && Date.now() + skew >= Date.parse(until);
+  const [isOver, setIsOver] = useState(over);
+  useEffect(() => {
+    const id = setInterval(() => setIsOver(over()), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `over` is these two
+  }, [until, skew]);
+  return isOver;
 }
 
 /** The time left to pay (SHOP_HOLD_MINUTES from placing). Never says anything is held for the buyer (owner 2026-12-17). */
-function HoldTimer({ until }: { until: string }) {
+function HoldTimer({ until, skew }: { until: string; skew: number }) {
   const t = useTranslations('order');
   const locale = useLocale() as Locale;
-  const now = useNow(true);
+  const now = useNow(skew);
   const total = SHOP_HOLD_MINUTES * 60e3;
   const left = Math.max(0, new Date(until).getTime() - now);
   const dash = Math.round((left / total) * 170);
@@ -186,28 +213,41 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
   );
 }
 
-function HelpLink({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
+/** WhatsApp with the order's number already written; the phone and the email under it. */
+function Help({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
   const t = useTranslations('order');
   const number = order.number;
   const wa = whatsappLink(config.whatsappNumber, t('helpMessage', { number }));
-  if (!wa) return null;
+  const others = !!(config.phoneNumber.trim() || config.contactEmail);
+  if (!wa && !others) return null;
   return (
-    <a className="wa-q m-0" href={wa} target="_blank" rel="noopener noreferrer">
-      <Icon name="whatsapp" />
-      <div>
-        <b>{aboutTransfer(order) ? t('helpTitle') : t('helpTitleOrder')}</b>
-        <span>{t.rich('helpBody', { number, n: (c) => <bdi className="latin whitespace-nowrap">{c}</bdi> })}</span>
-      </div>
-      <span className="go">
-        <Forward />
-      </span>
-    </a>
+    <div>
+      {wa && (
+        <a className="wa-q m-0" href={wa} target="_blank" rel="noopener noreferrer">
+          <Icon name="whatsapp" />
+          <div>
+            <b>{aboutTransfer(order) ? t('helpTitle') : t('helpTitleOrder')}</b>
+            <span>{t.rich('helpBody', { number, n: (c) => <bdi className="latin whitespace-nowrap">{c}</bdi> })}</span>
+          </div>
+          <span className="go">
+            <Forward />
+          </span>
+        </a>
+      )}
+      {others && (
+        <div className="page-contact mt-2" data-testid="order-contact">
+          <div>
+            <ContactLinks config={{ ...config, whatsappNumber: '' }} />
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
 function SafeBox({ order }: { order: PublicShopOrder }) {
   const t = useTranslations('order');
-  const body = order.paymentMethod === 'COD' ? t('safeBodyCod') : aboutTransfer(order) ? t('safeBody') : t('safeBodyPaid');
+  const body = order.paymentMethod === 'COD' ? t('safeBodyCod') : PAID_UP.includes(order.status) ? t('safeBodyPaid') : t('safeBody');
   return (
     <div className="safe">
       <Icon name="shield" />
@@ -250,23 +290,39 @@ function Trip({ order }: { order: PublicShopOrder }) {
   return <TripMeter label={t('order.trip')} steps={['PLACED', ...steps].map((s) => t(`trip.${s}`))} current={tripIndex(order)} />;
 }
 
-function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; phone: string; config: OrderConfig; onChange: (o: PublicShopOrder) => void }) {
+/**
+ * Where to transfer, how much, and by when. The moment the time is over the address, the amount and the QR code go: money
+ * sent then would arrive for an order that has ended. The picture can still be sent (2026-12-24), so the form stays, with
+ * whatever was already chosen in it.
+ */
+function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOrder; phone: string; config: OrderConfig; skew: number; onChange: (o: PublicShopOrder) => void }) {
   const t = useTranslations();
+  const locale = useLocale() as Locale;
   const ip = config.instapay!;
-  const timer = order.holdExpiresAt ? <HoldTimer until={order.holdExpiresAt} /> : null;
+  const over = useTimeOver(order.holdExpiresAt, skew);
+  const timer = order.holdExpiresAt ? <HoldTimer until={order.holdExpiresAt} skew={skew} /> : null;
   return (
     <div className="pb-4 order-page">
       <header className="tracking-banner perf-panel">
         <Trip order={order} />
         <span className="only-ph perf-label"><Icon name="receipt" /><bdi>{order.number}</bdi></span>
-        <h1 className="disp page-h">{t('order.placedTitle')}</h1>
+        <h1 className="disp page-h">{t(over ? 'order.timeOverTitle' : 'order.placedTitle')}</h1>
       </header>
-      <p className="lead">{t.rich('order.placedIntro', { number: order.number, b: (c) => <b className="latin text-fg">{c}</b> })}</p>
+      {over ? (
+        <p className="notice warn mt-3" role="status" data-testid="time-over">
+          <Icon name="warning" />
+          <span>{t('order.timeOverBody')}</span>
+        </p>
+      ) : (
+        <p className="lead">{t.rich('order.placedIntro', { number: order.number, b: (c) => <b className="latin text-fg">{c}</b> })}</p>
+      )}
       {order.reason && order.proofsSent > 0 && (
         <p className="notice warn mt-3" role="status">
           <Icon name="warning" />
           <span>
-            <b className="block">{t('order.notFoundPayment')}</b>
+            <b className="block">
+              {over || !order.holdExpiresAt ? t('order.notFoundLate') : t('order.notFoundPayment', { time: formatDateTime(order.holdExpiresAt, locale) })}
+            </b>
             {t('order.reasonLabel')}
             {': '}
             {order.reason}
@@ -276,7 +332,7 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
       <div className="pay">
         <div className="pay-main">
           {timer && <div className="only-ph">{timer}</div>}
-          <div className="card grid gap-3">
+          {!over && <div className="card grid gap-3" data-testid="instapay-details">
             <div className="amt">
               <span>{t('order.amountLabel')}</span>
               <Money amount={order.totalEgp} />
@@ -315,14 +371,19 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
                 )}
               </div>
             )}
-          </div>
+          </div>}
           <ProofUpload number={order.number} phone={phone} onSent={onChange} />
+          {over && (
+            <Link href="/products" className="btn btn-ghost">
+              {t('status.orderAgain')}
+            </Link>
+          )}
         </div>
         <div className="pay-side">
           {timer && <div className="only-desk">{timer}</div>}
           <Steps order={order} />
           <SafeBox order={order} />
-          <HelpLink order={order} config={config} />
+          <Help order={order} config={config} />
           <OrderSummary order={order} config={config} />
         </div>
       </div>
@@ -330,21 +391,39 @@ function PayView({ order, phone, config, onChange }: { order: PublicShopOrder; p
   );
 }
 
-function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder; config: OrderConfig; onRefresh: () => void; busy: boolean }) {
+/** What the status means for the buyer, in a sentence or two. */
+function useStatusBody(order: PublicShopOrder): string {
+  const t = useTranslations();
+  const locale = useLocale() as Locale;
+  const amount = `${formatAmount(order.totalEgp)} ${locale === 'ar' ? 'ج.م' : 'EGP'}`;
+  switch (order.status) {
+    case 'PAYMENT_SUBMITTED':
+      return t(order.paidLate ? 'order.proofSentLate' : 'order.proofSent');
+    case 'SHIPPED':
+      return order.paymentMethod === 'COD'
+        ? t('status.SHIPPEDBodyCod', { amount })
+        : t('status.SHIPPEDBodyInstapay');
+    case 'EXPIRED':
+      // The money may have been sent all the same: where the picture goes, or, once it is not taken here, who to write to.
+      if (order.paymentMethod === 'COD') return t('status.EXPIREDBody');
+      return order.lateProofUntil
+        ? t('status.EXPIREDBodySend', { time: formatDateTime(order.lateProofUntil, locale) })
+        : t('status.EXPIREDBodyWrite');
+    case 'CANCELLED':
+      // Their money first: sent back, or how to have it sent back. A cash order had none to send.
+      return order.cancelMoney ? t(`status.CANCELLEDBody${order.cancelMoney}`, { amount }) : t('status.CANCELLEDBody');
+    default:
+      return t(`status.${order.status}Body`);
+  }
+}
+
+function StatusView({ order, phone, config, onSent, onRefresh, busy }: { order: PublicShopOrder; phone: string; config: OrderConfig; onSent: (o: PublicShopOrder) => void; onRefresh: () => void; busy: boolean }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const ended = ENDED.includes(order.status);
   const final = FINAL.includes(order.status);
-  const cod = order.paymentMethod === 'COD';
-  const cur = locale === 'ar' ? 'ج.م' : 'EGP';
-  const body =
-    order.status === 'PAYMENT_SUBMITTED'
-      ? t('order.proofSent')
-      : order.status === 'SHIPPED'
-        ? cod
-          ? t('status.SHIPPEDBodyCod', { amount: `${formatAmount(order.totalEgp)} ${cur}` })
-          : t('status.SHIPPEDBodyInstapay')
-        : t(`status.${order.status}Body`);
+  const body = useStatusBody(order);
+  const late = order.status === 'EXPIRED' && !!order.lateProofUntil;
   return (
     <div className="pb-4 order-page">
       <header className="tracking-banner perf-panel" data-ended={ended}>
@@ -373,6 +452,7 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
               <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
               {t(`status.${order.status}`)}
             </p>
+            {late && order.reason && <p className="font-bold">{t('order.notFoundLate')}</p>}
             <p className={ended ? 'notice warn' : 'notice good'}>{body}</p>
             {order.reason && (
               <p className="text-sm text-fg-2">
@@ -391,12 +471,13 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
             )}
             {ended && (
               <div>
-                <Link href="/products" className="btn btn-red">
+                <Link href="/products" className={late ? 'btn btn-ghost' : 'btn btn-red'}>
                   {t('status.orderAgain')}
                 </Link>
               </div>
             )}
           </div>
+          {late && <ProofUpload number={order.number} phone={phone} onSent={onSent} />}
           <div className="card history-card">
             <h2 className="card-h">
               <Icon name="clock" />
@@ -415,7 +496,7 @@ function StatusView({ order, config, onRefresh, busy }: { order: PublicShopOrder
         <div className="pay-side">
           {!final && <Steps order={order} />}
           <SafeBox order={order} />
-          <HelpLink order={order} config={config} />
+          <Help order={order} config={config} />
           <OrderSummary order={order} config={config} />
         </div>
       </div>

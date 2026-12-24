@@ -23,6 +23,7 @@ import { heldUnitPrice } from '../../common/held-price';
 
 import { badRequest, notFound } from '../../common/api-error';
 import { lockBatches } from '../../common/batch-stock';
+import { isUuid } from '../../common/uuid';
 const D = (v: unknown) => new Prisma.Decimal((v ?? 0) as Prisma.Decimal.Value);
 const money = (v: Prisma.Decimal) =>
   v.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
@@ -114,22 +115,9 @@ export class ReturnsService {
     return { data: found };
   }
 
-  /**
-   * Take goods back from a customer.
-   *
-   * Nothing about the original sale is edited — the BRD requires history to
-   * survive (9, 10), so a return is its own record and the sale keeps saying
-   * what it always said. What changes is derived: the customer owes less, the
-   * stock is back, and the cost of goods sold is put back so cycle profit
-   * corrects itself.
-   *
-   * Units go back to the batch they came from, at the cost they left at. That
-   * matters because the same product sits in several batches at different
-   * landed costs (BRD 6): restocking into "the product" would quietly re-price
-   * inventory and misstate the profit of whichever cycle owns the batch.
-   */
-  async create(dto: CreateReturnDto, actorId?: string) {
-    const order = await this.prisma.saleOrder.findUnique({
+  /** What the return takes back and hands back, checked, and nothing written. Read under the sale's lock. */
+  private async plan(db: Prisma.TransactionClient, dto: CreateReturnDto) {
+    const order = await db.saleOrder.findUnique({
       where: { id: dto.saleOrderId },
       include: {
         customer: { select: { isWalkIn: true } },
@@ -285,152 +273,166 @@ export class ReturnsService {
     if (refundMethod === RefundMethod.CREDIT_NOTE && !creditFits) {
       throw creditOverOwed(order.orderNo, refundEgp, D(order.outstanding));
     }
+    return { order, restocks, refundEgp, cogsReversedEgp, refundMethod };
+  }
 
-    const created = await this.prisma.$transaction(async (tx) => {
-      // Two returns at once read the same highest RET- and took the same
-      // number (build-log/history/2026-10.md, known bugs): the series is locked as
-      // purchase orders' is (`references.ts`).
-      await lockReferenceSeries(tx, 'RET');
-      // The batches the goods go back to, locked once in id order before any
-      // is written (§3, 2026-11-29), so a return and a sale meeting on them
-      // queue rather than deadlock.
-      await lockBatches(
-        tx,
-        restocks.filter((r) => r.restock).map((r) => r.batchId),
-      );
-      const year = new Date().getFullYear();
-      const last = await tx.saleReturn.findFirst({
-        where: { reference: { startsWith: `RET-${year}` } },
-        orderBy: { reference: 'desc' },
-        select: { reference: true },
-      });
-      const saleReturn = await tx.saleReturn.create({
-        data: {
-          saleOrderId: order.id,
-          reference: `RET-${year}-${pad(nextReferenceNumber(last?.reference, 5), 5)}`,
-          returnedOn: dto.returnedOn ? new Date(dto.returnedOn) : new Date(),
-          reason: dto.reason,
-          refundMethod,
-          refundEgp,
-          cogsReversedEgp,
-          createdBy: actorId,
-        },
-      });
-
-      for (const r of restocks) {
-        await tx.saleReturnItem.create({
+  /**
+   * Take goods back from a customer.
+   *
+   * Nothing about the original sale is edited — the BRD requires history to
+   * survive (9, 10), so a return is its own record and the sale keeps saying
+   * what it always said. What changes is derived: the customer owes less, the
+   * stock is back, and the cost of goods sold is put back so cycle profit
+   * corrects itself.
+   *
+   * Units go back to the batch they came from, at the cost they left at. That
+   * matters because the same product sits in several batches at different
+   * landed costs (BRD 6): restocking into "the product" would quietly re-price
+   * inventory and misstate the profit of whichever cycle owns the batch.
+   */
+  async create(dto: CreateReturnDto, actorId?: string) {
+    const { created, order, refundEgp, cogsReversedEgp, refundMethod } =
+      await this.prisma.$transaction(async (tx) => {
+        // Two returns at once read the same highest RET- and took the same
+        // number (build-log/history/2026-10.md, known bugs): the series is locked as
+        // purchase orders' is (`references.ts`).
+        await lockReferenceSeries(tx, 'RET');
+        // The sale next, and only then what can come back is worked out: read
+        // before the lock, two returns of one unit at once were both let
+        // through, and a payment landing in between was written over
+        // (2026-12-24).
+        if (isUuid(dto.saleOrderId)) {
+          await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${dto.saleOrderId}::uuid FOR UPDATE`;
+        }
+        const plan = await this.plan(tx, dto);
+        const { order, restocks, refundEgp, cogsReversedEgp, refundMethod } =
+          plan;
+        // The batches the goods go back to, locked once in id order before any
+        // is written (§3, 2026-11-29), so a return and a sale meeting on them
+        // queue rather than deadlock.
+        await lockBatches(
+          tx,
+          restocks.filter((r) => r.restock).map((r) => r.batchId),
+        );
+        const year = new Date().getFullYear();
+        const last = await tx.saleReturn.findFirst({
+          where: { reference: { startsWith: `RET-${year}` } },
+          orderBy: { reference: 'desc' },
+          select: { reference: true },
+        });
+        const saleReturn = await tx.saleReturn.create({
           data: {
-            saleReturnId: saleReturn.id,
-            saleItemId: r.saleItemId,
-            inventoryBatchId: r.batchId,
-            qty: r.qty,
-            unitPrice: money(r.unitPrice),
-            refundEgp: money(r.unitPrice.mul(r.qty)),
-            unitCostEgp: r.unitCost,
-            cogsReversedEgp: r.restock ? money(r.unitCost.mul(r.qty)) : D(0),
-            restocked: r.restock,
+            saleOrderId: order.id,
+            reference: `RET-${year}-${pad(nextReferenceNumber(last?.reference, 5), 5)}`,
+            returnedOn: dto.returnedOn ? new Date(dto.returnedOn) : new Date(),
+            reason: dto.reason,
+            refundMethod,
+            refundEgp,
+            cogsReversedEgp,
+            createdBy: actorId,
           },
         });
 
-        if (r.restock) {
-          await tx.inventoryBatch.update({
-            where: { id: r.batchId },
+        for (const r of restocks) {
+          await tx.saleReturnItem.create({
             data: {
-              remainingQty: { increment: r.qty },
-              saleableQty: { increment: r.qty },
+              saleReturnId: saleReturn.id,
+              saleItemId: r.saleItemId,
+              inventoryBatchId: r.batchId,
+              qty: r.qty,
+              unitPrice: money(r.unitPrice),
+              refundEgp: money(r.unitPrice.mul(r.qty)),
+              unitCostEgp: r.unitCost,
+              cogsReversedEgp: r.restock ? money(r.unitCost.mul(r.qty)) : D(0),
+              restocked: r.restock,
+            },
+          });
+
+          if (r.restock) {
+            await tx.inventoryBatch.update({
+              where: { id: r.batchId },
+              data: {
+                remainingQty: { increment: r.qty },
+                saleableQty: { increment: r.qty },
+              },
+            });
+          }
+
+          await tx.inventoryMovement.create({
+            data: {
+              batchId: r.batchId,
+              movementType: r.restock ? 'RETURN' : 'WRITE_OFF',
+              qtyDelta: r.restock ? r.qty : D(0),
+              // The movement carries no free-text reason column; the link to
+              // the return, and the reason on it, is the reference pair.
+              referenceType: 'SALE_RETURN',
+              referenceId: saleReturn.id,
+              createdBy: actorId,
             },
           });
         }
 
-        await tx.inventoryMovement.create({
+        // The customer owes less. A credit note reduces the outstanding balance;
+        // cash actually leaves and is recorded as an outflow instead.
+        const outstanding = D(order.outstanding);
+        const newOutstanding =
+          refundMethod === RefundMethod.CREDIT_NOTE
+            ? outstanding.sub(refundEgp)
+            : outstanding;
+
+        const fullyReturned = await this.isFullyReturned(tx, order.id);
+
+        await tx.saleOrder.update({
+          where: { id: order.id },
           data: {
-            batchId: r.batchId,
-            movementType: r.restock ? 'RETURN' : 'WRITE_OFF',
-            qtyDelta: r.restock ? r.qty : D(0),
-            // The movement carries no free-text reason column; the link to
-            // the return, and the reason on it, is the reference pair.
-            referenceType: 'SALE_RETURN',
-            referenceId: saleReturn.id,
-            createdBy: actorId,
+            outstanding: money(newOutstanding),
+            status: fullyReturned
+              ? 'RETURNED'
+              : newOutstanding.lte(0) && order.status !== 'CONFIRMED'
+                ? 'PAID'
+                : order.status,
           },
         });
-      }
 
-      // The customer owes less. A credit note reduces the outstanding balance;
-      // cash actually leaves and is recorded as an outflow instead.
-      //
-      // Read again under the RET lock: a second return started alongside this
-      // one read the same outstanding before either credit landed, and would
-      // otherwise both fit and both be taken off it.
-      const outstanding = D(
-        (
-          await tx.saleOrder.findUniqueOrThrow({
-            where: { id: order.id },
-            select: { outstanding: true },
-          })
-        ).outstanding,
-      );
-      if (
-        refundMethod === RefundMethod.CREDIT_NOTE &&
-        refundEgp.gt(outstanding)
-      ) {
-        throw creditOverOwed(order.orderNo, refundEgp, outstanding);
-      }
-      const newOutstanding =
-        refundMethod === RefundMethod.CREDIT_NOTE
-          ? outstanding.sub(refundEgp)
-          : outstanding;
-
-      const fullyReturned = await this.isFullyReturned(tx, order.id);
-
-      await tx.saleOrder.update({
-        where: { id: order.id },
-        data: {
-          outstanding: money(newOutstanding),
-          status: fullyReturned
-            ? 'RETURNED'
-            : newOutstanding.lte(0) && order.status !== 'CONFIRMED'
-              ? 'PAID'
-              : order.status,
-        },
-      });
-
-      // Revenue that is no longer earned, and the cost that comes back with it.
-      await tx.financialTransaction.create({
-        data: {
-          type: 'SALE_RETURN',
-          category: 'revenue',
-          direction: 'OUTFLOW',
-          amount: refundEgp,
-          currency: order.currency,
-          relatedType: 'SALE_RETURN',
-          relatedId: saleReturn.id,
-          reason: `Return ${saleReturn.reference} against ${order.orderNo}: ${dto.reason}`,
-          createdBy: actorId,
-        },
-      });
-
-      if (refundMethod === RefundMethod.CASH) {
+        // Revenue that is no longer earned, and the cost that comes back with it.
         await tx.financialTransaction.create({
           data: {
-            type: 'REFUND_PAID',
-            category: 'refund',
+            type: 'SALE_RETURN',
+            category: 'revenue',
             direction: 'OUTFLOW',
             amount: refundEgp,
             currency: order.currency,
             relatedType: 'SALE_RETURN',
             relatedId: saleReturn.id,
-            reason: `Cash refunded for ${saleReturn.reference}`,
+            reason: `Return ${saleReturn.reference} against ${order.orderNo}: ${dto.reason}`,
             createdBy: actorId,
           },
         });
-      }
 
-      return tx.saleReturn.findUnique({
-        where: { id: saleReturn.id },
-        include: RETURN_INCLUDE,
+        if (refundMethod === RefundMethod.CASH) {
+          await tx.financialTransaction.create({
+            data: {
+              type: 'REFUND_PAID',
+              category: 'refund',
+              direction: 'OUTFLOW',
+              amount: refundEgp,
+              currency: order.currency,
+              relatedType: 'SALE_RETURN',
+              relatedId: saleReturn.id,
+              reason: `Cash refunded for ${saleReturn.reference}`,
+              createdBy: actorId,
+            },
+          });
+        }
+
+        return {
+          ...plan,
+          created: await tx.saleReturn.findUnique({
+            where: { id: saleReturn.id },
+            include: RETURN_INCLUDE,
+          }),
+        };
       });
-    });
 
     await this.audit.log({
       actorUserId: actorId,

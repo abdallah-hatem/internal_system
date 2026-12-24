@@ -906,12 +906,18 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
    WHERE o.payment_method = 'INSTAPAY' AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED')
      AND NOT EXISTS (SELECT 1 FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
                       WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
-  -- Delivered, cash received: exactly the goods as a cash payment on the sale,
-  -- and the fee as other income beside it — the order total, once.
+  -- Delivered, cash received: the goods the buyer kept as a cash payment on the
+  -- sale (what was sold less credit notes and price cuts, 2026-12-24), and the
+  -- fee as other income beside it, once.
   UNION ALL SELECT 40.4, 'delivered cash-on-delivery shop order whose payments are not its goods, or fee income not its fee',
          count(*) FROM shop_orders o
    WHERE o.payment_method = 'COD' AND o.status = 'DELIVERED'
-     AND (o.subtotal <> (SELECT coalesce(sum(a.amount), 0) FROM payment_allocations a
+     AND (o.subtotal
+          - (SELECT coalesce(sum(r.refund_egp), 0) FROM sale_returns r
+              WHERE r.sale_order_id = o.sale_order_id AND r.refund_method = 'CREDIT_NOTE')
+          - (SELECT coalesce(sum(c.amount_egp), 0) FROM sale_price_adjustments c
+              WHERE c.sale_order_id = o.sale_order_id)
+          <> (SELECT coalesce(sum(a.amount), 0) FROM payment_allocations a
                            JOIN payments p ON p.id = a.payment_id
                           WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
           OR o.delivery_fee <> (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)

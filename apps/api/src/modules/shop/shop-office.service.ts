@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type and RefundMethod an enum value; neither is data access
 import { Prisma, RefundMethod } from '@prisma/client';
 
@@ -17,6 +17,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { ReturnsService } from '../returns/returns.service';
 import {
   shopCancelSchema,
+  shopDeliverSchema,
   shopOrderStatusSchema,
   shopPaymentMethodSchema,
   shopReasonSchema,
@@ -26,13 +27,49 @@ import {
   type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
-import { NEEDS_ACTION, nextStatus, type ShopAction } from './shop-order-status';
+import {
+  NEEDS_ACTION,
+  nextStatus,
+  paidLate,
+  type ShopAction,
+} from './shop-order-status';
+import { cancelNote, type CancelAnswer } from './shop-cancel-money';
+import {
+  cashDue,
+  cashRefused,
+  SALE_CASH_SELECT,
+  saleIsOver,
+} from './shop-cash';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
 type Tx = Prisma.TransactionClient;
-type Row = Prisma.ShopOrderGetPayload<{ include: { lines: true } }>;
+/** What an action reads of the order, under its lock. */
+const ROW_INCLUDE = {
+  lines: true,
+  events: { select: { status: true }, orderBy: { at: 'asc' as const } },
+  _count: { select: { proofs: true } },
+} satisfies Prisma.ShopOrderInclude;
+type Row = Prisma.ShopOrderGetPayload<{ include: typeof ROW_INCLUDE }> & {
+  /** Its picture came after the time to pay ran out (`shop-order-status.ts`). */
+  paidLate: boolean;
+};
 type Sale = Awaited<ReturnType<SalesService['createConfirmedWithin']>>;
+
+/** The money came late and its units were sold meanwhile: what the partner does about it, not a bare "not enough". */
+function lateWithoutStock(order: string, err: unknown): unknown {
+  const body =
+    err instanceof HttpException
+      ? (err.getResponse() as { code?: string; params?: { product?: string } })
+      : undefined;
+  if (body?.code !== 'NOT_ENOUGH_STOCK') return err;
+  const product = body.params?.product ?? '';
+  return badRequest(
+    'SHOP_PAID_LATE_NO_STOCK',
+    `The payment for ${order} came late and ${product} was sold meanwhile. Cancel the order and send the money back by InstaPay.`,
+    { order, product },
+  );
+}
 
 const FEE_TYPE = 'OTHER_INCOME';
 /**
@@ -225,7 +262,11 @@ export class ShopOfficeService {
 
   // ── The buttons ─────────────────────────────────────────────────────
 
-  /** InstaPay money found: the sale, paid in full by InstaPay, on the held stock. */
+  /**
+   * InstaPay money found: the sale, paid in full by InstaPay, on the held
+   * stock. A late payment (2026-12-24) may hold none: then the sale takes it
+   * from the shelf, and is refused in words that say what to do when it is gone.
+   */
   async paymentReceived(
     id: string,
     body: unknown,
@@ -246,7 +287,9 @@ export class ShopOfficeService {
           o,
           actorId,
           'INSTAPAY',
-        ));
+        ).catch((err: unknown) => {
+          throw o.paidLate ? lateWithoutStock(o.number, err) : err;
+        }));
         await this.recordFee(tx, o, actorId);
         return {
           saleOrderId: sale.order.id,
@@ -260,7 +303,12 @@ export class ShopOfficeService {
     return result;
   }
 
-  /** The money was not there: back to awaiting payment, the hold renewed for another SHOP_HOLD_MINUTES. */
+  /**
+   * The money was not there: back to awaiting payment, the hold renewed for
+   * another SHOP_HOLD_MINUTES. A late payment has no time to give back (GUESS
+   * 2026-12-24): it is EXPIRED again, its units go back on sale, and the days
+   * in which the right picture is still taken start again now.
+   */
   async paymentNotFound(
     id: string,
     body: unknown,
@@ -275,6 +323,14 @@ export class ShopOfficeService {
       actorId,
       imageBase,
       async (tx, o) => {
+        if (o.paidLate) {
+          const now = new Date();
+          await tx.inventoryReservation.updateMany({
+            where: { shopOrderId: o.id, status: 'ACTIVE' },
+            data: { status: 'RELEASED', releasedAt: now },
+          });
+          return { holdExpiresAt: now, reason };
+        }
         const holdExpiresAt = new Date(
           Date.now() + SHOP_HOLD_MINUTES * 60 * 1000,
         );
@@ -323,9 +379,14 @@ export class ShopOfficeService {
     );
   }
 
-  /** Delivered. For cash on delivery the cash is recorded: exactly the total, once. */
+  /**
+   * Delivered. For cash on delivery the cash is recorded, once: what the sale
+   * still owes for its goods, and the delivery fee (`shop-cash.ts`). The buyer
+   * may keep only part of the order (2026-12-24), so that can be less than the
+   * total — but never an amount the partner was not shown.
+   */
   async deliver(id: string, body: unknown, actorId: string, imageBase: string) {
-    const { version } = parseOrRefuse(shopVersionSchema, body);
+    const { version, cashEgp } = parseOrRefuse(shopDeliverSchema, body);
     const done: {
       paid?: Awaited<ReturnType<PaymentsService['recordWithin']>>;
     } = {};
@@ -337,38 +398,37 @@ export class ShopOfficeService {
       imageBase,
       async (tx, o) => {
         if (o.paymentMethod !== 'COD') return {};
+        // The sale is locked: a return or a payment recorded by hand at this
+        // moment lands before what it owes is read, or waits.
+        await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${o.saleOrderId!}::uuid FOR UPDATE`;
         const sale = await tx.saleOrder.findUniqueOrThrow({
           where: { id: o.saleOrderId! },
-          select: {
-            id: true,
-            customerId: true,
-            outstanding: true,
-            total: true,
-          },
+          select: { id: true, customerId: true, ...SALE_CASH_SELECT },
         });
-        // The sale owes its goods and nothing has been paid on it; anything else
-        // means someone recorded money by hand, and taking the total again would
-        // collect it twice.
-        if (!new Prisma.Decimal(sale.outstanding).equals(o.subtotal)) {
+        const due = cashDue(o, sale);
+        if ('refusal' in due) throw cashRefused(due.refusal, o.number);
+        if (!due.total.equals(cashEgp ?? o.total)) {
           throw badRequest(
-            'SHOP_SALE_ALREADY_PAID',
-            `The sale for ${o.number} already has money recorded on it, so the cash cannot be taken again.`,
-            { order: o.number },
+            'SHOP_CASH_CHANGED',
+            `The cash to take for ${o.number} is now ${due.total.toFixed(2)}: its sale changed. Check the amount and press again.`,
+            { order: o.number, total: due.total.toFixed(2) },
           );
         }
-        done.paid = await this.payments.recordWithin(
-          tx,
-          {
-            customerId: sale.customerId,
-            amount: Number(o.subtotal),
-            currency: 'EGP',
-            receivedOn: new Date(businessToday()),
-            method: 'CASH',
-            reference: o.number,
-            orderId: sale.id,
-          },
-          actorId,
-        );
+        if (due.goods.gt(0)) {
+          done.paid = await this.payments.recordWithin(
+            tx,
+            {
+              customerId: sale.customerId,
+              amount: Number(due.goods),
+              currency: 'EGP',
+              receivedOn: new Date(businessToday()),
+              method: 'CASH',
+              reference: o.number,
+              orderId: sale.id,
+            },
+            actorId,
+          );
+        }
         await this.recordFee(tx, o, actorId);
         return {};
       },
@@ -383,7 +443,9 @@ export class ShopOfficeService {
   /**
    * Refused at the door (cash on delivery): the sale is returned through the
    * existing return — the units go back to the batches they left, the sale
-   * owes nothing — and no money is recorded.
+   * owes nothing — and no money is recorded. Only what is still out comes back:
+   * units a partner already returned on the sale are not returned twice, and
+   * with none left this only closes the order (2026-12-24).
    */
   async returned(
     id: string,
@@ -400,12 +462,7 @@ export class ShopOfficeService {
       imageBase,
       reason,
       async (o) => {
-        await this.returnWholeSale(
-          o,
-          reason,
-          RefundMethod.CREDIT_NOTE,
-          actorId,
-        );
+        await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
       },
     );
   }
@@ -415,17 +472,24 @@ export class ShopOfficeService {
    * money was received (PAID) it is a refund: the partner says he sent it back
    * (`refunded: true`) and it is recorded — the goods as the existing return,
    * refunded in cash, and the delivery fee's income undone.
+   *
+   * With a picture sent and no sale yet, the money may have arrived all the
+   * same (2026-12-24): the partner says whether it did, and then that it was
+   * sent back. No money was recorded received, so none is recorded refunded;
+   * the answer stays in the history and the buyer is told.
    */
   async cancel(id: string, body: unknown, actorId: string, imageBase: string) {
-    const { version, reason, refunded } = parseOrRefuse(shopCancelSchema, body);
-    const peek = await this.find(id);
-    if (peek.status === 'PAID' && refunded !== true) {
-      throw badRequest(
+    const parsed = parseOrRefuse(shopCancelSchema, body);
+    const { version, refunded, moneyArrived } = parsed;
+    const reason = cancelNote(parsed.reason, null);
+    const refundRequired = (o: { number: string; total: Prisma.Decimal }) =>
+      badRequest(
         'REFUND_REQUIRED',
-        `${peek.number} was paid. Send the money back by InstaPay first, then cancel with the refund recorded.`,
-        { order: peek.number, total: peek.total.toFixed(2) },
+        `The money for ${o.number} is with us. Send it back by InstaPay first, then cancel and say it was sent back.`,
+        { order: o.number, total: o.total.toFixed(2) },
       );
-    }
+    const peek = await this.find(id);
+    if (peek.status === 'PAID' && refunded !== true) throw refundRequired(peek);
     if (!peek.saleOrderId) {
       // Nothing was sold yet: only the hold goes.
       return this.move(
@@ -435,13 +499,29 @@ export class ShopOfficeService {
         actorId,
         imageBase,
         async (tx, o) => {
+          let answer: CancelAnswer | null = null;
+          if (o.paymentMethod === 'INSTAPAY') {
+            if (moneyArrived === undefined && o._count.proofs > 0) {
+              throw badRequest(
+                'SHOP_MONEY_ANSWER_REQUIRED',
+                `The buyer of ${o.number} sent a picture of a transfer. Say whether the money arrived before cancelling.`,
+                { order: o.number },
+              );
+            }
+            if (moneyArrived && refunded !== true) throw refundRequired(o);
+            if (moneyArrived !== undefined)
+              answer = moneyArrived ? 'SENT_BACK' : 'NOT_ARRIVED';
+          }
           await tx.inventoryReservation.updateMany({
             where: { shopOrderId: o.id, status: 'ACTIVE' },
             data: { status: 'RELEASED', releasedAt: new Date() },
           });
-          return { holdExpiresAt: null, reason };
+          return {
+            holdExpiresAt: null,
+            reason,
+            note: cancelNote(reason, answer),
+          };
         },
-        reason,
       );
     }
     return this.claimThen(
@@ -454,11 +534,18 @@ export class ShopOfficeService {
       async (o) => {
         if (o.status !== 'PAID') {
           // A confirmed cash order: nothing was paid, so the sale is cancelled
-          // and its units go back.
-          await this.sales.cancelOrder(o.saleOrderId!, actorId);
+          // and its units go back — or, once part of it was returned, the rest
+          // is returned too. Cancelling would put that part back twice.
+          const { closed, returned } = await this.stillOut(o.saleOrderId!);
+          if (closed) return;
+          if (returned) {
+            await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
+          } else {
+            await this.sales.cancelOrder(o.saleOrderId!, actorId);
+          }
           return;
         }
-        await this.returnWholeSale(o, reason, RefundMethod.CASH, actorId);
+        await this.returnRest(o, reason, RefundMethod.CASH, actorId);
         await this.prisma.$transaction((tx) => this.undoFee(tx, o, actorId));
       },
     );
@@ -485,14 +572,16 @@ export class ShopOfficeService {
       customerId?: string;
       holdExpiresAt?: Date | null;
       reason?: string | null;
+      /** What the history keeps, when it is more than the reason the buyer is told. */
+      note?: string;
     }>,
-    note?: string,
+    reason?: string,
   ): Promise<OfficeShopActionResult> {
     if (!isUuid(id)) throw notFound('shopOrder');
     const before = await this.prisma.$transaction(async (tx) => {
       const o = await this.lock(tx, id);
       const to = nextStatus(o, action, version);
-      const changes = await work(tx, o);
+      const { note, ...changes } = await work(tx, o);
       await tx.shopOrder.update({
         where: { id },
         data: {
@@ -500,7 +589,11 @@ export class ShopOfficeService {
           status: to,
           version: { increment: 1 },
           events: {
-            create: { status: to, byUserId: actorId, note: note ?? null },
+            create: {
+              status: to,
+              byUserId: actorId,
+              note: note ?? reason ?? null,
+            },
           },
         },
       });
@@ -591,10 +684,10 @@ export class ShopOfficeService {
     await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${id}::uuid FOR UPDATE`;
     const o = await tx.shopOrder.findUnique({
       where: { id },
-      include: { lines: true },
+      include: ROW_INCLUDE,
     });
     if (!o) throw notFound('shopOrder');
-    return o;
+    return { ...o, paidLate: paidLate(o.events) };
   }
 
   private async find(id: string) {
@@ -729,26 +822,50 @@ export class ShopOfficeService {
     });
   }
 
-  /** Every unit of the sale back, through the existing return. */
-  private async returnWholeSale(
+  /** What of a sale has not come back yet, and whether it is over: returned whole, or cancelled, by hand. */
+  private async stillOut(saleOrderId: string) {
+    const sale = await this.prisma.saleOrder.findUniqueOrThrow({
+      where: { id: saleOrderId },
+      select: {
+        status: true,
+        items: {
+          select: {
+            id: true,
+            quantity: true,
+            returnItems: { select: { qty: true } },
+          },
+        },
+      },
+    });
+    const items = sale.items.map((i) => ({
+      saleItemId: i.id,
+      qty: i.returnItems.reduce(
+        (left, r) => left.sub(r.qty),
+        new Prisma.Decimal(i.quantity),
+      ),
+    }));
+    return {
+      closed: saleIsOver(sale.status),
+      returned: sale.items.some((i) => i.returnItems.length > 0),
+      items: items.filter((i) => i.qty.gt(0)),
+    };
+  }
+
+  /** Every unit of the sale that is still out comes back, through the existing return. */
+  private async returnRest(
     o: Row,
     reason: string,
     refundMethod: RefundMethod,
     actorId: string,
   ) {
-    const items = await this.prisma.saleItem.findMany({
-      where: { saleOrderId: o.saleOrderId! },
-      select: { id: true, quantity: true },
-    });
+    const { closed, items } = await this.stillOut(o.saleOrderId!);
+    if (closed || items.length === 0) return;
     await this.returns.create(
       {
         saleOrderId: o.saleOrderId!,
         reason: `${o.number}: ${reason}`,
         refundMethod,
-        items: items.map((i) => ({
-          saleItemId: i.id,
-          qty: Number(i.quantity),
-        })),
+        items: items.map((i) => ({ ...i, qty: Number(i.qty) })),
       },
       actorId,
     );

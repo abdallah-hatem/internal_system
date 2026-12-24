@@ -109,5 +109,20 @@ describe('mock API refuses as the real API does', () => {
     };
     expect((await mock.handle(send())).status).toBe(200);
     expect(await refusal(mock, send())).toEqual({ status: 400, code: 'ORDER_NOT_AWAITING_PAYMENT' });
+
+    // Late (2026-12-24): taken for 7 days, said to be late, and not after.
+    const move = (body: unknown) => mock.handle(new Request(`http://mock/api/v1/__mock/orders/${placed.data.number}/status`, { method: 'POST', body: JSON.stringify(body) }));
+    expect((await move({ status: 'EXPIRED', daysAgo: 6 })).body).toMatchObject({ status: 'EXPIRED', lateProofUntil: expect.any(String) });
+    const late = await mock.handle(send());
+    expect(late.status).toBe(200);
+    expect(publicShopOrderSchema.parse((late.body as { data: unknown }).data)).toMatchObject({ status: 'PAYMENT_SUBMITTED', paidLate: true, lateProofUntil: null });
+    await move({ status: 'EXPIRED', daysAgo: 7 });
+    expect(await refusal(mock, send())).toEqual({ status: 400, code: 'SHOP_ORDER_EXPIRED' });
+    const cancelled = await move({ status: 'CANCELLED' });
+    expect(publicShopOrderSchema.parse(cancelled.body)).toMatchObject({ cancelMoney: 'IF_SENT' });
+    expect((await move({ status: 'CANCELLED', moneySentBack: true })).body).toMatchObject({ cancelMoney: 'SENT_BACK' });
+    expect(await refusal(mock, send())).toEqual({ status: 400, code: 'ORDER_NOT_AWAITING_PAYMENT' });
+    await move({ status: 'PAID' });
+    expect((await move({ status: 'CANCELLED' })).body).toMatchObject({ cancelMoney: 'REFUNDED' });
   });
 });
