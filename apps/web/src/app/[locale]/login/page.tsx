@@ -82,7 +82,7 @@ export default function LoginPage() {
 
   const second = step === 2;
   return (
-    <div className="relative flex min-h-dvh flex-col items-center overflow-hidden bg-[var(--apex-sidebar)] pt-[max(2.25rem,env(safe-area-inset-top))] sm:justify-center sm:p-6">
+    <div className="relative flex min-h-dvh flex-col items-center overflow-hidden bg-[var(--apex-sidebar)] max-md:bg-[var(--phone-night)] pt-[max(2.25rem,env(safe-area-inset-top))] sm:justify-center sm:p-6">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-[linear-gradient(115deg,transparent_0_62%,var(--brand-stripe)_62%_63%,transparent_63%_66%,var(--brand-stripe)_66%_67%,transparent_67%)] opacity-15"

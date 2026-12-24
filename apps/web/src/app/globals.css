@@ -797,6 +797,13 @@ form [aria-invalid="true"][data-validated] {
 }
 
 @media screen and (max-width: 767.98px) {
+  /* An iPhone colours the strip behind its clock and notch from <body>, not
+     from the header or theme-color: the header's dark, in both themes (owner
+     2026-12-24). The frame over it has its own background. */
+  body {
+    background: var(--phone-night);
+  }
+
   main:has(> [data-phone-page]) {
     background: var(--phone-night);
   }

@@ -8,7 +8,7 @@
 Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no database change); every address checked. GitHub run 51544012653, its first browser-test run: 1,353 passed, every reference picture matched, 8 failed, all one mistake in `19-ui-controls` (it looked for the category field by a name the page never gave it). Lookup fixed; its steps pass on the real form; GitHub checks it at the next push.
 - **Practice shop brought to the same version** (owner: "yes update the practice store to match the real one") with `deploy/contabo/practice/update.sh`; the real shop's pages, banners, contacts and free-delivery amount copied in, its test InstaPay, orders and products kept. Two banners open the nearest category practice has.
 
-- **Two faults the owner saw on his phone, fixed the same day** (`e2d7643d`, live 11:42 Cairo, every address checked; practice on the same version 11:50). GitHub run 51554024950: its first try died of an internal error at GitHub, the second is running.
+- **Two faults the owner saw on his phone, fixed the same day** (`e2d7643d`, live 11:42 Cairo, every address checked; practice on the same version 11:50). GitHub run 51554024950: its first try died of an internal error at GitHub, the second passed everything.
   - "in dropdowns the sheet in mobile jumps to top then goes back down": the list (cmdk, and `Select` for the chosen row) calls `scrollIntoView` while the card is still under the screen, and the sheet's layer, `overflow: hidden`, scrolled for it: 448px too high in Safari's engine. The layer is `overflow: clip` now, for every sheet. TC-DLG-30/31.
   - "the font keeps changing for a sec": every font was `swap`, so text changed shape once for each file that arrived, five times in the first second. They are `block` now; `lib/fonts.test.ts` keeps it.
 - **Asked:** "filtered dropdowns and dropdowns ingeneral needs redesign mockup now"; picked from the mockups: "I choose B for all (but white not black but same design) and for every state I choose C".
@@ -19,6 +19,10 @@ Pushed 10:18 at the owner's word as `2fa43733` with the Categories fix (no datab
 - **Found by a real tap, not by the tests:** on a phone the ✕ in a field cleared it and then opened its list. It acted on the press, so the tap landed on the field under it. Now it acts on the click.
 - **Decided, not asked:** a list with no search box can be reached with Tab; names keep room before the figure does.
 - **Browser tests** follow (`tests/support/ui.ts` `pickFilter`, the shared controls, server lists, ledger, cursors). They and the reference pictures run on GitHub after the push; some pictures will need replacing.
+
+### 2026-12-24 — The strip behind the phone's notch is dark in light mode too
+- Owner: "can in admin pwa the navbar background be always dark even in light mode", "the background of notch in my iphone". The header was dark, but an iPhone colours that strip from `body`, which was light grey. On a phone `body` is now the header's dark, and so is the login's top in dark mode.
+- Seen on a simulated iPhone (iOS 26.3) with the app installed on the home screen, in light mode: login, dashboard, Customers, the menu and a pop-up. It changed without reinstalling the app. Three new tests in `74-phone-nav`, failing before the fix; 2,899 unit tests pass.
 
 ### 2026-12-24 — The store made ready to open, on `feature/store-opening`, not pushed
 

@@ -39,6 +39,7 @@
 - **Popups are a floating deck** (owner 2026-12-23): the page steps back and the card rides up with a gap all round, red stripes before its title. Drag its header down, tap the X or tap outside to close. One main button has the width; mark a hand-written Cancel `data-dialog-cancel` and it is not shown on a phone. All of it is in `components/ui/dialog.tsx` and "Floating deck" in `globals.css`; a new popup gets it by using `Dialog`.
 - **The menu** opens from the header as a grid of every page, with language, theme and Log out, which the phone header does not hold.
 - **The header names the page** once its title has scrolled away. Give an `h1` a `data-short-title` when its text is too long for that.
+- **The strip behind the clock and notch** is the header's dark in both themes (owner 2026-12-24). An iPhone takes that colour from `body`, not from the header or `theme-color`, so on a phone `body` is `--phone-night`; never give it a light background there.
 - **Nothing behind the frame scrolls.** `html` and `body` are held at the frame's height. A `100vh` body behind a `100dvh` frame let iOS push the header off the screen.
 - Named colours for the dark: `night-*`.
 

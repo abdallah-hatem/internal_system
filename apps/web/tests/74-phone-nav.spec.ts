@@ -244,6 +244,46 @@ test.describe('Phone navigation', () => {
     await expect(title).toHaveCount(0);
   });
 
+  /*
+   * An iPhone colours the strip behind its clock and notch from <body>, not from
+   * the header or theme-color, so in light mode a light band sat over the dark
+   * header of the installed app (owner 2026-12-24).
+   */
+  const behindClock = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const drawn = (page: Page, selector: string) =>
+    page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: behind the phone's clock is the header's dark, on the login and on every page after`, async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await page.addInitScript((mode) => localStorage.setItem('sf-theme', mode), theme);
+      await page.goto(`${BASE}/en/login`);
+      const night = theme === 'light' ? 'rgb(20, 22, 27)' : 'rgb(16, 18, 22)';
+      expect(await drawn(page, 'div:has(> div form)')).toBe(night);
+      expect(await behindClock(page)).toBe(night);
+      await login(page);
+      expect(await drawn(page, 'header')).toBe(night);
+      expect(await behindClock(page)).toBe(night);
+      await bar(page).getByRole('link', { name: 'Sales' }).click();
+      await expect(page).toHaveURL(/\/en\/sales$/);
+      expect(await behindClock(page)).toBe(night);
+    });
+  }
+
+  test('switching the theme on a phone keeps it dark, and a computer keeps its light page', async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await login(page);
+    await menuButton(page).click();
+    await page.getByTestId('drawer-theme').click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    expect(await behindClock(page)).toBe('rgb(16, 18, 22)');
+    await page.getByTestId('drawer-theme').click();
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    expect(await behindClock(page)).toBe('rgb(20, 22, 27)');
+    await page.setViewportSize(DESKTOP);
+    expect(await behindClock(page)).not.toBe('rgb(20, 22, 27)');
+  });
+
   test('on a tablet the brand stays in the header however far the page is scrolled', async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 700 });
     await login(page);

@@ -9,8 +9,9 @@ import type { MetadataRoute } from 'next';
  * removes the browser chrome once it is added to a home screen.
  *
  * The icon is the red-striped S&F Moto mark, as on the browser tab (owner, 2026-12-22), on near black, so the splash is
- * near black to match it. The status bar is white, the colour of the top bar it sits
- * over — the same `themeColor` the layout declares.
+ * near black to match it. The status bar is dark, the colour of the phone's header it
+ * sits over — the same `themeColor` the layout declares. An iPhone reads neither: it takes
+ * the colour of <body> (globals.css, "Phone layout").
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
