@@ -76,7 +76,7 @@ describe('cart page', () => {
     renderIntl(<CartView config={config} />);
     vi.mocked(api.product).mockReturnValue(new Promise(() => {}));
     await user.click(await screen.findByRole('button', { name: ar.common.retry }));
-    act(() => useCart.setState({ lines: [] }));
+    act(() => { useCart.setState({ lines: [] }); });
     expect(await screen.findByText(ar.cart.empty)).toBeInTheDocument();
   });
 
