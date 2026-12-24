@@ -48,8 +48,7 @@ export default async function StaticPage({ params }: Props) {
           {pageBlocks(body).map((b, i) => (
             <section key={i}>
               {b.heading && <h2>{b.heading}</h2>}
-              {b.text && <p>{b.text}</p>}
-              {b.items.length > 0 && <ul>{b.items.map((item, n) => <li key={n}>{item}</li>)}</ul>}
+              {b.parts.map((part, n) => ('text' in part ? <p key={n}>{part.text}</p> : <ul key={n}>{part.items.map((item, m) => <li key={m}>{item}</li>)}</ul>))}
             </section>
           ))}
         </div>
