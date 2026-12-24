@@ -85,6 +85,16 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     above the button and read out. It goes once the buyer changes what it was about.
   - When nobody can order (the shop is closed, or has no way to pay or no delivery fees), the page says so first and the
     form is left out, on a computer too. The cart stays, with the way back to the products and WhatsApp.
+- **The phone's checkout layout (DECIDED 2026-12-24, owner: "A for all go"; the details are GUESS).** Below 900 px only.
+  - The shop's header and tabs give way to one line at the top: back (one step, and from the first step to the cart), the
+    step and "Step 1 of 3", and the logo. Language and theme are not offered there. An empty cart or a closed shop keeps
+    the header and the tabs.
+  - The cart is one line with the subtotal. It opens to the products, quantities and totals, and by itself when something
+    is sold out or a price changed. The totals are also on the last step, before the order is placed.
+  - The note and a guest's optional e-mail are one line each until tapped; one holding text or a mistake is open.
+  - A signed-in buyer whose saved details are complete, for a governorate we deliver to, starts at the payment with those
+    details shown and a Change link; anything missing or wrong, and they start at the delivery details. Back from there is
+    the cart. The pin of the last order is asked about there and sent only once confirmed.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.

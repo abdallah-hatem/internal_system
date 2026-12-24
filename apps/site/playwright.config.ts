@@ -14,6 +14,7 @@ const SITE = `http://localhost:${SITE_PORT}`;
 
 /** Made up for these tests: a spec signs its own shopper in with it. */
 export const SHOP_SESSION_SECRET = 'made-up-for-the-browser-tests-only-0001';
+const SHOP_TICKET_SECRET = 'made-up-for-the-browser-tests-only-0002';
 
 export default defineConfig({
   testDir: './tests',
@@ -30,6 +31,6 @@ export default defineConfig({
   ],
   webServer: [
     { command: 'node mock/server.ts', url: `${MOCK}/public/shop/config`, reuseExistingServer: true, env: { MOCK_PORT } },
-    { command: `npx next dev -p ${SITE_PORT}`, url: `${SITE}/ar`, reuseExistingServer: true, timeout: 120_000, env: { NEXT_PUBLIC_API_URL: MOCK, SHOP_ORIGIN: SITE, SHOP_SESSION_SECRET } },
+    { command: `npx next dev -p ${SITE_PORT}`, url: `${SITE}/ar`, reuseExistingServer: true, timeout: 120_000, env: { NEXT_PUBLIC_API_URL: MOCK, SHOP_ORIGIN: SITE, SHOP_SESSION_SECRET, SHOP_TICKET_SECRET } },
   ],
 });

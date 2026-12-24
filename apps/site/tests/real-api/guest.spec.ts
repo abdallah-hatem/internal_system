@@ -1,4 +1,4 @@
-import { advancePhone } from '../checkout-steps';
+import { advancePhone, openCart, openEmail } from '../checkout-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { API, newPhone, office, PNG, SLUG } from './support';
 
@@ -8,7 +8,7 @@ async function checkout(page: Page) {
   await page.goto('/en/p/' + SLUG.y30);
   await page.getByRole('button', { name: 'Buy now' }).click();
   await expect(page).toHaveURL(/\/en\/checkout$/);
-  await expect(page.getByText('Guest checkout', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(Guest checkout|Ordering as a guest)$/).filter({ visible: true })).toBeVisible();
   await expect(place(page)).toBeEnabled();
 }
 
@@ -54,6 +54,7 @@ test('guest returns from sign-in with cart intact, fixes invalid details and tra
   await place(page).click();
   await expect(page.locator('#co-name')).toHaveAttribute('aria-invalid', 'true');
   await fill(page, '0123');
+  await openEmail(page);
   await page.locator('#co-email').fill('invalid');
   await place(page).click();
   await expect(page.locator('#co-phone')).toHaveAttribute('aria-invalid', 'true');
@@ -187,9 +188,10 @@ test('two products persist across reload, free shipping and the COD limit apply 
     await advancePhone(page, 0);
     const cod = page.getByRole('radio', { name: /Cash on delivery/ });
     const screws = page.getByTestId('cart-line').filter({ visible: true, hasText: /screws/i });
-    const total = page.locator('.sum .tot .money');
+    await openCart(page);
+    const total = page.locator('.sum .tot .money').filter({ visible: true });
     await expect(total).toContainText('2,150.00');
-    await expect(page.locator('.sum .free')).toBeVisible();
+    await expect(page.locator('.sum .free').filter({ visible: true })).toBeVisible();
     await cod.check();
     await screws.getByRole('button', { name: 'One more' }).click();
     await expect(total).toContainText('2,800.00');

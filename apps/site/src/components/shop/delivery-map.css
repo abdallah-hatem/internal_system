@@ -23,6 +23,10 @@
 .delivery-map [data-testid="map-says"] { margin-top: 12px; }
 @media (max-width: 899.98px) {
   .delivery-map button:not(.btn) { min-height: 44px; }
+  /* On the payment step it is a card of its own, asking about the last order's pin. */
+  [data-step="1"] .delivery-map { margin: 0; background: var(--panel); border-color: var(--line); }
+  [data-step="1"] .delivery-map .pin-row bdi { display: none; }
+  [data-step="1"] .delivery-map #confirm-pin { min-height: 48px; background: none; border: 1.5px solid var(--line2); color: var(--fg); box-shadow: none; }
   .delivery-map .pin-map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
   /* The search and what it found fit between the header and the checkout's bar; on a small phone the list scrolls. */
   .delivery-map [role="listbox"]:not([hidden]) { max-height: max(62px, calc(100dvh - var(--tab-space, 0px) - 230px)); overflow-y: auto; overscroll-behavior: contain; }

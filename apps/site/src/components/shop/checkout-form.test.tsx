@@ -591,3 +591,36 @@ describe('checkout: what was typed comes back', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('checkout on a phone, layout A (owner 2026-12-24)', () => {
+  const saved = { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street', email: 'me@example.com' };
+
+  it('prices that could not be read are no amount, not 0.00', async () => {
+    vi.mocked(api.product).mockRejectedValue(new ApiError('NETWORK', 'offline', 0));
+    const { container } = renderIntl(<CheckoutForm config={config} />, 'en');
+    await screen.findByRole('button', { name: messages.en.cart.loadFailed });
+    expect(container.querySelector('.checkout-cart')).toHaveTextContent('1 product');
+    expect(container.querySelector('.checkout-cart')).not.toHaveTextContent('0.00');
+    expect(container.querySelector('.checkout-action')).not.toHaveTextContent('0.00');
+  });
+
+  it('a signed-in shopper’s e-mail is one line with its value, and never hides one that is missing or wrong', async () => {
+    const user = userEvent.setup();
+    const line = () => screen.queryByRole('button', { name: /Email for order updates/ });
+    const page = renderIntl(<CheckoutForm config={config} sid="one" initial={saved} />, 'en');
+    expect(line()).toHaveTextContent('me@example.com');
+    await user.click(line()!);
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus();
+    expect(line()).toBeNull();
+    page.unmount();
+    const none = renderIntl(<CheckoutForm config={config} sid="two" initial={{ ...saved, email: '' }} />, 'en');
+    expect(line()).toBeNull();
+    none.unmount();
+    renderIntl(<CheckoutForm config={config} sid="three" initial={{ ...saved, email: 'not an e-mail' }} />, 'en');
+    await screen.findAllByRole('link', { name: 'Y30 Headset' });
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(line()).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus();
+    expect(api.placeOrder).not.toHaveBeenCalled();
+  });
+});

@@ -454,6 +454,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .shop-select { cursor: pointer; justify-content: space-between; text-align: start; }
 .shop-select[data-placeholder] { color: var(--mut); }
 .shop-select:disabled { opacity: .6; cursor: not-allowed; }
+/* It is its own field, so the ring above is its focus too. */
+.shop-select:focus-visible { outline: none; }
 .shop-select[data-state="open"]:not(.bad) { border-color: var(--fg); box-shadow: 0 0 0 1.5px var(--fg); }
 .shop-select[data-state="open"] .ic { transform: rotate(180deg); }
 .shop-options {
@@ -480,7 +482,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .in.ltr input { text-align: left; }
 .in .ic { color: var(--mut); font-size: 18px; pointer-events: none; }
 .row2 { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
-@media (min-width: 420px) { .row2 { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 360px) { .row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hp { position: absolute !important; inset-inline-start: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .pays { display: grid; gap: 10px; }
 .pay-opt { display: grid; grid-template-columns: 48px 1fr 24px; gap: 12px; align-items: center; width: 100%; text-align: start; padding: 14px; border-radius: 14px; background: var(--field); border: 1.5px solid var(--line2); color: var(--fg); position: relative; }

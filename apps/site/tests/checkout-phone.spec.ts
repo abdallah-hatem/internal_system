@@ -256,6 +256,11 @@ for (const [width, height] of [[390, 664], [320, 568]] as const) {
     const before = (await toggle.boundingBox())!.y;
     await toggle.click();
     await expect(card.locator('.pin-map')).toHaveCount(0);
-    expect(Math.abs((await toggle.boundingBox())!.y - before)).toBeLessThanOrEqual(1);
+    // It stays where it was, unless the shorter page ends before that.
+    const moved = (await toggle.boundingBox())!.y - before;
+    const atTheEnd = await page.evaluate(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
+    expect(moved).toBeGreaterThanOrEqual(-1);
+    expect(atTheEnd ? 0 : moved).toBeLessThanOrEqual(1);
+    await seen(toggle, page);
   });
 }

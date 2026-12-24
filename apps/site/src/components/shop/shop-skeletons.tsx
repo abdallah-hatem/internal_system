@@ -1,3 +1,6 @@
+import { Icon } from '@/components/ui/icons';
+import { WORDMARK } from '@/lib/drawn-words';
+
 /** Reuse the page containers so the placeholders follow the same breakpoints. */
 function PanelSkeleton({ search = false, progress = false }) {
   return (
@@ -101,9 +104,16 @@ export function AccountSkeleton() {
 export function CheckoutSkeleton() {
   return (
     <div className="wrap checkout-page shop-loading" aria-hidden="true">
-      <span className="placeholder mb-4 block h-6" />
-      <span className="placeholder mb-4 block h-9 w-1/2" />
-      <div className="card placeholder mb-4 h-20" />
+      {/* The phone's own line (checkout-top.tsx): with it here the header and the tabs are gone from the first moment. */}
+      <div className="checkout-top only-ph">
+        <span className="step-back"><Icon name="caretLeft" weight="bold" className="flip" /></span>
+        <span className="placeholder h-10 w-32" />
+        <span className="brand"><span className="brand-bars" /><span className="brand-word">{WORDMARK}</span></span>
+        <div className="perf-progress">{[1, 2, 3].map(n => <i key={n} />)}</div>
+      </div>
+      <span className="placeholder only-desk mb-4 h-6" />
+      <span className="placeholder only-desk mb-4 h-9 w-1/2" />
+      <div className="card placeholder mb-4 h-14 min-[900px]:h-20" />
       <div className="card skeleton-stack">
         {[1, 2, 3, 4].map(n => <span key={n} className="placeholder h-14" />)}
       </div>

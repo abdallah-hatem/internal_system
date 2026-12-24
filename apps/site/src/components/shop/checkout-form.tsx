@@ -3,6 +3,7 @@
 import { shopDeliveryDays, SHOP_HOLD_MINUTES, type DeliveryPin, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { describedBy, Field } from '@/components/ui/field';
 import { Forward, Icon } from '@/components/ui/icons';
 import { RadioCard } from '@/components/ui/radio-card';
@@ -14,16 +15,18 @@ import { useCart } from '@/lib/cart';
 import { buildOrder, deliveryDone, EMPTY_CHECKOUT, firstWrong, type CheckoutField, type CheckoutInput, type PinChoice } from '@/lib/checkout';
 import { clearDraft, keepInDraft, readDraft } from '@/lib/checkout-draft';
 import { changedFigures, deliveryFee, freeDeliveryGap, noOrders, paymentMethods, settleMethod, type Figures } from '@/lib/checkout-rules';
+import { bring } from '@/lib/in-view';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { nextPhoneValue } from '@/lib/phone';
 import { rememberOrder } from '@/lib/recent-orders';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
 import { useCartProducts } from '@/lib/use-cart-products';
-import { STEP_TITLE, useCheckoutSteps } from '@/lib/use-checkout-steps';
+import { useCheckoutSteps } from '@/lib/use-checkout-steps';
 import { useEnglishDigits } from '@/lib/use-english-digits';
 import { useErrorText } from '@/lib/use-error-text';
 import { pick, productName, whatsappLink } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
+import { CheckoutTop } from './checkout-top';
 import { DeliveryMap } from './delivery-map';
 import { Money } from './money';
 import { OrderSkeleton } from './shop-skeletons';
@@ -39,7 +42,7 @@ interface PriceChange {
 /** Refusals about the shop's own settings, which came with the page: it is out of date, so it is read again. */
 const SETTINGS_CHANGED = new Set(['SHOP_CLOSED', 'COD_DISABLED', 'COD_LIMIT', 'INSTAPAY_UNAVAILABLE', 'GOVERNORATE_NOT_DELIVERED']);
 
-type CheckoutConfig = Pick<ShopConfig, 'whatsappNumber' | 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
+type CheckoutConfig = Pick<ShopConfig, 'brandNameEn' | 'brandNameAr' | 'whatsappNumber' | 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
 export function CheckoutForm({ config, initial, initialPin, sid }: {
   config: CheckoutConfig;
@@ -123,11 +126,13 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     return { order: built.order, wrong: null };
   }
 
-  const names = ['delivery', 'payment', 'review'];
-  /** The last step these details allow. A pin that is not confirmed yet goes no further than the step that asks. */
+  /** The last step these details allow. A pin that is not confirmed yet goes no further than the payment, which asks about it too. */
   const furthest = (i: CheckoutInput, p: PinChoice | null) =>
-    deliveryDone(i, signedIn) && config.deliveryFees.some((f) => f.governorate === i.governorate) && (!p || p.confirmed) ? 2 : 0;
-  const steps = useCheckoutSteps(0, () => furthest(input, pin), () => check().wrong);
+    !deliveryDone(i, signedIn) || !config.deliveryFees.some((f) => f.governorate === i.governorate) ? 0 : p && !p.confirmed ? 1 : 2;
+  /** A signed-in buyer whose saved details are complete starts at the payment (owner 2026-12-24). */
+  const start = (i: CheckoutInput) => (signedIn && furthest(i, null) > 0 ? 1 : 0);
+  const [first] = useState(() => start(input));
+  const steps = useCheckoutSteps(first, () => furthest(input, pin), () => check().wrong);
   const { step } = steps;
 
   // The server knows nothing of what was typed in this tab, so it comes back right after the first render.
@@ -140,7 +145,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       setInput(back);
       setPin(place);
     }
-    steps.begin(0, furthest(back, place));
+    steps.begin(start(back), furthest(back, place));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form opens
   }, []);
   const away = (!!stopped || (!loading && lines.length === 0)) && !submitting;
@@ -159,6 +164,14 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when it becomes so, not at every render
   }, [stuck]);
 
+  /** The cart is usually the page before: go back to it, as the phone's Back does, rather than open it a second time. */
+  function toCart() {
+    const { navigation: trail } = window as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } };
+    const before = trail?.entries()[(trail.currentEntry?.index ?? 0) - 1]?.url;
+    if (before && /\/cart$/.test(new URL(before).pathname)) window.history.back();
+    else router.replace('/cart');
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (inFlight.current || blocked) return;
@@ -166,7 +179,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     const phone = window.matchMedia?.('(max-width: 899.98px)').matches;
     const { order: ready, wrong } = check();
     if (!ready) {
-      if (phone) steps.move(0, wrong);
+      if (phone && !(step === 1 && wrong === 'confirm-pin')) steps.move(0, wrong);
       else steps.look(wrong);
       return;
     }
@@ -212,6 +225,28 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (f === 'phone' && phoneDigits.asked) return t('field.englishDigits');
     return f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
   };
+  // The phone's one line for the cart. It opens by itself when something in it needs the buyer.
+  const need = soldOut.length > 0 ? 'soldOut' : changed ? 'price' : null;
+  const [cartOpen, setCartOpen] = useState(false);
+  const [needSeen, setNeedSeen] = useState<typeof need>(null);
+  if (need !== needSeen) {
+    setNeedSeen(need);
+    if (need) setCartOpen(true);
+  }
+
+  // On a phone the note and the e-mail are one line each until they are wanted. One that holds text or a mistake is open;
+  // a signed-in shopper's e-mail is the other way round, needed but nearly always there already.
+  const [opened, setOpened] = useState({ notes: false, email: false });
+  const folded = (f: 'notes' | 'email') => !opened[f] && !err(f) && (f === 'email' && signedIn ? !!input.email : !input[f].trim());
+  const keepOpen = (f: 'notes' | 'email') => () => setOpened((o) => (o[f] ? o : { ...o, [f]: true }));
+  const more = (f: 'notes' | 'email', label: string) => folded(f) && (
+    // In the same tick as the tap, or an iPhone does not open its keyboard.
+    <button type="button" className="only-ph checkout-more" onClick={() => { flushSync(keepOpen(f)); bring(`co-${f}`); }}>
+      <Icon name={input[f] ? 'mail' : 'plus'} />
+      <span>{label} {input[f] ? <bdi dir="ltr">{input[f]}</bdi> : <em>{t('common.optional')}</em>}</span>
+      {input[f] && <b>{t('performance.edit')}</b>}
+    </button>
+  );
   const arrives = govName && t('checkout.arrives', shopDeliveryDays(govName.governorate));
   const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
 
@@ -250,6 +285,27 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     );
   }
 
+  // Prices are not known yet, or could not be read: no amount rather than 0.00.
+  const amount = (piastres: number) => (priced.length > 0 ? <Money amount={fromPiastres(piastres)} /> : <span className="shop-loading" aria-hidden="true"><span className="placeholder h-6 w-20" /></span>);
+  const totals = (
+    <div className="sum">
+      <div>
+        <span>{t('checkout.subtotal')}</span>
+        <Money amount={fromPiastres(subtotal)} />
+      </div>
+      <div>
+        {fee && govName ? <span>{t('checkout.delivery', { place: pick(locale, govName.nameEn, govName.nameAr) })}</span> : <span>{t('checkout.deliveryPick')}</span>}
+        {fee ? fee.free ? <span className="free">{t('checkout.free')}</span> : <Money amount={fromPiastres(fee.piastres)} /> : <span className="text-sm text-mut">{t('checkout.deliveryPickValue')}</span>}
+      </div>
+      <div className="tot">
+        <span>{t(fee ? 'checkout.total' : 'performance.subtotal')}</span>
+        <Money amount={fromPiastres(total)} />
+      </div>
+    </div>
+  );
+  const freeGap = gap !== null && !loading && <p className="hint">{t('cart.freeGap', { amount: `${formatAmount(fromPiastres(gap))} ${cur}` })}</p>;
+  // The pin of their last order is asked about beside the payment too, where a signed-in buyer starts.
+  const askPin = !!initialPin || (!!pin && !pin.confirmed);
   const comma = locale === 'ar' ? '، ' : ', ';
   // What stands in the way of the button, said right above it.
   const why = soldOut.length > 0 ? t('cart.outOfStockBlock') : null;
@@ -257,34 +313,50 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
 
   return (
     <form className="co performance-checkout" data-step={step} onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : changed ? 'co-price-changed' : undefined}>
-      <section className="only-ph perf-panel checkout-steps">
-        <div className="perf-label"><bdi>{`0${step + 1} / 03`}</bdi></div>
-        <h2 className="disp" id={STEP_TITLE} tabIndex={-1} aria-live="polite">{t('performance.' + names[step])}</h2>
-        <div className="perf-progress" aria-hidden="true">{names.map((s, i) => <i key={s} data-on={i <= step} />)}</div>
-        {step > 0 && <button type="button" className="step-back" disabled={submitting} onClick={() => steps.back()}><Icon name="caretLeft" className="flip" />{t('performance.back')}</button>}
-      </section>
+      <CheckoutTop step={step} brand={pick(locale, config.brandNameEn, config.brandNameAr)} busy={submitting} onBack={() => { if (!steps.back()) toCart(); }} />
+      {step < 2 && (
+        <div className="card only-ph checkout-cart">
+          <button type="button" aria-expanded={cartOpen} aria-controls={cartOpen ? 'co-cart' : undefined} onClick={() => setCartOpen(!cartOpen)}>
+            <Icon name="cart" />
+            {lines.length > 0 && <span>{t('performance.productCount', { count: lines.length })}</span>}
+            {amount(subtotal)}
+            <Icon name="caretDown" weight="bold" />
+          </button>
+          {cartOpen && (
+            <div id="co-cart">
+              {loading ? <LinesSkeleton count={lines.length} /> : <CartLines items={priced} />}
+              {priced.length > 0 && totals}
+              {freeGap}
+            </div>
+          )}
+        </div>
+      )}
       <div className="co-main grid gap-3.5">
-        {step === 2 && (
+        {step > 0 && (
           <section className="card only-ph review-details">
-            <div><Icon name="pin" /><h3>{t('performance.recipient')}</h3><button type="button" disabled={submitting} onClick={() => steps.move(0)}>{t('performance.edit')}</button></div>
-            <strong><bdi>{input.name}</bdi></strong>
+            <div><Icon name="pin" /><h3><bdi>{input.name}</bdi></h3><button type="button" disabled={submitting} aria-label={`${t('performance.edit')}: ${t('checkout.stepDelivery')}`} onClick={() => steps.move(0)}>{t('performance.edit')}</button></div>
             <p><bdi dir="ltr">{input.phone}</bdi></p>
-            {input.email && <p><bdi dir="ltr">{input.email}</bdi></p>}
             <p><bdi>{input.line}</bdi>{comma}<bdi>{input.city}</bdi>{govName && comma + pick(locale, govName.nameEn, govName.nameAr)}</p>
-            {pin?.confirmed && <p>{t('deliveryMap.confirmed')}</p>}
-            {input.notes && <p dir="auto">{input.notes}</p>}
-            <div><Icon name="money" /><h3>{t('performance.method')}</h3><button type="button" disabled={submitting} onClick={() => steps.move(1)}>{t('performance.edit')}</button></div>
-            <strong>{method && t(`checkout.${method}`)}</strong>
+            {pin?.confirmed && (step === 2 || !askPin) && <p>{t('deliveryMap.confirmed')}</p>}
+            {step === 2 && (
+              <>
+                {input.email && <p><bdi dir="ltr">{input.email}</bdi></p>}
+                {input.notes && <p dir="auto">{input.notes}</p>}
+                <div><Icon name="money" /><h3>{method && t(`checkout.${method}`)}</h3><button type="button" disabled={submitting} aria-label={`${t('performance.edit')}: ${t('checkout.stepMethod')}`} onClick={() => steps.move(1)}>{t('performance.edit')}</button></div>
+              </>
+            )}
           </section>
         )}
-        <div className="card only-ph checkout-items">{step === 2 && !soldOut.length ? <>
-          <h3>{t('performance.summary')}</h3>
-          {priced.map(({ product, line, lineTotal }) => (
-            <div key={product.id} className="fee-row"><span>{productName(locale, product)} × {line.qty}</span><Money amount={fromPiastres(lineTotal)} /></div>
-          ))}
-        </> : linesCard}</div>
-        <fieldset className="delivery-fields card m-0 min-w-0">
-          <legend className="card-h float-start w-full">
+        {step === 2 && (
+          <div className="card only-ph checkout-items">{need ? linesCard : <>
+            <h3>{t('performance.summary')}</h3>
+            {priced.map(({ product, line, lineTotal }) => (
+              <div key={product.id} className="fee-row"><span>{productName(locale, product)} × {line.qty}</span><Money amount={fromPiastres(lineTotal)} /></div>
+            ))}
+          </>}</div>
+        )}
+        <fieldset className="delivery-fields card m-0 min-w-0" data-ask-pin={askPin}>
+          <legend className="card-h float-start w-full max-[899.98px]:sr-only">
             <Icon name="pin" />
             {t('checkout.deliverTo')}
           </legend>
@@ -303,7 +375,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
           </Field>
           <div className="row2">
             <Field id="co-governorate" label={t('checkout.governorate')} required hint={arrives} error={err('governorate')}>
-              <Select id="co-governorate" name="governorate" required value={input.governorate} onValueChange={(value) => update('governorate', value)} placeholder={t('checkout.governoratePick')} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'), arrives)} />
+              <Select id="co-governorate" name="governorate" required value={input.governorate} onValueChange={(value) => update('governorate', value)} placeholder={<><span className="only-desk">{t('checkout.governoratePick')}</span><span className="only-ph">{t('checkout.governorateShort')}</span></>} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'), arrives)} />
             </Field>
             <Field id="co-city" label={t('checkout.city')} required error={err('city')}>
               <div className={err('city') ? 'in bad' : 'in'}>
@@ -317,14 +389,16 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             </div>
           </Field>
           <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={choosePin} />
-          <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')}>
+          {more('notes', t('checkout.noteAdd'))}
+          <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')} className={folded('notes') ? 'only-desk' : undefined}>
             <div className="in">
-              <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />
+              <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} onFocus={keepOpen('notes')} />
             </div>
           </Field>
-          <Field id="co-email" label={t('checkout.email')} required={!!sid} optionalNote={sid ? undefined : t('common.optional')} hint={t('checkout.emailHint')} error={err('email')} className="mb-0">
+          {more('email', t('checkout.emailAdd'))}
+          <Field id="co-email" label={t('checkout.email')} required={!!sid} optionalNote={sid ? undefined : t('common.optional')} hint={t('checkout.emailHint')} error={err('email')} className={folded('email') ? 'mb-0 only-desk' : 'mb-0'}>
             <div className={err('email') ? 'in ltr bad' : 'in ltr'}>
-              <input id="co-email" dir="ltr" name="email" required={!!sid} type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'), t('checkout.emailHint'))} />
+              <input id="co-email" dir="ltr" name="email" required={!!sid} type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder={t('checkout.emailPlaceholder')} value={input.email} onChange={set('email')} onFocus={keepOpen('email')} aria-invalid={!!err('email')} aria-describedby={describedBy('co-email', err('email'), t('checkout.emailHint'))} />
             </div>
           </Field>
           <div className="hp" aria-hidden="true">
@@ -357,21 +431,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       <aside className="co-side">
         <div className="card">
           <div className="only-desk">{linesCard}</div>
-          <div className="sum">
-            <div>
-              <span>{t('checkout.subtotal')}</span>
-              <Money amount={fromPiastres(subtotal)} />
-            </div>
-            <div>
-              {fee && govName ? <span>{t('checkout.delivery', { place: pick(locale, govName.nameEn, govName.nameAr) })}</span> : <span>{t('checkout.deliveryPick')}</span>}
-              {fee ? fee.free ? <span className="free">{t('checkout.free')}</span> : <Money amount={fromPiastres(fee.piastres)} /> : <span className="text-sm text-mut">{t('checkout.deliveryPickValue')}</span>}
-            </div>
-            <div className="tot">
-              <span>{t(fee ? 'checkout.total' : 'performance.subtotal')}</span>
-              <Money amount={fromPiastres(total)} />
-            </div>
-          </div>
-          {gap !== null && !loading && <p className="hint">{t('cart.freeGap', { amount: `${formatAmount(fromPiastres(gap))} ${cur}` })}</p>}
+          {totals}
+          {freeGap}
           {changed && !apiError && (
             <div className="notice warn mt-3" id="co-price-changed" role="alert" ref={changeNotice}>
               <Icon name="warning" />
@@ -401,7 +462,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
                 <button type="button" className="btn btn-ghost" onClick={refresh}>{t('cart.loadFailed')}<Icon name="refresh" /></button>
               </div>
             )}
-            <div className="only-ph"><small>{t(fee ? 'performance.total' : 'performance.subtotal')}</small><Money amount={fromPiastres(total)} /></div>
+            <div className="only-ph"><small>{t(fee ? 'performance.total' : 'performance.subtotal')}</small>{amount(total)}</div>
             {step < 2 && <button type="submit" className="btn btn-red only-ph advance" disabled={blocked || submitting}>
               {t('performance.next')}<Forward />
             </button>}
