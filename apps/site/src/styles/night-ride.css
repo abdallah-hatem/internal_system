@@ -719,6 +719,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .prose h2 { font: 800 20px/1.3 var(--ui); color: var(--fg); margin: 0 0 6px; }
 .prose p { margin: 0; }
 .prose ul { margin: 6px 0; padding-inline-start: 20px; list-style: disc; }
+.prose a { color: var(--fg); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .prose li::marker { color: var(--red); }
 .promises { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; font-size: 14px; color: var(--fg2); }
 .promises li { display: flex; align-items: center; gap: 10px; }

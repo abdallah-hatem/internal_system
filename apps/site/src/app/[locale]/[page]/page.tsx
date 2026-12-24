@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ContactLinks } from '@/components/layout/contact';
+import { PageText } from '@/components/shop/page-text';
 import type { Locale } from '@/i18n/routing';
 import { api } from '@/lib/api';
 import { pick } from '@/lib/localise';
-import { pageBlocks } from '@/lib/page-blocks';
 import { alternates } from '@/lib/seo';
 
 /** The shop's static pages, written in the office (shop settings → pages). */
@@ -38,20 +38,13 @@ export default async function StaticPage({ params }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations();
   const config = await api.config({ revalidate: 60 });
-  const [en, ar] = PAGES[page];
-  const body = pick(locale, config.pages[en], config.pages[ar]).trim();
+  const text = (slug: PageSlug) => pick(locale, config.pages[PAGES[slug][0]], config.pages[PAGES[slug][1]]).trim();
+  const body = text(page);
   return (
     <article className="wrap pb-16">
       <h1 className="disp page-h pt-4">{t(`pages.${page}`)}</h1>
       {body ? (
-        <div className="prose mt-5">
-          {pageBlocks(body).map((b, i) => (
-            <section key={i}>
-              {b.heading && <h2>{b.heading}</h2>}
-              {b.parts.map((part, n) => ('text' in part ? <p key={n}>{part.text}</p> : <ul key={n}>{part.items.map((item, m) => <li key={m}>{item}</li>)}</ul>))}
-            </section>
-          ))}
-        </div>
+        <PageText body={body} linkReturns={page !== 'delivery-returns' && !!text('delivery-returns')} />
       ) : (
         <p className="lead mt-5">{t('pages.empty')}</p>
       )}

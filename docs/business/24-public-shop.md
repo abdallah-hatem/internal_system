@@ -87,7 +87,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   a complete address (`CONTACT_EMAIL_INVALID`).
 - **DECIDED 2026-12-24:** About, Delivery & returns, Terms and Privacy have full texts in both languages, seeded and
   edited in the CMS. In a page, an empty line parts blocks, a short first line over more lines is a heading, and lines
-  starting with "-" are a list.
+  starting with "-" are a list. "Delivery & returns page" («صفحة التوصيل والإرجاع») written in one becomes a link to it,
+  when it has a text and is not the page being read (2026-12-24). Everything else typed is shown as plain text.
 - **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
   the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
   The days count from the order's confirmation (GUESS).
