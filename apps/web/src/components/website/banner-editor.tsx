@@ -14,6 +14,11 @@ import { CMS_INPUT, CmsField } from './cms-field';
 
 type Target = { id: string; kind: ShopBanner['kind']; name: string; nameAr: string | null; listed: boolean };
 const action = 'rounded-lg px-3 min-h-10 text-sm font-semibold bg-muted hover:bg-muted/70 disabled:opacity-40';
+/** The name of what the banner opens: what it says when no title is typed. */
+function titlePlaceholder(key: 'titleEn' | 'titleAr', target?: { name: string; nameAr?: string | null }) {
+  return (key === 'titleAr' && target?.nameAr) || target?.name;
+}
+
 export function BannerEditor({
   rows,
   onChange,
@@ -190,7 +195,7 @@ export function BannerEditor({
                         className={CMS_INPUT}
                         dir={key === 'titleEn' ? 'ltr' : 'rtl'}
                         maxLength={36}
-                        placeholder={(key === 'titleAr' && target?.nameAr) || target?.name || ''}
+                        placeholder={titlePlaceholder(key, target)}
                         value={row[key]}
                         onChange={(e) => patch(row.id, { [key]: e.target.value })}
                       />

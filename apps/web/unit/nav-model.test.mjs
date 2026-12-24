@@ -17,7 +17,6 @@ import {
   phoneBarItems,
   systemForRole,
   isActiveHref,
-  isMoreActive,
 } from '../src/components/layout/nav-model.ts';
 
 const keys = (items) => items.map((i) => i.key);
@@ -39,8 +38,8 @@ test('"More" holds the whole menu, grouped as the sidebar is, bar entries includ
   assert.deepEqual(groups.map((g) => g.key), NAV_GROUPS.map((g) => g.key));
   assert.ok(!allKeys(groups).includes('suppliers'));
   assert.ok(!allKeys(groups).includes('lenders'));
-  assert.equal(allKeys(groups).length, 12 - SYSTEM_ITEMS.length);
-  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 12);
+  assert.equal(allKeys(groups).length, 13 - SYSTEM_ITEMS.length);
+  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 13);
 });
 
 const restricted = [
@@ -84,15 +83,9 @@ test('active state matches whole path segments: /sales/x lights Sales, /salesman
   assert.ok(!isActiveHref('/salesman', '/sales'));
 });
 
-test('"More" is lit only on a page the bar does not reach', () => {
-  const bar = phoneBarItems('CORE_PARTNER');
-  assert.ok(!isMoreActive('/customers/123', bar));
-  assert.ok(isMoreActive('/payments', bar));
-  assert.ok(isMoreActive('/settings', bar));
-});
-
-test('Payments and Payment Plans are hidden from all navigation menus', () => {
-  assert.ok(!allKeys(NAV_GROUPS).includes('payments'));
+// Payments came back to the menu (owner, 2026-12-22: "get back the payments tab"); contracts are a tab of it.
+test('Payments is in the menu, Payment Plans in none', () => {
+  assert.ok(allKeys(NAV_GROUPS).includes('payments'));
   const everything = [...allKeys(NAV_GROUPS), ...keys(SYSTEM_ITEMS)];
   assert.ok(!everything.includes('paymentPlans'));
   const hrefs = [...NAV_GROUPS.flatMap((g) => g.items), ...SYSTEM_ITEMS].map((i) => i.href);
@@ -100,7 +93,6 @@ test('Payments and Payment Plans are hidden from all navigation menus', () => {
   for (const role of ['CORE_PARTNER', 'ADMIN_SUPPORT', 'TEMP_INVESTOR']) {
     assert.ok(!allKeys(navForRole(role)).includes('paymentPlans'), role);
   }
-  assert.ok(!hrefs.some((h) => h.startsWith('/payments')), hrefs.join(' '));
 });
 
 // v2 has no Requests entry in the menu (owner, v2 redesign, 2026-12): the

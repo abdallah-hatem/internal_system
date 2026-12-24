@@ -137,6 +137,7 @@ export function DateRangeFilter({
           <Select
             searchable={false}
             className="w-full"
+            placeholder={t('date')}
             value={picked}
             onChange={pick}
             options={ranges}

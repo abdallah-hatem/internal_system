@@ -188,6 +188,7 @@ export function ProductEditor({ record, preview = false }: { record?: RecordData
         {t(id === 'fit' ? 'compatibility' : id)}
         <textarea
           data-field={prop}
+          placeholder={t(`ph.${id}`)}
           dir={arabic ? 'rtl' : 'ltr'}
           className={control}
           rows={id === 'full' ? 5 : 4}
@@ -336,6 +337,7 @@ export function ProductEditor({ record, preview = false }: { record?: RecordData
                     {t(k)}
                     <input
                       className={control}
+                      placeholder={t(`ph.${k}`)}
                       value={row[k]}
                       dir={k.endsWith('Ar') ? 'rtl' : 'ltr'}
                       required={!k.endsWith('Ar')}

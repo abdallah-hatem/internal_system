@@ -37,9 +37,13 @@ const ROOTS = (process.env.DS_SCAN_ROOTS
 
 /**
  * `file.tsx#token: reason` — a file allowed to draw a modal layer (`#overlay`)
- * or an unstyled scroll (`#overflow-y-auto`). Empty: nothing needs one.
+ * or an unstyled scroll (`#overflow-y-auto`).
  */
-const ALLOW = {};
+const ALLOW = {
+  // The "+" sheet stands above the phone's bar and below the pop-ups: the shared
+  // Dialog covers both.
+  'phone-bar.tsx#overlay': true,
+};
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {

@@ -166,7 +166,7 @@ function NotificationsPageContent() {
         role="group"
         aria-label={ti('filters')}
         data-testid="notification-filters"
-        className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="scrollbar-clean -mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
       >
         {(['all', ...FILTERS] as const).map((f) => {
           const Icon = FILTER_ICONS[f];

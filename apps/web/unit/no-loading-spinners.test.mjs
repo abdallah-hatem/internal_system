@@ -41,8 +41,11 @@ const ROOT = process.env.SPIN_SCAN_ROOT ?? join(HERE, '../src');
  *     while the new range loads (I2), and this small line beside the filter
  *     says a refresh is under way — the status line the skill asks for, not
  *     a placeholder.
+ *   - a product's photos: a grey box in the photo's shape, named for a screen
+ *     reader.
  */
 const EXEMPT_FILES = new Set([
+  ['components', 'products', 'product-photos.tsx'].join(sep),
   ['components', 'ui', 'skeleton.tsx'].join(sep),
   ['components', 'ui', 'date-range-filter.tsx'].join(sep),
 ]);

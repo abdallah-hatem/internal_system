@@ -69,6 +69,10 @@ const ALLOWED = [
   /data-[\w-]+=\{/,
   // A cache key or a URL, not a sentence.
   /queryKey:|`\/[\w/-]*\$\{|api\.(?:get|post|put|patch|delete)\(/,
+  // Asking whether a sentence or a noun exists for a code, before saying it.
+  /t\.has\(`(?:says|nouns)\./,
+  // "Record a payment", written by the list: words, not a code.
+  /\{item\.action\}<\/span>/,
   // RecordRefundDialog keys its choices by payer type and id (not shown).
   /const key = \(p: RefundPayer\)/,
 ];

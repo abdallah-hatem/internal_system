@@ -42,7 +42,17 @@
     "summaries": "Summaries",
     "photo": "Cover photo",
     "new": "New product",
-    "both": "Check both languages before publishing."
+    "both": "Check both languages before publishing.",
+    "ph": {
+      "full": "What it does, who it suits, what to know before buying",
+      "features": "One feature on each line",
+      "fit": "What it fits, then how to install it",
+      "box": "What comes in the box",
+      "label": "e.g. Battery",
+      "value": "e.g. 1000 mAh",
+      "labelAr": "e.g. البطارية",
+      "valueAr": "e.g. 1000 مللي أمبير"
+    }
   },
   "bannerEditor": {
     "title": "Homepage banners",
@@ -175,7 +185,8 @@
     },
     "why": "Why",
     "sayWhy": "Say why.",
-    "whyTooShort": "Say why in at least {min} letters."
+    "whyTooShort": "Say why in at least {min} letters.",
+    "zero": "0"
   },
   "pagination": {
     "showing": "Showing <n>{start}</n> – <n>{end}</n> of <n>{total}</n>",

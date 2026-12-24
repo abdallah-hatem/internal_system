@@ -185,6 +185,7 @@ export function BigAmountField({
   placeholder?: string;
   inputProps?: Record<`data-${string}`, string | undefined>;
 }) {
+  const t = useTranslations('common');
   return (
     <div>
       <label htmlFor={id} className="block text-sm font-medium text-foreground">
@@ -205,7 +206,7 @@ export function BigAmountField({
           autoComplete="off"
           value={value}
           onChange={onChange}
-          placeholder={placeholder ?? '0'}
+          placeholder={placeholder ?? t('zero')}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${id}-note` : undefined}
           {...inputProps}

@@ -124,7 +124,7 @@ jobs:
 
       - name: Web unit tests & static guards
         working-directory: apps/web
-        run: npx vitest run
+        run: npm run test:unit
 
       - name: Unit tests
         working-directory: apps/api
