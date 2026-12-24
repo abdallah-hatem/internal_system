@@ -30,7 +30,7 @@
 - **Checked on the fully merged branch (425d77da):** store unit tests 289; API 2,930 (811 database tests skipped there); office 2,868 and 131 static checks; 15 database specs, each on its own database, all pass; types clean, lint without errors. Browser tests run on GitHub after the push. No pictures taken yet of the new order-page states.
 - **Pushed** 2026-12-24 about 03:37 Cairo (`7f33ef8e` on `prod`, fast-forward from `e545031d`), at the owner's word ("yes add the columns and push the store fixes live").
   The five columns went on the live database first, on their own (`20261224030000_store_contact`, after that night's backup); all five empty, the shop still closed.
-  **Live 03:59 Cairo**, every address checked. GitHub run 51483947528 is the first real run of the repaired browser tests.
+  **Live 03:59 Cairo**, every address checked. The store email (`orders@sfmotostore.com`, already forwarded to the business Gmail) was then set in the live settings; nothing else there changed. Saving those settings blanks any field it is not sent: always send the whole row. GitHub run 51483947528 is the first real run of the repaired browser tests.
 - **Left as it is:** the headset in the home page's dial is a drawing of none of ours; the owner has been told.
 
 ### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`
