@@ -2,7 +2,7 @@
 import { useAllRecords } from '@/lib/list-all';
 
 import { useMemo, useRef, useState } from 'react';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Banknote, Check, CheckCheck, Landmark, Loader2, Route, Smartphone } from '@/components/ui/icons';
@@ -353,15 +353,7 @@ function RecordPaymentForm({
       onSubmit={(e) => void submit(e)}
       footer={
         <>
-          <button data-dialog-cancel=""
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            // On a phone the X is the way out, and Save has the whole width.
-            className="min-h-10 cursor-pointer rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed max-sm:hidden"
-          >
-            {tc('cancel')}
-          </button>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
           <button
             type="submit"
             disabled={pending || !customerId}

@@ -26,7 +26,7 @@ import { usePriceCheck } from '@/lib/price-check';
 import { listPriceOf, type ListPrices } from '@/lib/list-price';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { BelowCostLine, BelowCostTotal } from '@/components/sales/below-cost';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { DatePicker } from '@/components/ui/date-picker';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { useIsPhone } from '@/lib/use-phone';
@@ -865,13 +865,7 @@ export function SaleOrderForm({
           </div>
 
           {!isPhone && (
-            <button data-dialog-cancel=""
-              type="button"
-              onClick={onCancel}
-              className="min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
-            >
-              {tc('cancel')}
-            </button>
+            <DialogCancel onClick={onCancel} label={tc('cancel')} />
           )}
           {/* The draft is the form's first submit in the DOM (on a phone, in the
               header): implicit submission clicks the first, and Enter must never

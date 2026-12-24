@@ -10,16 +10,19 @@ import { useCan } from '@/lib/can';
 import { businessToday } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { canKeepOpen, type RemainderPreview, type RemainderTag } from '@/lib/cycle-remainder';
-import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Money } from '@/components/ui/money';
 import { SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { FieldLabel } from '@/components/ui/fields';
+import { EffectPanel, EffectRow, FormWithEffect } from '@/components/ui/form-parts';
+import { SwitchField, WhyField } from '@/components/ui/popup-fields';
 import {
   CarryPreview,
+  MovableFormSkeleton,
   MovableLinesFields,
-  MovableLinesSkeleton,
+  MovingFigures,
   refreshAfterMove,
   useMovableLines,
   useMovePreview,
@@ -154,12 +157,13 @@ export function KeepOpenDialog({
   };
 
   const lineCount = form.products.length + form.samples.length;
+  const edited = () => setRefusal(null);
   return (
     <Dialog
       data-shipment-dialog="keep-open"
-      size="lg"
+      size="wide"
       title={t('keepOpenTitle')}
-      subtitle={cycleCode}
+      subtitle={t('keepOpenSubtitle', { cycle: cycleCode })}
       onClose={onClose}
       busy={pending}
       onSubmit={cannot ? undefined : (e) => void submit(e)}
@@ -172,7 +176,7 @@ export function KeepOpenDialog({
       bodyClassName="space-y-4"
     >
       {form.isLoading ? (
-        <MovableLinesSkeleton />
+        <MovableFormSkeleton />
       ) : cannot ? (
         <p role="alert" data-testid="keep-open-cannot" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {cannot}
@@ -181,63 +185,54 @@ export function KeepOpenDialog({
         <p data-testid="keep-open-nothing" className="text-sm text-muted-foreground">{t('nothingLeft')}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t('keepOpenHint')}</p>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-foreground">
-                {t('keptOn')}
-                <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-              </label>
+          <FormWithEffect
+            effect={
+              <EffectPanel title={t('whatStaysOpen')} testId="keep-open-effect">
+                <MovingFigures form={form} />
+                {carrying && form.anyChosen && (
+                  <CarryPreview preview={preview.data} loading={preview.isLoading} error={preview.error} cycleCode={cycleCode} />
+                )}
+                {form.anyChosen && <StaysOpen preview={preview.data} error={carrying ? null : preview.error} loading={preview.isLoading} />}
+                <p className="border-t border-border pt-2.5 text-xs text-muted-foreground">{t('keepOpenHint')}</p>
+              </EffectPanel>
+            }
+          >
+            <FieldLabel label={t('keptOn')} required>
               <DatePicker name="movedOn" required disableFuture value={movedOn} onChange={(v) => setMovedOn(v || businessToday())} />
-            </div>
-            <div>
-              <label htmlFor="keep-open-reason" className="mb-1 block text-sm font-medium text-foreground">
-                {tt('reason')}
-                <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-              </label>
-              <input
-                id="keep-open-reason"
-                data-testid="keep-open-reason"
-                type="text"
-                maxLength={500}
-                value={reason}
-                onChange={(e) => {
-                  setReason(e.target.value);
-                  setRefusal(null);
-                }}
-                placeholder={tph('keepOpenReason')}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
-              />
-            </div>
-          </div>
+            </FieldLabel>
 
-          <MovableLinesFields form={form} onEdit={() => setRefusal(null)} totalLabel={t('goodsKept')} />
-          <StillHeld form={form} />
+            <MovableLinesFields form={form} onEdit={edited} />
+            <StillHeld form={form} />
 
-          <div className="space-y-2">
-            <Checkbox
-              data-testid="move-carry"
-              checked={carrying}
-              disabled={!!carryBlocked}
-              onChange={(e) => {
-                setCarry(e.target.checked);
-                setRefusal(null);
+            <WhyField
+              id="keep-open-reason"
+              testId="keep-open-reason"
+              maxLength={500}
+              value={reason}
+              onChange={(v) => {
+                setReason(v);
+                edited();
               }}
-              label={tt('carryCosts', { cycle: cycleCode })}
+              placeholder={tph('keepOpenReason')}
             />
-            {carryBlocked ? (
-              <p data-testid="carry-blocked" className="text-xs text-muted-foreground">{carryBlocked}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground">{carrying ? t('carryHint') : t('carryOffHint')}</p>
-            )}
-            {carrying && form.anyChosen && (
-              <CarryPreview preview={preview.data} loading={preview.isLoading} error={preview.error} cycleCode={cycleCode} />
-            )}
-          </div>
 
-          {form.anyChosen && <StaysOpen preview={preview.data} error={carrying ? null : preview.error} loading={preview.isLoading} />}
-
+            <div>
+              <SwitchField
+                data-testid="move-carry"
+                checked={carrying}
+                disabled={!!carryBlocked}
+                onChange={(e) => {
+                  setCarry(e.target.checked);
+                  edited();
+                }}
+                label={tt('carryCosts')}
+                hint={carryBlocked ? undefined : carrying ? t('carryHint') : t('carryOffHint')}
+              />
+              {carryBlocked && (
+                <p data-testid="carry-blocked" className="mt-1 text-xs text-muted-foreground">{carryBlocked}</p>
+              )}
+            </div>
+          </FormWithEffect>
           <DialogAlert message={refusal} />
         </>
       )}
@@ -277,7 +272,7 @@ function StaysOpen({ preview, loading, error }: { preview: RemainderPreview | un
   const apiError = useApiError();
   if (error) {
     return (
-      <p data-testid="keep-open-preview-refused" className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+      <p data-testid="keep-open-preview-refused" className="rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground">
         {apiError(error, t('previewFailed'))}
       </p>
     );
@@ -292,32 +287,36 @@ function StaysOpen({ preview, loading, error }: { preview: RemainderPreview | un
     );
   }
   return (
-    <div data-testid="keep-open-result" className="space-y-2 rounded-lg border border-border p-3">
-      <p data-testid="keep-open-capital" data-capital={preview.capitalEgp} className="text-sm font-medium text-foreground">
-        {t.rich('staysOpen', {
-          goods: () => <Money value={preview.goodsEgp} />,
-          carried: () => <Money value={preview.carriedEgp} />,
-          capital: () => <Money value={preview.capitalEgp} />,
-        })}
-      </p>
-      <p className="text-xs text-muted-foreground">{t('sharesHint')}</p>
-      <dl className="divide-y divide-border text-sm">
+    <div data-testid="keep-open-result" className="space-y-2.5">
+      <div data-testid="keep-open-capital" data-capital={preview.capitalEgp} className="space-y-2.5">
+        {Number(preview.carriedEgp) !== 0 && (
+          <EffectRow label={t('carriedCosts')} value={<Money value={preview.carriedEgp} />} />
+        )}
+        <EffectRow rule label={t('capitalOpen')} value={<Money value={preview.capitalEgp} />} />
+      </div>
+      <div className="space-y-2.5 border-t border-border pt-2.5">
+        <div>
+          <p className="font-semibold text-foreground">{t('leftInHeading')}</p>
+          <p className="text-xs text-muted-foreground">{t('sharesHint')}</p>
+        </div>
         {preview.shares.map((s) => (
-          <div key={s.participantId} data-testid="keep-open-share" data-name={s.name} data-amount={s.shareEgp} className="flex items-baseline justify-between gap-3 py-1.5">
-            <dt className="min-w-0 break-words text-foreground">
-              <bdi>{s.name}</bdi>
-              {s.sharePct !== null && (
-                <span className="ms-2 text-xs text-muted-foreground">
-                  <bdi dir="ltr">{s.sharePct}%</bdi>
-                </span>
-              )}
-            </dt>
-            <dd className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
-              <Money value={s.shareEgp} />
-            </dd>
+          <div key={s.participantId} data-testid="keep-open-share" data-name={s.name} data-amount={s.shareEgp}>
+            <EffectRow
+              label={
+                <>
+                  <bdi>{s.name}</bdi>
+                  {s.sharePct !== null && (
+                    <span className="ms-2 text-xs">
+                      <bdi dir="ltr">{s.sharePct}%</bdi>
+                    </span>
+                  )}
+                </>
+              }
+              value={<Money value={s.shareEgp} />}
+            />
           </div>
         ))}
-      </dl>
+      </div>
     </div>
   );
 }

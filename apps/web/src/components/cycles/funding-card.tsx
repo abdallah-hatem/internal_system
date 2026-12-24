@@ -11,13 +11,16 @@ import { useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { useAllRecords } from '@/lib/list-all';
 import { splitAcrossPartners } from '@/lib/funding-split';
+import { useDialogSend } from '@/lib/use-dialog-send';
 import { FundingTitle, FundingProgress, SectionHeading } from './funding-summary';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
 import { ExchangeAmount } from '@/components/lenders/exchange-result';
 import { MoneyInput } from '@/components/ui/money-input';
-import { Dialog, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { BigAmountField, EffectBar, EffectPanel, QtyHeading, QtyList } from '@/components/ui/form-parts';
+import { popupInputClass } from '@/components/ui/popup-fields';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { AlertTriangle, History, Loader2, PencilLine, Plus, Scale, Wallet } from '@/components/ui/icons';
@@ -29,7 +32,7 @@ import {
   useRefreshAccounts,
   type AccountMovement,
 } from '@/components/partners/account-dialogs';
-import { AmountsForm } from '@/components/cycles/amounts-form';
+import { AmountsDialog } from '@/components/cycles/amounts-form';
 import { AddParticipantForm, type ParticipantCandidate } from '@/components/cycles/add-participant-form';
 import { FundingNote, lenderList, type FundingTotals } from '@/components/cycles/funding-note';
 
@@ -341,25 +344,21 @@ export function FundingCard({
   });
 
   /** Every contribution that differs from what is recorded, one by one. */
-  const saveAmounts = useMutation({
-    mutationFn: async (amounts: Record<string, string>) => {
+  const saveAmounts = async (amounts: Record<string, string>) => {
+    try {
       for (const p of participants) {
         if (!(p.id in amounts)) continue;
         const next = num(amounts[p.id] || 0);
         if (next === num(p.contributionAmount)) continue;
         await api.put(`/cycles/participants/${p.id}`, { contributionAmount: next });
       }
-    },
-    onSuccess: () => {
+    } finally {
+      // Also after a refusal: the ones before it are saved.
       refreshFunding();
-      setEnteringAmounts(false);
-      addToast(tcy('amountsSaved'), 'success');
-    },
-    onError: (e: unknown) => {
-      refreshFunding();
-      addToast(apiError(e, tcy('amountsFailed')), 'error');
-    },
-  });
+    }
+    setEnteringAmounts(false);
+    addToast(tcy('amountsSaved'), 'success');
+  };
 
   const addParticipant = useMutation({
     mutationFn: (body: Record<string, unknown>) => api.post(`/cycles/${cycle.id}/participants`, body),
@@ -878,7 +877,7 @@ export function FundingCard({
       )}
       {advancing && (
         <RecordAdvanceDialog
-          partners={data.partners.map((p) => ({ partnerUserId: p.partnerUserId, name: p.name }))}
+          partners={data.partners.map((p) => ({ partnerUserId: p.partnerUserId, name: p.name, balanceEgp: p.balanceEgp }))}
           cycles={[{ id: data.cycleId, code: data.code, currency: data.currency }]}
           cycleId={data.cycleId}
           onClose={() => setAdvancing(false)}
@@ -887,8 +886,10 @@ export function FundingCard({
       {targeting && (
         <FundingTargetDialog
           cycleId={data.cycleId}
+          code={data.code}
           cycleCurrency={data.currency}
           target={target}
+          putIn={data.putIn}
           onClose={() => setTargeting(false)}
         />
       )}
@@ -903,23 +904,15 @@ export function FundingCard({
         />
       )}
       {enteringAmounts && (
-        <Dialog
-          title={tcy('fundingEnterAmounts')}
-          subtitle={data.code}
-          size="lg"
+        <AmountsDialog
+          code={data.code}
+          participants={participants}
+          toFund={toFund}
+          nameOf={participantName}
+          roleOf={(p: CardParticipant) => codeLabel('role', p.participantType)}
           onClose={() => setEnteringAmounts(false)}
-          busy={saveAmounts.isPending}
-        >
-          <AmountsForm
-            participants={participants}
-            toFund={toFund}
-            nameOf={participantName}
-            roleOf={(p: CardParticipant) => codeLabel('role', p.participantType)}
-            pending={saveAmounts.isPending}
-            onCancel={() => setEnteringAmounts(false)}
-            onSubmit={(amounts) => saveAmounts.mutate(amounts)}
-          />
-        </Dialog>
+          onSubmit={saveAmounts}
+        />
       )}
       {changingSplit && (
         <SplitDialog
@@ -1301,7 +1294,6 @@ function ContributeDialog({ data, onClose, onDone }: { data: AccountFunding; onC
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
   const { formatNumber, formatMoney } = useNumberFormat();
-  const apiError = useApiError();
   const { addToast } = useToast();
   const [typedTotal, setTypedTotal] = useState<string | null>(null);
   const total = typedTotal ?? (num(data.shares.stillEgp) > 0 ? data.shares.stillEgp : '');
@@ -1312,84 +1304,91 @@ function ContributeDialog({ data, onClose, onDone }: { data: AccountFunding; onC
   });
   const someoneShort = rows.some((r) => r.after < 0);
 
-  const contribute = useMutation({
-    mutationFn: (totalEgp: number) =>
-      api.post(`/cycles/${data.cycleId}/account-contributions`, { totalEgp }).then((r) => r.data.data ?? r.data),
-    onSuccess: (res: { totalEgp: string }) => {
-      addToast(ta('contributed', { total: formatNumber(num(res.totalEgp), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }), 'success');
-      onDone();
-    },
-    onError: (e) => addToast(apiError(e, ta('contributeFailed')), 'error'),
-  });
-  const canSubmit = num(total) > 0 && rows.length > 0 && !someoneShort && !contribute.isPending;
+  const { pending, refusal, setRefusal, send } = useDialogSend(ta('contributeFailed'));
+  const canSubmit = num(total) > 0 && rows.length > 0 && !someoneShort && !pending;
 
   return (
     <Dialog
       title={t('contributeThirds', { count: data.partners.length })}
       subtitle={data.code}
-      size="lg"
       onClose={onClose}
-      busy={contribute.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'contribute-dialog' }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!canSubmit) return;
+        void send(async () => {
+          const res: { totalEgp: string } = await api
+            .post(`/cycles/${data.cycleId}/account-contributions`, { totalEgp: num(total) })
+            .then((r) => r.data.data ?? r.data);
+          addToast(ta('contributed', { total: formatNumber(num(res.totalEgp), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }), 'success');
+          onDone();
+        });
+      }}
       footer={
         <>
-          <DialogCancel onClick={onClose} disabled={contribute.isPending} label={tc('cancel')} />
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
           <DialogPrimary
-            type="button"
-            onClick={() => contribute.mutate(num(total))}
             disabled={!canSubmit}
-            pending={contribute.isPending}
+            pending={pending}
             label={num(total) > 0 ? `${ta('contribute')} ${formatMoney(num(total))}` : ta('contribute')}
           />
         </>
       }
+      bodyClassName="space-y-4"
     >
-      <div className="space-y-3">
-        <div className="max-w-xs">
-          <label htmlFor="contribute-total" className="mb-1 block text-sm font-medium text-foreground">
-            {ta('totalToContribute')}
-          </label>
-          <MoneyInput
-            id="contribute-total"
-            name="totalEgp"
-            value={total}
-            placeholder={tph('money')}
-            onChange={setTypedTotal}
-            className="w-full rounded-lg border border-border px-3 py-2 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-          />
-        </div>
-        <div className="divide-y divide-border">
-          <div className="hidden grid-cols-4 items-center gap-2 py-2 text-xs text-muted-foreground sm:grid">
-            <span>{ta('colPartner')}</span>
-            <span>{ta('colAvailable')}</span>
-            <span>{ta('colShare')}</span>
-            <span>{ta('colAfter')}</span>
-          </div>
+      <BigAmountField
+        id="contribute-total"
+        name="totalEgp"
+        label={ta('totalToContribute')}
+        value={total}
+        onChange={(v) => {
+          setTypedTotal(v);
+          setRefusal(null);
+        }}
+        currency="EGP"
+        placeholder={tph('money')}
+      />
+      <div>
+        <QtyHeading label={ta('eachShare')} />
+        <QtyList>
           {rows.map((r) => (
-            <div key={r.partnerUserId} data-testid="contribute-row" className="grid grid-cols-2 items-center gap-2 py-2 sm:grid-cols-4">
-              <bdi className="font-medium text-foreground">{r.name}</bdi>
-              <span data-testid="contribute-available" className="text-sm tabular-nums">
-                <Money value={r.availableEgp} />
-                {num(r.elsewhereEgp) > 0 && (
-                  <span className="block text-[11px] font-normal text-muted-foreground">
-                    {ta.rich('heldElsewhere', { amount: () => <Money value={r.elsewhereEgp} /> })}
+            <li key={r.partnerUserId} data-testid="contribute-row" className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3.5 py-3">
+              <span className="min-w-0">
+                <bdi className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{r.name}</bdi>
+                <span className="block text-xs text-muted-foreground">
+                  {ta('colAvailable')}:{' '}
+                  <span data-testid="contribute-available" className="tabular-nums">
+                    <Money value={r.availableEgp} />
+                    {num(r.elsewhereEgp) > 0 && (
+                      <span className="block">{ta.rich('heldElsewhere', { amount: () => <Money value={r.elsewhereEgp} /> })}</span>
+                    )}
+                  </span>
+                </span>
+              </span>
+              <span className="ms-auto text-end">
+                <span data-testid="contribute-share" className="block text-sm font-semibold tabular-nums text-foreground">
+                  <Money value={r.share} />
+                </span>
+                {r.after < 0 ? (
+                  <span data-testid="contribute-short" className="block text-xs text-destructive">
+                    {ta.rich('short', { amount: () => <Money value={-r.after} /> })}
+                  </span>
+                ) : (
+                  <span data-testid="contribute-after" className="block text-xs text-muted-foreground">
+                    {ta('colAfter')} <Money value={r.after} className="tabular-nums text-success" />
                   </span>
                 )}
               </span>
-              <span data-testid="contribute-share" className="text-sm tabular-nums"><Money value={r.share} /></span>
-              {r.after < 0 ? (
-                <span data-testid="contribute-short" className="text-xs text-destructive">
-                  {ta.rich('short', { amount: () => <Money value={-r.after} /> })}
-                </span>
-              ) : (
-                <span className="text-sm tabular-nums text-success"><Money value={r.after} /></span>
-              )}
-            </div>
+            </li>
           ))}
-        </div>
-        <p className="text-xs text-muted-foreground">{ta('noNegative')}</p>
-        {someoneShort && <p className="text-xs text-destructive">{ta('someoneShort')}</p>}
+        </QtyList>
       </div>
+      <EffectPanel className="sm:min-h-0">
+        {someoneShort && <p className="font-medium text-destructive">{ta('someoneShort')}</p>}
+        <p className="text-xs text-muted-foreground">{ta('noNegative')}</p>
+      </EffectPanel>
+      <DialogAlert message={refusal} />
     </Dialog>
   );
 }
@@ -1420,7 +1419,6 @@ function SplitDialog({
   const tph = useTranslations('placeholders');
   const codeLabel = useCodeLabel();
   const { formatNumber } = useNumberFormat();
-  const apiError = useApiError();
   const { addToast } = useToast();
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(participants.map((p) => [p.participantId, p.customProfitPct === null ? '' : String(num(p.customProfitPct))])),
@@ -1430,74 +1428,86 @@ function SplitDialog({
   const cleared = filled.length === 0;
   const valid = cleared || (filled.length === participants.length && totalCents === 10000);
 
-  const save = useMutation({
-    // The whole split in one request (§8, 2026-10-27): the server checks it
-    // adds to 100, or is none, and saves all of it or nothing.
-    mutationFn: () =>
-      api.put(`/cycles/${cycleId}/split`, {
-        split: participants.map((p) => {
-          const raw = values[p.participantId]?.trim() ?? '';
-          return { participantId: p.participantId, customProfitPct: raw === '' ? null : num(raw) };
-        }),
-      }),
-    onSuccess: () => {
-      addToast(t('splitSaved'), 'success');
-      onSaved();
-    },
-    onError: (e: unknown) => addToast(apiError(e, t('splitFailed')), 'error'),
-  });
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('splitFailed'));
 
   return (
     <Dialog
       title={t('changeSplit')}
       subtitle={code}
-      description={t('splitDialogHint')}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'split-dialog' }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) save.mutate();
+        if (!valid) return;
+        void send(async () => {
+          // The whole split in one request (§8, 2026-10-27): the server checks it
+          // adds to 100, or is none, and saves all of it or nothing.
+          await api.put(`/cycles/${cycleId}/split`, {
+            split: participants.map((p) => {
+              const raw = values[p.participantId]?.trim() ?? '';
+              return { participantId: p.participantId, customProfitPct: raw === '' ? null : num(raw) };
+            }),
+          });
+          addToast(t('splitSaved'), 'success');
+          onSaved();
+        });
       }}
       footer={
         <>
-          <button
-            type="button"
-            onClick={() => setValues(Object.fromEntries(participants.map((p) => [p.participantId, ''])))}
-            data-testid="split-clear"
-            className="me-auto text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            {t('splitByContributionAction')}
-          </button>
-          <DialogCancel onClick={onClose} disabled={save.isPending} label={tc('cancel')} />
-          <DialogPrimary disabled={!valid} pending={save.isPending} label={tc('save')} />
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary disabled={!valid} pending={pending} label={tc('save')} />
         </>
       }
+      bodyClassName="space-y-4"
     >
-      <div className="divide-y divide-border">
-        {participants.map((p) => (
-          <div key={p.participantId} className="flex items-center gap-3 py-2">
-            <label htmlFor={`split-${p.participantId}`} className="min-w-0 flex-1 text-sm text-foreground">
-              <bdi className="font-medium">{p.name}</bdi>
-              <span className="ms-2 text-xs text-muted-foreground">{codeLabel('role', p.participantType)}</span>
-            </label>
-            <span className="inline-flex items-center gap-1">
-              <MoneyInput
-                id={`split-${p.participantId}`}
-                data-field={`split-${p.participantId}`}
-                value={values[p.participantId] ?? ''}
-                placeholder={p.profitPct === null ? tph('percent') : formatNumber(num(p.profitPct), { maximumFractionDigits: 2 })}
-                onChange={(raw) => setValues((prev) => (prev[p.participantId] === raw ? prev : { ...prev, [p.participantId]: raw }))}
-                className="w-24 rounded-lg border border-border px-2 py-1.5 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-              <span className="text-xs text-muted-foreground" aria-hidden="true">%</span>
-            </span>
-          </div>
-        ))}
+      <div>
+        <QtyHeading
+          label={t('splitEach')}
+          action={{
+            label: t('splitByContributionAction'),
+            testId: 'split-clear',
+            onClick: () => {
+              setValues(Object.fromEntries(participants.map((p) => [p.participantId, ''])));
+              setRefusal(null);
+            },
+          }}
+        />
+        <QtyList>
+          {participants.map((p) => (
+            <li key={p.participantId} className="flex items-center justify-between gap-3 px-3.5 py-3">
+              <label htmlFor={`split-${p.participantId}`} className="min-w-0 flex-1">
+                <bdi className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{p.name}</bdi>
+                <span className="block text-xs text-muted-foreground">{codeLabel('role', p.participantType)}</span>
+              </label>
+              <span className="inline-flex shrink-0 items-center gap-1.5">
+                <span className="w-24">
+                  <MoneyInput
+                    id={`split-${p.participantId}`}
+                    data-field={`split-${p.participantId}`}
+                    value={values[p.participantId] ?? ''}
+                    placeholder={p.profitPct === null ? tph('percent') : formatNumber(num(p.profitPct), { maximumFractionDigits: 2 })}
+                    onChange={(raw) => {
+                      setValues((prev) => (prev[p.participantId] === raw ? prev : { ...prev, [p.participantId]: raw }));
+                      setRefusal(null);
+                    }}
+                    className={popupInputClass}
+                  />
+                </span>
+                <span className="text-xs text-muted-foreground" aria-hidden="true">%</span>
+              </span>
+            </li>
+          ))}
+        </QtyList>
       </div>
-      <p data-testid="split-total" className={cn('mt-3 text-xs', valid ? 'text-muted-foreground' : 'text-destructive')}>
-        {cleared ? t('splitWillFollow') : t('splitTotal', { total: formatNumber(totalCents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
-      </p>
+      <EffectPanel className="sm:min-h-0">
+        {!cleared && <EffectBar parts={[{ value: totalCents, tone: valid ? 'good' : 'bad' }]} total={10000} />}
+        <p data-testid="split-total" className={valid ? 'text-foreground' : 'text-destructive'}>
+          {cleared ? t('splitWillFollow') : t('splitTotal', { total: formatNumber(totalCents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}
+        </p>
+        <p className="text-xs text-muted-foreground">{t('splitDialogHint')}</p>
+      </EffectPanel>
+      <DialogAlert message={refusal} />
     </Dialog>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type FormEvent, type HTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
-import { Loader2, X } from '@/components/ui/icons';
+import { Check, Loader2, X, type IconComponent } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 import { useEscapeToClose } from '@/lib/use-escape-to-close';
 import { useSheetDrag } from '@/lib/use-sheet-drag';
@@ -299,7 +299,11 @@ export function DialogCancel({ onClick, disabled, label }: { onClick: () => void
   );
 }
 
-/** The footer's main button, busy while its request runs. */
+/**
+ * The footer's main button: a tick, then what it does — "Lower the price". A
+ * spinner takes the tick's place while its request runs. A red one says it in
+ * words alone.
+ */
 export function DialogPrimary({
   type = 'submit',
   form,
@@ -308,6 +312,8 @@ export function DialogPrimary({
   pending,
   label,
   destructive,
+  icon: Icon = destructive ? null : Check,
+  testId,
 }: {
   type?: 'submit' | 'button';
   /** The form it submits, when that form is in the body rather than the dialog's own. */
@@ -317,13 +323,18 @@ export function DialogPrimary({
   pending?: boolean;
   label: string;
   destructive?: boolean;
+  /** `null` for words alone. */
+  icon?: IconComponent | null;
+  testId?: string;
 }) {
   return (
     <button
       type={type}
       form={form}
+      data-testid={testId}
       onClick={onClick}
       disabled={disabled || pending}
+      aria-busy={pending || undefined}
       className={cn(
         'main-button inline-flex cursor-pointer items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50',
         destructive
@@ -331,7 +342,7 @@ export function DialogPrimary({
           : 'bg-primary text-primary-foreground hover:bg-primary/90',
       )}
     >
-      {pending && <Loader2 className="h-4 w-4 animate-spin" />}
+      {pending ? <Loader2 className="size-4 animate-spin" /> : Icon && <Icon className="size-4" />}
       {label}
     </button>
   );

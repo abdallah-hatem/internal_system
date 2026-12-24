@@ -7,9 +7,9 @@ import { useApiError } from '@/lib/api-error';
 import { businessToday } from '@/lib/dates';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useAnnounceStatusMove } from './status-move';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { FieldMark } from '@/components/ui/fields';
-import { NoteField, PopupSave } from '@/components/ui/popup-parts';
+import { NoteField } from '@/components/ui/popup-parts';
 import { CountsHeading, CountsTotal, ProductCounts, type CountRow } from './ProductCounts';
 import { useRefreshShipment } from './ShipmentDialog';
 import { fieldValue, onTheWayByLine, parseQty, type ShipmentLeg } from './shipment-model';
@@ -132,7 +132,7 @@ export function RecordDeliveryDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={t('recordDelivery')} />
+          <DialogPrimary pending={pending} label={t('recordDelivery')} />
         </>
       }
       bodyClassName="space-y-5"

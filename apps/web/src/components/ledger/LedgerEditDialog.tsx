@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { Loader2 } from '@/components/ui/icons';
 import { Money } from '@/components/ui/money';
 import { useToast } from '@/components/ui/toast';
@@ -74,14 +74,7 @@ export function LedgerEditDialog({
       bodyClassName="space-y-5"
       footer={
         <>
-          <button data-dialog-cancel=""
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-0"
-          >
-            {tc('cancel')}
-          </button>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
           <button
             type="submit"
             disabled={pending || !changed}

@@ -1,5 +1,6 @@
 'use client';
 
+import { DialogCancel } from '@/components/ui/dialog';
 import { useState, type FormEvent } from 'react';
 import { Loader2 } from '@/components/ui/icons';
 import { useTranslations } from 'next-intl';
@@ -206,14 +207,7 @@ export function FormActions({
     <div data-form-actions="" className={form ? 'flex justify-end gap-3' : 'flex justify-end gap-3 pt-2'}>
       {/* type="button" on the cancel, or it submits the form it is meant to
           abandon — the default for a button inside a form. */}
-      <button
-        type="button"
-        data-dialog-cancel=""
-        onClick={onCancel}
-        className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
-      >
-        {cancelLabel}
-      </button>
+      <DialogCancel onClick={onCancel} label={cancelLabel} />
       <button
         type="submit"
         form={form}

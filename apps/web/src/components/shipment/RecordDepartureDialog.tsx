@@ -8,10 +8,9 @@ import { businessToday } from '@/lib/dates';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useAnnounceStatusMove } from './status-move';
 import { LegRoute } from './LegRoute';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { FieldMark } from '@/components/ui/fields';
 import { Truck } from '@/components/ui/icons';
-import { PopupSave } from '@/components/ui/popup-parts';
 import { CountsHeading, CountsTotal, ProductCounts, type CountRow } from './ProductCounts';
 import { useRefreshShipment } from './ShipmentDialog';
 import { atOriginByLine, departureLinesFrom, fieldValue, type ShipmentLeg } from './shipment-model';
@@ -225,7 +224,7 @@ export function RecordDepartureDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} icon={Truck} label={t('recordDeparture')} />
+          <DialogPrimary pending={pending} icon={Truck} label={t('recordDeparture')} />
         </>
       }
       bodyClassName="space-y-5"

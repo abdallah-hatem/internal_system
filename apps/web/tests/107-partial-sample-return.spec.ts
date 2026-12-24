@@ -84,7 +84,8 @@ test.describe('Return some samples, not all (§4, 2026-10-28)', () => {
     await expect(qty(dialog, gloves.id)).toHaveValue('2');
     await qty(dialog, helmet.id).fill('1');
     await qty(dialog, gloves.id).fill('0');
-    await expect(dialog.getByTestId('samples-return-summary')).toContainText('1 unit goes back');
+    await expect(dialog.getByTestId('samples-return-total')).toContainText('1 of 5');
+    await expect(dialog.getByTestId('samples-return-summary')).toContainText('4 stay at the shop');
     await page.getByTestId('samples-return-confirm').click();
     await expect(page.getByText(en.sales.samples.partReturnedToast)).toBeVisible();
 

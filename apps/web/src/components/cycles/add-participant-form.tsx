@@ -1,5 +1,6 @@
 'use client';
 
+import { DialogCancel } from '@/components/ui/dialog';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from '@/components/ui/icons';
@@ -153,9 +154,7 @@ export function AddParticipantForm({
       </div>
 
       <div className="flex justify-end gap-3">
-        <button data-dialog-cancel="" type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted">
-          {tc('cancel')}
-        </button>
+        <DialogCancel onClick={onCancel} label={tc('cancel')} />
         <button
           type="submit" disabled={pending}
           className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"

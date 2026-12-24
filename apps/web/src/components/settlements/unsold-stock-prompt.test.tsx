@@ -73,7 +73,7 @@ afterEach(() => cleanup());
 const MESSAGE = 'Cycle CYC-A still holds 30 units worth 3,300.00 EGP at landed cost.';
 
 function wrap(props: Partial<Parameters<typeof UnsoldStockPrompt>[0]> = {}) {
-  const onPay = vi.fn();
+  const onPay = vi.fn(props.onPay ?? (() => Promise.resolve()));
   const onClose = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -84,10 +84,9 @@ function wrap(props: Partial<Parameters<typeof UnsoldStockPrompt>[0]> = {}) {
             message={MESSAGE}
             cycleId="cyc-a"
             cycleCode="CYC-A"
-            paying={false}
+            {...props}
             onPay={onPay}
             onClose={onClose}
-            {...props}
           />
         </ToastProvider>
       </QueryClientProvider>
@@ -108,7 +107,7 @@ describe('CYCLE_HAS_UNSOLD_STOCK offers Move leftovers in place', () => {
     fireEvent.click(fix);
     await waitFor(() => expect(mover()).toBeTruthy());
     expect(prompt()).toBeNull();
-    expect(within(mover()!).getByTestId('dialog-subtitle').textContent).toBe('CYC-A');
+    expect(within(mover()!).getByTestId('dialog-subtitle').textContent).toBe('From CYC-A');
   });
 
   it('saving the move brings the prompt back saying so, and paying out again does not accept a write-off', async () => {

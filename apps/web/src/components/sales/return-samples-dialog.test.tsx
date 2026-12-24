@@ -177,8 +177,9 @@ describe('Returned — some samples, not all', () => {
     type(qtyOf(dialog, 'p-1'), '1');
     type(qtyOf(dialog, 'p-2'), '0');
     expect(within(dialog).getByTestId('samples-return-summary').textContent).toBe(
-      '1 unit goes back on the shelf, to the batch each came from; 6 stay at the shop as samples. Nothing is sold and nothing is owed.',
+      '6 stay at the shop as samples, with their reminder. What comes back goes to the batch it left; nothing is sold and nothing is owed.',
     );
+    expect(within(dialog).getByTestId('samples-return-total').textContent).toBe('1 of 7go back on the shelf');
     fireEvent.click(confirm());
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][1]).toMatchObject({ lines: [{ productId: 'p-1', quantity: 1 }] });
@@ -199,14 +200,54 @@ describe('Returned — some samples, not all', () => {
     ['more than is out', '6'],
     ['a negative number', '-1'],
     ['nothing at all', ''],
+    ['not a number', 'two'],
+    ['a power of ten', '1e0'],
   ])('%s: the field says the range, and nothing is sent', async (_what, value) => {
     renderPage();
     const dialog = await openReturned();
     type(qtyOf(dialog, 'p-1'), value);
     expect(within(rowOf(dialog, 'p-1')).getByTestId('samples-return-invalid').textContent).toBe('From 0 to 5');
+    expect(within(dialog).getByTestId('samples-return-total').textContent).toContain('— of 7');
     expect(confirm().disabled).toBe(true);
     fireEvent.submit(confirm().closest('form')!);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('− and + stay between none and what the shop holds', async () => {
+    renderPage();
+    const dialog = await openReturned();
+    const row = within(rowOf(dialog, 'p-2'));
+    const [less, more] = row.getAllByRole('button') as HTMLButtonElement[];
+    expect(more.disabled).toBe(true);
+    fireEvent.click(less);
+    fireEvent.click(less);
+    expect(qtyOf(dialog, 'p-2').value).toBe('0');
+    expect(less.disabled).toBe(true);
+    fireEvent.click(more);
+    expect(qtyOf(dialog, 'p-2').value).toBe('1');
+    expect(within(dialog).getByTestId('samples-return-total').textContent).toContain('6 of 7');
+  });
+
+  it('Clear puts every product at none, then offers all of it back', async () => {
+    renderPage();
+    const dialog = await openReturned();
+    type(qtyOf(dialog, 'p-1'), 'x');
+    fireEvent.click(within(dialog).getByTestId('samples-return-clear'));
+    expect([qtyOf(dialog, 'p-1').value, qtyOf(dialog, 'p-2').value]).toEqual(['0', '0']);
+    expect(confirm().disabled).toBe(true);
+    fireEvent.click(within(dialog).getByTestId('samples-return-all'));
+    expect([qtyOf(dialog, 'p-1').value, qtyOf(dialog, 'p-2').value]).toEqual(['5', '2']);
+    expect(confirm().disabled).toBe(false);
+  });
+
+  it('pressed twice while it is on its way: one return', async () => {
+    renderPage();
+    await openReturned();
+    const form = confirm().closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it('the second visit: Cancel forgets what was typed, and Returned opens on all again', async () => {
@@ -272,13 +313,13 @@ describe('Returned — some samples, not all', () => {
     renderPage('ar');
     const dialog = await openReturned();
     expect(rowOf(dialog, 'p-1').textContent).toContain('Piston kit (ع)');
-    expect(dialog.textContent).toContain(ar.sales.samples.returnPick);
+    expect(dialog.textContent).toContain(ar.sales.samples.returnEach);
     type(qtyOf(dialog, 'p-2'), '9');
     expect(within(rowOf(dialog, 'p-2')).getByTestId('samples-return-invalid').textContent).toBe('من 0 إلى 2');
   });
 });
 
-describe('the order number in the Returned and Write off titles stays whole (UI audit M13)', () => {
+describe('the order number of the Returned and Write off pop-ups stays whole (UI audit M13)', () => {
   beforeEach(() => {
     data.orders = [SAMPLES_ORDER];
     data.detail = { 'o-s': SAMPLES_ORDER };
@@ -300,10 +341,13 @@ describe('the order number in the Returned and Write off titles stays whole (UI 
     const m = locale === 'ar' ? ar : en;
     it(`Returned, in ${locale}`, async () => {
       renderPage(locale);
-      await openReturned();
-      const title = titleOf(m.sales.samples.returnTitle.split('{')[0]);
-      expect(title.textContent).toContain('ORD-2026-00042');
-      expectWholeNumber(title);
+      const dialog = await openReturned();
+      expect(titleOf(m.sales.samples.returnTitle).textContent).toBe(m.sales.samples.returnTitle);
+      // Under the title, on one line that never wraps, left to right by its own letters.
+      const under = within(dialog).getByTestId('dialog-subtitle').firstElementChild!;
+      expect(under.textContent).toBe('ORD-2026-00042');
+      expect(under.getAttribute('dir')).toBe('auto');
+      expect(under.className).toContain('truncate');
     });
 
     it(`Write off, in ${locale}`, async () => {

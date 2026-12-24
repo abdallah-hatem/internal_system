@@ -29,6 +29,10 @@ export function SectionHeading({ children, first }: { children: ReactNode; first
   );
 }
 
+/** How much of a funding target is in, in whole percent: never past 100, and 100 only once it all is. */
+export const fundingPct = (paid: number, target: number) =>
+  target > 0 ? Math.min(100, Math.max(0, Math.floor((paid / target) * 100))) : 0;
+
 export function FundingProgress({
   paid,
   target,
@@ -40,7 +44,7 @@ export function FundingProgress({
 }) {
   const t = useTranslations('fundingCard');
   const accounts = useTranslations('accounts');
-  const pct = target > 0 ? Math.min(100, Math.max(0, Math.floor((paid / target) * 100))) : 0;
+  const pct = fundingPct(paid, target);
   const amount = () => <Money value={paid} currency={currency} />;
   return (
     <div className="space-y-2">

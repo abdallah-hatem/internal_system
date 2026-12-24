@@ -196,6 +196,28 @@ describe('Move leftovers', () => {
     ]);
   });
 
+  it('more than there is, less than none, or not a number: marked on its line, kept as typed, and counted as no more than there is', async () => {
+    await open();
+    const units = () => within(dialog()).getByTestId('move-units').textContent;
+    const marked = () => qty('Brake pad').getAttribute('aria-invalid');
+    expect([units(), marked()]).toEqual(['Units34', null]);
+    for (const [typed, total] of [
+      ['31', 'Units34'],
+      ['-1', 'Units4'],
+      ['abc', 'Units4'],
+    ]) {
+      fireEvent.change(qty('Brake pad'), { target: { value: typed } });
+      expect([qty('Brake pad').value, marked(), units()]).toEqual([typed, 'true', total]);
+    }
+    fireEvent.change(qty('Brake pad'), { target: { value: '' } });
+    expect([marked(), units()]).toEqual([null, 'Units4']);
+    // The buttons stop at none and at all there is.
+    fireEvent.change(qty('Brake pad'), { target: { value: '29' } });
+    const more = within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'One more: Brake pad' });
+    fireEvent.click(more);
+    expect([qty('Brake pad').value, more.disabled]).toEqual(['30', true]);
+  });
+
   it('offers only cycles that may take stock: never itself, never one settling, closed or cancelled', async () => {
     await open();
     fireEvent.click(within(dialog()).getByRole('combobox'));

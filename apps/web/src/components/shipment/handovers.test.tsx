@@ -559,7 +559,7 @@ describe('freight paid in parts on the card', () => {
     wrap(<HandoverSection cycleId="c-1" leg={leg({ handovers: OWED })} productNames={NAMES} frozen={false} payers={PAYERS} />);
     fireEvent.click(screen.getByTestId('undo-payment'));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('what-happens').textContent).toContain(en.handovers.undoPaymentStops);
+    expect(dialog.querySelector('[data-slot="outcome-list"]')!.textContent).toContain(en.handovers.undoPaymentStops);
     expect(dialog.textContent).toContain(en.handovers.undoOwedStops);
     expect(dialog.textContent).toContain(en.handovers.undoPaymentStays);
     fireEvent.click(within(dialog).getByRole('button', { name: en.handovers.undoPayment }));

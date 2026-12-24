@@ -8,11 +8,11 @@ import { useApiError } from '@/lib/api-error';
 import { savedOrderTotal } from '@/lib/purchase-totals';
 import { refundInEgp } from '@/components/shipment/shipment-model';
 import { DatePicker } from '@/components/ui/date-picker';
-import { Dialog, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { FieldMark } from '@/components/ui/fields';
 import { BigAmountField, EffectBar, EffectPanel, EffectRow, FormWithEffect } from '@/components/ui/form-parts';
 import { Money } from '@/components/ui/money';
-import { NoteField, PopupSave } from '@/components/ui/popup-parts';
+import { NoteField } from '@/components/ui/popup-parts';
 import { useToast } from '@/components/ui/toast';
 import { ValidatedForm } from '@/components/ui/validated-form';
 
@@ -113,7 +113,7 @@ export function PurchaseRefundDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={record.isPending} label={tc('cancel')} />
-          <PopupSave form={FORM_ID} pending={record.isPending} label={t('recordRefund')} />
+          <DialogPrimary form={FORM_ID} pending={record.isPending} label={t('recordRefund')} />
         </>
       }
     >

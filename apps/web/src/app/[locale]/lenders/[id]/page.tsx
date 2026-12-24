@@ -108,7 +108,6 @@ export default function LenderPage() {
       addToast(t('deleteSuccess'), 'success');
       router.push(`/${locale}/lenders`);
     },
-    onError: (e) => addToast(apiError(e, t('deleteFailed')), 'error'),
   });
 
   const { data, isLoading, isError } = useQuery<LenderDetail>({
@@ -258,7 +257,7 @@ export default function LenderPage() {
           ]}
           blocked={standing.length > 0 ? t('deleteBlocked', { count: standing.length }) : null}
           confirmLabel={tc('delete')}
-          pending={deleteMutation.isPending}
+          failed={t('deleteFailed')}
           onConfirm={() => deleteMutation.mutateAsync()}
           onClose={close}
         />

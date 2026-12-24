@@ -253,14 +253,24 @@ describe('Cycles list', () => {
 });
 
 describe('Change status', () => {
+  const openIt = async () => {
+    fireEvent.click(screen.getByTestId('change-status'));
+    return screen.findByTestId('change-status-dialog');
+  };
+  const choices = (dialog: HTMLElement) => within(dialog).getAllByRole<HTMLInputElement>('radio');
+  const offered = (dialog: HTMLElement) => choices(dialog).map((r) => r.value);
+  const chosen = (dialog: HTMLElement) => choices(dialog).filter((r) => r.checked).map((r) => r.value);
+  const pick = (dialog: HTMLElement, status: string) => fireEvent.click(choices(dialog).find((r) => r.value === status)!);
+  const go = (dialog: HTMLElement) => within(dialog).getByTestId<HTMLButtonElement>('change-status-go');
+
   it('a partner moves a selling cycle to settlement: one POST with that status, then a success toast', async () => {
     state.status = 'SELLING';
-    wrap(<CycleStatusButton cycleId="c-1" status="SELLING" />);
-    fireEvent.click(screen.getByTestId('change-status'));
-    const dialog = await screen.findByTestId('change-status-dialog');
-    const options = within(dialog).getAllByRole('button').filter((b) => b.dataset.status);
-    expect(options.map((b) => b.dataset.status)).toEqual(['SETTLEMENT']);
-    fireEvent.click(options[0]);
+    wrap(<CycleStatusButton cycleId="c-1" code="CYC-9" status="SELLING" />);
+    const dialog = await openIt();
+    expect(within(dialog).getByTestId('dialog-subtitle').textContent).toBe('CYC-9');
+    expect(offered(dialog)).toEqual(['SETTLEMENT']);
+    expect(go(dialog).textContent).toBe('Move to Settlement');
+    fireEvent.click(go(dialog));
     await screen.findByText(en.cycles.statusUpdated);
     expect(state.posts).toEqual([{ url: '/cycles/c-1/transition', body: { status: 'SETTLEMENT' } }]);
     await waitFor(() => expect(screen.queryByTestId('change-status-dialog')).toBeNull());
@@ -268,11 +278,51 @@ describe('Change status', () => {
 
   it('offers exactly the moves the table allows — never one the server would refuse', async () => {
     wrap(<CycleStatusButton cycleId="c-1" status="PURCHASING" />);
-    fireEvent.click(screen.getByTestId('change-status'));
-    const dialog = await screen.findByTestId('change-status-dialog');
-    const offered = within(dialog).getAllByRole('button').map((b) => b.dataset.status).filter(Boolean);
     // Since 2026-10-27 the only way on is Preparing (the order is confirmed).
-    expect(offered).toEqual(['PREPARING', 'CANCELLED']);
+    expect(offered(await openIt())).toEqual(['PREPARING', 'CANCELLED']);
+  });
+
+  it('starts on the route’s own next step, and picking a card sends nothing until the button is pressed', async () => {
+    wrap(<CycleStatusButton cycleId="c-1" status="IN_TRANSIT" />);
+    const dialog = await openIt();
+    expect(chosen(dialog)).toEqual(['ARRIVED_UAE']);
+    expect(dialog.textContent).toContain('It is on the way to the UAE. Where is it now?');
+    pick(dialog, 'ARRIVED_EGYPT');
+    expect(chosen(dialog)).toEqual(['ARRIVED_EGYPT']);
+    expect(within(dialog).getByRole('radio', { name: /^Arrived Egypt\s*Skips the UAE stop$/ })).toBeTruthy();
+    expect(go(dialog).textContent).toBe('Move to Arrived Egypt');
+    expect(state.posts).toEqual([]);
+    fireEvent.click(go(dialog));
+    await screen.findByText(en.cycles.statusUpdated);
+    expect(state.posts.map((p) => p.body)).toEqual([{ status: 'ARRIVED_EGYPT' }]);
+  });
+
+  it('a cycle bought in the UAE starts on Arrived UAE, not on a trip from China it never makes', async () => {
+    wrap(<CycleStatusButton cycleId="c-1" originType="UAE_DIRECT" status="PREPARING" />);
+    const dialog = await openIt();
+    expect(chosen(dialog)).toEqual(['ARRIVED_UAE']);
+    expect(within(dialog).getAllByRole('listitem')[0].textContent).toBe('UAE');
+  });
+
+  it('cancelling is a red button that says so, and never the choice it opens on', async () => {
+    wrap(<CycleStatusButton cycleId="c-1" status="PLANNING" />);
+    const dialog = await openIt();
+    expect(chosen(dialog)).toEqual(['FUNDING']);
+    pick(dialog, 'CANCELLED');
+    expect(go(dialog).textContent).toBe('Cancel the cycle');
+    expect(go(dialog).className).toContain('bg-destructive');
+  });
+
+  it('the bar marks where the cycle is: done before it, the rest to come', async () => {
+    wrap(<CycleStatusButton cycleId="c-1" status="IN_TRANSIT" />);
+    const stages = () => screen.getAllByRole('listitem').map((s) => `${s.textContent} ${s.dataset.state}`);
+    await openIt();
+    expect(stages()).toEqual(['China done', 'To UAE now', 'UAE upcoming', 'To Egypt upcoming', 'Egypt upcoming']);
+    cleanup();
+    // Near the end the bar stops at the last stage rather than running past it.
+    wrap(<CycleStatusButton cycleId="c-1" status="SETTLEMENT" />);
+    await openIt();
+    expect(stages()).toEqual(['To Egypt done', 'Egypt done', 'Selling done', 'Settlement now', 'Closed upcoming']);
   });
 
   it('is not offered for a closed, cancelled or unknown status — there is nowhere to go', () => {
@@ -296,35 +346,36 @@ describe('Change status', () => {
   it('a refusal shows the server\'s reason in the reader\'s words, and the dialog stays open to try again', async () => {
     state.postResult = 'refuse';
     wrap(<CycleStatusButton cycleId="c-1" status="SELLING" />);
-    fireEvent.click(screen.getByTestId('change-status'));
-    const dialog = await screen.findByTestId('change-status-dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: /Settlement/ }));
+    const dialog = await openIt();
+    fireEvent.click(go(dialog));
     await screen.findByText(/A cycle cannot move from/);
+    expect(go(dialog).disabled).toBe(false);
     expect(screen.queryByText(en.cycles.statusUpdated)).toBeNull();
     expect(screen.getByTestId('change-status-dialog')).toBeTruthy();
   });
 
-  it('while a move is in flight, a second click on another option sends nothing more', async () => {
+  it('pressed twice, or with another card tapped while the move is in flight, it sends one move', async () => {
     state.postResult = 'hang';
     wrap(<CycleStatusButton cycleId="c-1" status="PURCHASING" />);
-    fireEvent.click(screen.getByTestId('change-status'));
-    const dialog = await screen.findByTestId('change-status-dialog');
-    const [first, second] = within(dialog).getAllByRole('button').filter((b) => b.dataset.status);
-    fireEvent.click(first);
-    await waitFor(() => expect((second as HTMLButtonElement).disabled).toBe(true));
-    fireEvent.click(second);
-    expect(state.posts).toHaveLength(1);
+    const dialog = await openIt();
+    const form = go(dialog).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(go(dialog).disabled).toBe(true));
+    expect(choices(dialog).map((r) => r.matches(':disabled'))).toEqual([true, true]);
+    fireEvent.submit(form);
+    expect(state.posts.map((p) => p.body)).toEqual([{ status: 'PREPARING' }]);
   });
 
   it('cancel, then open again: the same options, nothing sent', async () => {
     wrap(<CycleStatusButton cycleId="c-1" status="SETTLEMENT" />);
-    fireEvent.click(screen.getByTestId('change-status'));
-    await screen.findByTestId('change-status-dialog');
+    pick(await openIt(), 'SELLING');
     fireEvent.click(screen.getByRole('button', { name: en.common.cancel }));
     await waitFor(() => expect(screen.queryByTestId('change-status-dialog')).toBeNull());
-    fireEvent.click(screen.getByTestId('change-status'));
-    const dialog = await screen.findByTestId('change-status-dialog');
-    expect(within(dialog).getAllByRole('button').map((b) => b.dataset.status).filter(Boolean)).toEqual(['CLOSED', 'SELLING']);
+    const dialog = await openIt();
+    expect(offered(dialog)).toEqual(['CLOSED', 'SELLING']);
+    // What was picked before is forgotten.
+    expect(chosen(dialog)).toEqual(['CLOSED']);
     expect(state.posts).toEqual([]);
   });
 

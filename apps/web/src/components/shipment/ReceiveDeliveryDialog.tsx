@@ -11,10 +11,10 @@ import { FieldLabel } from '@/components/ui/fields';
 import { FooterTotal, QtyList } from '@/components/ui/form-parts';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
-import { PopupSave, QtyField } from '@/components/ui/popup-parts';
+import { QtyField } from '@/components/ui/popup-parts';
 import { useNumberFormat } from '@/lib/numbers';
 import { useAnnounceStatusMove } from './status-move';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { useRefreshShipment } from './ShipmentDialog';
 import {
   countOver,
@@ -181,7 +181,7 @@ export function ReceiveDeliveryDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={t('receiveIntoStock')} />
+          <DialogPrimary pending={pending} label={t('receiveIntoStock')} />
         </>
       }
       bodyClassName="space-y-5"

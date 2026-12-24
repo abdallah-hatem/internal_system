@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
-import { MarkDamagedButton, damageableOf, type CycleDamages, type DamageBatch } from './cycle-damages';
+import { CycleDamagesSection, MarkDamagedButton, damageableOf, type CycleDamages, type DamageBatch } from './cycle-damages';
 
 /**
  * "Mark damaged" is offered exactly where the server would accept (§3,
@@ -19,6 +19,7 @@ import { MarkDamagedButton, damageableOf, type CycleDamages, type DamageBatch } 
 const state = vi.hoisted(() => ({
   role: 'CORE_PARTNER' as string,
   writes: [] as Array<{ url: string; body: unknown }>,
+  damages: null as unknown,
 }));
 
 vi.mock('@/lib/auth-context', () => ({
@@ -26,7 +27,7 @@ vi.mock('@/lib/auth-context', () => ({
 }));
 vi.mock('@/lib/api', () => ({
   api: {
-    get: () => Promise.resolve({ data: { data: [] } }),
+    get: () => Promise.resolve({ data: { data: state.damages ?? [] } }),
     post: (url: string, body?: unknown) => {
       state.writes.push({ url, body });
       return Promise.resolve({ data: { data: {} } });
@@ -45,6 +46,7 @@ beforeAll(() => {
 beforeEach(() => {
   state.role = 'CORE_PARTNER';
   state.writes = [];
+  state.damages = null;
 });
 afterEach(() => cleanup());
 
@@ -148,5 +150,104 @@ describe('the Mark damaged button', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: en.damages.save }));
     await waitFor(() => expect(state.writes).toHaveLength(1));
     expect(state.writes[0]).toMatchObject({ url: '/inventory/batches/b1/damages', body: { qty: 4 } });
+  });
+});
+
+describe('Mark damaged — the loss beside the count (mockup 14-0)', () => {
+  const open = async (over: Partial<DamageBatch> = {}, free = '4') => {
+    const b = batch(over);
+    wrap(<MarkDamagedButton batch={b} cycleCode="CYC-1" locked={false} damageable={damageableOf(answer({ b1: free }), b.id)} />);
+    fireEvent.click(button()!);
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    return within(dialog()).getByTestId<HTMLInputElement>('damage-qty');
+  };
+  const loss = () => within(dialog()).getByTestId('damage-cost').textContent;
+  const save = () => fireEvent.click(within(dialog()).getByRole('button', { name: en.damages.save }));
+
+  it('is units × the landed unit cost, rounded as it is booked, and names the cycle that takes it', async () => {
+    const qty = await open({ landedUnitCostEgp: 706.0533 });
+    expect(document.activeElement).toBe(qty);
+    expect(loss()).toBe('Loss for CYC-10.00 EGP');
+    fireEvent.change(qty, { target: { value: '3' } });
+    expect(loss()).toBe('Loss for CYC-12,118.16 EGP');
+  });
+
+  it('none, less than none, a part of one, not a number: no loss is shown and nothing is sent', async () => {
+    const qty = await open();
+    for (const [typed, said] of [
+      ['', en.damages.qtyRequired],
+      ['0', en.damages.qtyRequired],
+      ['-2', en.damages.qtyNotWhole],
+      ['1.5', en.damages.qtyNotWhole],
+      ['abc', en.damages.qtyNotWhole],
+    ]) {
+      fireEvent.change(qty, { target: { value: typed } });
+      expect(loss()).toBe('Loss for CYC-10.00 EGP');
+      save();
+      expect((await within(dialog()).findByTestId('shipment-refusal')).textContent).toBe(said);
+      expect(qty.value).toBe(typed);
+    }
+    expect(state.writes).toEqual([]);
+  });
+
+  it('+ stops at what the server would take, and a double press marks once', async () => {
+    const qty = await open({}, '2');
+    const more = within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'One more: Brake pad' });
+    for (let i = 0; i < 4; i++) fireEvent.click(more);
+    expect([qty.value, more.disabled]).toEqual(['2', true]);
+    save();
+    // Enter in the field again while it is being sent.
+    fireEvent.submit(dialog().closest('form') ?? dialog().querySelector('form')!);
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(state.writes).toHaveLength(1);
+    // Opened again, nothing is left over from the last one.
+    fireEvent.click(button()!);
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    expect(within(dialog()).getByTestId<HTMLInputElement>('damage-qty').value).toBe('');
+  });
+});
+
+describe('Undo a damage — what goes back, what comes off, what stays', () => {
+  it('says the units and the loss of that very damage, asks why, and sends it once', async () => {
+    state.damages = {
+      cycleId: 'c1',
+      locked: null,
+      damages: [
+        {
+          id: 'd-1',
+          batchId: 'b1',
+          productId: 'p1',
+          productName: 'Brake pad',
+          qty: '3.000',
+          unitCostEgp: '706.0533',
+          costEgp: '2118.16',
+          damagedOn: '2026-12-01',
+          note: null,
+          createdBy: null,
+          undoneAt: null,
+          undoneBy: null,
+          undoReason: null,
+          undo: { allowed: true },
+        },
+      ],
+    };
+    wrap(<CycleDamagesSection cycleId="c1" />);
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${en.damages.undo}`) }));
+    const d = document.querySelector('[data-shipment-dialog="undo-damage"]') as HTMLElement;
+    expect([...d.querySelectorAll('[data-slot="outcome-list"] li')].map((li) => li.textContent)).toEqual([
+      `${en.outcome.goesBack}3 units, to the shelf of the same batch`,
+      `${en.outcome.comesOff}the loss of 2,118.16 EGP on this cycle`,
+      `${en.outcome.stays}${en.damages.undoStays}`,
+    ]);
+    const undo = within(d).getByRole('button', { name: en.damages.undo });
+    fireEvent.change(within(d).getByTestId('damage-undo-reason'), { target: { value: '   ' } });
+    fireEvent.click(undo);
+    expect(within(d).getByRole('alert').textContent).toBe(en.common.sayWhy);
+    expect(state.writes).toEqual([]);
+    fireEvent.change(within(d).getByTestId('damage-undo-reason'), { target: { value: ' Counted again ' } });
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    await waitFor(() => expect(document.querySelector('[data-shipment-dialog="undo-damage"]')).toBeNull());
+    expect(state.writes).toEqual([{ url: '/inventory/damages/d-1/undo', body: { reason: 'Counted again' } }]);
   });
 });

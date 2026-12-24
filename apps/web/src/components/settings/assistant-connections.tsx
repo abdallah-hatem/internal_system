@@ -12,7 +12,7 @@ import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { useToast } from '../ui/toast';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '../ui/skeleton';
-import { Dialog } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 /** One Claude app the partner has signed in, as the API lists it. */
 interface Connection {
@@ -81,18 +81,18 @@ export function AssistantConnections() {
     onSettled: refresh,
   });
 
-  const disconnectAll = useMutation({
-    mutationFn: () => api.delete('/auth/assistant-connections'),
-    onSuccess: () => {
-      setConfirmingAll(false);
-      toast.success(t('allDisconnected'));
-    },
-    onError: (err) => toast.error(apiError(err, t('failed'))),
-    onSettled: refresh,
-  });
+  const disconnectAll = async () => {
+    try {
+      await api.delete('/auth/assistant-connections');
+    } finally {
+      void refresh();
+    }
+    setConfirmingAll(false);
+    toast.success(t('allDisconnected'));
+  };
 
   const list = connections ?? [];
-  const busy = disconnectOne.isPending || disconnectAll.isPending;
+  const busy = disconnectOne.isPending;
 
   return (
     <section
@@ -187,38 +187,18 @@ export function AssistantConnections() {
       )}
 
       {confirmingAll && (
-        <Dialog
-          size="sm"
-          showClose={false}
+        <ConfirmDialog
           title={t('confirmAllTitle')}
+          outcomes={[
+            { kind: 'stops', what: t('confirmAllStops') },
+            { kind: 'stays', what: t('confirmAllStays') },
+          ]}
+          confirmLabel={t('disconnectAll')}
+          failed={t('failed')}
+          refusalTestId="disconnect-refusal"
+          onConfirm={disconnectAll}
           onClose={() => setConfirmingAll(false)}
-          busy={disconnectAll.isPending}
-          footer={
-            <>
-              <Button data-dialog-cancel=""
-                type="button"
-                variant="ghost"
-                onClick={() => setConfirmingAll(false)}
-                disabled={disconnectAll.isPending}
-                className="min-h-11 rounded-lg text-muted-foreground"
-              >
-                {tc('cancel')}
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => disconnectAll.mutate()}
-                disabled={disconnectAll.isPending}
-                className="min-h-11 rounded-lg"
-              >
-                {disconnectAll.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                {t('disconnectAll')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-muted-foreground">{t('confirmAll')}</p>
-        </Dialog>
+        />
       )}
     </section>
   );

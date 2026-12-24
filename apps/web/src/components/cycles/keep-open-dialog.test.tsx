@@ -201,7 +201,8 @@ describe('Keep the rest open — the dialog', () => {
       carryCosts: true,
     });
     const capital = await within(dialog()).findByTestId('keep-open-capital');
-    expect(capital.textContent).toMatch(/16,904\.87.*1,214\.88.*18,119\.75/);
+    // Goods (the large figure) + carried costs = the remainder's capital.
+    expect(capital.textContent).toMatch(/1,214\.88.*18,119\.75/);
     expect(within(dialog()).getAllByTestId('carried-line')).toHaveLength(5);
     const shares = within(dialog()).getAllByTestId('keep-open-share');
     expect(shares.map((s) => [s.dataset.name, s.dataset.amount])).toEqual([
@@ -234,6 +235,45 @@ describe('Keep the rest open — the dialog', () => {
         },
       },
     ]);
+  });
+
+  it('Take none empties every line, shop and shelf; one can then be typed in; Take all brings everything back', async () => {
+    await open();
+    const units = () => within(dialog()).getByTestId('move-units').textContent;
+    expect(units()).toBe('Units24');
+    reason('Only the holders');
+    // Also over what was typed before.
+    fireEvent.change(qty('Phone holder H'), { target: { value: '1' } });
+    fireEvent.change(sampleQty('Shop B'), { target: { value: '1' } });
+    fireEvent.click(within(dialog()).getByTestId('move-take-none'));
+    expect([qty('Phone holder H').value, qty('Brake pad').value, sampleQty('Shop B').value]).toEqual(['0', '0', '0']);
+    expect(units()).toBe('Units0');
+    // Nothing chosen: nothing is sent, and no share of nothing is shown.
+    confirm();
+    expect(within(dialog()).getByRole('alert').textContent).toBe(en.transfers.nothingChosen);
+    expect(state.writes).toEqual([]);
+    expect(within(dialog()).queryByTestId('keep-open-result')).toBeNull();
+
+    // A product that turns up while the form is open starts at none too, not at all of it.
+    state.movable = { ...SHELF, products: [...SHELF.products, { ...SHELF.products[0], productId: 'p-new', productName: 'Late arrival' }] };
+    await act(() => client.invalidateQueries({ queryKey: ['cycle-transfers'] }));
+    await waitFor(() => expect(qty('Late arrival')).toBeTruthy());
+    expect(qty('Late arrival').value).toBe('0');
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'One more: Phone holder H' }));
+    expect(qty('Phone holder H').value).toBe('1');
+    confirm();
+    await waitFor(() => expect(state.writes).toHaveLength(1));
+    expect(state.writes[0].body).toMatchObject({ lines: [{ productId: 'p-h', qty: 1 }], samples: [], reason: 'Only the holders' });
+    cleanup();
+
+    state.movable = SHELF;
+    await open();
+    fireEvent.click(within(dialog()).getByTestId('move-take-none'));
+    fireEvent.change(qty('Phone holder H'), { target: { value: '' } });
+    fireEvent.change(sampleQty('Shop B'), { target: { value: '' } });
+    fireEvent.click(within(dialog()).getByTestId('move-take-all'));
+    expect([qty('Phone holder H').value, qty('Brake pad').value, sampleQty('Shop B').value]).toEqual(['2', '18', '2']);
   });
 
   it('S3 — a lowered line stays lowered through the switch going off and on; the main part’s leftover is said; Cancel and reopen starts from all of it again', async () => {

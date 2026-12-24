@@ -23,7 +23,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
 import { useCan } from '@/lib/can';
-import { ValidatedForm } from '@/components/ui/validated-form';
 import { SettlementWarnings, type SettlementWarning } from '@/components/settlements/settlement-warnings';
 import {
   SettlementParticipants,
@@ -34,7 +33,7 @@ import { PayoutBreakdownSkeleton, PayoutBreakdownView, type PayoutBreakdown } fr
 import { LenderDebtNotice } from '@/components/settlements/lender-debt-notice';
 import { UnsoldStockPrompt } from '@/components/settlements/unsold-stock-prompt';
 import { LeaveInDialog } from '@/components/settlements/leave-in-dialog';
-import { Dialog } from '@/components/ui/dialog';
+import { ReverseSettlementDialog } from '@/components/settlements/reverse-settlement-dialog';
 // ─── Types ────────────────────────────────────────────────────────────
 interface Settlement {
   id: string;
@@ -161,7 +160,6 @@ export default function SettlementsPage() {
   // an explicit decision about stock still on the shelf. Both are held here
   // while the dialog is open.
   const [reversing, setReversing] = useState<string | null>(null);
-  const [reverseReason, setReverseReason] = useState('');
   // `attempt` keys the prompt, so a second refusal after moving only some of
   // the leftovers opens it fresh rather than still saying "moved, try again".
   const [stockPrompt, setStockPrompt] = useState<{
@@ -184,13 +182,17 @@ export default function SettlementsPage() {
     mutationFn: ({ id, action, body }: { id: string; action: string; body?: unknown }) =>
       api.post(`/settlements/${id}/${action}`, body ?? {}),
     onSuccess: async () => {
-      await refresh();
+      // Closed first: once the list is read again this settlement is no longer
+      // paid, and the pop-up would change what it says on its way out.
       setReversing(null);
-      setReverseReason('');
+      await refresh();
       setStockPrompt(null);
       addToast(t('updated'), 'success');
     },
-    onError,
+    // Reversing says its refusal in its own pop-up.
+    onError: (e, { action }) => {
+      if (action !== 'reverse') onError(e);
+    },
   });
 
   const payMutation = useMutation({
@@ -202,6 +204,8 @@ export default function SettlementsPage() {
       id: string;
       acceptRemainingStock?: boolean;
       leaveIn?: string[];
+      /** Sent from a pop-up, which says a refusal itself. */
+      inPopup?: boolean;
     }) =>
       api.post(`/settlements/${id}/pay`, {
         ...(acceptRemainingStock ? { acceptRemainingStock } : {}),
@@ -240,18 +244,14 @@ export default function SettlementsPage() {
         setLeaveInFor(null);
         return;
       }
-      onError(e);
+      if (!variables.inPopup) onError(e);
     },
   });
 
   const onAction = (id: string, action: string) => {
     if (action === 'pay') return payMutation.mutate({ id });
     if (action === 'payLeaveIn') return setLeaveInFor(id);
-    if (action === 'reverse') {
-      setReverseReason('');
-      setReversing(id);
-      return;
-    }
+    if (action === 'reverse') return setReversing(id);
     actionMutation.mutate({ id, action });
   };
 
@@ -392,64 +392,18 @@ export default function SettlementsPage() {
         </div>
       )}
 
-      {/* Reversing writes balancing ledger entries; the reason travels with them
-          and into the audit log, so it has to come from the person reversing. */}
-      {reversing && (
-        <Dialog
-          title={t('reverse')}
-          onClose={() => setReversing(null)}
-          footer={
-            <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setReversing(null)}
-                className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg"
-              >
-                {tc('cancel')}
-              </button>
-              <button
-                type="submit"
-                form="settlements-1-form"
-                disabled={actionMutation.isPending}
-                className="px-4 py-2 text-sm bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90 disabled:opacity-50 inline-flex items-center gap-2"
-              >
-                {actionMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {t('reverse')}
-              </button>
-            </>
-          }
-        >
-          <ValidatedForm
-            id="settlements-1-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              actionMutation.mutate({
-                id: reversing,
-                action: 'reverse',
-                body: { reason: reverseReason.trim() },
-              });
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label htmlFor="reverse-reason" className="block text-sm font-medium text-foreground mb-1">
-                {t('reverseReason')}
-                <span className="text-destructive ms-1">*</span>
-              </label>
-              <textarea
-                id="reverse-reason"
-                value={reverseReason}
-                onChange={(e) => setReverseReason(e.target.value)}
-                required
-                minLength={3}
-                rows={3}
-                placeholder={t('reverseReasonHint')}
-                className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </div>
-          </ValidatedForm>
-        </Dialog>
-      )}
+      {reversing &&
+        (() => {
+          const s = list.find((x) => x.id === reversing);
+          return s ? (
+            <ReverseSettlementDialog
+              cycleCode={s.cycle?.code}
+              paid={s.status === 'PAID'}
+              onReverse={(reason) => actionMutation.mutateAsync({ id: s.id, action: 'reverse', body: { reason } })}
+              onClose={() => setReversing(null)}
+            />
+          ) : null;
+        })()}
 
       {leaveInFor &&
         (() => {
@@ -458,8 +412,8 @@ export default function SettlementsPage() {
             <LeaveInDialog
               cycleCode={s.cycle?.code ?? ''}
               lines={s.lines}
-              paying={payMutation.isPending}
-              onPay={(leaveIn) => payMutation.mutate({ id: s.id, leaveIn })}
+              breakdown={s.breakdown}
+              onPay={(leaveIn) => payMutation.mutateAsync({ id: s.id, leaveIn, inPopup: true })}
               onClose={() => setLeaveInFor(null)}
             />
           ) : null;
@@ -474,12 +428,12 @@ export default function SettlementsPage() {
           cycleId={stockPrompt.cycleId}
           cycleCode={stockPrompt.cycleCode}
           remainder={stockPrompt.remainder}
-          paying={payMutation.isPending}
           onPay={(accept) =>
-            payMutation.mutate({
+            payMutation.mutateAsync({
               id: stockPrompt.id,
               acceptRemainingStock: accept || undefined,
               leaveIn: stockPrompt.leaveIn,
+              inPopup: true,
             })
           }
           onClose={() => setStockPrompt(null)}

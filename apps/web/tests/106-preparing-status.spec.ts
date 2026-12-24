@@ -70,10 +70,11 @@ test.describe('Preparing — the cycle page', () => {
     await openCycle(page, cycle.code, cycle.id);
     await page.getByTestId('change-status').click();
     const status = page.getByTestId('change-status-dialog');
-    await expect(status.locator('[data-status="PREPARING"]')).toBeVisible();
-    await expect(status.locator('[data-status="IN_TRANSIT"]')).toHaveCount(0);
-    await expect(status.locator('[data-status="ARRIVED_UAE"]')).toHaveCount(0);
-    await status.locator('[data-status="PREPARING"]').click();
+    await expect(status.locator('[data-value="PREPARING"]')).toBeVisible();
+    await expect(status.locator('[data-value="IN_TRANSIT"]')).toHaveCount(0);
+    await expect(status.locator('[data-value="ARRIVED_UAE"]')).toHaveCount(0);
+    await status.locator('[data-value="PREPARING"]').click();
+    await status.getByTestId('change-status-go').click();
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.PREPARING);
     const now = await cycleNow(request, headers, cycle.id);
     expect(now.status).toBe('PREPARING');
@@ -82,9 +83,9 @@ test.describe('Preparing — the cycle page', () => {
     // The second visit offers Preparing's moves: on, back, or cancel.
     await page.getByTestId('change-status').click();
     for (const s of ['IN_TRANSIT', 'PURCHASING', 'CANCELLED']) {
-      await expect(status.locator(`[data-status="${s}"]`)).toBeVisible();
+      await expect(status.locator(`[data-value="${s}"]`)).toBeVisible();
     }
-    await expect(status.locator('[data-status="PREPARING"]')).toHaveCount(0);
+    await expect(status.locator('[data-value="PREPARING"]')).toHaveCount(0);
   });
 
   test('TC-PREP-02: the first departure moves Preparing on to In transit; undoing it brings the cycle back to Preparing, and the dialog says so first', async ({ page, request }) => {

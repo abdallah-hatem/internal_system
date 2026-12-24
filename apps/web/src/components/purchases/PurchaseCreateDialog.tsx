@@ -11,12 +11,12 @@ import { offeredOnly } from '@/lib/product-status';
 import { typedNumber, type OrderLineTyped } from '@/lib/purchase-totals';
 import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
 import { DatePicker } from '@/components/ui/date-picker';
-import { Dialog, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { FieldMark } from '@/components/ui/fields';
 import { FormWithEffect, QtyList } from '@/components/ui/form-parts';
 import { Plus, Trash2 } from '@/components/ui/icons';
 import { MoneyInput } from '@/components/ui/money-input';
-import { PopupSave, QtyField } from '@/components/ui/popup-parts';
+import { QtyField } from '@/components/ui/popup-parts';
 import { FieldWithQuickCreate } from '@/components/ui/quick-create';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
@@ -139,7 +139,7 @@ export function PurchaseCreateDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={create.isPending} label={tc('cancel')} />
-          <PopupSave form={FORM_ID} pending={create.isPending} label={t('createOrder')} />
+          <DialogPrimary form={FORM_ID} pending={create.isPending} label={t('createOrder')} />
         </>
       }
     >

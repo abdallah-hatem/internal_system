@@ -32,8 +32,16 @@ const state = vi.hoisted(() => ({
   investorRefusal: null as null | { code: string; message: string; params?: Record<string, unknown> },
   /** A coded refusal the next `PUT /cycles/:id/split` answers with. */
   splitRefusal: null as null | { code: string; message: string; params?: Record<string, unknown> },
+  /** Refuses the next write to a path ending with this. */
+  refuseNext: null as null | { path: string; code: string; params?: Record<string, unknown> },
 }));
 
+const refusedNext = (url: string) => {
+  const r = state.refuseNext;
+  if (!r || !url.endsWith(r.path)) return null;
+  state.refuseNext = null;
+  return refused({ code: r.code, message: 'English', params: r.params });
+};
 const refused = (error: { code: string; message: string; params?: Record<string, unknown> }) =>
   Promise.reject(Object.assign(new Error(error.message), { isAxiosError: true, response: { status: 400, data: { error } } }));
 
@@ -74,6 +82,8 @@ vi.mock('@/lib/api', () => ({
     },
     post: (url: string, body: unknown) => {
       state.posts.push({ url, body });
+      const no = refusedNext(url);
+      if (no) return no;
       if (url === '/users/investors') {
         if (state.investorRefusal) {
           const error = state.investorRefusal;
@@ -89,6 +99,8 @@ vi.mock('@/lib/api', () => ({
     },
     put: (url: string, body: unknown) => {
       state.puts.push({ url, body });
+      const no = refusedNext(url);
+      if (no) return no;
       if (url.endsWith('/split') && state.splitRefusal) {
         const error = state.splitRefusal;
         state.splitRefusal = null;
@@ -303,6 +315,7 @@ beforeEach(() => {
   state.userReads = 0;
   state.investorRefusal = null;
   state.splitRefusal = null;
+  state.refuseNext = null;
   cycleParticipants =[person('a', 'Abdallah'), person('s', 'Shady'), person('f', 'Fares')];
   totals = { profitBasis: 'NONE', cycleCostEgp: '95000.00', landedEgp: '95000.00', transferredInEgp: '0.00', toFundEgp: '95000.00', lenderFinancedEgp: '0.00' };
 });
@@ -371,8 +384,8 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     // Put in is what went into capital (owner 2026-12-02): nothing yet — a dash — and the
     // advance not drawn yet is the leftover line under his name, tied to this cycle.
     expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('—');
-    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in his account · for this cycle');
-    expect(text(within(rows[1]).getByTestId('paid-leftover'))).toBe('10,000.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in their account · for this cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover'))).toBe('10,000.00 EGP left in their account · for this cycle');
     expect(text(within(rows[2]).getByTestId('paid-amount'))).toBe('—');
     expect(within(rows[2]).queryByTestId('paid-leftover')).toBeNull();
     // The header still counts the undrawn money; the line under it says how it splits.
@@ -402,7 +415,7 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     wrap();
     const contributions = await screen.findByTestId('funding-contributions');
     const rows = within(contributions).getAllByTestId('share-row');
-    expect(text(within(rows[0]).getByTestId('available-split'))).toBe('50,775.00 EGP paid for this cycle · 10,000.00 EGP in his account');
+    expect(text(within(rows[0]).getByTestId('available-split'))).toBe('50,775.00 EGP paid for this cycle · 10,000.00 EGP in their account');
     expect(within(rows[0]).getByTestId('available-split').getAttribute('title')).toBe(en.fundingCard.untiedTitle);
     expect(within(rows[1]).queryByTestId('available-split')).toBeNull();
     expect(within(rows[2]).queryByTestId('available-split')).toBeNull();
@@ -418,7 +431,7 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     wrap(locale);
     const contributions = await screen.findByTestId('funding-contributions');
     const row = within(contributions).getAllByTestId('share-row')[0];
-    const want = locale === 'en' ? '137.74 EGP in his account' : '137.74 EGP في حسابه';
+    const want = locale === 'en' ? '137.74 EGP in their account' : '137.74 EGP في حسابه';
     expect(text(within(row).getByTestId('available-split'))).toBe(want);
     // The phone's line says the same, never the 0.00 part.
     expect(text(row)).not.toContain(locale === 'en' ? 'paid for this cycle' : 'مدفوعة لهذه الدورة');
@@ -436,7 +449,7 @@ describe('production’s cycle 2 (2026-10-26)', () => {
       ['Details', 'button', "Fares's money in this cycle"],
     ]);
     // The leftover line is unchanged by the link beside it.
-    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in their account · for this cycle');
     fireEvent.click(links[0]);
     const dialog = await screen.findByTestId('partner-money-dialog');
     expect(text(dialog)).toContain("Abdallah's money in CYC-2026-0002");
@@ -484,8 +497,8 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     const rows = await screen.findAllByTestId('paid-row');
     // Put in = into capital: the 10,000 drawn; the 40,775 not drawn is the leftover line.
     expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('10,000.00 EGP');
-    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('from his account');
-    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('40,775.00 EGP left in his account · for this cycle');
+    expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('from their account');
+    expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('40,775.00 EGP left in their account · for this cycle');
     // Paid, none of it drawn yet: a dash, not a zero that looks like a figure.
     expect(text(within(rows[1]).getByTestId('paid-amount'))).toBe('—');
   });
@@ -591,7 +604,7 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
     wrap('en', { lenders: ['Ahmad Eraiby'] });
     const line = await screen.findByTestId('exchange-difference');
     expect(text(line)).toBe(
-      'Exchange-rate loss on repaying Ahmad Eraiby: −7,788.12 EGP (2,596.04 EGP each) — on net, you paid 7,788.12 EGP more than it cost the cycle, so it is a cost to the cycle, taken from its profit; each partner still gets his full contribution back as capital.',
+      'Exchange-rate loss on repaying Ahmad Eraiby: −7,788.12 EGP (2,596.04 EGP each) — on net, you paid 7,788.12 EGP more than it cost the cycle, so it is a cost to the cycle, taken from its profit; each partner still gets their full contribution back as capital.',
     );
     expect(line.getAttribute('data-gain')).toBe('false');
     const amount = line.querySelector('[data-result]')!;
@@ -608,7 +621,7 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
     expect(line.getAttribute('data-gain')).toBe('true');
     expect(line.querySelector('[data-result]')!.className).toContain('text-success');
     expect(text(line)).toBe(
-      'Exchange-rate gain on repaying Ahmad Eraiby: +1,200.00 EGP (400.00 EGP each) — on net, you paid 1,200.00 EGP less than it cost the cycle, so it adds to the cycle’s profit; each partner still gets his full contribution back as capital.',
+      'Exchange-rate gain on repaying Ahmad Eraiby: +1,200.00 EGP (400.00 EGP each) — on net, you paid 1,200.00 EGP less than it cost the cycle, so it adds to the cycle’s profit; each partner still gets their full contribution back as capital.',
     );
   });
 
@@ -1064,10 +1077,76 @@ describe('the forms it opens', () => {
     typeInto(field('p-s'), '30');
     typeInto(field('p-f'), '20');
     fireEvent.click(within(dialog).getByRole('button', { name: en.common.save }));
-    await waitFor(() => expect(document.body.textContent).toContain('The funding of CYC-2026-0002 can no longer change'));
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('shipment-refusal').textContent).toContain('The funding of CYC-2026-0002 can no longer change'),
+    );
     expect(screen.getByTestId('split-dialog')).toBeTruthy();
     expect(['p-a', 'p-s', 'p-f'].map((id) => field(id).value)).toEqual(['50', '30', '20']);
     expect(state.puts.filter((p) => p.url.startsWith('/cycles/participants/'))).toEqual([]);
+  });
+
+  it('Enter with a split that is not 100 sends nothing; while one is sent a second Enter does nothing', async () => {
+    wrap();
+    fireEvent.click(await screen.findByTestId('change-split'));
+    const dialog = await screen.findByTestId('split-dialog');
+    const field = (id: string) => dialog.querySelector<HTMLInputElement>(`input[data-field="split-${id}"]`)!;
+    const enter = () => fireEvent.submit(dialog.querySelector('form')!);
+    for (const [a, b, c] of [
+      ['50', '30', '20.01'],
+      ['50', '30', '19.99'],
+      ['60', '40', ''],
+    ]) {
+      typeInto(field('p-a'), a);
+      typeInto(field('p-s'), b);
+      typeInto(field('p-f'), c);
+      enter();
+    }
+    expect(state.puts).toEqual([]);
+    typeInto(field('p-s'), '30');
+    typeInto(field('p-f'), '10');
+    enter();
+    enter();
+    await waitFor(() => expect(screen.queryByTestId('split-dialog')).toBeNull());
+    expect(state.puts).toHaveLength(1);
+  });
+
+  it('Contribute refused: said in the pop-up with the total as typed; Enter past what is there sends nothing', async () => {
+    state.funding.partners = state.funding.partners.map((p) => ({ ...p, availableEgp: '100.00' }));
+    wrap();
+    fireEvent.click(await screen.findByTestId('contribute-thirds'));
+    const dialog = await screen.findByTestId('contribute-dialog');
+    const total = dialog.querySelector<HTMLInputElement>('#contribute-total')!;
+    const enter = () => fireEvent.submit(dialog.querySelector('form')!);
+    for (const value of ['300.03', '0', '']) {
+      typeInto(total, value);
+      enter();
+    }
+    expect(state.posts).toEqual([]);
+    typeInto(total, '300');
+    expect(within(dialog).getAllByTestId('contribute-after').map(text)).toEqual(Array(3).fill('Left after 0.00 EGP'));
+    state.refuseNext = { path: '/account-contributions', code: 'ACCOUNT_BALANCE_TOO_LOW', params: { partner: 'Fares', balance: '1', amount: '2', short: '1' } };
+    enter();
+    enter();
+    await waitFor(() => expect(within(dialog).getByTestId('shipment-refusal').textContent).toContain('Fares'));
+    expect(state.posts).toHaveLength(1);
+    expect(total.value).toBe('300');
+  });
+
+  it('Enter amounts refused half way: said in the pop-up, what was typed stays, and the next Save goes on', async () => {
+    cycleParticipants = [person('a', 'Abdallah', '6000'), person('s', 'Shady', '4000'), person('f', 'Fares')];
+    wrap();
+    fireEvent.click(await screen.findByTestId('enter-amounts'));
+    const form = await screen.findByTestId('amounts-form');
+    const amount = (id: string) => form.querySelector<HTMLInputElement>(`input[data-field="contribution-${id}"]`)!;
+    typeInto(amount('p-s'), '4500');
+    typeInto(amount('p-f'), '500');
+    state.refuseNext = { path: '/participants/p-f', code: 'FUNDING_LOCKED_AFTER_SETTLEMENT', params: { cycle: 'CYC-2026-0002', reason: 'SETTLEMENT_APPROVED' } };
+    fireEvent.click(within(form).getByRole('button', { name: en.common.save }));
+    await waitFor(() => expect(within(form).getByTestId('shipment-refusal').textContent).toContain('CYC-2026-0002'));
+    expect(state.puts.map((p) => p.url)).toEqual(['/cycles/participants/p-s', '/cycles/participants/p-f']);
+    expect([amount('p-s').value, amount('p-f').value]).toEqual(['4,500', '500']);
+    fireEvent.click(within(form).getByRole('button', { name: en.common.save }));
+    await waitFor(() => expect(screen.queryByTestId('amounts-form')).toBeNull());
   });
 
   it('Split by contribution clears an agreed split: each percentage written back as none', async () => {
@@ -1513,7 +1592,7 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
       'From Shady3,351.10 EGP',
       'From Fares3,351.09 EGP',
     ]);
-    expect(text(receivers[0])).toContain('Then he’s even at79,346.71 EGP');
+    expect(text(receivers[0])).toContain('Then even at79,346.71 EGP');
     // All four are core partners now: nobody is labelled an investor.
     expect(screen.queryAllByTestId('equal-investor')).toHaveLength(0);
   });
@@ -1544,7 +1623,7 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(text(within(payers[0]).getByTestId('payer-total'))).toBe('Total20.00 EGP');
     const receivers = within(settleBox).getAllByTestId('receiver-card');
     expect(receivers.map((c) => text(c.querySelector('bdi')))).toEqual(['Abdallah takes back', 'Mohammed Youssef gets']);
-    expect(within(receivers[0]).getAllByTestId('receiver-line').map(text)).toEqual(['Back to his account10.00 EGP']);
+    expect(within(receivers[0]).getAllByTestId('receiver-line').map(text)).toEqual(['Back to their account10.00 EGP']);
     expect(within(receivers[1]).getAllByTestId('receiver-line').map((l) => [l.dataset.kind, text(l)])).toEqual([
       ['PARTICIPANT', 'From Shady15.00 EGP'],
       ['TAKE_BACK', 'Takes back485.00 EGP'],
@@ -1676,9 +1755,9 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
     const rows = await screen.findAllByTestId('paid-row');
     expect(rows.map((r) => text(within(r).getByTestId('paid-amount')))).toEqual(['65,862.26 EGP', '65,862.26 EGP', '65,862.26 EGP']);
     expect(rows.map((r) => text(within(r).getByTestId('paid-leftover')))).toEqual([
-      '137.74 EGP left in his account · free for any cycle',
-      '137.74 EGP left in his account · for this cycle',
-      '144.74 EGP left in his account · for this cycle',
+      '137.74 EGP left in their account · free for any cycle',
+      '137.74 EGP left in their account · for this cycle',
+      '144.74 EGP left in their account · for this cycle',
     ]);
     // No second column repeating the same figure.
     expect(screen.queryByTestId('paid-into-capital')).toBeNull();
@@ -1712,8 +1791,8 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
     state.funding = f;
     wrap();
     const rows = await screen.findAllByTestId('paid-row');
-    expect(text(within(rows[1]).getByTestId('paid-leftover-tied'))).toBe('137.74 EGP left in his account · for this cycle');
-    expect(text(within(rows[1]).getByTestId('paid-leftover-free'))).toBe('500.00 EGP left in his account · free for any cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover-tied'))).toBe('137.74 EGP left in their account · for this cycle');
+    expect(text(within(rows[1]).getByTestId('paid-leftover-free'))).toBe('500.00 EGP left in their account · free for any cycle');
   });
 
   it('in Arabic: the same three rows and lines, translated, figures left-to-right', async () => {

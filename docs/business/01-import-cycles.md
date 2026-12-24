@@ -231,6 +231,15 @@ the shipment's dates do not support (table above). The list has no status
 control: the slide-over that held it could no longer be reached once a row
 opened the details page, and was removed.
 
+**DECIDED 2026-12-24 (owner, mockup 11-0) — a status is chosen, then moved.**
+The dialog shows where the cycle is on its route and offers the allowed moves as
+cards; choosing one sends nothing, and the button under them names the move it
+makes ("Move to Arrived UAE", "Cancel the cycle"). It opens with the route's own
+next step chosen — on a UAE-direct cycle in Preparing that is Arrived UAE, not In
+transit — and never with Cancel or a step back chosen. Each card says what it is
+on this route: the next step, a skip, a step back, or not a step of this route
+(`apps/web/src/lib/cycle-moves.ts`; it describes only, the server still decides).
+
 **DECIDED 2026-10-12 (owner) — the wizard is for setting a cycle up; it stops
 when the goods leave.** *Built 2026-10-12.* The wizard's statuses are Planning,
 Funding and Purchasing (`WIZARD_STATUSES`, `components/cycles/wizard-walk.ts`) — cycle statuses,
@@ -310,7 +319,8 @@ When Change status is refused because a leg has not left (`LEG_NOT_DEPARTED`)
 or has had nothing delivered (`LEG_NOT_ARRIVED`), the dialog shows the reason
 with a button that opens Record departure or Record delivery for the leg the
 server named; the refusal carries the leg's id (`params.legId`) beside its route
-for that. After a save the dialog comes back and the move can be tried again.
+for that. After a save the dialog comes back with the same move still chosen, to
+press again.
 Guesses, open until confirmed (autonomous run, 2026-10-11): a `LEG_NOT_ARRIVED`
 on a leg that has not even left offers the departure first, since a delivery
 on it would be refused; no fix is offered to a role that cannot take it, nor

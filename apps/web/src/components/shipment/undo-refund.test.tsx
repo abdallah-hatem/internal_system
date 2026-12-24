@@ -161,7 +161,7 @@ describe('Undo refund', () => {
 
     fireEvent.click(confirmButton());
     expect(call).not.toHaveBeenCalled();
-    expect(screen.getByTestId('shipment-refusal').textContent).toBe(en.shipment.undoRefundReasonRequired);
+    expect(within(dialog('undo-refund')).getByRole('alert').textContent).toBe(en.common.sayWhy);
 
     fireEvent.change(reasonBox(), { target: { value: '   ' } });
     fireEvent.click(confirmButton());

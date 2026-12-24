@@ -174,9 +174,6 @@ export default function CategoriesPage() {
       setDeletingCategory(null);
       addToast(t('deleteSuccess'), 'success');
     },
-    onError: (error: any) => {
-      addToast(apiError(error, t('deleteFailed')), 'error');
-    },
   });
 
   const groups = groupCategoryCards(rows);
@@ -461,7 +458,7 @@ export default function CategoriesPage() {
           ]}
           blocked={holds(deletingCategory, t)}
           confirmLabel={tc('delete')}
-          pending={deleteMutation.isPending}
+          failed={t('deleteFailed')}
           onConfirm={() => deleteMutation.mutateAsync(deletingCategory.id)}
           onClose={() => setDeletingCategory(null)}
         />

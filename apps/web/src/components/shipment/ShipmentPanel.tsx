@@ -499,10 +499,10 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         <ConfirmActionDialog
           testId="undo-departure"
           title={t('undoDepartureTitle')}
-          happens={[
-            { kind: 'stops', text: t('undoDepartureStops') },
-            ...(open.toPreparing ? [{ kind: 'stops' as const, text: t('undoDepartureToPreparing') }] : []),
-            { kind: 'stays', text: t('undoDepartureStays') },
+          outcomes={[
+            { kind: 'stops', what: t('undoDepartureStops') },
+            ...(open.toPreparing ? [{ kind: 'stops' as const, what: t('undoDepartureToPreparing') }] : []),
+            { kind: 'stays', what: t('undoDepartureStays') },
           ]}
           note={t('undoDepartureNote')}
           confirmLabel={t('undoDeparture')}
@@ -535,9 +535,9 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         <ConfirmActionDialog
           testId="delete-delivery"
           title={t('deleteDeliveryTitle')}
-          happens={[
-            { kind: 'stops', text: t('deleteDeliveryStops') },
-            { kind: 'stays', text: t('deleteDeliveryStays') },
+          outcomes={[
+            { kind: 'stops', what: t('deleteDeliveryStops') },
+            { kind: 'stays', what: t('deleteDeliveryStays') },
           ]}
           note={t('deleteDeliveryNote')}
           confirmLabel={t('deleteDelivery')}
@@ -551,9 +551,9 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         <ConfirmActionDialog
           testId="take-back-loss"
           title={t('takeBackTitle')}
-          happens={[
-            { kind: 'stops', text: t('takeBackStops') },
-            { kind: 'stays', text: t('takeBackStays') },
+          outcomes={[
+            { kind: 'stops', what: t('takeBackStops') },
+            { kind: 'stays', what: t('takeBackStays') },
           ]}
           note={t('takeBackNote')}
           confirmLabel={t('takeBack')}

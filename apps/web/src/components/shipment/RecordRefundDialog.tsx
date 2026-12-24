@@ -13,10 +13,10 @@ import { BigAmountField, EffectBar, EffectPanel, EffectRow, FormWithEffect } fro
 import { Package, Truck } from '@/components/ui/icons';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
-import { NoteField, PopupSave } from '@/components/ui/popup-parts';
+import { NoteField } from '@/components/ui/popup-parts';
 import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
 import { useToast } from '@/components/ui/toast';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { useRefreshShipment } from './ShipmentDialog';
 import { lossRecovery, refundInEgp, type ShipmentLoss } from './shipment-model';
 
@@ -139,7 +139,7 @@ export function RecordRefundDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={t('recordRefund')} />
+          <DialogPrimary pending={pending} label={t('recordRefund')} />
         </>
       }
       bodyClassName="space-y-4"

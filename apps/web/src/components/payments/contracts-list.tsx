@@ -2,7 +2,7 @@
 
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Ban, FileSignature, Wallet } from '@/components/ui/icons';
 
 import { Link, useRouter } from '@/i18n/navigation';
@@ -13,9 +13,7 @@ import { useDateFormat } from '@/lib/dates';
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
 import { useToast } from '@/components/ui/toast';
 import { CustomerLink } from '@/components/ui/entity-link';
-import { Dialog } from '@/components/ui/dialog';
-import { FormActions } from '@/components/ui/fields';
-import { ValidatedForm } from '@/components/ui/validated-form';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Money } from '@/components/ui/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -70,7 +68,6 @@ const SKELETON_ROWS = 4;
  */
 export function ContractsList({ customerId }: { customerId?: string }) {
   const t = useTranslations('contracts');
-  const tc = useTranslations('common');
   const { formatDate } = useDateFormat();
   const apiError = useApiError();
   const router = useRouter();
@@ -86,17 +83,13 @@ export function ContractsList({ customerId }: { customerId?: string }) {
     scoped ? { customerId } : undefined,
   );
 
-  const cancelMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      api.post(`/payment-plans/${id}/cancel`, { reason }),
-    onSuccess: () => {
-      setCancelling(null);
-      addToast(t('cancelled'), 'success');
-      void queryClient.invalidateQueries({ queryKey: ['paymentPlans'] });
-      void queryClient.invalidateQueries({ queryKey: ['sale'] });
-    },
-    onError: (e: unknown) => addToast(apiError(e, t('cancelFailed')), 'error'),
-  });
+  const cancelPlan = async (id: string, reason: string) => {
+    await api.post(`/payment-plans/${id}/cancel`, { reason });
+    setCancelling(null);
+    addToast(t('cancelled'), 'success');
+    void queryClient.invalidateQueries({ queryKey: ['paymentPlans'] });
+    void queryClient.invalidateQueries({ queryKey: ['sale'] });
+  };
 
   // The API filters by shop; this makes sure a row of another shop's can never
   // be shown on this one's page, whatever reached the cache.
@@ -157,7 +150,6 @@ export function ContractsList({ customerId }: { customerId?: string }) {
           e.stopPropagation();
           setCancelling(p);
         }}
-        disabled={cancelMutation.isPending}
         title={t('cancelPlan')}
         aria-label={t('cancelPlan')}
         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-destructive hover:bg-destructive/5 disabled:cursor-not-allowed disabled:opacity-50"
@@ -321,67 +313,50 @@ export function ContractsList({ customerId }: { customerId?: string }) {
       {cancelling && (
         <CancelPlanDialog
           plan={cancelling}
-          busy={cancelMutation.isPending}
           onClose={() => setCancelling(null)}
-          onConfirm={(reason) => cancelMutation.mutate({ id: cancelling.id, reason })}
+          onConfirm={(reason) => cancelPlan(cancelling.id, reason)}
         />
       )}
     </div>
   );
 }
 
-/** Why a plan is being cancelled: asked in the app's own dialog, which stays open when the API refuses. */
+/** Cancelling a plan: what stops, what stays, and why (picture 20-0). It stays open when the API refuses. */
 function CancelPlanDialog({
   plan,
-  busy,
   onClose,
   onConfirm,
 }: {
   plan: Plan;
-  busy: boolean;
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string) => Promise<void>;
 }) {
   const t = useTranslations('contracts');
   const tc = useTranslations('common');
-  const [reason, setReason] = useState('');
+  const { formatNumber } = useNumberFormat();
+  const toCome = plan.instalments.filter((i) => i.state !== 'PAID').length;
+  // Only a sale's own debt is known here: an older plan, with no sale, says it stays without a figure.
+  const owed = plan.saleOrder ? (plan.saleOrder.outstanding ?? plan.remainingEgp) : null;
   return (
-    <Dialog
-      title={t('cancelPlan')}
-      onClose={onClose}
+    <ConfirmDialog
+      title={t('cancelTitle')}
+      subtitle={[plan.customer.displayName, plan.saleOrder?.orderNo].filter(Boolean).join(' · ')}
       data-testid="cancel-plan-dialog"
-      footer={<FormActions form="cancel-plan-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={t('cancelPlan')} busy={busy} />}
-    >
-      <ValidatedForm
-        id="cancel-plan-form"
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onConfirm(reason.trim());
-        }}
-      >
-        <p className="text-sm text-muted-foreground">
-          <bdi>{plan.customer.displayName}</bdi>
-          {plan.saleOrder && <> · <bdi dir="ltr" className="font-mono">{plan.saleOrder.orderNo}</bdi></>}
-        </p>
-        <div>
-          <label htmlFor="cancel-plan-reason" className="mb-1 block text-sm font-medium text-foreground">
-            {t('cancelReason')}
-            <span className="ms-1 text-destructive">*</span>
-          </label>
-          <textarea
-            id="cancel-plan-reason"
-            name="reason"
-            required
-            minLength={3}
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-        </div>
-      </ValidatedForm>
-    </Dialog>
+      formId="cancel-plan-form"
+      refusalTestId="cancel-plan-refusal"
+      outcomes={[
+        { kind: 'stops', what: t('cancelStops', { count: toCome, n: formatNumber(toCome) }) },
+        {
+          kind: 'stays', what: owed === null ? t('cancelOwesNoSale') : t.rich('cancelOwes', { amount: () => <Money value={owed} /> }),
+        },
+        { kind: 'stays', what: t('cancelPayments') },
+      ]}
+      reason={{ id: 'cancel-plan-reason', minLength: 3, placeholder: t('cancelReasonHint') }}
+      confirmLabel={t('cancelConfirm')}
+      failed={t('cancelFailed')}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 

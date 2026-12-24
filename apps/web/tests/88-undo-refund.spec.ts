@@ -260,7 +260,7 @@ test.describe('Undo refund on the Shipment panel', () => {
     const dialog = shipmentDialog(page, 'undo-refund');
     const confirm = dialog.getByRole('button', { name: en.shipment.undoRefund });
     await confirm.click();
-    await expect(dialog.getByTestId('shipment-refusal')).toHaveText(en.shipment.undoRefundReasonRequired);
+    await expect(dialog.getByRole('alert')).toHaveText(en.common.sayWhy);
 
     await dialog.locator('#undo-refund-reason').pressSequentially('The goods turned up');
     const posts: string[] = [];

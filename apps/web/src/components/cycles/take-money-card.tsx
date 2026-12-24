@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useAuth } from '@/lib/auth-context';
@@ -10,14 +10,18 @@ import { useCan } from '@/lib/can';
 import { useCodeLabel } from '@/lib/labels';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
+import { useDialogSend } from '@/lib/use-dialog-send';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
-import { MoneyInput } from '@/components/ui/money-input';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Select } from '@/components/ui/select';
-import { Dialog, DialogAlert } from '@/components/ui/dialog';
-import { FieldLabel, FormActions } from '@/components/ui/fields';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { FieldLabel } from '@/components/ui/fields';
+import { BigAmountField, EffectPanel, EffectRow, FormWithEffect } from '@/components/ui/form-parts';
+import { FillButton, popupInputClass } from '@/components/ui/popup-fields';
+import { TakingRows } from '@/components/partners/account-dialogs';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -140,8 +144,6 @@ export function splitTake(amount: number, profitRoom: number, capitalRoom: numbe
   return { profit, capital: amount - profit };
 }
 
-const inputClass =
-  'w-full rounded-lg border border-border bg-card px-3 py-2 text-start text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
 const primaryButton =
   'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0';
 const linkButton =
@@ -428,7 +430,9 @@ export function TakeMoneyCard({ cycleId }: { cycleId: string }) {
         )}
       </div>
 
-      {taking && <TakeMoneyDialog cycleId={cycleId} people={takers} defaultPerson={me} onClose={() => setTaking(false)} />}
+      {taking && (
+        <TakeMoneyDialog cycleId={cycleId} code={data.cycleCode} people={takers} defaultPerson={me} onClose={() => setTaking(false)} />
+      )}
       {exiting?.participantId && (
         <ExitInvestorDialog cycleId={cycleId} participantId={exiting.participantId} name={exiting.name} onClose={() => setExiting(null)} />
       )}
@@ -452,161 +456,161 @@ function CardTitle() {
 /** One take: pick who, an amount up to his total; the split is shown before Take is pressed. */
 export function TakeMoneyDialog({
   cycleId,
+  code,
   people,
   defaultPerson,
   onClose,
 }: {
   cycleId: string;
+  /** The cycle's code, under the title. */
+  code: string;
   people: TakePerson[];
   /** The signed-in partner, when he is on this cycle. */
   defaultPerson?: string;
   onClose: () => void;
 }) {
   const t = useTranslations('takeMoney');
+  const ta = useTranslations('accounts');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { formatMoney } = useNumberFormat();
   const { addToast } = useToast();
   const refresh = useRefreshTaken(cycleId);
   const [who, setWho] = useState(defaultPerson ?? '');
   const [amount, setAmount] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('failed'));
   const chosen = people.find((p) => p.userId === who);
-  // A second press before the first re-renders the button disabled must not send twice.
-  const sending = useRef(false);
   const profitRoom = piastres(chosen?.profit?.availableEgp);
   const capitalRoom = piastres(chosen?.capital.availableEgp);
   const total = piastres(chosen?.availableEgp);
   const asked = piastres(amount);
   const split = chosen ? splitTake(asked, profitRoom, capitalRoom) : null;
 
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post(`/cycles/${cycleId}/take`, body),
-    onSettled: () => {
-      sending.current = false;
-    },
-    onSuccess: () => {
-      refresh();
-      addToast(t('saved', { name: chosen?.name ?? '' }), 'success');
-      onClose();
-    },
-    onError: (e) => {
-      // The server's figures may have moved since the card was read.
-      refresh();
-      setProblem(apiError(e, t('failed')));
-    },
-  });
-
-  const profitPart = (v: number) => <Money value={v / 100} />;
+  const part = (v: number) => <Money value={v / 100} />;
 
   return (
     <Dialog
+      size="wide"
       title={t('takeTitle')}
-      description={t('takeHint')}
+      subtitle={code}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'take-money-dialog' }}
-      footer={<FormActions form="take-money-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={t('take')} busy={save.isPending} />}
+      footer={
+        <>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary form="take-money-form" pending={pending} label={t('take')} />
+        </>
+      }
     >
       <ValidatedForm
         id="take-money-form"
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!chosen || sending.current) return;
-          if (!(asked > 0)) return setProblem(t('notPositive'));
+          if (!chosen) return;
+          if (!(asked > 0)) return setRefusal(t('notPositive'));
           if (asked > total) {
-            return setProblem(
+            return setRefusal(
               total <= 0
                 ? t('nothingAvailable', { name: chosen.name })
                 : t('overAvailable', { name: chosen.name, max: formatMoney(total / 100) }),
             );
           }
-          setProblem(null);
-          sending.current = true;
           const fd = new FormData(e.currentTarget);
-          save.mutate({
+          const body = {
             userId: chosen.userId,
             amountEgp: asked / 100,
             takenOn: (fd.get('takenOn') as string) || undefined,
             note: ((fd.get('note') as string) || '').trim() || undefined,
+          };
+          void send(async () => {
+            try {
+              await api.post(`/cycles/${cycleId}/take`, body);
+            } finally {
+              // Also after a refusal: the server's figures may have moved since the card was read.
+              refresh();
+            }
+            addToast(t('saved', { name: chosen.name }), 'success');
+            onClose();
           });
         }}
       >
-        <DialogAlert message={problem} testId="take-money-problem" />
-        <FieldLabel label={t('person')} required>
-          <Select
-            name="person"
-            required
-            value={who}
-            onChange={(v) => {
-              setWho(v);
-              setProblem(null);
-            }}
-            placeholder={tph('choosePerson')}
-            options={people.map((p) => ({ value: p.userId, label: p.name }))}
-          />
-        </FieldLabel>
-        {chosen && (
-          <p data-testid="take-rooms" className="-mt-2 text-xs text-muted-foreground">
-            {t.rich('rooms', { profit: () => profitPart(profitRoom), capital: () => profitPart(capitalRoom) })}
-          </p>
-        )}
-        <div>
-          <label htmlFor="take-money-amount" className="mb-1 block text-sm font-medium text-foreground">
-            {t('amount')}
-            <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-          </label>
-          <MoneyInput
-            id="take-money-amount"
-            name="amountEgp"
-            required
-            value={amount}
-            onChange={(v) => {
-              setAmount(v);
-              setProblem(null);
-            }}
-            placeholder={tph('money')}
-            className={inputClass}
-          />
-          {chosen && (
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
-              <span data-testid="take-money-max">{t.rich('max', { amount: () => <Money value={chosen.availableEgp} /> })}</span>
-              {total > 0 && (
-                <button
-                  type="button"
-                  data-testid="take-all"
-                  onClick={() => {
-                    setAmount(String(total / 100));
-                    setProblem(null);
-                  }}
-                  className="min-h-11 cursor-pointer font-medium text-primary-600 hover:text-primary-700 sm:min-h-0"
-                >
-                  {t('takeAll')}
-                </button>
+        <FormWithEffect
+          effect={
+            <EffectPanel title={t('theirMoney')} testId="take-effect">
+              {chosen && (
+                <>
+                  <EffectRow testId="take-money-max" label={t('colTotal')} value={<Money value={chosen.availableEgp} />} />
+                  <p data-testid="take-rooms" className="text-xs text-muted-foreground">
+                    {t.rich('rooms', { profit: () => part(profitRoom), capital: () => part(capitalRoom) })}
+                  </p>
+                  <TakingRows can={total / 100} amount={amount} testId="take" />
+                </>
               )}
-            </div>
-          )}
-        </div>
-        {split && (
-          <div data-testid="take-split" className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm">
-            <span className="text-xs text-muted-foreground">{t('splitLabel')}</span>
-            <p className="font-medium tabular-nums text-foreground">
-              {split.profit > 0 && split.capital > 0
-                ? t.rich('splitBoth', { profit: () => profitPart(split.profit), capital: () => profitPart(split.capital) })
-                : split.profit > 0
-                  ? t.rich('splitProfit', { profit: () => profitPart(split.profit) })
-                  : t.rich('splitCapital', { capital: () => profitPart(split.capital) })}
-            </p>
+              {split && (
+                <p data-testid="take-split">
+                  <span className="block text-xs text-muted-foreground">{t('splitLabel')}</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {split.profit > 0 && split.capital > 0
+                      ? t.rich('splitBoth', { profit: () => part(split.profit), capital: () => part(split.capital) })
+                      : split.profit > 0
+                        ? t.rich('splitProfit', { profit: () => part(split.profit) })
+                        : t.rich('splitCapital', { capital: () => part(split.capital) })}
+                  </span>
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">{t('takeHint')}</p>
+            </EffectPanel>
+          }
+        >
+          <FieldLabel label={t('person')} required>
+            <Select
+              name="person"
+              required
+              value={who}
+              onChange={(v) => {
+                setWho(v);
+                setRefusal(null);
+              }}
+              placeholder={tph('choosePerson')}
+              options={people.map((p) => ({ value: p.userId, label: p.name }))}
+            />
+          </FieldLabel>
+          <div>
+            <BigAmountField
+              id="take-money-amount"
+              name="amountEgp"
+              required
+              label={t('amount')}
+              value={amount}
+              onChange={(v) => {
+                setAmount(v);
+                setRefusal(null);
+              }}
+              currency="EGP"
+              placeholder={tph('money')}
+            />
+            {chosen && total > 0 && (
+              <FillButton
+                testId="take-all"
+                fieldId="take-money-amount"
+                label={ta.rich('allOfIt', { amount: () => part(total) })}
+                onClick={() => {
+                  setAmount(String(total / 100));
+                  setRefusal(null);
+                }}
+              />
+            )}
           </div>
-        )}
-        <FieldLabel label={t('date')} required>
-          <DatePicker name="takenOn" required disableFuture defaultValue={businessToday()} />
-        </FieldLabel>
-        <FieldLabel label={t('note')}>
-          <textarea name="note" rows={3} maxLength={500} placeholder={tph('profitDrawNote')} className={inputClass} />
-        </FieldLabel>
+          <FieldLabel label={t('date')} required>
+            <DatePicker name="takenOn" required disableFuture defaultValue={businessToday()} />
+          </FieldLabel>
+          <FieldLabel label={t('note')} optional>
+            <textarea name="note" rows={2} maxLength={500} placeholder={tph('profitDrawNote')} className={cn(popupInputClass, 'resize-y')} />
+          </FieldLabel>
+        </FormWithEffect>
+        <DialogAlert message={refusal} testId="take-money-problem" />
       </ValidatedForm>
     </Dialog>
   );
@@ -683,40 +687,19 @@ export function ExitInvestorDialog({
   const { formatNumber } = useNumberFormat();
   const { addToast } = useToast();
   const refresh = useRefreshTaken(cycleId);
-  const [problem, setProblem] = useState<string | null>(null);
-  const sending = useRef(false);
+  const { pending, refusal, send } = useDialogSend(t('exit.failed'));
 
   const preview = useQuery<ExitPreview>({
     queryKey: ['take-money', cycleId, 'exit', participantId],
     queryFn: () => api.get(`/cycles/${cycleId}/participants/${participantId}/exit`).then((r) => r.data.data ?? r.data),
     retry: false,
   });
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post(`/cycles/${cycleId}/participants/${participantId}/exit`, body),
-    onSettled: () => {
-      sending.current = false;
-    },
-    onSuccess: () => {
-      refresh();
-      void preview.refetch();
-      addToast(t('exit.saved', { name }), 'success');
-      onClose();
-    },
-    onError: (e) => {
-      refresh();
-      setProblem(apiError(e, t('exit.failed')));
-    },
-  });
-
   const f = preview.data;
   const loadProblem = preview.isError ? apiError(preview.error, t('exit.failed')) : null;
-  const row = (label: ReactNode, value: string, testId: string, strong = false) => (
-    <div className="flex items-baseline justify-between gap-3 py-1">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd data-testid={testId} className={cn('whitespace-nowrap tabular-nums', strong ? 'font-semibold text-foreground' : 'text-foreground')}>
-        <Money value={value} />
-      </dd>
-    </div>
+  const figure = (value: string, testId: string, className?: string) => (
+    <span data-testid={testId}>
+      <Money value={value} className={className} />
+    </span>
   );
 
   return (
@@ -724,17 +707,13 @@ export function ExitInvestorDialog({
       title={t('exit.title', { name })}
       description={t('exit.hint')}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'exit-investor-dialog' }}
       footer={
-        <FormActions
-          form="exit-investor-form"
-          onCancel={onClose}
-          cancelLabel={tc('cancel')}
-          submitLabel={t('exit.submit')}
-          busy={save.isPending}
-          disabled={!f}
-        />
+        <>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary form="exit-investor-form" pending={pending} disabled={!f} label={t('exit.submit')} />
+        </>
       }
     >
       <ValidatedForm
@@ -742,59 +721,76 @@ export function ExitInvestorDialog({
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!f || sending.current) return;
-          setProblem(null);
-          sending.current = true;
+          if (!f) return;
           const fd = new FormData(e.currentTarget);
-          save.mutate({
+          const body = {
             exitedOn: (fd.get('exitedOn') as string) || undefined,
             note: ((fd.get('note') as string) || '').trim() || undefined,
+          };
+          void send(async () => {
+            try {
+              await api.post(`/cycles/${cycleId}/participants/${participantId}/exit`, body);
+            } finally {
+              refresh();
+            }
+            void preview.refetch();
+            addToast(t('exit.saved', { name }), 'success');
+            onClose();
           });
         }}
       >
-        <DialogAlert message={problem ?? loadProblem} testId="exit-investor-problem" />
         {preview.isLoading && (
-          <SkeletonRegion testId="exit-investor-loading">
-            {repeat(5, (i) => (
-              <SkeletonText key={i} className="w-full" />
+          <SkeletonRegion testId="exit-investor-loading" className="space-y-2.5 rounded-xl bg-muted p-4">
+            {repeat(3, (i) => (
+              <div key={i} className="flex justify-between gap-3">
+                <SkeletonText className="w-2/5" />
+                <SkeletonText className="w-24" />
+              </div>
             ))}
+            <Skeleton className="h-7 w-full" />
           </SkeletonRegion>
         )}
         {f && (
-          <dl data-testid="exit-figures" className="divide-y divide-border rounded-lg border border-border px-3 text-sm">
-            {row(t('exit.capital'), f.capitalEgp, 'exit-capital')}
-            {row(
-              t.rich('exit.profitShare', {
+          <EffectPanel testId="exit-figures" className="sm:min-h-0">
+            <EffectRow label={t('exit.capital')} value={figure(f.capitalEgp, 'exit-capital')} />
+            <EffectRow
+              label={t.rich('exit.profitShare', {
                 pct: () => <bdi dir="ltr">{formatNumber(num(f.sharePct), { maximumFractionDigits: 2 })}%</bdi>,
                 profit: () => <Money value={f.cycleProfitEgp} />,
-              }),
-              f.profitEgp,
-              'exit-profit',
-            )}
+              })}
+              value={figure(f.profitEgp, 'exit-profit')}
+            />
             {num(f.investorFeeEgp) > 0 && (
-              <p data-testid="exit-fee" className="py-1 text-xs text-muted-foreground">
+              <p data-testid="exit-fee" className="text-xs text-muted-foreground">
                 {t.rich('exit.afterFee', { fee: () => <Money value={f.investorFeeEgp} />, gross: () => <Money value={f.grossProfitEgp} /> })}
               </p>
             )}
-            {num(f.takenProfitEgp) > 0 && row(t('exit.takenProfit'), String(-num(f.takenProfitEgp)), 'exit-taken-profit')}
-            {num(f.takenCapitalEgp) > 0 && row(t('exit.takenCapital'), String(-num(f.takenCapitalEgp)), 'exit-taken-capital')}
-            {row(t('exit.payout'), f.payoutEgp, 'exit-payout', true)}
-          </dl>
+            {num(f.takenProfitEgp) > 0 && (
+              <EffectRow tone="bad" label={t('exit.takenProfit')} value={figure(String(-num(f.takenProfitEgp)), 'exit-taken-profit')} />
+            )}
+            {num(f.takenCapitalEgp) > 0 && (
+              <EffectRow tone="bad" label={t('exit.takenCapital')} value={figure(String(-num(f.takenCapitalEgp)), 'exit-taken-capital')} />
+            )}
+            <EffectRow
+              rule
+              label={<span className="font-semibold text-foreground">{t('exit.payout')}</span>}
+              value={figure(f.payoutEgp, 'exit-payout', 'font-display text-2xl leading-none font-extrabold')}
+            />
+            <p data-testid="exit-split" className="text-xs text-muted-foreground">
+              {t.rich('exit.split', { profit: () => <Money value={f.payProfitEgp} />, capital: () => <Money value={f.payCapitalEgp} /> })}
+            </p>
+          </EffectPanel>
         )}
-        {f && (
-          <p data-testid="exit-split" className="-mt-2 text-xs text-muted-foreground">
-            {t.rich('exit.split', { profit: () => <Money value={f.payProfitEgp} />, capital: () => <Money value={f.payCapitalEgp} /> })}
-          </p>
-        )}
-        <p data-testid="exit-from" className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <p data-testid="exit-from" className="text-xs text-muted-foreground">
           {t('exit.from')}
         </p>
         <FieldLabel label={t('exit.date')} required>
           <DatePicker name="exitedOn" required disableFuture defaultValue={businessToday()} />
         </FieldLabel>
-        <FieldLabel label={t('note')}>
-          <textarea name="note" rows={2} maxLength={500} placeholder={tph('profitDrawNote')} className={inputClass} />
+        <FieldLabel label={t('note')} optional>
+          <textarea name="note" rows={2} maxLength={500} placeholder={tph('profitDrawNote')} className={cn(popupInputClass, 'resize-y')} />
         </FieldLabel>
+        <DialogAlert message={refusal ?? loadProblem} testId="exit-investor-problem" />
       </ValidatedForm>
     </Dialog>
   );
@@ -803,79 +799,36 @@ export function ExitInvestorDialog({
 /** Undo one part taken — profit or capital — once, with a reason. Both go through the same endpoint. */
 export function UndoTakenDialog({ cycleId, taken, onClose }: { cycleId: string; taken: Taken; onClose: () => void }) {
   const t = useTranslations('takeMoney');
-  const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { formatDate } = useDateFormat();
   const { addToast } = useToast();
   const refresh = useRefreshTaken(cycleId);
-  const [reason, setReason] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const sending = useRef(false);
-
-  const run = useMutation({
-    mutationFn: () => api.post(`/profit-draws/${taken.id}/reverse`, { reason: reason.trim() }),
-    onSettled: () => {
-      sending.current = false;
-    },
-    onSuccess: () => {
-      refresh();
-      addToast(t('undoSaved'), 'success');
-      onClose();
-    },
-    onError: (e) => {
-      refresh();
-      setProblem(apiError(e, tc('operationFailed')));
-    },
-  });
 
   return (
-    <Dialog
-      size="sm"
+    <ConfirmDialog
       title={t(`undoTitle${taken.kind}`)}
-      description={t.rich('undoHint', {
-        amount: () => <Money value={taken.amountEgp} />,
-        name: taken.name,
-        day: formatDate(taken.takenOn),
-      })}
-      onClose={onClose}
-      busy={run.isPending}
+      subtitle={`${taken.name} · ${formatDate(taken.takenOn)}`}
+      formId="undo-taken-form"
       cardProps={{ 'data-testid': 'undo-taken-dialog' }}
-      footer={
-        <FormActions
-          form="undo-taken-form"
-          onCancel={onClose}
-          cancelLabel={tc('cancel')}
-          submitLabel={t('undo')}
-          busy={run.isPending}
-          disabled={!reason.trim()}
-        />
-      }
-    >
-      <ValidatedForm
-        id="undo-taken-form"
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!reason.trim() || sending.current) return;
-          sending.current = true;
-          run.mutate();
-        }}
-      >
-        <DialogAlert message={problem} testId="undo-taken-problem" />
-        <FieldLabel label={t('reason')} required>
-          <input
-            name="reason"
-            required
-            maxLength={500}
-            placeholder={tph('reverseReason')}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            className={inputClass}
-          />
-        </FieldLabel>
-      </ValidatedForm>
-    </Dialog>
+      refusalTestId="undo-taken-problem"
+      outcomes={[
+        { kind: 'goesBack', what: t.rich('undoGoesBack', { amount: () => <Money value={taken.amountEgp} /> }) },
+        { kind: 'comesOff', what: t('undoComesOff', { name: taken.name }) },
+        { kind: 'stays', what: t('undoStays') },
+      ]}
+      reason={{ id: 'undo-taken-reason', maxLength: 500, placeholder: tph('reverseReason') }}
+      confirmLabel={t('undo')}
+      onConfirm={async (reason) => {
+        try {
+          await api.post(`/profit-draws/${taken.id}/reverse`, { reason });
+        } finally {
+          refresh();
+        }
+        addToast(t('undoSaved'), 'success');
+        onClose();
+      }}
+      onClose={onClose}
+    />
   );
 }
 

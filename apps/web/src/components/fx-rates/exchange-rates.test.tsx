@@ -155,6 +155,42 @@ describe('the exchange-rate page', () => {
     await waitFor(() => expect(document.querySelector('[data-fx-dialog="edit"]')).toBeNull());
   });
 
+  it('the pop-up says the rate now and how far the typed one moves it; nothing while it is empty, zero or the same', async () => {
+    renderPage();
+    await waitFor(() => expect(rowOf('AED')).toBeTruthy());
+    fireEvent.click(within(rowOf('AED')).getByTestId('edit-rate'));
+    expect(screen.getByTestId('fx-edit-effect').textContent).toBe(`${en.fxRates.rateNow}13.85 EGP`);
+    const type = (value: string) => fireEvent.change(rateInput(), { target: { value } });
+    type('14.05');
+    expect(screen.getByTestId('fx-edit-move').textContent).toBe(`${en.fxRates.rose}0.20 EGP`);
+    type('13.8499');
+    expect(screen.getByTestId('fx-edit-move').textContent).toBe(`${en.fxRates.fell}0.0001 EGP`);
+    for (const none of ['', '0', '13.850', '1.2.3']) {
+      type(none);
+      expect(screen.queryByTestId('fx-edit-move')).toBeNull();
+    }
+  });
+
+  it('a currency with no rate yet: no "now", never a move from zero', async () => {
+    renderPage();
+    await waitFor(() => expect(rowOf('CNY')).toBeTruthy());
+    fireEvent.click(within(rowOf('CNY')).getByTestId('edit-rate'));
+    fireEvent.change(rateInput(), { target: { value: '7' } });
+    expect(screen.queryByTestId('fx-edit-effect')).toBeNull();
+  });
+
+  it('Enter twice saves one rate', async () => {
+    state.answer = () => new Promise(() => {});
+    renderPage();
+    await waitFor(() => expect(rowOf('AED')).toBeTruthy());
+    fireEvent.click(within(rowOf('AED')).getByTestId('edit-rate'));
+    fireEvent.change(rateInput(), { target: { value: '14' } });
+    fireEvent.submit(rateInput().closest('form')!);
+    fireEvent.submit(rateInput().closest('form')!);
+    await waitFor(() => expect(calls).toHaveBeenCalledWith('put', '/currency-rates/AED', { rateToEgp: 14 }));
+    expect(calls.mock.calls.filter(([m]) => m === 'put')).toHaveLength(1);
+  });
+
   it('a refused rate stays in the dialog, translated, with what was typed', async () => {
     state.answer = () => refusal('RATE_TOO_PRECISE', { rate: '13.12345', decimals: 4 });
     renderPage('ar');

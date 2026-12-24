@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCan } from '@/lib/can';
@@ -262,14 +262,7 @@ function LedgerEntryForm({
       bodyClassName="space-y-5"
       footer={
         <>
-          <button data-dialog-cancel=""
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="min-h-11 cursor-pointer rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-0"
-          >
-            {tc('cancel')}
-          </button>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
           <button
             type="submit"
             disabled={pending}

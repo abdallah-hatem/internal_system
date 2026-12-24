@@ -14,9 +14,10 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { FieldLabel, FieldMark, RowAction } from '@/components/ui/fields';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { ChoiceCards } from '@/components/ui/choice-cards';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { BigAmountField, EffectBar, EffectPanel, EffectRow, FooterTotal, FormWithEffect } from '@/components/ui/form-parts';
-import { OutcomeList, type Outcome } from '@/components/ui/outcome-list';
+import type { Outcome } from '@/components/ui/outcome-list';
 import { exchangeResult } from '@/components/lenders/exchange-result';
 // A shop's contract and a friend's plan are split and dated by one rule (§7, §18).
 import { addMonths, splitEqually } from '@/components/sales/contract-plan';
@@ -381,65 +382,28 @@ export function ReasonDialog({
   testId?: string;
 }) {
   const t = useTranslations('lenders');
-  const tc = useTranslations('common');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const refresh = useRefreshLenderData();
-  const once = useOneAtATime();
-  const [reason, setReason] = useState('');
-  const run = useMutation({
-    mutationFn: () => api.post(endpoint, { reason: reason.trim() }),
-    onSuccess: () => {
-      refresh();
-      addToast(successMessage, 'success');
-      onClose();
-    },
-    onError: (e) => addToast(apiError(e, tc('operationFailed')), 'error'),
-  });
   return (
-    <Dialog
+    <ConfirmDialog
       title={title}
       subtitle={name}
-      size="sm"
-      busy={run.isPending}
-      onClose={onClose}
+      outcomes={outcomes}
+      formId="lender-confirm-form"
+      // Three letters: the server's own shortest reason.
+      reason={{ id: 'lender-reason', minLength: 3, placeholder: t('reasonPlaceholder') }}
+      confirmLabel={submitLabel}
       data-testid={testId}
-      footer={
-        <>
-          <DialogCancel onClick={onClose} disabled={run.isPending} label={tc('cancel')} />
-          <DialogPrimary form="lender-confirm-form" destructive pending={run.isPending} label={submitLabel} />
-        </>
-      }
+      onClose={onClose}
+      onConfirm={async (reason) => {
+        await api.post(endpoint, { reason });
+        refresh();
+        addToast(successMessage, 'success');
+        onClose();
+      }}
     >
-      <ValidatedForm
-        id="lender-confirm-form"
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          once(() => run.mutateAsync());
-        }}
-      >
-        <OutcomeList items={outcomes} />
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        <div>
-          <label htmlFor="lender-reason" className="mb-1 block text-sm font-medium text-foreground">
-            {t('reason')}
-            <FieldMark required />
-          </label>
-          <textarea
-            id="lender-reason"
-            name="reason"
-            required
-            minLength={3}
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder={t('reasonPlaceholder')}
-            className={FIELD}
-          />
-        </div>
-      </ValidatedForm>
-    </Dialog>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    </ConfirmDialog>
   );
 }
 

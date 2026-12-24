@@ -1,18 +1,22 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { FileSignature, Loader2, Plus, Scale, Trash2 } from '@/components/ui/icons';
+import { FileSignature, Plus, Scale, Trash2 } from '@/components/ui/icons';
 
 import { api } from '@/lib/api';
-import { useApiError } from '@/lib/api-error';
 import { businessToday } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
+import { selectOnFocusWithin } from '@/lib/select-on-focus';
+import { useDialogSend } from '@/lib/use-dialog-send';
+import { cn } from '@/lib/utils';
 import { useCan } from '@/lib/can';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { DatePicker } from '@/components/ui/date-picker';
+import { EffectPanel, EffectRow, FooterTotal, QtyStepper } from '@/components/ui/form-parts';
+import { popupInputClass } from '@/components/ui/popup-fields';
 import { OrderTotal } from '@/components/sales/value-now';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Money } from '@/components/ui/money';
@@ -196,7 +200,6 @@ export function ContractPlanDialog({
   const tc = useTranslations('common');
   const te = useTranslations('errors');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const { formatMoney } = useNumberFormat();
   const queryClient = useQueryClient();
@@ -275,35 +278,27 @@ export function ContractPlanDialog({
     setHeld((h) => h.map((r, i) => (i < rows.length ? { ...r, amount: equal[i] } : r)));
   };
 
-  // Set on the first click, before React re-renders the button disabled: two
-  // clicks inside one frame would otherwise both see it enabled.
-  const sending = useRef(false);
-  const create = useMutation({
-    mutationFn: () =>
-      api.post(`/sales/orders/${sale.id}/contract-plan`, {
+  const { pending, refusal, send } = useDialogSend(t('createFailed'));
+  const create = () => {
+    if (!ready) return;
+    void send(async () => {
+      await api.post(`/sales/orders/${sale.id}/contract-plan`, {
         // In date order, so the plan's sequence is the order they fall due
         // (the server sorts too; same-day rows keep the order on screen).
         instalments: [...rows]
           .sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0))
           .map((r) => ({ dueOn: r.dueOn, amount: Number(r.amount) })),
-      }),
-    onSuccess: () => {
+      });
       void queryClient.invalidateQueries({ queryKey: ['sale', sale.id] });
       void queryClient.invalidateQueries({ queryKey: ['paymentPlans'] });
       addToast(t('created'), 'success');
       onClose();
       router.push(`/${locale}/sales/${sale.id}/contract`);
-    },
-    onError: (e: unknown) => addToast(apiError(e, t('createFailed')), 'error'),
-    onSettled: () => {
-      sending.current = false;
-    },
-  });
+    });
+  };
 
-  const fieldClass =
-    'w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm';
   const quietButton =
-    'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9';
 
   return (
     <Dialog
@@ -311,46 +306,57 @@ export function ContractPlanDialog({
       subtitle={sale.orderNo}
       onClose={onClose}
       size="lg"
-      busy={create.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'contract-plan-dialog' }}
+      // What the rows come to, and whether that is what remains: in the
+      // footer, so it stays in sight however many rows there are.
+      footerStart={
+        <div data-testid="contract-sum" data-diff={(diffCents / 100).toFixed(2)}>
+          <FooterTotal
+            value={<Money value={sumCents / 100} currency={sale.currency} />}
+            hint={
+              <>
+                <span className="sr-only">{t('sum')}. </span>
+                <span data-testid="contract-difference" className={diffCents === 0 ? 'text-success' : 'font-medium text-destructive'}>
+                  {diffCents === 0
+                    ? t('matches')
+                    : t(diffCents < 0 ? 'short' : 'over', {
+                        amount: formatMoney(Math.abs(diffCents) / 100, sale.currency),
+                      })}
+                </span>
+              </>
+            }
+          />
+        </div>
+      }
       footer={
         <>
-          <button data-dialog-cancel=""
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary
             type="button"
-            onClick={onClose}
-            disabled={create.isPending}
-            className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted disabled:opacity-50"
-          >
-            {tc('cancel')}
-          </button>
-          <button
-            type="button"
-            data-testid="contract-create"
-            onClick={() => {
-              if (!ready || sending.current) return;
-              sending.current = true;
-              create.mutate();
-            }}
-            disabled={!ready || create.isPending}
-            className="main-button inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
-          >
-            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}
-            {t('create')}
-          </button>
+            testId="contract-create"
+            onClick={create}
+            disabled={!ready}
+            pending={pending}
+            label={t('create')}
+          />
         </>
       }
     >
       <div className="space-y-4">
-        <dl className="grid grid-cols-3 gap-2 text-sm">
-          <Figure label={t('total')} value={<OrderTotal total={sale.total} valueNow={sale.valueNowEgp} currency={sale.currency} />} />
-          <Figure label={t('paid')} value={<Money value={paid} currency={sale.currency} />} />
-          <Figure
+        <EffectPanel className="sm:min-h-0">
+          <EffectRow label={t('total')} value={<OrderTotal total={sale.total} valueNow={sale.valueNowEgp} currency={sale.currency} />} />
+          <EffectRow label={t('paid')} value={<Money value={paid} currency={sale.currency} />} />
+          <EffectRow
+            rule
             label={t('remaining')}
-            value={<Money value={remaining} currency={sale.currency} />}
-            testId="contract-remaining"
-            strong
+            value={
+              <span data-testid="contract-remaining">
+                <Money value={remaining} currency={sale.currency} />
+              </span>
+            }
           />
-        </dl>
+        </EffectPanel>
 
         <div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -358,17 +364,21 @@ export function ContractPlanDialog({
               <label htmlFor="contract-count" className="mb-1 block text-sm font-medium text-foreground">
                 {t('count')}
               </label>
-              <input
-                id="contract-count"
-                type="text"
-                inputMode="numeric"
-                data-testid="contract-count"
-                value={countText}
-                placeholder={tph('instalmentCount')}
-                onChange={(e) => setCount(e.target.value)}
-                aria-invalid={!countValid}
-                className={fieldClass}
-              />
+              <span className="contents" {...selectOnFocusWithin}>
+                <QtyStepper
+                  id="contract-count"
+                  of={t('count')}
+                  value={countText}
+                  onChange={setCount}
+                  min={1}
+                  max={MAX_INSTALMENTS}
+                  disabled={pending}
+                  invalid={!countValid}
+                  placeholder={tph('instalmentCount')}
+                  className="w-full sm:h-10 sm:w-full"
+                  inputProps={{ 'data-testid': 'contract-count' }}
+                />
+              </span>
               {!countValid && (
                 <p className="mt-1 text-xs text-destructive" data-testid="contract-count-error">
                   {t('countRange')}
@@ -412,7 +422,7 @@ export function ContractPlanDialog({
           <p className="mb-2 text-sm font-medium text-foreground">{t('schedule')}</p>
           {rows.length > 0 && (
             <div
-              className="grid grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_2.25rem] items-center gap-x-1.5 gap-y-2 text-sm sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] sm:gap-x-2"
+              className="grid rounded-xl border border-border p-3 grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_2.25rem] items-center gap-x-1.5 gap-y-2 text-sm sm:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] sm:gap-x-2"
               data-testid="contract-rows"
             >
               <span className="text-xs text-muted-foreground max-[359px]:hidden">{t('line')}</span>
@@ -428,7 +438,7 @@ export function ContractPlanDialog({
                   onDate={(v) => editRow(row.key, { dueOn: v })}
                   onAmount={(v) => editRow(row.key, { amount: v })}
                   onRemove={() => removeRow(row.key)}
-                  disabled={create.isPending}
+                  disabled={pending}
                 />
               ))}
             </div>
@@ -439,7 +449,7 @@ export function ContractPlanDialog({
               type="button"
               data-testid="contract-add-row"
               onClick={addRow}
-              disabled={!canAdd || create.isPending}
+              disabled={!canAdd || pending}
               className={quietButton}
             >
               <Plus className="h-4 w-4" />
@@ -449,7 +459,7 @@ export function ContractPlanDialog({
               type="button"
               data-testid="contract-split"
               onClick={splitRemaining}
-              disabled={rows.length === 0 || create.isPending}
+              disabled={rows.length === 0 || pending}
               className={quietButton}
             >
               <Scale className="h-4 w-4" />
@@ -469,27 +479,7 @@ export function ContractPlanDialog({
           )}
         </div>
 
-        <div
-          data-testid="contract-sum"
-          data-diff={(diffCents / 100).toFixed(2)}
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
-            diffCents === 0 ? 'border-border bg-muted' : 'border-destructive bg-background'
-          }`}
-        >
-          <span className="text-muted-foreground">
-            {t('sum')}: <Money value={sumCents / 100} currency={sale.currency} className="font-semibold text-foreground" />
-          </span>
-          <span
-            data-testid="contract-difference"
-            className={diffCents === 0 ? 'text-success' : 'font-medium text-destructive'}
-          >
-            {diffCents === 0
-              ? t('matches')
-              : t(diffCents < 0 ? 'short' : 'over', {
-                  amount: formatMoney(Math.abs(diffCents) / 100, sale.currency),
-                })}
-          </span>
-        </div>
+        <DialogAlert message={refusal} testId="contract-refusal" />
       </div>
     </Dialog>
   );
@@ -543,7 +533,7 @@ function ContractRow({
         value={row.amount}
         onChange={onAmount}
         placeholder={tph('money')}
-        className={`w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm ${narrow} max-[359px]:row-start-2`}
+        className={cn(popupInputClass, narrow, 'max-[359px]:row-start-2')}
       />
       <button
         type="button"
@@ -551,31 +541,10 @@ function ContractRow({
         aria-label={t('removeLabel', { n: index + 1 })}
         onClick={onRemove}
         disabled={disabled}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 max-[359px]:col-start-3 max-[359px]:row-span-2 max-[359px]:row-start-1"
+        className="inline-flex h-11 w-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 max-[359px]:col-start-3 max-[359px]:row-span-2 max-[359px]:row-start-1 sm:h-9"
       >
         <Trash2 className="h-4 w-4" />
       </button>
-    </div>
-  );
-}
-
-function Figure({
-  label,
-  value,
-  strong,
-  testId,
-}: {
-  label: string;
-  value: React.ReactNode;
-  strong?: boolean;
-  testId?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-border px-3 py-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd data-testid={testId} className={`tabular-nums ${strong ? 'font-semibold text-foreground' : 'text-foreground'}`}>
-        {value}
-      </dd>
     </div>
   );
 }

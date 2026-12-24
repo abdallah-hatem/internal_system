@@ -30,7 +30,7 @@ import { useAuth } from '@/lib/auth-context';
 import { StatementSummary, type Statement } from '@/components/ledger/statement-summary';
 import { cn } from '@/lib/utils';
 import { DataTable, DataTableSkeletonRow, type Column } from '@/components/ui/data-table';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 
@@ -733,16 +733,10 @@ export default function LedgerPage() {
           }}
           footer={
             <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => {
+              <DialogCancel onClick={() => {
                   setShowReverseModal(false);
                   setSelectedEntry(null);
-                }}
-                className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg"
-              >
-                {tc('cancel')}
-              </button>
+                }} label={tc('cancel')} />
               <button
                 type="submit"
                 disabled={reverseMutation.isPending}

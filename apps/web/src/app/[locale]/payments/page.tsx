@@ -31,7 +31,7 @@ import { useApiError } from '../../../lib/api-error';
 import { useOpenFromQuery } from '../../../lib/open-from-query';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { LoadingStatus } from '@/components/ui/skeleton';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { TabBar } from '@/components/ui/tab-bar';
 import { ContractsList } from '@/components/payments/contracts-list';
 import { ContractsSummary } from '@/components/payments/contracts-summary';
@@ -369,7 +369,7 @@ function PaymentsPageContent() {
           onClose={() => { setShowAllocateModal(false); setSelectedPayment(null); }}
           footer={
             <>
-              <button data-dialog-cancel="" type="button" onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
+              <DialogCancel onClick={() => { setShowAllocateModal(false); setSelectedPayment(null); }} label={tc('cancel')} />
               <button type="submit"
                 form="payments-1-form" disabled={allocateMutation.isPending} className="main-button bg-primary text-primary-foreground justify-center hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer">
                 {allocateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -426,7 +426,7 @@ function PaymentsPageContent() {
           onClose={() => { setShowReverseModal(false); setSelectedPayment(null); }}
           footer={
             <>
-              <button data-dialog-cancel="" type="button" onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} className="px-4 py-2 text-sm text-muted-foreground hover:bg-muted rounded-lg">{tc('cancel')}</button>
+              <DialogCancel onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} label={tc('cancel')} />
               <button type="submit"
                 form="payments-2-form" disabled={reverseMutation.isPending} className="px-4 py-2 text-sm bg-chip-destructive text-white rounded-lg hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-2">
                 {reverseMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -9,7 +9,10 @@ import { useCan } from '@/lib/can';
 import { branchesKey, type CustomerBranch, type CustomerBranches } from '@/lib/customer-branches';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { SwitchField } from '@/components/ui/popup-fields';
+import { useDialogSend } from '@/lib/use-dialog-send';
 import { InputField } from '@/components/ui/fields';
 import { useToast } from '@/components/ui/toast';
 import { Plus, Store } from '@/components/ui/icons';
@@ -90,7 +93,7 @@ export function BranchesCard({
     ]);
 
   const action = useMutation({
-    mutationFn: ({ branch, verb }: { branch: CustomerBranch; verb: 'archive' | 'restore' | 'default' }) =>
+    mutationFn: ({ branch, verb }: { branch: CustomerBranch; verb: 'restore' | 'default' }) =>
       verb === 'default'
         ? api.put(`/customers/${customerId}/branches/${branch.id}`, {
             isDefault: true,
@@ -98,8 +101,7 @@ export function BranchesCard({
         : api.post(`/customers/${customerId}/branches/${branch.id}/${verb}`),
     onSuccess: async (_r, { verb }) => {
       await refresh();
-      setArchiving(null);
-      toast(verb === 'archive' ? t('archived') : verb === 'restore' ? t('restored') : t('saved'), 'success');
+      toast(verb === 'restore' ? t('restored') : t('saved'), 'success');
     },
     onError: (err) => toast(apiError(err, t('saveFailed')), 'error'),
   });
@@ -264,7 +266,7 @@ export function BranchesCard({
           branch={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
           onSaved={() =>
-            void refresh().then(() => {
+            refresh().then(() => {
               setEditing(null);
               toast(t('saved'), 'success');
             })
@@ -273,26 +275,24 @@ export function BranchesCard({
       )}
 
       {archiving && (
-        <Dialog
+        <ConfirmDialog
           title={t('archiveTitle', { name: archiving.name })}
-          description={t('archiveBody')}
-          size="sm"
+          cardProps={{ 'data-testid': 'branch-archive-dialog' }}
+          outcomes={[
+            { kind: 'stops', what: t('archiveStops') },
+            { kind: 'stays', what: t('archiveStays') },
+          ]}
+          confirmLabel={t('archive')}
+          failed={t('saveFailed')}
+          refusalTestId="branch-archive-refusal"
+          onConfirm={async () => {
+            await api.post(`/customers/${customerId}/branches/${archiving.id}/archive`);
+            await refresh();
+            setArchiving(null);
+            toast(t('archived'), 'success');
+          }}
           onClose={() => setArchiving(null)}
-          busy={action.isPending}
-          footer={
-            <>
-              <DialogCancel onClick={() => setArchiving(null)} label={tc('cancel')} />
-              <DialogPrimary
-                type="button"
-                pending={action.isPending}
-                onClick={() => action.mutate({ branch: archiving, verb: 'archive' })}
-                label={t('archive')}
-              />
-            </>
-          }
-        >
-          <span />
-        </Dialog>
+        />
       )}
     </div>
   );
@@ -308,33 +308,29 @@ function BranchDialog({
   customerId: string;
   branch: CustomerBranch | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** Reads the branches again and closes this. */
+  onSaved: () => Promise<unknown>;
 }) {
   const t = useTranslations('branches');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const { pending, refusal, send } = useDialogSend(t('saveFailed'));
   const [isDefault, setIsDefault] = useState(branch?.isDefault ?? false);
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      branch
-        ? api.put(`/customers/${customerId}/branches/${branch.id}`, body)
-        : api.post(`/customers/${customerId}/branches`, body),
-    onSuccess: onSaved,
-    onError: (err) => setRefusal(apiError(err, t('saveFailed'))),
-  });
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    setRefusal(null);
-    save.mutate({
+    const body = {
       name: String(fd.get('name') ?? ''),
       address: String(fd.get('address') ?? ''),
       phone: String(fd.get('phone') ?? ''),
       // Switching the default off only says so when it was the default.
       ...(isDefault ? { isDefault: true } : branch?.isDefault ? { isDefault: false } : {}),
+    };
+    void send(async () => {
+      if (branch) await api.put(`/customers/${customerId}/branches/${branch.id}`, body);
+      else await api.post(`/customers/${customerId}/branches`, body);
+      await onSaved();
     });
   };
 
@@ -343,12 +339,12 @@ function BranchDialog({
       title={branch ? t('edit') : t('add')}
       onClose={onClose}
       onSubmit={submit}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'branch-dialog' }}
       footer={
         <>
-          <DialogCancel onClick={onClose} label={tc('cancel')} />
-          <DialogPrimary pending={save.isPending} label={tc('save')} />
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary pending={pending} label={tc('save')} />
         </>
       }
     >
@@ -379,31 +375,14 @@ function BranchDialog({
         />
         {!branch?.archivedAt && (
           // Never on for you: which branch is the default is the owner's call (§7).
-          // A button with role="switch", typed so it never submits the form.
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isDefault}
+          <SwitchField
+            label={t('isDefault')}
+            hint={t('defaultHint')}
+            checked={isDefault}
+            onChange={(e) => setIsDefault(e.target.checked)}
             data-testid="branch-default-switch"
-            onClick={() => setIsDefault(!isDefault)}
-            className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span
-              className={`relative mt-0.5 inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                isDefault ? 'bg-primary' : 'bg-muted-foreground/40'
-              }`}
-            >
-              <span
-                className={`inline-block size-3 rounded-full bg-background shadow transition-transform duration-150 ${
-                  isDefault ? 'translate-x-3.5 rtl:-translate-x-3.5' : 'translate-x-0.5 rtl:-translate-x-0.5'
-                }`}
-              />
-            </span>
-            <span className="min-w-0 text-sm">
-              <span className="block font-medium text-foreground">{t('isDefault')}</span>
-              <span className="block text-xs text-muted-foreground">{t('defaultHint')}</span>
-            </span>
-          </button>
+            className="rounded-xl border border-border bg-card px-3.5 py-3"
+          />
         )}
         <DialogAlert message={refusal} testId="branch-refusal" />
       </div>

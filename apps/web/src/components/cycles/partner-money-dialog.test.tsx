@@ -124,14 +124,14 @@ const rowText = (el: Element) => {
   copy.querySelectorAll('[data-testid="money-movement-day"]').forEach((n) => n.remove());
   return text(copy);
 };
-const amountOf = (testId: string) => text(screen.getByTestId(testId).querySelector('dd'));
+const amountOf = (testId: string) => text(screen.getByTestId(testId).querySelector('[data-slot="money"]'));
 
 describe('production’s Abdallah on cycle 2 (owner 2026-11-14)', () => {
   it('reads 50,775 + 5,225 for this cycle, 10,000 untied, 66,000 available, −65,862.26 into capital, 137.74 left', async () => {
     wrap();
     const dialog = await screen.findByTestId('partner-money-dialog');
     expect(text(dialog)).toContain("Abdallah's money in CYC-2026-0002");
-    expect(text(dialog)).toContain('What he paid, and what went into the cycle');
+    expect(text(dialog)).toContain('What they paid, and what went into the cycle');
     const forCycle = await screen.findByTestId('money-for-cycle');
     expect(text(forCycle.querySelector('h3'))).toBe('Paid for this cycle56,000.00 EGP');
     const rows = within(forCycle).getAllByTestId('money-movement');
@@ -145,7 +145,7 @@ describe('production’s Abdallah on cycle 2 (owner 2026-11-14)', () => {
       'Aug 15, 2026Paid supplierPaid 65,000 for CYC-2026-0001; his share there is 55,00010,000.00 EGP',
     );
     expect(text(screen.getByTestId('untied-drawn'))).toBe('Drawn into CYC-2026-00029,862.26 EGP');
-    expect(text(screen.getByTestId('untied-still'))).toBe('Still in his account, tied to no cycle137.74 EGP');
+    expect(text(screen.getByTestId('untied-still'))).toBe('Still in their account, tied to no cycle137.74 EGP');
     expect(screen.queryByTestId('untied-other')).toBeNull();
     expect(amountOf('money-available')).toBe('66,000.00 EGP');
     expect(amountOf('money-into-capital')).toBe('-65,862.26 EGP');
@@ -222,7 +222,7 @@ describe('the edges', () => {
     expect(screen.queryByTestId('money-untied')).toBeNull();
     expect(amountOf('money-left')).toBe('400.00 EGP');
     expect(text(screen.getByTestId('money-entered'))).toBe(
-      'Entered directlyContributed without drawing on his account2,000.00 EGP',
+      'Entered directlyContributed without drawing on their account2,000.00 EGP',
     );
     expect(text(screen.getByTestId('money-put-in'))).toBe('Put in so far3,000.00 EGP');
   });

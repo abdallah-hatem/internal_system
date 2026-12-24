@@ -2,11 +2,14 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Loader2 } from '@/components/ui/icons';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
+import { EffectBar, EffectPanel, QtyList } from '@/components/ui/form-parts';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Money } from '@/components/ui/money';
+import { popupInputClass } from '@/components/ui/popup-fields';
+import { cn } from '@/lib/utils';
 import { useNumberFormat } from '@/lib/numbers';
-import { ValidatedForm } from '@/components/ui/validated-form';
+import { useDialogSend } from '@/lib/use-dialog-send';
 import {
   amountFromPct,
   balanceLastPartner,
@@ -17,8 +20,8 @@ import {
 } from '@/lib/funding-split';
 
 /**
- * Each participant's contribution, typed in place on the cycle page (the
- * funding note's Enter amounts, 2026-10-18).
+ * Each participant's contribution, typed by hand (the Funding card's Enter
+ * amounts, 2026-10-18; a pop-up of its own since 2026-10-26).
  *
  * Any split, not only equal (owner 2026-10-19: "it does not have to be
  * equally maybe 30,30,40"). Each core partner's row has an amount and a
@@ -44,28 +47,31 @@ const num = (v: unknown) => Number(v ?? 0);
 const recorded = (p: AmountsParticipant) =>
   num(p.contributionAmount) ? num(p.contributionAmount).toFixed(2) : '';
 
-export function AmountsForm<P extends AmountsParticipant>({
+export function AmountsDialog<P extends AmountsParticipant>({
+  code,
   participants,
   toFund,
   nameOf,
   roleOf,
-  pending,
-  onCancel,
+  onClose,
   onSubmit,
 }: {
+  /** The cycle's code, under the title. */
+  code: string;
   participants: P[];
   /** The server's cost to fund (`toFundEgp`): what the participants fund between them. */
   toFund: number;
   nameOf: (p: P) => string;
   roleOf: (p: P) => string;
-  pending: boolean;
-  onCancel: () => void;
-  onSubmit: (amounts: Record<string, string>) => void;
+  onClose: () => void;
+  /** Saves them and closes; what it throws is said in the pop-up. */
+  onSubmit: (amounts: Record<string, string>) => Promise<unknown>;
 }) {
   const t = useTranslations('cycles');
   const tph = useTranslations('placeholders');
   const { formatNumber } = useNumberFormat();
   const tc = useTranslations('common');
+  const { pending, refusal, send } = useDialogSend(t('amountsFailed'));
 
   const isPartner = (p: AmountsParticipant) => p.participantType === 'CORE_PARTNER';
   const partners = participants.filter(isPartner);
@@ -128,65 +134,84 @@ export function AmountsForm<P extends AmountsParticipant>({
       ? formatNumber(equal[i], { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : tph('money');
 
-  const field =
-    'rounded-lg border border-border px-2 py-1.5 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+  const field = cn(popupInputClass, 'w-full');
 
   return (
-    <ValidatedForm
-      data-testid="amounts-form"
-      className="space-y-3"
+    <Dialog
+      title={t('fundingEnterAmounts')}
+      subtitle={code}
+      onClose={onClose}
+      busy={pending}
+      cardProps={{ 'data-testid': 'amounts-form' }}
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(amounts);
+        void send(() => onSubmit(amounts));
       }}
+      footer={
+        <>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary pending={pending} label={tc('save')} />
+        </>
+      }
+      bodyClassName="space-y-4"
     >
-      <div className="divide-y divide-border">
+      <QtyList>
         {participants.map((p) => (
-          <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-            <label htmlFor={`contribution-${p.id}`} className="min-w-[8rem] flex-1 text-sm text-foreground">
-              <bdi className="font-medium">{nameOf(p)}</bdi>
-              <span className="ms-2 text-xs text-muted-foreground">{roleOf(p)}</span>
+          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3">
+            <label htmlFor={`contribution-${p.id}`} className="min-w-[7rem] flex-1">
+              <bdi className="block text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{nameOf(p)}</bdi>
+              <span className="block text-xs text-muted-foreground">{roleOf(p)}</span>
             </label>
-            <MoneyInput
-              id={`contribution-${p.id}`}
-              data-field={`contribution-${p.id}`}
-              placeholder={isPartner(p) ? exampleAmount(partners.indexOf(p)) : tph('money')}
-              value={isPartner(p) ? rows[p.id]?.amount ?? '' : otherAmounts[p.id] ?? ''}
-              onChange={(raw) =>
-                isPartner(p)
-                  ? typeAmount(p.id, raw)
-                  : setOtherAmounts((prev) => (prev[p.id] === raw ? prev : { ...prev, [p.id]: raw }))
-              }
-              className={`w-36 ${field}`}
-            />
-            {isPartner(p) ? (
-              <span className="inline-flex items-center gap-1">
+            <span className="flex items-center gap-2 max-sm:w-full">
+              <span className="w-36 max-sm:w-auto max-sm:flex-1">
                 <MoneyInput
-                  id={`pct-${p.id}`}
-                  data-field={`pct-${p.id}`}
-                  aria-label={t('amountsPctLabel', { name: nameOf(p) })}
-                  placeholder={base > 0 ? equalPct : tph('percent')}
-                  value={rows[p.id]?.pct ?? ''}
-                  onChange={(raw) => typePct(p.id, raw)}
-                  className={`w-20 ${field}`}
+                  id={`contribution-${p.id}`}
+                  data-field={`contribution-${p.id}`}
+                  placeholder={isPartner(p) ? exampleAmount(partners.indexOf(p)) : tph('money')}
+                  value={isPartner(p) ? rows[p.id]?.amount ?? '' : otherAmounts[p.id] ?? ''}
+                  onChange={(raw) =>
+                    isPartner(p)
+                      ? typeAmount(p.id, raw)
+                      : setOtherAmounts((prev) => (prev[p.id] === raw ? prev : { ...prev, [p.id]: raw }))
+                  }
+                  className={field}
                 />
-                <span className="text-xs text-muted-foreground" aria-hidden="true">%</span>
               </span>
-            ) : (
-              // Keeps the amounts in one column whether or not the row has a %.
-              <span className="w-[6.25rem]" aria-hidden="true" />
-            )}
-          </div>
+              {isPartner(p) ? (
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-20">
+                    <MoneyInput
+                      id={`pct-${p.id}`}
+                      data-field={`pct-${p.id}`}
+                      aria-label={t('amountsPctLabel', { name: nameOf(p) })}
+                      placeholder={base > 0 ? equalPct : tph('percent')}
+                      value={rows[p.id]?.pct ?? ''}
+                      onChange={(raw) => typePct(p.id, raw)}
+                      className={field}
+                    />
+                  </span>
+                  <span className="w-3 text-xs text-muted-foreground" aria-hidden="true">%</span>
+                </span>
+              ) : (
+                // Keeps the amounts in one column whether or not the row has a %.
+                <span className="w-24" aria-hidden="true" />
+              )}
+            </span>
+          </li>
         ))}
-      </div>
+      </QtyList>
 
-      <div className="space-y-0.5 text-xs">
+      <EffectPanel className="sm:min-h-0">
+        <EffectBar
+          parts={[{ value: enteredCents / 100, tone: gapCents === 0 ? 'good' : gapCents > 0 ? 'info' : 'bad' }]}
+          total={toFund}
+        />
         <p data-testid="amounts-total" className="text-muted-foreground">
           {t.rich('amountsTotal', {
-            entered: () => <Money value={enteredCents / 100} className="font-medium text-foreground" />,
-            toFund: () => <Money value={toFund} className="font-medium text-foreground" />,
+            entered: () => <Money value={enteredCents / 100} className="font-semibold text-foreground" />,
+            toFund: () => <Money value={toFund} className="font-semibold text-foreground" />,
           })}{' '}
-          <span data-testid="amounts-gap" className={gapCents === 0 ? 'text-success' : 'text-accent-700'}>
+          <span data-testid="amounts-gap" className={gapCents === 0 ? 'text-success' : gapCents > 0 ? 'text-warning' : 'text-destructive'}>
             {gapCents === 0
               ? t('amountsMatch')
               : gapCents > 0
@@ -195,25 +220,12 @@ export function AmountsForm<P extends AmountsParticipant>({
           </span>
         </p>
         {anyPct && Math.round(pctSum * 100) !== 10000 && (
-          <p data-testid="amounts-pct-warning" className="text-accent-700">
+          <p data-testid="amounts-pct-warning" className="text-warning">
             {t('amountsPctNot100', { total: pctSum.toFixed(2) })}
           </p>
         )}
-      </div>
-
-      <div className="flex justify-end gap-3">
-        <button data-dialog-cancel="" type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted">
-          {tc('cancel')}
-        </button>
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-700 disabled:opacity-50"
-        >
-          {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {tc('save')}
-        </button>
-      </div>
-    </ValidatedForm>
+      </EffectPanel>
+      <DialogAlert message={refusal} />
+    </Dialog>
   );
 }

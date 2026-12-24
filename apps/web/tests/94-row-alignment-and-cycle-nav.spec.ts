@@ -312,9 +312,9 @@ test.describe('Change status lives on the cycle\'s page', () => {
     const dialog = page.getByTestId('change-status-dialog');
     await expect(dialog).toBeVisible();
     // Only the moves the server allows from PLANNING.
-    await expect(dialog.locator('[data-status]')).toHaveCount(2);
-    await expect(dialog.locator('[data-status="FUNDING"]')).toBeVisible();
-    await expect(dialog.locator('[data-status="CANCELLED"]')).toBeVisible();
+    await expect(dialog.getByTestId('choice-card')).toHaveCount(2);
+    await expect(dialog.locator('[data-value="FUNDING"]')).toBeVisible();
+    await expect(dialog.locator('[data-value="CANCELLED"]')).toBeVisible();
     await dialog.getByRole('button', { name: en.common.cancel, exact: true }).click();
     await expect(dialog).toBeHidden();
     expect(posts).toEqual([]);
@@ -322,7 +322,8 @@ test.describe('Change status lives on the cycle\'s page', () => {
 
     // Now move it.
     await page.getByTestId('change-status').click();
-    await dialog.locator('[data-status="FUNDING"]').click();
+    await dialog.locator('[data-value="FUNDING"]').click();
+    await dialog.getByTestId('change-status-go').click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(en.cycles.statusUpdated)).toBeVisible();
     await expect(page.getByTestId('cycle-status')).toHaveText(en.codes.cycleStatus.FUNDING);
@@ -331,8 +332,8 @@ test.describe('Change status lives on the cycle\'s page', () => {
 
     // The second visit offers FUNDING's moves, not PLANNING's.
     await page.getByTestId('change-status').click();
-    await expect(dialog.locator('[data-status="FUNDING"]')).toHaveCount(0);
-    await expect(dialog.locator('[data-status="PURCHASING"]')).toBeVisible();
+    await expect(dialog.locator('[data-value="FUNDING"]')).toHaveCount(0);
+    await expect(dialog.locator('[data-value="PURCHASING"]')).toBeVisible();
     await page.keyboard.press('Escape');
   });
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/i18n/locales/en.json';
-import { AmountsForm, type AmountsParticipant } from './amounts-form';
+import { AmountsDialog, type AmountsParticipant } from './amounts-form';
 
 /**
  * "Enter amounts" with a percentage beside each partner (owner 2026-10-19:
@@ -29,16 +29,16 @@ const investor = (contribution: string): AmountsParticipant & { name: string } =
 });
 
 function mount(participants: (AmountsParticipant & { name: string })[], toFund: number) {
-  const onSubmit = vi.fn();
+  const onSubmit = vi.fn<(amounts: Record<string, string>) => Promise<void>>(() => Promise.resolve());
   const ui = (ps: typeof participants) => (
     <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
-      <AmountsForm
+      <AmountsDialog
+        code="CYC-1"
         participants={ps}
         toFund={toFund}
         nameOf={(p) => p.name}
         roleOf={(p) => p.participantType}
-        pending={false}
-        onCancel={() => {}}
+        onClose={() => {}}
         onSubmit={onSubmit}
       />
     </NextIntlClientProvider>

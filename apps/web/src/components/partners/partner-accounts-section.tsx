@@ -19,6 +19,7 @@ import {
   RecordAdvanceDialog,
   ReverseMovementDialog,
   WithdrawDialog,
+  type AccountMovement,
   type PartnerAccount,
 } from './account-dialogs';
 
@@ -58,7 +59,7 @@ export function PartnerAccountsSection({ partnerId }: { partnerId?: string }) {
     .map((c) => ({ id: c.id, code: c.label, currency: c.currency ?? 'EGP', status: c.status }));
   const [advanceFor, setAdvanceFor] = useState<string | null>(null);
   const [withdrawFrom, setWithdrawFrom] = useState<PartnerAccount | null>(null);
-  const [reversing, setReversing] = useState<{ partnerUserId: string; movementId: string } | null>(null);
+  const [reversing, setReversing] = useState<{ account: PartnerAccount; movement: AccountMovement } | null>(null);
 
   if (!canRead) return null;
   const accounts = data ?? [];
@@ -116,7 +117,7 @@ export function PartnerAccountsSection({ partnerId }: { partnerId?: string }) {
               profile={!!partnerId}
               onAdvance={() => setAdvanceFor(a.partnerUserId)}
               onWithdraw={() => setWithdrawFrom(a)}
-              onReverse={(movementId) => setReversing({ partnerUserId: a.partnerUserId, movementId })}
+              onReverse={(movement) => setReversing({ account: a, movement })}
             />
           ))}
         </div>
@@ -124,7 +125,7 @@ export function PartnerAccountsSection({ partnerId }: { partnerId?: string }) {
 
       {advanceFor && (
         <RecordAdvanceDialog
-          partners={accounts.filter((a) => a.active).map((a) => ({ partnerUserId: a.partnerUserId, name: a.name }))}
+          partners={accounts.filter((a) => a.active).map((a) => ({ partnerUserId: a.partnerUserId, name: a.name, balanceEgp: a.balanceEgp }))}
           partnerUserId={advanceFor}
           cycles={openCycles}
           onClose={() => setAdvanceFor(null)}
@@ -133,8 +134,8 @@ export function PartnerAccountsSection({ partnerId }: { partnerId?: string }) {
       {withdrawFrom && <WithdrawDialog account={withdrawFrom} onClose={() => setWithdrawFrom(null)} />}
       {reversing && (
         <ReverseMovementDialog
-          partnerUserId={reversing.partnerUserId}
-          movementId={reversing.movementId}
+          account={reversing.account}
+          movement={reversing.movement}
           onClose={() => setReversing(null)}
         />
       )}
@@ -155,7 +156,7 @@ function AccountCard({
   profile: boolean;
   onAdvance: () => void;
   onWithdraw: () => void;
-  onReverse: (movementId: string) => void;
+  onReverse: (movement: AccountMovement) => void;
 }) {
   const t = useTranslations('accounts');
   const locale = useLocale();
@@ -337,7 +338,7 @@ function AccountCard({
                         data-testid="reverse-movement"
                         title={t('reverse')}
                         aria-label={t('reverse')}
-                        onClick={() => onReverse(m.id)}
+                        onClick={() => onReverse(m)}
                         className="ms-auto inline-grid size-7 cursor-pointer place-items-center rounded-md hover:bg-muted hover:text-foreground"
                       >
                         <RotateCcw className="size-3.5" />

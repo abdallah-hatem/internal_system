@@ -46,7 +46,7 @@ import { downloadCsv, datedFilename } from '@/lib/export-csv';
 import { businessToday } from '@/lib/dates';
 import { Download } from '@/components/ui/icons';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { ContractPlanDialog } from '@/components/sales/contract-plan';
 import { AdjustPriceDialog } from '@/components/sales/adjust-price';
 import { OrderDetailsDialog, type SaleOrder } from '@/components/sales/order-details-dialog';
@@ -934,13 +934,7 @@ function SalesPageContent() {
           }}
           footer={
             <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setWritingOffSamples(null)}
-                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
-              >
-                {tc('cancel')}
-              </button>
+              <DialogCancel onClick={() => setWritingOffSamples(null)} label={tc('cancel')} />
               <button
                 type="submit"
                 data-testid="samples-write-off-confirm"
@@ -1041,13 +1035,7 @@ function SalesPageContent() {
           size="lg"
           footer={
             <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setReturningOrder(null)}
-                className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg"
-              >
-                {tc('cancel')}
-              </button>
+              <DialogCancel onClick={() => setReturningOrder(null)} label={tc('cancel')} />
               <button
                 type="submit"
                 form="sales-4-form"

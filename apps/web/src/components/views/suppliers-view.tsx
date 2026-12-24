@@ -74,7 +74,6 @@ export default function SuppliersPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/suppliers/${id}`),
     onSuccess: () => saved(t('deleteSuccess'), () => setDeleting(null)),
-    onError: (e) => addToast(apiError(e, t('deleteFailed')), 'error'),
   });
 
   return (
@@ -124,7 +123,7 @@ export default function SuppliersPage() {
             confirmLabel: tc('delete'),
             // Said here, and refused by the server: the stock's cost traces back to them.
             blocked: orderCount(deleting) > 0 ? t('deleteBlocked') : null,
-            pending: deleteMutation.isPending,
+            failed: t('deleteFailed'),
             onConfirm: () => deleteMutation.mutateAsync(deleting.id),
             onClose: () => setDeleting(null),
           }

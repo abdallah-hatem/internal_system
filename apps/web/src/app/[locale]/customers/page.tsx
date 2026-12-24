@@ -19,7 +19,7 @@ import { ENTITY_FORMS } from '@/components/entities/entity-forms';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingStatus, SkeletonGroup, repeat } from '@/components/ui/skeleton';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { CustomersSummary } from '@/components/summary/tab-summaries';
 import { RecordPaymentDialog } from '@/components/payments/RecordPaymentDialog';
@@ -225,13 +225,7 @@ function CustomersPageContent() {
           onClose={() => setShowCreateModal(false)}
           footer={
             <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
-              >
-                {tc('cancel')}
-              </button>
+              <DialogCancel onClick={() => setShowCreateModal(false)} label={tc('cancel')} />
               <button
                 type="submit"
                 form="customers-1-form"
@@ -258,13 +252,7 @@ function CustomersPageContent() {
           onClose={() => setEditingCustomer(null)}
           footer={
             <>
-              <button data-dialog-cancel=""
-                type="button"
-                onClick={() => setEditingCustomer(null)}
-                className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground hover:bg-muted"
-              >
-                {tc('cancel')}
-              </button>
+              <DialogCancel onClick={() => setEditingCustomer(null)} label={tc('cancel')} />
               <button
                 type="submit"
                 form="customers-3-form"

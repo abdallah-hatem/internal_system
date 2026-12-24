@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PackageX, Undo2 } from '@/components/ui/icons';
@@ -15,8 +15,12 @@ import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useToast } from '@/components/ui/toast';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
-import { qtyInputClass } from '@/components/shipment/ShipmentDialog';
+import { FieldLabel, FieldMark } from '@/components/ui/fields';
+import { EffectPanel, QtyStepper } from '@/components/ui/form-parts';
+import { popupInputClass } from '@/components/ui/popup-fields';
+import { cn } from '@/lib/utils';
 
 /** One damage as `GET /cycles/:id/damages` sends it (§3, 2026-11-28). */
 export interface StockDamage {
@@ -223,96 +227,84 @@ export function MarkDamagedDialog({
     onClose();
   };
 
+  // The question the dialog opens on, ready to type.
+  useEffect(() => document.getElementById('damage-qty')?.focus({ preventScroll: true }), []);
+
+  const loss = n && n > 0 ? Math.round(n * unit * 100) / 100 : 0;
   return (
     <Dialog
       data-shipment-dialog="mark-damaged"
-      size="sm"
       title={t('markTitle')}
-      subtitle={cycleCode}
+      subtitle={`${name} · ${t('onShelf', { count: formatNumber(available) })}`}
       onClose={onClose}
       busy={pending}
       onSubmit={(e) => void submit(e)}
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('save')} destructive />
+          <DialogPrimary pending={pending} icon={null} label={t('save')} destructive />
         </>
       }
       bodyClassName="space-y-4"
     >
-      <p className="text-sm text-muted-foreground">{t('markHint')}</p>
-      <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-        <p className="break-words font-medium text-foreground">
-          <LatinText>{name}</LatinText>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {t('onShelf', { count: formatNumber(available) })} · <Money value={unit} />
-        </p>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="damage-qty" className="min-w-0 text-sm font-semibold text-foreground">
+          {t('qty')}
+          <FieldMark required />
+        </label>
+        <QtyStepper
+          id="damage-qty"
+          of={name}
+          value={qty}
+          onChange={(v) => {
+            setQty(v);
+            setRefusal(null);
+          }}
+          max={available}
+          invalid={n === null || n > available}
+          placeholder={tph('quantitySmall')}
+          inputProps={{ 'data-testid': 'damage-qty' }}
+        />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="damage-qty" className="mb-1 block text-sm font-medium text-foreground">
-            {t('qty')}
-            <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-          </label>
-          <input
-            id="damage-qty"
-            data-testid="damage-qty"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            autoFocus
-            placeholder={tph('quantitySmall')}
-            value={qty}
-            onChange={(e) => {
-              setQty(e.target.value);
-              setRefusal(null);
-            }}
-            className={qtyInputClass}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
-            {t('damagedOn')}
-            <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-          </label>
-          <DatePicker
-            name="damagedOn"
-            required
-            disableFuture
-            min={received}
-            value={damagedOn}
-            onChange={(v) => setDamagedOn(v || businessToday())}
-          />
-        </div>
-      </div>
+      <FieldLabel label={t('damagedOn')} required>
+        <DatePicker
+          name="damagedOn"
+          required
+          disableFuture
+          min={received}
+          value={damagedOn}
+          onChange={(v) => setDamagedOn(v || businessToday())}
+        />
+      </FieldLabel>
       <div>
         <label htmlFor="damage-note" className="mb-1 block text-sm font-medium text-foreground">
           {t('note')}
+          <FieldMark />
         </label>
-        <input
+        <textarea
           id="damage-note"
           data-testid="damage-note"
-          type="text"
+          rows={2}
           maxLength={500}
           placeholder={tph('damageNote')}
+          dir={note ? 'auto' : undefined}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
+          className={cn(popupInputClass, 'resize-y')}
         />
       </div>
-      <p data-testid="damage-cost" className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-muted-foreground">{t('cost')}</span>
-        <span dir="ltr" className="inline-block whitespace-nowrap font-medium text-foreground">
-          {n && n > 0 ? (
-            <>
-              {formatNumber(n)} × <Money value={unit} /> = <Money value={Math.round(n * unit * 100) / 100} />
-            </>
-          ) : (
-            <Money value={0} />
-          )}
-        </span>
-      </p>
+      <EffectPanel className="sm:min-h-0">
+        <p data-testid="damage-cost" className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-foreground">{t('lossFor', { cycle: cycleCode })}</span>
+          <Money
+            value={loss}
+            className={cn('font-display text-2xl leading-none font-extrabold tabular-nums', loss > 0 ? 'text-destructive' : 'text-muted-foreground')}
+          />
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {t.rich('lossHint', { unit: () => <Money value={unit} /> })}
+        </p>
+      </EffectPanel>
       <DialogAlert message={refusal} />
     </Dialog>
   );
@@ -409,77 +401,35 @@ export function CycleDamagesSection({ cycleId }: { cycleId: string }) {
 function UndoDamageDialog({ damage, onClose }: { damage: StockDamage; onClose: () => void }) {
   const t = useTranslations('damages');
   const tph = useTranslations('placeholders');
-  const tc = useTranslations('common');
   const locale = useLocale();
-  const apiError = useApiError();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { formatNumber } = useNumberFormat();
-  const [reason, setReason] = useState('');
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const running = useRef(false);
   const product = localName({ name: damage.productName, nameAr: damage.productNameAr }, locale) || damage.productName;
-
-  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (running.current) return;
-    if (!reason.trim()) return setRefusal(t('reasonRequired'));
-    running.current = true;
-    setPending(true);
-    setRefusal(null);
-    try {
-      await api.post(`/inventory/damages/${damage.id}/undo`, { reason: reason.trim() });
-    } catch (err) {
-      setRefusal(apiError(err, t('undoFailed')));
-      running.current = false;
-      setPending(false);
-      return;
-    }
-    for (const key of DAMAGE_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
-    toast.success(t('undoDone'));
-    onClose();
-  };
+  const units = formatNumber(Number(damage.qty));
 
   return (
-    <Dialog
+    <ConfirmDialog
       data-shipment-dialog="undo-damage"
-      size="sm"
       title={t('undoTitle')}
-      subtitle={`${product} × ${formatNumber(Number(damage.qty))}`}
+      subtitle={`${product} × ${units}`}
+      outcomes={[
+        { kind: 'goesBack', what: t('undoGoesBack', { count: Number(damage.qty), n: units }) },
+        {
+          kind: 'comesOff', what: t.rich('undoComesOff', { loss: () => <Money value={damage.costEgp} /> }),
+        },
+        { kind: 'stays', what: t('undoStays') },
+      ]}
+      reason={{ id: 'damage-undo-reason', testId: 'damage-undo-reason', maxLength: 500, placeholder: tph('damageUndoReason') }}
+      confirmLabel={t('undo')}
+      failed={t('undoFailed')}
+      onConfirm={async (reason) => {
+        await api.post(`/inventory/damages/${damage.id}/undo`, { reason });
+        for (const key of DAMAGE_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
+        toast.success(t('undoDone'));
+        onClose();
+      }}
       onClose={onClose}
-      busy={pending}
-      onSubmit={(e) => void submit(e)}
-      footer={
-        <>
-          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <DialogPrimary pending={pending} label={t('undo')} />
-        </>
-      }
-      bodyClassName="space-y-4"
-    >
-      <p className="text-sm text-muted-foreground">{t('undoHint')}</p>
-      <div>
-        <label htmlFor="damage-undo-reason" className="mb-1 block text-sm font-medium text-foreground">
-          {t('reason')}
-          <span aria-hidden="true" className="ms-1 text-destructive">*</span>
-        </label>
-        <input
-          id="damage-undo-reason"
-          data-testid="damage-undo-reason"
-          type="text"
-          maxLength={500}
-          placeholder={tph('damageUndoReason')}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            setRefusal(null);
-          }}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
-        />
-      </div>
-      <DialogAlert message={refusal} />
-    </Dialog>
+    />
   );
 }

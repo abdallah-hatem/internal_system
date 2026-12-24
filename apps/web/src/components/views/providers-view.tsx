@@ -75,7 +75,6 @@ export default function ProvidersPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/providers/${id}`),
     onSuccess: () => saved(t('deleteSuccess'), () => setDeleting(null)),
-    onError: (e) => addToast(apiError(e, t('deleteFailed')), 'error'),
   });
 
   return (
@@ -125,7 +124,7 @@ export default function ProvidersPage() {
             confirmLabel: tc('delete'),
             // Said here, and refused by the server.
             blocked: (deleting._count?.shippingLegs ?? 0) > 0 ? t('deleteBlocked') : null,
-            pending: deleteMutation.isPending,
+            failed: t('deleteFailed'),
             onConfirm: () => deleteMutation.mutateAsync(deleting.id),
             onClose: () => setDeleting(null),
           }

@@ -2,24 +2,29 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useApiError } from '@/lib/api-error';
 import { useCurrencyRates } from '@/lib/currency-rates';
 import { businessToday } from '@/lib/dates';
+import { egpAtRate } from '@/lib/egp-at-rate';
+import { useDialogSend } from '@/lib/use-dialog-send';
 import { useToast } from '@/components/ui/toast';
-import { Dialog } from '@/components/ui/dialog';
+import { fundingPct } from '@/components/cycles/funding-summary';
+import { ChoiceCards } from '@/components/ui/choice-cards';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { Money } from '@/components/ui/money';
-import { MoneyInput } from '@/components/ui/money-input';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Select } from '@/components/ui/select';
 import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
-import { FieldLabel, FormActions } from '@/components/ui/fields';
+import { FieldLabel, FieldMark } from '@/components/ui/fields';
+import { BigAmountField, EffectBar, EffectPanel, EffectRow, FormWithEffect } from '@/components/ui/form-parts';
+import { FillButton, popupInputClass } from '@/components/ui/popup-fields';
 import { ValidatedForm } from '@/components/ui/validated-form';
 
 /**
  * The dialogs a partner's running account needs (BUSINESS_LOGIC §8, owner
- * 2026-10-25): record a payment he made to a supplier (an advance), take
+ * 2026-10-25): record a payment they made to a supplier (an advance), take
  * money out, reverse an entry, set a cycle's funding target. Opened from the
  * Partners page and the cycle's funding panel alike — one form each. Every
  * rule (never below zero, no future date, the rate) is the server's; the
@@ -72,10 +77,19 @@ export function useRefreshAccounts() {
   };
 }
 
-const inputClass =
-  'w-full rounded-lg border border-border px-3 py-2 text-start text-sm focus:outline-none focus:ring-2 focus:ring-primary-500';
+/** The form's own line for a refusal, or a note, as the server takes it. */
+const optional = (value: FormDataEntryValue | null) => ((value as string) || '').trim() || undefined;
 
-/** He paid a supplier for a cycle from his own pocket. */
+function NoteInput({ placeholder }: { placeholder: string }) {
+  const t = useTranslations('accounts');
+  return (
+    <FieldLabel label={t('note')} optional>
+      <input name="note" maxLength={500} placeholder={placeholder} className={popupInputClass} />
+    </FieldLabel>
+  );
+}
+
+/** They paid a supplier for a cycle from their own pocket. */
 export function RecordAdvanceDialog({
   partners,
   partnerUserId,
@@ -83,10 +97,11 @@ export function RecordAdvanceDialog({
   cycleId,
   onClose,
 }: {
-  partners: { partnerUserId: string; name: string }[];
-  /** Preselected partner; the picker stays to change it. */
+  /** Who may have paid, each with what their account holds now (`balanceEgp`). */
+  partners: { partnerUserId: string; name: string; balanceEgp: string }[];
+  /** Preselected partner; the cards stay to change it. */
   partnerUserId?: string;
-  /** The cycles he may have paid for, each with its currency. */
+  /** The cycles they may have paid for, each with its currency. */
   cycles: { id: string; code: string; currency: string }[];
   /** A fixed cycle (from the cycle's own page): no cycle picker. */
   cycleId?: string;
@@ -95,35 +110,35 @@ export function RecordAdvanceDialog({
   const t = useTranslations('accounts');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const refresh = useRefreshAccounts();
   const rates = useCurrencyRates();
   const [who, setWho] = useState(partnerUserId ?? '');
   const [cycle, setCycle] = useState(cycleId ?? '');
   const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<string | null>(null);
+  const [rate, setRate] = useState('');
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('advanceFailed'));
   const chosen = cycles.find((c) => c.id === cycle);
   const currencies = [...new Set(['EGP', ...(chosen ? [chosen.currency] : []), ...Object.keys(rates)])];
-  const name = partners.find((p) => p.partnerUserId === who)?.name ?? '';
-
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post(`/partner-accounts/${who}/advances`, body),
-    onSuccess: () => {
-      refresh();
-      addToast(t('advanceSaved', { name }), 'success');
-      onClose();
-    },
-    onError: (e) => addToast(apiError(e, t('advanceFailed')), 'error'),
-  });
+  const paidIn = currency ?? chosen?.currency ?? 'EGP';
+  const partner = partners.find((p) => p.partnerUserId === who);
+  const adds = egpAtRate(amount, rate);
 
   return (
     <Dialog
+      size="wide"
       title={t('advanceTitle')}
-      description={t('advanceHint')}
+      subtitle={cycleId ? chosen?.code : undefined}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'record-advance-dialog' }}
-      footer={<FormActions form="record-advance-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={t('recordPayment')} busy={save.isPending} />}
+      footer={
+        <>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary form="record-advance-form" pending={pending} label={t('recordPayment')} />
+        </>
+      }
     >
       <ValidatedForm
         id="record-advance-form"
@@ -131,96 +146,172 @@ export function RecordAdvanceDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
-          const rate = fd.get('fxRateToEgp');
-          save.mutate({
+          const typedRate = fd.get('fxRateToEgp');
+          const body = {
             cycleId: cycle,
             amount: Number(amount),
             currency: fd.get('currency') || 'EGP',
-            ...(rate ? { fxRateToEgp: Number(rate) } : {}),
+            ...(typedRate ? { fxRateToEgp: Number(typedRate) } : {}),
             paidOn: (fd.get('paidOn') as string) || undefined,
-            note: ((fd.get('note') as string) || '').trim() || undefined,
+            note: optional(fd.get('note')),
+          };
+          void send(async () => {
+            await api.post(`/partner-accounts/${who}/advances`, body);
+            refresh();
+            addToast(t('advanceSaved', { name: partner?.name ?? '' }), 'success');
+            onClose();
           });
         }}
       >
-        <div className="field-row grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FieldLabel label={t('partner')} required>
-            <Select
-              name="partner"
-              required
-              value={who}
-              onChange={setWho}
-              placeholder={tph('choosePerson')}
-              options={partners.map((p) => ({ value: p.partnerUserId, label: p.name }))}
-            />
-          </FieldLabel>
+        <FormWithEffect
+          effect={
+            <EffectPanel title={t('theAccount')} testId="advance-effect">
+              {partner && <EffectRow label={t('before')} value={<Money value={partner.balanceEgp} />} />}
+              <EffectRow
+                testId="advance-adds"
+                label={t('thisAdds')}
+                tone={adds ? 'good' : 'plain'}
+                value={adds === null ? '—' : <Money value={adds} />}
+              />
+              {partner && adds !== null && (
+                <EffectRow
+                  rule
+                  testId="advance-after"
+                  label={t('after')}
+                  value={<Money value={Math.round((Number(partner.balanceEgp) + adds) * 100) / 100} />}
+                />
+              )}
+              <p className="text-xs text-muted-foreground">
+                {chosen ? t.rich('countsTowards', { cycle: () => <bdi>{chosen.code}</bdi> }) : t('cashStays')}
+              </p>
+            </EffectPanel>
+          }
+        >
+          <BigAmountField
+            id="advance-amount"
+            name="amount"
+            required
+            label={t('amountPaid')}
+            value={amount}
+            onChange={(v) => {
+              setAmount(v);
+              setRefusal(null);
+            }}
+            currency={paidIn}
+            placeholder={tph('money')}
+          />
+          <ChoiceCards
+            name="partner"
+            compact
+            required
+            columns="grid-cols-2 sm:grid-cols-3"
+            legend={
+              <>
+                {t('whoPaid')}
+                <FieldMark required />
+              </>
+            }
+            value={who}
+            onChange={(v) => {
+              setWho(v);
+              setRefusal(null);
+            }}
+            options={partners.map((p) => ({ value: p.partnerUserId, label: p.name }))}
+          />
           {!cycleId && (
-            <FieldLabel label={t('cycle')} required>
+            <FieldLabel label={t('forCycle')} required>
               <Select
                 name="cycle"
                 required
                 value={cycle}
-                onChange={setCycle}
+                onChange={(v) => {
+                  setCycle(v);
+                  setCurrency(null);
+                  setRefusal(null);
+                }}
                 placeholder={tph('chooseCycle')}
                 searchPlaceholder={tph('searchCycles')}
                 options={cycles.map((c) => ({ value: c.id, label: c.code, hint: c.currency }))}
               />
             </FieldLabel>
           )}
-        </div>
-        <div>
-          <label htmlFor="advance-amount" className="mb-1 block text-sm font-medium text-foreground">
-            {t('amountPaid')}
-            <span className="ms-1 text-destructive">*</span>
-          </label>
-          <MoneyInput id="advance-amount" name="amount" required value={amount} onChange={setAmount} placeholder={tph('money')} className={inputClass} />
-        </div>
-        {/* Keyed by the cycle, so picking another cycle starts its currency over. */}
-        <CurrencyRateFields
-          key={chosen?.id ?? 'none'}
-          rateName="fxRateToEgp"
-          currencies={currencies}
-          defaultCurrency={chosen?.currency ?? 'EGP'}
-          currencyLabel={t('currency')}
-          rateLabel={t('rate')}
-          required
-        />
-        <FieldLabel label={t('datePaid')} required>
-          <DatePicker name="paidOn" required disableFuture defaultValue={businessToday()} />
-        </FieldLabel>
-        <FieldLabel label={t('note')}>
-          <input name="note" maxLength={500} placeholder={tph('accountNote')} className={inputClass} />
-        </FieldLabel>
+          {/* Keyed by the cycle, so picking another cycle starts its currency over. */}
+          <CurrencyRateFields
+            key={chosen?.id ?? 'none'}
+            rateName="fxRateToEgp"
+            currencies={currencies}
+            defaultCurrency={chosen?.currency ?? 'EGP'}
+            currencyLabel={t('currency')}
+            rateLabel={t('rate')}
+            required
+            onCurrencyChange={setCurrency}
+            onRateChange={setRate}
+            trail={
+              <FieldLabel label={t('datePaid')} required>
+                <DatePicker name="paidOn" required disableFuture defaultValue={businessToday()} />
+              </FieldLabel>
+            }
+          />
+          <NoteInput placeholder={tph('advanceNote')} />
+        </FormWithEffect>
+        <DialogAlert message={refusal} />
       </ValidatedForm>
     </Dialog>
   );
 }
 
-/** Money he takes out of his account, never more than it holds. */
+/**
+ * What is typed off what can be taken, and what is left. Nobody goes below
+ * zero: past what there is, it says how far past, never a balance under zero.
+ */
+export function TakingRows({ can, amount, testId }: { can: number; amount: string; testId: string }) {
+  const t = useTranslations('accounts');
+  const taking = Number(amount) || 0;
+  const left = Math.round((can - taking) * 100) / 100;
+  return (
+    <>
+      <EffectRow
+        testId={`${testId}-taking`}
+        label={t('takingNow')}
+        tone={taking > 0 ? 'bad' : 'plain'}
+        value={<Money value={taking > 0 ? -taking : 0} />}
+      />
+      <EffectRow
+        rule
+        testId={`${testId}-left`}
+        label={left < 0 ? t('tooMuchBy') : t('leftAfter')}
+        tone={left < 0 ? 'bad' : 'plain'}
+        value={<Money value={Math.abs(left)} />}
+      />
+    </>
+  );
+}
+
+/** Money they take out of their account, never more than it holds. */
 export function WithdrawDialog({ account, onClose }: { account: PartnerAccount; onClose: () => void }) {
   const t = useTranslations('accounts');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const refresh = useRefreshAccounts();
   const [amount, setAmount] = useState('');
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post(`/partner-accounts/${account.partnerUserId}/withdrawals`, body),
-    onSuccess: () => {
-      refresh();
-      addToast(t('withdrawSaved', { name: account.name }), 'success');
-      onClose();
-    },
-    onError: (e) => addToast(apiError(e, t('withdrawFailed')), 'error'),
-  });
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('withdrawFailed'));
+  const canTake = Math.max(Number(account.untiedEgp ?? account.balanceEgp), 0);
+
   return (
     <Dialog
-      title={t('withdrawTitle', { name: account.name })}
-      description={t.rich('withdrawHint', { amount: () => <Money value={Math.max(Number(account.untiedEgp ?? account.balanceEgp), 0)} /> })}
+      size="wide"
+      title={t('takeOut')}
+      subtitle={t('accountOf', { name: account.name })}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'withdraw-dialog' }}
-      footer={<FormActions form="withdraw-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={t('takeOut')} busy={save.isPending} />}
+      footer={
+        <>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          <DialogPrimary form="withdraw-form" pending={pending} label={t('takeItOut')} />
+        </>
+      }
     >
       <ValidatedForm
         id="withdraw-form"
@@ -228,26 +319,60 @@ export function WithdrawDialog({ account, onClose }: { account: PartnerAccount; 
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
-          save.mutate({
+          const body = {
             amountEgp: Number(amount),
             takenOn: (fd.get('takenOn') as string) || undefined,
-            note: ((fd.get('note') as string) || '').trim() || undefined,
+            note: optional(fd.get('note')),
+          };
+          void send(async () => {
+            await api.post(`/partner-accounts/${account.partnerUserId}/withdrawals`, body);
+            refresh();
+            addToast(t('withdrawSaved', { name: account.name }), 'success');
+            onClose();
           });
         }}
       >
-        <div>
-          <label htmlFor="withdraw-amount" className="mb-1 block text-sm font-medium text-foreground">
-            {t('amountEgp')}
-            <span className="ms-1 text-destructive">*</span>
-          </label>
-          <MoneyInput id="withdraw-amount" name="amountEgp" required value={amount} onChange={setAmount} placeholder={tph('money')} className={inputClass} />
-        </div>
-        <FieldLabel label={t('date')} required>
-          <DatePicker name="takenOn" required disableFuture defaultValue={businessToday()} />
-        </FieldLabel>
-        <FieldLabel label={t('note')}>
-          <input name="note" maxLength={500} placeholder={tph('accountNote')} className={inputClass} />
-        </FieldLabel>
+        <FormWithEffect
+          effect={
+            <EffectPanel title={t('theAccount')} testId="withdraw-effect">
+              <EffectRow testId="withdraw-can-take" label={t('canTake')} value={<Money value={canTake} />} />
+              <TakingRows can={canTake} amount={amount} testId="withdraw" />
+              <p className="text-xs text-muted-foreground">{t('withdrawHint')}</p>
+            </EffectPanel>
+          }
+        >
+          <div>
+            <BigAmountField
+              id="withdraw-amount"
+              name="amountEgp"
+              required
+              label={t('amount')}
+              value={amount}
+              onChange={(v) => {
+                setAmount(v);
+                setRefusal(null);
+              }}
+              currency="EGP"
+              placeholder={tph('money')}
+            />
+            {canTake > 0 && (
+              <FillButton
+                testId="withdraw-all"
+                fieldId="withdraw-amount"
+                label={t.rich('allOfIt', { amount: () => <Money value={canTake} /> })}
+                onClick={() => {
+                  setAmount(canTake.toFixed(2));
+                  setRefusal(null);
+                }}
+              />
+            )}
+          </div>
+          <FieldLabel label={t('date')} required>
+            <DatePicker name="takenOn" required disableFuture defaultValue={businessToday()} />
+          </FieldLabel>
+          <NoteInput placeholder={tph('withdrawNote')} />
+        </FormWithEffect>
+        <DialogAlert message={refusal} />
       </ValidatedForm>
     </Dialog>
   );
@@ -255,106 +380,121 @@ export function WithdrawDialog({ account, onClose }: { account: PartnerAccount; 
 
 /** Reverse one entry, once, with a reason (§9). */
 export function ReverseMovementDialog({
-  partnerUserId,
-  movementId,
+  account,
+  movement,
   onClose,
 }: {
-  partnerUserId: string;
-  movementId: string;
+  account: Pick<PartnerAccount, 'partnerUserId' | 'name'>;
+  movement: Pick<AccountMovement, 'id' | 'kind' | 'signedEgp' | 'cycleCode'>;
   onClose: () => void;
 }) {
   const t = useTranslations('accounts');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const refresh = useRefreshAccounts();
-  const [reason, setReason] = useState('');
-  const run = useMutation({
-    mutationFn: () => api.post(`/partner-accounts/${partnerUserId}/movements/${movementId}/reverse`, { reason: reason.trim() }),
-    onSuccess: () => {
-      refresh();
-      addToast(t('reversedDone'), 'success');
-      onClose();
-    },
-    onError: (e) => addToast(apiError(e, tc('operationFailed')), 'error'),
-  });
+  const signed = Number(movement.signedEgp);
+  const parts = { name: account.name, amount: () => <Money value={Math.abs(signed)} /> };
+
   return (
-    <Dialog
+    <ConfirmDialog
       title={t('reverseTitle')}
-      description={t('reverseHint')}
-      onClose={onClose}
-      busy={run.isPending}
+      subtitle={[t(`kind.${movement.kind}`), movement.cycleCode].filter(Boolean).join(' · ')}
+      formId="reverse-movement-form"
       cardProps={{ 'data-testid': 'reverse-movement-dialog' }}
-      footer={<FormActions form="reverse-movement-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={t('reverse')} busy={run.isPending} disabled={!reason.trim()} />}
+      outcomes={[
+        signed > 0
+          ? { kind: 'comesOff' as const, what: t.rich('reverseComesOff', parts) }
+          : { kind: 'goesBack' as const, what: t.rich('reverseGoesBack', parts) },
+        // Drawn into a cycle: what they have in that cycle goes down with it.
+        ...(movement.kind === 'CONTRIBUTION' && movement.cycleCode
+          ? [{ kind: 'comesOff' as const, what: t('reverseCycle', { name: account.name, cycle: movement.cycleCode }) }]
+          : []),
+        { kind: 'stays', what: t('reverseStays') },
+      ]}
+      reason={{ id: 'reverse-movement-reason', maxLength: 500, placeholder: tph('reverseReason') }}
+      confirmLabel={t('reverse')}
+      onConfirm={async (reason) => {
+        await api.post(`/partner-accounts/${account.partnerUserId}/movements/${movement.id}/reverse`, { reason });
+        refresh();
+        addToast(t('reversedDone'), 'success');
+        onClose();
+      }}
+      onClose={onClose}
     >
-      <ValidatedForm
-        id="reverse-movement-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run.mutate();
-        }}
-      >
-        <FieldLabel label={t('reason')} required>
-          <input name="reason" required maxLength={500} placeholder={tph('reverseReason')} value={reason} onChange={(e) => setReason(e.target.value)} className={inputClass} />
-        </FieldLabel>
-      </ValidatedForm>
-    </Dialog>
+      {movement.kind === 'ADVANCE' && <p className="text-xs text-muted-foreground">{t('reverseHint')}</p>}
+    </ConfirmDialog>
   );
 }
 
 /** A cycle's optional funding target, in its own currency at the rate typed. */
 export function FundingTargetDialog({
   cycleId,
+  code,
   cycleCurrency,
   target,
+  putIn,
   onClose,
 }: {
   cycleId: string;
+  code: string;
   cycleCurrency: string;
   target: { amount: string; currency: string; fxRateToEgp: string } | null;
+  /** Everything put into the cycle so far, as the funding card has it. */
+  putIn: { totalEgp: string; inTargetCurrency: string | null };
   onClose: () => void;
 }) {
   const t = useTranslations('accounts');
   const tc = useTranslations('common');
   const tph = useTranslations('placeholders');
-  const apiError = useApiError();
   const { addToast } = useToast();
   const refresh = useRefreshAccounts();
   const rates = useCurrencyRates();
   const [amount, setAmount] = useState(target?.amount ?? '');
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.put(`/cycles/${cycleId}/funding-target`, body),
-    onSuccess: () => {
+  const [currency, setCurrency] = useState(target?.currency ?? cycleCurrency);
+  const [rate, setRate] = useState('');
+  const { pending, refusal, setRefusal, send } = useDialogSend(t('targetFailed'));
+
+  const save = (body: Record<string, unknown>) =>
+    void send(async () => {
+      await api.put(`/cycles/${cycleId}/funding-target`, body);
       refresh();
       addToast(t('targetSaved'), 'success');
       onClose();
-    },
-    onError: (e) => addToast(apiError(e, t('targetFailed')), 'error'),
-  });
+    });
+
+  // How much of it that is depends on the target's currency and rate: known in
+  // pounds, and for the target as it stands. For any other the server works it
+  // out on saving, so no share is shown (a payment in the target's own currency
+  // counts at its face, one in another at the rate).
+  const asStands = !!target && currency === target.currency && Number(rate) === Number(target.fxRateToEgp);
+  const paid = currency === 'EGP' ? Number(putIn.totalEgp) : asStands && putIn.inTargetCurrency !== null ? Number(putIn.inTargetCurrency) : null;
+  const needs = Number(amount) || 0;
+  const pct = paid !== null && needs > 0 ? fundingPct(paid, needs) : null;
+
   return (
     <Dialog
       title={t('targetTitle')}
-      description={t('targetHint')}
+      subtitle={code}
       onClose={onClose}
-      busy={save.isPending}
+      busy={pending}
       cardProps={{ 'data-testid': 'funding-target-dialog' }}
       footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-3">
-          {target ? (
+        <>
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
+          {target && (
             <button
               type="button"
-              onClick={() => save.mutate({ amount: null })}
-              disabled={save.isPending}
-              className="text-sm font-medium text-destructive hover:underline disabled:opacity-50"
+              data-testid="remove-target"
+              onClick={() => save({ amount: null })}
+              disabled={pending}
+              className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-4 py-2 text-base font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10 sm:text-sm"
             >
               {t('removeTarget')}
             </button>
-          ) : (
-            <span />
           )}
-          <FormActions form="funding-target-form" onCancel={onClose} cancelLabel={tc('cancel')} submitLabel={tc('save')} busy={save.isPending} />
-        </div>
+          <DialogPrimary form="funding-target-form" pending={pending} label={t('saveTarget')} />
+        </>
       }
     >
       <ValidatedForm
@@ -363,21 +503,27 @@ export function FundingTargetDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
-          const rate = fd.get('fxRateToEgp');
-          save.mutate({
+          const typedRate = fd.get('fxRateToEgp');
+          save({
             amount: Number(amount),
             currency: fd.get('currency') || cycleCurrency,
-            ...(rate ? { fxRateToEgp: Number(rate) } : {}),
+            ...(typedRate ? { fxRateToEgp: Number(typedRate) } : {}),
           });
         }}
       >
-        <div>
-          <label htmlFor="target-amount" className="mb-1 block text-sm font-medium text-foreground">
-            {t('targetAmount')}
-            <span className="ms-1 text-destructive">*</span>
-          </label>
-          <MoneyInput id="target-amount" name="amount" required value={amount} onChange={setAmount} placeholder={tph('money')} className={inputClass} />
-        </div>
+        <BigAmountField
+          id="target-amount"
+          name="amount"
+          required
+          label={t('targetAmount')}
+          value={amount}
+          onChange={(v) => {
+            setAmount(v);
+            setRefusal(null);
+          }}
+          currency={currency}
+          placeholder={tph('money')}
+        />
         <CurrencyRateFields
           rateName="fxRateToEgp"
           currencies={[...new Set(['EGP', cycleCurrency, ...Object.keys(rates)])]}
@@ -386,7 +532,27 @@ export function FundingTargetDialog({
           currencyLabel={t('currency')}
           rateLabel={t('rate')}
           required
+          onCurrencyChange={setCurrency}
+          onRateChange={setRate}
         />
+        <EffectPanel testId="target-effect" className="sm:min-h-0">
+          <EffectRow
+            testId="target-put-in"
+            label={t('putInSoFar')}
+            value={paid === null ? <Money value={putIn.totalEgp} /> : <Money value={paid} currency={currency} />}
+          />
+          {pct !== null && paid !== null && (
+            <>
+              <EffectBar parts={[{ value: paid, tone: 'good' }]} total={needs} />
+              <p data-testid="target-progress" className="text-xs text-muted-foreground">
+                {pct >= 100
+                  ? t('targetReached')
+                  : t.rich('targetToGo', { pct, left: () => <Money value={needs - paid} currency={currency} /> })}
+              </p>
+            </>
+          )}
+        </EffectPanel>
+        <DialogAlert message={refusal} />
       </ValidatedForm>
     </Dialog>
   );

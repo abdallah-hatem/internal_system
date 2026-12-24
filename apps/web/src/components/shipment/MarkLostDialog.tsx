@@ -7,9 +7,9 @@ import { useApiError } from '@/lib/api-error';
 import { EffectPanel, EffectRow } from '@/components/ui/form-parts';
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
-import { NoteField, PopupSave } from '@/components/ui/popup-parts';
+import { NoteField } from '@/components/ui/popup-parts';
 import { useToast } from '@/components/ui/toast';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { ProductCounts } from './ProductCounts';
 import { useRefreshShipment } from './ShipmentDialog';
 import { useLandedUnitCosts } from './ReceiveDeliveryDialog';
@@ -160,7 +160,7 @@ export function MarkLostDialog({
     step === 'edit' ? (
       <>
         <DialogCancel onClick={onClose} label={tc('cancel')} />
-        <PopupSave destructive icon={null} label={t('markLost')} />
+        <DialogPrimary destructive icon={null} label={t('markLost')} />
       </>
     ) : step === 'confirm' ? (
       <>
@@ -173,10 +173,10 @@ export function MarkLostDialog({
         >
           {t('back')}
         </button>
-        <PopupSave pending={pending} disabled={!armed} destructive icon={null} label={t('confirmLoss')} />
+        <DialogPrimary pending={pending} disabled={!armed} destructive icon={null} label={t('confirmLoss')} />
       </>
     ) : (
-      <PopupSave type="button" onClick={onClose} label={t('done')} />
+      <DialogPrimary type="button" onClick={onClose} label={t('done')} />
     );
 
   return (

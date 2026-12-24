@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, TrendingDown } from '@/components/ui/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { TrendingDown } from '@/components/ui/icons';
 
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
@@ -11,10 +11,13 @@ import { businessToday } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { useCan } from '@/lib/can';
 import { localName } from '@/lib/localized-name';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { useDialogSend } from '@/lib/use-dialog-send';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { DatePicker } from '@/components/ui/date-picker';
-import { MoneyInput } from '@/components/ui/money-input';
+import { FieldLabel } from '@/components/ui/fields';
+import { BigAmountField, EffectPanel, EffectRow, FormWithEffect } from '@/components/ui/form-parts';
 import { Money } from '@/components/ui/money';
+import { popupInputClass } from '@/components/ui/popup-fields';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
@@ -168,62 +171,47 @@ export function AdjustPriceDialog({ sale, onClose }: { sale: AdjustSale; onClose
   const shown = current && preview.isSuccess ? preview.data : null;
   const refusal = current && preview.isError ? apiError(preview.error, t('previewFailed')) : null;
 
-  // Set on the first click, before React re-renders the button disabled.
-  const sending = useRef(false);
-  const save = useMutation({
-    mutationFn: () =>
-      api
-        .post(`/sales/orders/${sale.id}/price-adjustments`, body(asked))
-        .then((r) => (r.data.data ?? r.data) as PreviewResult),
-    onSuccess: (done) => {
+  const { pending, refusal: saveRefusal, setRefusal, send } = useDialogSend(t('failed'));
+  const canSave = Boolean(shown) && !preview.isFetching;
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!canSave) return;
+    void send(async () => {
+      const res = await api.post(`/sales/orders/${sale.id}/price-adjustments`, body(asked));
+      const done = (res.data.data ?? res.data) as PreviewResult;
       for (const queryKey of PRICE_ADJUSTMENT_INVALIDATES(sale.id)) {
         void queryClient.invalidateQueries({ queryKey });
       }
       addToast(t('saved', { order: sale.orderNo, owes: formatMoney(done.owedAfter, sale.currency) }), 'success');
       onClose();
-    },
-    onError: (e: unknown) => addToast(apiError(e, t('failed')), 'error'),
-    onSettled: () => {
-      sending.current = false;
-    },
-  });
-
-  const canSave = Boolean(shown) && !preview.isFetching && !save.isPending;
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!canSave || sending.current) return;
-    sending.current = true;
-    save.mutate();
+    });
   };
+  /** A change to what was refused: the refusal goes with it. */
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setRefusal(null);
+    };
 
-  // Before → after, read in the page's direction.
-  const arrow = locale === 'ar' ? '← ' : '→ ';
-  const fieldClass =
-    'w-full rounded-lg border border-border bg-background px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-ring md:text-sm';
+  const noLines = history.isSuccess && lines.length === 0;
+  const amount = (value: string | number) => <Money value={value} currency={sale.currency} />;
 
   return (
     <Dialog
       title={t('title')}
       subtitle={sale.orderNo}
       onClose={onClose}
-      size="md"
-      busy={save.isPending}
+      // The panel beside the form only where there is a form.
+      size={underContract || history.isError || noLines ? 'md' : 'wide'}
+      busy={pending}
       onSubmit={submit}
       cardProps={{ 'data-testid': 'adjust-price-dialog' }}
       footer={
         <>
-          <DialogCancel onClick={onClose} disabled={save.isPending} label={tc('cancel')} />
+          <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
           {!underContract && (
-            <button
-              type="submit"
-              data-testid="adjust-price-save"
-              disabled={!canSave}
-              aria-busy={save.isPending}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
-            >
-              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <TrendingDown className="h-4 w-4" />}
-              {t('save')}
-            </button>
+            <DialogPrimary testId="adjust-price-save" disabled={!canSave} pending={pending} label={t('save')} />
           )}
         </>
       }
@@ -239,68 +227,90 @@ export function AdjustPriceDialog({ sale, onClose }: { sale: AdjustSale; onClose
           })}
         />
       ) : history.isPending ? (
-        <div className="space-y-4" aria-hidden="true" data-testid="adjust-price-skeleton">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="space-y-1.5">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ))}
+        <div aria-hidden="true" data-testid="adjust-price-skeleton">
+          <FormWithEffect
+            effect={
+              <EffectPanel>
+                <Skeleton className="h-6 w-32" />
+                <PreviewSkeleton />
+              </EffectPanel>
+            }
+          >
+            {['h-10', 'h-14', 'h-10', 'h-16'].map((height, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className={`${height} w-full`} />
+              </div>
+            ))}
+          </FormWithEffect>
         </div>
       ) : history.isError ? (
         <DialogAlert testId="adjust-price-refusal" message={apiError(history.error, tc('error'))} />
-      ) : lines.length === 0 ? (
+      ) : noLines ? (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" data-testid="adjust-price-no-lines">
           {t('noLines')}
         </p>
       ) : (
         <div className="space-y-4">
-          <div>
-            <label htmlFor="adjust-line" className="mb-1 block text-sm font-medium text-foreground">
-              {t('line')}
-            </label>
-            <Select
-              id="adjust-line"
-              value={lineId}
-              onChange={setChosenLine}
-              placeholder={t('linePlaceholder')}
-              disabled={save.isPending}
-              options={lines.map((l) => ({
-                value: l.saleItemId,
-                label: localName({ name: l.product, nameAr: l.productAr }, locale),
-                hint: t('lineHint', {
-                  held: formatNumber(l.holds),
-                  price: formatMoney(l.priceNow, sale.currency),
-                }),
-                keywords: `${l.product} ${l.productAr ?? ''}`,
-              }))}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="adjust-price" className="mb-1 block text-sm font-medium text-foreground">
-                {t('newPrice')}
-              </label>
-              <MoneyInput
-                id="adjust-price"
-                data-testid="adjust-price-input"
-                value={price}
-                onChange={setPrice}
-                placeholder={tph('money')}
-                disabled={save.isPending}
-                className={fieldClass}
+          <FormWithEffect
+            effect={
+              <EffectPanel title={t('previewTitle')} testId="adjust-price-preview">
+                <div aria-live="polite" className="space-y-2.5">
+                  {refusal ? (
+                    <p role="alert" data-testid="adjust-price-refusal" className="text-destructive">
+                      {refusal}
+                    </p>
+                  ) : shown ? (
+                    <WhatItDoes shown={shown} amount={amount} />
+                  ) : ready || (lineId && price !== '') ? (
+                    <div aria-hidden="true" data-testid="adjust-preview-pending">
+                      <PreviewSkeleton />
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground" data-testid="adjust-preview-empty">
+                      {t('previewEmpty')}
+                    </p>
+                  )}
+                </div>
+              </EffectPanel>
+            }
+          >
+            <FieldLabel label={t('line')} required>
+              <Select
+                id="adjust-line"
+                value={lineId}
+                onChange={edit(setChosenLine)}
+                placeholder={t('linePlaceholder')}
+                disabled={pending}
+                options={lines.map((l) => ({
+                  value: l.saleItemId,
+                  label: t('lineHeld', {
+                    product: localName({ name: l.product, nameAr: l.productAr }, locale),
+                    held: formatNumber(l.holds),
+                  }),
+                  hint: t('currentPrice', { price: formatMoney(l.priceNow, sale.currency) }),
+                  keywords: `${l.product} ${l.productAr ?? ''}`,
+                }))}
               />
-              {line && (
-                <p className="mt-1 text-xs text-muted-foreground" data-testid="adjust-price-current">
-                  {t('currentPrice', { price: formatMoney(line.priceNow, sale.currency) })}
-                </p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="adjust-day" className="mb-1 block text-sm font-medium text-foreground">
-                {t('day')}
-              </label>
+            </FieldLabel>
+            <BigAmountField
+              id="adjust-price"
+              label={t('newPrice')}
+              required
+              value={price}
+              onChange={edit(setPrice)}
+              currency={sale.currency}
+              placeholder={tph('money')}
+              inputProps={{ 'data-testid': 'adjust-price-input' }}
+              hint={
+                line && (
+                  <span data-testid="adjust-price-current">
+                    {t('currentPrice', { price: formatMoney(line.priceNow, sale.currency) })}
+                  </span>
+                )
+              }
+            />
+            <FieldLabel label={t('day')} required>
               <DatePicker
                 id="adjust-day"
                 value={day}
@@ -308,106 +318,75 @@ export function AdjustPriceDialog({ sale, onClose }: { sale: AdjustSale; onClose
                 max={today}
                 disableFuture
                 clearable={false}
-                disabled={save.isPending}
-                onChange={(v) => setDay(v)}
+                disabled={pending}
+                onChange={edit(setDay)}
                 placeholder={t('day')}
               />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="adjust-note" className="mb-1 block text-sm font-medium text-foreground">
-              {t('note')}
-            </label>
-            <textarea
-              id="adjust-note"
-              data-testid="adjust-price-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t('notePlaceholder')}
-              rows={2}
-              maxLength={500}
-              disabled={save.isPending}
-              className={`${fieldClass} resize-y leading-relaxed`}
-            />
-          </div>
-
-          <section
-            aria-live="polite"
-            data-testid="adjust-price-preview"
-            className="rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm"
-          >
-            <h3 className="mb-2 text-xs font-medium text-muted-foreground">{t('previewTitle')}</h3>
-            {refusal ? (
-              <p role="alert" data-testid="adjust-price-refusal" className="text-destructive">
-                {refusal}
-              </p>
-            ) : shown ? (
-              <dl className="grid grid-cols-1 gap-y-1.5">
-                <Row label={t('units')} testId="adjust-preview-units">
-                  {formatNumber(shown.qty)}
-                </Row>
-                <Row label={t('price')} testId="adjust-preview-price">
-                  <Money value={shown.previousUnitPrice} currency={sale.currency} />{' '}
-                  {/* The arrow travels with the new figure when the line wraps. */}
-                  <span className="whitespace-nowrap">
-                    {arrow}
-                    <Money value={shown.newUnitPrice} currency={sale.currency} />
-                  </span>
-                </Row>
-                <Row label={t('cut')} testId="adjust-preview-cut" strong>
-                  <Money value={shown.amountEgp} currency={sale.currency} />
-                </Row>
-                <Row label={t('owes')} testId="adjust-preview-owes" strong>
-                  <Money value={shown.owedBefore} currency={sale.currency} />{' '}
-                  {/* The arrow travels with the new figure when the line wraps. */}
-                  <span className="whitespace-nowrap">
-                    {arrow}
-                    <Money value={shown.owedAfter} currency={sale.currency} />
-                  </span>
-                </Row>
-              </dl>
-            ) : ready || (lineId && price !== '') ? (
-              <div className="grid grid-cols-1 gap-y-2" aria-hidden="true" data-testid="adjust-preview-pending">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="flex justify-between gap-3">
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-4 w-20" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted-foreground" data-testid="adjust-preview-empty">
-                {t('previewEmpty')}
-              </p>
-            )}
-          </section>
+            </FieldLabel>
+            <FieldLabel label={t('note')} optional>
+              <textarea
+                id="adjust-note"
+                data-testid="adjust-price-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('notePlaceholder')}
+                rows={2}
+                maxLength={500}
+                disabled={pending}
+                className={`${popupInputClass} resize-y leading-relaxed`}
+              />
+            </FieldLabel>
+          </FormWithEffect>
+          <DialogAlert testId="adjust-price-save-refusal" message={saveRefusal} />
         </div>
       )}
     </Dialog>
   );
 }
 
-function Row({
-  label,
-  children,
-  testId,
-  strong,
-}: {
-  label: string;
-  children: React.ReactNode;
-  testId: string;
-  strong?: boolean;
-}) {
+/**
+ * The server's preview, line by line. What the line becomes is its units at
+ * the new price; what it was is that plus what the server takes off, so the
+ * three always add up — the old price is rounded for show, and units × it
+ * could be a piastre out.
+ */
+function WhatItDoes({ shown, amount }: { shown: PreviewResult; amount: (value: string | number) => ReactNode }) {
+  const t = useTranslations('sales.adjustPrice');
+  const { formatNumber } = useNumberFormat();
+  const cents = (v: string | number) => Math.round(Number(v) * 100);
+  const becomes = cents(Number(shown.newUnitPrice) * Number(shown.qty));
+  const value = (testId: string, children: ReactNode) => <span data-testid={testId}>{children}</span>;
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd
-        data-testid={testId}
-        className={`min-w-0 text-end tabular-nums [&>[data-slot=money]]:whitespace-nowrap ${strong ? 'font-semibold text-foreground' : 'text-foreground'}`}
-      >
-        {children}
-      </dd>
+    <>
+      <EffectRow label={t('units')} value={value('adjust-preview-units', formatNumber(shown.qty))} />
+      <EffectRow
+        label={t('each')}
+        value={value('adjust-preview-each', amount((cents(shown.previousUnitPrice) - cents(shown.newUnitPrice)) / 100))}
+      />
+      <EffectRow label={t('cut')} tone="bad" value={value('adjust-preview-cut', amount(-Number(shown.amountEgp)))} />
+      <EffectRow
+        rule
+        label={t('lineWas')}
+        value={value('adjust-preview-line-was', amount((becomes + cents(shown.amountEgp)) / 100))}
+      />
+      <EffectRow label={t('lineBecomes')} value={value('adjust-preview-line-becomes', amount(becomes / 100))} />
+      <div data-testid="adjust-preview-owes" className="space-y-2.5">
+        <EffectRow rule label={t('owesNow')} value={amount(shown.owedBefore)} />
+        <EffectRow label={t('owesAfter')} value={amount(shown.owedAfter)} />
+      </div>
+    </>
+  );
+}
+
+function PreviewSkeleton() {
+  return (
+    <div className="space-y-3">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex justify-between gap-3">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ))}
     </div>
   );
 }

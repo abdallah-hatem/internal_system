@@ -38,9 +38,10 @@ test.describe('Running accounts', () => {
     // A further payment, through the dialog.
     await panel.getByTestId('record-advance').click();
     const dialog = page.getByTestId('record-advance-dialog');
-    await dialog.locator('[role="combobox"]').first().click();
-    await page.getByRole('option', { name: /^Shady/ }).click();
+    // Who paid is a card each since 2026-12-24 (mockup 21-0).
+    await dialog.getByTestId('choice-partner').getByTestId('choice-card').filter({ hasText: /^Shady/ }).click();
     await dialog.locator('#advance-amount').fill('150');
+    await expect(dialog.getByTestId('advance-adds')).toContainText('150.00 EGP');
     await page.getByRole('button', { name: en.accounts.recordPayment, exact: true }).last().click();
     await expect(panel.getByTestId('paid-so-far')).toContainText('1,050.00 EGP');
 
@@ -94,7 +95,7 @@ test.describe('Running accounts', () => {
     const balance = Number((await card.getByTestId('account-balance').innerText()).replace(/[^\d.]/g, ''));
     await card.getByTestId('withdraw').click();
     await page.locator('#withdraw-amount').fill(String(balance + 1));
-    await page.getByRole('button', { name: en.accounts.takeOut, exact: true }).last().click();
+    await page.getByRole('button', { name: en.accounts.takeItOut, exact: true }).click();
     await expect(page.getByText(/cannot be taken from it/)).toBeVisible();
   });
 });

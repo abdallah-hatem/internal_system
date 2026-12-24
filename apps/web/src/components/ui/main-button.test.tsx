@@ -51,6 +51,11 @@ describe('the main button', () => {
     expect(other).toEqual([]);
   });
 
+  it('no Cancel is drawn by hand: outlined in one pop-up and plain in the next read as two kinds of button', () => {
+    const own = files.filter(({ f, source }) => f !== 'components/ui/dialog.tsx' && /data-dialog-cancel/.test(source)).map(({ f }) => f);
+    expect(own).toEqual([]);
+  });
+
   it.each([false, true])("a pop-up's main button is the same one (deletes something: %s)", (destructive) => {
     render(<DialogPrimary label="Save" destructive={destructive} />);
     expect(screen.getByRole('button', { name: 'Save' }).className.split(' ')).toContain('main-button');

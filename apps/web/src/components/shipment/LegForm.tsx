@@ -13,9 +13,9 @@ import { useToast } from '@/components/ui/toast';
 import { Select } from '@/components/ui/select';
 import { FieldMark, InputField, useTextDirection } from '@/components/ui/fields';
 import { FooterTotal } from '@/components/ui/form-parts';
-import { AnswerCards, PopupSave } from '@/components/ui/popup-parts';
+import { AnswerCards } from '@/components/ui/popup-parts';
 import { ValidatedForm } from '@/components/ui/validated-form';
-import { Dialog, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { nextLegToAdd } from '@/components/cycles/leg-plan';
 import {
   ShippingCostFields,
@@ -297,7 +297,7 @@ export function LegCreateForm({
       footer={
         <>
           <DialogCancel onClick={onDone} disabled={create.isPending} label={tc('cancel')} />
-          <PopupSave form={formId} pending={create.isPending} disabled={providers.loading} label={t('addLeg')} />
+          <DialogPrimary form={formId} pending={create.isPending} disabled={providers.loading} label={t('addLeg')} />
         </>
       }
     >
@@ -501,7 +501,7 @@ export function LegEditForm({
       footer={
         <>
           <DialogCancel onClick={onDone} disabled={update.isPending} label={tc('cancel')} />
-          <PopupSave form={formId} pending={update.isPending} label={tc('save')} />
+          <DialogPrimary form={formId} pending={update.isPending} label={tc('save')} />
         </>
       }
     >

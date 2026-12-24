@@ -18,10 +18,9 @@ import { Select } from '@/components/ui/select';
 import { LatinText } from '@/components/ui/latin-text';
 import { FieldWithQuickCreate } from '@/components/ui/quick-create';
 import { CurrentRateHint } from '@/components/ui/currency-rate-fields';
-import { Dialog, DialogAlert, DialogCancel } from '@/components/ui/dialog';
+import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { FieldMark } from '@/components/ui/fields';
 import { BigAmountField, FooterTotal } from '@/components/ui/form-parts';
-import { PopupSave } from '@/components/ui/popup-parts';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { ProductCounts } from './ProductCounts';
 import { qtyInputClass, useRefreshShipment } from './ShipmentDialog';
@@ -280,10 +279,10 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-payment"
           title={t('undoPaymentTitle')}
-          happens={[
-            { kind: 'stops', text: t('undoPaymentStops') },
-            { kind: 'stops', text: t('undoOwedStops') },
-            { kind: 'stays', text: t('undoPaymentStays') },
+          outcomes={[
+            { kind: 'stops', what: t('undoPaymentStops') },
+            { kind: 'stops', what: t('undoOwedStops') },
+            { kind: 'stays', what: t('undoPaymentStays') },
           ]}
           confirmLabel={t('undoPayment')}
           successMessage={t('undonePayment')}
@@ -302,9 +301,9 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-all-arrived"
           title={t('undoAllArrivedTitle')}
-          happens={[
-            { kind: 'stops', text: t('undoAllArrivedStops') },
-            { kind: 'stays', text: t('undoAllArrivedStays') },
+          outcomes={[
+            { kind: 'stops', what: t('undoAllArrivedStops') },
+            { kind: 'stays', what: t('undoAllArrivedStays') },
           ]}
           note={t('undoAllArrivedNote')}
           confirmLabel={t('undoAllArrived')}
@@ -318,10 +317,10 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-handover"
           title={t('undoHandoverTitle')}
-          happens={[
-            { kind: 'stops', text: t('undoHandoverStops') },
-            { kind: 'stops', text: t('undoOwedStops') },
-            { kind: 'stays', text: t('undoHandoverStays') },
+          outcomes={[
+            { kind: 'stops', what: t('undoHandoverStops') },
+            { kind: 'stops', what: t('undoOwedStops') },
+            { kind: 'stays', what: t('undoHandoverStays') },
           ]}
           confirmLabel={t('undoHandover')}
           successMessage={t('undoneHandover')}
@@ -334,9 +333,9 @@ export function HandoverSection({
         <ConfirmActionDialog
           testId="undo-arrival"
           title={t('undoArrivalTitle')}
-          happens={[
-            { kind: 'stops', text: t('undoArrivalStops') },
-            { kind: 'stays', text: t('undoArrivalStays') },
+          outcomes={[
+            { kind: 'stops', what: t('undoArrivalStops') },
+            { kind: 'stays', what: t('undoArrivalStays') },
           ]}
           note={t('undoArrivalNote')}
           confirmLabel={t('undoArrival')}
@@ -800,7 +799,7 @@ export function HandOverDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={tc('save')} />
+          <DialogPrimary pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
@@ -1008,7 +1007,7 @@ export function FreightPaymentDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={tc('save')} />
+          <DialogPrimary pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
@@ -1148,7 +1147,7 @@ export function RecordArrivalDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={tc('save')} />
+          <DialogPrimary pending={pending} label={tc('save')} />
         </>
       }
       bodyClassName="space-y-4"
@@ -1274,7 +1273,7 @@ export function AllArrivedDialog({
       footer={
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={tc('cancel')} />
-          <PopupSave pending={pending} label={t('allArrived')} />
+          <DialogPrimary pending={pending} label={t('allArrived')} />
         </>
       }
       bodyClassName="space-y-4"
