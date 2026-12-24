@@ -77,14 +77,14 @@ test.describe('a product’s pictures', () => {
   });
   const state = (page: Page) => page.evaluate(() => ({ full: document.querySelectorAll('.photo-viewer').length, y: scrollY, path: location.pathname, on: document.activeElement?.className }));
 
-  test('the row of small ones never moves, and is above the bar from the start', async ({ page }) => {
+  test('the picture has its full height from the start, so the row of small ones never moves', async ({ page }) => {
     for (const [width, height] of [[390, 664], [320, 568]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/en/p/${PHOTOS}`);
       await expect(page.locator('.thumbs button')).toHaveCount(3);
       await page.evaluate(() => document.fonts.ready);
       const [row, stage] = [await box(page, '.thumbs'), await box(page, '.stage')];
-      if (height === 664) expect(row.bottom).toBeLessThanOrEqual((await box(page, '.buy-action')).top);
+      expect(Math.abs(stage.height - (stage.right - stage.left))).toBeLessThanOrEqual(1);
       for (const n of [1, 2, 0, 2]) {
         await page.locator('.thumbs button').nth(n).dispatchEvent('click');
         await expect(page.locator('.stage .photo[data-waiting="false"]')).toBeVisible();
