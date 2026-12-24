@@ -43,6 +43,7 @@ import {
   WrenchIcon,
   XIcon,
   ArrowCounterClockwiseIcon,
+  ArrowsOutIcon,
   EnvelopeSimpleIcon,
   FacebookLogoIcon,
   InstagramLogoIcon,
@@ -104,6 +105,7 @@ const SET = {
   tiktok: TiktokLogoIcon,
   youtube: YoutubeLogoIcon,
   undo: ArrowCounterClockwiseIcon,
+  expand: ArrowsOutIcon,
   wrench: WrenchIcon,
   close: XIcon,
 } satisfies Record<string, ComponentType<IconProps>>;

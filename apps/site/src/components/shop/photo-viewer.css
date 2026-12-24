@@ -1,0 +1,23 @@
+/* The product's pictures over the whole screen (photo-viewer.tsx). The page behind stays put. */
+html:has(.photo-viewer[open]) { overflow: hidden; }
+.photo-viewer { position: fixed; inset: 0; z-index: 70; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--carbon); color: var(--fg); overscroll-behavior: contain; outline: none; }
+.photo-viewer::backdrop { background: var(--carbon); }
+.anim .photo-viewer { animation: pv-in var(--dur) var(--ease-out); }
+@keyframes pv-in { from { opacity: 0; transform: scale(.96); } }
+/* Every finger is ours: the browser neither scrolls nor zooms the page under a picture. */
+.pv-stage { position: absolute; inset: calc(52px + env(safe-area-inset-top)) 0 calc(60px + env(safe-area-inset-bottom)); touch-action: none; user-select: none; -webkit-user-select: none; cursor: zoom-in; }
+.pv-strip { --side: 1; position: absolute; inset: 0; transform: translateX(calc(var(--i) * var(--side) * -100% + var(--dx, 0px))); transition: transform .32s var(--ease-out); }
+[dir="rtl"] .pv-strip { --side: -1; }
+.pv-slide { position: absolute; inset: 0; transform: translateX(calc(var(--n) * var(--side) * 100%)); }
+.pv-pic { position: absolute; inset: 0; transition: transform .25s var(--ease-out), opacity var(--dur); }
+.pv-pic[data-waiting="true"] { opacity: 0; }
+.pv-slide[data-on="true"] .pv-pic { transform: translate(var(--x, 0), var(--y, 0)) scale(var(--z, 1)); }
+.pv-stage[data-held="true"] :is(.pv-strip, .pv-pic) { transition: none; }
+/* As large as fits, on the tile a see-through product photo needs. */
+.pv-pic img { width: auto !important; height: auto !important; max-width: min(100%, 1100px); max-height: 100%; margin: auto; background: var(--tile); -webkit-user-drag: none; }
+.photo-viewer .ib { background: var(--panel); border: 1px solid var(--line2); border-radius: 22px; font-size: 20px; }
+.pv-close { position: absolute !important; top: calc(6px + env(safe-area-inset-top)); inset-inline-end: 10px; }
+.pv-turn { position: absolute; inset: auto 0 calc(8px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 18px; font: 700 16px var(--hud); font-variant-numeric: tabular-nums; }
+.pv-turn bdi { min-width: 64px; text-align: center; }
+.photo-viewer .ib:disabled { opacity: .4; }
+.pv-back .ic { rotate: 180deg; }

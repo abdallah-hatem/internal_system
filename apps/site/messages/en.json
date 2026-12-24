@@ -237,6 +237,8 @@
     "sku": "Code",
     "previousPicture": "Previous picture",
     "nextPicture": "Next picture",
+    "openPicture": "Open the picture full screen",
+    "closePictures": "Close",
     "photoLoading": "Loading picture",
     "viewTag": "VIEW {n} / {total}",
     "related": "You may also like",

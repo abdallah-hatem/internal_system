@@ -50,13 +50,15 @@ export function ProductView({ product: p, config, preview = false }: {
         <span aria-current="page">{name}</span>
       </nav>
       <div className="pdp performance-product">
-        <div className="only-ph perf-panel">
-          <div className="perf-label">{p.category ? pick(locale, p.category.name, p.category.nameAr) : p.sku}</div>
-          <h1 className="disp"><bdi>{name}</bdi></h1>
-          {p.stockBand && <StockBand band={p.stockBand} />}
-          {facts}
+        <div className="pdp-first">
+          <div className="only-ph perf-panel">
+            <div className="perf-label">{p.category ? pick(locale, p.category.name, p.category.nameAr) : p.sku}</div>
+            <h1 className="disp"><bdi>{name}</bdi></h1>
+            {p.stockBand && <StockBand band={p.stockBand} />}
+            {facts}
+          </div>
+          <Gallery name={name} images={p.images} tag={tag} />
         </div>
-        <Gallery name={name} images={p.images} tag={tag} />
         <div className="pdp-info">
           <h1 className="disp p-name only-desk">{name}</h1>
           {lead ? <p className="p-sub only-desk">{lead}</p> : null}

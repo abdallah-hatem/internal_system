@@ -237,6 +237,8 @@
     "sku": "رمز المنتج",
     "previousPicture": "الصورة السابقة",
     "nextPicture": "الصورة التالية",
+    "openPicture": "افتح الصورة بملء الشاشة",
+    "closePictures": "إغلاق",
     "photoLoading": "جارٍ تحميل الصورة",
     "viewTag": "منظر {n} / {total}",
     "related": "قد يعجبك أيضًا",

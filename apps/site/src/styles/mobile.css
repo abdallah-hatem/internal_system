@@ -127,8 +127,21 @@
   .performance-product .stage .no-photo { font-size: 12px; gap: 4px; }
   .performance-product .stage .no-photo .ic { width: 22px; height: 22px; }
   .performance-product .pdp-gal:has(.photo) { grid-column: 1 / -1; }
-  .performance-product .pdp-gal:has(.photo) .stage { aspect-ratio: 1.5; }
-  .performance-product .pdp-gal:has(.photo) .stage[data-tall="true"] { aspect-ratio: 1; max-height: none; }
+  /* The name, the picture and the row of small ones share the first screen, above the bars: the picture takes what is
+     left and keeps it, whichever one is showing. */
+  .pdp-first:has(.photo) {
+    grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px;
+    min-height: calc(100svh - 76px - var(--tab-space,0px) - var(--bar-space));
+  }
+  .pdp-first .pdp-gal:has(.photo) { flex: 1; display: flex; flex-direction: column; }
+  .pdp-first .pdp-gal:has(.photo) .stage { flex: 1 0 154px; aspect-ratio: auto; max-height: calc(115vw - 40px); }
+  .pdp-first:has(.photo) .perf-panel { padding-block: 15px; }
+  .pdp-first:has(.photo) .product-facts { margin-top: 12px; padding-top: 12px; }
+  .performance-product .stage .tag { inset-inline-start: 14px; }
+  .performance-product .stage .view { inset-inline-end: 14px; }
+  /* A picture with words is a card on the stage, as on a computer. */
+  .performance-product .stage .photo[data-detail="true"] { inset: 7px; }
+  .performance-product .stage .photo[data-detail="true"] img { width: auto !important; aspect-ratio: 1; max-width: 100%; margin: auto; border-radius: 10px; }
   .performance-product .pdp-gal:not(:has(.photo)) .tag { display: none; }
   .performance-product .p-price { grid-column: 2; grid-row: 2; padding: 0; margin: 0; border: 0; }
   .performance-product .qty { grid-column: 3; grid-row: 2; height: 46px; }

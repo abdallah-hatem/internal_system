@@ -339,8 +339,9 @@ html[lang="en"] .page-h { font-size: 40px; }
 .brk { position: absolute; width: 22px; height: 22px; border-color: color-mix(in srgb, var(--fg) 55%, transparent); border-style: solid; border-width: 0; }
 .brk.tl { top: 12px; left: 12px; border-top-width: 2px; border-left-width: 2px; } .brk.tr { top: 12px; right: 12px; border-top-width: 2px; border-right-width: 2px; }
 .brk.bl { bottom: 12px; left: 12px; border-bottom-width: 2px; border-left-width: 2px; } .brk.br { bottom: 12px; right: 12px; border-bottom-width: 2px; border-right-width: 2px; }
-.stage .tag { position: absolute; top: 14px; inset-inline-start: 44px; background: var(--red); color: var(--on-red); font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 6px; box-shadow: 0 0 14px var(--glow); z-index: 1; }
-.stage .view { position: absolute; bottom: 14px; inset-inline-end: 44px; font: 600 11px var(--hud); color: var(--on-tile); letter-spacing: 0.1em; direction: ltr; }
+.stage .tag { position: absolute; top: 14px; inset-inline-start: 44px; background: var(--red-fill); color: var(--on-red); font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 6px; box-shadow: 0 0 14px var(--glow); z-index: 1; }
+/* Opposite the badge, clear of the ring under the product. */
+.stage .view { position: absolute; top: 16px; inset-inline-end: 44px; font: 600 12px var(--hud); color: var(--on-tile); letter-spacing: 0.1em; direction: ltr; }
 html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; direction: rtl; }
 .anim .stage .scan { position: absolute; left: 0; right: 0; height: 2px; top: 0; background: linear-gradient(90deg, transparent, rgba(246, 46, 57, 0.9), transparent); box-shadow: 0 0 12px var(--glow); animation: scan 4.5s ease-in-out infinite; opacity: 0.7; }
 @keyframes scan { 0%, 100% { transform: translateY(40px); } 50% { transform: translateY(calc(var(--sh, 300px) - 60px)); } }
@@ -373,6 +374,11 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 @keyframes ride-out { from { opacity: 1; } to { opacity: 0; transform: translateX(calc(var(--side) * -60%)) skewX(calc(var(--side) * 8deg)); filter: blur(6px); } }
 @keyframes ride-in { from { opacity: 0; transform: translateX(calc(var(--side) * 55%)) skewX(calc(var(--side) * 8deg)); filter: blur(6px); } }
 .stage { touch-action: pan-y pinch-zoom; }
+/* The whole picture opens it full screen; the mark in the corner says so. */
+.stage-full { position: absolute; inset: 0; z-index: 2; border: 0; background: none; border-radius: inherit; cursor: zoom-in !important; }
+.stage-full:focus-visible { outline-offset: -5px; border-radius: 18px; }
+.stage-full .ic { position: absolute; bottom: 10px; inset-inline-end: 10px; width: 34px; height: 34px; padding: 8px; border-radius: 10px; background: var(--panel); color: var(--fg); border: 1px solid var(--line2); }
+.pdp-first { display: contents; }
 .thumbs { --gap: 8px; display: flex; gap: var(--gap); margin-top: 6px; padding-block: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .thumbs::-webkit-scrollbar { display: none; }
 .thumbs button { flex: 0 0 calc((100% - var(--gaps) * var(--gap)) / var(--cols)); aspect-ratio: 1; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); padding: 8px; display: grid; place-items: center; position: relative; overflow: hidden; min-height: 44px; }

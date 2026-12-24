@@ -2,12 +2,13 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { Forward } from '@/components/ui/icons';
+import { Forward, Icon } from '@/components/ui/icons';
+import { turnTo } from '@/lib/photo-zoom';
+import { PhotoViewer } from './photo-viewer';
 import { ProductVisual } from './product-visual';
+import { RevCounter } from './rev-counter';
 
 const STAGE_SIZES = '(min-width: 900px) 50vw, 100vw';
-/** How far a finger travels sideways before it is a swipe. */
-const SWIPE_PX = 40;
 /** More than this and the row slides, cut mid-picture so it is clear there is more. */
 const FIT = { phone: 4, desk: 6 };
 const columns = (count: number, fit: number, sliding: number) => {
@@ -15,23 +16,9 @@ const columns = (count: number, fit: number, sliding: number) => {
   return { cols, gaps: Math.ceil(cols) - 1 };
 };
 
-/** Revs while a picture is on its way (owner 2026-12-23). A picture already
- *  here never shows it: it waits a moment before appearing. */
-function RevCounter({ label }: { label: string }) {
-  return (
-    <div className="revs" role="status" data-testid="photo-loading">
-      <span className="streaks" aria-hidden="true"><i /><i /><i /><i /></span>
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <path className="revs-dial" d="M25 95A49.5 49.5 0 1 1 95 95" pathLength="100" />
-        <path className="revs-red" d="M25 95A49.5 49.5 0 1 1 95 95" pathLength="100" />
-        <path className="revs-fill" d="M25 95A49.5 49.5 0 1 1 95 95" pathLength="100" />
-        <path className="revs-needle" d="M58 60 60 22 62 60Z" />
-        <circle className="revs-hub" cx="60" cy="60" r="7" />
-      </svg>
-      <span className="sr-only">{label}</span>
-    </div>
-  );
-}
+/** The full-screen pictures are a step of their own in the browser's history, so a phone's Back button closes them. */
+const FULL = 'sfPictures';
+const isFull = () => Boolean((window.history.state as Record<string, unknown> | null)?.[FULL]);
 
 export function Gallery({ name, images, tag }: { name: string; images: string[]; tag: string | null }) {
   const t = useTranslations('product');
@@ -67,17 +54,44 @@ export function Gallery({ name, images, tag }: { name: string; images: string[];
   }, [i]);
   const step = (by: number) => show(Math.min(Math.max(i + by, 0), count - 1));
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const down = (e: PointerEvent) => {
+    swiped.current = false;
     touch.current = e.isPrimary && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null;
   };
   const up = (e: PointerEvent<HTMLElement>) => {
     const from = touch.current;
     touch.current = null;
-    if (!from || count < 2) return;
+    if (!from) return;
     const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
-    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    // The next picture sits at the end side: right in English, left in Arabic.
-    step(dx < 0 === !e.currentTarget.closest('[dir="rtl"]') ? 1 : -1);
+    if (Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const n = turnTo(i, count, dx, Boolean(e.currentTarget.closest('[dir="rtl"]')));
+    swiped.current = Math.abs(dx) > 10;
+    show(n);
+  };
+
+  const [full, setFull] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Back closes, Forward opens again, and a refresh keeps what the address stood for.
+    const follow = () => setFull(isFull());
+    follow();
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
+  const wasFull = useRef(false);
+  useEffect(() => {
+    if (wasFull.current && !full) opener.current?.focus({ preventScroll: true });
+    wasFull.current = full;
+  }, [full]);
+  const openFull = () => {
+    if (swiped.current) return;
+    window.history.pushState({ [FULL]: true }, '');
+    setFull(true);
+  };
+  const closeFull = () => {
+    setFull(false);
+    if (full && isFull()) window.history.back();
   };
   const phone = columns(count, FIT.phone, 4.5);
   const desk = columns(count, FIT.desk, 5.5);
@@ -112,11 +126,13 @@ export function Gallery({ name, images, tag }: { name: string; images: string[];
                 onReady={() => setWaiting(false)}
               />
             </div>
+            <button type="button" className="stage-full" ref={opener} aria-label={t('openPicture')} onClick={openFull}><Icon name="expand" weight="bold" /></button>
           </>
         ) : (
           <ProductVisual src={undefined} label={name} />
         )}
       </div>
+      {full && count > 0 && <PhotoViewer name={name} images={images} i={i} onTurn={show} onClose={closeFull} />}
       {count > 1 && (
         <div className="thumbs" ref={row} style={{ '--cols': phone.cols, '--gaps': phone.gaps, '--cols-desk': desk.cols, '--gaps-desk': desk.gaps } as CSSProperties}>
           {Array.from({ length: count }, (_, n) => (
