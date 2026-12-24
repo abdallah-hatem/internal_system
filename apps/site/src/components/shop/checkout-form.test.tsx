@@ -412,3 +412,45 @@ describe('checkout: the order is kept on the device', () => {
     }
   });
 });
+
+/** Owner 2026-12-24: "no only english". The digits were dropped without a word. */
+describe('checkout: the phone in Arabic digits', () => {
+  const phone = () => document.querySelector<HTMLInputElement>('#co-phone')!;
+  const note = ar.field.englishDigits;
+
+  it.each([
+    ['Arabic', '٠١٠١٢٣٤٥٦٧٨'],
+    ['Persian', '۰۱۰۱۲۳۴۵۶۷۸'],
+  ])('%s digits, typed or pasted, leave the field as it was and say why until it is written in English', async (_what, digits) => {
+    const user = userEvent.setup();
+    renderIntl(<CheckoutForm config={config} />);
+    await user.type(phone(), '010');
+    await user.type(phone(), digits[1]!);
+    expect(phone()).toHaveValue('010');
+    expect(phone()).toHaveAccessibleDescription(note);
+    expect(phone()).toBeInvalid();
+    await user.type(phone(), '1');
+    expect(phone()).toHaveValue('0101');
+    expect(screen.queryByText(note)).toBeNull();
+    await user.clear(phone());
+    await user.paste(digits);
+    expect(phone()).toHaveValue('');
+    expect(phone()).toHaveAccessibleDescription(note);
+    await user.type(phone(), '01012345678');
+    expect(phone()).toHaveValue('01012345678');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('a good number already there still orders', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    renderIntl(<CheckoutForm config={config} initial={{ name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد' }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await user.click(phone());
+    await user.paste('٠١٢');
+    expect(phone()).toHaveAccessibleDescription(note);
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(vi.mocked(api.placeOrder).mock.calls[0]![0].buyer.phone).toBe('01012345678');
+  });
+});

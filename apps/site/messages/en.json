@@ -299,6 +299,7 @@
     "nameShort": "Write your full name (at least 2 letters).",
     "tooLong": "That is too long.",
     "phone": "Enter an Egyptian mobile: 11 digits starting 010, 011, 012 or 015.",
+    "englishDigits": "Write the number in English digits (0-9).",
     "governorate": "Choose the governorate we deliver to.",
     "cityShort": "Write your city or area.",
     "addressShort": "Write the full address so the courier finds you (at least 5 letters).",

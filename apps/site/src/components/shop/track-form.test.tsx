@@ -79,3 +79,43 @@ describe('the orders placed on this device', () => {
     expect(screen.queryByTestId('recent-orders')).toBeNull();
   });
 });
+
+/** Owner 2026-12-24: "no only english". The digits were dropped without a word. */
+describe('tracking takes English digits, and says so', () => {
+  const note = en.field.englishDigits;
+
+  it.each([
+    ['typed Arabic', '٣'],
+    ['typed Persian', '۳'],
+  ])('%s digits leave the number as it was, with the reason under it until it is written in English', async (_what, digit) => {
+    const user = userEvent.setup();
+    renderIntl(<TrackForm />, 'en');
+    await user.type(number(), `SF-34${digit}`);
+    expect(number()).toHaveValue('SF-34');
+    expect(number()).toHaveAccessibleDescription(note);
+    expect(number()).toBeInvalid();
+    // The phone was not touched: it is not blamed.
+    expect(phone()).not.toHaveAccessibleDescription(note);
+    await user.type(number(), '3');
+    expect(number()).toHaveValue('SF-343');
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('a pasted phone in Arabic digits is not converted, and the note outlives a letter typed after it', async () => {
+    const user = userEvent.setup();
+    renderIntl(<TrackForm />, 'en');
+    await user.click(phone());
+    await user.paste('٠١٠١٢٣٤٥٦٧٨');
+    expect(phone()).toHaveValue('');
+    expect(phone()).toHaveAccessibleDescription(note);
+    await user.type(phone(), 'x');
+    expect(phone()).toHaveAccessibleDescription(note);
+    // Pressing the button keeps the reason, not a bare "required".
+    await user.click(submit());
+    expect(phone()).toHaveAccessibleDescription(note);
+    expect(api.order).not.toHaveBeenCalled();
+    await user.type(phone(), PHONE);
+    expect(phone()).toHaveValue(PHONE);
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});

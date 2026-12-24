@@ -103,6 +103,11 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   with no address set (`INSTAPAY_UNAVAILABLE`); a governorate not delivered to (`GOVERNORATE_NOT_DELIVERED`); cash on
   delivery above the cap (`COD_LIMIT`, on the total with the fee); a phone that is not an Egyptian mobile
   (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted).
+- **English digits only (DECIDED 2026-12-24, owner: "no only english").** A phone or an order number is written in
+  English digits (0-9). Arabic (٠-٩) and Persian (۰-۹) digits are never accepted or converted, by the page or the
+  server. Typed or pasted, they leave the field as it was, and the field says at once to write the number in English
+  digits, until its value changes. This holds at checkout and on the two tracking fields. GUESS: the sentence does not
+  stop an order when the field already holds a good number.
 - **Delivery fee (GUESS):** per governorate, set in the CMS; seeded at Cairo/Giza 75 and every other governorate 100 —
   OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp` (off until
   set).

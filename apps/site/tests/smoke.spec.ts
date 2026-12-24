@@ -56,7 +56,13 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
 
   await expect(page).toHaveURL(/\/ar\/checkout$/);
   await page.getByLabel('الاسم بالكامل').fill('أحمد مصطفى');
+  // English digits only (owner 2026-12-24): Arabic ones are not taken, and the field says why.
+  const digitsNote = page.getByText('اكتب الرقم بالأرقام الإنجليزية (من 0 إلى 9).');
+  await page.getByLabel('رقم الهاتف المحمول').fill('٠١٠١٢٣٤٥٦٧٨');
+  await expect(page.getByLabel('رقم الهاتف المحمول')).toHaveValue('');
+  await expect(digitsNote).toBeVisible();
   await page.getByLabel('رقم الهاتف المحمول').fill('+20 101 234 5678');
+  await expect(digitsNote).toHaveCount(0);
   await expect(page.getByLabel('رقم الهاتف المحمول')).toHaveValue('01012345678');
   await page.getByRole('combobox', { name: 'المحافظة' }).click();
   await page.getByRole('option', { name: 'القاهرة', exact: true }).click();

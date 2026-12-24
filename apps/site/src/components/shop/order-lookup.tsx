@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icons';
 import { isEgMobile, nextPhoneValue } from '@/lib/phone';
+import { useEnglishDigits } from '@/lib/use-english-digits';
 import { normaliseEgMobile, normaliseShopOrderNumber } from '@sf/shared';
 
 /** Number + phone. Opening an order needs both, so nobody reads someone else's address by guessing numbers. */
@@ -25,6 +26,10 @@ export function OrderLookup({
   const [number, setNumber] = useState(fixedNumber ?? '');
   const [phone, setPhone] = useState('');
   const [errs, setErrs] = useState<{ number?: string; phone?: string }>({});
+  const numberDigits = useEnglishDigits();
+  const phoneDigits = useEnglishDigits();
+  const numberError = numberDigits.asked ? t('field.englishDigits') : errs.number;
+  const phoneError = phoneDigits.asked ? t('field.englishDigits') : errs.phone;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -41,18 +46,18 @@ export function OrderLookup({
     <form className="card max-w-xl lookup-form" onSubmit={submit} noValidate>
       {fixedNumber && <div className="lookup-ref"><Icon name="receipt" />{t('order.number')} <bdi>{fixedNumber}</bdi></div>}
       {!fixedNumber && (
-        <Field id="lk-number" label={t('order.number')} required error={errs.number}>
-          <div className={errs.number ? 'in ltr bad' : 'in ltr'}>
-            <input id="lk-number" dir="ltr" required autoCapitalize="characters" maxLength={40} placeholder={t('order.numberPlaceholder')} value={number} onChange={(e) => setNumber(e.target.value)} aria-invalid={!!errs.number} aria-describedby={describedBy('lk-number', errs.number)} />
+        <Field id="lk-number" label={t('order.number')} required error={numberError}>
+          <div className={numberError ? 'in ltr bad' : 'in ltr'}>
+            <input id="lk-number" dir="ltr" required autoCapitalize="characters" maxLength={40} placeholder={t('order.numberPlaceholder')} value={number} onChange={(e) => setNumber(numberDigits.take(number, e.target.value))} aria-invalid={!!numberError} aria-describedby={describedBy('lk-number', numberError)} />
           </div>
         </Field>
       )}
-      <Field id="lk-phone" label={t('checkout.phone')} required error={errs.phone}>
-        <div className={errs.phone ? 'in ltr bad' : 'in ltr'}>
+      <Field id="lk-phone" label={t('checkout.phone')} required error={phoneError}>
+        <div className={phoneError ? 'in ltr bad' : 'in ltr'}>
           <span className="pre" aria-hidden="true">
             {'+20'}
           </span>
-          <input id="lk-phone" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={phone} onChange={(e) => setPhone((p) => nextPhoneValue(p, e.target.value))} aria-invalid={!!errs.phone} aria-describedby={describedBy('lk-phone', errs.phone)} />
+          <input id="lk-phone" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={phone} onChange={(e) => setPhone(phoneDigits.take(phone, e.target.value, nextPhoneValue))} aria-invalid={!!phoneError} aria-describedby={describedBy('lk-phone', phoneError)} />
         </div>
       </Field>
       {error && (

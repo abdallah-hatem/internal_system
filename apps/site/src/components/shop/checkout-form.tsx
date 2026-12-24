@@ -18,6 +18,7 @@ import { nextPhoneValue } from '@/lib/phone';
 import { rememberOrder } from '@/lib/recent-orders';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
 import { useCartProducts } from '@/lib/use-cart-products';
+import { useEnglishDigits } from '@/lib/use-english-digits';
 import { useErrorText } from '@/lib/use-error-text';
 import { pick, productName } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
@@ -48,6 +49,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const clearCart = useCart((s) => s.clear);
   const { lines, priced, subtotal: estimate, soldOut, loading, failed, refresh } = useCartProducts();
   const [input, setInput] = useState<CheckoutInput>(() => ({ ...EMPTY_CHECKOUT, ...initial }));
+  const phoneDigits = useEnglishDigits();
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [change, setChange] = useState<PriceChange | null>(null);
@@ -86,7 +88,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
 
   const update = (k: keyof CheckoutInput, value: string) => {
     if (k === 'governorate' && value !== input.governorate) setPin(null);
-    setInput((s) => ({ ...s, [k]: k === 'phone' ? nextPhoneValue(s.phone, value) : value }));
+    const taken = k === 'phone' ? phoneDigits.take(input.phone, value, nextPhoneValue) : value;
+    setInput((s) => ({ ...s, [k]: taken }));
     if (errors[k as CheckoutField]) setErrors((er) => ({ ...er, [k]: undefined }));
   };
 
@@ -156,7 +159,10 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     }
   }
 
-  const err = (f: CheckoutField) => f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
+  const err = (f: CheckoutField) => {
+    if (f === 'phone' && phoneDigits.asked) return t('field.englishDigits');
+    return f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
+  };
   const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
 
   if (!loading && lines.length === 0) return <EmptyCart />;
