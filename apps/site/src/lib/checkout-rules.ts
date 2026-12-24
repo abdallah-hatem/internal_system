@@ -23,6 +23,13 @@ export function paymentMethods(config: Pick<ShopConfig, 'instapay' | 'codEnabled
   return out;
 }
 
+/** Why nobody can order right now, whatever they type: checkout leaves the form out and says this instead. */
+export function noOrders(config: Pick<ShopConfig, 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'deliveryFees'>): 'closed' | 'noMethods' | 'noFees' | null {
+  if (!config.ordersOpen) return 'closed';
+  if (paymentMethods(config, 0).length === 0) return 'noMethods';
+  return config.deliveryFees.length === 0 ? 'noFees' : null;
+}
+
 /** The method to show selected: the buyer's pick while it is still allowed, else the first allowed one. */
 export function settleMethod(states: MethodState[], picked: ShopPaymentMethod | null): ShopPaymentMethod | null {
   if (picked && states.some((s) => s.method === picked && s.available)) return picked;

@@ -8,3 +8,14 @@ export async function advancePhone(page: Page, from: 0 | 1) {
   await form.locator('.advance').click();
   await expect(form).toHaveAttribute('data-step', String(from + 1));
 }
+
+/** On a phone the cart is one line, and the optional e-mail another, until they are opened. */
+export async function openCart(page: Page) {
+  const line = page.locator('.checkout-cart > button');
+  if (await line.isVisible() && (await line.getAttribute('aria-expanded')) === 'false') await line.click();
+}
+export async function openEmail(page: Page) {
+  const line = page.getByRole('button', { name: /Email for order updates/ });
+  if (await line.isVisible()) await line.click();
+  await expect(page.locator('#co-email')).toBeVisible();
+}

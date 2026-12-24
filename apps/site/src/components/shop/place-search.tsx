@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/icons';
 import type { Locale } from '@/i18n/routing';
+import { reveal } from '@/lib/in-view';
 import { findPlaces, PLACE_MIN_CHARS, type Place } from '@/lib/places';
 
 const WAIT = 450;
@@ -25,6 +26,7 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
   const [active, setActive] = useState(-1);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
 
   function stop() {
@@ -33,6 +35,11 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
     request.current = null;
   }
   useEffect(() => stop, []);
+
+  // On a phone the results open under the checkout's bar, or under the keyboard.
+  useEffect(() => {
+    if (places.length > 0 && root.current && window.matchMedia?.('(max-width: 899.98px)').matches) reveal(root.current, 'top');
+  }, [places]);
 
   function type(next: string) {
     stop();
@@ -78,7 +85,7 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
   const open = places.length > 0;
   const said = state === 'busy' ? t('searching') : state === 'failed' ? t('searchFailed') : open ? t('searchFound', { count: places.length }) : state === 'done' ? t('searchNone') : '';
   return (
-    <div className="place-search">
+    <div className="place-search" ref={root}>
       <label htmlFor={`${id}-q`}>{t('search')}</label>
       <div className="in">
         <Icon name="search" />

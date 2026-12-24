@@ -20,7 +20,8 @@
  * Test hooks (never in the real API): POST /__mock/reset, POST /__mock/config
  * (merge into config), POST /__mock/orders/:number/status { status, reason?, daysAgo?, moneySentBack? }
  * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago; `moneySentBack`: a CANCELLED one's transfer went back),
- * POST /__mock/products/:slug { stockBand?, priceEgp?, gone? }.
+ * POST /__mock/products/:slug { stockBand?, priceEgp?, gone? }, POST /__mock/account { delivery, orders } (what a signed-in
+ * shopper's history answers; the ticket itself is not checked here).
  */
 import http from 'node:http';
 import {
@@ -49,7 +50,7 @@ export interface MockResponse {
 }
 
 /** The status the real API sends each code with. Anything not listed is 400. */
-const STATUS_OF: Record<string, number> = { NOT_FOUND: 404, IDEMPOTENCY_KEY_REUSED: 409, STOCK_TAKEN_MEANWHILE: 409, TOO_MANY_REQUESTS: 429 };
+const STATUS_OF: Record<string, number> = { SHOP_SESSION_EXPIRED: 401, NOT_FOUND: 404, IDEMPOTENCY_KEY_REUSED: 409, STOCK_TAKEN_MEANWHILE: 409, TOO_MANY_REQUESTS: 429 };
 
 const refuse = (code: string, message: string, params?: Record<string, string | number>): MockResponse => ({
   status: STATUS_OF[code] ?? 400,
@@ -109,6 +110,8 @@ export function createMockApi() {
   let orders = new Map<string, MockOrder>();
   let byKey = new Map<string, string>();
   let seq = 1010426;
+  const nobody = { delivery: null, orders: [] };
+  let account: Body = nobody;
 
   const listable = () => products.filter((p) => !gone.has(p.slug));
 
@@ -119,6 +122,7 @@ export function createMockApi() {
     orders = new Map();
     byKey = new Map();
     seq = 1010426;
+    account = nobody;
   }
 
   function publicOrder(o: MockOrder): PublicShopOrder {
@@ -151,6 +155,10 @@ export function createMockApi() {
       config = { ...config, ...((await req.json()) as Partial<ShopConfig>) };
       return { status: 200, body: config };
     }
+    if (method === 'POST' && path === '/__mock/account') {
+      account = await req.json();
+      return { status: 200, body: { ok: true } };
+    }
     if (method === 'POST' && (m = path.match(/^\/__mock\/products\/([^/]+)$/))) {
       const patch = (await req.json()) as Partial<ShopProduct> & { gone?: boolean };
       if (patch.gone) gone.add(m[1]!);
@@ -174,6 +182,7 @@ export function createMockApi() {
 
     // ── public shop ──
     if (method === 'GET' && path === '/public/shop/config') return ok(config);
+    if (method === 'GET' && path === '/public/shop/account') return req.headers.get('x-shop-ticket') ? ok(account) : refuse('SHOP_SESSION_EXPIRED', 'Please sign in again.');
     if (method === 'GET' && path === '/public/shop/categories') {
       const items = CATEGORIES.map((c) => ({ ...c, productCount: listable().filter((p) => p.category?.slug === c.slug).length })).filter((c) => c.productCount > 0);
       return ok(items);
@@ -330,7 +339,7 @@ async function serve(port: number) {
     for await (const c of req) chunks.push(c as Buffer);
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Idempotency-Key', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Idempotency-Key, X-Shop-Ticket', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, cors).end();
       return;

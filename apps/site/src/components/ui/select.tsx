@@ -2,6 +2,7 @@
 
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { useLocale } from 'next-intl';
+import type { ReactNode } from 'react';
 import { Icon } from './icons';
 
 interface SelectProps {
@@ -10,7 +11,7 @@ interface SelectProps {
   value: string;
   onValueChange: (value: string) => void;
   options: { value: string; label: string }[];
-  placeholder?: string;
+  placeholder?: ReactNode;
   className?: string;
   invalid?: boolean;
   required?: boolean;

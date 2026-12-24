@@ -8,6 +8,7 @@ import { Link } from '@/i18n/navigation';
 import { SignOut } from '@/components/shop/account-actions';
 import { Icon } from '@/components/ui/icons';
 import { api } from '@/lib/api';
+import { noOrders } from '@/lib/checkout-rules';
 
 type Props = { params: Promise<{ locale: Locale }> };
 
@@ -33,15 +34,17 @@ export default async function CheckoutPage({ params }: Props) {
     ...delivery,
     email: shopper.email || delivery.email || '',
   } : undefined;
+  // A shop nobody can order from says so before anything else (checkout-form.tsx).
+  const taking = !noOrders(config);
   return (
     <div className="wrap checkout-page">
-      <TripMeter label={t('progress')} steps={[t('stepCart'), t('stepPay'), t('stepReceive')]} current={0} />
+      {taking && <TripMeter label={t('progress')} steps={[t('stepCart'), t('stepPay'), t('stepReceive')]} current={0} />}
       <h1 className="disp page-h">{t('title')}</h1>
-      <aside className="checkout-identity rounded-card border border-line bg-panel">
+      {taking && <aside className="checkout-identity">
         <div className="flex min-w-0 items-center gap-3">
           <Icon name="user" className="shrink-0 text-3xl text-red-tx" />
           <div className="min-w-0">
-            <strong className="break-all">{shopper ? shopper.email || a('title') : a('checkout')}</strong>
+            <strong>{shopper ? <bdi>{shopper.email || a('title')}</bdi> : <><span className="only-desk">{a('checkout')}</span><span className="only-ph">{a('asGuest')}</span></>}</strong>
             <p className="text-sm text-mut">{!shopper ? a('checkoutLead') : history?.delivery ? a('saved') :
               a('signed', { provider: shopper.provider === 'apple' ? 'Apple' : 'Google' })}</p>
           </div>
@@ -49,7 +52,7 @@ export default async function CheckoutPage({ params }: Props) {
         {shopper ? <SignOut checkout /> : (
           <Link href="/account?next=checkout" className="btn btn-ghost">{a('signIn')}</Link>
         )}
-      </aside>
+      </aside>}
       <CheckoutForm key={shopper?.sid ?? 'guest'} config={config} initial={initial} initialPin={pin} sid={shopper?.sid} />
     </div>
   );

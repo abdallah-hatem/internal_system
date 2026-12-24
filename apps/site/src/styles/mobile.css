@@ -97,10 +97,14 @@
   .hist li:not(:last-child)::after { content: ""; position: absolute; inset-inline-start: 9px; top: 20px; bottom: -1px; border-inline-start: 1px solid var(--line2); }
 }
 
-.checkout-identity { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; padding: 12px 20px; margin-top: 16px; }
+.checkout-identity { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; padding: 12px 20px; margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+.checkout-identity strong { overflow-wrap: anywhere; }
 
 /* Performance: mobile product, checkout and account share the same dial and actions. */
 .buy-action, .checkout-action { display: contents; }
+/* Solid, so nothing shows through the bar, and grey: the reason is the line above it. Placing the order keeps its colour. */
+.checkout-action .btn-red:disabled:not([aria-busy="true"]) { opacity: 1; background: var(--sold); color: var(--mut); box-shadow: none; }
+.checkout-action > :is(.notice, .reload) { margin-top: 12px; }
 @media (max-width: 899.98px) {
   .perf-panel {
     position: relative; isolation: isolate; overflow: hidden; overflow: clip; /* clip: the dial hangs over the edge, and hidden can still be scrolled sideways */ padding: 18px;
@@ -165,33 +169,79 @@
     display: flex; gap: 12px; justify-content: space-between; align-items: center;
     background: var(--carbon); border-top: 1px solid var(--line); box-shadow: 0 -8px 20px #0001;
   }
+  .checkout-action { flex-wrap: wrap; }
+  .checkout-action > :is(.notice, .reload) { flex: 1 0 100%; margin-top: 0; }
+  .checkout-action > .notice { padding: 8px 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .checkout-action > .reload .btn { width: 100%; min-height: 44px; font-size: 14px; }
+  body:has(.checkout-action > :is(.notice, .reload)) { padding-bottom: calc(var(--tab-space) + 200px); }
   .buy-action .money,.checkout-action .money { font-size: 25px; line-height: 1.1; }
   .buy-action .btn,.checkout-action .btn { width: auto; min-width: 47%; min-height: 50px; font-size: 16px; margin: 0; padding-inline: 14px; }
-  .checkout-page > .trip,.checkout-page:has(.performance-checkout:not([data-step="0"])) .checkout-identity { display: none; }
-  .checkout-page:has(.performance-checkout) { display: flex; flex-direction: column; gap: 14px; }
+  /* Checkout: one line at the top in place of the header and the tabs (owner 2026-12-24). */
+  html:has(.checkout-top) { --tab-space: env(safe-area-inset-bottom, 0px); scroll-padding-top: 88px; }
+  html:has(.checkout-top) .hd { display: none; }
+  .checkout-top {
+    order: -9; position: sticky; top: 0; z-index: 30; margin-inline: -18px; padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 9px;
+    display: grid; grid-template-columns: 44px minmax(0,1fr) auto; align-items: center; gap: 2px 6px;
+    background: var(--carbon); border-bottom: 1px solid var(--line);
+  }
+  .shop-loading > .checkout-top { margin-bottom: 12px; }
+  .step-back { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; }
+  .checkout-top h2 { font: 800 18px/1.25 var(--ui); outline: none; }
+  .checkout-top small { display: block; color: var(--mut); font-size: 12.5px; line-height: 1.3; }
+  .checkout-top .brand { padding-inline-end: 8px; }
+  .checkout-top .perf-progress { grid-column: 1 / -1; margin: 3px 8px 0; }
+  .checkout-top .perf-progress i { height: 4px; }
+  .checkout-action { bottom: 0; padding-bottom: calc(11px + env(safe-area-inset-bottom, 0px)); }
+  .checkout-page > .trip,.checkout-page:not(:has(form.co)) .checkout-identity,
+  .checkout-page:has([data-step="2"]) .checkout-identity,.checkout-page:has([data-step="1"]) .checkout-identity:not(:has(form)) { display: none; }
+  .checkout-page:has(.performance-checkout) { display: flex; flex-direction: column; gap: 12px; }
   .checkout-page .performance-checkout { display: contents; }
-  .checkout-page .page-h { margin-bottom: 0 !important; }
-  .checkout-page .checkout-identity { margin: 0; padding: 8px 12px; gap: 8px; flex-wrap: nowrap; }
-  .checkout-identity .btn { min-height: 44px; padding-inline: 10px; font-size: 14px; flex-shrink: 0; }
-  .checkout-identity p { font-size: 12px; }
-  .checkout-identity:has(a) p { display: none; }
-  .checkout-steps { order: -1; }
+  .checkout-page:not(:has(.checkout-top)) { padding-top: 14px; }
+  /* The line at the top names the step; the page's own title stays for a screen reader. */
+  .checkout-page:has(.checkout-top) .page-h { position: absolute; width: 1px; height: 1px; margin: 0 !important; overflow: hidden; clip-path: inset(50%); }
+  .checkout-cart { order: -7; padding: 0 14px; border-radius: 14px; }
+  .checkout-cart > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; font-weight: 700; font-size: 15px; text-align: start; }
+  .checkout-cart > button > .ic:first-child { font-size: 20px; color: var(--redtx); }
+  .checkout-cart > button > .ic:last-child { color: var(--mut); font-size: 16px; transition: transform var(--dur) var(--ease-out); }
+  .checkout-cart > button[aria-expanded=true] > .ic:last-child { transform: rotate(180deg); }
+  .checkout-cart > button > :is(.money,.shop-loading) { margin-inline-start: auto; }
+  .checkout-cart > button > .money { font-size: 19px; }
+  .checkout-cart > div { border-top: 1px solid var(--line); padding-block: 12px 14px; }
+  .checkout-cart .sum .tot .money { font-size: 26px; }
+  .checkout-page .checkout-identity { order: -6; margin: -6px 2px; padding: 0; gap: 0 12px; background: none; border: 0; font-size: 14px; color: var(--mut); }
+  .checkout-identity :is(.ic,p) { display: none; }
+  /* Grown to the room there is: Safari measures a shrunk one a hair too narrow and breaks the e-mail. */
+  .checkout-identity > div,.checkout-identity > div > div { flex: 1 1 auto; }
+  .checkout-identity strong { font-weight: 600; }
+  .checkout-identity .btn { padding: 0; background: none; border: 0; box-shadow: none; }
+  .checkout-identity :is(.btn,button) { min-height: 44px; display: flex; align-items: center; color: var(--redtx); font-size: 14px; font-weight: 750; text-decoration: none; }
+  .performance-checkout .co-main { gap: 12px; }
   .review-details h3,.checkout-items h3 { font-weight: 800; }
-  .performance-checkout[data-step="1"] .payment-fields { order: -1; }
-  .checkout-page:has(.performance-checkout) .page-h { order: -2; }
-  .step-back { position: absolute; top: 14px; inset-inline-end: 14px; display: flex; align-items: center; gap: 5px; min-height: 44px; padding-inline: 12px; font-weight: 750; font-size: 13px; border-radius: 24px; background: var(--panel); border: 1px solid var(--line); }
-  .checkout-steps .disp { max-width: 65%; outline: none; }
   .performance-checkout:not([data-step="0"]) .delivery-fields,
   .performance-checkout:not([data-step="1"]) .payment-fields[data-available=true] { display: none; }
-  .performance-checkout[data-step="0"] .checkout-items:not(:has(.warn-s)) { order: 2; }
-  .performance-checkout .co-side { margin-bottom: 18px; }
-  .performance-checkout .sum { margin-top: 0; }
+  /* Of the delivery fields, the payment step shows the map alone, when there is a pin to confirm. */
+  .performance-checkout[data-step="1"] .delivery-fields[data-ask-pin=true] { display: block; }
+  .performance-checkout[data-step="1"] .delivery-fields > :not(.delivery-map) { display: none; }
   .performance-checkout .delivery-fields { padding: 0; border: 0; box-shadow: none; background: none; }
+  @media (min-width: 360px) { .performance-checkout .row2:not(:has(.err)) #co-governorate-hint { width: calc(200% + 10px); } }
+  .performance-checkout .shop-select > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .checkout-more { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding-block: 6px; border-top: 1px solid var(--line); font-weight: 700; font-size: 14.5px; text-align: start; }
+  .checkout-more > .ic { flex: none; width: 20px; font-size: 17px; color: var(--redtx); }
+  .checkout-more > span { min-width: 0; overflow-wrap: anywhere; }
+  .checkout-more em { font-style: normal; font-weight: 500; color: var(--mut); }
+  .checkout-more bdi { display: block; font-weight: 500; color: var(--mut); text-align: start; }
+  .checkout-more b { margin-inline-start: auto; color: var(--redtx); font-weight: 750; font-size: 14px; }
+  .fld.only-desk + .fld { margin-top: 14px; }
+  .performance-checkout:not([data-step="2"]) .co-side :is(.sum,.hint) { display: none; }
+  .performance-checkout:not([data-step="2"]) .co-side .card { padding: 0; border: 0; background: none; box-shadow: none; }
+  .performance-checkout[data-step="2"] .co-side { margin-bottom: 18px; }
+  .performance-checkout .co-side .sum { margin-top: 0; }
   .review-details { overflow-wrap: anywhere; }
   .review-details > div,.delivery-card h2 { display: flex; gap: 8px; align-items: center; font-weight: 800; }
   .review-details > div:not(:first-child),.delivery-card h2:not(:first-child) { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
   .review-details button { margin-inline-start: auto; min-height: 44px; color: var(--redtx); font-size: 14px; font-weight: 750; }
   .review-details .ic,.delivery-card .ic { color: var(--redtx); font-size: 20px; }
+  .review-details > p { padding-inline-start: 28px; }
   .review-details p,.delivery-card p,.member-profile small { color: var(--mut); font-size: 14px; overflow-wrap: anywhere; }
   .account-page .account-panel { margin-top: 12px; }
   .account-page .account-panel .disp { max-width: none; }

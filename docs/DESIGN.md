@@ -154,7 +154,7 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
   `styles/fonts.css`, what a page asks for ahead is in `lib/fonts.ts`. The wordmark and the language switch have files of
   those letters alone, so changing "S&F", "EN" or "عربي" means making the file again. `tests/fonts.spec.ts` fails on a font
   fetched and not drawn, or drawn from a wrong address.
-- **Navigation.** At 900 px and above, show Shop, Delivery & Returns, Track Order and Contact Us. The contact link uses the shop’s WhatsApp number and disappears when no number is configured. Keep categories in the catalogue. Below 900 px, retain the five bottom tabs.
+- **Navigation.** At 900 px and above, show Shop, Delivery & Returns, Track Order and Contact Us. The contact link uses the shop’s WhatsApp number and disappears when no number is configured. Keep categories in the catalogue. Below 900 px, retain the five bottom tabs, but not in the checkout, which has its own line at the top (owner 2026-12-24).
 - **Language switch.** Keep EN and عربي in a fixed order, highlight the current language and retain the page and query parameters when switching.
 - **Product photos.** The office and store use the same saved product photos. Show the localized “No photo” state for missing images. The homepage hero artwork is separate.
 - **Before launch**, check the hero callouts, account name, featured badges and payment QR against the shop settings.
