@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-24 (§24: the store's order on WhatsApp, map search, theme, free delivery off, below). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,18 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**The store: a way back to an order, a search on the map, and free delivery off** — 2026-12-24, owner. Not live yet;
+guesses marked in §24.
+
+- "how can guest that did not copy the order code know anything ?": the order page offers "Save my order on WhatsApp".
+- "there should be a searchbar for user to search for his place": the delivery map is searched by area, street or
+  building, and opens on the governorate chosen.
+- "just turn it off now": no free delivery. The feature is kept, its amount empty.
+- "its stuck on dark mode even when toggling multiple times": light or dark holds through a change of language and between
+  tabs.
 
 ---
 

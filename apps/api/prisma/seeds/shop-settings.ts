@@ -56,7 +56,7 @@ We work from Cairo and deliver across Egypt. If you are not sure what fits your 
 The days count from when we confirm your order: after our call for a cash order, after we check your transfer for InstaPay.
 
 Delivery fee
-The fee depends on your governorate. You see it on the product page and before you place the order. Orders of 4,000 EGP or more are delivered free.
+The fee depends on your governorate. You see it on the product page and before you place the order.
 
 When it arrives
 Check the box while you are with the courier. If it is damaged or something is missing, tell us the same day and send a photo.
@@ -79,7 +79,7 @@ We send the price of the item by InstaPay within 7 days of receiving it back and
 تُحسب الأيام من تأكيد طلبك: بعد اتصالنا بك في الدفع عند الاستلام، وبعد مراجعة التحويل في الدفع عبر إنستاباي.
 
 رسوم التوصيل
-تختلف الرسوم حسب المحافظة، وتظهر لك في صفحة المنتج وقبل تأكيد الطلب. التوصيل مجاني للطلبات التي تبلغ 4,000 جنيه أو أكثر.
+تختلف الرسوم حسب المحافظة، وتظهر لك في صفحة المنتج وقبل تأكيد الطلب.
 
 عند وصول الطلب
 افحص العلبة قبل مغادرة مندوب التوصيل. إذا كانت تالفة أو كان بها نقص، فأخبرنا في اليوم نفسه وأرسل صورة.
@@ -110,6 +110,7 @@ Who sees it
 - The courier gets your name, mobile number, address and the amount to collect.
 - The companies that run our website and send our emails handle the data for us.
 - The map picture comes from OpenStreetMap, so its servers see that your browser asked for it.
+- If you search for a place on the map, the words you type go to Photon, a search service for that map. Your name and mobile number do not.
 We do not sell your data.
 
 On your phone or computer
@@ -134,6 +135,7 @@ Message us to see your data, correct it or ask us to delete it. We delete what w
 - يحصل مندوب التوصيل على اسمك ورقم هاتفك وعنوانك والمبلغ المطلوب تحصيله.
 - الشركات التي تشغّل موقعنا وترسل رسائلنا تعالج البيانات نيابةً عنا.
 - صورة الخريطة من OpenStreetMap، فتعرف خوادمها أن متصفحك طلبها.
+- إذا بحثت عن مكان على الخريطة، تُرسل الكلمات التي تكتبها إلى Photon، وهي خدمة بحث لتلك الخريطة. ولا يُرسل اسمك أو رقم هاتفك.
 لا نبيع بياناتك.
 
 على هاتفك أو حاسوبك

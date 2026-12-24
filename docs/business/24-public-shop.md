@@ -68,7 +68,9 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Save my order on WhatsApp (DECIDED 2026-12-24, owner: "ok build the whatsapp feature").** Until an order is over, its
   page offers to keep it in WhatsApp: a message to the shop's number, already written, with the order's number and a link
   to it, and nothing else about the buyer. The buyer presses send, or it is not saved. The link still asks for the mobile.
-  This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not.
+  This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not; while an
+  InstaPay order waits to be paid it sits above the transfer picture, before they leave for the bank app; Track says the
+  number may be in their WhatsApp chat with us.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
@@ -86,7 +88,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
   the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
   The days count from the order's confirmation (GUESS).
-- **Free delivery — DECIDED 2026-12-24:** from 4,000 EGP of goods.
+- **Free delivery — off since 2026-12-24.** Superseded the same day: it was from 4,000 EGP of goods (see "Placing an
+  order").
 - **Returns — DECIDED 2026-12-24** ("the customer pays delivery, if faulty he dont pay delivery"): the buyer pays to send
   an item back; if it is faulty we pay. GUESS, for the owner to check: 14 days from delivery, unused and complete; a wrong
   or damaged item counts as our fault too; 30 days for something that stops working; money back by InstaPay within 7 days
