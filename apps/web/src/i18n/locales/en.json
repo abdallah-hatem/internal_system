@@ -814,7 +814,6 @@
     "reasonPlaceholder": "Wrong fitment — the shop needed the 2019 model",
     "reason": "Reason",
     "inStock": "in stock",
-    "cancelWarning": "This order will be cancelled and its stock returned to inventory. This cannot be undone.",
     "keepOrder": "Keep order",
     "all": "All",
     "createAndConfirm": "Create & confirm",
@@ -987,9 +986,6 @@
       "returnNothing": "Nothing is coming back. Set how many of at least one product came back.",
       "partReturnedToast": "Back on the shelf; the rest stay at the shop as samples",
       "writeOffTitle": "Write off samples — {orderNo}",
-      "writeOffBody": "The shop kept them or they were lost. The units leave stock for good, and their landed cost becomes a cost of the cycle they came from.",
-      "writeOffCost": "Cost written off",
-      "writeOffReason": "What happened (optional)",
       "writeOffConfirm": "Write off",
       "returnedToast": "Samples are back on the shelf",
       "writtenOffToast": "Samples written off",
@@ -1029,7 +1025,9 @@
       "returnEach": "How many of each came back",
       "returnAll": "All of it",
       "returnOf": "{back} of {out}",
-      "returnGoBack": "go back on the shelf"
+      "returnGoBack": "go back on the shelf",
+      "writeOffRemoved": "The units, from stock, for good: the shop kept them or they were lost.",
+      "writeOffComesOff": "<cost></cost>, from the profit of the cycle they came from."
     },
     "adjustPrice": {
       "open": "Adjust price",
@@ -1097,7 +1095,10 @@
       "soldAt": "sold at <amount></amount>",
       "held": "{returned} returned · {held} held",
       "nowTitle": "Worth now, after returns and price cuts"
-    }
+    },
+    "cancelTitle": "Cancel this order?",
+    "cancelStops": "The order, for good. A cancelled order cannot be brought back.",
+    "cancelGoesBack": "Its units, into stock."
   },
   "customers": {
     "title": "Customers",
@@ -1201,7 +1202,6 @@
     "selectOrder": "Select Order",
     "allocateAmount": "Allocate Amount",
     "reverse": "Reverse",
-    "reverseReason": "Reason for reversal",
     "cash": "Cash",
     "bankTransfer": "Bank Transfer",
     "mobileWallet": "Mobile Wallet",
@@ -1257,7 +1257,11 @@
     "appliedTo": "Applied to",
     "appliedReversed": "Reversed: it pays for nothing, and its orders owe the money again.",
     "notOnOrder": "Not on an order yet",
-    "loadFailed": "Could not load the payment"
+    "loadFailed": "Could not load the payment",
+    "reverseTitle": "Reverse this payment?",
+    "reverseStops": "<amount></amount> no longer pays for anything.",
+    "reverseGoesBack": "What it paid: its orders owe the money again.",
+    "reverseStays": "The payment, on the list, marked as reversed."
   },
   "ledger": {
     "whatFor": "What was it for?",
@@ -1303,7 +1307,6 @@
     "date": "Date",
     "create": "New Entry",
     "reverse": "Reverse Entry",
-    "reverseReason": "Reason for reversal",
     "search": "Search the ledger by reason, category or amount",
     "searchPhone": "Reason, category or amount",
     "filter": "Filter",
@@ -1361,7 +1364,10 @@
     "paidByHint": "No business cash leaves: {partner}’s account is credited with it, and the business owes it back.",
     "paidByTag": "Paid by {partner}",
     "capitalBackEarly": "Capital taken back early",
-    "capitalBackEarlyReversal": "Capital taken back undone"
+    "capitalBackEarlyReversal": "Capital taken back undone",
+    "reverseTitle": "Reverse this entry?",
+    "reverseStops": "<amount></amount> no longer counts in any total.",
+    "reverseStays": "The entry and its undo, both in the ledger."
   },
   "settlements": {
     "title": "Settlements",

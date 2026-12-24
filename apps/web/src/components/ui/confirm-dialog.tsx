@@ -24,6 +24,8 @@ export interface ConfirmReason {
   name?: string;
   testId?: string;
   placeholder?: string;
+  /** The server takes it without one. */
+  optional?: boolean;
   /** The server's own shortest reason, so the form says it first. */
   minLength?: number;
   maxLength?: number;
@@ -42,6 +44,7 @@ export type Confirmation = {
   /** Set when the server needs to know why. */
   reason?: ConfirmReason;
   confirmLabel: string;
+  confirmTestId?: string;
   cancelLabel?: string;
   /** Red, for what ends something; false for bringing something back. */
   destructive?: boolean;
@@ -64,6 +67,7 @@ export function ConfirmDialog({
   children,
   reason: ask,
   confirmLabel,
+  confirmTestId,
   cancelLabel,
   destructive = true,
   onConfirm,
@@ -90,7 +94,7 @@ export function ConfirmDialog({
     if (blocked) return;
     const why = reason.trim();
     const shortest = ask?.minLength ?? 1;
-    if (ask && why.length < shortest) {
+    if (ask && !ask.optional && why.length < shortest) {
       setProblem(why ? tc('whyTooShort', { min: shortest }) : tc('sayWhy'));
       field.current?.focus();
       return;
@@ -112,7 +116,7 @@ export function ConfirmDialog({
         <>
           <DialogCancel onClick={onClose} disabled={pending} label={cancelLabel ?? tc('cancel')} />
           {/* Why not is said above it; a button that could only be refused is not offered. */}
-          <DialogPrimary form={form} disabled={Boolean(blocked)} pending={pending} destructive={destructive} icon={null} label={confirmLabel} />
+          <DialogPrimary form={form} disabled={Boolean(blocked)} pending={pending} destructive={destructive} icon={null} label={confirmLabel} testId={confirmTestId} />
         </>
       }
     >

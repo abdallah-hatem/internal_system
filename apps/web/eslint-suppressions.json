@@ -19,10 +19,7 @@
   },
   "src/app/[locale]/payments/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "local/no-raw-colors": {
-      "count": 1
+      "count": 2
     }
   },
   "src/app/[locale]/products/[id]/page.tsx": {
@@ -41,10 +38,10 @@
   },
   "src/app/[locale]/sales/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 7
     },
     "local/no-raw-colors": {
-      "count": 18
+      "count": 7
     }
   },
   "src/components/cycles/CycleWizard.tsx": {

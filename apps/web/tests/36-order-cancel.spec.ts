@@ -118,7 +118,7 @@ test.describe('Cancelling an order', () => {
 
     await page.getByTestId('order-more').click();
     await page.getByRole('button', { name: /cancel order/i }).first().click();
-    await expect(page.getByText(/cannot be undone/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('dialog').getByText(/cannot be brought back/i)).toBeVisible({ timeout: 10000 });
 
     await page.getByRole('button', { name: /keep order/i }).click();
 

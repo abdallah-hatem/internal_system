@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 export const popupInputClass =
   'block min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-start text-base text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring focus:outline-none sm:min-h-10 md:text-sm';
 
-/** "Why *": the reason that stays on the record. */
+/** "Why *": the reason that stays on the record; "Why (Optional)" where it can go without. */
 export function WhyField({
   id,
   name = 'reason',
@@ -24,6 +24,7 @@ export function WhyField({
   value,
   onChange,
   placeholder,
+  optional,
   minLength,
   maxLength,
   problem,
@@ -35,6 +36,7 @@ export function WhyField({
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  optional?: boolean;
   minLength?: number;
   maxLength?: number;
   /** What is wrong with it, said under it. */
@@ -46,14 +48,14 @@ export function WhyField({
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium text-foreground">
         {t('why')}
-        <FieldMark required />
+        <FieldMark required={!optional} />
       </label>
       <textarea
         ref={fieldRef}
         id={id}
         name={name}
         data-testid={testId}
-        required
+        required={!optional}
         rows={2}
         minLength={minLength}
         maxLength={maxLength}

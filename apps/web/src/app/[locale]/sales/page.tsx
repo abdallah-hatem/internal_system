@@ -29,8 +29,7 @@ import {
   type SaleFormStockRow,
 } from '../../../components/sales/SaleOrderForm';
 import {
-  Plus, Loader2, Clock, X,
-  Ban, ShoppingCart, Wallet, FileText, PackageX,
+  Plus, Loader2, Clock, ShoppingCart, Wallet, FileText,
 } from '@/components/ui/icons';
 import Link from 'next/link';
 import {
@@ -46,6 +45,7 @@ import { downloadCsv, datedFilename } from '@/lib/export-csv';
 import { businessToday } from '@/lib/dates';
 import { Download } from '@/components/ui/icons';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { ContractPlanDialog } from '@/components/sales/contract-plan';
 import { AdjustPriceDialog } from '@/components/sales/adjust-price';
@@ -57,7 +57,6 @@ import { OrderTotal } from '@/components/sales/value-now';
 import { isSamplesStatus } from '@/lib/samples';
 import { isolateCodes } from '@/components/layout/isolate-codes';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
-import { Select } from '@/components/ui/select';
 import { SalesSummary } from '@/components/summary/tab-summaries';
 const SALES_PAGE_SIZE = 9;
 
@@ -363,9 +362,6 @@ function SalesPageContent() {
       setViewingOrder(null);
       addToast(t('orderCancelled'), 'success');
     },
-    onError: (error: any) => {
-      addToast(apiError(error, tc('error')), 'error');
-    },
   });
 
   /** "Write off" (§4): the samples never come back. "Returned" is `ReturnSamplesDialog`'s. */
@@ -379,9 +375,6 @@ function SalesPageContent() {
       setWritingOffSamples(null);
       setViewingOrder(null);
       addToast(tsm('writtenOffToast'), 'success');
-    },
-    onError: (error: unknown) => {
-      addToast(apiError(error, tc('error')), 'error');
     },
   });
 
@@ -921,52 +914,35 @@ function SalesPageContent() {
       />
 
       {writingOffSamples && (
-        <Dialog
+        <ConfirmDialog
           // The order number whole and in order, in Arabic too (UI audit M13).
           title={isolateCodes(tsm('writeOffTitle', { orderNo: writingOffSamples.orderNo }))}
+          outcomes={[
+            { kind: 'removed', what: tsm('writeOffRemoved') },
+            {
+              kind: 'comesOff',
+              what: tsm.rich('writeOffComesOff', {
+                cost: () => (
+                  <span data-testid="samples-write-off-cost" className="font-medium text-foreground">
+                    <Money
+                      value={((orderDetail as SaleOrder | undefined)?.id === writingOffSamples.id ? (orderDetail as SaleOrder) : writingOffSamples).items
+                        ?.flatMap((i) => i.allocations ?? [])
+                        .reduce((sum, a) => sum + Number(a.cogsEgp ?? 0), 0) ?? 0}
+                    />
+                  </span>
+                ),
+              }),
+            },
+          ]}
+          reason={{ id: 'samples-write-off-reason', optional: true, maxLength: 500, placeholder: tsm('writeOffReasonPlaceholder') }}
+          confirmLabel={tsm('writeOffConfirm')}
+          confirmTestId="samples-write-off-confirm"
+          failed={tc('error')}
           onClose={() => setWritingOffSamples(null)}
-          size="sm"
-          busy={samplesMutation.isPending}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const reason = String(new FormData(e.currentTarget).get('reason') || '').trim();
-            samplesMutation.mutate({ id: writingOffSamples.id, reason: reason || undefined });
+          onConfirm={async (reason) => {
+            await samplesMutation.mutateAsync({ id: writingOffSamples.id, reason: reason || undefined });
           }}
-          footer={
-            <>
-              <DialogCancel onClick={() => setWritingOffSamples(null)} label={tc('cancel')} />
-              <button
-                type="submit"
-                data-testid="samples-write-off-confirm"
-                disabled={samplesMutation.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
-              >
-                {samplesMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageX className="h-4 w-4" />}
-                {tsm('writeOffConfirm')}
-              </button>
-            </>
-          }
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">{tsm('writeOffBody')}</p>
-            <div className="flex justify-between rounded-lg bg-muted px-4 py-3 text-sm">
-              <span className="text-muted-foreground">{tsm('writeOffCost')}</span>
-              <span className="font-medium text-foreground" data-testid="samples-write-off-cost">
-                <Money
-                  value={((orderDetail as SaleOrder | undefined)?.id === writingOffSamples.id ? (orderDetail as SaleOrder) : writingOffSamples).items
-                    ?.flatMap((i) => i.allocations ?? [])
-                    .reduce((sum, a) => sum + Number(a.cogsEgp ?? 0), 0) ?? 0}
-                />
-              </span>
-            </div>
-            <TextareaField
-              label={tsm('writeOffReason')}
-              name="reason"
-              maxLength={500}
-              placeholder={tsm('writeOffReasonPlaceholder')}
-            />
-          </div>
-        </Dialog>
+        />
       )}
 
       <RecordPaymentDialog
@@ -977,55 +953,27 @@ function SalesPageContent() {
 
       {/* ─── Return Modal ──────────────────────────────────────────── */}
       {cancellingOrder && (
-        <Dialog
-          title={`${t('cancel')} — ${cancellingOrder.orderNo}`}
-          onClose={() => setCancellingOrder(null)}
-          size="md"
-          footer={
+        <ConfirmDialog
+          title={t('cancelTitle')}
+          subtitle={cancellingOrder.orderNo}
+          name={
             <>
-              <button
-                type="button"
-                onClick={() => setCancellingOrder(null)}
-                className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
-              >
-                {t('keepOrder')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  cancelMutation.mutate(cancellingOrder.id);
-                  setCancellingOrder(null);
-                }}
-                disabled={cancelMutation.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                {cancelMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                <Ban className="h-4 w-4" />
-                {t('cancel')}
-              </button>
+              {buyerName(cancellingOrder) ?? '—'} · <Money value={Number(cancellingOrder.total)} currency={cancellingOrder.currency} />
             </>
           }
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">
-              {t('cancelWarning')}
-            </p>
-            <div className="rounded-lg bg-gray-50 px-4 py-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-500">{t('customer')}</span>
-                <span className="font-medium text-gray-900">
-                  {buyerName(cancellingOrder) ?? '—'}
-                </span>
-              </div>
-              <div className="mt-1 flex justify-between">
-                <span className="text-gray-500">{t('total')}</span>
-                <span className="font-medium text-gray-900">
-                  <Money value={Number(cancellingOrder.total)} currency={cancellingOrder.currency} />
-                </span>
-              </div>
-            </div>
-          </div>
-        </Dialog>
+          outcomes={[
+            { kind: 'stops', what: t('cancelStops') },
+            { kind: 'goesBack', what: t('cancelGoesBack') },
+          ]}
+          confirmLabel={t('cancel')}
+          cancelLabel={t('keepOrder')}
+          failed={tc('error')}
+          onClose={() => setCancellingOrder(null)}
+          onConfirm={async () => {
+            await cancelMutation.mutateAsync(cancellingOrder.id);
+            setCancellingOrder(null);
+          }}
+        />
       )}
 
       {returningOrder && (

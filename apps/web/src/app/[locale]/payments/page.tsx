@@ -14,7 +14,6 @@ import { useToast } from '../../../components/ui/toast';
 import { Suspense, useState, useEffect, useSyncExternalStore } from 'react';
 import { Pagination, PAGE_SIZE } from '../../../components/ui/pagination';
 import { useCodeLabel } from '../../../lib/labels';
-import { TextareaField } from '../../../components/ui/textarea-field';
 import { MoneyInput } from '../../../components/ui/money-input';
 import { EmptyState } from '../../../components/ui/empty-state';
 import {
@@ -31,6 +30,7 @@ import { useApiError } from '../../../lib/api-error';
 import { useOpenFromQuery } from '../../../lib/open-from-query';
 import { ValidatedForm } from '@/components/ui/validated-form';
 import { LoadingStatus } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { TabBar } from '@/components/ui/tab-bar';
 import { ContractsList } from '@/components/payments/contracts-list';
@@ -210,15 +210,12 @@ function PaymentsPageContent() {
   });
 
   const reverseMutation = useMutation({
-    mutationFn: (data: any) => api.post(`/payments/${selectedPayment!.id}/reverse`, data),
+    mutationFn: (data: { reason: string }) => api.post(`/payments/${selectedPayment!.id}/reverse`, data),
     onSuccess: () => {
       toast(t('reversedToast'), 'success');
       refresh();
       setShowReverseModal(false);
       setSelectedPayment(null);
-    },
-    onError: (error: any) => {
-      toast(apiError(error, t('reverseFailed')), 'error');
     },
   });
 
@@ -251,14 +248,6 @@ function PaymentsPageContent() {
     allocateMutation.mutate({
       saleOrderId: fd.get('saleId'),
       amount: Number(fd.get('allocateAmount')),
-    });
-  };
-
-  const handleReverse = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    reverseMutation.mutate({
-      reason: fd.get('reason'),
     });
   };
 
@@ -421,30 +410,24 @@ function PaymentsPageContent() {
 
       {/* ─── Reverse Modal ─────────────────────────────────────────── */}
       {showReverseModal && selectedPayment && (
-        <Dialog
-          title={t('reverse')}
+        <ConfirmDialog
+          title={t('reverseTitle')}
+          subtitle={selectedPayment.customer?.displayName ?? undefined}
+          formId="payments-2-form"
+          outcomes={[
+            {
+              kind: 'stops',
+              what: t.rich('reverseStops', { amount: () => <Money value={selectedPayment.amount} currency={selectedPayment.currency} /> }),
+            },
+            { kind: 'goesBack', what: t('reverseGoesBack') },
+            { kind: 'stays', what: t('reverseStays') },
+          ]}
+          reason={{ id: 'payment-reverse-reason', minLength: 3, placeholder: tph('reverseReason') }}
+          confirmLabel={t('reverse')}
+          failed={t('reverseFailed')}
           onClose={() => { setShowReverseModal(false); setSelectedPayment(null); }}
-          footer={
-            <>
-              <DialogCancel onClick={() => { setShowReverseModal(false); setSelectedPayment(null); }} label={tc('cancel')} />
-              <button type="submit"
-                form="payments-2-form" disabled={reverseMutation.isPending} className="px-4 py-2 text-sm bg-chip-destructive text-white rounded-lg hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-2">
-                {reverseMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {t('reverse')}
-              </button>
-            </>
-          }
-        >
-          <ValidatedForm id="payments-2-form" onSubmit={handleReverse} className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              {t('customer')}: <span className="font-medium text-foreground">{selectedPayment.customer?.displayName ?? '—'}</span>
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t('amount')}: <span className="font-medium text-foreground"><Money value={selectedPayment.amount} currency={selectedPayment.currency} /></span>
-            </p>
-            <TextareaField label={t('reverseReason')} name="reason" required minLength={3} placeholder={tph('reverseReason')} />
-          </ValidatedForm>
-        </Dialog>
+          onConfirm={(reason) => reverseMutation.mutateAsync({ reason })}
+        />
       )}
 
       {/* ─── The chosen payment, where there is no room beside the book ── */}

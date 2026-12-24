@@ -814,7 +814,6 @@
     "reasonPlaceholder": "مقاس غير مناسب — المحل كان يحتاج موديل 2019",
     "reason": "السبب",
     "inStock": "متاح",
-    "cancelWarning": "سيتم إلغاء هذا الطلب وإعادة مخزونه. لا يمكن التراجع عن ذلك.",
     "keepOrder": "الاحتفاظ بالطلب",
     "all": "الكل",
     "createAndConfirm": "إنشاء وتأكيد",
@@ -987,9 +986,6 @@
       "returnNothing": "لا شيء راجع. حدد كم رجع من منتج واحد على الأقل.",
       "partReturnedToast": "رجعت إلى الرف؛ والباقي يظل عند المحل كعينات",
       "writeOffTitle": "شطب العينات — {orderNo}",
-      "writeOffBody": "احتفظ بها المحل أو فُقدت. تخرج الوحدات من المخزون نهائياً، وتصبح تكلفتها تكلفة على الدورة التي جاءت منها.",
-      "writeOffCost": "التكلفة المشطوبة",
-      "writeOffReason": "ماذا حدث (اختياري)",
       "writeOffConfirm": "شطب",
       "returnedToast": "رجعت العينات إلى الرف",
       "writtenOffToast": "تم شطب العينات",
@@ -1029,7 +1025,9 @@
       "returnEach": "كم رجع من كل منتج",
       "returnAll": "الكل",
       "returnOf": "{back} من {out}",
-      "returnGoBack": "ترجع إلى الرف"
+      "returnGoBack": "ترجع إلى الرف",
+      "writeOffRemoved": "الوحدات من المخزون نهائيًا: احتفظ بها المحل أو فُقدت.",
+      "writeOffComesOff": "<cost></cost> من ربح الدورة التي جاءت منها."
     },
     "adjustPrice": {
       "open": "تعديل السعر",
@@ -1097,7 +1095,10 @@
       "soldAt": "بيع بـ <amount></amount>",
       "held": "{returned} مرتجع · {held} لدى المحل",
       "nowTitle": "القيمة الآن بعد المرتجعات وتخفيض الأسعار"
-    }
+    },
+    "cancelTitle": "إلغاء هذا الطلب؟",
+    "cancelStops": "الطلب نهائيًا. لا يمكن استعادة طلب ملغى.",
+    "cancelGoesBack": "وحداته إلى المخزون."
   },
   "customers": {
     "title": "العملاء",
@@ -1201,7 +1202,6 @@
     "selectOrder": "اختر الطلب",
     "allocateAmount": "المبلغ المعين",
     "reverse": "عكس",
-    "reverseReason": "سبب الإلغاء",
     "cash": "نقدي",
     "bankTransfer": "تحويل بنكي",
     "mobileWallet": "محفظة إلكترونية",
@@ -1257,7 +1257,11 @@
     "appliedTo": "خُصّصت إلى",
     "appliedReversed": "معكوسة: لا تسدد شيئًا، وعاد المبلغ مستحقًا على طلباتها.",
     "notOnOrder": "غير مخصص لطلب بعد",
-    "loadFailed": "تعذر تحميل الدفعة"
+    "loadFailed": "تعذر تحميل الدفعة",
+    "reverseTitle": "عكس هذه الدفعة؟",
+    "reverseStops": "<amount></amount> لن تسدد أي شيء.",
+    "reverseGoesBack": "ما سددته: يعود المبلغ مستحقًا على طلباتها.",
+    "reverseStays": "الدفعة في القائمة، وعليها علامة معكوسة."
   },
   "ledger": {
     "whatFor": "ما الغرض منه؟",
@@ -1303,7 +1307,6 @@
     "date": "التاريخ",
     "create": "قيد جديد",
     "reverse": "عكس القيد",
-    "reverseReason": "سبب الإلغاء",
     "search": "ابحث في سِجِلّ الحسابات بالسبب أو الفئة أو المبلغ",
     "searchPhone": "السبب أو الفئة أو المبلغ",
     "filter": "تصفية",
@@ -1361,7 +1364,10 @@
     "paidByHint": "لا يخرج نقد من النشاط: يُضاف المبلغ إلى حساب {partner}، والنشاط مدين له به.",
     "paidByTag": "دفعه {partner}",
     "capitalBackEarly": "استرداد رأس مال مبكر",
-    "capitalBackEarlyReversal": "إلغاء استرداد رأس مال"
+    "capitalBackEarlyReversal": "إلغاء استرداد رأس مال",
+    "reverseTitle": "عكس هذا القيد؟",
+    "reverseStops": "<amount></amount> لن يُحتسب في أي إجمالي.",
+    "reverseStays": "القيد وعكسه، كلاهما في الدفتر."
   },
   "settlements": {
     "title": "التسويات",

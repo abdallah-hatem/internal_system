@@ -16,13 +16,11 @@ import { fetchAll } from '@/lib/list-all';
 import { Plus, Eye, Edit, RotateCcw, ArrowUpRight, ArrowDownRight } from '@/components/ui/icons';
 import { useDateFormat } from '../../../lib/dates';
 import { useToast } from '../../../components/ui/toast';
-import { TextareaField } from '../../../components/ui/textarea-field';
 import { LedgerEntryDialog } from '@/components/ledger/LedgerEntryDialog';
 import { LedgerEditDialog } from '@/components/ledger/LedgerEditDialog';
 import { MANUAL_CATEGORIES, manualKindOf } from '@/lib/ledger-categories';
 import { downloadCsv, datedFilename } from '../../../lib/export-csv';
 import { Download } from '@/components/ui/icons';
-import { ValidatedForm } from '@/components/ui/validated-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useCodeLabel } from '@/lib/labels';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -30,7 +28,8 @@ import { useAuth } from '@/lib/auth-context';
 import { StatementSummary, type Statement } from '@/components/ledger/statement-summary';
 import { cn } from '@/lib/utils';
 import { DataTable, DataTableSkeletonRow, type Column } from '@/components/ui/data-table';
-import { Dialog, DialogCancel } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Dialog } from '@/components/ui/dialog';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 
@@ -269,8 +268,7 @@ export default function LedgerPage() {
 
   // ── Mutations ─────────────────────────────────────────────────────
   const reverseMutation = useMutation({
-    mutationFn: (data: { reason: FormDataEntryValue | null }) => api.post(`/ledger/${selectedEntry!.id}/reverse`, data),
-    onError: (e: unknown) => toast(apiError(e, tc('error')), 'error'),
+    mutationFn: (data: { reason: string }) => api.post(`/ledger/${selectedEntry!.id}/reverse`, data),
     onSuccess: () => {
       toast(t('entryReversed'), 'success');
       for (const key of ['ledger', 'analytics', 'partner-accounts', 'cycles', 'cycle', 'settlements', 'settlement'])
@@ -298,14 +296,6 @@ export default function LedgerPage() {
   const detail = (entryDetail as LedgerEntry) ?? viewingEntry;
 
   // ── Handlers ──────────────────────────────────────────────────────
-  const handleReverse = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    reverseMutation.mutate({
-      reason: fd.get('reason'),
-    });
-  };
-
   const signed = (e: LedgerEntry) => (
     <span
       dir="ltr"
@@ -725,45 +715,25 @@ export default function LedgerPage() {
 
       {/* ─── Reverse Modal ─────────────────────────────────────────── */}
       {showReverseModal && selectedEntry && (
-        <Dialog
-          title={t('reverse')}
+        <ConfirmDialog
+          title={t('reverseTitle')}
+          formId="ledger-1-form"
+          outcomes={[
+            {
+              kind: 'stops',
+              what: t.rich('reverseStops', { amount: () => <Money value={selectedEntry.amount} currency={selectedEntry.currency} /> }),
+            },
+            { kind: 'stays', what: t('reverseStays') },
+          ]}
+          reason={{ id: 'ledger-reverse-reason', minLength: 3, placeholder: tph('reverseReason') }}
+          confirmLabel={t('reverse')}
+          failed={tc('error')}
           onClose={() => {
             setShowReverseModal(false);
             setSelectedEntry(null);
           }}
-          footer={
-            <>
-              <DialogCancel onClick={() => {
-                  setShowReverseModal(false);
-                  setSelectedEntry(null);
-                }} label={tc('cancel')} />
-              <button
-                type="submit"
-                disabled={reverseMutation.isPending}
-                form="ledger-1-form"
-                className="px-4 py-2 text-sm bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90"
-              >
-                {t('reverse')}
-              </button>
-            </>
-          }
-        >
-          <ValidatedForm id="ledger-1-form" onSubmit={handleReverse} className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              {t('amount')}:{' '}
-              <span className="font-medium text-foreground">
-                <Money value={selectedEntry.amount} currency={selectedEntry.currency} />
-              </span>
-            </p>
-            <TextareaField
-              label={t('reverseReason')}
-              name="reason"
-              required
-              minLength={3}
-              placeholder={tph('reverseReason')}
-            />
-          </ValidatedForm>
-        </Dialog>
+          onConfirm={(reason) => reverseMutation.mutateAsync({ reason })}
+        />
       )}
 
       {/* ─── View Entry Detail ─────────────────────────────────────── */}

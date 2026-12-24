@@ -336,7 +336,7 @@ export default function PurchasesPage() {
                       <div className="flex items-end justify-between gap-3 pt-1">
                         <div>
                           <span className="block text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground rtl:normal-case rtl:tracking-normal">
-                            {t('lineTotal')}
+                            {tc('total')}
                           </span>
                           <span className="mt-0.5 block text-lg font-extrabold tabular-nums text-foreground">
                             {total != null ? (
