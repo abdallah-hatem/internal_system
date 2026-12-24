@@ -5,7 +5,7 @@
 ## Current stage
 ### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Live 14:50 Cairo
 
-Pushed 14:41 as `53a0c377` at the owner's word ("yes push it live and add the privacy line"); no database change; every address checked. GitHub run 51587124615 started with it. The privacy page on the real and the practice shop says, in both languages, that map search words go to Photon.
+Pushed 14:41 as `53a0c377` at the owner's word ("yes push it live and add the privacy line"); no database change; every address checked. GitHub run 51587124615: all passed (1,365 office browser tests, one of them on its second try). The privacy page on the real and the practice shop says, in both languages, that map search words go to Photon.
 - Practice shop on the same version about 14:58, walked through on a phone's screen: white stays through a missing page, a change of language and every press; 6 font files on the home page in each language.
 - **After it, not pushed:** the owner asked whether the shop could read a guest's history and keep their order in the browser. It cannot; instead an order opened with the right mobile, from history, the WhatsApp link or an email, is kept on that device like one placed there (number and day only).
 - **Free delivery is off** on the real and the practice shop (owner: "just turn it off now"): the amount is empty, and its sentence is gone from the Delivery and returns page in both languages. The feature is kept.
