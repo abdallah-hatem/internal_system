@@ -15,6 +15,8 @@ export interface CheckoutDraft {
   input: Partial<Omit<CheckoutInput, 'website'>>;
   /** Absent when it was never touched, null when it was removed. */
   pin?: PinChoice | null;
+  /** The saved address the pin was chosen over. Changed on another device since, the pin is asked about again. */
+  over?: string;
 }
 
 const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -25,9 +27,10 @@ function clean(raw: Record<string, unknown>): CheckoutDraft {
   const input: CheckoutDraft['input'] = {};
   for (const k of TEXT) if (typeof fields[k] === 'string') input[k] = fields[k];
   if (fields.paymentMethod === 'COD' || fields.paymentMethod === 'INSTAPAY') input.paymentMethod = fields.paymentMethod;
-  if (raw.pin === null) return { input, pin: null };
+  const over = typeof raw.over === 'string' ? { over: raw.over } : {};
+  if (raw.pin === null) return { input, pin: null, ...over };
   const point = isObject(raw.pin) ? deliveryPinSchema.safeParse(raw.pin.point) : null;
-  return point?.success ? { input, pin: { point: point.data, confirmed: (raw.pin as Record<string, unknown>).confirmed === true } } : { input };
+  return point?.success ? { input, pin: { point: point.data, confirmed: (raw.pin as Record<string, unknown>).confirmed === true }, ...over } : { input };
 }
 
 export function readDraft(who: string): CheckoutDraft | null {

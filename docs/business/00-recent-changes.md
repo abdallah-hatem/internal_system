@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-24 (§24: the store's order on WhatsApp, map search, theme, free delivery off, below). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,19 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**The store on a phone** — 2026-12-24, owner: "yes fix them all", "A for all go", "ship when finish". 33 points of an audit;
+guesses marked in §24.
+
+- Home: every banner in one row that swipes, then the best sellers, then the categories.
+- Checkout: one line at the top, the cart folded, Delivery, Payment and Review as stops of the phone's Back button. What was
+  typed is kept in that tab until the order is placed or they sign out. Why an order cannot go on is said above the button.
+- An InstaPay order whose time ran out asks for the transfer picture first; "Order again" is a quiet line under it.
+- Cart: Undo for 6 seconds, pieces counted, the subtotal beside the button, a way to the sold-out product.
+- Product: pictures open full screen; places with the same delivery price and days share a row.
+- Red is for mistakes only; a delivered order is green.
 
 ---
 

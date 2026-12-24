@@ -86,7 +86,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   - What was typed, how they pay and a confirmed pin stay in that browser tab until the order is placed: through Back,
     another page, the other language and a refresh. Never on the device. It belongs to the signed-in session or to the
     guest: signing out clears it, and what a guest typed is not carried into an account they then sign in to. Over saved
-    details, only the fields the buyer changed win. Agreeing to a new total is never remembered.
+    details, only the fields the buyer changed win. A pin confirmed over saved details is asked about again when those
+    changed on another device since. Agreeing to a new total is never remembered.
   - Why an order was refused, or cannot go on (sold out, no way to pay for this total, prices did not load), is said right
     above the button and read out. It goes once the buyer changes what it was about.
   - When nobody can order (the shop is closed, or has no way to pay or no delivery fees), the page says so first and the
@@ -121,7 +122,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   The days count from the order's confirmation (GUESS).
 - **Delivery prices on a product (2026-12-24, the phone audit):** governorates with the same price and days share one
   row, cheapest first, and the delivery line under the price starts with the lowest fee ("Delivery from 75.00 EGP"). No
-  fees set, no price said. A fee of 0 is a fee like any other, shown as 0.00 as checkout does; it is never called free.
+  fees set, no price said. A fee of 0 is a fee like any other: here and at checkout it is 0.00, never
+  called free. An order's own page writes “Free” beside a delivery that cost nothing, whatever the reason.
 - **Free delivery — off since 2026-12-24.** Superseded the same day: it was from 4,000 EGP of goods (see "Placing an
   order").
 - **Returns — DECIDED 2026-12-24** ("the customer pays delivery, if faulty he dont pay delivery"): the buyer pays to send

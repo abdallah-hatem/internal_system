@@ -76,7 +76,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const changed = change?.basket === basket ? change : null;
   const apiError = refusal?.basket === basket ? refusal.text : null;
   const subtotal = changed ? changed.now.goods : estimate;
-  const fee = changed ? { piastres: changed.now.delivery, free: changed.now.delivery === 0 } : deliveryFee(config, input.governorate || null, subtotal);
+  const fee = changed ? { piastres: changed.now.delivery, free: changed.now.delivery === 0 && config.freeDeliveryFromEgp !== null } : deliveryFee(config, input.governorate || null, subtotal);
   const total = changed ? changed.now.total : subtotal + (fee?.piastres ?? 0);
   const methods = useMemo(() => paymentMethods(config, total), [config, total]);
   const method = settleMethod(methods, input.paymentMethod);
@@ -90,10 +90,11 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (change) changeNotice.current?.scrollIntoView({ block: 'center' });
   }, [change]);
 
+  const savedAt = [initial?.governorate, initial?.city, initial?.line].join('\n');
   const choosePin = useCallback((next: PinChoice | null) => {
     setPin(next);
-    keepInDraft(who, { pin: next });
-  }, [who]);
+    keepInDraft(who, { pin: next, over: savedAt });
+  }, [who, savedAt]);
   const update = (k: keyof CheckoutInput, value: string) => {
     if (k === 'governorate' && value !== input.governorate) choosePin(null);
     const taken = k === 'phone' ? phoneDigits.take(input.phone, value, nextPhoneValue) : value;
@@ -139,7 +140,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   useLayoutEffect(() => {
     const draft = readDraft(who);
     const back = { ...input, ...draft?.input };
-    const place = draft?.pin === undefined ? pin : draft.pin;
+    const kept = draft?.pin === undefined ? pin : draft.pin;
+    const place = kept && draft?.pin && draft.over !== savedAt ? { ...kept, confirmed: false } : kept;
     if (draft) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the tab's storage is the external system; it cannot be read while rendering
       setInput(back);

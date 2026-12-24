@@ -293,6 +293,15 @@ describe('checkout: the total the buyer saw', () => {
   const sent = (n: number) => vi.mocked(api.placeOrder).mock.calls[n]![0];
   const total = () => document.querySelector('.sum .tot')!;
 
+  it.each([[null, false], ['3000.00', true]])('a delivery that comes back as 0 is called free only where free delivery is on (from: %s)', async (freeDeliveryFromEgp, free) => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(priceChanged('3400.00', '0.00', '3400.00'));
+    await open({ config: { ...config, freeDeliveryFromEgp } });
+    await user.click(placeButton());
+    await waitFor(() => expect(total()).toHaveTextContent('3,400.00'));
+    expect(document.querySelectorAll('.sum .free').length > 0).toBe(free);
+  });
+
   it('is sent with the order, delivery included', async () => {
     const user = userEvent.setup();
     vi.mocked(api.placeOrder).mockResolvedValue(placed);
@@ -558,6 +567,21 @@ describe('checkout: what was typed comes back', () => {
     page.unmount();
     await open({ sid: 'one', initial: saved, initialPin: pin });
     expect(screen.queryByRole('button', { name: 'Remove pin' })).toBeNull();
+  });
+
+  it.each([['line', '9 Corniche'], ['city', 'Haram'], ['governorate', 'CAI']])('a pin confirmed over saved details is asked about again once those changed on another device (%s)', async (f, value) => {
+    const user = userEvent.setup();
+    const pin = { lat: 30, lng: 31 };
+    let page = await open({ sid: 'one', initial: saved, initialPin: pin });
+    await user.click(screen.getByRole('button', { name: 'Confirm pin' }));
+    page.unmount();
+    page = await open({ sid: 'one', initial: { ...saved, name: 'Newer Name' }, initialPin: pin });
+    expect(screen.queryByRole('button', { name: 'Confirm pin' })).toBeNull();
+    page.unmount();
+    await open({ sid: 'one', initial: { ...saved, [f]: value }, initialPin: pin });
+    expect(screen.getByRole('button', { name: 'Confirm pin' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(api.placeOrder).not.toHaveBeenCalled();
   });
 
   it('not once the order is placed; still there when it was refused', async () => {

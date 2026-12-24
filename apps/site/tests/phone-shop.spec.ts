@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openCart } from './checkout-steps';
 
 /** What only a real browser shows: what covers what, what is in view, and what the Back button does. */
 const API = `http://localhost:${process.env.MOCK_PORT ?? '3011'}/api/v1`;
@@ -37,6 +38,7 @@ test('a message sits above whatever bar is fixed at the bottom, and nothing says
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByTestId('cart-line').first()).toContainText('Y30');
   await page.goto('/en/checkout');
+  await openCart(page);
   await page.locator('.rm:visible').first().click();
   await above('.checkout-action');
 });
