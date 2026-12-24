@@ -79,7 +79,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const method = settleMethod(methods, input.paymentMethod);
   const gap = freeDeliveryGap(config, subtotal);
   const govName = config.deliveryFees.find((f) => f.governorate === input.governorate);
-  const inWords = (piastres: number) => `${formatAmount(fromPiastres(piastres))} ${cur}`;
+  // The currency never drops to a line of its own.
+  const inWords = (piastres: number) => `${formatAmount(fromPiastres(piastres))}\u00A0${cur}`;
 
   // On a phone the button is fixed over the page: bring what changed to where the buyer is looking.
   useEffect(() => {
