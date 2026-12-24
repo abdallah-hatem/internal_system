@@ -13,7 +13,8 @@ link opens the order on any phone after they type the mobile they ordered with.
 | Case | What must happen |
 |---|---|
 | InstaPay waiting to be paid, cash waiting for our call, and every later step until the order is over | the button is there |
-| Delivered, cancelled, expired, returned | not there: nothing is left to follow |
+| Delivered, cancelled, returned, or expired for good | not there: nothing is left to follow |
+| Expired, and the page still takes the transfer picture | there: they may have paid |
 | The time to pay runs out while the page is open | still there: they may have paid |
 | The office has no WhatsApp number | not there; the page is otherwise the same |
 | The message | the number, the link, in the page's language; never a name, phone, address or amount |

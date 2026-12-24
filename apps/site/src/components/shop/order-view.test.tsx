@@ -355,6 +355,11 @@ describe('saving the order on WhatsApp', () => {
     for (const secret of [PHONE, PHONE.slice(1), 'Karim', 'Nasr City', '1575', '1,575', 'Y30']) expect(text).not.toContain(secret);
   });
 
+  it('stays on an expired order for as long as it takes the picture: they may have paid', async () => {
+    await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() });
+    expect(save()).toBeVisible();
+  });
+
   it('stays when the time to pay runs out: they may have paid', async () => {
     await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), holdExpiresAt: new Date(Date.now() - MIN).toISOString() });
     expect(screen.getByTestId('time-over')).toBeVisible();

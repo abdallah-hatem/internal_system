@@ -14,7 +14,13 @@ docs/business/24-public-shop.md, "Mobile catalogue and order tracking".
 | Enter in the search | takes the first result; never places the order |
 | Older answer arrives after newer words | never shown |
 | Nothing found, or the service is down | says what to do; tapping, dragging and "use my location" still work |
+| No answer in 8 seconds | the same words as when it is down |
+| Picked before the map has loaded | kept: the map opens on it |
+| Anything picked | the list closes and the map is on screen; for a building its Confirm button too, but for the smallest phones |
 | Same words again | not asked twice |
+
+**Left as it was:** a pin in another governorate than the one chosen is accepted, as it was by tapping. The written
+address and governorate decide the fee and where the courier goes; each result shows its governorate.
 
 **The service:** Photon (photon.komoot.io), free, no key, OpenStreetMap data. It blocks an address that asks too often
 (it blocked ours after about 30 quick requests on 2026-12-24), so the buyer's browser asks it, not our server. Of 20 common

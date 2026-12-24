@@ -40,3 +40,18 @@ test('the button works before the page’s own code has arrived, and once it has
   expect(await shown(page)).toBe('dark');
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
 });
+
+/** A page that is not found arrives without the script: Next builds it in the browser. */
+for (const path of ['/ar/p/no-such-product', '/en/no-such-page', '/index.html']) {
+  test(`white, and the button, work on a page that is not found (${path}) and after leaving it`, async ({ page }) => {
+    await page.addInitScript(() => { if (!localStorage.getItem('sf-theme')) localStorage.setItem('sf-theme', 'light'); });
+    expect((await page.goto(path))!.status()).toBe(404);
+    await expect.poll(() => shown(page)).toBe('light');
+    await page.locator('main a.btn').first().click();
+    await expect(page).toHaveURL(/\/(ar|en)(\/products)?$/);
+    await expect.poll(() => shown(page)).toBe('light');
+    await button(page).click();
+    await expect.poll(() => shown(page)).toBe('dark');
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
+  });
+}

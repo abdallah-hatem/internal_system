@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,6 +111,43 @@ describe('searching for a place', () => {
     expect(await screen.findAllByRole('option')).toHaveLength(1);
     expect(screen.getByRole('option')).toHaveTextContent('City Stars');
     expect(findPlaces).toHaveBeenCalledTimes(2);
+  });
+
+  it('Enter that ends a composed word does not place the order either', async () => {
+    const { user, box } = await open();
+    await user.type(box, 'nasr');
+    await screen.findAllByRole('option');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true });
+    fireEvent(box, enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(pin).toBeNull();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+  });
+
+  it('tells a screen reader how many places were found', async () => {
+    const { user, box } = await open();
+    await user.type(box, 'nasr');
+    await screen.findAllByRole('option');
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('2 places found');
+  });
+
+  it('a search that never answers is given up on, and its late answer is not shown', async () => {
+    let late: (p: Place[]) => void = () => {};
+    vi.mocked(findPlaces).mockImplementation(() => new Promise((done) => { late = done; }));
+    const { box } = await open();
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(box, { target: { value: 'nasr' } });
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(screen.getByText(en.searching)).toBeVisible();
+      act(() => { vi.advanceTimersByTime(8000); });
+      expect(screen.getByText(en.searchFailed)).toBeVisible();
+      expect(vi.mocked(findPlaces).mock.calls[0]![3].aborted).toBe(true);
+      await act(async () => late([area]));
+      expect(screen.queryByRole('option')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([

@@ -20,7 +20,15 @@
 - **Save my order on WhatsApp** (owner: "ok build the whatsapp feature"): `docs/specs/2026-12-24-save-order-on-whatsapp.md`.
 - **Search on the delivery map** (owner: "there should be a searchbar"): `docs/specs/2026-12-24-delivery-map-search.md`. Photon blocked this Mac's address after about 30 quick test requests, so the search may say "not working" from here for a while.
 - **Found on the way:** a five-figure amount to transfer was cut on phones under 380 px wide.
-- 342 store unit tests pass; the new browser tests pass here on phone and computer.
+- **Reviewed** by three independent agents (code, business rules, every changed screen: 372 pictures). No blockers; fixed, each with a test that failed first:
+  - A page that is not found, opened directly, is built in the browser and never ran the `<head>` script: dark for everyone, its button dead, and so on every page after it. `BootScript` runs it there. My own regression, from the theme fix.
+  - `/index.html` answered 500, not 404. My own regression, from the font change.
+  - The amount to transfer lost its first digit between 900 and about 1,100 px wide (older). It follows its box now.
+  - Map search: Enter ending a composed word sent the form; a pick made while the map loads was lost; no answer meant "Searching…" for ever; the highlighted result could not be seen in white; the map left the screen after a pick on a small phone.
+  - WhatsApp: gone from an expired order that still takes the picture.
+  - Small: Arabic hints in empty fields start at the right; order steps no longer break mid-word at 320 px; "أصلي" on the home page in the store's font.
+- Not faults: "ى" without dots was typed that way.
+- 347 store unit tests pass; the changed browser tests pass here. The whole suite runs on GitHub after the push.
 
 ### 2026-12-24 — Every dropdown redesigned: live 10:38 Cairo
 

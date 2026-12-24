@@ -1,10 +1,14 @@
 import Link from 'next/link';
+import { BootScript } from '@/components/layout/boot-script';
 import { DEFAULT_THEME } from '@/lib/theme';
 
 /** Outside any language (the proxy sends almost everything to /ar first): a bilingual 404. */
 export default function RootNotFound() {
   return (
-    <html lang="ar" dir="rtl" data-theme={DEFAULT_THEME}>
+    <html lang="ar" dir="rtl" data-theme={DEFAULT_THEME} suppressHydrationWarning>
+      <head>
+        <BootScript />
+      </head>
       <body>
         <main className="wrap center-page min-h-dvh">
           <span className="big" aria-hidden="true">

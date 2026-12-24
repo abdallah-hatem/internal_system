@@ -1,18 +1,29 @@
 'use client';
 
+import { useLayoutEffect } from 'react';
 import { BOOT_SCRIPT } from '@/lib/boot-script';
 
 /**
  * The theme / motion script, inline in <head> so the first paint is already right.
  *
- * It only ever runs from the server's HTML. When React builds the layout again in
- * the browser (the not-found page does), a <script> it creates never runs, and
- * React reports it as an error ("Encountered a script tag while rendering React
- * component"). In the browser it is therefore rendered as an inert data block
- * (type="text/plain"): nothing to report, and nothing lost, because the theme was
- * applied on the first load. Hydration keeps the server's element as it is.
+ * A <script> React creates in the browser never runs, and React reports it as an
+ * error ("Encountered a script tag while rendering React component"), so there it is
+ * rendered as an inert data block (type="text/plain"). Hydration keeps the server's
+ * element as it is.
+ *
+ * A page that is not found, opened directly, has no server's element: Next sends an
+ * empty <head> and builds the whole page in the browser. The script is run by hand
+ * then, before that page is painted; without it the buyer's white is dark there and
+ * the button does nothing, on every page they go to next.
  */
 export function BootScript() {
   const inBrowser = typeof window !== 'undefined';
+  useLayoutEffect(() => {
+    if ((window as { __sfBoot?: number }).__sfBoot) return;
+    const script = document.createElement('script');
+    script.textContent = BOOT_SCRIPT;
+    document.head.append(script);
+    script.remove();
+  }, []);
   return <script suppressHydrationWarning type={inBrowser ? 'text/plain' : undefined} dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />;
 }

@@ -2,11 +2,13 @@
 .delivery-map .pin-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .delivery-map button:not(.btn) { min-height: 42px; color: var(--redtx); font-weight: 750; }
 .delivery-map strong { display: inline-flex; gap: 6px; align-items: center; }
+.delivery-map bdi[dir="ltr"] { white-space: nowrap; }
 .delivery-map .btn { margin-top: 8px; width: 100%; }
 .delivery-map .pin-map { height: clamp(245px,34vh,355px); border-radius: 10px; margin-block: 10px; isolation: isolate; }
 .delivery-map .delivery-marker::before { content: ""; display: block; width: 32px; height: 32px; background: radial-gradient(circle,white 25%,#de1125 26%); border: 3px solid white; border-radius: 50% 50% 50% 0; box-shadow: 0 3px 9px #0005; transform: rotate(-45deg); }
 .delivery-map .place-search { margin-top: 12px; }
 .delivery-map .place-search label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
+.delivery-map .place-search input { text-overflow: ellipsis; }
 .delivery-map .place-said { font-size: 14px; color: var(--fg2); }
 .delivery-map .place-said:not(:empty) { margin-top: 8px; }
 .delivery-map [role="listbox"] { margin-top: 8px; border: 1px solid var(--line2); border-radius: 12px; background: var(--field); overflow: hidden; }
@@ -14,8 +16,8 @@
 .delivery-map [role="option"] + [role="option"] { border-top: 1px solid var(--line2); }
 .delivery-map [role="option"] .ic { flex: none; font-size: 20px; color: var(--redtx); }
 .delivery-map [role="option"] span { min-width: 0; overflow-wrap: anywhere; }
-.delivery-map [role="option"] b, .delivery-map [role="option"] small { display: block; text-align: start; }
+.delivery-map [role="option"] b, .delivery-map [role="option"] small { display: block; }
 .delivery-map [role="option"] small { font-size: 13px; color: var(--fg2); }
-.delivery-map [role="option"][aria-selected="true"] { background: var(--panel2); }
-@media (hover: hover) { .delivery-map [role="option"]:hover { background: var(--panel2); } }
+.delivery-map [role="option"][aria-selected="true"] { background: color-mix(in srgb, var(--redtx) 14%, var(--field)); }
+@media (hover: hover) { .delivery-map [role="option"]:hover { background: color-mix(in srgb, var(--redtx) 14%, var(--field)); } }
 .delivery-map [data-testid="map-says"] { margin-top: 12px; }

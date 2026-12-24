@@ -221,7 +221,8 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
 function SaveOrder({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
   const t = useTranslations('order');
   const locale = useLocale();
-  if (FINAL.includes(order.status)) return null;
+  // An expired order that still takes its picture is not over for a buyer who has paid.
+  if (FINAL.includes(order.status) && !order.lateProofUntil) return null;
   const url = `${window.location.origin}/${locale}/order/${encodeURIComponent(order.number)}`;
   const wa = whatsappLink(config.whatsappNumber, t('saveMessage', { number: order.number, url }));
   if (!wa) return null;

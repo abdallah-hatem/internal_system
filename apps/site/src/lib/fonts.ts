@@ -21,11 +21,13 @@ const EVERY: Record<Locale, string[]> = {
 const PRICES = [barlow800];
 /** English titles are in the slanted Barlow; Arabic ones are Cairo, already asked for. */
 const TITLE: Record<Locale, string[]> = { en: [barlow800i], ar: [] };
+/** `/index.html` renders the home page with that as its language, beside the layout that answers "not found". */
+const titles = (locale: string) => TITLE[locale as Locale] ?? [];
 
 export const fontsAhead = {
   every: (locale: Locale) => EVERY[locale],
   /** The last is the dial's readouts. */
-  home: (locale: Locale) => [...PRICES, ...TITLE[locale], chakra600],
+  home: (locale: Locale) => [...PRICES, ...titles(locale), chakra600],
   list: () => PRICES,
-  product: (locale: Locale) => [...PRICES, ...TITLE[locale]],
+  product: (locale: Locale) => [...PRICES, ...titles(locale)],
 };

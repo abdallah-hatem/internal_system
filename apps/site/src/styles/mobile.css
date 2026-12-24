@@ -79,6 +79,7 @@
   .tracking-title .ic { color: var(--redtx); font-size: 38px; }
   .tracking-banner .trip { order: 1; margin-bottom: 0; gap: 4px; }
   .tracking-banner .trip li { font-size: 11px; overflow-wrap: anywhere; color: var(--mut); }
+  @media (max-width: 359px) { .tracking-banner .trip { gap: 2px; } .tracking-banner .trip li { font-size: 9.5px; } }
   .tracking-banner .trip li::after { display: none; }
   .tracking-banner .trip li::before { inset-inline: 0; height: 5px; border-radius: 3px; }
   .tracking-banner .trip :is(.now,.done)::before { background: var(--red); }

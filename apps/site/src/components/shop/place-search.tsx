@@ -8,6 +8,8 @@ import type { Locale } from '@/i18n/routing';
 import { findPlaces, PLACE_MIN_CHARS, type Place } from '@/lib/places';
 
 const WAIT = 450;
+/** Past this it is not coming: say so, and leave the buyer to the map. */
+const GIVE_UP = 8000;
 
 /**
  * The search above the delivery map. It sits inside the checkout form, so Enter never leaves it: it takes the first
@@ -23,6 +25,7 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
   const [active, setActive] = useState(-1);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
+  const box = useRef<HTMLInputElement>(null);
 
   function stop() {
     clearTimeout(timer.current);
@@ -41,14 +44,21 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
     timer.current = setTimeout(() => {
       const mine = new AbortController();
       request.current = mine;
+      timer.current = setTimeout(() => {
+        mine.abort();
+        setState('failed');
+      }, GIVE_UP);
       findPlaces(next, near, locale, mine.signal).then(
         (found) => {
           if (mine.signal.aborted) return;
+          clearTimeout(timer.current);
           setPlaces(found);
           setState('done');
         },
         () => {
-          if (!mine.signal.aborted) setState('failed');
+          if (mine.signal.aborted) return;
+          clearTimeout(timer.current);
+          setState('failed');
         },
       );
     }, WAIT);
@@ -60,17 +70,20 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
     setPlaces([]);
     setActive(-1);
     setState('idle');
+    // On a phone the keyboard covers the map they have just moved.
+    if (window.matchMedia?.('(pointer: coarse)').matches) box.current?.blur();
     onPick(place);
   }
 
   const open = places.length > 0;
-  const said = state === 'busy' ? t('searching') : state === 'failed' ? t('searchFailed') : state === 'done' && !open ? t('searchNone') : '';
+  const said = state === 'busy' ? t('searching') : state === 'failed' ? t('searchFailed') : open ? t('searchFound', { count: places.length }) : state === 'done' ? t('searchNone') : '';
   return (
     <div className="place-search">
       <label htmlFor={`${id}-q`}>{t('search')}</label>
       <div className="in">
         <Icon name="search" />
         <input
+          ref={box}
           id={`${id}-q`}
           dir="auto"
           type="text"
@@ -86,9 +99,10 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
           aria-controls={`${id}-list`}
           aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
           onKeyDown={(e) => {
+            // First, and whatever else is true: Enter here never sends the order, not even one that ends a composed word.
+            if (e.key === 'Enter') e.preventDefault();
             if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') {
-              e.preventDefault();
               const place = places[Math.max(active, 0)];
               if (place) pick(place);
             } else if (e.key === 'Escape' && open) {
@@ -104,14 +118,14 @@ export function PlaceSearch({ near, onPick }: { near: DeliveryPin; onPick: (plac
           }}
         />
       </div>
-      <p className="place-said" role="status">{said}</p>
+      <p className={open ? 'sr-only' : 'place-said'} role="status">{said}</p>
       <ul id={`${id}-list`} role="listbox" aria-label={t('searchResults')} hidden={!open}>
         {places.map((place, i) => (
           <li key={`${place.name}|${place.where}`} id={`${id}-${i}`} role="option" aria-selected={i === active} onClick={() => pick(place)}>
             <Icon name="pin" />
             <span>
-              <b dir="auto">{place.name}</b>{' '}
-              {place.where && <small dir="auto">{place.where}</small>}
+              <b><bdi>{place.name}</bdi></b>{' '}
+              {place.where && <small><bdi>{place.where}</bdi></small>}
             </span>
           </li>
         ))}

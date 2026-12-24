@@ -181,6 +181,8 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
   .callout { display: block; position: absolute; font: 700 13px/1.3 var(--ui); color: var(--fg2); white-space: nowrap; }
   .callout::before { content: ""; position: absolute; top: 50%; width: 56px; height: 1px; background: color-mix(in srgb, var(--fg) 45%, transparent); }
   .callout b { display: block; font: 700 22px/1 var(--hud); color: var(--fg); }
+  /* --hud has no Arabic letters. */
+  html[lang="ar"] .callout b { font-family: var(--ui); }
   /* In the dash's corners, outside the dial: the leader stops short of the ring, never across the segments or ticks.
      Physical sides on purpose — the dial is the same drawing in both directions. */
   .callout::before { width: 40px; }
@@ -445,6 +447,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .in { width: 100%; min-height: 54px; border-radius: 12px; background: var(--field); border: 1.5px solid var(--line2); padding-inline: 14px; font-size: 16px; color: var(--fg); font-weight: 600; display: flex; align-items: center; gap: 8px; position: relative; }
 .in:focus-within { border-color: var(--red); box-shadow: 0 0 0 4px var(--glow-soft); }
 .in.bad { border-color: var(--red); }
+/* dir="auto" reads an empty field as left to right, which puts an Arabic hint at the wrong end. */
+[dir="rtl"] .in:not(.ltr) :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }
 .in input, .in textarea { all: unset; flex: 1; min-width: 0; font: 600 16px/1.4 var(--ui); color: var(--fg); align-self: stretch; }
 .shop-select { cursor: pointer; justify-content: space-between; text-align: start; }
 .shop-select[data-placeholder] { color: var(--mut); }
@@ -527,14 +531,13 @@ html[lang="en"] .p-name { font-size: 46px; }
 /* ───────────── PAY (InstaPay) — calm: glow only on the amount ───────────── */
 .pay { display: grid; gap: 14px; padding-bottom: 30px; margin-top: 14px; }
 .pay-main, .pay-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
-.amt { text-align: center; padding: 22px 16px 18px; border-radius: 18px; position: relative; overflow: hidden; background: radial-gradient(80% 90% at 50% 120%, rgba(246, 46, 57, 0.22), transparent 70%), var(--field); border: 1px solid var(--line2); }
+.amt { text-align: center; padding: 22px 16px 18px; border-radius: 18px; position: relative; overflow: hidden; background: radial-gradient(80% 90% at 50% 120%, rgba(246, 46, 57, 0.22), transparent 70%), var(--field); border: 1px solid var(--line2); container-type: inline-size; }
+/* The amount follows its box, not the screen: a five-figure one fits beside the summary too. */
 .amt > span { font-size: 14px; color: var(--fg2); font-weight: 700; }
-.amt .money { font-size: 52px; line-height: 1.05; display: flex; justify-content: center; margin-top: 4px; }
-/* A five-figure amount is wider than its box on the narrowest phones. */
-@media (max-width: 379px) { .amt .money { font-size: 38px; } }
+.amt .money { font-size: clamp(34px, 15cqi, 52px); line-height: 1.05; display: flex; justify-content: center; margin-top: 4px; }
 .amt .money .num { font-family: var(--hud); font-weight: 700; letter-spacing: 0; text-shadow: 0 0 22px rgba(255, 255, 255, 0.3); }
 [data-theme="light"] .amt .money .num { text-shadow: 0 0 18px rgba(246, 46, 57, 0.2); }
-.amt .money .cur { font-size: 18px; color: var(--fg2); }
+.amt .money .cur { font-size: max(16px, 0.3em); color: var(--fg2); }
 .amt .exact { display: block; font-size: 13px; color: var(--mut); margin-top: 4px; }
 .copy { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 14px; border-radius: 10px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--fg) 4%, transparent); color: var(--fg); font-weight: 700; font-size: 14px; flex: none; }
 .copy.ok { border-color: var(--ok); color: var(--ok); }
@@ -585,8 +588,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 @media (min-width: 900px) {
   .pay { grid-template-columns: minmax(0, 1fr) 440px; gap: 28px; align-items: start; padding-bottom: 70px; }
   .pay-main, .pay-side { gap: 16px; }
-  .amt .money { font-size: 88px; }
-  .amt .money .cur { font-size: 26px; }
+  .amt .money { font-size: clamp(34px, 15cqi, 88px); }
 }
 
 /* Search suggestions stay anchored to the input without shifting the hero. */

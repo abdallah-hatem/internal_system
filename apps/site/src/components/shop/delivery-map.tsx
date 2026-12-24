@@ -29,6 +29,11 @@ export function DeliveryMap({
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const marker = useRef<Marker | null>(null);
+  const says = useRef<HTMLParagraphElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
+  /** An area picked before the map had loaded: it opens there. */
+  const waiting = useRef<Place | null>(null);
+  const [picks, setPicks] = useState(0);
   const point = value?.point;
   const lat = point?.lat;
   const lng = point?.lng;
@@ -42,10 +47,10 @@ export function DeliveryMap({
     void import('leaflet')
       .then((L) => {
         if (disposed) return;
-        const view = L.map(element, { scrollWheelZoom: false, worldCopyJump: true }).setView(
-          [centre.lat, centre.lng],
-          11,
-        );
+        const first = waiting.current;
+        waiting.current = null;
+        const at = first?.point ?? centre;
+        const view = L.map(element, { scrollWheelZoom: false, worldCopyJump: true }).setView([at.lat, at.lng], first?.zoom ?? 11);
         map.current = view;
         const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           // Identify the site to OSM without disclosing the checkout URL.
@@ -73,7 +78,7 @@ export function DeliveryMap({
         marker.current = pin;
         observer = new ResizeObserver(() => view.invalidateSize());
         observer.observe(element);
-        setState('ready');
+        setState(first ? 'moved' : 'ready');
       })
       .catch(() => {
         if (!disposed) setState('offline');
@@ -106,17 +111,22 @@ export function DeliveryMap({
    */
   function goTo(place: Place) {
     const view = map.current;
-    if (!view) return;
     request.current++;
-    if (place.exact) {
-      setState('ready');
-      onChange({ point: place.point, confirmed: false });
-      return;
-    }
-    onChange(null);
+    setPicks((n) => n + 1);
+    onChange(place.exact ? { point: place.point, confirmed: false } : null);
+    waiting.current = view || place.exact ? null : place;
+    if (!view) return;
     view.setView([place.point.lat, place.point.lng], place.zoom, { animate: false });
-    setState('moved');
+    setState(place.exact ? 'ready' : 'moved');
   }
+
+  // The results close above the map and take it off a small screen. A building brings back the button that confirms it and
+  // the map; an area, the map and the words over it. The last one asked for wins when they do not all fit.
+  useEffect(() => {
+    if (!picks) return;
+    const parts = confirm.current ? [confirm.current, host.current] : [host.current, says.current];
+    for (const part of parts) part?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+  }, [picks]);
 
   function locate() {
     const view = map.current;
@@ -159,7 +169,7 @@ export function DeliveryMap({
       {open && (
         <>
           <PlaceSearch near={centre} onPick={goTo} />
-          <p role="status" data-testid="map-says">{t(state === 'ready' ? 'hint' : state)}</p>
+          <p ref={says} role="status" data-testid="map-says">{t(state === 'ready' ? 'hint' : state)}</p>
           <div dir="ltr" className="pin-map" ref={host} />
           <button type="button" disabled={!ready || state === 'busy' || state === 'offline'} onClick={locate}>
             {t('gps')}
@@ -181,6 +191,7 @@ export function DeliveryMap({
       )}
       {value && !value.confirmed && (
         <button
+          ref={confirm}
           type="button"
           id="confirm-pin"
           className="btn btn-red"

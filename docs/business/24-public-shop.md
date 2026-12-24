@@ -67,7 +67,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   from the buyer's own browser, without their name or phone.
 - **Save my order on WhatsApp (DECIDED 2026-12-24, owner: "ok build the whatsapp feature").** Until an order is over, its
   page offers to keep it in WhatsApp: a message to the shop's number, already written, with the order's number and a link
-  to it, and nothing else about the buyer. The buyer presses send, or it is not saved. The link still asks for the mobile.
+  to it, and nothing else about the buyer. An expired order is not over while it still takes the transfer picture. The
+  buyer presses send, or it is not saved. The link still asks for the mobile.
   This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not; while an
   InstaPay order waits to be paid it sits above the transfer picture, before they leave for the bank app; Track says the
   number may be in their WhatsApp chat with us.
