@@ -2733,7 +2733,9 @@
     "TOO_MANY_REQUESTS": "Too many attempts from this connection. Wait a few minutes and try again.",
     "MAINTENANCE": "The shop is down for maintenance. Try again a little later.",
     "ORDER_NOT_AWAITING_PAYMENT": "Order {order} is not waiting for a payment, so a proof cannot be sent for it.",
-    "PROOF_EMPTY": "No file was sent."
+    "PROOF_EMPTY": "No file was sent.",
+    "SOCIAL_LINK_INVALID": "That is not a page on {network}. Open your page there, copy its address and paste it here.",
+    "CONTACT_EMAIL_INVALID": "The store email is not a complete address, like name@example.com."
   },
   "requests": {
     "tabs": {
@@ -4707,7 +4709,12 @@
       "save": "Save settings",
       "saving": "Saving…",
       "saved": "Website settings saved",
-      "saveFailed": "Could not save the changes"
+      "saveFailed": "Could not save the changes",
+      "email": "Email shown on the store",
+      "facebook": "Facebook page link",
+      "instagram": "Instagram page link",
+      "tiktok": "TikTok page link",
+      "youtube": "YouTube channel link"
     },
     "ph": {
       "brandEn": "The shop's name in English",
@@ -4721,7 +4728,12 @@
       "addressEn": "Street, area, city",
       "addressAr": "Street, area, city — in Arabic",
       "whatsapp": "20 1X XXXX XXXX",
-      "phone": "01X XXXX XXXX"
+      "phone": "01X XXXX XXXX",
+      "email": "shop@example.com",
+      "facebook": "facebook.com/yourpage",
+      "instagram": "instagram.com/yourpage",
+      "tiktok": "tiktok.com/@yourpage",
+      "youtube": "youtube.com/@yourchannel"
     }
   },
   "shopSettings": {

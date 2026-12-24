@@ -61,7 +61,8 @@
     "method": "Payment method",
     "current": "Current order",
     "summary": "Order summary",
-    "title": "Checkout"
+    "title": "Checkout",
+    "days": "{min} to {max} days"
   },
   "account": {
     "title": "My account",
@@ -125,7 +126,14 @@
     "privacy": "Privacy",
     "terms": "Terms",
     "contact": "WhatsApp us",
-    "pages": "Shop pages"
+    "pages": "Shop pages",
+    "call": "Call {phone}",
+    "email": "Email {email}",
+    "social": "Our pages",
+    "facebook": "S&F on Facebook",
+    "instagram": "S&F on Instagram",
+    "tiktok": "S&F on TikTok",
+    "youtube": "S&F on YouTube"
   },
   "common": {
     "add": "Add",
@@ -222,7 +230,12 @@
     "previousPicture": "Previous picture",
     "nextPicture": "Next picture",
     "photoLoading": "Loading picture",
-    "viewTag": "VIEW {n} / {total}"
+    "viewTag": "VIEW {n} / {total}",
+    "related": "You can also order today",
+    "promiseCash": "Pay in cash when it arrives, or by InstaPay",
+    "promiseDays": "Cairo in {min} to {max} days, elsewhere in {min2} to {max2}",
+    "promiseFree": "Free delivery from <amount></amount>",
+    "promiseReturn": "14 days to return it"
   },
   "cart": {
     "title": "Cart",
@@ -413,7 +426,8 @@
     "delivery-returns": "Delivery & returns",
     "privacy": "Privacy",
     "terms": "Terms",
-    "empty": "This page is being written. Message us on WhatsApp with any question."
+    "empty": "This page is being written. Message us on WhatsApp with any question.",
+    "ask": "Need an answer? Reach us here:"
   },
   "closed": {
     "banner": "We are not taking new orders right now. Browsing is open.",

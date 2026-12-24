@@ -2236,6 +2236,12 @@ model SiteSettings {
   heroImageUrl       String? @map("hero_image_url")
   whatsappNumber     String  @default("201000000000") @map("whatsapp_number")
   phoneNumber        String  @default("") @map("phone_number")
+  contactEmail       String  @default("") @map("contact_email")
+  /// The store's own pages; an empty one is not shown (§24).
+  facebookUrl        String  @default("") @map("facebook_url")
+  instagramUrl       String  @default("") @map("instagram_url")
+  tiktokUrl          String  @default("") @map("tiktok_url")
+  youtubeUrl         String  @default("") @map("youtube_url")
   addressEn          String  @default("Cairo, Egypt") @map("address_en")
   addressAr          String  @default("القاهرة، مصر") @map("address_ar")
   showPricesGlobally Boolean @default(true) @map("show_prices_globally")

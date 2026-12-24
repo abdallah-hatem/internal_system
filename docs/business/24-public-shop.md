@@ -18,9 +18,16 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - The server matches English names, Arabic names and SKUs. It applies the same listing rules as the catalogue and handles filtering, sorting and pagination.
 - On catalogue and category pages, typing updates the grid and returns to page one while keeping the chosen category and sort. The compact sort menu offers featured, newest, lowest price first and highest price first.
 
+- **DECIDED 2026-12-24** (owner, on the audit's list: "do them"): in the shop's own order (featured), what can be bought
+  comes before what is sold out, even before a starred product. A sort the buyer picks (price, newest) is left alone.
+- **DECIDED 2026-12-24** ("Similar products on the product page: need"): under a product, up to four others that can be
+  ordered now, its own category first, then the rest of the shop. Never a sold-out one; none to show, no heading.
+
 ### Home banners
 
 - Up to eight, set by a core partner in Website CMS. Each opens a product or a category, with its own picture and titles.
+- **DECIDED 2026-12-24** (owner: "i can delete banner manually and make as much banners as i need"): the partner manages
+  banners. The shop never marks or hides one because its product sold out.
 - A banner whose product is not listed is hidden. **DECIDED 2026-12-22** (owner: "push the 4 banners that we had"): a
   category's banner always shows; while the category lists nothing it opens all products, and its own page once it does.
 - **Categories — DECIDED 2026-12-22** (owner: "I need to control what category shows in store, and also automatically show
@@ -45,6 +52,25 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.
 - The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh.
+
+### Reaching the shop, and its pages
+
+- **DECIDED 2026-12-24** ("we need to add Phone, email to the store"; "Links to their social pages: ok … dynamic from
+  admin panel"): Website CMS → Site settings holds WhatsApp, a phone number, an email, and a link each for Facebook,
+  Instagram, TikTok and YouTube. The footer shows those that are set, and nothing for an empty one; WhatsApp, phone and
+  email also stand under every information page. A link must be a page on that network (`SOCIAL_LINK_INVALID`), the email
+  a complete address (`CONTACT_EMAIL_INVALID`).
+- **DECIDED 2026-12-24:** About, Delivery & returns, Terms and Privacy have full texts in both languages, seeded and
+  edited in the CMS. In a page, an empty line parts blocks, a short first line over more lines is a heading, and lines
+  starting with "-" are a list.
+- **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
+  the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
+  The days count from the order's confirmation (GUESS).
+- **Free delivery — DECIDED 2026-12-24:** from 4,000 EGP of goods.
+- **Returns — DECIDED 2026-12-24** ("the customer pays delivery, if faulty he dont pay delivery"): the buyer pays to send
+  an item back; if it is faulty we pay. GUESS, for the owner to check: 14 days from delivery, unused and complete; a wrong
+  or damaged item counts as our fault too; 30 days for something that stops working; money back by InstaPay within 7 days
+  of getting it back; the first delivery fee is refunded only when the mistake was ours. Not checked by a lawyer.
 
 ### What can be bought
 
@@ -87,8 +113,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   delivery above the cap (`COD_LIMIT`, on the total with the fee); a phone that is not an Egyptian mobile
   (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted).
 - **Delivery fee (GUESS):** per governorate, set in the CMS; seeded at Cairo/Giza 75 and every other governorate 100 —
-  OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp` (off until
-  set).
+  OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp` (4,000 since
+  2026-12-24).
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
   number **and** the phone; either wrong is the same 404.
 - **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
@@ -164,8 +190,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   (`PAYMENT_SUBMITTED`) records no refund — no money was recorded received; if some did arrive the partner sends it back.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
-- **Returns after delivery (GUESS):** 14 days, unused, original packaging (Egypt's consumer protection law gives 14
-  days); recorded as the existing sale return.
+- **Returns after delivery:** the rules are under "Reaching the shop, and its pages"; recorded as the existing sale return.
 
 ### Telling the buyer and the office
 
@@ -214,6 +239,8 @@ proof file, or another buyer's order. A refusal about stock names the product, n
 - GUESS: writes (`POST /public/shop/orders`, the proof upload) are capped per address — 10 every 10 minutes; reads of
   an order 60 (`TOO_MANY_REQUESTS`). In memory per instance; loopback is not counted outside production (the test
   suites). Cloudflare Turnstile only if fake orders appear.
+- The gateway passes on the visitor's own address and only that one. Until 2026-12-24 it passed none, so the API counted all
+  buyers together and ten orders in ten minutes would have closed checkout for everybody.
 - A honeypot field (`website`) a person never sees: anything in it is refused (`SPAM`).
 
 ### At the same moment (2026-12-23)

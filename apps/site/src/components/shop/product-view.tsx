@@ -1,5 +1,6 @@
 import { ProductDetails } from '@/components/shop/product-details';
 import { productSpecs } from '@/lib/product-specs';
+import { SHOP_DELIVERY_DAYS } from '@sf/shared';
 import type { ShopConfig, ShopProductDraft, ShopStockBand } from '@sf/shared';
 import { BuyBox } from '@/components/shop/buy-box';
 import { Gallery } from '@/components/shop/gallery';
@@ -17,7 +18,7 @@ export type ProductViewData = ShopProductDraft & { stockBand?: ShopStockBand };
 export function ProductView({ product: p, config, preview = false }: {
   product: ProductViewData;
   preview?: boolean;
-  config: Pick<ShopConfig, 'whatsappNumber' | 'deliveryFees' | 'freeDeliveryFromEgp'>;
+  config: Pick<ShopConfig, 'whatsappNumber' | 'deliveryFees' | 'freeDeliveryFromEgp' | 'codEnabled'>;
 }) {
   const locale = useLocale() as Locale;
   const t = useTranslations();
@@ -69,6 +70,12 @@ export function ProductView({ product: p, config, preview = false }: {
             {p.stockBand && <StockBand band={p.stockBand} />}
           </div>
           {p.priceEgp && p.stockBand && <BuyBox preview={preview} key={p.id} price={p.priceEgp} product={{ id: p.id, slug: p.slug }} soldOut={soldOut} />}
+          <ul className="promises">
+            {config.codEnabled && <li><Icon name="cash" />{t('product.promiseCash')}</li>}
+            <li><Icon name="truck" />{t('product.promiseDays', { min: SHOP_DELIVERY_DAYS.cairo.min, max: SHOP_DELIVERY_DAYS.cairo.max, min2: SHOP_DELIVERY_DAYS.elsewhere.min, max2: SHOP_DELIVERY_DAYS.elsewhere.max })}</li>
+            {config.freeDeliveryFromEgp !== null && <li><Icon name="seal" /><span>{t.rich('product.promiseFree', { amount: () => <Money amount={config.freeDeliveryFromEgp!} /> })}</span></li>}
+            <li><Icon name="undo" /><Link href="/delivery-returns">{t('product.promiseReturn')}</Link></li>
+          </ul>
           {wa && (
             <a className="wa-q" href={wa} target="_blank" rel="noopener noreferrer">
               <Icon name="whatsapp" />

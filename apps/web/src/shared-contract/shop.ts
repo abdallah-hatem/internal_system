@@ -43,6 +43,12 @@ export const EGYPT_GOVERNORATES = [
 ] as const;
 
 export type GovernorateCode = (typeof EGYPT_GOVERNORATES)[number]['code'];
+
+/** How many days a delivery takes, from the day the order is confirmed (owner 2026-12-24). */
+export const SHOP_DELIVERY_DAYS = { cairo: { min: 1, max: 3 }, elsewhere: { min: 3, max: 7 } } as const;
+export function shopDeliveryDays(governorate: string) {
+  return governorate === 'CAI' ? SHOP_DELIVERY_DAYS.cairo : SHOP_DELIVERY_DAYS.elsewhere;
+}
 const governorateCodes = EGYPT_GOVERNORATES.map((g) => g.code) as [GovernorateCode, ...GovernorateCode[]];
 export const governorateCodeSchema = z.enum(governorateCodes);
 
@@ -230,6 +236,10 @@ export const shopConfigSchema = z.object({
   heroSubtitleAr: z.string(),
   whatsappNumber: z.string(),
   phoneNumber: z.string(),
+  /** Empty until the office sets one, and then not shown. */
+  contactEmail: z.string().optional(),
+  /** The store's own pages, in the order they are shown; only the ones that are set. */
+  social: z.array(z.object({ network: z.enum(['facebook', 'instagram', 'tiktok', 'youtube']), url: z.string().url() })).optional(),
   addressEn: z.string(),
   addressAr: z.string(),
   maintenanceMode: z.boolean(),

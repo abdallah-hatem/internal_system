@@ -1,6 +1,6 @@
 'use client';
 
-import type { ShopConfig, ShopProduct } from '@sf/shared';
+import { shopDeliveryDays, type ShopConfig, type ShopProduct } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { Locale } from '@/i18n/routing';
@@ -47,7 +47,7 @@ export function ProductDetails({ content, description, sku, fees, freeFrom }: {
           <p>{t('fees')}</p>
           {freeFrom !== null && <p>{t('freeFrom')} <Money amount={freeFrom} /></p>}
           {!fees.length && <p>{t('noFees')}</p>}
-          {fees.map(f => <div className="fee-row" key={f.governorate}><Icon name="pin" />{pick(locale, f.nameEn, f.nameAr)}<Money amount={f.feeEgp} /></div>)}
+          {fees.map(f => <div className="fee-row" key={f.governorate}><Icon name="pin" /><span>{pick(locale, f.nameEn, f.nameAr)}<small>{t('days', shopDeliveryDays(f.governorate))}</small></span><Money amount={f.feeEgp} /></div>)}
         </>}
         <p className="part-code">{t('sku')} <bdi>{sku}</bdi></p>
       </div>

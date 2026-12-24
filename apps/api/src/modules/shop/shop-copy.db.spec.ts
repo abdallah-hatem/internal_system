@@ -144,7 +144,7 @@ suite('the shop copy for riders (Postgres)', () => {
           ...SHOP_PAGES,
           aboutAr: earlier.aboutAr[0],
           deliveryReturnsAr: `${earlier.deliveryReturnsAr[0]} مع تعديل المالك`,
-          termsAr: earlier.termsAr[earlier.termsAr.length - 1],
+          termsAr: earlier.termsAr.at(-2)!,
           termsEn: earlier.termsEn[0],
         },
       },
@@ -163,6 +163,14 @@ suite('the shop copy for riders (Postgres)', () => {
   it('the MSA migration moves the colloquial defaults and seeded pages, and nothing the owner typed', async () => {
     const earlier = PAGES_EARLIER as Record<Page, readonly string[]>;
     const typed = 'سماعات وحقائب، كتبها المالك بنفسه';
+    // What it wrote then: the last wording before the full pages of 2026-12-24.
+    const written = {
+      ...SHOP_PAGES,
+      aboutAr: earlier.aboutAr.at(-1),
+      deliveryReturnsAr: earlier.deliveryReturnsAr.at(-1),
+      termsAr: earlier.termsAr.at(-1),
+      privacyAr: typed,
+    };
     await prisma.siteSettings.update({
       where: { id: 'default' },
       data: {
@@ -187,7 +195,7 @@ suite('the shop copy for riders (Postgres)', () => {
     });
     expect(row.taglineAr).toBe(SHOP_COPY.taglineAr.now);
     expect(row.heroTitleAr).toBe(SHOP_COPY.heroTitleAr.now);
-    expect(await pages()).toEqual({ ...SHOP_PAGES, privacyAr: typed });
+    expect(await pages()).toEqual(written);
 
     // The owner's own hero survives, and a second run changes nothing.
     await prisma.siteSettings.update({
@@ -201,10 +209,11 @@ suite('the shop copy for riders (Postgres)', () => {
     });
     expect(after.heroTitleAr).toBe(typed);
     expect(after.taglineAr).toBe(`${COLLOQUIAL.taglineAr}!`);
-    expect(await pages()).toEqual({ ...SHOP_PAGES, privacyAr: typed });
+    expect(await pages()).toEqual(written);
   });
 
   it('a second run changes nothing', async () => {
+    await seedShopSettings(prisma);
     const once = await read();
     const oncePages = await pages();
     await seedShopSettings(prisma);

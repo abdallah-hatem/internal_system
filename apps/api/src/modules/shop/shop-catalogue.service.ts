@@ -153,8 +153,21 @@ export class ShopCatalogueService {
       include: PRODUCT_INCLUDE,
     });
     const price = (r: Row) => Number(prices.get(r.id));
+    // What can be bought comes before what is sold out (owner 2026-12-24), in
+    // the shop's own order only: a chosen sort is what it says.
+    const soldOut = new Set<string>();
+    if (q.sort === 'featured') {
+      const available = await availableByProduct(
+        this.prisma,
+        rows.map((r) => r.id),
+      );
+      for (const r of rows) {
+        if (bandOf(r, available) === 'OUT_OF_STOCK') soldOut.add(r.id);
+      }
+    }
     const sorters: Record<typeof q.sort, (a: Row, b: Row) => number> = {
       featured: (a, b) =>
+        Number(soldOut.has(a.id)) - Number(soldOut.has(b.id)) ||
         Number(b.websiteFeatured) - Number(a.websiteFeatured) ||
         a.websiteSortOrder - b.websiteSortOrder ||
         a.createdAt.getTime() - b.createdAt.getTime(),
@@ -218,10 +231,7 @@ export class ShopCatalogueService {
       featured: r.websiteFeatured,
       badgeEn: r.websiteBadgeEn,
       badgeAr: r.websiteBadgeAr,
-      stockBand: resolveStockBand(
-        Number(available.get(r.id) ?? 0),
-        r.minStock ? Number(r.minStock) : null,
-      ),
+      stockBand: bandOf(r, available),
       priceEgp: prices.get(r.id)!,
       images: [
         ...r.fileAssets.map((a) => {
@@ -235,4 +245,14 @@ export class ShopCatalogueService {
       createdAt: r.createdAt.toISOString(),
     }));
   }
+}
+
+function bandOf(
+  r: Pick<Row, 'id' | 'minStock'>,
+  available: Awaited<ReturnType<typeof availableByProduct>>,
+) {
+  return resolveStockBand(
+    Number(available.get(r.id) ?? 0),
+    r.minStock ? Number(r.minStock) : null,
+  );
 }

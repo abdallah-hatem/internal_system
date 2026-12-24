@@ -2,10 +2,11 @@ import type { ShopPages } from '@sf/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Icon } from '@/components/ui/icons';
+import { ContactLinks } from '@/components/layout/contact';
 import type { Locale } from '@/i18n/routing';
 import { api } from '@/lib/api';
-import { pick, whatsappLink } from '@/lib/localise';
+import { pick } from '@/lib/localise';
+import { pageBlocks } from '@/lib/page-blocks';
 import { alternates } from '@/lib/seo';
 
 /** The shop's static pages, written in the office (shop settings → pages). */
@@ -39,23 +40,26 @@ export default async function StaticPage({ params }: Props) {
   const config = await api.config({ revalidate: 60 });
   const [en, ar] = PAGES[page];
   const body = pick(locale, config.pages[en], config.pages[ar]).trim();
-  const wa = whatsappLink(config.whatsappNumber, '');
   return (
     <article className="wrap pb-16">
       <h1 className="disp page-h pt-4">{t(`pages.${page}`)}</h1>
       {body ? (
-        <div className="prose mt-5">{body}</div>
-      ) : (
-        <div className="card mt-5 flex flex-col items-start gap-3">
-          <p className="lead">{t('pages.empty')}</p>
-          {wa && (
-            <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer">
-              <Icon name="whatsapp" className="text-wa" />
-              {t('footer.contact')}
-            </a>
-          )}
+        <div className="prose mt-5">
+          {pageBlocks(body).map((b, i) => (
+            <section key={i}>
+              {b.heading && <h2>{b.heading}</h2>}
+              {b.text && <p>{b.text}</p>}
+              {b.items.length > 0 && <ul>{b.items.map((item, n) => <li key={n}>{item}</li>)}</ul>}
+            </section>
+          ))}
         </div>
+      ) : (
+        <p className="lead mt-5">{t('pages.empty')}</p>
       )}
+      <div className="card page-contact mt-8">
+        <b>{t('pages.ask')}</b>
+        <div><ContactLinks config={config} /></div>
+      </div>
     </article>
   );
 }

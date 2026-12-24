@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'gate-'));
-const seen = [];
+const seen = [], from = [];
 let up, gate, port;
 const listen = server => new Promise(done => server.listen(0, '127.0.0.1', () => done(server.address().port)));
 const ask = (host, path, { method = 'GET', headers = {}, body } = {}) => new Promise((done, fail) => {
@@ -26,6 +26,7 @@ before(async () => {
   for (const f of ['soon.html', 'sf-moto.svg', 'sf-email-avatar.png', 'hero.png']) writeFileSync(join(dir, f), f);
   up = http.createServer((req, res) => {
     seen.push(req.method + ' ' + req.url);
+    from.push(req.headers['x-forwarded-for']);
     req.resume();
     res.writeHead(req.headers['x-test-wrong'] ? 401 : 200).end('behind');
   });
@@ -84,4 +85,12 @@ test('registering is capped for everybody together', async () => {
   let last;
   for (let i = 0; i < 31; i++) last = await ask(API, '/oauth/register', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.' + i } });
   assert.equal(last.status, 429);
+});
+
+// Without it the API counts every buyer as one, and three wrong tries by one of them lock out the rest.
+test('what is behind sees the visitor\'s own address, and only the one our proxy wrote', async () => {
+  from.length = 0;
+  await ask(API, '/mcp', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.7' } });
+  await ask(API, '/mcp', { method: 'POST', headers: { 'x-forwarded-for': '203.0.113.9, 198.51.100.8' } });
+  assert.deepEqual(from, ['198.51.100.7', '198.51.100.8']);
 });

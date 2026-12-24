@@ -236,7 +236,7 @@
   .catalogue-count { flex-wrap: wrap; gap: 0 12px; font-weight: 800; font-size: 14px; }
   .catalogue-count a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; color: var(--redtx); }
   .catalogue .pc { border-radius: 16px; }
-  .catalogue .pc-art { background: var(--stage); }
+  .catalogue .pc-art { background: var(--tile); }
   .catalogue .pc-info h3 { align-items: center; }
   .catalogue .pager:has(.sumtxt:only-child) { display: none; }
   .lookup-page .lead,.order-page > .lead { font-size: 14px; line-height: 1.55; margin: 0; }

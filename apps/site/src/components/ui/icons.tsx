@@ -42,6 +42,13 @@ import {
   WhatsappLogoIcon,
   WrenchIcon,
   XIcon,
+  ArrowCounterClockwiseIcon,
+  EnvelopeSimpleIcon,
+  FacebookLogoIcon,
+  InstagramLogoIcon,
+  PhoneIcon,
+  TiktokLogoIcon,
+  YoutubeLogoIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import type { ComponentType } from 'react';
 
@@ -90,6 +97,13 @@ const SET = {
   upload: UploadSimpleIcon,
   warning: WarningCircleIcon,
   whatsapp: WhatsappLogoIcon,
+  call: PhoneIcon,
+  mail: EnvelopeSimpleIcon,
+  facebook: FacebookLogoIcon,
+  instagram: InstagramLogoIcon,
+  tiktok: TiktokLogoIcon,
+  youtube: YoutubeLogoIcon,
+  undo: ArrowCounterClockwiseIcon,
   wrench: WrenchIcon,
   close: XIcon,
 } satisfies Record<string, ComponentType<IconProps>>;

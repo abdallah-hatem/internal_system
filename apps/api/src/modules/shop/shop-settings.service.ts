@@ -224,6 +224,15 @@ export class ShopSettingsService {
       heroSubtitleAr: row.heroSubtitleAr,
       whatsappNumber: row.whatsappNumber,
       phoneNumber: row.phoneNumber,
+      contactEmail: row.contactEmail,
+      social: (
+        [
+          ['facebook', row.facebookUrl],
+          ['instagram', row.instagramUrl],
+          ['tiktok', row.tiktokUrl],
+          ['youtube', row.youtubeUrl],
+        ] as const
+      ).flatMap(([network, url]) => (url ? [{ network, url }] : [])),
       addressEn: row.addressEn,
       addressAr: row.addressAr,
       maintenanceMode: row.maintenanceMode,

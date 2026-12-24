@@ -1,12 +1,14 @@
+import { ProductCard } from '@/components/shop/product-card';
 import { ProductView } from '@/components/shop/product-view';
 import { productSpecs } from '@/lib/product-specs';
 import type { ShopProduct } from '@sf/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE, isNotFound } from '@/lib/api';
 import { pick, productName, siteUrl } from '@/lib/localise';
+import { relatedProducts } from '@/lib/related';
 import { alternates } from '@/lib/seo';
 
 export const revalidate = 120;
@@ -65,10 +67,21 @@ export default async function ProductPage({ params }: Props) {
   setRequestLocale(locale);
   const [p, config] = await Promise.all([load(slug), api.config({ revalidate: 60 })]);
   if (!p) notFound();
+  const [others, t] = await Promise.all([relatedProducts(p), getTranslations('product')]);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p, locale)).replace(/</g, '\\u003c') }} />
       <ProductView product={p} config={config} />
+      {others.length > 0 && (
+        <section className="sec wrap related" aria-labelledby="related-h">
+          <div className="sec-h">
+            <h2 id="related-h" className="disp">{t('related')}</h2>
+          </div>
+          <div className="board four">
+            {others.map((x) => <ProductCard key={x.id} product={x} />)}
+          </div>
+        </section>
+      )}
     </>
   );
 }

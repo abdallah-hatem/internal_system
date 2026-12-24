@@ -11,6 +11,9 @@
   --panel2: #2f343d;
   --field: #1e2127;
   --stage: #23272e;
+  /* Behind a product photo: half the range is black, and black on --stage cannot be seen (2026-12-24). */
+  --tile: radial-gradient(circle at 50% 46%, #f2f4f7, #bfc6d0 85%);
+  --on-tile: #3a4350;
   --line: #3b414b;
   --line2: #4b5462;
   --fg: #f4f6fa;
@@ -72,6 +75,8 @@
   --panel2: #fafbfc;
   --field: #ffffff;
   --stage: #f5f7fa;
+  --tile: #f5f7fa;
+  --on-tile: var(--dim);
   --line: #d6dbe3;
   --line2: #b9c1cd;
   --fg: #10131a;

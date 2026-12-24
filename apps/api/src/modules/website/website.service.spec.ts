@@ -108,6 +108,42 @@ describe('WebsiteService validation & abuse cases', () => {
     ).rejects.toThrow();
   });
 
+  describe('the store email and its pages on social networks (§24, 2026-12-24)', () => {
+    const base = {
+      brandNameEn: 'S&F',
+      brandNameAr: 'س',
+      heroTitleEn: 'H',
+      heroTitleAr: 'ع',
+      whatsappNumber: '201012345678',
+    };
+    const code = (body: Record<string, unknown>) =>
+      svc.updateSettings({ ...base, ...body }, 'u1').then(
+        () => 'saved',
+        (e: { getResponse(): { code?: string } }) => e.getResponse().code,
+      );
+
+    it.each([
+      ['facebookUrl', 'https://evil.example/facebook.com'],
+      ['facebookUrl', 'https://facebook.com.evil.example/shop'],
+      ['facebookUrl', 'https://facebook.com@evil.example/shop'],
+      ['facebookUrl', 'https://facebook.com'],
+      ['facebookUrl', 'javascript:alert(1)//facebook.com/shop'],
+      ['facebookUrl', 'our page'],
+      ['instagramUrl', 'https://facebook.com/shop'],
+      ['tiktokUrl', 'https://instagram.com/shop'],
+      ['youtubeUrl', 'https://tiktok.com/@shop'],
+    ])('refuses %s %s', async (field, value) => {
+      expect(await code({ [field]: value })).toBe('SOCIAL_LINK_INVALID');
+    });
+
+    it.each(['shop', 'shop@', '@x.com', 'a b@x.com'])(
+      'refuses the email %s',
+      async (contactEmail) => {
+        expect(await code({ contactEmail })).toBe('CONTACT_EMAIL_INVALID');
+      },
+    );
+  });
+
   it('refuses invalid heroImageUrl protocol (javascript:)', async () => {
     await expect(
       svc.updateSettings(

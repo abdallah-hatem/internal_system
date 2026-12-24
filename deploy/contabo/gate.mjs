@@ -162,6 +162,8 @@ http.createServer(async (req,res) => {
   headers.cookie = cookies.filter(c=>!c.startsWith(name) && !c.startsWith(bridge)).join('; ');
   headers['x-forwarded-proto']='https';
   headers['x-forwarded-host']=host;
+  // One value, the visitor's own: the API's limits count each visitor, and without it all of them as one.
+  headers['x-forwarded-for']=ip;
   const proxy = http.request({...(backend?at('sf-api',3001):at(host===store?'sf-site':'sf-web',3000)),
     method:req.method,path:req.url,headers},up=>{
     if (login && up.statusCode !== 401) {

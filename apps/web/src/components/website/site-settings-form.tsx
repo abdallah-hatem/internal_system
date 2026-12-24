@@ -23,6 +23,11 @@ export interface SiteSettings {
   heroImageUrl: string | null;
   whatsappNumber: string;
   phoneNumber: string;
+  contactEmail: string;
+  facebookUrl: string;
+  instagramUrl: string;
+  tiktokUrl: string;
+  youtubeUrl: string;
   addressEn: string;
   addressAr: string;
   /** B2B: wholesale prices on the old showcase. Hidden from the UI (§24); sent back unchanged. */
@@ -41,6 +46,10 @@ export const SITE_FIELDS: { key: TextKey; label: string; required?: boolean; lon
     { key: 'heroTitleEn', label: 'heroTitleEn', required: true, dir: 'ltr' },
     { key: 'heroSubtitleEn', label: 'heroSubtitleEn', long: true, dir: 'ltr' },
     { key: 'addressEn', label: 'addressEn', dir: 'ltr' },
+    { key: 'facebookUrl', label: 'facebook', dir: 'ltr' },
+    { key: 'instagramUrl', label: 'instagram', dir: 'ltr' },
+    { key: 'tiktokUrl', label: 'tiktok', dir: 'ltr' },
+    { key: 'youtubeUrl', label: 'youtube', dir: 'ltr' },
   ],
   [
     { key: 'brandNameAr', label: 'brandAr', required: true, dir: 'rtl' },
@@ -50,6 +59,7 @@ export const SITE_FIELDS: { key: TextKey; label: string; required?: boolean; lon
     { key: 'addressAr', label: 'addressAr', dir: 'rtl' },
     { key: 'whatsappNumber', label: 'whatsapp', required: true, dir: 'ltr' },
     { key: 'phoneNumber', label: 'phone', dir: 'ltr' },
+    { key: 'contactEmail', label: 'email', dir: 'ltr' },
   ],
 ];
 
@@ -67,6 +77,11 @@ const PH: Record<TextKey, string> = {
   addressAr: 'addressAr',
   whatsappNumber: 'whatsapp',
   phoneNumber: 'phone',
+  contactEmail: 'email',
+  facebookUrl: 'facebook',
+  instagramUrl: 'instagram',
+  tiktokUrl: 'tiktok',
+  youtubeUrl: 'youtube',
 };
 
 /**

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -58,6 +59,56 @@ function cleanSlug(v: unknown): string {
     );
   }
   return slug;
+}
+
+/** Each network's own addresses. A link to anywhere else is a mistake, or worse. */
+const SOCIAL_HOSTS = {
+  facebook: ['facebook.com', 'fb.com'],
+  instagram: ['instagram.com'],
+  tiktok: ['tiktok.com'],
+  youtube: ['youtube.com', 'youtu.be'],
+} as const;
+
+/** The store's page on one network, https and on that network; empty clears it. */
+function cleanSocialUrl(
+  v: unknown,
+  network: keyof typeof SOCIAL_HOSTS,
+): string {
+  const typed = cleanString(v, 300);
+  if (!typed) return '';
+  try {
+    const u = new URL(
+      /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`,
+    );
+    const host = u.hostname.replace(/^(www|m)\./, '');
+    if (
+      (u.protocol === 'https:' || u.protocol === 'http:') &&
+      !u.username &&
+      SOCIAL_HOSTS[network].some((h) => h === host) &&
+      u.pathname.length > 1
+    ) {
+      u.protocol = 'https:';
+      return u.toString();
+    }
+  } catch {
+    // Not an address at all: refused below.
+  }
+  throw badRequest(
+    'SOCIAL_LINK_INVALID',
+    `That is not the address of a page on ${network}.`,
+    { network },
+  );
+}
+
+function cleanContactEmail(v: unknown): string {
+  const email = cleanString(v, 254);
+  if (email && !z.string().email().safeParse(email).success) {
+    throw badRequest(
+      'CONTACT_EMAIL_INVALID',
+      'The store email is not an email address.',
+    );
+  }
+  return email;
 }
 
 function cleanOptionalUrl(v: unknown): string | null {
@@ -135,6 +186,22 @@ export class WebsiteService {
       heroImageUrl: cleanOptionalUrl(body.heroImageUrl),
       whatsappNumber,
       phoneNumber: cleanString(body.phoneNumber, 24),
+      // Not sent by an office page opened before this existed: left as they are.
+      ...(body.contactEmail !== undefined && {
+        contactEmail: cleanContactEmail(body.contactEmail),
+      }),
+      ...(body.facebookUrl !== undefined && {
+        facebookUrl: cleanSocialUrl(body.facebookUrl, 'facebook'),
+      }),
+      ...(body.instagramUrl !== undefined && {
+        instagramUrl: cleanSocialUrl(body.instagramUrl, 'instagram'),
+      }),
+      ...(body.tiktokUrl !== undefined && {
+        tiktokUrl: cleanSocialUrl(body.tiktokUrl, 'tiktok'),
+      }),
+      ...(body.youtubeUrl !== undefined && {
+        youtubeUrl: cleanSocialUrl(body.youtubeUrl, 'youtube'),
+      }),
       addressEn: cleanString(body.addressEn, 240),
       addressAr: cleanString(body.addressAr, 240),
       showPricesGlobally: Boolean(body.showPricesGlobally),

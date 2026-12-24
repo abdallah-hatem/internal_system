@@ -212,7 +212,7 @@ html[lang="en"] .sec-h h2 { font-size: 40px; }
 .pc.has-pos { grid-template-columns: 30px 72px minmax(0, 1fr); grid-template-areas: "pos art info" "pos art buy"; }
 .pc .pos { grid-area: pos; font: italic 900 22px/1 var(--fig); color: var(--red-hi); direction: ltr; text-shadow: 0 0 12px var(--glow); align-self: center; }
 [data-theme="light"] .pc .pos { color: var(--redtx); }
-.pc-art { grid-area: art; width: 72px; height: 72px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, rgba(246, 46, 57, 0.16), transparent 70%), var(--stage); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; position: relative; }
+.pc-art { grid-area: art; width: 72px; height: 72px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, rgba(246, 46, 57, 0.1), transparent 70%), var(--tile); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; position: relative; }
 .pc-art img { object-fit: contain; }
 .no-photo {
   position: absolute; inset: 0; display: flex; flex-direction: column;
@@ -320,7 +320,7 @@ html[lang="en"] .page-h { font-size: 40px; }
 
 /* ───────────── PRODUCT ───────────── */
 .pdp { display: grid; gap: 22px; padding-bottom: 30px; margin-top: 14px; }
-.stage { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: radial-gradient(60% 50% at 50% 58%, rgba(246, 46, 57, 0.22), transparent 70%), linear-gradient(color-mix(in srgb, var(--fg) 3.5%, transparent) 1px, transparent 1px) 0 0/24px 24px, linear-gradient(90deg, color-mix(in srgb, var(--fg) 3.5%, transparent) 1px, transparent 1px) 0 0/24px 24px, var(--stage); border: 1px solid var(--line); }
+.stage { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: radial-gradient(60% 50% at 50% 58%, rgba(246, 46, 57, 0.12), transparent 70%), linear-gradient(color-mix(in srgb, var(--on-tile) 5%, transparent) 1px, transparent 1px) 0 0/24px 24px, linear-gradient(90deg, color-mix(in srgb, var(--on-tile) 5%, transparent) 1px, transparent 1px) 0 0/24px 24px, var(--tile); border: 1px solid var(--line); }
 .stage .photo { position: absolute; inset: 8% 8% 16%; }
 .stage .photo img { object-fit: contain; }
 .stage .photo[data-detail="true"] { inset: 0; }
@@ -368,7 +368,7 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 .stage { touch-action: pan-y pinch-zoom; }
 .thumbs { --gap: 8px; display: flex; gap: var(--gap); margin-top: 6px; padding-block: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .thumbs::-webkit-scrollbar { display: none; }
-.thumbs button { flex: 0 0 calc((100% - var(--gaps) * var(--gap)) / var(--cols)); aspect-ratio: 1; border-radius: 12px; background: var(--stage); border: 1px solid var(--line); padding: 8px; display: grid; place-items: center; position: relative; overflow: hidden; min-height: 44px; }
+.thumbs button { flex: 0 0 calc((100% - var(--gaps) * var(--gap)) / var(--cols)); aspect-ratio: 1; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); padding: 8px; display: grid; place-items: center; position: relative; overflow: hidden; min-height: 44px; }
 .thumbs button[aria-pressed="true"] { border: 2px solid var(--red); box-shadow: 0 0 16px -4px var(--glow); }
 .thumbs img { object-fit: contain; padding: 6px; }
 .odo { display: flex; align-items: center; gap: 12px; margin-top: 8px; color: var(--mut); font: 700 13px var(--hud); font-variant-numeric: tabular-nums; }
@@ -597,7 +597,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .home-matches a { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; }
 .home-matches a:is(:hover, :focus-visible) { background: var(--glow-soft); }
 .home-matches p { padding: 12px; font-size: 14px; overflow-wrap: anywhere; }
-.match-art { position: relative; width: 54px; height: 54px; flex: none; overflow: hidden; border-radius: 8px; background: var(--stage); }
+.match-art { position: relative; width: 54px; height: 54px; flex: none; overflow: hidden; border-radius: 8px; background: var(--tile); }
 .match-art img { object-fit: contain; }
 .match-art .no-photo { font-size: 9px; gap: 2px; }
 .match-copy { display: grid; min-width: 0; font: 700 14px/1.35 var(--ui); overflow-wrap: anywhere; }
@@ -699,3 +699,24 @@ html[lang="en"] .p-name { font-size: 46px; }
   .product-facts dt { font-size:12px; }
   .product-details .info-tabs { flex-wrap:wrap; row-gap:0; }
 }
+
+/* ───────────── CONTACT, SOCIAL, STATIC PAGES, PROMISES (2026-12-24) ───────────── */
+.ft-id { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.ft-contact, .page-contact > div { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.ft-contact a, .page-contact a { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; }
+.ft-contact .ic, .page-contact .ic { font-size: 19px; }
+.page-contact b { display: block; margin-bottom: 4px; }
+.page-contact a { color: var(--fg); font-weight: 600; }
+.social { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.social a { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; color: var(--fg2); border-radius: 10px; }
+@media (hover: hover) and (pointer: fine) { .ft-contact a:hover, .social a:hover { color: var(--fg); } }
+.prose section + section { margin-top: 26px; }
+.prose h2 { font: 800 20px/1.3 var(--ui); color: var(--fg); margin: 0 0 6px; }
+.prose p { margin: 0; }
+.prose ul { margin: 6px 0 0; padding-inline-start: 20px; list-style: disc; }
+.prose li::marker { color: var(--red); }
+.promises { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; font-size: 14px; color: var(--fg2); }
+.promises li { display: flex; align-items: center; gap: 10px; }
+.promises .ic { font-size: 20px; color: var(--fg); flex: none; }
+.promises a { text-decoration: underline; text-underline-offset: 3px; }
+.fee-row small { display: block; font-size: 12.5px; color: var(--mut); }

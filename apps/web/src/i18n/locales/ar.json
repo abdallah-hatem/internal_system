@@ -2733,7 +2733,9 @@
     "TOO_MANY_REQUESTS": "محاولات كثيرة من هذا الاتصال. انتظر بضع دقائق وحاول مرة أخرى.",
     "MAINTENANCE": "المتجر في صيانة الآن. حاول مرة أخرى بعد قليل.",
     "ORDER_NOT_AWAITING_PAYMENT": "الطلب {order} لا ينتظر دفعة، فلا يمكن إرسال إثبات له.",
-    "PROOF_EMPTY": "لم يتم إرسال أي ملف."
+    "PROOF_EMPTY": "لم يتم إرسال أي ملف.",
+    "SOCIAL_LINK_INVALID": "هذا ليس رابط صفحة على {network}. افتح صفحتك هناك وانسخ عنوانها والصقه هنا.",
+    "CONTACT_EMAIL_INVALID": "بريد المتجر غير مكتمل، مثل name@example.com."
   },
   "requests": {
     "tabs": {
@@ -4707,7 +4709,12 @@
       "save": "حفظ الإعدادات",
       "saving": "جارٍ الحفظ…",
       "saved": "تم حفظ إعدادات الموقع",
-      "saveFailed": "تعذر حفظ التغييرات"
+      "saveFailed": "تعذر حفظ التغييرات",
+      "email": "البريد الظاهر في المتجر",
+      "facebook": "رابط صفحة فيسبوك",
+      "instagram": "رابط صفحة إنستغرام",
+      "tiktok": "رابط صفحة تيك توك",
+      "youtube": "رابط قناة يوتيوب"
     },
     "ph": {
       "brandEn": "اسم المتجر بالإنجليزية",
@@ -4721,7 +4728,12 @@
       "addressEn": "الشارع، المنطقة، المدينة — بالإنجليزية",
       "addressAr": "الشارع، المنطقة، المدينة",
       "whatsapp": "20 1X XXXX XXXX",
-      "phone": "01X XXXX XXXX"
+      "phone": "01X XXXX XXXX",
+      "email": "shop@example.com",
+      "facebook": "facebook.com/yourpage",
+      "instagram": "instagram.com/yourpage",
+      "tiktok": "tiktok.com/@yourpage",
+      "youtube": "youtube.com/@yourchannel"
     }
   },
   "shopSettings": {

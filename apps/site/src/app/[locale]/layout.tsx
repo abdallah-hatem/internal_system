@@ -77,7 +77,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
               <Header whatsapp={config.whatsappNumber} brand={brand} />
               {!config.ordersOpen && <ClosedBand />}
               <main id="main">{children}</main>
-              <Footer address={config.addressEn} addressAr={config.addressAr} whatsapp={config.whatsappNumber} />
+              <Footer config={config} />
               <NoticeToast />
             </SearchProvider>
           )}

@@ -180,6 +180,67 @@ suite('saving the website settings (Postgres, HTTP)', () => {
     );
   });
 
+  it('contact details and page links are saved as they will be opened, and reach the store', async () => {
+    const res = await put('settings', {
+      ...site('Saved twice'),
+      phoneNumber: '01000000000',
+      contactEmail: ' shop@example.com ',
+      facebookUrl: 'facebook.com/shop',
+      instagramUrl: 'http://www.instagram.com/shop/',
+      tiktokUrl: '',
+      youtubeUrl: 'https://m.youtube.com/@shop',
+    });
+    expect(res.status).toBe(200);
+    const config = await new ShopSettingsService(
+      prisma as never,
+      {} as never,
+    ).publicConfig();
+    expect(config.phoneNumber).toBe('01000000000');
+    expect(config.contactEmail).toBe('shop@example.com');
+    // In the order they are shown, and none for the one that is not set.
+    expect(config.social).toEqual([
+      { network: 'facebook', url: 'https://facebook.com/shop' },
+      { network: 'instagram', url: 'https://www.instagram.com/shop/' },
+      { network: 'youtube', url: 'https://m.youtube.com/@shop' },
+    ]);
+  });
+
+  it('a save from an office page opened before these fields existed keeps them', async () => {
+    expect((await put('settings', site('Saved twice'))).status).toBe(200);
+    const row = await prisma.siteSettings.findUniqueOrThrow({
+      where: { id: 'default' },
+    });
+    expect(row.contactEmail).toBe('shop@example.com');
+    expect(row.facebookUrl).toBe('https://facebook.com/shop');
+  });
+
+  it('an emptied field is cleared, and one wrong link saves nothing at all', async () => {
+    const wrong = await put('settings', {
+      ...site('Never'),
+      facebookUrl: '',
+      tiktokUrl: 'https://instagram.com/shop',
+    });
+    expect(wrong.status).toBe(400);
+    let row = await prisma.siteSettings.findUniqueOrThrow({
+      where: { id: 'default' },
+    });
+    expect(row.facebookUrl).toBe('https://facebook.com/shop');
+    await put('settings', { ...site('Saved twice'), facebookUrl: '' });
+    row = await prisma.siteSettings.findUniqueOrThrow({
+      where: { id: 'default' },
+    });
+    expect(row.facebookUrl).toBe('');
+    await prisma.auditLog.deleteMany({
+      where: {
+        entityType: 'SiteSettings',
+        actorUserId: partner,
+        occurredAt: {
+          gt: (await auditRows('SiteSettings', partner))[1].occurredAt,
+        },
+      },
+    });
+  });
+
   it('a refused save writes nothing: no row change, no audit row', async () => {
     const res = await put('settings', {
       ...site('Never'),
