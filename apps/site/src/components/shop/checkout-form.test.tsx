@@ -36,6 +36,21 @@ beforeEach(() => {
   useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 1 }] });
 });
 
+describe('how long the delivery takes, once a governorate is chosen', () => {
+  const at = (governorate: string) =>
+    renderIntl(<CheckoutForm config={config} initial={{ name: 'Ahmed', phone: '01012345678', governorate, city: 'x', line: 'y' }} />, 'en');
+  it.each([['CAI', '1 to 3 days'], ['ASN', '3 to 7 days']])('%s: %s', (governorate, days) => {
+    at(governorate);
+    expect(screen.getByText(new RegExp(days))).toBeInTheDocument();
+  });
+  it('promises nothing before one is chosen, or for one we do not deliver to', () => {
+    at('');
+    expect(screen.queryByText(/days after we confirm/)).toBeNull();
+    at('MAT');
+    expect(screen.queryByText(/days after we confirm/)).toBeNull();
+  });
+});
+
 describe('checkout', () => {
   it('starts with saved details, respects edits, and sends the active session on checkout', async () => {
     const user = userEvent.setup();

@@ -1,6 +1,6 @@
 'use client';
 
-import { SHOP_HOLD_MINUTES, type DeliveryPin, type ShopConfig } from '@sf/shared';
+import { shopDeliveryDays, SHOP_HOLD_MINUTES, type DeliveryPin, type ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
@@ -163,6 +163,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (f === 'phone' && phoneDigits.asked) return t('field.englishDigits');
     return f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
   };
+  const arrives = govName && t('checkout.arrives', shopDeliveryDays(govName.governorate));
   const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
 
   if (!loading && lines.length === 0) return <EmptyCart />;
@@ -224,8 +225,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             </div>
           </Field>
           <div className="row2">
-            <Field id="co-governorate" label={t('checkout.governorate')} required error={err('governorate')}>
-              <Select id="co-governorate" name="governorate" required value={input.governorate} onValueChange={(value) => update('governorate', value)} placeholder={t('checkout.governoratePick')} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'))} />
+            <Field id="co-governorate" label={t('checkout.governorate')} required hint={arrives} error={err('governorate')}>
+              <Select id="co-governorate" name="governorate" required value={input.governorate} onValueChange={(value) => update('governorate', value)} placeholder={t('checkout.governoratePick')} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'), arrives)} />
             </Field>
             <Field id="co-city" label={t('checkout.city')} required error={err('city')}>
               <div className={err('city') ? 'in bad' : 'in'}>

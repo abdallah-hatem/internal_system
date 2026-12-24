@@ -261,6 +261,7 @@
   "checkout": {
     "title": "Cart & checkout",
     "stepCart": "Cart & address",
+    "arrives": "Arrives {min} to {max} days after we confirm it",
     "stepPay": "Payment",
     "stepReceive": "Delivery",
     "progress": "Checkout progress",
