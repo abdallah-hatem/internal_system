@@ -98,6 +98,17 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   or damaged item counts as our fault too; 30 days for something that stops working; money back by InstaPay within 7 days
   of getting it back; the first delivery fee is refunded only when the mistake was ours. Not checked by a lawyer.
 
+### The cart
+
+From the phone audit (2026-12-24); the details are GUESS.
+
+- Removing a product offers **Undo** for 6 seconds: it comes back at its place with its quantity. Only the last one
+  removed can be undone. Coming back never promises stock: a product sold out meanwhile returns as sold out.
+- The heading counts pieces, like the badge. On a phone the bar at the bottom shows the subtotal beside the button.
+- With a sold-out product in it, the cart's button says "Remove the sold-out item" and brings that product into view. It
+  removes nothing by itself.
+- At the limit of 10 of one product, adding more says so and nothing turns green "Added".
+
 ### What can be bought
 
 - **DECIDED:** a product is on the shop when it is **active**, **published** on the website, and has a **price**: the

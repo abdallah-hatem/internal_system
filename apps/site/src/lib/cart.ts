@@ -38,14 +38,24 @@ export function sanitiseLines(raw: unknown): CartLine[] {
   return out;
 }
 
-export type AddResult = 'added' | 'capped' | 'full';
+/** `capped`: some of it went in, up to the most a line holds. `atMost`: the line was already there, so nothing did. */
+export type AddResult = 'added' | 'capped' | 'atMost' | 'full';
+
+/** A line taken out, and where it stood, so Undo can put it back. */
+export interface TakenLine {
+  line: CartLine;
+  at: number;
+}
 
 interface CartState {
   lines: CartLine[];
   /** Adds qty of a product; the line never goes past SHOP_MAX_QTY_PER_LINE. */
   add: (product: Pick<ShopProduct, 'id' | 'slug'>, qty?: number) => AddResult;
   setQty: (productId: string, qty: number) => void;
-  remove: (productId: string) => void;
+  /** Takes a line out and hands it back for `restore`; null when it was not there. */
+  remove: (productId: string) => TakenLine | null;
+  /** Back at its place. A line the buyer added again meanwhile is left as it is. False when the cart filled up. */
+  restore: (taken: TakenLine) => boolean;
   /** Drops lines whose product is gone; keeps the slug fresh when it changed. */
   reconcile: (gone: string[], slugs?: Record<string, string>) => void;
   clear: () => void;
@@ -66,13 +76,27 @@ export const useCart = create<CartState>()(
           set({ lines: [...lines, { productId: product.id, slug: product.slug, qty: clampQty(want) }] });
           return want > SHOP_MAX_QTY_PER_LINE ? 'capped' : 'added';
         }
+        if (line.qty >= SHOP_MAX_QTY_PER_LINE) return 'atMost';
         const want = line.qty + Math.max(1, Math.floor(qty));
         set({ lines: lines.map((l) => (l.productId === product.id ? { ...l, qty: clampQty(want) } : l)) });
         return want > SHOP_MAX_QTY_PER_LINE ? 'capped' : 'added';
       },
       setQty: (productId, qty) =>
         set({ lines: get().lines.map((l) => (l.productId === productId ? { ...l, qty: clampQty(qty) } : l)) }),
-      remove: (productId) => set({ lines: get().lines.filter((l) => l.productId !== productId) }),
+      remove: (productId) => {
+        const lines = get().lines;
+        const at = lines.findIndex((l) => l.productId === productId);
+        if (at < 0) return null;
+        set({ lines: lines.filter((_, n) => n !== at) });
+        return { line: lines[at]!, at };
+      },
+      restore: ({ line, at }) => {
+        const lines = get().lines;
+        if (lines.some((l) => l.productId === line.productId)) return true;
+        if (lines.length >= SHOP_MAX_LINES) return false;
+        set({ lines: lines.toSpliced(at, 0, line) });
+        return true;
+      },
       reconcile: (gone, slugs = {}) =>
         set({
           lines: get()

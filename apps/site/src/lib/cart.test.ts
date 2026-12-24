@@ -23,6 +23,66 @@ describe('cart', () => {
     expect(useCart.getState().lines[0]!.qty).toBe(1);
   });
 
+  it('says when nothing went in: the line was already at the most', () => {
+    const { add } = useCart.getState();
+    expect(add(p(1), 8)).toBe('added');
+    expect(add(p(1), 3)).toBe('capped'); // two of the three went in
+    expect(add(p(1))).toBe('atMost');
+    expect(add(p(1), 10)).toBe('atMost');
+    expect(useCart.getState().lines).toEqual([{ productId: p(1).id, slug: 'p-1', qty: SHOP_MAX_QTY_PER_LINE }]);
+    expect(add(p(2), 11)).toBe('capped');
+  });
+
+  describe('putting back a line that was taken out', () => {
+    const fill = (n: number) => { for (let i = 1; i <= n; i++) useCart.getState().add(p(i), i); };
+    const ids = () => useCart.getState().lines.map((l) => `${l.slug}x${l.qty}`);
+
+    it('goes back to its place with its quantity', () => {
+      fill(3);
+      const { remove, restore } = useCart.getState();
+      const taken = remove(p(2).id)!;
+      expect(ids()).toEqual(['p-1x1', 'p-3x3']);
+      expect(restore(taken)).toBe(true);
+      expect(ids()).toEqual(['p-1x1', 'p-2x2', 'p-3x3']);
+    });
+
+    it('works for the only line, and at the end when the cart got shorter meanwhile', () => {
+      fill(3);
+      const { remove, restore } = useCart.getState();
+      const last = remove(p(3).id)!;
+      remove(p(1).id);
+      remove(p(2).id);
+      expect(ids()).toEqual([]);
+      restore(last);
+      expect(ids()).toEqual(['p-3x3']);
+    });
+
+    it('never makes a second line, nor touches one the buyer added again', () => {
+      fill(2);
+      const { remove, restore, add } = useCart.getState();
+      const taken = remove(p(2).id)!;
+      add(p(2), 5);
+      restore(taken);
+      restore(taken);
+      expect(ids()).toEqual(['p-1x1', 'p-2x5']);
+    });
+
+    it('does not go past the most lines a cart holds', () => {
+      const { remove, restore, add } = useCart.getState();
+      for (let i = 0; i < SHOP_MAX_LINES; i++) add(p(i));
+      const taken = remove(p(0).id)!;
+      add(p(500));
+      expect(restore(taken)).toBe(false);
+      expect(useCart.getState().lines).toHaveLength(SHOP_MAX_LINES);
+    });
+
+    it('nothing was there to take out: nothing to put back', () => {
+      fill(1);
+      expect(useCart.getState().remove(p(9).id)).toBeNull();
+      expect(ids()).toEqual(['p-1x1']);
+    });
+  });
+
   it('refuses a line past SHOP_MAX_LINES', () => {
     const { add } = useCart.getState();
     for (let i = 0; i < SHOP_MAX_LINES; i++) add(p(i));

@@ -99,6 +99,10 @@ html[lang="en"] .money .cur { font-family: var(--latin); }
 @media (hover: hover) and (pointer: fine) { .btn-red:hover:not(:disabled) { background: var(--red-fill-hi); } .btn-ghost:hover { box-shadow: inset 0 0 0 1.5px var(--fg); } }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn:disabled { opacity: 0.55; }
+/* A main button that cannot be pressed yet, or that says why not (.btn-off): solid, because it may lie over the page. */
+.btn-off, .btn-red:disabled:not([aria-busy="true"]) { background: var(--sold); color: var(--fg2); box-shadow: inset 0 0 0 1px var(--line2); }
+.btn-red:disabled { opacity: 1; }
+.btn-off { text-wrap: balance; }
 .btn-ghost { background: color-mix(in srgb, var(--fg) 4%, transparent); color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--ghost-ring); }
 [data-theme="light"] .btn-ghost { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--ghost-ring), 0 6px 16px -12px rgba(16, 19, 26, 0.4); }
 .btn-wa { background: color-mix(in srgb, var(--wa) 10%, transparent); color: var(--fg); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wa) 55%, transparent); }
@@ -501,7 +505,7 @@ html[lang="en"] .p-name { font-size: 46px; }
 .line .stock { font-size: 12px; margin-top: 2px; }
 .line .end { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .line .money { font-size: 22px; }
-.line .rm { display: block; font-size: 13px; color: var(--mut); background: none; border: 0; text-decoration: underline; min-height: 44px; padding-inline: 4px; }
+.line .rm { display: block; font-size: 13px; color: var(--mut); background: none; border: 0; text-decoration: underline; min-height: 44px; min-width: 44px; padding-inline: 4px; }
 .line .warn-s { font-size: 12px; color: var(--amb); font-weight: 700; margin-top: 4px; }
 /* A phone has no room for a third column: the price and the stepper go on their own row under the name and stock,
    so "Only a few left" never runs into them. */
@@ -658,6 +662,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 }
 
 .toast-in { animation: toast-in var(--dur) var(--ease-out); }
+/* Undo and the like, inside a message. Its 44 px reach over the message's own padding. */
+.toast-do { flex: none; align-self: center; min-width: 44px; min-height: 44px; margin-block: -10px; margin-inline: auto -6px; padding-inline: 10px; border: 0; background: none; color: var(--redtx); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 [dir="rtl"] .flip-r { transform: scaleX(-1); }
 @media (max-width: 899.98px) {

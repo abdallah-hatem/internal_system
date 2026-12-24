@@ -1,10 +1,12 @@
 'use client';
 
+import { SHOP_MAX_LINES } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { useCart } from '@/lib/cart';
+import { useNotice } from '@/lib/notice';
 import { productName } from '@/lib/localise';
 import { fromPiastres } from '@/lib/money';
 import type { PricedLine } from '@/lib/use-cart-products';
@@ -19,14 +21,21 @@ export function CartLines({ items }: { items: PricedLine[] }) {
   const locale = useLocale() as Locale;
   const t = useTranslations('cart');
   const setQty = useCart((s) => s.setQty);
-  const remove = useCart((s) => s.remove);
+  const { remove, restore } = useCart.getState();
+  const show = useNotice((s) => s.show);
+  const takeOut = (productId: string, name: string) => {
+    const taken = remove(productId);
+    if (!taken) return;
+    const undo = () => { if (!restore(taken)) show('cart.full', 'warn', { max: SHOP_MAX_LINES }); };
+    show('cart.removed', 'good', { name }, { key: 'cart.undo', run: undo });
+  };
   return (
     <div>
       {items.map(({ line, product, lineTotal }) => {
         const name = productName(locale, product);
         const out = product.stockBand === 'OUT_OF_STOCK';
         return (
-          <div className="line" key={line.productId} data-testid="cart-line">
+          <div className="line" key={line.productId} data-out={out} data-testid="cart-line">
             <div className="pc-art">
               <ProductVisual src={product.images[0]} label={name} sizes="60px" />
             </div>
@@ -36,7 +45,7 @@ export function CartLines({ items }: { items: PricedLine[] }) {
               </h3>
               <StockBand band={product.stockBand} />
               {out && <p className="warn-s">{t('outOfStockLine')}</p>}
-              <button type="button" className="rm" onClick={() => remove(line.productId)} aria-label={t('remove', { name })}>
+              <button type="button" className="rm" onClick={() => takeOut(line.productId, name)} aria-label={t('remove', { name })}>
                 {t('remove', { name: '' }).trim()}
               </button>
             </div>

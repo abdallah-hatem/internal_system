@@ -67,12 +67,12 @@
   .cart-view .line { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel); margin-top: 10px; }
   .line { grid-template-columns: 60px minmax(0,1fr); }
   .line .end { grid-column: 2; flex-direction: row-reverse; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .line .rm { position: absolute; inset-inline-end: 8px; top: 4px; }
+  /* Level with the name, so it never meets the stock words under it. */
+  .line .rm { position: absolute; inset-inline-end: 8px; top: 0; }
+  .line:first-of-type:not(.cart-view .line) .rm { top: -12px; }
   .line { position: relative; }
   .line h3 { padding-inline-end: 64px; }
-  .cart-view .co-side .place { position: fixed; bottom: calc(var(--tab-space) + 9px); inset-inline: 18px; width: auto; margin: 0; z-index: 20; min-height: 48px; font-size: 16px; box-shadow: 0 0 0 9px var(--carbon); }
-  body:has(.cart-view .place) { padding-bottom: calc(var(--tab-space) + 66px); }
-  html:has(.cart-view .place) { scroll-padding-bottom: calc(var(--tab-space) + 66px); }
+  .cart-view .line[data-out="true"] { border-color: color-mix(in srgb, var(--amb) 60%, transparent); }
   .tracking-banner { display: flex; flex-direction: column; padding: 20px; background: linear-gradient(135deg,var(--panel),var(--glow-soft)); border: 1px solid var(--line); border-radius: 18px; margin: 10px 0 16px; }
   html[lang] .tracking-banner .page-h { font-size: 14px; color: var(--redtx); padding: 0; }
   .tracking-title { display: flex; align-items: center; justify-content: space-between; font-size: 30px; gap: 12px; }
@@ -146,6 +146,7 @@
   .fee-row { display: flex; align-items: center; gap: 8px; padding-block: 10px; border-top: 1px solid var(--line); margin-top: 6px; overflow-wrap: anywhere; }
   .fee-row .money { margin-inline-start: auto; font-size: 21px; }
   .fee-row .ic { color: var(--redtx); }
+  html:has(.buy-action,.checkout-action) { --bar-space: 74px; }
   html:has(.buy-action,.checkout-action) { scroll-padding-bottom: calc(var(--tab-space) + 86px); }
   body:has(.buy-action,.checkout-action) { padding-bottom: calc(var(--tab-space) + 86px); }
   .buy-action,.checkout-action {
@@ -196,6 +197,9 @@
   .performance-product { grid-template-columns: 58px minmax(0,1fr) auto; gap: 10px 7px; }
   .performance-product .qty output { min-width: 20px; }
   .buy-action,.checkout-action { padding-inline: 12px; }
+  /* The price and the stepper need the whole width to share a row. */
+  .line .end { grid-column: 1 / -1; }
+  html[lang] .sec-h h2.disp { font-size: 18px; }
   .buy-action .btn,.checkout-action .btn { font-size: 14px; padding-inline: 10px; }
 }
 
