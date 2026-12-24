@@ -66,6 +66,11 @@ export const CONFIG: ShopConfig = {
   heroSubtitleAr: '',
   whatsappNumber: '+20 100 000 0000',
   phoneNumber: '+20 100 000 0000',
+  contactEmail: 'shop@example.com',
+  social: [
+    { network: 'facebook', url: 'https://www.facebook.com/example' },
+    { network: 'instagram', url: 'https://www.instagram.com/example' },
+  ],
   addressEn: 'Cairo, Egypt.',
   addressAr: 'القاهرة، مصر.',
   maintenanceMode: false,

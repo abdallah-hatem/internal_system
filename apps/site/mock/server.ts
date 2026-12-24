@@ -165,7 +165,8 @@ export function createMockApi() {
         if (q.sort === 'price_asc') return piastres(a.priceEgp) - piastres(b.priceEgp);
         if (q.sort === 'price_desc') return piastres(b.priceEgp) - piastres(a.priceEgp);
         if (q.sort === 'newest') return b.createdAt.localeCompare(a.createdAt);
-        return Number(b.featured) - Number(a.featured);
+        const out = (p: ShopProduct) => Number(p.stockBand === 'OUT_OF_STOCK');
+        return out(a) - out(b) || Number(b.featured) - Number(a.featured);
       });
       const total = items.length;
       return {
