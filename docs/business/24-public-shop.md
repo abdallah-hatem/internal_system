@@ -48,6 +48,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - **DECIDED 2026-12-23** (owner: "store default should be dark"): the shop opens dark, whatever the phone or computer is
   set to. A buyer who picks white with the switch keeps white. It opened white from 2026-12-22 until then. The admin
   still opens white.
+  The choice holds through a change of language, another tab and coming back from another site, and the button works from
+  the first moment it is seen (2026-12-24: the owner was stuck on dark).
 
 - On screens below 900 px the Shop tab shows the current category, search, a scrollable category list, the server’s result count and the sort menu. Clearing a search keeps the selected category. Shoppers can return to all products from an empty category or cart.
 - The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
@@ -135,8 +137,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   digits, until its value changes. This holds at checkout and on the two tracking fields. GUESS: the sentence does not
   stop an order when the field already holds a good number.
 - **Delivery fee (GUESS):** per governorate, set in the CMS; seeded at Cairo/Giza 75 and every other governorate 100 —
-  OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp` (4,000 since
-  2026-12-24).
+  OPEN until the owner says who delivers and for how much. Free when the goods reach `freeDeliveryFromEgp`.
+  **DECIDED 2026-12-24 (owner: "just turn it off now", "we might need it later"):** free delivery is off, so that amount is
+  empty and the shop says nothing about it. It was 4,000 for part of that day. To turn it on: Website CMS → the shop's
+  settings → Free delivery from, and say it again on the Delivery and returns page, whose sentence was removed.
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
   number **and** the phone; either wrong is the same 404.
   GUESS 2026-12-24: the seven digits alone, or `SF3432333` without the dash, are read as `SF-3432333`; still only with the phone.

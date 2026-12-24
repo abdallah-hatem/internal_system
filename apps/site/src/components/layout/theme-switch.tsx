@@ -1,47 +1,33 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Icon } from '@/components/ui/icons';
-import { applyTheme, chooseTheme, resolveTheme, type Theme } from '@/lib/theme';
+import { shownTheme, THEME_EVENT } from '@/lib/theme';
 
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((fn) => fn());
-
-/** The theme changes only when the switch is pressed. */
 function subscribe(onChange: () => void) {
-  listeners.add(onChange);
-  return () => {
-    listeners.delete(onChange);
-  };
+  window.addEventListener(THEME_EVENT, onChange);
+  return () => window.removeEventListener(THEME_EVENT, onChange);
 }
 
 /**
- * Night / day. White until the buyer presses it; the choice is remembered, and
- * the system setting never moves it.
+ * Night / day. Dark until the buyer presses it; the choice is remembered, and the system setting never moves it.
+ * The press itself is taken by the page's <head> script (THEME_KEEP, by `data-theme-switch`), so it works before React
+ * has started; this only draws which way the button points.
  */
 export function ThemeSwitch() {
   const t = useTranslations('nav');
-  const theme = useSyncExternalStore(subscribe, resolveTheme, () => null);
-
-  useEffect(() => {
-    if (theme) applyTheme(theme);
-  }, [theme]);
-
-  const next: Theme = theme === 'light' ? 'dark' : 'light';
+  const light = useSyncExternalStore(subscribe, shownTheme, () => null) === 'light';
   return (
     <button
       type="button"
       className="ib"
-      aria-label={next === 'light' ? t('themeLight') : t('themeDark')}
-      aria-pressed={theme === 'light'}
+      aria-label={light ? t('themeDark') : t('themeLight')}
+      aria-pressed={light}
+      data-theme-switch
       data-testid="theme-switch"
-      onClick={() => {
-        chooseTheme(next);
-        notify();
-      }}
     >
-      <Icon name={theme === 'light' ? 'moon' : 'sun'} />
+      <Icon name={light ? 'moon' : 'sun'} />
     </button>
   );
 }
