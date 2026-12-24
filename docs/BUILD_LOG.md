@@ -3,6 +3,15 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-24 — The store made ready to open, on `feature/store-opening`, not pushed
+
+- **Audit of the store** (owner: "can you make audit on the store … compare with other live e comeerce website"): logic, look and a comparison with other shops, on the page "Store check before opening". He said "do them" to "Fix before opening". Rules in §24, marked DECIDED 2026-12-24.
+- **Three branches from e545031d.** `feature/store-opening` (main thread, below); `feature/store-orders` (helper: a transfer picture that comes late, a cash buyer who keeps part, a cancel that says what happens to the money); `feature/store-checkout` (helper: a total that changed must be accepted, last order numbers remembered, English digits only with a hint, order numbers typed without "SF-").
+- **Built in the first:** what can be bought listed before what is sold out; up to four products that can be ordered under a product; phone, email and four social links from Website CMS in the footer and under the pages; full About, Delivery & returns, Terms and Privacy in both languages; delivery days, free delivery and returns beside the price; photos on a light tile at night (black bags could not be seen); the gateway passes each visitor's own address (before, ten orders in ten minutes from anybody closed checkout for everybody). Migration `20261224030000_store_contact`, five empty columns, to be applied on its own before the push.
+- **Owner's answers:** English digits only; he manages banners himself and the shop marks none as sold out; 1 to 3 days in Cairo, 3 to 7 elsewhere; free delivery from 4,000; the buyer pays to return an item unless it is faulty; the headset is Y20 MAX, one unit in the box.
+- **Real store content** written 02:49 Cairo through the app's services: the eight page texts, the phone, free delivery, a Q58 Max banner made from its own photo (the old one showed another headset), Arabic names for five products, "Y20 MAX 2" renamed Y20 MAX with its address. Old values and script in the private `store-content-20261224` folder. The email waits for the migration.
+- **Left as it is:** the headset in the home page's dial is a drawing of none of ours; the owner has been told.
+
 ### 2026-12-24 — Every old screen and pop-up redesigned, on `feature/new-popups`, then `prod`
 
 - **Product picture slide live** 00:07 Cairo (10c9ccfe); CI run 51447398595 passed in full, with no Vercel mark.
