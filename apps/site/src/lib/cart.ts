@@ -94,7 +94,7 @@ export const useCart = create<CartState>()(
         const lines = get().lines;
         if (lines.some((l) => l.productId === line.productId)) return true;
         if (lines.length >= SHOP_MAX_LINES) return false;
-        set({ lines: lines.toSpliced(at, 0, line) });
+        set({ lines: [...lines.slice(0, at), line, ...lines.slice(at)] });
         return true;
       },
       reconcile: (gone, slugs = {}) =>

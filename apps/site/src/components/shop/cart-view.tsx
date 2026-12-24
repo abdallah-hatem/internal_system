@@ -16,6 +16,7 @@ import { Money } from './money';
 export function CartView({ config }: { config: Pick<ShopConfig, 'freeDeliveryFromEgp'> }) {
   const t = useTranslations('cart');
   const perf = useTranslations('performance');
+  const common = useTranslations('common');
   const locale = useLocale() as Locale;
   const { lines, priced, subtotal, soldOut, loading, failed, refresh } = useCartProducts();
   const gap = freeDeliveryGap(config, subtotal);
@@ -42,7 +43,7 @@ export function CartView({ config }: { config: Pick<ShopConfig, 'freeDeliveryFro
           <div className="notice bad">
             <Icon name="warning" />
             <span className="flex-1">{t('loadFailed')}</span>
-            <button type="button" className="copy" onClick={refresh}>
+            <button type="button" className="copy" onClick={refresh} aria-label={common('retry')}>
               <Icon name="refresh" />
             </button>
           </div>

@@ -69,6 +69,17 @@ describe('cart page', () => {
     expect(await screen.findByRole('link', { name: ar.cart.continue })).toBeInTheDocument();
   });
 
+  it('a cart emptied in another tab while its prices are read again says it is empty, not loading for ever', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.product).mockRejectedValue(new Error('offline'));
+    useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 1 }] });
+    renderIntl(<CartView config={config} />);
+    vi.mocked(api.product).mockReturnValue(new Promise(() => {}));
+    await user.click(await screen.findByRole('button', { name: ar.common.retry }));
+    act(() => useCart.setState({ lines: [] }));
+    expect(await screen.findByText(ar.cart.empty)).toBeInTheDocument();
+  });
+
   it('an empty cart offers the last order placed here, and only the shop when there is none', async () => {
     useCart.setState({ lines: [] });
     const { unmount } = renderIntl(<CartView config={config} />);

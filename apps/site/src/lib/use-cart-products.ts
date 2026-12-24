@@ -102,5 +102,5 @@ export function useCartProducts() {
     setReloading(true);
     setTick((n) => n + 1);
   }, []);
-  return { mounted, lines, priced, subtotal, soldOut, loading: !mounted || reloading || (missing && !failed), failed, refresh };
+  return { mounted, lines, priced, subtotal, soldOut, loading: !mounted || (reloading && lines.length > 0) || (missing && !failed), failed, refresh };
 }

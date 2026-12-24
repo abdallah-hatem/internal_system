@@ -37,6 +37,19 @@ describe('cart', () => {
     const fill = (n: number) => { for (let i = 1; i <= n; i++) useCart.getState().add(p(i), i); };
     const ids = () => useCart.getState().lines.map((l) => `${l.slug}x${l.qty}`);
 
+    it('puts it back on an iPhone from before 2022 too, which has no toSpliced', () => {
+      const newer = Object.getOwnPropertyDescriptor(Array.prototype, 'toSpliced')!;
+      Reflect.deleteProperty(Array.prototype, 'toSpliced');
+      try {
+        useCart.setState({ lines: ['a', 'b', 'c'].map((id) => ({ productId: id, slug: id, qty: 1 })) });
+        const { remove, restore } = useCart.getState();
+        expect(restore(remove('b')!)).toBe(true);
+        expect(useCart.getState().lines.map((l) => l.productId)).toEqual(['a', 'b', 'c']);
+      } finally {
+        Object.defineProperty(Array.prototype, 'toSpliced', newer);
+      }
+    });
+
     it('goes back to its place with its quantity', () => {
       fill(3);
       const { remove, restore } = useCart.getState();
