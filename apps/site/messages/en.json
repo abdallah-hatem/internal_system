@@ -12,7 +12,14 @@
     "offline": "Map unavailable. You can use your written address.",
     "pending": "Confirm or remove the pin to continue.",
     "loading": "Loading map…",
-    "cancel": "Close map"
+    "cancel": "Close map",
+    "search": "Search for your area or street",
+    "searchPlaceholder": "e.g. Abbas El Akkad, Nasr City",
+    "searchResults": "Places found",
+    "searching": "Searching…",
+    "searchNone": "No place found. Try the name of your area or a main street.",
+    "searchFailed": "Search is not working right now. Find your place on the map instead.",
+    "moved": "Now tap your building on the map."
   },
   "promos": {
     "heading": "Rider picks",

@@ -1,10 +1,12 @@
 'use client';
 
-import type { DeliveryPin } from '@sf/shared';
+import type { DeliveryPin, GovernorateCode } from '@sf/shared';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLng, Map as LeafletMap, Marker } from 'leaflet';
 import { Icon } from '@/components/ui/icons';
+import { GOVERNORATE_CENTRE, type Place } from '@/lib/places';
+import { PlaceSearch } from './place-search';
 import 'leaflet/dist/leaflet.css';
 import './delivery-map.css';
 
@@ -13,13 +15,16 @@ export type PinChoice = { point: DeliveryPin; confirmed: boolean };
 export function DeliveryMap({
   value,
   onChange,
+  governorate,
 }: {
   value: PinChoice | null;
   onChange: (next: PinChoice | null) => void;
+  /** The one the buyer chose, if any: the map opens there. */
+  governorate?: string;
 }) {
   const t = useTranslations('deliveryMap');
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'error' | 'offline'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'error' | 'offline' | 'moved'>('loading');
   const request = useRef(0);
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
@@ -27,6 +32,7 @@ export function DeliveryMap({
   const point = value?.point;
   const lat = point?.lat;
   const lng = point?.lng;
+  const centre = GOVERNORATE_CENTRE[governorate as GovernorateCode] ?? GOVERNORATE_CENTRE.CAI;
 
   useEffect(() => {
     if (!open || !host.current) return;
@@ -37,7 +43,7 @@ export function DeliveryMap({
       .then((L) => {
         if (disposed) return;
         const view = L.map(element, { scrollWheelZoom: false, worldCopyJump: true }).setView(
-          [30.0444, 31.2357],
+          [centre.lat, centre.lng],
           11,
         );
         map.current = view;
@@ -79,7 +85,7 @@ export function DeliveryMap({
       map.current = null;
       marker.current = null;
     };
-  }, [open, onChange]);
+  }, [open, onChange, centre]);
 
   const ready = state !== 'loading';
   useEffect(() => {
@@ -93,6 +99,24 @@ export function DeliveryMap({
     pin.setLatLng([lat, lng]).addTo(view);
     view.setView([lat, lng], Math.max(view.getZoom(), 16), { animate: false });
   }, [lat, lng, ready]);
+
+  /**
+   * A building takes the pin. An area or a street only moves the map: a pin in the middle of a district, confirmed without
+   * a look, would send the courier there. A pin already set was for somewhere else, so it goes.
+   */
+  function goTo(place: Place) {
+    const view = map.current;
+    if (!view) return;
+    request.current++;
+    if (place.exact) {
+      setState('ready');
+      onChange({ point: place.point, confirmed: false });
+      return;
+    }
+    onChange(null);
+    view.setView([place.point.lat, place.point.lng], place.zoom, { animate: false });
+    setState('moved');
+  }
 
   function locate() {
     const view = map.current;
@@ -134,7 +158,8 @@ export function DeliveryMap({
       </div>
       {open && (
         <>
-          <p role="status">{t(state === 'ready' ? 'hint' : state)}</p>
+          <PlaceSearch near={centre} onPick={goTo} />
+          <p role="status" data-testid="map-says">{t(state === 'ready' ? 'hint' : state)}</p>
           <div dir="ltr" className="pin-map" ref={host} />
           <button type="button" disabled={!ready || state === 'busy' || state === 'offline'} onClick={locate}>
             {t('gps')}

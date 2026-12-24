@@ -59,6 +59,12 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   ("Your last order SF-…, Continue") and the empty cart offers the last one. Opening one still asks for the phone when
   the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them;
   an order opened from Track but placed elsewhere is not added.
+- **Finding the place on the delivery map (2026-12-24, owner: "there should be a searchbar for user to search for his
+  place").** The map opens on the governorate the buyer chose, and they can search it by area, street or building. The pin
+  stays optional and must still be confirmed. GUESS: only a building takes the pin; an area or a street moves the map and
+  asks the buyer to tap their building, and removes a pin set elsewhere, so nobody confirms the middle of a district. When
+  the search does not answer, the map works without it. What is typed goes to a free public search over OpenStreetMap,
+  from the buyer's own browser, without their name or phone.
 - **Save my order on WhatsApp (DECIDED 2026-12-24, owner: "ok build the whatsapp feature").** Until an order is over, its
   page offers to keep it in WhatsApp: a message to the shop's number, already written, with the order's number and a link
   to it, and nothing else about the buyer. The buyer presses send, or it is not saved. The link still asks for the mobile.

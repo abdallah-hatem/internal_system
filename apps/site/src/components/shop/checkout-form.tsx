@@ -240,7 +240,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               <textarea id="co-line" dir="auto" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
             </div>
           </Field>
-          <DeliveryMap key={input.governorate} value={pin} onChange={setPin} />
+          <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={setPin} />
           <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')}>
             <div className="in">
               <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} />

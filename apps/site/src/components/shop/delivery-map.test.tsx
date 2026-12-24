@@ -1,7 +1,12 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
-import { renderIntl } from '@/test/render';
-import { DeliveryMap } from './delivery-map';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { findPlaces, type Place } from '@/lib/places';
+import { messages, renderIntl } from '@/test/render';
+import { DeliveryMap, type PinChoice } from './delivery-map';
+
+vi.mock('@/lib/places', async (real) => ({ ...(await real<typeof import('@/lib/places')>()), findPlaces: vi.fn() }));
 
 it('identifies the store to OpenStreetMap without revealing the checkout path', async () => {
   vi.stubGlobal('ResizeObserver', class {
@@ -19,4 +24,111 @@ it('identifies the store to OpenStreetMap without revealing the checkout path', 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+/** Owner 2026-12-24: "in picking location on map there should be a searchbar for user to search for his place right ?" */
+describe('searching for a place', () => {
+  const en = messages.en.deliveryMap;
+  const area: Place = { name: 'Nasr City', where: 'Cairo', point: { lat: 30.05, lng: 31.34 }, exact: false, zoom: 14 };
+  const mall: Place = { name: 'City Stars', where: 'Nasr City - Cairo', point: { lat: 30.07, lng: 31.35 }, exact: true, zoom: 17 };
+  const submitted = vi.fn();
+  let pin: PinChoice | null;
+
+  function Checkout({ start = null, governorate }: { start?: PinChoice | null; governorate?: string }) {
+    const [value, setValue] = useState<PinChoice | null>(start);
+    pin = value;
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); submitted(); }}>
+        <DeliveryMap value={value} onChange={setValue} governorate={governorate} />
+        <button type="submit">{'Place order'}</button>
+      </form>
+    );
+  }
+  async function open(props: Parameters<typeof Checkout>[0] = {}) {
+    renderIntl(<Checkout {...props} />, 'en');
+    fireEvent.click(screen.getByRole('button', { name: en.open }));
+    await screen.findByText(en.hint);
+    return { user: userEvent.setup(), box: screen.getByRole('combobox', { name: en.search }) };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.mocked(findPlaces).mockReset().mockResolvedValue([area, mall]);
+    submitted.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a building takes the pin, and the buyer still confirms it', async () => {
+    const { user, box } = await open();
+    await user.type(box, 'city stars');
+    await user.click(await screen.findByRole('option', { name: /City Stars/ }));
+    expect(pin).toEqual({ point: mall.point, confirmed: false });
+    expect(screen.getByRole('button', { name: en.confirm })).toBeVisible();
+    expect(box).toHaveValue('City Stars');
+    expect(screen.queryByRole('option')).toBeNull();
+  });
+
+  it('an area only moves the map: no pin in the middle of a district', async () => {
+    const { user, box } = await open();
+    await user.type(box, 'nasr');
+    await user.click(await screen.findByRole('option', { name: /Nasr City Cairo/ }));
+    expect(pin).toBeNull();
+    expect(screen.getByTestId('map-says')).toHaveTextContent(en.moved);
+  });
+
+  it('a pin already confirmed somewhere else does not stay when they move to another area', async () => {
+    const { user, box } = await open({ start: { point: { lat: 31.2, lng: 29.9 }, confirmed: true } });
+    await user.type(box, 'nasr');
+    await user.click(await screen.findByRole('option', { name: /Nasr City Cairo/ }));
+    expect(pin).toBeNull();
+    expect(screen.queryByText(new RegExp(en.confirmed))).toBeNull();
+  });
+
+  it('Enter never places the order: it takes the first result, and with none it does nothing', async () => {
+    const { user, box } = await open();
+    await user.type(box, 'na{Enter}');
+    expect(findPlaces).not.toHaveBeenCalled();
+    await user.type(box, 'sr');
+    await screen.findAllByRole('option');
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(pin?.point).toEqual(mall.point);
+    await user.type(box, ' x');
+    await screen.findAllByRole('option');
+    await user.keyboard('{Enter}');
+    expect(pin).toBeNull();
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('typing asks once, when it stops; an answer to older words is never shown', async () => {
+    let late: (p: Place[]) => void = () => {};
+    const { user, box } = await open();
+    vi.mocked(findPlaces).mockImplementationOnce(() => new Promise((done) => { late = done; }));
+    await user.type(box, 'nasr');
+    await waitFor(() => expect(findPlaces).toHaveBeenCalledTimes(1));
+    vi.mocked(findPlaces).mockResolvedValue([mall]);
+    await user.type(box, ' city stars');
+    late([area]);
+    expect(await screen.findAllByRole('option')).toHaveLength(1);
+    expect(screen.getByRole('option')).toHaveTextContent('City Stars');
+    expect(findPlaces).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['nothing found', () => Promise.resolve([]), en.searchNone],
+    ['the search is down', () => Promise.reject(new Error('503')), en.searchFailed],
+  ])('%s: says what to do, and the map still works', async (_what, reply, said) => {
+    vi.mocked(findPlaces).mockImplementation(reply);
+    const { user, box } = await open();
+    await user.type(box, 'nowhere');
+    expect(await screen.findByText(said)).toBeVisible();
+    expect(screen.getByRole('button', { name: en.gps })).toBeEnabled();
+    expect(document.querySelector('.pin-map .leaflet-tile-pane')).not.toBeNull();
+  });
+
+  it.each([['ALX', { lat: 31.2001, lng: 29.9187 }], ['', { lat: 30.0444, lng: 31.2357 }], ['??', { lat: 30.0444, lng: 31.2357 }]])('looks first in the governorate chosen (%j)', async (governorate, near) => {
+    const { user, box } = await open({ governorate });
+    await user.type(box, 'fouad');
+    await screen.findAllByRole('option');
+    expect(vi.mocked(findPlaces).mock.calls[0]![1]).toEqual(near);
+  });
 });

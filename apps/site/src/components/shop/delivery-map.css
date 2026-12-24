@@ -5,3 +5,17 @@
 .delivery-map .btn { margin-top: 8px; width: 100%; }
 .delivery-map .pin-map { height: clamp(245px,34vh,355px); border-radius: 10px; margin-block: 10px; isolation: isolate; }
 .delivery-map .delivery-marker::before { content: ""; display: block; width: 32px; height: 32px; background: radial-gradient(circle,white 25%,#de1125 26%); border: 3px solid white; border-radius: 50% 50% 50% 0; box-shadow: 0 3px 9px #0005; transform: rotate(-45deg); }
+.delivery-map .place-search { margin-top: 12px; }
+.delivery-map .place-search label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
+.delivery-map .place-said { font-size: 14px; color: var(--fg2); }
+.delivery-map .place-said:not(:empty) { margin-top: 8px; }
+.delivery-map [role="listbox"] { margin-top: 8px; border: 1px solid var(--line2); border-radius: 12px; background: var(--field); overflow: hidden; }
+.delivery-map [role="option"] { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; cursor: pointer; }
+.delivery-map [role="option"] + [role="option"] { border-top: 1px solid var(--line2); }
+.delivery-map [role="option"] .ic { flex: none; font-size: 20px; color: var(--redtx); }
+.delivery-map [role="option"] span { min-width: 0; overflow-wrap: anywhere; }
+.delivery-map [role="option"] b, .delivery-map [role="option"] small { display: block; text-align: start; }
+.delivery-map [role="option"] small { font-size: 13px; color: var(--fg2); }
+.delivery-map [role="option"][aria-selected="true"] { background: var(--panel2); }
+@media (hover: hover) { .delivery-map [role="option"]:hover { background: var(--panel2); } }
+.delivery-map [data-testid="map-says"] { margin-top: 12px; }
