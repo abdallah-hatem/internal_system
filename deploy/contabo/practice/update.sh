@@ -9,7 +9,7 @@ for app in api shop office; do docker tag "sf-practice-$app" "sf-practice-$app:b
 back() {
   echo 'FAILED: putting the version before back (new columns stay, the old version ignores them)'
   for app in api shop office; do docker tag "sf-practice-$app:before" "sf-practice-$app"; done
-  docker compose -p sf-practice up -d practice-api practice-shop practice-office 2>&1 | tail -3
+  docker compose -p sf-practice up -d --force-recreate --no-deps practice-api practice-shop practice-office 2>&1 | tail -3
 }
 trap back ERR
 answers() { # service, port, path
@@ -22,11 +22,11 @@ answers() { # service, port, path
 docker run --rm --network sf-practice_inside -v /opt/sf-practice/api.env:/run/keys:ro --entrypoint sh "$api" \
   -c 'node --env-file=/run/keys node_modules/prisma/build/index.js migrate deploy' 2>&1 | tail -6
 docker tag "$api" sf-practice-api
-docker compose -p sf-practice up -d practice-api 2>&1 | tail -1
+docker compose -p sf-practice up -d --force-recreate --no-deps practice-api 2>&1 | tail -1
 answers practice-api 3001 /api/v1/public/shop/config
 bash build.sh
 [[ $(cat built.sha) == "$live" ]] || { echo 'A newer version was pushed meanwhile: run this again once it is live'; false; }
-docker compose -p sf-practice up -d practice-shop practice-office 2>&1 | tail -2
+docker compose -p sf-practice up -d --force-recreate --no-deps practice-shop practice-office 2>&1 | tail -2
 answers practice-shop 3000 /en
 answers practice-office 3000 /en/login
 trap - ERR
