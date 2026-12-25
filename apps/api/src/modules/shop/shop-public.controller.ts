@@ -73,8 +73,10 @@ export class ShopPublicController {
   @Get('categories')
   @Header('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300')
   @ApiOperation({ summary: 'Categories with at least one product for sale' })
-  async categories() {
-    return { data: await this.catalogue.categories() };
+  async categories(@Req() req: Request) {
+    return {
+      data: await this.catalogue.categories(apiBase(this.config, req)),
+    };
   }
 
   @Get('products')

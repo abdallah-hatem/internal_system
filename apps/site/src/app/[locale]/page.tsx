@@ -4,7 +4,7 @@ import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
 import { Suspense } from 'react';
 import { Lamp, Lamps } from '@/components/shop/lamps';
-import { CategoryTile } from '@/components/shop/category-tile';
+import { CategoryCards } from '@/components/shop/category-card';
 import { HomeBanners } from '@/components/shop/home-banners';
 import { Hero } from '@/components/shop/hero';
 import { ProductCard } from '@/components/shop/product-card';
@@ -45,24 +45,16 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
         {categories.length > 0 && (
           <section className="sec wrap" aria-labelledby="cats-h">
             <div className="sec-h">
-              <h2 id="cats-h" className="disp">
-                {t('categories')}
-              </h2>
+              <h2 id="cats-h">{t('categories')}</h2>
               <Link href="/products" className="only-ph">{t('seeAll')}<Forward /></Link>
             </div>
-            <div className="cats">
-              {categories.map((c) => (
-                <CategoryTile key={c.id} category={c} />
-              ))}
-            </div>
+            <CategoryCards categories={categories} />
           </section>
         )}
         <HomeBanners banners={banners.slice(2, 4)} />
         <section className="sec wrap home-best pt-0" aria-labelledby="best-h">
           <div className="sec-h">
-            <h2 id="best-h" className="disp">
-              {t('bestSellers')}
-            </h2>
+            <h2 id="best-h">{t('bestSellers')}</h2>
             <Link href="/products">
               {t('seeAll')}
               <Forward />

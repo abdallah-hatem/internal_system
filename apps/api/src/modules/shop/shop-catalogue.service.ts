@@ -1,5 +1,7 @@
+import { type CutOut, cutOutOf } from '../files/cut-out';
 import { mediaUrl } from '../files/r2';
-import { Injectable } from '@nestjs/common';
+import { storageForEnvironment, type StorageAdapter } from '../files/storage';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
@@ -91,6 +93,20 @@ const PRODUCT_INCLUDE = {
 
 type Row = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
 
+/** What a category's picture is chosen by: its products' place in the shop's order, and the first photo of each. */
+const PICTURE_SELECT = {
+  id: true,
+  minStock: true,
+  websiteFeatured: true,
+  websiteSortOrder: true,
+  createdAt: true,
+  websiteGalleryUrls: true,
+  fileAssets: { ...PRODUCT_INCLUDE.fileAssets, take: 1 },
+} satisfies Prisma.ProductSelect;
+
+/** How long a category waits to learn where the product is in its photo. Without the answer the photo is shown framed. */
+const PHOTO_WAIT_MS = 2000;
+
 /**
  * The public catalogue. Never a cost, a batch, a cycle or a count: the stock
  * is a band, worked out from what can be sold now (`availableByProduct`, which
@@ -98,9 +114,19 @@ type Row = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
  */
 @Injectable()
 export class ShopCatalogueService {
+  private readonly logger = new Logger(ShopCatalogueService.name);
+  private storage: StorageAdapter = storageForEnvironment();
+  /** By file: a stored photo never changes, a new one is a new file. */
+  private cutOuts = new Map<string, CutOut | null>();
+
   constructor(private prisma: PrismaService) {}
 
-  async categories(): Promise<ShopCategory[]> {
+  /**
+   * The categories with something listed, each with the photo of its first
+   * product in the shop's own order (owner 2026-12-25). The stock is asked
+   * once for all of them, never once each.
+   */
+  async categories(imageBase: string): Promise<ShopCategory[]> {
     const listed = among(await shopPrices(this.prisma));
     const rows = await this.prisma.category.findMany({
       // Switched on (it is unless a partner turned it off) and holding something listed.
@@ -115,17 +141,70 @@ export class ShopCatalogueService {
         slug: true,
         name: true,
         nameAr: true,
-        _count: { select: { products: { where: listed } } },
+        products: { where: listed, select: PICTURE_SELECT },
       },
     });
-    return rows.map((c) => ({
-      id: c.id,
-      slug: c.slug!,
-      name: c.name,
-      nameAr: c.nameAr,
-      productCount: c._count.products,
-      imageUrl: null,
-    }));
+    const inOrder = shopOrder(
+      await this.soldOut(rows.flatMap((c) => c.products)),
+    );
+    return Promise.all(
+      rows.map(async (c) => {
+        const first = [...c.products]
+          .sort(inOrder)
+          .find((p) => photosOf(p, imageBase).length > 0);
+        return {
+          id: c.id,
+          slug: c.slug!,
+          name: c.name,
+          nameAr: c.nameAr,
+          productCount: c.products.length,
+          imageUrl: first ? photosOf(first, imageBase)[0] : null,
+          imageCutOut: await this.cutOut(first?.fileAssets[0]),
+        };
+      }),
+    );
+  }
+
+  /** Of these, the ones that cannot be bought now. */
+  private async soldOut(
+    rows: Pick<Row, 'id' | 'minStock'>[],
+  ): Promise<Set<string>> {
+    const available = await availableByProduct(
+      this.prisma,
+      rows.map((r) => r.id),
+    );
+    return new Set(
+      rows
+        .filter((r) => bandOf(r, available) === 'OUT_OF_STOCK')
+        .map((r) => r.id),
+    );
+  }
+
+  /** Read from the smallest copy of the photo, once. A photo that cannot be read is shown framed, never a failed page. */
+  private async cutOut(photo?: { objectKey: string }): Promise<CutOut | null> {
+    if (!photo) return null;
+    const key = photo.objectKey.replace(/-original\.webp$/, '-thumb.webp');
+    const known = this.cutOuts.get(key);
+    if (known !== undefined) return known;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const found = await Promise.race([
+        this.storage.get(key).then(cutOutOf),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('took too long')),
+            PHOTO_WAIT_MS,
+          );
+        }),
+      ]);
+      this.cutOuts.set(key, found);
+      return found;
+    } catch (e) {
+      this.logger.warn(`Category photo ${key}: ${(e as Error).message}`);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -155,22 +234,10 @@ export class ShopCatalogueService {
     const price = (r: Row) => Number(prices.get(r.id));
     // What can be bought comes before what is sold out (owner 2026-12-24), in
     // the shop's own order only: a chosen sort is what it says.
-    const soldOut = new Set<string>();
-    if (q.sort === 'featured') {
-      const available = await availableByProduct(
-        this.prisma,
-        rows.map((r) => r.id),
-      );
-      for (const r of rows) {
-        if (bandOf(r, available) === 'OUT_OF_STOCK') soldOut.add(r.id);
-      }
-    }
+    const soldOut =
+      q.sort === 'featured' ? await this.soldOut(rows) : new Set<string>();
     const sorters: Record<typeof q.sort, (a: Row, b: Row) => number> = {
-      featured: (a, b) =>
-        Number(soldOut.has(a.id)) - Number(soldOut.has(b.id)) ||
-        Number(b.websiteFeatured) - Number(a.websiteFeatured) ||
-        a.websiteSortOrder - b.websiteSortOrder ||
-        a.createdAt.getTime() - b.createdAt.getTime(),
+      featured: shopOrder(soldOut),
       newest: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
       price_asc: (a, b) => price(a) - price(b),
       price_desc: (a, b) => price(b) - price(a),
@@ -233,15 +300,7 @@ export class ShopCatalogueService {
       badgeAr: r.websiteBadgeAr,
       stockBand: bandOf(r, available),
       priceEgp: prices.get(r.id)!,
-      images: [
-        ...r.fileAssets.map((a) => {
-          const key = a.derivatives[0]?.objectKey ?? a.objectKey;
-          return mediaUrl(key, `${imageBase}/portal/images/${key}`);
-        }),
-        ...(Array.isArray(r.websiteGalleryUrls)
-          ? (r.websiteGalleryUrls as string[])
-          : []),
-      ],
+      images: photosOf(r, imageBase),
       createdAt: r.createdAt.toISOString(),
     }));
   }
@@ -255,4 +314,34 @@ function bandOf(
     Number(available.get(r.id) ?? 0),
     r.minStock ? Number(r.minStock) : null,
   );
+}
+
+/** The shop's own order: what can be bought, then the starred, then the partner's order, then the oldest. */
+function shopOrder(soldOut: Set<string>) {
+  type Placed = Pick<
+    Row,
+    'id' | 'websiteFeatured' | 'websiteSortOrder' | 'createdAt'
+  >;
+  return (a: Placed, b: Placed) =>
+    Number(soldOut.has(a.id)) - Number(soldOut.has(b.id)) ||
+    Number(b.websiteFeatured) - Number(a.websiteFeatured) ||
+    a.websiteSortOrder - b.websiteSortOrder ||
+    a.createdAt.getTime() - b.createdAt.getTime() ||
+    a.id.localeCompare(b.id);
+}
+
+/** A product's photos as the shop shows them: the uploads at card size, then the gallery's addresses. */
+function photosOf(
+  r: Pick<Row, 'fileAssets' | 'websiteGalleryUrls'>,
+  imageBase: string,
+): string[] {
+  return [
+    ...r.fileAssets.map((a) => {
+      const key = a.derivatives[0]?.objectKey ?? a.objectKey;
+      return mediaUrl(key, `${imageBase}/portal/images/${key}`);
+    }),
+    ...(Array.isArray(r.websiteGalleryUrls)
+      ? (r.websiteGalleryUrls as string[])
+      : []),
+  ];
 }

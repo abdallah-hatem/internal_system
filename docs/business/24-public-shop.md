@@ -39,6 +39,21 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   published, with a price) and leaves with the last one. Website CMS → Products has a switch per category, on by
   default; off keeps it out of the shop's categories, its page and the sitemap. **GUESS:** its products stay on sale,
   without naming the category. A published product with no price says so on its card.
+- **The category cards — DECIDED 2026-12-25** (owner: "i dont like the categories cards in store its small and not cool",
+  then picked "A", Big product, from pictures). Red and light grey panels in turn, the name big, a product coming out of
+  the top. On a phone the first two have a row each, the rest go in pairs, and an odd last one has its own row. On a
+  computer there are three to a row, or four when there are four, and what is left shares the last row.
+  - The picture is automatic: the main photo of the category's first product in the shop's own order (sold out last,
+    starred first). It changes by itself when that product sells out. Nobody uploads a category picture.
+  - **GUESS:** a first product with no photo is passed over for the next one that has one. When none has, or the photo
+    does not load, the card shows the category's icon.
+  - **GUESS:** only a photo whose background was taken off comes out of the top. The API looks inside the photo to tell,
+    and to leave out the empty space around the product, so every product is shown equally big. A photo that keeps its
+    background is shown as a print with a white edge. If the photo store does not answer within 2 seconds, the print is
+    shown until the next time.
+  - **GUESS:** a name is as big as fits on one line. A long one gets smaller, then goes on to up to four lines and the
+    card grows. The number of products is no longer on the card. Section headings on a computer are straight, as on a
+    phone, on the home page and under a product.
 
 ### Product details and preview
 

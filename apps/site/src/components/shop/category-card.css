@@ -1,0 +1,62 @@
+/*
+ * The home page's categories. --stage is how tall the product may be, --pop how much of it is above the panel, --cap
+ * how big a short name gets. The panel grows with a name that needs more lines; nothing is ever laid over it.
+ *
+ * Phones: the first two have a row each, the rest go in pairs, and an odd one at the end has its own row.
+ */
+.cats { --stage: 154px; --pop: 34px; --cap: 58px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--pop) + 9px) 10px; padding-top: calc(var(--pop) + 6px); }
+.cat {
+  --pad: 16px;
+  position: relative; container-type: inline-size; min-width: 0; border-radius: 16px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  min-height: calc(var(--stage) - var(--pop) + var(--cap) + 20px);
+  padding: calc(var(--stage) - var(--pop) + 6px) var(--pad) 12px;
+  background: var(--red-fill); color: var(--on-red);
+}
+.cat:nth-child(even) { background: var(--steel); color: var(--on-steel); }
+.cat:focus-visible { border-radius: 16px; }
+
+/* --em: how wide a letter is, for its size. As big as one line allows, up to a limit; a long name goes on to more lines. */
+.cat b {
+  --em: 0.41; --most: min(16.4cqw, var(--cap)); --least: 24px;
+  font: 800 clamp(var(--least), calc((100cqw - 2 * var(--pad)) / (var(--chars) * var(--em))), max(var(--least), var(--most))) / 0.98 var(--disp);
+  /* The room below is for the tail of a g, which the hidden overflow would cut. */
+  padding-block: 0.06em 0.14em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+html[lang="ar"] .cat b { --em: 0.6; --most: min(12cqw, calc(var(--cap) * 0.73)); --least: 19px; font-weight: 900; line-height: 1.3; padding-block: 0 0.1em; }
+
+.cat-stage { position: absolute; inset-inline: 8px; top: calc(var(--pop) * -1); height: var(--stage); container-type: size; display: grid; align-items: start; justify-items: var(--at, center); }
+.cat-pic { position: relative; display: block; width: min(100cqw, 100cqh * var(--ratio, 1)); aspect-ratio: var(--ratio, 1); overflow: hidden; filter: drop-shadow(0 9px 7px rgba(8, 10, 14, 0.34)); transition: transform var(--dur) var(--ease-out); }
+.cat-whole { position: absolute; inset: 0; }
+/* A photo with its background: a print with a white edge, square, as product photos are. */
+.cat-print { border: 5px solid #fff; border-radius: 14px; background: #fff; filter: none; box-shadow: 0 9px 14px -4px rgba(8, 10, 14, 0.45); }
+.cat-print img { object-fit: cover; }
+/* No photo: the icon stays inside its panel, where its colour can be seen. */
+.cat-icon { inset-inline: var(--pad); top: 12px; height: calc(var(--stage) - var(--pop) - 12px); }
+.cat-icon .ic { font-size: 100cqh; }
+
+@media (max-width: 899.98px) {
+  .cat:last-child:nth-child(odd) { grid-column: 1 / -1; --at: end; }
+}
+@media (max-width: 599.98px) {
+  .cat:nth-child(-n + 2) { grid-column: 1 / -1; --at: end; }
+}
+@media (min-width: 900px) {
+  /* Three to a row, or four when there are four. What is left shares the last row, so there is never a hole. */
+  .cats { --stage: 244px; --pop: 46px; --cap: 52px; display: flex; flex-wrap: wrap; gap: calc(var(--pop) + 18px) 16px; padding-top: calc(var(--pop) + 10px); }
+  .cat { --pad: 20px; flex: 1 1 30%; border-radius: 18px; padding-bottom: 16px; }
+  .cat b { --least: 30px; }
+  html[lang="ar"] .cat b { --least: 24px; }
+  .cat:focus-visible { border-radius: 18px; }
+  .cats:has(> :nth-child(4):last-child) > .cat { flex-basis: 22%; }
+  .cats:not(:has(> :nth-child(3))) { --stage: 336px; --pop: 64px; --cap: 88px; gap: 20px; }
+  .cats:not(:has(> :nth-child(3))) > .cat { --pad: 26px; --at: end; border-radius: 20px; }
+  .cat-stage { inset-inline: 14px; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cat:hover .cat-pic { transform: translateY(-7px) scale(1.03); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cat:active .cat-pic { transform: scale(0.96); }
+}

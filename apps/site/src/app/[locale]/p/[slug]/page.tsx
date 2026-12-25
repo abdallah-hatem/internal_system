@@ -78,7 +78,7 @@ export default async function ProductPage({ params }: Props) {
       {others.length > 0 && (
         <section className="sec wrap related" aria-labelledby="related-h">
           <div className="sec-h">
-            <h2 id="related-h" className="disp">{t('related')}</h2>
+            <h2 id="related-h">{t('related')}</h2>
           </div>
           <div className="board four">
             {others.map((x) => <ProductCard key={x.id} product={x} />)}

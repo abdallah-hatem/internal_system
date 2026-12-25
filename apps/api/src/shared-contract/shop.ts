@@ -104,7 +104,12 @@ export const shopCategorySchema = z.object({
   name: z.string(),
   nameAr: z.string().nullable(),
   productCount: z.number().int(),
+  /** The photo of its first product in the shop's own order, or of the next one that has a photo; null when none has. */
   imageUrl: z.string().url().nullable(),
+  /** Where the product is in that photo, as parts of it (0 to 1), and the photo's width over its height. Null when the photo has a background. */
+  imageCutOut: z
+    .object({ x: z.number(), y: z.number(), width: z.number(), height: z.number(), ratio: z.number() })
+    .nullable(),
 });
 export type ShopCategory = z.infer<typeof shopCategorySchema>;
 

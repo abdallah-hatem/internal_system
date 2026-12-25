@@ -20,7 +20,8 @@
  * Test hooks (never in the real API): POST /__mock/reset, POST /__mock/config
  * (merge into config), POST /__mock/orders/:number/status { status, reason?, daysAgo?, moneySentBack? }
  * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago; `moneySentBack`: a CANCELLED one's transfer went back),
- * POST /__mock/products/:slug { stockBand?, priceEgp?, gone? }, POST /__mock/account { delivery, orders } (what a signed-in
+ * POST /__mock/products/:slug { stockBand?, priceEgp?, images?, gone? }, POST /__mock/categories [ShopCategory…] (answered as
+ * they are, null goes back to the products'; the mock cannot look inside a photo, so its own never say where the product is), POST /__mock/account { delivery, orders } (what a signed-in
  * shopper's history answers; the ticket itself is not checked here).
  */
 import http from 'node:http';
@@ -36,6 +37,7 @@ import {
   shopPaymentProofFieldsSchema,
   shopProductQuerySchema,
   type PublicShopOrder,
+  type ShopCategory,
   type ShopConfig,
   type ShopOrderStatus,
   type ShopPriceChanged,
@@ -103,10 +105,15 @@ function cancelMoney(o: MockOrder): PublicShopOrder['cancelMoney'] {
   return o.moneySentBack ? 'SENT_BACK' : 'IF_SENT';
 }
 
+/** As the API's shop order: what is sold out goes last, then the starred first. */
+const shopOrder = (a: ShopProduct, b: ShopProduct) =>
+  Number(a.stockBand === 'OUT_OF_STOCK') - Number(b.stockBand === 'OUT_OF_STOCK') || Number(b.featured) - Number(a.featured);
+
 export function createMockApi() {
   let config: ShopConfig = structuredClone(CONFIG);
   let products: ShopProduct[] = structuredClone(PRODUCTS);
   let gone = new Set<string>();
+  let categories: ShopCategory[] | null = null;
   let orders = new Map<string, MockOrder>();
   let byKey = new Map<string, string>();
   let seq = 1010426;
@@ -119,6 +126,7 @@ export function createMockApi() {
     config = structuredClone(CONFIG);
     products = structuredClone(PRODUCTS);
     gone = new Set();
+    categories = null;
     orders = new Map();
     byKey = new Map();
     seq = 1010426;
@@ -155,6 +163,10 @@ export function createMockApi() {
       config = { ...config, ...((await req.json()) as Partial<ShopConfig>) };
       return { status: 200, body: config };
     }
+    if (method === 'POST' && path === '/__mock/categories') {
+      categories = (await req.json()) as ShopCategory[] | null;
+      return { status: 200, body: { ok: true } };
+    }
     if (method === 'POST' && path === '/__mock/account') {
       account = await req.json();
       return { status: 200, body: { ok: true } };
@@ -184,8 +196,11 @@ export function createMockApi() {
     if (method === 'GET' && path === '/public/shop/config') return ok(config);
     if (method === 'GET' && path === '/public/shop/account') return req.headers.get('x-shop-ticket') ? ok(account) : refuse('SHOP_SESSION_EXPIRED', 'Please sign in again.');
     if (method === 'GET' && path === '/public/shop/categories') {
-      const items = CATEGORIES.map((c) => ({ ...c, productCount: listable().filter((p) => p.category?.slug === c.slug).length })).filter((c) => c.productCount > 0);
-      return ok(items);
+      const items = CATEGORIES.map((c) => {
+        const listed = listable().filter((p) => p.category?.slug === c.slug).sort(shopOrder);
+        return { ...c, productCount: listed.length, imageUrl: listed.find((p) => p.images[0])?.images[0] ?? null };
+      }).filter((c) => c.productCount > 0);
+      return ok(categories ?? items);
     }
     if (method === 'GET' && path === '/public/shop/products') {
       const raw: Record<string, string> = Object.fromEntries(url.searchParams);
@@ -203,8 +218,7 @@ export function createMockApi() {
         if (q.sort === 'price_asc') return piastres(a.priceEgp) - piastres(b.priceEgp);
         if (q.sort === 'price_desc') return piastres(b.priceEgp) - piastres(a.priceEgp);
         if (q.sort === 'newest') return b.createdAt.localeCompare(a.createdAt);
-        const out = (p: ShopProduct) => Number(p.stockBand === 'OUT_OF_STOCK');
-        return out(a) - out(b) || Number(b.featured) - Number(a.featured);
+        return shopOrder(a, b);
       });
       const total = items.length;
       return {

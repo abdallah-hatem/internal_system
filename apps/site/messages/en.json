@@ -173,7 +173,6 @@
     "calloutOriginal": "Original",
     "calloutOriginalSub": "imported by us",
     "categories": "Shop by category",
-    "categoryCount": "{count, plural, =0 {Coming soon} one {1 product} other {# products}}",
     "bestSellers": "Best sellers",
     "seeAll": "All products",
     "reasons": "Why buy from us",

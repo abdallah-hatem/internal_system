@@ -38,13 +38,9 @@
   .sec { padding-block: 12px; }
   .sec-h { align-items: center; margin-bottom: 6px; }
   .sec-h a { color: var(--redtx); font-size: 13px; white-space: nowrap; }
-  html[lang] .sec-h h2.disp, html[lang] .disp.page-h { font: 800 20px/1.25 var(--ui); text-transform: none; }
+  html[lang] .disp.page-h { font: 800 20px/1.25 var(--ui); text-transform: none; }
   html[lang] .disp.page-h { font-size: 24px; margin: 0 0 14px; }
-  .cats { display: flex; gap: 9px; overflow-x: auto; scrollbar-width: none; margin-inline: -18px; padding-inline: 18px; }
-  .cat { flex: 0 0 76px; min-height: 88px; align-items: center; justify-content: center; padding: 8px 4px; text-align: center; background: var(--panel); }
-  .cat::after, .cat em, .pc .pos, .pc-info p { display: none; }
-  .cat-ic { height: 32px; width: 32px; font-size: 25px; color: var(--redtx); background: none; box-shadow: none; }
-  .cat b { font-size: 12px; overflow-wrap: anywhere; }
+  .pc .pos, .pc-info p { display: none; }
   .pc, .pc.has-pos { grid-template-columns: 68px minmax(0,1fr) 44px; grid-template-areas: "art info action" "art price action"; row-gap: 5px; }
   .pc .pc-art { width: 68px; height: 72px; }
   .pc-info { grid-template-rows: auto auto; align-self: end; }
@@ -261,7 +257,7 @@
   .buy-action,.checkout-action { padding-inline: 12px; }
   /* The price and the stepper need the whole width to share a row. */
   .line .end { grid-column: 1 / -1; }
-  html[lang] .sec-h h2.disp { font-size: 18px; }
+  .sec-h h2 { font-size: 18px; }
   .buy-action .btn,.checkout-action .btn { font-size: 14px; padding-inline: 10px; }
 }
 

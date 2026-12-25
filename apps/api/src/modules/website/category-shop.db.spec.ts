@@ -54,7 +54,7 @@ suite('categories on the shop (Postgres)', () => {
   });
 
   const onShop = async () =>
-    (await shop.categories()).some((c) => c.id === categoryId);
+    (await shop.categories('http://x')).some((c) => c.id === categoryId);
   const inCms = async () => {
     const [product] = await website
       .listProductsForCms({ search: tag })
@@ -86,6 +86,36 @@ suite('categories on the shop (Postgres)', () => {
     });
     expect(await onShop()).toBe(true);
     expect(await inCms()).toBe(true);
+  });
+
+  it('wears the main photo of its product, at card size, and no picture before there is one', async () => {
+    const picture = async () =>
+      (await shop.categories('http://x')).find((c) => c.id === categoryId)
+        ?.imageUrl;
+    expect(await picture()).toBeNull();
+    // The main photo, though another was uploaded first.
+    for (const isPrimary of [false, true]) {
+      const file = `products/${productId}/${randomUUID()}`;
+      const photo = {
+        productId,
+        mimeType: 'image/webp',
+        sizeBytes: 1,
+      };
+      const { id: parentAssetId } = await prisma.fileAsset.create({
+        data: { ...photo, isPrimary, objectKey: `${file}-original.webp` },
+      });
+      for (const variant of ['CARD', 'THUMB'] as const) {
+        await prisma.fileAsset.create({
+          data: {
+            ...photo,
+            variant,
+            parentAssetId,
+            objectKey: `${file}-${variant.toLowerCase()}.webp`,
+          },
+        });
+      }
+      expect(await picture()).toMatch(new RegExp(`${file}-card\\.webp$`));
+    }
   });
 
   it('switched off it is gone, its product stays on sale without naming it; on again it is back', async () => {

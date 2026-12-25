@@ -198,21 +198,11 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
 /* ───────────── sections ───────────── */
 .sec { padding-block: 30px; position: relative; }
 .sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-.sec-h h2 { font-size: 26px; }
-html[lang="en"] .sec-h h2 { font-size: 40px; }
+.sec-h h2 { font: 800 20px/1.25 var(--ui); }
 .sec-h a { font-weight: 700; font-size: 14px; color: var(--fg3); display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
-@media (min-width: 900px) { .sec { padding-block: 64px; } .sec-h h2 { font-size: 38px; } html[lang="en"] .sec-h h2 { font-size: 58px; } .sec-h { margin-bottom: 26px; } }
+@media (min-width: 900px) { .sec { padding-block: 64px; } .sec-h h2 { font-size: 36px; } .sec-h { margin-bottom: 26px; } }
 
-/* categories: instrument modes */
-.cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.cat { position: relative; padding: 16px 14px 14px; border-radius: 14px; background: linear-gradient(160deg, var(--panel2), var(--panel)); border: 1px solid var(--line); min-height: 132px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; box-shadow: var(--shadow-card); transition: border-color var(--dur-fast); }
-@media (hover: hover) and (pointer: fine) { .cat:hover { border-color: var(--red); } .pc:hover { border-color: var(--line2); } }
-.cat::after { content: ""; position: absolute; inset-inline-end: -30px; bottom: -40px; width: 120px; height: 120px; border-radius: 50%; border: 1px dashed rgba(246, 46, 57, 0.35); }
-.cat-ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; color: var(--red-hi); background: rgba(246, 46, 57, 0.1); box-shadow: inset 0 0 0 1px rgba(246, 46, 57, 0.35), 0 0 20px -6px var(--glow); margin-bottom: 6px; }
-.cat b { display: block; font-size: 17px; font-weight: 800; line-height: 1.3; }
-.cat > span:not(.cat-ic) { color: var(--mut); font-size: 13px; line-height: 1.4; }
-.cat em { font-style: normal; margin-top: auto; padding-top: 6px; font: 700 12px/1 var(--ui); color: var(--fg3); }
-@media (min-width: 900px) { .cats { grid-template-columns: repeat(4, 1fr); gap: 18px; } .cat .cat-ic { width: 58px; height: 58px; font-size: 32px; border-radius: 14px; } .cat { min-height: 170px; padding: 24px; } .cat b { font-size: 21px; } }
+@media (hover: hover) and (pointer: fine) { .pc:hover { border-color: var(--line2); } }
 
 /* product cards: a timing board (rows on a phone, cards on a desktop) */
 .board { display: grid; gap: 10px; }

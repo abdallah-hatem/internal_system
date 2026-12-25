@@ -46,6 +46,22 @@ describe('mock API data matches the shop contract', () => {
   });
 });
 
+it("a category's picture is its first product's in the shop's order, as the API chooses it", async () => {
+  const mock = createMockApi();
+  const post = (path: string, body: object) => mock.handle(new Request(`http://mock/api/v1/__mock/${path}`, { method: 'POST', body: JSON.stringify(body) }));
+  const headsets = async () => {
+    const res = await mock.handle(new Request('http://mock/api/v1/public/shop/categories'));
+    return (res.body as { data: { slug: string; imageUrl: string | null }[] }).data.find((c) => c.slug === 'headsets')!.imageUrl;
+  };
+  expect(await headsets()).toBeNull();
+  await post('products/y30-headset', { images: ['http://x/y30.webp'] });
+  expect(await headsets()).toBe('http://x/y30.webp');
+  await post('products/q58-max-headset', { images: ['http://x/q58.webp'] });
+  expect(await headsets()).toBe('http://x/q58.webp');
+  await post('products/q58-max-headset', { stockBand: 'OUT_OF_STOCK' });
+  expect(await headsets()).toBe('http://x/y30.webp');
+});
+
 /** The statuses the real API uses (apps/api/src/modules/shop); the parity spec checks them against it. */
 describe('mock API refuses as the real API does', () => {
   const order = (over: Record<string, unknown> = {}) =>

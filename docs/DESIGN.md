@@ -139,6 +139,9 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
 - **The rule that keeps it usable:** spectacle stays in the hero, transitions and details. Product cards, prices,
   buttons and forms are plain and high-contrast: prices on one line, buttons 44–60 px, fields 54 px with labels, stock
   always in words (never a count), a big search under the hero on a phone.
+- **Category cards (owner 2026-12-25, "Big product" of three):** flat panels, `--red-fill` and `--steel` in turn, no border
+  or gradient. The product comes out of the top, the name is upright Barlow Condensed (Cairo in Arabic) under it, never
+  over it. Section headings are straight, in the text font.
 - **The InstaPay pay page is calm:** glow on the amount only; copy buttons, hold timer, upload, "what happens next",
   "we never ask for a card number, password or OTP".
 - **Motion:** the rev sweep plays once on load; parallax by layer; all of it off under `prefers-reduced-motion`, where

@@ -28,6 +28,9 @@
   --red-fill-hi: #cc1a27;
   --redtx: #ff7e85;
   --on-red: #ffffff;
+  /* The light half of the category panels, beside --red-fill (2026-12-25). */
+  --steel: #dde2e9;
+  --on-steel: #10131a;
   --glow: rgba(246, 46, 57, 0.55);
   --glow-soft: rgba(246, 46, 57, 0.22);
   --ok: #43e3a3;
@@ -93,6 +96,8 @@
   --red-fill-hi: #cc1a27;
   --redtx: #d01c28;
   --on-red: #ffffff;
+  --steel: #c9d0da;
+  --on-steel: #10131a;
   --glow: rgba(246, 46, 57, 0.38);
   --glow-soft: rgba(246, 46, 57, 0.12);
   --ok: #087a4b;

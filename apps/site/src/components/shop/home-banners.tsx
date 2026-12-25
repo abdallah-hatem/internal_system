@@ -27,9 +27,7 @@ export function HomeBanners({
       {...(swipe && { role: 'region', 'aria-label': t('heading') })}>
       {first && (
         <div className="sec-h">
-          <h2 className="disp" id="promo-heading">
-            {t('heading')}
-          </h2>
+          <h2 id="promo-heading">{t('heading')}</h2>
           <Link href="/products">
             {t('all')} <Forward />
           </Link>

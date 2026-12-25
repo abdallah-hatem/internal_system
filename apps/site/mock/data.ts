@@ -8,9 +8,9 @@ import type { ShopCategory, ShopConfig, ShopProduct } from '@sf/shared';
  */
 
 export const CATEGORIES: ShopCategory[] = [
-  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d01', slug: 'headsets', name: 'Headsets', nameAr: 'السماعات', productCount: 3, imageUrl: null },
-  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d02', slug: 'bags', name: 'Bags', nameAr: 'الحقائب', productCount: 2, imageUrl: null },
-  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d03', slug: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والأدوات', productCount: 1, imageUrl: null },
+  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d01', slug: 'headsets', name: 'Headsets', nameAr: 'السماعات', productCount: 3, imageUrl: null, imageCutOut: null },
+  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d02', slug: 'bags', name: 'Bags', nameAr: 'الحقائب', productCount: 2, imageUrl: null, imageCutOut: null },
+  { id: '7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d03', slug: 'screws-tools', name: 'Screws & tools', nameAr: 'المسامير والأدوات', productCount: 1, imageUrl: null, imageCutOut: null },
 ];
 
 const cat = (slug: string) => {

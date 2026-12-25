@@ -173,7 +173,6 @@
     "calloutOriginal": "أصلي",
     "calloutOriginalSub": "نستورده بأنفسنا",
     "categories": "تسوّق حسب القسم",
-    "categoryCount": "{count, plural, =0 {قريبًا} one {منتج واحد} two {منتجان} few {# منتجات} many {# منتجًا} other {# منتج}}",
     "bestSellers": "الأكثر طلبًا",
     "seeAll": "جميع المنتجات",
     "reasons": "لماذا تشتري منّا؟",
