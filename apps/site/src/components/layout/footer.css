@@ -1,0 +1,59 @@
+/*
+ * The footer: the logo standing on a road at night, and everything about the shop under it. The road is one still line
+ * drawing. Nothing here has a height of its own but the stage, so what the office leaves empty leaves no gap.
+ */
+.ft { background: var(--void); color: var(--fg); }
+.ft-stage { position: relative; height: 232px; padding-bottom: 36px; display: grid; justify-items: center; align-items: end; overflow: hidden; background: var(--sky); border-bottom: 3px solid var(--red); }
+.ft-road { position: absolute; inset: auto 0 0; width: 100%; height: 106px; opacity: 0.75; }
+.ft-road path { fill: none; stroke: var(--red); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.ft .logo { position: relative; width: min(323px, 84vw); height: auto; overflow: visible; fill: currentColor; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22)); }
+.logo-bars { fill: var(--red); filter: drop-shadow(0 0 32px var(--glow)); }
+
+.ft-in { display: grid; gap: 16px; padding-block: 20px calc(26px + env(safe-area-inset-bottom)); }
+.ft-us { font-size: 18px; font-weight: 700; line-height: 1.45; text-wrap: balance; }
+.ft-address { margin-top: 4px; color: var(--mut); font-size: 15px; font-weight: 600; }
+
+.ft-talk { display: grid; gap: 16px; }
+/* Equal halves while the number fits on one line, else a row each; one alone takes the row. */
+.ft-call { display: flex; flex-wrap: wrap; gap: 10px; }
+.ft-call a { flex: 1 1 0; min-width: fit-content; min-height: 60px; padding: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 2px solid var(--ghost-ring); font-size: 17px; font-weight: 800; line-height: 1.2; }
+.ft-call a.ft-wa { border-color: var(--wa-fill); background: var(--wa-fill); color: var(--on-wa); }
+.ft-call .ic { font-size: 25px; }
+.ft-call bdi { display: block; margin-top: 2px; color: var(--fg2); font-size: 14px; font-weight: 700; }
+.ft-write { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.ft-mail { max-width: 100%; min-height: 50px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
+.ft-mail .ic { font-size: 23px; }
+.ft-mail bdi { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.social { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.social a { width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2); font-size: 27px; }
+
+.ft nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+.ft nav a { min-height: 48px; padding-block: 6px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 700; line-height: 1.3; }
+
+.ft-pay { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ft-pay li { min-height: 38px; padding-inline: 12px; display: inline-flex; align-items: center; gap: 7px; border-radius: 9px; background: var(--steel); color: var(--on-steel); font-size: 14.5px; font-weight: 800; }
+.ft-pay .ic { font-size: 21px; }
+
+@media (min-width: 900px) {
+  .ft-stage { height: 336px; padding-bottom: 50px; }
+  .ft-road { height: 150px; }
+  .ft .logo { width: 456px; }
+  .ft-in { grid-template-columns: minmax(0, 1fr) 344px; grid-template-rows: auto 1fr; gap: 18px 38px; padding-block: 36px 44px; }
+  .ft-us { font-size: 21px; }
+  .ft-pay { align-self: start; }
+  .ft-talk { grid-column: 2; grid-row: 1 / span 2; align-content: start; }
+  .ft nav { grid-column: 1 / -1; grid-row: 3; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 18px; }
+  .ft nav a { min-height: 52px; }
+}
+@media (min-width: 1200px) {
+  .ft-in { grid-template-columns: 318px minmax(0, 1fr) 344px; }
+  .ft-in:not(:has(.ft-talk)) { grid-template-columns: 318px minmax(0, 1fr); }
+  .ft-us, .ft-pay { grid-column: 1; }
+  .ft nav { grid-column: 2; grid-row: 1 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; margin-top: -12px; }
+  .ft-talk { grid-column: 3; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .ft nav a:hover { border-color: var(--red); }
+  .ft-call a:not(.ft-wa):hover, .social a:hover { border-color: var(--fg); }
+  .ft-mail:hover { text-decoration: underline; text-underline-offset: 3px; }
+}

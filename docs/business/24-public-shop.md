@@ -124,6 +124,20 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   Instagram, TikTok and YouTube. The footer shows those that are set, and nothing for an empty one; WhatsApp, phone and
   email also stand under every information page. A link must be a page on that network (`SOCIAL_LINK_INVALID`), the email
   a complete address (`CONTACT_EMAIL_INVALID`).
+- **The footer — DECIDED 2026-12-25** ("maybe footer should look better with our logo as well", then "footer A … finish and
+  ship"): the logo, one sentence on who we are, WhatsApp and phone as buttons, the email and the social pages, then Shop,
+  Track order, Delivery & returns, About us, Terms and Privacy, and the ways to pay that are switched on. GUESS, for the
+  owner to check: the sentence itself, "We import motorcycle parts and gear ourselves, and deliver them across Egypt."
+  («نستورد قطع الدراجات النارية وإكسسواراتها بأنفسنا، ونوصّلها إلى جميع محافظات مصر.»), a shorter form of the About page,
+  and that the address from Site settings stays, as a quiet line under it.
+- **The four tiles, "why buy from us" — DECIDED 2026-12-25** ("also need redesign for this 4 cards ok", then "Cards C"):
+  Original, Delivery, InstaPay or cash, Ask us. They say only what the settings say; the details are GUESS:
+  - The days are `SHOP_DELIVERY_DAYS`, and only while both Cairo and somewhere else have a delivery fee. Otherwise the tile
+    says "To your door".
+  - The payment tile names the methods that are on ("Cash, on delivery" or "InstaPay, pay by transfer" when only one is),
+    and is left out when none is.
+  - "Ask us" opens WhatsApp on the office's number. With no number it opens the About page, which lists the phone and the
+    email; with none of the three it is left out.
 - **DECIDED 2026-12-24:** About, Delivery & returns, Terms and Privacy have full texts in both languages, seeded and
   edited in the CMS. In a page, an empty line parts blocks, a short first line over more lines is a heading, and lines
   starting with "-" are a list. "Delivery & returns page" («صفحة التوصيل والإرجاع») written in one becomes a link to it,

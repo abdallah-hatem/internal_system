@@ -37,6 +37,9 @@
   --amb: #ffb547;
   --off: #49515f;
   --wa: #2bd46c;
+  /* A button of WhatsApp's own green, and the words on it: the same on both themes (2026-12-25). */
+  --wa-fill: #2bd46c;
+  --on-wa: #0b1a11;
   --info: #7fb2ff;
   --ghost-ring: #737e90;
   --sold: #343a44;
@@ -64,12 +67,6 @@
   --tn: #8c96a8;
   --ring: rgba(255, 255, 255, 0.1);
   --lit-glow: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55));
-  /* lamps (reasons to buy) */
-  --lamp-1: #43e3a3;
-  --lamp-2: #ffb547;
-  --lamp-3: #7fb2ff;
-  --lamp-4: #2bd46c;
-  --tt-bg: #2b3039;
   color-scheme: dark;
 }
 
@@ -104,6 +101,8 @@
   --amb: #a35e00;
   --off: #d2d8e0;
   --wa: #11994a;
+  --wa-fill: #2bd46c;
+  --on-wa: #0b1a11;
   --info: #2563eb;
   --ghost-ring: #7c8697;
   --sold: #e6e9ee;
@@ -128,11 +127,6 @@
   --tn: #3a4352;
   --ring: rgba(16, 19, 26, 0.12);
   --lit-glow: none;
-  --lamp-1: #0a8a55;
-  --lamp-2: #c26f00;
-  --lamp-3: #2563eb;
-  --lamp-4: #11994a;
-  --tt-bg: #ffffff;
   color-scheme: light;
 }
 

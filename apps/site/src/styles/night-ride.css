@@ -262,23 +262,6 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
   .board.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* why buy: telltale lamps */
-.tells { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tt { display: flex; flex-direction: column; gap: 6px; padding: 16px 14px; border-radius: 14px; background: var(--tt-bg); border: 1px solid var(--line); transition: opacity 0.5s, filter 0.5s; box-shadow: var(--shadow-card); }
-.tt:nth-child(1) { --c: var(--lamp-1); } .tt:nth-child(2) { --c: var(--lamp-2); } .tt:nth-child(3) { --c: var(--lamp-3); } .tt:nth-child(4) { --c: var(--lamp-4); }
-.tt .lamp { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: 0 0 22px -4px var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); flex: none; }
-.tt b { display: block; font-size: 16px; font-weight: 800; line-height: 1.3; }
-.tt div > span { display: block; font-size: 13px; color: var(--mut); line-height: 1.5; }
-.anim .tells:not(.lit) .tt { opacity: 0.28; filter: grayscale(1); }
-.anim .tells.lit .tt { transition-delay: calc(var(--i, 0) * 220ms + 250ms); }
-@media (min-width: 900px) { .tells { grid-template-columns: repeat(4, 1fr); gap: 18px; } .tt { flex-direction: row; align-items: flex-start; gap: 16px; padding: 22px; } .tt .lamp { width: 52px; height: 52px; font-size: 28px; } .tt b { font-size: 18px; } .tt div > span { font-size: 14px; } }
-
-.ft { border-top: 1px solid var(--line); background: var(--void); color: var(--mut); font-size: 13px; }
-.ft-in { padding-block: 22px calc(26px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; justify-content: space-between; }
-.ft nav { display: flex; gap: 4px 16px; flex-wrap: wrap; }
-.ft nav a { min-height: 44px; display: inline-flex; align-items: center; }
-@media (hover: hover) and (pointer: fine) { .ft nav a:hover { color: var(--fg); } }
-
 /* ───────────── shared: page head, trip meter ───────────── */
 .crumbs { display: flex; gap: 6px; align-items: center; color: var(--mut); font-size: 13px; padding-top: 16px; flex-wrap: wrap; }
 .crumbs a { min-height: 32px; display: inline-flex; align-items: center; }
@@ -662,7 +645,6 @@ html[lang="en"] .p-name { font-size: 46px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .h-dash, .h-road, .h-streaks, .h-ghost { transform: none !important; }
-  .anim .tells:not(.lit) .tt { opacity: 1; filter: none; }
 }
 
 .toast-in { animation: toast-in var(--dur) var(--ease-out); }
@@ -720,15 +702,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 }
 
 /* ───────────── CONTACT, SOCIAL, STATIC PAGES, PROMISES (2026-12-24) ───────────── */
-.ft-id { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.ft-contact, .page-contact > div { display: flex; flex-wrap: wrap; gap: 2px 18px; }
-.ft-contact a, .page-contact a { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; }
-.ft-contact .ic, .page-contact .ic { font-size: 19px; }
+.page-contact > div { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.page-contact a { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; }
+.page-contact .ic { font-size: 19px; }
 .page-contact b { display: block; margin-bottom: 4px; }
 .page-contact a { color: var(--fg); font-weight: 600; }
-.social { display: flex; gap: 2px; list-style: none; margin: 0; margin-inline-start: -11px; padding: 0; }
-.social a { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; color: var(--fg2); border-radius: 10px; }
-@media (hover: hover) and (pointer: fine) { .ft-contact a:hover, .social a:hover { color: var(--fg); } }
 .prose section + section { margin-top: 26px; }
 .prose h2 { font: 800 20px/1.3 var(--ui); color: var(--fg); margin: 0 0 6px; }
 .prose p { margin: 0; }

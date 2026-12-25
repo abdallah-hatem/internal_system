@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-25 (§24: the store's category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,18 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**The store's footer and the four tiles** — 2026-12-25, owner: "maybe footer should look better with our logo as well",
+"also need redesign for this 4 cards ok", then "footer A, Cards C, finish and ship". Guesses marked in §24.
+
+- Footer: the whole logo big on a red road, then who we are, WhatsApp and phone as buttons, email and social pages, six
+  links (Shop and Track order are new there) and the ways to pay. What the office leaves empty is not shown.
+- The four cards under the products are red and light grey tiles like a finish flag, with a headset coming out of the
+  first. The delivery days and the ways to pay come from the shop's own settings. Only "Ask us" is a link, to WhatsApp.
+- GUESS: the sentence on who we are; with no WhatsApp number "Ask us" opens the About page; a tile with nothing true to
+  say is left out.
 
 ---
 

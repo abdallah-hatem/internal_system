@@ -133,7 +133,7 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
 
 - **Idea:** the shop is a motorcycle's TFT dashboard at night. The featured product sits in a rev-counter ring, with its
   price in the speed readout's place; a red road grid and speed streaks give depth; best sellers are A's P1…P6 timing
-  board; the reasons to buy are warning lamps; a product's specs are gauges; checkout steps are a trip meter.
+  board; the reasons to buy are the finish flag, and the footer is the logo on that road; a product's specs are gauges; checkout steps are a trip meter.
 - **Brand kept from the office:** S&F wordmark, racing red `#F62E39`, Barlow Condensed italic for display, Cairo for
   Arabic. Chakra Petch is added for readouts and gauge numbers only.
 - **The rule that keeps it usable:** spectacle stays in the hero, transitions and details. Product cards, prices,
@@ -142,6 +142,15 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
 - **Category cards (owner 2026-12-25, "Big product" of three):** flat panels, `--red-fill` and `--steel` in turn, no border
   or gradient. The product comes out of the top, the name is upright Barlow Condensed (Cairo in Arabic) under it, never
   over it. Section headings are straight, in the text font. On a phone they swipe in one row, like the banners.
+- **Why buy from us (owner 2026-12-25, "Cards C", finish flag, of three; it replaced the warning lamps):** four tiles of one
+  size that touch, `--red-fill` and `--steel`, two by two on a phone and in one row on a computer. One big word or two, one
+  short line, one icon; the headset comes out of the top of the first. Only "Ask us" is a link, and the whole tile is it.
+  A tile with nothing true to say is left out and the others share the room (`reasons.tsx`, `reasons.css`).
+- **Footer (owner 2026-12-25, "footer A", logo on the road, of three):** the whole logo, big, on the hero's red road grid,
+  which stands still; under it who we are, WhatsApp and phone as two buttons, the email and the social pages, six links
+  and the ways to pay. What the office leaves empty takes no room. The logo is one SVG with the letters as outlines
+  (`components/ui/logo.tsx`): no font file, and the letters take the text colour of the theme. WhatsApp's own green under
+  dark words is `--wa-fill` with `--on-wa`.
 - **Dropdowns in the store (owner 2026-12-25):** no focus ring, open or closed: the arrow turns, and only by keyboard the
   edge gets brighter. Pressing an open one closes it, by finger too. The open list never sticks out past the page's edge.
 - **The InstaPay pay page is calm:** glow on the amount only; copy buttons, hold timer, upload, "what happens next",
@@ -150,8 +159,8 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
   everything shows its final state.
 - **Both themes, with a switch (owner 2026-12-17: "both with a switch").** It opens dark, whatever the
   system is set to, until the buyer picks white (owner 2026-12-23); the choice is remembered. Light is the same dashboard in day mode — white dial,
-  ink segments, red redline and glow, red road grid on white. Stock and
-  lamp colours are darkened in light mode for contrast (green `#087A4B`, amber `#A35E00`).
+  ink segments, red redline and glow, red road grid on white. Stock
+  colours are darkened in light mode for contrast (green `#087A4B`, amber `#A35E00`).
 - **Arabic is Modern Standard Arabic (owner 2026-12-18),** short and warm, never Egyptian colloquial: الدراجات النارية
   not موتوسيكل, نتصل بك not هنكلّمك. A label that grows in MSA is shortened rather than left to wrap a button
   («أضف للسلة»). Guarded by `apps/site/src/lib/msa-words.test.ts`.

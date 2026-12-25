@@ -3,12 +3,12 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
 import { Suspense } from 'react';
-import { Lamp, Lamps } from '@/components/shop/lamps';
 import { CategoryCards } from '@/components/shop/category-card';
 import { HomeBanners } from '@/components/shop/home-banners';
 import { Hero } from '@/components/shop/hero';
 import { ProductCard } from '@/components/shop/product-card';
-import { Forward, Icon } from '@/components/ui/icons';
+import { Reasons } from '@/components/shop/reasons';
+import { Forward } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
@@ -72,13 +72,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: L
         </section>
       </div>
       <HomeBanners banners={banners.slice(4, 6)} />
-      <section className="sec wrap pt-0" aria-label={t('reasons')}>
-        <Lamps label={t('reasons')}>
-          <Lamp index={0} icon={<Icon name="truck" />} title={t('reasonDeliveryTitle')} body={t('reasonDeliveryBody')} />
-          <Lamp index={1} icon={<Icon name="cash" />} title={t('reasonPayTitle')} body={t('reasonPayBody')} />
-          <Lamp index={2} icon={<Icon name="seal" />} title={t('reasonOriginalTitle')} body={t('reasonOriginalBody')} />
-          <Lamp index={3} icon={<Icon name="whatsapp" />} title={t('reasonWhatsappTitle')} body={t('reasonWhatsappBody')} />
-        </Lamps>
+      <section className="wrap why-sec" aria-label={t('reasons')}>
+        <Reasons config={config} />
       </section>
       <HomeBanners banners={banners.slice(6, 8)} />
     </>

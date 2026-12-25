@@ -1,0 +1,54 @@
+/*
+ * Why buy from us: tiles of one size that touch, two by two on a phone and in one row on a computer. Sizes follow the
+ * tile (cqw), so the longest word fits at 320 px. --pop is how far the headset comes out of the top: the room for it is
+ * inside the list, and the section adds its own above that.
+ */
+.why-sec { padding-block: 24px 36px; }
+.why { --pop: 24px; --r: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; margin: 0; padding: var(--pop) 0 0; list-style: none; }
+.why > li { position: relative; container-type: inline-size; --pad: clamp(10px, 8.6vw - 17.5px, 16px); min-height: 174px; padding: 12px var(--pad); display: flex; flex-direction: column; justify-content: flex-end; background: var(--red-fill); color: var(--on-red); }
+.why b, .why span { display: block; }
+.why b { font: 800 min(41px, 28.2cqw) / 0.95 var(--disp); white-space: nowrap; }
+.why span { margin-top: 5px; font-size: 14.5px; font-weight: 700; line-height: 1.35; }
+html[lang="ar"] .why b { font-weight: 900; font-size: min(31px, 21.4cqw); line-height: 1.42; }
+html[lang="ar"] .why span { font-size: min(14px, 11cqw); }
+.why .ic { position: absolute; top: 12px; inset-inline-end: 12px; font-size: min(74px, 51cqw); }
+/* The truck is drawn low in its square; two lines of words leave less room above them. */
+.why .why-truck { top: 0; }
+.why .why-two { top: 8px; font-size: min(52px, 36cqw); }
+.why .why-go { top: auto; bottom: 15px; inset-inline-end: calc(var(--pad) - 2px); font-size: min(26px, 18cqw); transition: translate var(--dur) var(--ease-out); }
+.why-pic { position: absolute; top: calc(var(--pop) * -1); inset-inline-end: 6px; width: min(138px, 95cqw); height: auto; filter: drop-shadow(0 9px 7px rgba(8, 10, 14, 0.4)); }
+/* The whole tile is the link; its words stop before the arrow. */
+.why a span { padding-inline-end: min(26px, 18cqw); }
+.why a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.why a:focus-visible { outline: none; }
+.why a:focus-visible::after { outline: 3px solid currentColor; outline-offset: -7px; border-radius: var(--r); }
+
+@media (max-width: 899.98px) {
+  .why > li:is(:nth-child(4n + 2), :nth-child(4n + 3):not(:last-child)) { background: var(--steel); color: var(--on-steel); }
+  .why > li:first-child { border-start-start-radius: var(--r); }
+  .why > li:nth-child(2) { border-start-end-radius: var(--r); }
+  .why > li:nth-child(odd):nth-last-child(-n + 2) { border-end-start-radius: var(--r); }
+  .why > li:last-child { border-end-end-radius: var(--r); }
+  /* Three: the last one takes the whole row. */
+  .why > li:nth-child(odd):last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) {
+  .why-sec { padding-block: 0 72px; }
+  .why { --pop: 40px; --r: 20px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .why > li { --pad: 24px; min-height: 266px; padding: 18px var(--pad) 22px; }
+  .why > li:nth-child(even) { background: var(--steel); color: var(--on-steel); }
+  .why > li:first-child { border-start-start-radius: var(--r); border-end-start-radius: var(--r); }
+  .why > li:last-child { border-start-end-radius: var(--r); border-end-end-radius: var(--r); }
+  .why b { font-size: min(58px, 26.8cqw); }
+  html[lang="ar"] .why b { font-size: min(42px, 19.4cqw); }
+  .why span, html[lang="ar"] .why span { font-size: 16.5px; }
+  .why .ic { top: 18px; inset-inline-end: 18px; font-size: min(112px, 52cqw); }
+  .why .why-truck { top: 4px; }
+  .why .why-two { top: 16px; font-size: min(92px, 42cqw); }
+  .why .why-go { top: auto; bottom: 26px; font-size: min(32px, 18cqw); }
+  .why-pic { inset-inline-end: 16px; width: min(220px, 102cqw); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .why a:hover .why-go { translate: 6px 0; }
+  [dir="rtl"] .why a:hover .why-go { translate: -6px 0; }
+}
