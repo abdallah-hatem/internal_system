@@ -1,5 +1,7 @@
 # Save my order on WhatsApp
 
+**Removed 2026-12-25** (owner: "sends to our number its not logical"). Kept as a record.
+
 Owner 2026-12-24: "how can guest that did not copy the order code know anything ?", then "ok build the whatsapp feature".
 
 **What it does.** On an order's page, a buyer taps "Save my order on WhatsApp". WhatsApp opens on the shop's number with

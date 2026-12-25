@@ -264,12 +264,11 @@ describe('the time to pay runs out', () => {
     const again = (locale: 'en' | 'ar') => screen.getAllByRole('link', { name: messages[locale].status.orderAgain });
     const inOrder = (...els: Element[]) => els.slice(1).every((el, i) => els[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
     const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!;
-    const save = () => screen.getByTestId('save-order');
 
     it.each(['en', 'ar'] as const)('an expired order that still takes it (%s): what happened, the form, then "Order again", once', async (locale) => {
       await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() }, locale);
       expect(again(locale)).toHaveLength(1);
-      expect(inOrder(statusCard(), input(), again(locale)[0]!, save())).toBe(true);
+      expect(inOrder(statusCard(), input(), again(locale)[0]!)).toBe(true);
       expect(statusCard()).not.toContainElement(again(locale)[0]!);
     });
 
@@ -278,7 +277,7 @@ describe('the time to pay runs out', () => {
       expect(screen.queryByRole('link', { name: messages[locale].status.orderAgain })).toBeNull();
       await pass(15 * MIN + 1000);
       expect(again(locale)).toHaveLength(1);
-      expect(inOrder(screen.getByTestId('time-over'), input(), again(locale)[0]!, save())).toBe(true);
+      expect(inOrder(screen.getByTestId('time-over'), input(), again(locale)[0]!)).toBe(true);
     });
 
     it.each([0, 60 * MIN, -60 * MIN])('the days to send it end with the page open (phone out by %i ms): it is no longer asked for', async (wrong) => {
@@ -291,7 +290,6 @@ describe('the time to pay runs out', () => {
       expect(statusCard()).toHaveTextContent(en.status.EXPIREDBodyWrite);
       expect(statusCard()).not.toHaveTextContent(/send the picture/);
       expect(again('en')).toHaveLength(1);
-      expect(screen.queryByTestId('save-order')).toBeNull();
     });
 
     it('sent once, it is not asked for again: not after sending, and not on coming back', async () => {
@@ -410,59 +408,22 @@ describe('an order opened on another phone is kept there too', () => {
   });
 });
 
-/** Owner 2026-12-24: "how can guest that did not copy the order code know anything ?" */
-describe('saving the order on WhatsApp', () => {
-  const save = (locale: 'en' | 'ar' = 'en') => screen.queryByRole('link', { name: new RegExp(messages[locale].order.saveTitle) });
-  const message = (a: HTMLElement | null) => new URL(a!.getAttribute('href')!).searchParams.get('text')!;
-
-  it.each([
-    ['INSTAPAY', 'AWAITING_PAYMENT'], ['INSTAPAY', 'PAYMENT_SUBMITTED'], ['INSTAPAY', 'PAID'], ['INSTAPAY', 'SHIPPED'],
-    ['COD', 'AWAITING_CONFIRMATION'], ['COD', 'CONFIRMED'], ['COD', 'SHIPPED'],
-  ] as const)('%s %s: there, once', async (method, status) => {
-    await open(order(method, status));
-    expect(save()).toBeVisible();
-    expect(new URL(save()!.getAttribute('href')!).pathname).toBe('/201000000000');
-  });
-
-  it.each(['DELIVERED', 'CANCELLED', 'EXPIRED', 'RETURNED'] as const)('%s: nothing is left to follow, so it is gone', async (status) => {
-    await open(order('INSTAPAY', status));
-    expect(save()).toBeNull();
-  });
-
-  it.each(['en', 'ar'] as const)('%s: the message is the number and the link to it in this shop, and nothing about the buyer', async (locale) => {
-    await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
-    const text = message(save(locale));
-    expect(text.split('\n')).toEqual([messages[locale].order.saveMessage.split('\n')[0]!.replace('{number}', NUMBER), `${window.location.origin}/${locale}/order/${NUMBER}`]);
-    for (const secret of [PHONE, PHONE.slice(1), 'Karim', 'Nasr City', '1575', '1,575', 'Y30']) expect(text).not.toContain(secret);
-  });
-
-  it('stays on an expired order for as long as it takes the picture: they may have paid', async () => {
-    await open({ ...order('INSTAPAY', 'EXPIRED', ['AWAITING_PAYMENT']), lateProofUntil: new Date(Date.now() + 7 * DAY).toISOString() });
-    expect(save()).toBeVisible();
-  });
-
-  it('stays when the time to pay runs out: they may have paid', async () => {
-    await open({ ...order('INSTAPAY', 'AWAITING_PAYMENT'), holdExpiresAt: new Date(Date.now() - MIN).toISOString() });
-    expect(screen.getByTestId('time-over')).toBeVisible();
-    expect(save()).toBeVisible();
-  });
-
-  it.each(['', '   ', 'soon'])('the office has no WhatsApp number (%j): not there, and the page still is', async (whatsappNumber) => {
-    await open(order('COD', 'CONFIRMED'), 'en', { whatsappNumber });
-    expect(save()).toBeNull();
-    expect(statusCard()).toBeVisible();
-  });
+/** 2026-12-24: paying took more than four screens, with the picture's form far down. */
+/** Owner 2026-12-25: "save order to whatsapp sends to our number its not logical, remove it". */
+it.each([['INSTAPAY', 'AWAITING_PAYMENT'], ['INSTAPAY', 'PAID'], ['COD', 'AWAITING_CONFIRMATION'], ['COD', 'SHIPPED']] as const)('%s %s: the only WhatsApp link is the one that asks us for help', async (method, status) => {
+  await open(order(method, status));
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href*="wa.me"]')].map((a) => new URL(a.href).searchParams.get('text'));
+  expect(links).toEqual([en.order.helpMessage.replace('{number}', NUMBER)]);
 });
 
-/** 2026-12-24: paying took more than four screens, with the picture's form under the WhatsApp card. */
 describe('paying: everything to copy, then the picture, then the rest', () => {
   const button = (name: string) => screen.getByRole('button', { name });
 
-  it.each(['en', 'ar'] as const)('%s: amount, address and number each have their own Copy; the form is next, then WhatsApp', async (locale) => {
+  it.each(['en', 'ar'] as const)('%s: amount, address and number each have their own Copy; the form is next', async (locale) => {
     const m = messages[locale].order;
     await open(order('INSTAPAY', 'AWAITING_PAYMENT'), locale);
     const box = screen.getByTestId('instapay-details');
-    const steps = [button(m.copyAmount), button(m.copyAddress), button(m.copyNumber), document.querySelector('input[type=file]')!, screen.getByTestId('save-order')];
+    const steps = [button(m.copyAmount), button(m.copyAddress), button(m.copyNumber), document.querySelector('input[type=file]')!];
     steps.slice(0, 3).forEach((b) => expect(box).toContainElement(b as HTMLElement));
     steps.slice(1).forEach((el, i) => expect(steps[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
     // The warning about another name, and the time left, stay.

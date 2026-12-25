@@ -89,11 +89,9 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   // The cart emptied once the order existed.
   await expect(page.getByTestId('cart-count')).toHaveCount(0);
 
-  // Saved on WhatsApp: the link in the message opens the order on another phone, once it has the mobile and not before.
+  // The order's address opens it on another phone, once it has the mobile and not before.
   const number = new URL(page.url()).pathname.split('/').pop()!;
-  const message = new URL((await page.getByTestId('save-order').getAttribute('href'))!).searchParams.get('text')!;
-  const link = message.split('\n')[1]!;
-  expect(link).toBe(`${new URL(page.url()).origin}/ar/order/${number}`);
+  const link = `${new URL(page.url()).origin}/ar/order/${number}`;
   const otherPhone = await page.context().browser()!.newContext();
   const there = await otherPhone.newPage();
   await there.goto(link);

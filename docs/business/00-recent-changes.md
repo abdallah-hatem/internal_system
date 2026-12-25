@@ -40,7 +40,8 @@ guesses marked in §24.
 **The store: a way back to an order, a search on the map, and free delivery off** — 2026-12-24, owner. Live the same day;
 guesses marked in §24.
 
-- "how can guest that did not copy the order code know anything ?": the order page offers "Save my order on WhatsApp".
+- "how can guest that did not copy the order code know anything ?": the order page offered "Save my order on WhatsApp"
+  (removed 2026-12-25: it wrote to our own number).
 - "there should be a searchbar for user to search for his place": the delivery map is searched by area, street or
   building, and opens on the governorate chosen.
 - "just turn it off now": no free delivery. The feature is kept, its amount empty.

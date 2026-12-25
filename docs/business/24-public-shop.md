@@ -88,13 +88,9 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   asks the buyer to tap their building, and removes a pin set elsewhere, so nobody confirms the middle of a district. When
   the search does not answer, the map works without it. What is typed goes to a free public search over OpenStreetMap,
   from the buyer's own browser, without their name or phone.
-- **Save my order on WhatsApp (DECIDED 2026-12-24, owner: "ok build the whatsapp feature").** Until an order is over, its
-  page offers to keep it in WhatsApp: a message to the shop's number, already written, with the order's number and a link
-  to it, and nothing else about the buyer. An expired order is not over while it still takes the transfer picture. The
-  buyer presses send, or it is not saved. The link still asks for the mobile.
-  This is the way back for a guest with no email on another phone. GUESS: every buyer sees it, email or not; while an
-  InstaPay order waits to be paid it sits below the transfer picture (it was above until the phone audit, 2026-12-24:
-  paying took more than four screens); Track says the number may be in their WhatsApp chat with us.
+- **No "Save my order on WhatsApp" (REMOVED 2026-12-25, owner: "sends to our number its not logical, remove it sense we
+  already send a message to his whatsapp").** It was built on 2026-12-24 for a guest with no email on another phone. What
+  is left for them: the phone they ordered from keeps its orders, and the messages we send them carry the number.
 - **Checkout on a phone, after the audit (2026-12-24; the owner approved the points, the details are GUESS).**
   - Delivery, Payment and Review are stops of the phone's Back button, and a refresh stays on its step. A refresh or
     Forward never opens a step whose details before it are not right. Neither ever sends an order.
