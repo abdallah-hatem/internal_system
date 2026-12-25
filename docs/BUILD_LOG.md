@@ -8,6 +8,8 @@
 Owner: "once order placed we dont call to confirm i guess its better to send a whatsapp message and the user presses
 confirm", then "yes build the free version and put it on practice". Spec: `docs/specs/2026-12-25-whatsapp-confirm.md`;
 rules and guesses: §24. On `feature/whatsapp-confirm`, on top of the category cards. **Not live: needs his yes.**
+- **On the practice shop since 2026-12-25 06:21** (`3052c786`), with its four saved page texts changed. Checked there: an
+  order's own link opens it, a wrong key or an InstaPay order does not, the Terms say WhatsApp. No order was placed.
 - **Before it goes live:** apply `20261225120000_confirm_on_whatsapp` (two empty columns) to the live database on its own;
   check the live API has `SHOP_TICKET_SECRET` and `STORE_ORIGIN`; change the "we call you" lines in the live shop's saved
   Terms and Delivery pages, as in the seed.
@@ -48,6 +50,9 @@ product coming out of the top. Built on `feature/category-cards`, no database ch
   that still has it is shown as a framed print. No photo: the icon, large.
 - Checked: 5 database tests, 116 API and 483 store unit tests, 26 quick browser tests (cards, home order, fonts, taps).
 - Pushed with it: the test fixes and log lines that waited since 2026-12-24 (`edf9a972`, `1f7d86fb`).
+- **Live since 2026-12-25 06:11** (`7e3d8750`), looked at on the live store: phone and computer, English and Arabic.
+- **Next to it, not live:** a cash order confirmed from WhatsApp, on `feature/whatsapp-confirm`; it goes to the practice shop.
+
 - GitHub run 51720321036: all passed (2,899 office, 3,756 API and 483 store unit tests, 1,366 office browser tests).
 
 ### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Live 14:50 Cairo
