@@ -18,7 +18,7 @@ vi.mock('@/lib/api', async (orig) => {
 
 const en = messages.en;
 const NUMBER = 'SF-1234567';
-const KEY = 'a1'.repeat(16);
+const KEY = 'a1'.repeat(8);
 const pageConfig = { instapay: null, whatsappNumber: '201000000000', phoneNumber: '', contactEmail: '', deliveryFees: config.deliveryFees };
 
 function view(status: ShopConfirmView['order']['status'] = 'AWAITING_CONFIRMATION', delivery: Partial<NonNullable<ShopConfirmView['delivery']>> = {}): ShopConfirmView {

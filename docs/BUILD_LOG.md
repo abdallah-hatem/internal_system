@@ -22,6 +22,12 @@ rules and guesses: §24. On `feature/whatsapp-confirm`, on top of the category c
   order actions (confirm, ship, deliver…).
 - Checked: 83 database tests, 507 store, 684 office and 125 API unit tests, 10 browser tests on the link; the real-API
   walks written for it run on GitHub with its first push.
+- **The message made nicer, 2026-12-25** (owner: "can we make the whatsapp message more beutiful ? not just text and maybe
+  the link as well"): short blocks with bold headings and symbols; the link is 16 letters shorter and WhatsApp draws it as a
+  card with the button to press (`apps/site/scripts/confirm-card.mjs` draws the two pictures). Found on the way: `wa.me`
+  turns every emoji into "�", so all our messages open through `api.whatsapp.com`. The office shows the bold as bold. The
+  practice gate lets WhatsApp read that one page. Checked: 24 database tests, 54 message tests, 493 store and 77 office
+  unit tests, 14 browser tests, 2 on the gate. Not seen yet in a real chat: that needs his phone.
 - Practice scripts: `update.sh <commit>` builds a branch that is not live (docs/deployment.md). They also survive a release
   having cleared the practice API image's name.
 

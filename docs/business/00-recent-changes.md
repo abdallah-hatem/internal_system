@@ -18,6 +18,8 @@ confirm", "build the free version and put it on practice". On the practice shop 
 
 - The order in the office has Ask on WhatsApp: the message is written, with a private link. The buyer opens it, corrects the
   address if needed, and confirms or cancels. Confirming makes the sale by itself.
+- The message is laid out in short blocks, and its link shows as a card with the button to press (owner: "can we make the
+  whatsapp message more beutiful").
 - No answer after 3 hours shows No reply. The office's own Confirm stays, for a number without WhatsApp.
 - The partners get one alert when a buyer confirms, cancels, or finds it sold out.
 - The shop no longer says "we will call you": it says WhatsApp, and a call only when the number has none.

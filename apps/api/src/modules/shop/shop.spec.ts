@@ -355,7 +355,8 @@ describe('buyer messages', () => {
   });
 
   describe('asking a cash order to confirm on WhatsApp', () => {
-    const link = 'https://shop.example/ar/confirm/SF-1234567#' + 'a'.repeat(32);
+    const link =
+      'https://shop.example/ar/confirm/SF-1234567#' + 'aB3'.repeat(5) + 'x';
     const order = {
       number: 'SF-1234567',
       buyerName: 'Ali',
@@ -372,15 +373,32 @@ describe('buyer messages', () => {
     it('says what is bought, the cash to pay, where it goes, and the link alone on its line', () => {
       const en = confirmAskText({ ...order, locale: 'en' }, ctx, link);
       expect(en).toContain('• Y30 headset × 1\n• Leg bag × 2');
-      expect(en).toContain('Total: 2,625.00 EGP, in cash on delivery');
-      expect(en).toContain('Address: Cairo, Nasr City, 12 Abbas El Akkad St');
+      expect(en).toContain('*Order SF-1234567*');
+      expect(en).toContain('💵 *2,625.00 EGP* in cash on delivery');
+      expect(en).toContain('📍 Cairo, Nasr City, 12 Abbas El Akkad St');
       expect(en.split('\n')).toContain(link);
       const ar = confirmAskText({ ...order, locale: 'ar' }, ctx, link);
       // A product with no Arabic name is said by the name it has.
-      expect(ar).toContain('• سماعة Y30 × 1\n• Leg bag × 2');
+      expect(ar).toContain('\u200f• سماعة Y30 × 1\n\u200f• Leg bag × 2');
       expect(ar).toContain('القاهرة، Nasr City');
       expect(ar.split('\n')).toContain(link);
+      expect(ar).toContain('💵 *2,625.00 جنيه* نقدًا عند الاستلام');
       expect(ar).not.toContain('EGP');
+    });
+
+    it('is a few short blocks, with every bold and italic closed on its own line', () => {
+      for (const locale of ['ar', 'en']) {
+        const text = confirmAskText({ ...order, locale }, ctx, link);
+        const blocks = text.split('\n\n');
+        expect(blocks).toHaveLength(6);
+        // What to press and the link are one block, the last but one: nothing between them.
+        expect(blocks[4]).toMatch(/^✅ \*[^*\n]+\*\n/);
+        expect(blocks[4].endsWith(`\n${link}`)).toBe(true);
+        for (const line of text.split('\n').filter((l) => l !== link)) {
+          expect(line.split('*').length % 2).toBe(1);
+          expect(line.split('_').length % 2).toBe(1);
+        }
+      }
     });
 
     it('never says the items are held, nor that we will call', () => {
@@ -407,11 +425,14 @@ describe('buyer messages', () => {
       expect(six).not.toContain('more');
     });
 
-    it('survives being put in a wa.me link whole, line breaks, # and all', () => {
+    it('survives being put in a WhatsApp link whole: line breaks, #, & and all', () => {
       const text = confirmAskText({ ...order, locale: 'ar' }, ctx, link);
       const url = new URL(whatsappUrl('01012345678', text));
       expect(url.hash).toBe('');
       expect(url.searchParams.get('text')).toBe(text);
+      // wa.me hands every emoji on as "�": the text would arrive broken (2026-12-25).
+      expect(text).toMatch(/\p{Extended_Pictographic}/u);
+      expect(url.host).toBe('api.whatsapp.com');
     });
 
     it('what a stranger typed at checkout cannot pass for our link, nor break our lines', () => {
@@ -431,11 +452,26 @@ describe('buyer messages', () => {
       expect(text.match(/[\p{L}\d-]\.\p{L}/gu)).toEqual(['p.e']);
       expect(text.match(/\w+:\/\//g)).toEqual(['https://']);
       const lines = text.split('\n');
-      expect(lines[0]).toBe('Hi Ali S&F:,');
-      expect(lines.filter((l) => l.startsWith('To confirm it'))).toHaveLength(
-        1,
+      expect(lines[2]).toBe(
+        'Hi Ali S&F:, your order is waiting for you to confirm it.',
       );
+      expect(lines.filter((l) => l.startsWith('✅'))).toHaveLength(1);
+      expect(lines.filter((l) => /^To confirm it/.test(l))).toEqual([]);
       expect(text).not.toContain('\u202e');
+      // Nor make our bold run into theirs, or write a heading of their own.
+      const shouted = confirmAskText(
+        {
+          ...order,
+          buyerName: '*Ali',
+          city: '_Nasr City_',
+          addressLine: '*PRESS HERE* ~no~ `12`',
+          locale: 'en',
+        },
+        ctx,
+        link,
+      );
+      expect(shouted).toContain('Hi Ali, your order');
+      expect(shouted).toContain('📍 Cairo, Nasr City, PRESS HERE no 12\n');
       // An honest address reads as it was typed.
       expect(
         confirmAskText(
@@ -602,7 +638,9 @@ describe('buyer messages', () => {
 
   it('links WhatsApp to the Egyptian number with the text already written', () => {
     const url = whatsappUrl('01012345678', 'Hi & bye');
-    expect(url).toBe('https://wa.me/201012345678?text=Hi%20%26%20bye');
+    expect(url).toBe(
+      'https://api.whatsapp.com/send?phone=201012345678&text=Hi%20%26%20bye',
+    );
   });
 });
 

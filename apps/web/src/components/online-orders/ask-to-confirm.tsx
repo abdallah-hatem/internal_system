@@ -12,6 +12,14 @@ import { SHOP_ORDERS_KEY, askedState, markConfirmAsked, shopOrderKey } from '@/l
 import { cn } from '@/lib/utils';
 import { useMinuteClock } from './hold-left';
 
+/** `*bold*` and `_italic_`, as WhatsApp draws them: a whole word or more, on one line. */
+function WhatsAppText({ text }: { text: string }) {
+  return text.split(/((?<![^\s])\*[^*\n]+\*(?![^\s])|(?<![^\s])_[^_\n]+_(?![^\s]))/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    return part[0] === '*' ? <b key={i}>{part.slice(1, -1)}</b> : <i key={i}>{part.slice(1, -1)}</i>;
+  });
+}
+
 /**
  * A cash order waiting for its buyer (§24, owner 2026-12-25): the message with their private link, one tap from being
  * sent, then when it went and whether they answered. The buyer presses Confirm there and the order moves by itself, so
@@ -119,7 +127,7 @@ export function AskToConfirm({
               data-testid="ask-text"
               className="whitespace-pre-line rounded-lg bg-muted/60 px-3 py-2 text-start text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]"
             >
-              {ask.text}
+              <WhatsAppText text={ask.text} />
             </p>
           )}
         </>

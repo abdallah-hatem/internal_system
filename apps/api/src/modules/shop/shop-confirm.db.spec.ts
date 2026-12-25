@@ -195,7 +195,7 @@ suite('a cash order confirmed on WhatsApp (Postgres)', () => {
 
   /** The key as the buyer has it: read out of the message, after the "#". */
   const keyOf = async (o: Placed) =>
-    /#([a-f0-9]+)$/m.exec(
+    /#([A-Za-z0-9]+)$/m.exec(
       (await confirm.detail(o.id, '')).confirmAsk!.text,
     )![1];
   const say = async (
@@ -238,16 +238,16 @@ suite('a cash order confirmed on WhatsApp (Postgres)', () => {
       const o = await placed({ qty: 2 });
       const { confirmAsk } = await confirm.detail(o.id, '');
       expect(confirmAsk!.text).toContain(' × 2');
-      expect(confirmAsk!.text).toContain('1,075.00 EGP, in cash');
+      expect(confirmAsk!.text).toContain('*1,075.00 EGP* in cash');
       expect(confirmAsk!.text).toContain('Cairo, Nasr City, 12 Abbas El Akkad');
       expect(confirmAsk!.text).toMatch(
         new RegExp(
-          `^https://shop\\.test/en/confirm/${o.number}#[a-f0-9]{32}$`,
+          `^https://shop\\.test/en/confirm/${o.number}#[A-Za-z0-9]{16}$`,
           'm',
         ),
       );
       const wa = new URL(confirmAsk!.url);
-      expect(wa.pathname).toBe(`/20${o.buyerPhone.slice(1)}`);
+      expect(wa.searchParams.get('phone')).toBe(`20${o.buyerPhone.slice(1)}`);
       expect(wa.searchParams.get('text')).toBe(confirmAsk!.text);
 
       const arabic = (
@@ -326,7 +326,7 @@ suite('a cash order confirmed on WhatsApp (Postgres)', () => {
         await placed({ method: 'INSTAPAY' }),
       ];
       const key = await keyOf(mine);
-      const wrong = 'a'.repeat(32);
+      const wrong = 'a'.repeat(16);
       for (const [number, k] of [
         [mine.number, wrong],
         [other.number, key],

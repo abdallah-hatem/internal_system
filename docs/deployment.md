@@ -113,6 +113,8 @@ Buying from real phones, with real mail and alerts and nothing real behind it (o
   (`git archive HEAD | ssh … 'mkdir -p /opt/sf-practice/src && tar -x -C /opt/sf-practice/src'`), then on the server
   `bash /opt/sf-practice/update.sh <its commit>`. It builds the API too, and applies the branch's migrations to the
   practice database only. The next plain `update.sh` puts the live version back; the new columns stay, unused.
+- One page opens without the private link: WhatsApp's own reader gets the confirm link's page and its picture, to draw the
+  card in the chat. A buyer's phone still needs the private link first.
 - Its gateway refuses shop orders and shop accounts through the office address, since those send mail to any address.
 - It is made of a seeded database (`npm run db:seed:shop`) with new passwords, the live API image tagged
   `sf-practice-api`, and two builds with its own addresses (`build.sh` there waits for a running release first).

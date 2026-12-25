@@ -422,6 +422,7 @@
   },
   "confirm": {
     "title": "Confirm your order",
+    "previewBody": "See your order, then press Confirm. You pay in cash on delivery.",
     "cash": "You pay in cash",
     "deliverTo": "Delivery address",
     "changeAddress": "Change the address",

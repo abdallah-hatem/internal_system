@@ -3219,7 +3219,7 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const ok = one.status === 200 ? one : two;
     expect([one, two].find((r) => r.status === 409)!.error.code).toBe('STALE_VERSION');
     expect(ok.data.order.status).toBe('PAID');
-    expect(ok.data.whatsappUrl).toMatch(/^https:\/\/wa\.me\/20/);
+    expect(ok.data.whatsappUrl).toMatch(/^https:\/\/api\.whatsapp\.com\/send\?phone=20/);
     const fresh = await act(request, headers, order.id, 'payment-received', { version: ok.data.order.version });
     expect(fresh.error.code).toBe('SHOP_ORDER_WRONG_STATUS');
 

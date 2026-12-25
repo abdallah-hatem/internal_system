@@ -250,11 +250,12 @@ export function buyerMessage(
 
 /**
  * What a stranger typed at checkout, said from the shop's own number: on one line, and with nothing WhatsApp would make
- * a link of. An address that says "to confirm, open evil.com" must not look like ours.
+ * a link or a heading of. An address that says "to confirm, open evil.com" must not look like ours.
  */
 const typed = (s: string) =>
   s
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/[*_~`]/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/:\/\//g, ': //')
     .replace(/([\p{L}\p{N}-])\.(?=\p{L})/gu, '$1. ')
@@ -265,7 +266,8 @@ const LINES_SAID = 6;
 
 /**
  * The message that asks a cash order's buyer to confirm (§24, owner 2026-12-25), with their private link. The link
- * stands on a line of its own, so nothing in an Arabic sentence can stick to it.
+ * stands on a line of its own, so nothing in an Arabic sentence can stick to it, and it is the only one: WhatsApp draws
+ * the picture of the first link it finds. `*bold*` and `_italic_` are WhatsApp's own.
  */
 export function confirmAskText(
   order: Pick<MessageOrder, 'number' | 'locale' | 'buyerName' | 'total'> & {
@@ -285,44 +287,57 @@ export function confirmAskText(
     typed(order.city),
     typed(order.addressLine),
   ].join(ar ? '، ' : ', ');
+  // WhatsApp sets each line by its first letter: one that starts in Latin letters is told it is Arabic.
+  const rtl = ar ? '\u200f' : '';
   const items = order.lines
     .slice(0, LINES_SAID)
-    .map((i) => `• ${(ar && i.nameAr) || i.name} × ${i.qty}`);
+    .map((i) => `${rtl}• ${(ar && i.nameAr) || i.name} × ${i.qty}`);
   const more = order.lines.length - LINES_SAID;
   if (more > 0) items.push(ar ? `• وغيرها (${more})` : `• and ${more} more`);
   const total = money(order.total, l);
   return (
     ar
       ? [
-          `مرحبًا ${typed(order.buyerName)}،`,
-          `معك ${brand.brandAr}. استلمنا طلبك ${order.number}:`,
-          ...items,
-          `الإجمالي: ${total}، تدفعه نقدًا عند الاستلام`,
-          `العنوان: ${place}`,
+          `${rtl}*${brand.brandAr}* 🏍️`,
           '',
-          'لتأكيد الطلب افتح هذا الرابط واضغط «تأكيد الطلب»:',
+          `مرحبًا ${typed(order.buyerName)}، طلبك في انتظار تأكيدك.`,
+          '',
+          `🧾 *طلب رقم ${order.number}*`,
+          ...items,
+          '',
+          `💵 *${total}* نقدًا عند الاستلام`,
+          `📍 ${place}`,
+          '',
+          '✅ *اضغط على الرابط لتأكيد الطلب:*',
           link,
           '',
-          'ويمكنك من الرابط نفسه تصحيح العنوان أو إلغاء الطلب.',
+          '_يمكنك من الرابط نفسه تصحيح العنوان أو إلغاء الطلب._',
         ]
       : [
-          `Hi ${typed(order.buyerName)},`,
-          `This is ${brand.brandEn}. We have your order ${order.number}:`,
-          ...items,
-          `Total: ${total}, in cash on delivery`,
-          `Address: ${place}`,
+          `*${brand.brandEn}* 🏍️`,
           '',
-          'To confirm it, open this link and press Confirm order:',
+          `Hi ${typed(order.buyerName)}, your order is waiting for you to confirm it.`,
+          '',
+          `🧾 *Order ${order.number}*`,
+          ...items,
+          '',
+          `💵 *${total}* in cash on delivery`,
+          `📍 ${place}`,
+          '',
+          '✅ *Press the link to confirm your order:*',
           link,
           '',
-          'You can also correct the address or cancel the order there.',
+          '_You can also correct the address or cancel the order there._',
         ]
   ).join('\n');
 }
 
-/** `https://wa.me/20…` with the text already written: the partner only presses send. */
+/**
+ * WhatsApp opened on the buyer with the text already written: the partner only presses send. Not `wa.me`, which leads to
+ * the same place but turns every emoji into "�" on the way (checked 2026-12-25); phones open the app from either.
+ */
 export function whatsappUrl(buyerPhone: string, text: string): string {
   // 01XXXXXXXXX → 201XXXXXXXXX
   const intl = `20${buyerPhone.replace(/^0/, '')}`;
-  return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+  return `https://api.whatsapp.com/send?phone=${intl}&text=${encodeURIComponent(text)}`;
 }

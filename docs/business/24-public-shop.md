@@ -311,6 +311,10 @@ From the phone audit (2026-12-24); the details are GUESS.
   (unpaid, on the held units, or on the shelf again if the 20-minute hold lapsed — see the hold) → *Confirmed*. Nothing
   is prepared before that.
   - It is an ordinary message from the shop's phone. A button inside WhatsApp itself needs Meta's paid platform.
+  - **How it looks (2026-12-25, owner: "more beautiful, not just text and maybe the link as well"; GUESS):** short blocks
+    with bold headings and a symbol each: the order, the cash to pay, the address, what to press, the link. WhatsApp draws
+    the link as a card with a picture of the button to press, in the order's language. The card says nothing about the
+    order: WhatsApp's servers and anyone the link is sent to can see it.
   - It is a link in WhatsApp and not a button on the site, because opening it there proves the number is theirs.
   - Opening the link changes nothing: WhatsApp opens it by itself to show a preview. Only the press confirms.
   - The link opens one cash order and needs no phone. While the order waits it shows the phone and the address; after
@@ -327,7 +331,7 @@ From the phone audit (2026-12-24); the details are GUESS.
     When we were quicker, a buyer who wanted to cancel, or sent a new address, is told it did not happen and to write to
     us, with the message ready. A partner's Cancel carries the order they were looking at, so it is refused if the buyer
     confirmed meanwhile.
-  - What the buyer typed goes into our message on one line and never as a link.
+  - What the buyer typed goes into our message on one line, never as a link and never in bold.
   - The link works while the shop is down for maintenance, like the order's page, and has no end of its own: an order
     nobody answers waits, as No reply, at the price it was placed at, until a partner cancels it. OPEN: a limit of days.
   - After 3 hours without an answer the office shows **No reply**: call, send again or cancel. Nothing is cancelled alone.
@@ -401,7 +405,8 @@ From the phone audit (2026-12-24); the details are GUESS.
     Each update includes Night Ride HTML and plain text in the checkout language. The order button uses
     `STORE_ORIGIN` (HTTPS or local development) and the order number alone. If the origin is missing
     or invalid the button is omitted. The buyer still needs their phone number to look up the order.
-  - **WhatsApp:** every office action returns the message already written and a `https://wa.me/20…` link to the buyer;
+  - **WhatsApp:** every office action returns the message already written and a WhatsApp link to the buyer (not `wa.me`, which
+    breaks every emoji on the way);
     the partner presses send. The message that asks a cash order's buyer to confirm carries their private link (above).
     WhatsApp login and automatic WhatsApp updates are out of scope.
   - The order page always shows the live status (number + phone).

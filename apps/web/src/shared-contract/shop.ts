@@ -411,7 +411,7 @@ export const shopPaymentProofFieldsSchema = z.object({
 // ─── Confirming a cash order from the WhatsApp message (§24, owner 2026-12-25) ───
 
 /** The secret part of the private link, after its `#`. */
-export const SHOP_CONFIRM_KEY_RE = /^[a-f0-9]{32}$/;
+export const SHOP_CONFIRM_KEY_RE = /^[A-Za-z0-9]{16}$/;
 /** With no answer this long after the message, the office reads "No reply" (GUESS 2026-12-25). */
 export const SHOP_CONFIRM_REPLY_HOURS = 3;
 
@@ -467,7 +467,7 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   confirmAskedBy: z.string().nullable(),
   /**
    * On one order read alone, while AWAITING_CONFIRMATION: that message, with the buyer's private link in it, and the
-   * wa.me address that opens it. Null in a list, and when the shop's own address is not set.
+   * WhatsApp address that opens it. Null in a list, and when the shop's own address is not set.
    */
   confirmAsk: z.object({ text: z.string(), url: z.string().url() }).nullable(),
   proofs: z.array(
@@ -486,7 +486,7 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
 });
 export type OfficeShopOrder = z.infer<typeof officeShopOrderSchema>;
 
-/** Every office action returns the order and the message to send the buyer — wa.me link prefilled in their language. */
+/** Every office action returns the order and the message to send the buyer — a WhatsApp link prefilled in their language. */
 export const officeShopActionResultSchema = z.object({
   order: officeShopOrderSchema,
   whatsappText: z.string(),

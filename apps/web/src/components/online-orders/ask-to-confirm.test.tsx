@@ -92,6 +92,15 @@ describe('asking a cash order\'s buyer to confirm', () => {
     expect(within(card()).getByText(en.onlineOrders.ask.call).closest('a')!.getAttribute('href')).toBe('tel:01012345678');
   });
 
+  it('draws bold and italics as WhatsApp will, and leaves every other star and line as it is', async () => {
+    const text = '*S&F Moto* 🏍️\n\nHi Ali\n• Screws M5*20 × 1, M6*30 × 2\n💵 *300.00 EGP* in cash\nhttps://shop.test/en/confirm/SF-1#a_b_c\n\n_Cancel there._';
+    open(cash({ confirmAsk: { text, url: 'https://api.whatsapp.com/send?phone=201012345678&text=x' } }));
+    const shown = await screen.findByTestId('ask-text');
+    expect([...shown.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['S&F Moto', '300.00 EGP']);
+    expect([...shown.querySelectorAll('i')].map((b) => b.textContent)).toEqual(['Cancel there.']);
+    expect(shown.textContent).toBe(text.replace('*S&F Moto*', 'S&F Moto').replace('*300.00 EGP*', '300.00 EGP').replace('_Cancel there._', 'Cancel there.'));
+  });
+
   it('opening WhatsApp puts the page to sleep: what did not go through is sent again', async () => {
     open(cash());
     let tries = 0;

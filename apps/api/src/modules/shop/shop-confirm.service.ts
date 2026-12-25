@@ -44,10 +44,12 @@ export class ShopConfirmService {
   private keyOf(orderId: string): string | null {
     const secret = this.config.get<string>('SHOP_TICKET_SECRET');
     if (!secret || secret.length < 32) return null;
+    // 16 letters and digits (95 bits): short enough to look like a link in a message, far too many to guess.
     return createHmac('sha256', secret)
       .update(`cod-confirm|${orderId}`)
-      .digest('hex')
-      .slice(0, 32);
+      .digest('base64url')
+      .replace(/[-_]/g, '')
+      .slice(0, 16);
   }
 
   // ── The office ──────────────────────────────────────────────────────

@@ -364,7 +364,7 @@ else why "$dir/err"; fail "Coolify's database restores and knows the API, the st
 #     SHOP_EMAIL_*            shop-email.service.ts sends no email
 #     AI_*                    ai-provider.ts has no provider to call
 #     CRON_SECRET             jobs.controller.ts refuses every /jobs call, the missed-backup alert included
-#   WhatsApp needs nothing: the app only builds wa.me links for a person to press.
+#   WhatsApp needs nothing: the app only builds WhatsApp links for a person to press.
 # - Scheduled jobs: the three @Cron sweeps (holds, shop orders, overdue payments) have no off switch in the app, so
 #   no-jobs.cjs is loaded first and empties the scheduler. If it cannot, the API does not start.
 cat >"$dir/no-jobs.cjs" <<'JS'

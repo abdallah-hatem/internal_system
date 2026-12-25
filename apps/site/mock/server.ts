@@ -92,7 +92,7 @@ const money = (p: number) => (p / 100).toFixed(2);
 type Derived = 'readAt' | 'paidLate' | 'lateProofUntil' | 'cancelMoney';
 type MockOrder = Omit<PublicShopOrder, Derived> & { phone: string; line: string; notes: string | null; key: string; expiredAt: number | null; moneySentBack: boolean };
 
-const confirmKeyOf = (number: string) => createHash('sha256').update(number).digest('hex').slice(0, 32);
+const confirmKeyOf = (number: string) => createHash('sha256').update(number).digest('base64url').replace(/[-_]/g, '').slice(0, 16);
 
 /** As the API's `lateProofUntil`: until when an expired InstaPay order still takes the picture of its transfer. */
 function lateProofUntil(o: MockOrder): string | null {

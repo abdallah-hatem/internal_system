@@ -38,7 +38,10 @@ http.createServer((req, res) => {
     const picture = ['GET', 'HEAD'].includes(req.method) && /^\/api\/v1\/(portal\/images|public\/shop\/banners)\//.test(url.pathname);
     // The office asks for a transfer picture here by its full address; the API wants a partner's token for it.
     const proof = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/api\/v1\/shop\/orders\/[\w-]+\/proofs\/[\w-]+$/.test(url.pathname);
-    if (!picture && !proof && !(Number(end) > Date.now() / 1000 && same(sig, sign(end)))) return send(403, 'S&F practice shop. Open it with the link you were given.');
+    // WhatsApp draws the link that confirms an order as a card: it reads the page's title and picture, with no pass. Made-up
+    // orders, and the page says nothing of them without the key, which is never in the address.
+    const card = ['GET', 'HEAD'].includes(req.method) && (/^\/images\/confirm-(ar|en)\.jpg$/.test(url.pathname) || (/^WhatsApp\//.test(req.headers['user-agent'] || '') && /^\/(ar|en)\/confirm\/[\w-]+$/.test(url.pathname)));
+    if (!picture && !proof && !card && !(Number(end) > Date.now() / 1000 && same(sig, sign(end)))) return send(403, 'S&F practice shop. Open it with the link you were given.');
   }
   // Orders and shop accounts send mail to any address typed in: only somebody holding the pass may.
   if (!shop && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && /^\/api\/v1\/(public|portal|auth\/portal)\//i.test(url.pathname)) return send(403, 'Use the practice shop for this.');

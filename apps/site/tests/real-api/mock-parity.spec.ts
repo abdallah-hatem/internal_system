@@ -196,7 +196,7 @@ test('the mock answers every public shop request as the real API does', async ({
   created.push(realCod);
   const linked = {
     real: { number: realCod, key: await o.confirmKey(realCod) },
-    mock: { number: mockCod, key: createHash('sha256').update(mockCod).digest('hex').slice(0, 32) },
+    mock: { number: mockCod, key: createHash('sha256').update(mockCod).digest('base64url').replace(/[-_]/g, '').slice(0, 16) },
   };
   const link = (tail: string, json: (x: Record<string, string>) => unknown) => async (_s: Side, x: Record<string, string>): Promise<Call> => ({ method: 'POST', path: `/public/shop/orders/${x.number}/confirmation${tail}`, json: json(x) });
   const stands = (s: Shape) => (s.data as { order: { status: string } }).order.status;

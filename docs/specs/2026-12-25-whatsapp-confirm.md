@@ -22,10 +22,10 @@ The rules are in `docs/business/24-public-shop.md`, "Cash on delivery".
 | `POST /public/shop/orders/:number/confirmation/open` `{ key }` | the link | the order, and while it waits its phone and address |
 | `POST /public/shop/orders/:number/confirmation` `{ key, answer, address? }` | the link | `CONFIRM` (address corrected in the same step) or `CANCEL` |
 
-`GET /shop/orders/:id` also carries `confirmAsk` (the message and its wa.me link), `confirmAskedAt`, `confirmAskedBy`.
+`GET /shop/orders/:id` also carries `confirmAsk` (the message and the link that opens WhatsApp with it), `confirmAskedAt`, `confirmAskedBy`.
 
 Data: `shop_orders.confirm_asked_at`, `confirm_asked_by`, both empty on every order there is. The key is an HMAC of the
-order's id under `SHOP_TICKET_SECRET`, so it is stored nowhere. It sits after the `#`, which browsers never send: no log,
+order's id under `SHOP_TICKET_SECRET`, 16 letters and digits (95 bits), so it is stored nowhere. It sits after the `#`, which browsers never send: no log,
 no referrer. Without the secret or `STORE_ORIGIN` there is no link, and the office confirms by phone as before.
 
 ## Edge cases (each has a test)
@@ -42,6 +42,10 @@ no referrer. Without the secret or `STORE_ORIGIN` there is no link, and the offi
 - A link or line breaks typed as a name or an address: neither reaches our WhatsApp message.
 - Maintenance mode: the link still works.
 - Too short or too long an address: refused, nothing confirmed.
+- Stars, underscores or backticks typed as a name or an address: gone, so nothing typed is bold in our message.
+- The link's card (title, line, picture) names no order, buyer or address, and gives no address of its own: a preview that
+  opened one would lose the key.
+- Emoji: `wa.me` turns each into "�" (checked 2026-12-25), `api.whatsapp.com/send` keeps them; phones open the app from both.
 - A cancelled order, a shipped one: the link shows how it stands and offers nothing.
 - The office marks a message sent on an order already answered: refused.
 - After the answer the link no longer shows the phone or the address.

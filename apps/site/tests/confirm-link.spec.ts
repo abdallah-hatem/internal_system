@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
  * The page behind our WhatsApp message (§24, owner 2026-12-25), reached as a buyer does: the link, from outside the shop.
  */
 /** As the mock makes it (mock/server.ts). */
-const confirmKeyOf = (number: string) => createHash('sha256').update(number).digest('hex').slice(0, 32);
+const confirmKeyOf = (number: string) => createHash('sha256').update(number).digest('base64url').replace(/[-_]/g, '').slice(0, 16);
 const API = `http://localhost:${process.env.MOCK_PORT ?? '3011'}/api/v1`;
 
 test.beforeEach(async ({ request }) => { await request.post(`${API}/__mock/reset`); });
@@ -90,3 +90,25 @@ test('cancel asks once more, in the page', async ({ page }) => {
   await expect(page.getByTestId('confirm-title')).toHaveText('Order cancelled');
   expect(await status(page, number)).toBe('CANCELLED');
 });
+
+/** WhatsApp reads the page's head to draw the link as a card (owner 2026-12-25: "the link as well more beautiful"). */
+for (const locale of ['en', 'ar'] as const) {
+  test(`${locale}: the link is drawn as a card with the button to press, and says nothing about the order`, async ({ page }) => {
+    const number = await placed(page);
+    const res = await page.request.get(`/${locale}/confirm/${number}`, { headers: { 'user-agent': 'WhatsApp/2.24.1 A' } });
+    const head = (await res.text()).split('</head>')[0]!;
+    const meta = Object.fromEntries([...head.matchAll(/<meta property="og:([\w:]+)" content="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    expect(meta.title).toBe(locale === 'en' ? 'Confirm your order' : 'تأكيد طلبك');
+    expect(meta.description).toContain(locale === 'en' ? 'press Confirm' : 'تأكيد الطلب');
+    // A page address here would open without the key, on a phone that follows it.
+    expect(meta.url).toBeUndefined();
+    expect(head).not.toMatch(/rel="(canonical|alternate)"/);
+    for (const secret of [number, 'Karim', '01012345678', 'Abbas']) expect(JSON.stringify(meta)).not.toContain(secret);
+
+    // Pictures over 300 KB, or not twice as wide as high, are drawn small or not at all.
+    const picture = await page.request.get(new URL(meta.image!).pathname);
+    expect(picture.headers()['content-type']).toBe('image/jpeg');
+    expect((await picture.body()).length).toBeLessThan(300_000);
+    expect([meta['image:width'], meta['image:height']]).toEqual(['1200', '630']);
+  });
+}
