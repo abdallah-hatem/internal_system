@@ -3,6 +3,26 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-25 — A cash order is confirmed on WhatsApp: built, practice shop only
+
+Owner: "once order placed we dont call to confirm i guess its better to send a whatsapp message and the user presses
+confirm", then "yes build the free version and put it on practice". Spec: `docs/specs/2026-12-25-whatsapp-confirm.md`;
+rules and guesses: §24. On `feature/whatsapp-confirm`, on top of the category cards. **Not live: needs his yes.**
+- **Before it goes live:** apply `20261225120000_confirm_on_whatsapp` (two empty columns) to the live database on its own;
+  check the live API has `SHOP_TICKET_SECRET` and `STORE_ORIGIN`; change the "we call you" lines in the live shop's saved
+  Terms and Delivery pages, as in the seed.
+- Reviewed twice, by an agent against the rules and by one reading the code cold. Fixed, each with a test that failed first:
+  Enter in the city field confirmed the order with half an address; a partner's Cancel, open while the buyer confirmed,
+  undid the new sale; a cancel or an address that came too late was lost in silence; the link died in maintenance mode;
+  a name or address could put a stranger's link in our own message.
+- Not done, on purpose: an alert lost when the database fails in the instant after an order is saved (every order move has
+  it). OPEN: a limit of days on the link. Older gap found on the way: the activity log's filter does not list the shop
+  order actions (confirm, ship, deliver…).
+- Checked: 83 database tests, 507 store, 684 office and 125 API unit tests, 10 browser tests on the link; the real-API
+  walks written for it run on GitHub with its first push.
+- Practice scripts: `update.sh <commit>` builds a branch that is not live (docs/deployment.md). They also survive a release
+  having cleared the practice API image's name.
+
 ### 2026-12-25 — Store: new footer and four tiles, phone fixes, no "Save my order on WhatsApp"
 
 Owner, with two phone pictures: "pressing a dropdown again should close it", "the filter bar is too close to the
