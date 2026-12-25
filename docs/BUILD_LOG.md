@@ -3,6 +3,17 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-25 — Store: big category cards
+
+Owner: "i dont like the categories cards in store its small and not cool need mockups", then "go A finish and ship". Three
+ideas were drawn; he picked **A, Big product**: a red and a light grey panel in turn, the photo of the category's first
+product coming out of the top. Built on `feature/category-cards`, no database change. Rules and guesses: §24.
+- The picture follows the shop's own order by itself. A photo with its background taken off comes out of the panel; one
+  that still has it is shown as a framed print. No photo: the icon, large.
+- Checked: 5 database tests, 116 API and 483 store unit tests, 26 quick browser tests (cards, home order, fonts, taps).
+- Pushed with it: the test fixes and log lines that waited since 2026-12-24 (`edf9a972`, `1f7d86fb`).
+- **Next to it, not live:** a cash order confirmed from WhatsApp, on `feature/whatsapp-confirm`; it goes to the practice shop.
+
 ### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Live 14:50 Cairo
 
 Pushed 14:41 as `53a0c377` at the owner's word ("yes push it live and add the privacy line"); no database change; every address checked. GitHub run 51587124615: all passed (1,365 office browser tests, one of them on its second try). The privacy page on the real and the practice shop says, in both languages, that map search words go to Photon.
