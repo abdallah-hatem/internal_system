@@ -28,6 +28,9 @@ rules and guesses: §24. On `feature/whatsapp-confirm`, on top of the category c
   turns every emoji into "�", so all our messages open through `api.whatsapp.com`. The office shows the bold as bold. The
   practice gate lets WhatsApp read that one page. Checked: 24 database tests, 54 message tests, 493 store and 77 office
   unit tests, 14 browser tests, 2 on the gate. Not seen yet in a real chat: that needs his phone.
+- **On the practice shop since 2026-12-25 14:47 Cairo** (`884f1940`, with the new footer and tiles, and the gate). Checked
+  there: WhatsApp is given the card in both languages, nobody else is; an order's own short link opens it, a wrong key, an
+  old long key or an InstaPay order does not. No order was placed or changed.
 - Practice scripts: `update.sh <commit>` builds a branch that is not live (docs/deployment.md). They also survive a release
   having cleared the practice API image's name.
 
@@ -45,6 +48,9 @@ its not logical, remove it"; then "footer A, Cards C, finish and ship". No datab
   the footer's sentence, mainly the Arabic.
 - Checked here: 504 store unit tests, 48 quick browser tests (320 to 1440 px, both languages), and the pictures by eye. The
   whole browser suite runs on GitHub after the push. Not checked: Safari and a real phone.
+- **Live since 2026-12-25 14:27 Cairo** (`6dea784f`), looked at on the live store on a phone and a computer, both languages: a
+  dropdown opens, closes and opens with three taps, no ring, 14 px above the filter bar. The Delivery tile says "To your
+  door" there, since no delivery fee is set yet.
 - **Next to it, not live:** the cash order confirmed from WhatsApp, now with a nicer message (`feature/whatsapp-confirm`).
 
 ### 2026-12-25 — Store: big category cards
@@ -57,8 +63,6 @@ product coming out of the top. Built on `feature/category-cards`, no database ch
 - Checked: 5 database tests, 116 API and 483 store unit tests, 26 quick browser tests (cards, home order, fonts, taps).
 - Pushed with it: the test fixes and log lines that waited since 2026-12-24 (`edf9a972`, `1f7d86fb`).
 - **Live since 2026-12-25 06:11** (`7e3d8750`), looked at on the live store: phone and computer, English and Arabic.
-- **Next to it, not live:** a cash order confirmed from WhatsApp, on `feature/whatsapp-confirm`; it goes to the practice shop.
-
 - GitHub run 51720321036: all passed (2,899 office, 3,756 API and 483 store unit tests, 1,366 office browser tests).
 
 ### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Live 14:50 Cairo
