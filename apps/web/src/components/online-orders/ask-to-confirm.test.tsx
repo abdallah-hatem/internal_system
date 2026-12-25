@@ -147,6 +147,45 @@ describe('asking a cash order\'s buyer to confirm', () => {
     await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1));
   });
 
+  describe('once asked, the answer comes while a partner is looking', () => {
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => void vi.useRealTimers());
+    const reads = () => get.mock.calls.filter(([url]) => url === `/shop/orders/${current.id}`).length;
+    const act = (action: string) => fireEvent.click(document.querySelector(`[data-action="${action}"]`)!);
+
+    it('reads the order again every 15 seconds, and not before it was asked', async () => {
+      open(cash({ confirmAskedAt: ago(HOUR) }));
+      await link();
+      const before = reads();
+      current = cash({ status: 'CONFIRMED', confirmAsk: null, confirmAskedAt: ago(HOUR) });
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(reads()).toBeGreaterThan(before);
+      await waitFor(() => expect(screen.queryByTestId('ask-to-confirm')).toBeNull());
+      cleanup();
+      open(cash());
+      await link();
+      const still = reads();
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(reads()).toBe(still);
+    });
+
+    it('a Cancel being written carries the order the partner saw, so it cannot undo a sale made since', async () => {
+      open(cash({ version: 3, confirmAskedAt: ago(HOUR) }));
+      await link();
+      act('cancel');
+      const before = reads();
+      current = cash({ status: 'CONFIRMED', version: 4, confirmAsk: null, confirmAskedAt: ago(HOUR) });
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(reads()).toBeGreaterThan(before);
+      const dialog = screen.getByTestId('shop-action-dialog');
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'No reply' } });
+      // Submitted, not clicked: `open` stops every click's own effect.
+      fireEvent.submit(within(dialog).getByRole('textbox').closest('form')!);
+      await waitFor(() => expect(post).toHaveBeenCalled());
+      expect(post).toHaveBeenCalledWith(`/shop/orders/${current.id}/cancel`, expect.objectContaining({ version: 3 }));
+    });
+  });
+
   it('the history says the buyer did it, and keeps the address they corrected', async () => {
     const at = ago(HOUR);
     open(

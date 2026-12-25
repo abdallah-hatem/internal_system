@@ -36,6 +36,11 @@ no referrer. Without the secret or `STORE_ORIGIN` there is no link, and the offi
 - Confirm while a partner cancels, cancel while a partner confirms: one of them wins; no sale is left on a cancelled order.
 - Confirm after the 20 minutes: the stock is taken again. Sold meanwhile: refused with no count said, partners told once.
 - The address corrected: the pin is dropped, the old address stays in the history, the governorate and so the fee do not change.
+- The office was quicker: a cancel or a new address that came too late is said (`missed`), with the message to us ready.
+- A partner's Cancel, open while the buyer confirms: refused, the sale stands.
+- Enter in the city field confirms nothing.
+- A link or line breaks typed as a name or an address: neither reaches our WhatsApp message.
+- Maintenance mode: the link still works.
 - Too short or too long an address: refused, nothing confirmed.
 - A cancelled order, a shipped one: the link shows how it stands and offers nothing.
 - The office marks a message sent on an order already answered: refused.

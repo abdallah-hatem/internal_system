@@ -17,14 +17,14 @@ beforeEach(() => {
 });
 
 describe('maintenance: an order already placed stays reachable', () => {
-  it.each(['/order/SF-1234567', '/order/SF-1234567/', '/track'])('%s opens as usual', (p) => {
+  it.each(['/order/SF-1234567', '/order/SF-1234567/', '/track', '/confirm/SF-1234567'])('%s opens as usual', (p) => {
     pathname = p;
     page();
     expect(screen.getByText('the page')).toBeInTheDocument();
     expect(screen.queryByText('maintenance')).toBeNull();
   });
 
-  it.each(['/', '/products', '/c/headsets', '/p/y30-headset', '/cart', '/checkout', '/about', '/order', '/order/SF-1/extra', '/tracking', '/checkout/order/SF-1'])(
+  it.each(['/', '/products', '/c/headsets', '/p/y30-headset', '/cart', '/checkout', '/about', '/order', '/confirm', '/confirm/SF-1/extra', '/order/SF-1/extra', '/tracking', '/checkout/order/SF-1'])(
     '%s shows the maintenance page',
     (p) => {
       pathname = p;

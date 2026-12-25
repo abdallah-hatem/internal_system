@@ -44,6 +44,8 @@ export function ConfirmView({ number, config }: { number: string; config: OrderC
   /** This address opens nothing, so trying again is no help. */
   const [badLink, setBadLink] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The address last sent, for the message to us when it came too late to be saved. */
+  const [sent, setSent] = useState<ShopConfirmAnswer['address']>();
   const top = useRef<HTMLHeadingElement>(null);
 
   const open = useCallback(async () => {
@@ -80,6 +82,7 @@ export function ConfirmView({ number, config }: { number: string; config: OrderC
     if (busy || !key) return;
     setBusy(a);
     setError(null);
+    setSent(address);
     try {
       setView(await api.answerConfirmation(number, { key, answer: a, address }));
       // The page that follows is shorter, and its news is at the top.
@@ -147,7 +150,7 @@ export function ConfirmView({ number, config }: { number: string; config: OrderC
           <Money amount={order.totalEgp} />
         </div>
       </header>
-      {!waiting && <Done order={order} />}
+      {!waiting && <Done order={order} missed={view.missed} sent={sent} config={config} />}
       <OrderSummary order={order} config={config} />
       {waiting && (
         <Waiting key={order.number} view={view} waiting={waiting} config={config} busy={busy} error={error} onAnswer={(a, address) => void answer(a, address)} />
@@ -164,12 +167,42 @@ function Answered({ status }: { status: ShopConfirmView['order']['status'] }) {
   return t(`status.${status}`);
 }
 
-/** How it stands, and the way on. The same after a second tap, or when we were quicker. */
-function Done({ order }: { order: ShopConfirmView['order'] }) {
+/** How it stands, and the way on. When we were quicker, what they asked for did not happen: that comes first. */
+function Done({ order, missed, sent, config }: {
+  order: ShopConfirmView['order'];
+  missed: ShopConfirmView['missed'];
+  sent: ShopConfirmAnswer['address'];
+  config: OrderConfig;
+}) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const amount = `${formatAmount(order.totalEgp)} ${locale === 'ar' ? 'ج.م' : 'EGP'}`;
   const cancelled = order.status === 'CANCELLED';
+  if (missed) {
+    const say =
+      missed === 'CANCEL'
+        ? t('confirm.helpCancel', { number: order.number })
+        : t('confirm.helpAddress', { number: order.number, address: [sent?.city, sent?.line, sent?.notes].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') });
+    const wa = whatsappLink(config.whatsappNumber, say);
+    return (
+      <div className="card grid gap-3" data-testid="confirm-missed">
+        <p className="notice warn" role="alert">
+          <Icon name="warning" />
+          <span>{missed === 'CANCEL' ? t('confirm.missedCancel') : t('confirm.missedAddress')}</span>
+        </p>
+        {wa && (
+          <a className="btn btn-red" href={wa} target="_blank" rel="noopener noreferrer">
+            <Icon name="whatsapp" />
+            {t('confirm.writeToUs')}
+          </a>
+        )}
+        <Link href={`/order/${encodeURIComponent(order.number)}`} className="btn btn-ghost">
+          <Icon name="receipt" />
+          {t('confirm.seeOrder')}
+        </Link>
+      </div>
+    );
+  }
   return (
     <div className="card grid gap-3" data-testid="confirm-done">
       <p className={cancelled ? 'notice warn' : 'notice good'} role="status">
@@ -203,8 +236,15 @@ function Waiting({ view, waiting, config, busy, error, onAnswer }: {
   const [wrong, setWrong] = useState<AddressErrors>({});
   const first = useRef<HTMLInputElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (editing) first.current?.focus(); }, [editing]);
-  useEffect(() => { if (cancelling) keep.current?.focus(); }, [cancelling]);
+  const change = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  // Into what opened; and back to the button that opened it once it closes, or the keyboard is left nowhere.
+  const was = useRef({ editing, cancelling });
+  useEffect(() => {
+    if (editing !== was.current.editing) (editing ? first : change).current?.focus();
+    if (cancelling !== was.current.cancelling) (cancelling ? keep : cancel).current?.focus();
+    was.current = { editing, cancelling };
+  }, [editing, cancelling]);
 
   const set = (k: keyof typeof address) => (e: { target: { value: string } }) => {
     setAddress((a) => ({ ...a, [k]: e.target.value }));
@@ -230,7 +270,8 @@ function Waiting({ view, waiting, config, busy, error, onAnswer }: {
           {t('confirm.deliverTo')}
         </h2>
         {editing ? (
-          <form noValidate onSubmit={(e) => { e.preventDefault(); confirm(); }}>
+          // Enter in the city goes on to the street. It must not confirm: the address is half written, and there is no way back.
+          <form noValidate onSubmit={(e) => { e.preventDefault(); document.getElementById('cf-line')?.focus(); }}>
             <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm text-fg-2">
               {govName && t('confirm.governorateStays', { place: govName })}
               {elsewhere && (
@@ -266,7 +307,7 @@ function Waiting({ view, waiting, config, busy, error, onAnswer }: {
               {waiting.notes && <bdi className="text-fg-2">{waiting.notes}</bdi>}
               <span className="num text-fg-2" dir="ltr">{waiting.phone}</span>
             </p>
-            <button type="button" className="btn btn-ghost mt-3" onClick={() => setEditing(true)} disabled={busy !== null}>
+            <button ref={change} type="button" className="btn btn-ghost mt-3" onClick={() => setEditing(true)} disabled={busy !== null}>
               <Icon name="pin" />
               {t('confirm.changeAddress')}
             </button>
@@ -298,7 +339,7 @@ function Waiting({ view, waiting, config, busy, error, onAnswer }: {
           </div>
         </div>
       ) : (
-        <button type="button" className="confirm-quiet" onClick={() => setCancelling(true)} disabled={busy !== null}>{t('confirm.cancel')}</button>
+        <button ref={cancel} type="button" className="confirm-quiet" onClick={() => setCancelling(true)} disabled={busy !== null}>{t('confirm.cancel')}</button>
       )}
     </>
   );

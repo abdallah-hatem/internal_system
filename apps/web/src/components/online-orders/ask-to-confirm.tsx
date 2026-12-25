@@ -87,21 +87,11 @@ export function AskToConfirm({
       </div>
       {loading ? (
         <>
-          {!state && <Skeleton className="h-36 rounded-lg" />}
           <Skeleton className="h-11 w-44 rounded-lg" />
+          {!state && <Skeleton className="h-36 rounded-lg" />}
         </>
       ) : ask ? (
         <>
-          {!state && (
-            // The buyer's language, not the reader's.
-            <p
-              dir="auto"
-              data-testid="ask-text"
-              className="whitespace-pre-line rounded-lg bg-muted/60 px-3 py-2 text-start text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]"
-            >
-              {ask.text}
-            </p>
-          )}
           <div className="flex flex-wrap items-center gap-2">
             {/* A real link, so an iPhone opens WhatsApp from the tap itself. */}
             <a
@@ -122,6 +112,16 @@ export function AskToConfirm({
             </a>
             {state && call}
           </div>
+          {!state && (
+            // After the button, which on a phone must not wait below the message. In the buyer's language, not the reader's.
+            <p
+              dir="auto"
+              data-testid="ask-text"
+              className="whitespace-pre-line rounded-lg bg-muted/60 px-3 py-2 text-start text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]"
+            >
+              {ask.text}
+            </p>
+          )}
         </>
       ) : (
         <div className="space-y-3">

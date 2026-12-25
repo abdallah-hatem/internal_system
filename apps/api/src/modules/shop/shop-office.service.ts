@@ -387,6 +387,7 @@ export class ShopOfficeService {
       address && (address.city !== o.city || address.line !== o.addressLine);
     await this.move(o.id, 'confirm', o.version, null, '', async (tx, row) => {
       const sale = (made.sale = await this.makeSale(tx, row, recordedBy));
+      const said = row.addressNotes;
       return {
         saleOrderId: sale.order.id,
         customerId: sale.order.customerId,
@@ -400,7 +401,12 @@ export class ShopOfficeService {
         ...(moved && {
           deliveryLatitude: null,
           deliveryLongitude: null,
-          note: `${row.city}, ${row.addressLine}`,
+        }),
+        // What it replaced, a note for the courier included.
+        ...((moved || (address && said && said !== address.notes)) && {
+          note: [`${row.city}, ${row.addressLine}`, said]
+            .filter(Boolean)
+            .join(' · '),
         }),
       };
     });
@@ -812,7 +818,7 @@ export class ShopOfficeService {
 
   /**
    * The rider as a customer: found by phone among B2C customers, else made —
-   * verified, since the office has just taken their money or spoken to them.
+   * verified, since they paid, spoke to the office, or confirmed from a message on that number.
    * Serialised per phone, so two of their orders approved at once make one.
    */
   private async customerFor(tx: Tx, o: Row) {

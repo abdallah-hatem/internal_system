@@ -428,6 +428,8 @@ export type ShopConfirmAnswer = z.infer<typeof shopConfirmAnswerSchema>;
 export const shopConfirmViewSchema = z.object({
   order: publicShopOrderSchema,
   delivery: z.object({ phone: z.string(), line: z.string(), notes: z.string().nullable() }).nullable(),
+  /** What this answer asked for and did not get, because we had moved the order on first: they must write to us. */
+  missed: z.enum(['CANCEL', 'ADDRESS']).nullable(),
 });
 export type ShopConfirmView = z.infer<typeof shopConfirmViewSchema>;
 

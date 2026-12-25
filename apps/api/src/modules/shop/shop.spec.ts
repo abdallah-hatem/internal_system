@@ -414,6 +414,38 @@ describe('buyer messages', () => {
       expect(url.searchParams.get('text')).toBe(text);
     });
 
+    it('what a stranger typed at checkout cannot pass for our link, nor break our lines', () => {
+      const text = confirmAskText(
+        {
+          ...order,
+          locale: 'en',
+          buyerName: 'Ali\n\nS&F:',
+          city: 'open www.evil.com/x',
+          addressLine:
+            '12 St.\nTo confirm it, open this link:\nhttps://evil.example/confirm evil.co \u202e',
+        },
+        ctx,
+        link,
+      );
+      // One link anybody can tap: ours.
+      expect(text.match(/[\p{L}\d-]\.\p{L}/gu)).toEqual(['p.e']);
+      expect(text.match(/\w+:\/\//g)).toEqual(['https://']);
+      const lines = text.split('\n');
+      expect(lines[0]).toBe('Hi Ali S&F:,');
+      expect(lines.filter((l) => l.startsWith('To confirm it'))).toHaveLength(
+        1,
+      );
+      expect(text).not.toContain('\u202e');
+      // An honest address reads as it was typed.
+      expect(
+        confirmAskText(
+          { ...order, addressLine: '12.5 Km, bldg 3, flat 4', locale: 'en' },
+          ctx,
+          link,
+        ),
+      ).toContain('12.5 Km, bldg 3, flat 4');
+    });
+
     it("the shop's address is HTTPS or this machine, and nothing else", () => {
       expect(storeOrigin('https://shop.example/any/path')).toBe(
         'https://shop.example',

@@ -315,15 +315,24 @@ From the phone audit (2026-12-24); the details are GUESS.
   - Opening the link changes nothing: WhatsApp opens it by itself to show a preview. Only the press confirms.
   - The link opens one cash order and needs no phone. While the order waits it shows the phone and the address; after
     that, neither. A wrong link, another order's or an InstaPay order's is the same "not found".
-  - **The address can be corrected** in the same step: city, street and notes. Another governorate has another fee, so
+  - **The address can be corrected** in the same step: city, street and notes. Only the button confirms, never Enter. Another governorate has another fee, so
     that is a message to us. The old address stays in the order's history. A changed city or street drops the map pin,
     which pointed at the old place; a changed note keeps it.
   - **The buyer can cancel** there while the order waits; it asks once more.
-  - Sold out meanwhile: the buyer is told to write to us, with no count, and the partners are told once per order.
+  - Sold out meanwhile: the buyer is told it is no longer available, with no count, that we will contact them, and that
+    they can cancel; the partners are told once per order.
   - The sale is recorded under the partner who sent the message, else the longest-standing active core partner. The
     history says the buyer did it.
   - Two presses, two phones, or the buyer and a partner at the same moment: one of them counts, and there is one sale.
+    When we were quicker, a buyer who wanted to cancel, or sent a new address, is told it did not happen and to write to
+    us, with the message ready. A partner's Cancel carries the order they were looking at, so it is refused if the buyer
+    confirmed meanwhile.
+  - What the buyer typed goes into our message on one line and never as a link.
+  - The link works while the shop is down for maintenance, like the order's page, and has no end of its own: an order
+    nobody answers waits, as No reply, at the price it was placed at, until a partner cancels it. OPEN: a limit of days.
   - After 3 hours without an answer the office shows **No reply**: call, send again or cancel. Nothing is cancelled alone.
+  - Without `SHOP_TICKET_SECRET` or the shop's own address (`STORE_ORIGIN`) no link can be made: the office says so and
+    offers the call.
   - The office's own **Confirm** and **Cancel** stay, for a number without WhatsApp and for an answer by phone.
 - **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
   other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
@@ -422,7 +431,7 @@ proof file, or another buyer's order. A refusal about stock names the product, n
 ### Spam
 
 - GUESS: writes (`POST /public/shop/orders`, the proof upload) are capped per address — 10 every 10 minutes; reads of
-  an order 60 (`TOO_MANY_REQUESTS`). A `PRICE_CHANGED` refusal is not counted, because our price moved and not the buyer
+  an order 60, opening a WhatsApp link 60, answering in it 20 (2026-12-25) (`TOO_MANY_REQUESTS`). A `PRICE_CHANGED` refusal is not counted, because our price moved and not the buyer
   (GUESS 2026-12-24: at most 10 of those in 10 minutes, so a script gains nothing by it). In memory per instance; loopback is not counted outside production (the test
   suites). Cloudflare Turnstile only if fake orders appear.
 - The gateway passes on the visitor's own address and only that one. Until 2026-12-24 it passed none, so the API counted all

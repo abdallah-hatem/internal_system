@@ -159,10 +159,16 @@ export function createMockApi() {
   };
 
   /** As ShopConfirmService: the phone and the address only while the order waits for its buyer. */
-  const confirmView = (o: MockOrder): ShopConfirmView => ({
+  const confirmView = (o: MockOrder): Omit<ShopConfirmView, 'missed'> => ({
     order: publicOrder(o),
     delivery: o.status === 'AWAITING_CONFIRMATION' ? { phone: o.phone, line: o.line, notes: o.notes } : null,
   });
+
+  const missedOf = (o: MockOrder, { answer, address }: ShopConfirmAnswer): ShopConfirmView['missed'] => {
+    if (o.status === 'CANCELLED') return null;
+    if (answer === 'CANCEL') return 'CANCEL';
+    return !address || (address.city === o.city && address.line === o.line && (address.notes || null) === o.notes) ? null : 'ADDRESS';
+  };
 
   async function handle(req: Request): Promise<MockResponse> {
     const url = new URL(req.url);
@@ -371,7 +377,7 @@ export function createMockApi() {
         o.status = answer === 'CONFIRM' ? 'CONFIRMED' : 'CANCELLED';
         o.timeline.push({ status: o.status, at: new Date().toISOString() });
       }
-      return ok(confirmView(o));
+      return ok({ ...confirmView(o), missed: answering ? missedOf(o, parsed.data as ShopConfirmAnswer) : null });
     }
     // Nest's own 404 for a path with no route: no shop code, which the site reads as the generic error.
     return { status: 404, body: { error: { code: 'Not Found', message: `Cannot ${method} /api/v1${path}` } } };

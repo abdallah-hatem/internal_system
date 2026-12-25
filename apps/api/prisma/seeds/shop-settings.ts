@@ -250,6 +250,8 @@ export const SHOP_COPY: Record<
  *   20261218100000_shop_msa_copy).
  * - One paragraph each until 2026-12-24, when the owner asked for real pages
  *   with basic return rules.
+ * - A cash order was confirmed by our call until 2026-12-25; the buyer confirms
+ *   it from our WhatsApp message now.
  */
 export const PAGES_EARLIER: Partial<
   Record<keyof typeof SHOP_PAGES, readonly string[]>
@@ -284,6 +286,35 @@ export const PAGES_EARLIER: Partial<
     'نستخدم اسمك ورقم هاتفك وبريدك الإلكتروني وعنوانك فقط لتوصيل طلبك وإبلاغك بحالته. لا نبيع بياناتك ولا نشاركها، والموقع لا يستخدم ملفات تتبع.',
   ],
 };
+
+/** The same pages, as they said we call: only that sentence changed. */
+for (const [page, now, before] of [
+  [
+    'deliveryReturnsEn',
+    'when you confirm it from our WhatsApp message for a cash order,',
+    'after our call for a cash order,',
+  ],
+  [
+    'deliveryReturnsAr',
+    'عند تأكيدك له من رسالتنا على واتساب في الدفع عند الاستلام،',
+    'بعد اتصالنا بك في الدفع عند الاستلام،',
+  ],
+  [
+    'termsEn',
+    'We send you a WhatsApp message with a link, and you confirm the order there before it ships. If this number has no WhatsApp, we call you. If we get no answer, we may cancel it.',
+    'We call you to confirm the order before it ships. If we cannot reach you, we may cancel it.',
+  ],
+  [
+    'termsAr',
+    'نرسل إليك رسالة على واتساب فيها رابط، وتؤكد الطلب منه قبل شحنه. وإذا لم يكن على هذا الرقم واتساب، فسنتصل بك. وإذا لم يصلنا رد، فقد نلغي الطلب.',
+    'نتصل بك لتأكيد الطلب قبل شحنه. وإذا لم نتمكن من الوصول إليك، فقد نلغيه.',
+  ],
+] as const) {
+  PAGES_EARLIER[page] = [
+    ...(PAGES_EARLIER[page] ?? []),
+    SHOP_PAGES[page].replace(now, before),
+  ];
+}
 
 export async function seedShopSettings(prisma: PrismaClient) {
   const row = await prisma.siteSettings.upsert({

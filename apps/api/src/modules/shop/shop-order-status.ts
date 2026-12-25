@@ -54,7 +54,7 @@ export const SHOP_MOVES: Record<ShopAction, Move> = {
     to: 'CONFIRMED',
   },
   // Nothing ships before it is ready: InstaPay once the money is in, COD once
-  // the buyer confirmed by phone.
+  // the buyer confirmed.
   ship: { from: { INSTAPAY: ['PAID'], COD: ['CONFIRMED'] }, to: 'SHIPPED' },
   deliver: {
     from: { INSTAPAY: ['SHIPPED'], COD: ['SHIPPED'] },
@@ -107,7 +107,7 @@ export function isLapsed(
 
 /**
  * True when the order's hold has run out: its units are no longer kept for it.
- * For InstaPay that is expiry (`isLapsed`); for a cash order awaiting its call
+ * For InstaPay that is expiry (`isLapsed`); for a cash order awaiting the buyer's yes
  * it only means confirming must find the stock again.
  */
 export function holdLapsed(

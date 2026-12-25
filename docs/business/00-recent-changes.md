@@ -20,7 +20,7 @@ confirm", "build the free version and put it on practice". On the practice shop 
   address if needed, and confirms or cancels. Confirming makes the sale by itself.
 - No answer after 3 hours shows No reply. The office's own Confirm stays, for a number without WhatsApp.
 - The partners get one alert when a buyer confirms, cancels, or finds it sold out.
-- Every "we will call you" in the shop now says WhatsApp.
+- The shop no longer says "we will call you": it says WhatsApp, and a call only when the number has none.
 
 ---
 

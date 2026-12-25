@@ -331,6 +331,8 @@ suite('a cash order confirmed on WhatsApp (Postgres)', () => {
         [mine.number, wrong],
         [other.number, key],
         [transfer.number, key],
+        // Its own key too: only a cash order has this link.
+        [transfer.number, keyAfter(transfer)],
         ['SF-0000000', key],
       ]) {
         expect(
@@ -521,6 +523,66 @@ suite('a cash order confirmed on WhatsApp (Postgres)', () => {
       expect(row.governorate).toBe('CAI');
       expect(row.deliveryFee.toFixed(2)).toBe('75.00');
     });
+  });
+
+  describe('the office was quicker', () => {
+    it('a cancel or a new address that came too late is said, and the same answer sent twice is not', async () => {
+      const o = await placed();
+      const key = await keyOf(o);
+      const say2 = async (body: object) =>
+        (await confirm.answer(o.number, { key, ...body }, '')).missed;
+      await office.confirm(o.id, { version: 1 }, partner, '');
+      expect(await say2({ answer: 'CANCEL' })).toBe('CANCEL');
+      const moved = { city: 'Maadi', line: '9 Road 9' };
+      expect(await say2({ answer: 'CONFIRM', address: moved })).toBe('ADDRESS');
+      expect(await stored(o)).toMatchObject({
+        status: 'CONFIRMED',
+        city: o.city,
+        addressLine: o.addressLine,
+      });
+      expect(await say2({ answer: 'CONFIRM' })).toBeNull();
+      const same = { city: o.city, line: o.addressLine };
+      expect(await say2({ answer: 'CONFIRM', address: same })).toBeNull();
+      expect((await confirm.open(o.number, { key }, '')).missed).toBeNull();
+    });
+
+    it('their own answer, sent again after the signal dropped, lost nothing', async () => {
+      const o = await placed();
+      const address = { city: 'Maadi', line: '9 Road 9', notes: 'Ring twice' };
+      expect((await say(o, 'CONFIRM', { address })).missed).toBeNull();
+      const again = { key: keyAfter(o), answer: 'CONFIRM', address };
+      expect((await confirm.answer(o.number, again, '')).missed).toBeNull();
+      const p = await placed();
+      expect((await say(p, 'CANCEL')).missed).toBeNull();
+      const cancel = { key: keyAfter(p), answer: 'CANCEL' };
+      expect((await confirm.answer(p.number, cancel, '')).missed).toBeNull();
+    });
+
+    it('a note for the courier that was replaced stays in the history', async () => {
+      const o = await placed();
+      await prisma.shopOrder.update({
+        where: { id: o.id },
+        data: { addressNotes: 'Blue door' },
+      });
+      await say(o, 'CONFIRM', {
+        address: { city: o.city, line: o.addressLine, notes: 'Green door' },
+      });
+      const said = await prisma.shopOrderEvent.findFirstOrThrow({
+        where: { shopOrderId: o.id, status: 'CONFIRMED' },
+      });
+      expect(said.note).toBe(`${o.city}, ${o.addressLine} · Blue door`);
+    });
+  });
+
+  it('Confirm after the office confirmed: shown as confirmed, still one sale and one alert to nobody', async () => {
+    const o = await placed();
+    const key = await keyOf(o);
+    await office.confirm(o.id, { version: 1 }, partner, '');
+    const seen = await confirm.answer(o.number, { key, answer: 'CONFIRM' }, '');
+    expect(seen.order.status).toBe('CONFIRMED');
+    expect(seen.delivery).toBeNull();
+    expect(await salesOf(o)).toHaveLength(1);
+    expect(news()).toEqual([]);
   });
 
   describe('Cancel', () => {

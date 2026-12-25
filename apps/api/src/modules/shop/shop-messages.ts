@@ -248,6 +248,18 @@ export function buyerMessage(
   return { subject: lines[0], text: `${hi}\n${lines[1]}\n${sign}` };
 }
 
+/**
+ * What a stranger typed at checkout, said from the shop's own number: on one line, and with nothing WhatsApp would make
+ * a link of. An address that says "to confirm, open evil.com" must not look like ours.
+ */
+const typed = (s: string) =>
+  s
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/:\/\//g, ': //')
+    .replace(/([\p{L}\p{N}-])\.(?=\p{L})/gu, '$1. ')
+    .trim();
+
 /** A long order is not read out in full: WhatsApp's links have a limit, and the page behind this one lists it all. */
 const LINES_SAID = 6;
 
@@ -270,8 +282,8 @@ export function confirmAskText(
   const gov = EGYPT_GOVERNORATES.find((g) => g.code === order.governorate);
   const place = [
     (ar ? gov?.ar : gov?.en) ?? order.governorate,
-    order.city,
-    order.addressLine,
+    typed(order.city),
+    typed(order.addressLine),
   ].join(ar ? '، ' : ', ');
   const items = order.lines
     .slice(0, LINES_SAID)
@@ -282,7 +294,7 @@ export function confirmAskText(
   return (
     ar
       ? [
-          `مرحبًا ${order.buyerName}،`,
+          `مرحبًا ${typed(order.buyerName)}،`,
           `معك ${brand.brandAr}. استلمنا طلبك ${order.number}:`,
           ...items,
           `الإجمالي: ${total}، تدفعه نقدًا عند الاستلام`,
@@ -294,7 +306,7 @@ export function confirmAskText(
           'ويمكنك من الرابط نفسه تصحيح العنوان أو إلغاء الطلب.',
         ]
       : [
-          `Hi ${order.buyerName},`,
+          `Hi ${typed(order.buyerName)},`,
           `This is ${brand.brandEn}. We have your order ${order.number}:`,
           ...items,
           `Total: ${total}, in cash on delivery`,

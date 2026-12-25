@@ -30,6 +30,7 @@ function view(status: ShopConfirmView['order']['status'] = 'AWAITING_CONFIRMATIO
       lines: [{ productId: 'p-1', name: 'Y30 Headset', nameAr: 'سماعة Y30', qty: 2, unitPriceEgp: '1500.00', lineTotalEgp: '3000.00' }] as ShopConfirmView['order']['lines'],
       subtotalEgp: '3000.00', deliveryFeeEgp: '75.00', totalEgp: '3075.00', reason: null, proofsSent: 0, timeline: [{ status, at }],
     },
+    missed: null,
     delivery: status === 'AWAITING_CONFIRMATION' ? { phone: '01012345678', line: '12 Abbas El Akkad', notes: null, ...delivery } : null,
   };
 }
@@ -188,6 +189,60 @@ describe('the address', () => {
     vi.mocked(api.answerConfirmation).mockResolvedValue(view('CONFIRMED'));
     await press(en.confirm.confirm);
     expect(api.answerConfirmation).toHaveBeenCalledWith(NUMBER, { key: KEY, answer: 'CONFIRM', address: undefined });
+  });
+});
+
+describe('Enter in a field', () => {
+  it('goes on to the street and confirms nothing: the address is half written', async () => {
+    await open();
+    await press(en.confirm.changeAddress);
+    const city = screen.getByLabelText(/City/);
+    await userEvent.clear(city);
+    await userEvent.type(city, 'Maadi{Enter}');
+    expect(api.answerConfirmation).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.getElementById('cf-line'));
+  });
+});
+
+describe('we were quicker than they were', () => {
+  it('a cancel that came too late says so, and gives them the way to stop it', async () => {
+    await open();
+    vi.mocked(api.answerConfirmation).mockResolvedValue({ ...view('CONFIRMED'), missed: 'CANCEL' });
+    await press(en.confirm.cancel);
+    await press(en.confirm.cancelYes);
+    expect((await screen.findByRole('alert')).textContent).toBe(en.confirm.missedCancel);
+    // "Thank you, we are preparing it" is the last thing they want to read.
+    expect(screen.queryByTestId('confirm-done')).toBeNull();
+    const wa = new URL(screen.getByRole('link', { name: en.confirm.writeToUs }).getAttribute('href')!);
+    expect(wa.searchParams.get('text')).toBe(`Hello S&F, please cancel my order ${NUMBER}`);
+  });
+
+  it('an address that came too late is handed to them to send', async () => {
+    await open();
+    vi.mocked(api.answerConfirmation).mockResolvedValue({ ...view('CONFIRMED'), missed: 'ADDRESS' });
+    await press(en.confirm.changeAddress);
+    const line = screen.getByLabelText(/Full address/);
+    await userEvent.clear(line);
+    await userEvent.type(line, '9 Road 9');
+    await press(en.confirm.confirm);
+    expect((await screen.findByRole('alert')).textContent).toBe(en.confirm.missedAddress);
+    const wa = new URL(screen.getByRole('link', { name: en.confirm.writeToUs }).getAttribute('href')!);
+    expect(wa.searchParams.get('text')).toContain('Nasr City, 9 Road 9');
+  });
+});
+
+describe('the keyboard', () => {
+  it('goes back to the button that opened what they closed', async () => {
+    await open();
+    expect(document.activeElement).toBe(document.body);
+    await press(en.confirm.changeAddress);
+    expect(document.activeElement).toBe(document.getElementById('cf-city'));
+    await press(en.confirm.keepAddress);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.confirm.changeAddress }));
+    await press(en.confirm.cancel);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.confirm.cancelNo }));
+    await press(en.confirm.cancelNo);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: en.confirm.cancel }));
   });
 });
 

@@ -109,6 +109,10 @@ Buying from real phones, with real mail and alerts and nothing real behind it (o
   it a key from `/opt/sf`. It is outside Coolify, the release and the backups: a release does not update it.
   `bash /opt/sf-practice/update.sh` does (about ten minutes): it brings it to the live version, keeps its orders, products and
   settings, and puts the old version back if the new one does not answer.
+- **A branch that is not live yet** goes there without GitHub. From the branch, its files go to `/opt/sf-practice/src`
+  (`git archive HEAD | ssh … 'mkdir -p /opt/sf-practice/src && tar -x -C /opt/sf-practice/src'`), then on the server
+  `bash /opt/sf-practice/update.sh <its commit>`. It builds the API too, and applies the branch's migrations to the
+  practice database only. The next plain `update.sh` puts the live version back; the new columns stay, unused.
 - Its gateway refuses shop orders and shop accounts through the office address, since those send mail to any address.
 - It is made of a seeded database (`npm run db:seed:shop`) with new passwords, the live API image tagged
   `sf-practice-api`, and two builds with its own addresses (`build.sh` there waits for a running release first).

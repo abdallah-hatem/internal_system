@@ -10,6 +10,7 @@ import {
   shopConfirmAnswerSchema,
   shopConfirmOpenSchema,
   type OfficeShopOrder,
+  type ShopConfirmAnswer,
   type ShopConfirmView,
 } from '../../shared-contract/shop';
 import { AuditService } from '../audit/audit.service';
@@ -115,7 +116,8 @@ export class ShopConfirmService {
 
   /**
    * Confirm or cancel. An order that is not waiting any more is left as it is, and the buyer is shown how it stands: a
-   * second tap, a second phone, or a partner who was quicker is not an error to them.
+   * second tap, a second phone, or a partner who was quicker is not an error to them. What they asked for and did not
+   * get is said (`missed`), or a parcel they cancelled would still come.
    */
   async answer(number: string, body: unknown, imageBase: string) {
     const { key, answer, address } = parseOrRefuse(
@@ -123,8 +125,9 @@ export class ShopConfirmService {
       body,
     );
     const order = await this.byKey(number, key);
+    const asked = { answer, address };
     if (order.status !== 'AWAITING_CONFIRMATION') {
-      return this.view(order, imageBase);
+      return this.view(order, imageBase, missed(order, asked));
     }
     const confirming = answer === 'CONFIRM';
     let done = true;
@@ -149,7 +152,7 @@ export class ShopConfirmService {
         now,
       );
     }
-    return this.view(now, imageBase);
+    return this.view(now, imageBase, missed(now, asked));
   }
 
   /** The order this key was made for. A wrong key and a number that does not exist get the same answer. */
@@ -169,8 +172,13 @@ export class ShopConfirmService {
     return this.orders.load(found.id);
   }
 
-  private view(o: LoadedOrder, imageBase: string): ShopConfirmView {
+  private view(
+    o: LoadedOrder,
+    imageBase: string,
+    lost: ShopConfirmView['missed'] = null,
+  ): ShopConfirmView {
     return {
+      missed: lost,
       order: this.orders.presentPublic(o, imageBase),
       // Once answered the link has done its work: it says how the order stands, not where its buyer lives.
       delivery:
@@ -216,4 +224,19 @@ export class ShopConfirmService {
       'This order could not be confirmed here. Write to us on WhatsApp.',
     );
   }
+}
+
+/** Compared with how the order stands, so the same answer sent twice has lost nothing. */
+function missed(
+  o: LoadedOrder,
+  { answer, address }: Pick<ShopConfirmAnswer, 'answer' | 'address'>,
+): ShopConfirmView['missed'] {
+  if (o.status === 'CANCELLED') return null;
+  if (answer === 'CANCEL') return 'CANCEL';
+  const kept =
+    !address ||
+    (address.city === o.city &&
+      address.line === o.addressLine &&
+      (address.notes || null) === o.addressNotes);
+  return kept ? null : 'ADDRESS';
 }

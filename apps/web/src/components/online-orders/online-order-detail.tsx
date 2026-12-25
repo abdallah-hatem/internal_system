@@ -92,7 +92,8 @@ export function OnlineOrderDetail({
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
-  const [pending, setPending] = useState<ShopAction | null>(null);
+  /** With the order as it was when they pressed: the buyer may answer meanwhile, and the partner never saw that. */
+  const [pending, setPending] = useState<{ action: ShopAction; order: OfficeShopOrder } | null>(null);
   const [result, setResult] = useState<OfficeShopActionResult | null>(null);
 
   const query = useQuery({
@@ -201,18 +202,22 @@ export function OnlineOrderDetail({
           <div className="flex w-full flex-wrap items-center justify-end gap-2" data-testid="online-order-actions">
             <span className="me-auto hidden text-sm font-bold text-muted-foreground sm:block">{td('actions')}</span>
             {actions.map((a) => {
+              // Asking the buyer on WhatsApp is the way; confirming for them is for an answer by phone.
+              const quiet = a === 'confirm' && !!order.confirmAsk;
               const ending = a === 'cancel' || a === 'returned' || a === 'payment-not-found';
               return (
                 <button
                   key={a}
                   type="button"
                   data-action={a}
-                  onClick={() => setPending(a)}
+                  onClick={() => setPending({ action: a, order })}
                   className={cn(
                     'inline-flex min-h-11 grow justify-center sm:grow-0 cursor-pointer items-center rounded-lg px-3 py-2 text-sm font-semibold sm:min-h-9',
                     ending
                       ? 'border border-destructive/40 bg-card text-destructive hover:bg-destructive/10'
-                      : 'bg-primary text-primary-foreground hover:bg-primary/90',
+                      : quiet
+                        ? 'border border-border bg-card text-foreground hover:bg-muted'
+                        : 'bg-primary text-primary-foreground hover:bg-primary/90',
                   )}
                 >
                   {t(`action.${actionLabelKey(a, order)}`)}
@@ -491,8 +496,8 @@ export function OnlineOrderDetail({
 
       {pending && (
         <ShopActionDialog
-          order={order}
-          action={pending}
+          order={pending.order}
+          action={pending.action}
           onClose={() => setPending(null)}
           onDone={onDone}
           onStale={onStale}

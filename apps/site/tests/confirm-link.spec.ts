@@ -70,6 +70,17 @@ test('the key of one order opens no other, an InstaPay order has no such link, a
   expect(asked.filter((u) => u.split('#')[0]!.includes(confirmKeyOf(mine)))).toEqual([]);
 });
 
+test('cancelling an order we had already confirmed: it says so, and has the message to us ready', async ({ page }) => {
+  const number = await placed(page);
+  await page.goto(`/en/confirm/${number}#${confirmKeyOf(number)}`);
+  await page.getByRole('button', { name: 'Cancel this order' }).click();
+  await page.request.post(`${API}/__mock/orders/${number}/status`, { data: { status: 'CONFIRMED' } });
+  await page.getByRole('button', { name: 'Yes, cancel it' }).click();
+  await expect(page.getByTestId('confirm-missed')).toContainText('was not cancelled');
+  const href = await page.getByTestId('confirm-missed').getByRole('link', { name: 'Write to us on WhatsApp' }).getAttribute('href');
+  expect(new URL(href!).searchParams.get('text')).toBe(`Hello S&F, please cancel my order ${number}`);
+});
+
 test('cancel asks once more, in the page', async ({ page }) => {
   const number = await placed(page);
   await page.goto(`/en/confirm/${number}#${confirmKeyOf(number)}`);

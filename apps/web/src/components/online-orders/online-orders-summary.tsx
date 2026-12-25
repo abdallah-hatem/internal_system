@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { ShoppingBag, Wallet, Truck, Phone, CheckCircle } from '@/components/ui/icons';
+import { ShoppingBag, Wallet, Truck, MessageCircle, CheckCircle } from '@/components/ui/icons';
 import { Money } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -36,7 +36,7 @@ export function OnlineOrdersSummary({
   const cards = [
     { key: 'all', label: t('filter.all'), icon: ShoppingBag, tone: 'text-primary bg-primary/10' },
     { key: 'toCheck', label: t('summary.toCheck'), icon: Wallet, tone: 'text-warning bg-warning/10' },
-    { key: 'toConfirm', label: t('summary.toConfirm'), icon: Phone, tone: 'text-info bg-info/10' },
+    { key: 'toConfirm', label: t('summary.toConfirm'), icon: MessageCircle, tone: 'text-info bg-info/10' },
     { key: 'toShip', label: t('summary.toShip'), icon: Truck, tone: 'text-success bg-success/10' },
   ] as const;
   return (

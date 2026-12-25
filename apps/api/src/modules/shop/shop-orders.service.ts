@@ -655,7 +655,7 @@ export class ShopOrdersService {
    * The clock (§24, owner 2026-12-17: holds last 20 minutes). An InstaPay order
    * with no proof by its deadline is EXPIRED and its units go back. A cash
    * order past its hold is not expired (GUESS 2026-12-17): its units go back,
-   * it stays awaiting its call, and confirming takes the stock again. Run by
+   * it stays awaiting the buyer's yes, and confirming takes the stock again. Run by
    * the job, and before anything reads stock or an order.
    */
   async expireLapsed(now = new Date()) {
