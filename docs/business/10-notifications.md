@@ -15,7 +15,10 @@ still at a shop 14 days after they were left (daily, once per order, since
 
 **The public shop (§24, 2026-12-17):** every active core partner is told when a rider places an order
 (`SHOP_ORDER_PLACED`) and when one sends InstaPay proof (`SHOP_PAYMENT_PROOF_SENT` — the one that needs action: check
-the money arrived; `SHOP_PAYMENT_PROOF_LATE` when it came after the time to pay ran out, 2026-12-24). In the bell and pushed, after the commit; a failure never fails the order. The buyer's own messages
+the money arrived; `SHOP_PAYMENT_PROOF_LATE` when it came after the time to pay ran out, 2026-12-24). Since 2026-12-25 also
+when a cash order's buyer answers from our WhatsApp link: confirmed (`SHOP_ORDER_CONFIRMED_BY_BUYER`, instead of the
+"sale confirmed" news and not beside it), cancelled (`SHOP_ORDER_CANCELLED_BY_BUYER`), or wanted to confirm but it had sold
+out (`SHOP_ORDER_CONFIRM_SOLD_OUT`, once per order). In the bell and pushed, after the commit; a failure never fails the order. The buyer's own messages
 (email, WhatsApp) are §24's.
 
 **What one partner did reaches the others — DECIDED 2026-10-25 (owner), built 2026-10-25, live 2026-10-26.** "a sale and payment

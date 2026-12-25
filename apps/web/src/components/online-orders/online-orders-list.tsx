@@ -25,6 +25,7 @@ import { useDateFormat } from '@/lib/dates';
 import { useServerList } from '@/lib/server-list';
 import { SHOP_ORDERS_KEY, isPaidLate, needsAction } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
+import { AskedPill } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail, governorateName } from './online-order-detail';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
@@ -35,7 +36,7 @@ import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter }
  * Online orders (BUSINESS_LOGIC §24): the riders' orders from the shop. The
  * API pages, searches and filters them, and with no status chosen puts the ones
  * waiting on the office first — a transfer to check against the account, a
- * cash order to call — so the top of the list is the day's work.
+ * cash order to confirm — so the top of the list is the day's work.
  */
 const rowLayout =
   'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-3 px-4 @min-[55rem]:grid-cols-[1.1fr_1.3fr_1fr_1.25fr_1fr_1rem] @min-[55rem]:gap-x-4 @min-[55rem]:px-5';
@@ -274,6 +275,7 @@ export function OnlineOrdersList() {
                     <span className="col-start-2 row-start-1 flex min-w-0 flex-col items-end gap-1 text-xs @min-[55rem]:col-auto @min-[55rem]:row-auto @min-[55rem]:max-w-none @min-[55rem]:items-start">
                       <ShopStatusPill status={o.status} className="whitespace-normal text-start" />
                       <PaidLatePill order={o} />
+                      <AskedPill order={o} />
                       <HoldLeft order={o} compact withLabel />
                     </span>
                     <span className="col-start-2 row-start-2 text-end @min-[55rem]:col-auto @min-[55rem]:row-auto">

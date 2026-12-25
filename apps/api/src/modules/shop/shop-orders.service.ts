@@ -47,6 +47,12 @@ import { parseOrRefuse } from './zod-refusal';
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
 const MINUTE = 60 * 1000;
 
+/** A partner's name where there is one; the login otherwise. */
+const nameOf = (u: {
+  email: string;
+  partner: { displayName: string } | null;
+}) => u.partner?.displayName ?? u.email;
+
 /** Everything a shop order is read with. */
 export const ORDER_INCLUDE = {
   lines: {
@@ -87,6 +93,10 @@ export const ORDER_INCLUDE = {
   proofs: { orderBy: { createdAt: 'asc' as const } },
   saleOrder: { select: { orderNo: true, ...SALE_CASH_SELECT } },
   // Whether its units are set aside now (§24: a late payment may have none).
+  // Who last asked a cash order's buyer to confirm it, on WhatsApp.
+  confirmAskedBy: {
+    select: { email: true, partner: { select: { displayName: true } } },
+  },
   _count: {
     select: { reservations: { where: { status: 'ACTIVE' as const } } },
   },
@@ -721,12 +731,16 @@ export class ShopOrdersService {
   // ── Telling people ──────────────────────────────────────────────────
 
   /** The partners' bell (and phones). After the commit; a failure is logged, never thrown. */
-  private async tellPartners(
+  async tellPartners(
     code:
       | 'SHOP_ORDER_PLACED'
       | 'SHOP_PAYMENT_PROOF_SENT'
-      | 'SHOP_PAYMENT_PROOF_LATE',
+      | 'SHOP_PAYMENT_PROOF_LATE'
+      | 'SHOP_ORDER_CONFIRMED_BY_BUYER'
+      | 'SHOP_ORDER_CANCELLED_BY_BUYER'
+      | 'SHOP_ORDER_CONFIRM_SOLD_OUT',
     order: LoadedOrder,
+    more: Record<string, string> = {},
   ) {
     try {
       const partners = await this.prisma.user.findMany({
@@ -743,6 +757,7 @@ export class ShopOrdersService {
             number: order.number,
             buyer: order.buyerName,
             total: order.total.toFixed(2),
+            ...more,
           },
           payload: { shopOrderId: order.id },
           push: { tag: `shop-order-${order.id}` },
@@ -806,7 +821,7 @@ export class ShopOrdersService {
       paymentMethod: o.paymentMethod,
       createdAt: o.createdAt.toISOString(),
       // The buyer sees a deadline only when there is one to meet: paying. A
-      // cash order waits for our call, and is never told anything is held.
+      // cash order waits for their yes, and is never told anything is held.
       holdExpiresAt:
         EXPIRES_ON_A_CLOCK.includes(o.status) && o.holdExpiresAt
           ? o.holdExpiresAt.toISOString()
@@ -877,6 +892,9 @@ export class ShopOrdersService {
       unitsHeld: o._count.reservations > 0,
       cashDueEgp: cash && 'total' in cash ? cash.total.toFixed(2) : null,
       cashRefusal: cash && 'refusal' in cash ? cash.refusal : null,
+      confirmAskedAt: o.confirmAskedAt?.toISOString() ?? null,
+      confirmAskedBy: o.confirmAskedBy ? nameOf(o.confirmAskedBy) : null,
+      confirmAsk: null,
       // Behind the office's login, never a public link (§24).
       proofs: o.proofs.map((p) => ({
         id: p.id,
@@ -887,7 +905,7 @@ export class ShopOrdersService {
       history: o.events.map((e) => ({
         status: e.status,
         at: e.at.toISOString(),
-        by: e.by ? (e.by.partner?.displayName ?? e.by.email) : null,
+        by: e.by ? nameOf(e.by) : null,
         ...readCancelNote(e),
       })),
     };

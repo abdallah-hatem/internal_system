@@ -90,6 +90,13 @@ export async function office(request: APIRequestContext) {
     expect(hit, `office cannot see ${number}`).toBeTruthy();
     return get<OfficeShopOrder>(`/shop/orders/${hit!.id}`);
   };
+  /** The private link in the message the office sends a cash order's buyer, as the partner would copy it. */
+  const confirmLink = async (number: string) => {
+    const link = (await orderByNumber(number)).confirmAsk?.text.match(/https?:\/\/\S+/)?.[0];
+    expect(link, `no link to confirm ${number} (SHOP_TICKET_SECRET and STORE_ORIGIN on the API?)`).toBeTruthy();
+    return link!;
+  };
+  const confirmKey = async (number: string) => (await confirmLink(number)).split('#')[1]!;
   /** Units on the shelf (batches' remaining): a sale takes them, a hold does not. */
   const stock = async (productId: string) => {
     const rows = await get<{ productId: string; totalStock: number }[]>(`/inventory?productId=${productId}`);
@@ -124,7 +131,7 @@ export async function office(request: APIRequestContext) {
       expect(res.status(), `return ${number}: ${await res.text()}`).toBeLessThan(300);
     } else await cancelOpen(number);
   };
-  return { get, act, ordersFor, orderByNumber, stock, settings, putSettings, cancelOpen, giveBack, headers };
+  return { get, act, ordersFor, orderByNumber, confirmLink, confirmKey, stock, settings, putSettings, cancelOpen, giveBack, headers };
 }
 
 export type PlacedOrder = PublicShopOrder;

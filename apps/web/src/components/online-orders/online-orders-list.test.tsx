@@ -153,7 +153,7 @@ describe('the Online orders list', () => {
     rows = [makeOrder()];
     render(wrap(<OnlineOrdersList />));
     expect(await screen.findByRole('button', { name: 'All orders 24', pressed: true })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Calls to confirm 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Orders to confirm 3' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Payments to check 2' })).toBeTruthy();
     expect(get.mock.calls.filter(([u]) => u === '/shop/orders')).toHaveLength(1);
   });

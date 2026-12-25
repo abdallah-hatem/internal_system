@@ -49,6 +49,9 @@ export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder 
     unitsHeld: true,
     cashDueEgp: null,
     cashRefusal: null,
+    confirmAskedAt: null,
+    confirmAskedBy: null,
+    confirmAsk: null,
     proofs: [],
     history: [
       { status: 'AWAITING_PAYMENT', at: '2026-12-17T09:00:00.000Z', by: null, note: null, money: null },

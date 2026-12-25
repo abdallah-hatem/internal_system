@@ -6,6 +6,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { ReturnsModule } from '../returns/returns.module';
 import { SalesModule } from '../sales/sales.module';
 import { RateLimitGuard } from '../../common/guards/rate-limit.guard';
+import { ShopConfirmService } from './shop-confirm.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
 import { ShopOfficeController } from './shop-office.controller';
@@ -30,6 +31,7 @@ import { ShopSettingsService } from './shop-settings.service';
     ShopCatalogueService,
     ShopOrdersService,
     ShopOfficeService,
+    ShopConfirmService,
     ShopEmailService,
     ShopScheduler,
     RateLimitGuard,

@@ -1,8 +1,9 @@
 import { BUSINESS_TIMEZONE } from '../../common/dates';
-import type {
-  PublicShopOrder,
-  ShopOrderStatus,
-  ShopPaymentMethod,
+import {
+  EGYPT_GOVERNORATES,
+  type PublicShopOrder,
+  type ShopOrderStatus,
+  type ShopPaymentMethod,
 } from '../../shared-contract/shop';
 
 /**
@@ -113,11 +114,11 @@ export function buyerMessage(
         return l === 'ar'
           ? [
               `استلمنا طلبك ${n}`,
-              `استلمنا طلبك ${n} بإجمالي ${total} (الدفع عند الاستلام). سنتصل بك قريبًا لتأكيده.`,
+              `استلمنا طلبك ${n} بإجمالي ${total} (الدفع عند الاستلام). سنرسل إليك رسالة على واتساب لتأكيده: افتح الرابط فيها واضغط «تأكيد الطلب».`,
             ]
           : [
               `We received your order ${n}`,
-              `We received your order ${n} for ${total} (cash on delivery). We will call you shortly to confirm it.`,
+              `We received your order ${n} for ${total} (cash on delivery). We will send you a WhatsApp message to confirm it: open the link in it and press Confirm order.`,
             ];
       case 'PAYMENT_SUBMITTED':
         if (order.paidLate) {
@@ -245,6 +246,66 @@ export function buyerMessage(
   })();
   const sign = `— ${brand}`;
   return { subject: lines[0], text: `${hi}\n${lines[1]}\n${sign}` };
+}
+
+/** A long order is not read out in full: WhatsApp's links have a limit, and the page behind this one lists it all. */
+const LINES_SAID = 6;
+
+/**
+ * The message that asks a cash order's buyer to confirm (§24, owner 2026-12-25), with their private link. The link
+ * stands on a line of its own, so nothing in an Arabic sentence can stick to it.
+ */
+export function confirmAskText(
+  order: Pick<MessageOrder, 'number' | 'locale' | 'buyerName' | 'total'> & {
+    governorate: string;
+    city: string;
+    addressLine: string;
+    lines: readonly { name: string; nameAr: string | null; qty: number }[];
+  },
+  brand: { brandEn: string; brandAr: string },
+  link: string,
+): string {
+  const l = localeOf(order);
+  const ar = l === 'ar';
+  const gov = EGYPT_GOVERNORATES.find((g) => g.code === order.governorate);
+  const place = [
+    (ar ? gov?.ar : gov?.en) ?? order.governorate,
+    order.city,
+    order.addressLine,
+  ].join(ar ? '، ' : ', ');
+  const items = order.lines
+    .slice(0, LINES_SAID)
+    .map((i) => `• ${(ar && i.nameAr) || i.name} × ${i.qty}`);
+  const more = order.lines.length - LINES_SAID;
+  if (more > 0) items.push(ar ? `• وغيرها (${more})` : `• and ${more} more`);
+  const total = money(order.total, l);
+  return (
+    ar
+      ? [
+          `مرحبًا ${order.buyerName}،`,
+          `معك ${brand.brandAr}. استلمنا طلبك ${order.number}:`,
+          ...items,
+          `الإجمالي: ${total}، تدفعه نقدًا عند الاستلام`,
+          `العنوان: ${place}`,
+          '',
+          'لتأكيد الطلب افتح هذا الرابط واضغط «تأكيد الطلب»:',
+          link,
+          '',
+          'ويمكنك من الرابط نفسه تصحيح العنوان أو إلغاء الطلب.',
+        ]
+      : [
+          `Hi ${order.buyerName},`,
+          `This is ${brand.brandEn}. We have your order ${order.number}:`,
+          ...items,
+          `Total: ${total}, in cash on delivery`,
+          `Address: ${place}`,
+          '',
+          'To confirm it, open this link and press Confirm order:',
+          link,
+          '',
+          'You can also correct the address or cancel the order there.',
+        ]
+  ).join('\n');
 }
 
 /** `https://wa.me/20…` with the text already written: the partner only presses send. */

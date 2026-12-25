@@ -30,6 +30,7 @@ import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
 import { shopperFor } from './shop-identity';
 import { apiBase } from './api-base';
 import { ProofSizeInterceptor } from './proof-size.interceptor';
+import { ShopConfirmService } from './shop-confirm.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
@@ -50,6 +51,7 @@ export class ShopPublicController {
     private settings: ShopSettingsService,
     private catalogue: ShopCatalogueService,
     private orders: ShopOrdersService,
+    private confirm: ShopConfirmService,
   ) {}
 
   @Get('banners/:id')
@@ -161,6 +163,39 @@ export class ShopPublicController {
         phone,
         apiBase(this.config, req),
       ),
+    };
+  }
+
+  /** A POST, so the key is in no address and no log. It changes nothing. */
+  @Post('orders/:number/confirmation/open')
+  @HttpCode(200)
+  @RateLimit(60, TEN_MINUTES)
+  @ApiOperation({
+    summary: 'A cash order, by the private link its buyer was sent on WhatsApp',
+  })
+  async openConfirmation(
+    @Param('number') number: string,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.confirm.open(number, body, apiBase(this.config, req)),
+    };
+  }
+
+  @Post('orders/:number/confirmation')
+  @HttpCode(200)
+  @RateLimit(20, TEN_MINUTES)
+  @ApiOperation({
+    summary: 'The buyer confirms the cash order, or cancels it, in that link',
+  })
+  async answerConfirmation(
+    @Param('number') number: string,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.confirm.answer(number, body, apiBase(this.config, req)),
     };
   }
 

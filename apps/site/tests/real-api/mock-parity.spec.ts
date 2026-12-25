@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
@@ -188,6 +189,30 @@ test('the mock answers every public shop request as the real API does', async ({
   await both('proof: late', send, at, (s) => expect(said(s)).toEqual(['PAYMENT_SUBMITTED', true, false]));
 
   const o = await office(request);
+
+  // A cash order's private link (2026-12-25): the key is in the office's message, and in nothing a buyer is sent back.
+  const cod = await both('order: cash', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { paymentMethod: 'COD' }) }), st, (s) => expect(JSON.stringify(s.data)).not.toMatch(/confirm\/|[0-9a-f]{32}/));
+  const [realCod, mockCod] = [cod.real, cod.mock].map((s) => (s.data as { number: string }).number) as [string, string];
+  created.push(realCod);
+  const linked = {
+    real: { number: realCod, key: await o.confirmKey(realCod) },
+    mock: { number: mockCod, key: createHash('sha256').update(mockCod).digest('hex').slice(0, 32) },
+  };
+  const link = (tail: string, json: (x: Record<string, string>) => unknown) => async (_s: Side, x: Record<string, string>): Promise<Call> => ({ method: 'POST', path: `/public/shop/orders/${x.number}/confirmation${tail}`, json: json(x) });
+  const stands = (s: Shape) => (s.data as { order: { status: string } }).order.status;
+  const viewKeys = (s: Shape) => Object.keys(s.data as object).sort();
+  await both('link: no key', link('/open', () => ({})), linked);
+  await both('link: a key that is not one', link('/open', () => ({ key: 'abc' })), linked);
+  await both('link: a wrong key', link('/open', () => ({ key: 'f'.repeat(32) })), linked);
+  await both('link: opens', link('/open', (x) => ({ key: x.key })), linked, (s) => {
+    expect(stands(s)).toBe('AWAITING_CONFIRMATION');
+    expect(viewKeys(s)).toEqual(['delivery', 'order']);
+  });
+  await both('link: neither yes nor no', link('', (x) => ({ key: x.key, answer: 'MAYBE' })), linked);
+  await both('link: an address too short', link('', (x) => ({ key: x.key, answer: 'CONFIRM', address: { city: 'x', line: 'y' } })), linked);
+  await both('link: cancels', link('', (x) => ({ key: x.key, answer: 'CANCEL' })), linked, (s) => expect(stands(s)).toBe('CANCELLED'));
+  await both('link: confirms what was cancelled', link('', (x) => ({ key: x.key, answer: 'CONFIRM' })), linked, (s) => expect(stands(s)).toBe('CANCELLED'));
+
   for (const n of created) await o.cancelOpen(n);
   expect(diffs, 'the mock differs from the real API').toEqual([]);
 });

@@ -19,6 +19,7 @@ import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles, RolesGuard } from '../../common/guards/roles.guard';
 import { apiBase } from './api-base';
+import { ShopConfirmService } from './shop-confirm.service';
 import { ShopOfficeService } from './shop-office.service';
 import { ShopOrdersService } from './shop-orders.service';
 
@@ -36,6 +37,7 @@ export class ShopOfficeController {
     private config: ConfigService,
     private office: ShopOfficeService,
     private orders: ShopOrdersService,
+    private asking: ShopConfirmService,
   ) {}
 
   @Get()
@@ -60,7 +62,7 @@ export class ShopOfficeController {
   @Get(':id')
   @ApiOperation({ summary: 'One online order with its proofs and history' })
   async detail(@Param('id') id: string, @Req() req: Request) {
-    return { data: await this.office.detail(id, apiBase(this.config, req)) };
+    return { data: await this.asking.detail(id, apiBase(this.config, req)) };
   }
 
   /** The proof's bytes, behind the login. Never cached by anything shared. */
@@ -115,10 +117,25 @@ export class ShopOfficeController {
     };
   }
 
+  @Post(':id/confirm-asked')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'The WhatsApp message asking the buyer to confirm was sent',
+  })
+  async confirmAsked(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.asking.asked(id, user.id, apiBase(this.config, req)),
+    };
+  }
+
   @Post(':id/confirm')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Cash on delivery confirmed by phone: the sale, unpaid',
+    summary: 'Cash on delivery confirmed by the office: the sale, unpaid',
   })
   async confirm(
     @Param('id') id: string,

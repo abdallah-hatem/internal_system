@@ -9,9 +9,11 @@ import { readJson, tabStorage } from './storage';
  *   retries, double taps and a reload, dropped once the order exists.
  * - The phone an order was placed or tracked with, for this tab's session
  *   only, so the order page opens without asking again. Never put in a URL.
+ * - The key of a WhatsApp confirm link opened in this tab: changing the language drops it from the address.
  */
 const KEY = 'sf-checkout-key';
 const PHONES = 'sf-order-phones';
+const CONFIRM = 'sf-confirm-keys';
 
 function uuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -39,14 +41,25 @@ export function clearCheckoutKey(): void {
 /** Signing out: the next person on this device is not shown this one's orders, nor what they were typing. */
 export function clearShopSession() {
   tabStorage.removeItem(PHONES);
+  tabStorage.removeItem(CONFIRM);
   clearCheckoutKey();
   clearDraft();
   forgetRecentOrders();
 }
 
-function phones(): Record<string, unknown> {
-  const stored = readJson(tabStorage, PHONES);
+function byNumber(key: string): Record<string, unknown> {
+  const stored = readJson(tabStorage, key);
   return stored && typeof stored === 'object' ? { ...stored } : {};
+}
+const phones = () => byNumber(PHONES);
+
+export function rememberConfirmKey(number: string, key: string): void {
+  tabStorage.setItem(CONFIRM, JSON.stringify({ ...byNumber(CONFIRM), [number]: key }));
+}
+
+export function confirmKey(number: string): string | null {
+  const key = byNumber(CONFIRM)[number];
+  return typeof key === 'string' ? key : null;
 }
 
 export function rememberOrderPhone(number: string, phone: string): void {

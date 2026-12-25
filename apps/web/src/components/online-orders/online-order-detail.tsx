@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EGYPT_GOVERNORATES, type OfficeShopActionResult, type OfficeShopOrder } from '@/shared-contract/shop';
@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import {
   SHOP_ORDERS_KEY,
   allowedActions,
+  askedState,
   fetchShopOrder,
   shopOrderKey,
   type ShopAction,
@@ -29,6 +30,7 @@ import {
 import { PaidLatePill, ShopStatusPill } from './shop-status-pill';
 import { ShopActionDialog } from './shop-action-dialog';
 import { WhatsappResult } from './whatsapp-result';
+import { AskToConfirm } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
 import { actionLabelKey } from './action-labels';
 import { PaymentProof } from './payment-proof';
@@ -97,6 +99,8 @@ export function OnlineOrderDetail({
     queryKey: shopOrderKey(id),
     queryFn: () => fetchShopOrder(id),
     placeholderData: placeholder,
+    // Asked on WhatsApp, the buyer answers while the partner is looking.
+    refetchInterval: (q) => (q.state.data && askedState(q.state.data) ? 15_000 : false),
   });
   const order = query.data;
 
@@ -108,6 +112,14 @@ export function OnlineOrderDetail({
     void qc.invalidateQueries({ queryKey: ['sales'] });
     void qc.invalidateQueries({ queryKey: ['payments'] });
   };
+
+  // The buyer answered with the order open: the list behind it still says it waits.
+  const read = query.isPlaceholderData ? undefined : order?.status;
+  const listed = placeholder?.status;
+  useEffect(() => {
+    if (read && listed && read !== listed) void refreshLists();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the two part, and only then
+  }, [read, listed]);
 
   const onDone = (r: OfficeShopActionResult) => {
     qc.setQueryData(shopOrderKey(id), r.order);
@@ -162,6 +174,8 @@ export function OnlineOrderDetail({
   const actions = allowedActions(order);
   const instapay = order.paymentMethod === 'INSTAPAY';
   const fee = Number(order.deliveryFeeEgp);
+  /** Answered by the buyer from the link in our WhatsApp message: nobody else moves a cash order to these unnamed. */
+  const byBuyer = (h: OfficeShopOrder['history'][number]) => !h.by && !instapay && (h.status === 'CONFIRMED' || h.status === 'CANCELLED');
   /** Subtotal, delivery, total: the table's footer from md up, the stack's below it. */
   const totals = [
     { key: 'subtotal', label: td('subtotal'), value: <Money value={order.subtotalEgp} />, strong: false },
@@ -251,6 +265,8 @@ export function OnlineOrderDetail({
               onDismiss={() => setResult(null)}
             />
           )}
+
+          <AskToConfirm order={order} loading={query.isPlaceholderData} onStale={onStale} />
 
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-4">
@@ -448,11 +464,13 @@ export function OnlineOrderDetail({
                         <ShopStatusPill status={h.status} />
                         <span className="text-xs text-muted-foreground">{formatDate(h.at, { includeTime: true })}</span>
                         <span className="text-xs text-muted-foreground">
-                          {h.by ? td('historyBy', { name: h.by }) : td('byShop')}
+                          {h.by ? td('historyBy', { name: h.by }) : td(byBuyer(h) ? 'byBuyer' : 'byShop')}
                         </span>
                       </div>
                       {h.note && (
                         <p className="mt-1 text-xs text-foreground">
+                          {/* The buyer corrected the address as they confirmed: this is the one it replaced. */}
+                          {byBuyer(h) && `${td('addressBefore')} `}
                           <bdi>{h.note}</bdi>
                         </p>
                       )}

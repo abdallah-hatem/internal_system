@@ -83,7 +83,7 @@ export const SHOP_MAX_QTY_PER_LINE = 10;
 export const SHOP_MAX_LINES = 20;
 /**
  * Minutes a placed order holds its units (owner 2026-12-17: "hold should be 20 mins only"). InstaPay with no proof by
- * then expires; a cash order's units go back but the order waits for its call, and confirming takes the stock again.
+ * then expires; a cash order's units go back but the order waits for the buyer's yes, and confirming takes the stock again.
  * The buyer is never told items are held for them — only the deadline to pay.
  */
 export const SHOP_HOLD_MINUTES = 20;
@@ -408,12 +408,35 @@ export const shopPaymentProofFieldsSchema = z.object({
   reference: z.string().trim().max(40).optional(),
 });
 
+// ─── Confirming a cash order from the WhatsApp message (§24, owner 2026-12-25) ───
+
+/** The secret part of the private link, after its `#`. */
+export const SHOP_CONFIRM_KEY_RE = /^[a-f0-9]{32}$/;
+/** With no answer this long after the message, the office reads "No reply" (GUESS 2026-12-25). */
+export const SHOP_CONFIRM_REPLY_HOURS = 3;
+
+/** POST /public/shop/orders/:number/confirmation/open. Changes nothing: WhatsApp's own preview opens links. */
+export const shopConfirmOpenSchema = z.object({ key: z.string().regex(SHOP_CONFIRM_KEY_RE) });
+/** POST /public/shop/orders/:number/confirmation. An address corrected stays in its governorate, so the fee does not change. */
+export const shopConfirmAnswerSchema = shopConfirmOpenSchema.extend({
+  answer: z.enum(['CONFIRM', 'CANCEL']),
+  address: createShopOrderSchema.shape.address.pick({ city: true, line: true, notes: true }).optional(),
+});
+export type ShopConfirmAnswer = z.infer<typeof shopConfirmAnswerSchema>;
+
+/** The order as it stands now. Its phone and address only while it waits for the answer. */
+export const shopConfirmViewSchema = z.object({
+  order: publicShopOrderSchema,
+  delivery: z.object({ phone: z.string(), line: z.string(), notes: z.string().nullable() }).nullable(),
+});
+export type ShopConfirmView = z.infer<typeof shopConfirmViewSchema>;
+
 // ─── Office ────────────────────────────────────────────────────────────────
 
 export const officeShopOrderSchema = publicShopOrderSchema.extend({
   /**
    * While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends (or ended). A cash order past it is still
-   * awaiting its call, but nothing is held for it any more — confirming takes the stock again (§24, GUESS 2026-12-17).
+   * awaiting the buyer's yes, but nothing is held for it any more — confirming takes the stock again (§24, GUESS 2026-12-17).
    */
   holdExpiresAt: z.string().nullable(),
   id: z.string().uuid(),
@@ -437,6 +460,14 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   cashDueEgp: moneyStringSchema.nullable(),
   /** The refusal "Delivered" would meet: every unit already came back, or money was recorded on the sale by hand. */
   cashRefusal: z.enum(['SHOP_SALE_RETURNED', 'SHOP_SALE_ALREADY_PAID']).nullable(),
+  /** Cash on delivery: when a partner last sent the message asking the buyer to confirm, and who. Null until one is sent. */
+  confirmAskedAt: z.string().nullable(),
+  confirmAskedBy: z.string().nullable(),
+  /**
+   * On one order read alone, while AWAITING_CONFIRMATION: that message, with the buyer's private link in it, and the
+   * wa.me address that opens it. Null in a list, and when the shop's own address is not set.
+   */
+  confirmAsk: z.object({ text: z.string(), url: z.string().url() }).nullable(),
   proofs: z.array(
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),

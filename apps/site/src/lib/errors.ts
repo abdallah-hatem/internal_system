@@ -30,6 +30,8 @@ export const KNOWN_ERROR_CODES = [
   'PROOF_TYPE',
   'PROOF_TOO_LARGE',
   'PROOF_EMPTY',
+  'SHOP_CONFIRM_SOLD_OUT',
+  'SHOP_CONFIRM_FAILED',
   'NETWORK',
 ] as const;
 export type KnownErrorCode = (typeof KNOWN_ERROR_CODES)[number];

@@ -13,6 +13,17 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A cash order is confirmed on WhatsApp** — 2026-12-25, owner: "better to send a whatsapp message and the user presses
+confirm", "build the free version and put it on practice". On the practice shop first; guesses marked in §24.
+
+- The order in the office has Ask on WhatsApp: the message is written, with a private link. The buyer opens it, corrects the
+  address if needed, and confirms or cancels. Confirming makes the sale by itself.
+- No answer after 3 hours shows No reply. The office's own Confirm stays, for a number without WhatsApp.
+- The partners get one alert when a buyer confirms, cancels, or finds it sold out.
+- Every "we will call you" in the shop now says WhatsApp.
+
+---
+
 **The store's footer and the four tiles** — 2026-12-25, owner: "maybe footer should look better with our logo as well",
 "also need redesign for this 4 cards ok", then "footer A, Cards C, finish and ship". Guesses marked in §24.
 
@@ -33,6 +44,7 @@ not cool", then "go A finish and ship". Guesses marked in §24.
 - The picture is the main photo of the category's first product that has one, in the shop's order, so it follows the stock.
   Nothing to upload and no new field in the database.
 - A photo with its background is shown as a framed print; with no photo the card shows its icon.
+
 
 ---
 

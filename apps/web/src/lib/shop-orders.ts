@@ -4,7 +4,7 @@ import type {
   ShopOrderStatus,
   ShopPaymentMethod,
 } from '@/shared-contract/shop';
-import { SHOP_HOLD_MINUTES, SHOP_LATE_PROOF_DAYS } from '@/shared-contract/shop';
+import { SHOP_CONFIRM_REPLY_HOURS, SHOP_HOLD_MINUTES, SHOP_LATE_PROOF_DAYS } from '@/shared-contract/shop';
 import { api } from './api';
 
 /**
@@ -131,7 +131,7 @@ export function holdMinutesLeft(
  * - `none`: nothing on a clock (a proof is being checked, or it is a sale);
  * - `left`: minutes still held;
  * - `expired`: an InstaPay order past its deadline — it expires;
- * - `released`: a cash order past its hold — still awaiting its call, but nothing is held
+ * - `released`: a cash order past its hold — still waiting for its buyer, but nothing is held
  *   for it any more, so confirming re-checks the stock (GUESS 2026-12-17).
  */
 export type HoldState =
@@ -150,6 +150,18 @@ export function holdState(
   return order.paymentMethod === 'COD' ? { kind: 'released' } : { kind: 'expired' };
 }
 
+/**
+ * The WhatsApp message that asks a cash order's buyer to confirm (§24, owner 2026-12-25): null before it is sent and once
+ * the order is answered; `NO_REPLY` when SHOP_CONFIRM_REPLY_HOURS passed without an answer.
+ */
+export function askedState(
+  order: Pick<OfficeShopOrder, 'status' | 'confirmAskedAt'>,
+  now: number = Date.now(),
+): 'SENT' | 'NO_REPLY' | null {
+  if (order.status !== 'AWAITING_CONFIRMATION' || !order.confirmAskedAt) return null;
+  return now - new Date(order.confirmAskedAt).getTime() >= SHOP_CONFIRM_REPLY_HOURS * 3_600_000 ? 'NO_REPLY' : 'SENT';
+}
+
 export const HOLD_MINUTES = SHOP_HOLD_MINUTES;
 export const LATE_PROOF_DAYS = SHOP_LATE_PROOF_DAYS;
 
@@ -162,6 +174,12 @@ export const shopCountsKey = [SHOP_ORDERS_KEY, 'counts'] as const;
 
 export async function fetchShopOrder(id: string): Promise<OfficeShopOrder> {
   const res = await api.get(`/shop/orders/${id}`);
+  return res.data.data as OfficeShopOrder;
+}
+
+/** The partner sent the buyer the message that asks them to confirm: when, and by whom, is kept. */
+export async function markConfirmAsked(id: string): Promise<OfficeShopOrder> {
+  const res = await api.post(`/shop/orders/${id}/confirm-asked`, {});
   return res.data.data as OfficeShopOrder;
 }
 

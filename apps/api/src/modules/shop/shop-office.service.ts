@@ -24,6 +24,7 @@ import {
   shopVersionSchema,
   SHOP_HOLD_MINUTES,
   type OfficeShopActionResult,
+  type ShopConfirmAnswer,
   type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
@@ -345,7 +346,7 @@ export class ShopOfficeService {
   }
 
   /**
-   * A cash order confirmed by phone: the sale, unpaid. On the held stock while
+   * A cash order confirmed by the office, by phone: the sale, unpaid. On the held stock while
    * the hold lasts; past it (GUESS 2026-12-17) the stock is taken again now,
    * and NOT_ENOUGH_STOCK if it was sold meanwhile — the office tells the buyer.
    */
@@ -370,6 +371,63 @@ export class ShopOfficeService {
     );
     if (made.sale) await this.sales.announceCreated(made.sale, actorId);
     return result;
+  }
+
+  /**
+   * The same, pressed by the buyer in the link they were sent (§24, owner 2026-12-25). `o` is the order as it was read:
+   * its version makes a second tap, or a partner at the same moment, STALE_VERSION. The sale is recorded for the partner
+   * who sent the message; the order's history says the buyer confirmed it.
+   *
+   * An address they corrected goes in with it: the map's pin was for the old one, and the old one stays in the history.
+   */
+  async confirmByBuyer(o: LoadedOrder, address?: ShopConfirmAnswer['address']) {
+    const recordedBy = o.confirmAskedById ?? (await this.anyPartner());
+    const made: { sale?: Sale } = {};
+    const moved =
+      address && (address.city !== o.city || address.line !== o.addressLine);
+    await this.move(o.id, 'confirm', o.version, null, '', async (tx, row) => {
+      const sale = (made.sale = await this.makeSale(tx, row, recordedBy));
+      return {
+        saleOrderId: sale.order.id,
+        customerId: sale.order.customerId,
+        holdExpiresAt: null,
+        reason: null,
+        ...(address && {
+          city: address.city,
+          addressLine: address.line,
+          addressNotes: address.notes || null,
+        }),
+        ...(moved && {
+          deliveryLatitude: null,
+          deliveryLongitude: null,
+          note: `${row.city}, ${row.addressLine}`,
+        }),
+      };
+    });
+    if (made.sale) {
+      await this.sales.announceCreated(made.sale, recordedBy, false);
+    }
+  }
+
+  /** The buyer cancelled in that link: only the hold goes, since nothing was sold yet. */
+  async cancelByBuyer(o: LoadedOrder) {
+    await this.move(o.id, 'cancel', o.version, null, '', async (tx) => {
+      await tx.inventoryReservation.updateMany({
+        where: { shopOrderId: o.id, status: 'ACTIVE' },
+        data: { status: 'RELEASED', releasedAt: new Date() },
+      });
+      return { holdExpiresAt: null, reason: null };
+    });
+  }
+
+  /** Who a buyer's own confirmation is recorded for when the message was never marked sent (the phone lost its signal). */
+  private async anyPartner() {
+    const partner = await this.prisma.user.findFirstOrThrow({
+      where: { role: 'CORE_PARTNER', status: 'ACTIVE' },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    return partner.id;
   }
 
   async ship(id: string, body: unknown, actorId: string, imageBase: string) {
@@ -562,7 +620,8 @@ export class ShopOfficeService {
     id: string,
     action: ShopAction,
     version: number,
-    actorId: string,
+    /** Null: the buyer, in the link they were sent. */
+    actorId: string | null,
     imageBase: string,
     work: (
       tx: Tx,
@@ -572,6 +631,11 @@ export class ShopOfficeService {
       customerId?: string;
       holdExpiresAt?: Date | null;
       reason?: string | null;
+      city?: string;
+      addressLine?: string;
+      addressNotes?: string | null;
+      deliveryLatitude?: null;
+      deliveryLongitude?: null;
       /** What the history keeps, when it is more than the reason the buyer is told. */
       note?: string;
     }>,
@@ -660,12 +724,12 @@ export class ShopOfficeService {
     id: string,
     action: ShopAction,
     move: { status: ShopOrderStatus; to: ShopOrderStatus },
-    actorId: string,
+    actorId: string | null,
     imageBase: string,
   ): Promise<OfficeShopActionResult> {
     const order = await this.orders.load(id);
     await this.audit.log({
-      actorUserId: actorId,
+      actorUserId: actorId ?? undefined,
       action: `SHOP_${action.toUpperCase().replace(/-/g, '_')}`,
       entityType: 'ShopOrder',
       entityId: id,
@@ -674,6 +738,7 @@ export class ShopOfficeService {
         status: move.to,
         number: order.number,
         saleOrderId: order.saleOrderId,
+        ...(actorId ? {} : { by: 'BUYER' }),
       },
     });
     const told = await this.orders.tellBuyer(order);
@@ -717,7 +782,7 @@ export class ShopOfficeService {
     );
     const now = new Date();
     // A hold past its time kept nothing (a cash order's lapses and the order
-    // waits for its call): it goes back, and the sale below must find the
+    // waits for the buyer's yes): it goes back, and the sale below must find the
     // stock on the shelf like any sale — NOT_ENOUGH_STOCK if it is gone.
     await tx.inventoryReservation.updateMany({
       where: { shopOrderId: o.id, status: 'ACTIVE', expiresAt: { lte: now } },

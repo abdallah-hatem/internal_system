@@ -34,28 +34,29 @@ const escapeHtml = (value: string) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 
+/** The shop's own address (`STORE_ORIGIN`): HTTPS, or this machine. Empty when it is neither. */
+export function storeOrigin(site: string | undefined): string {
+  if (!site) return '';
+  try {
+    const url = new URL(site);
+    const local =
+      url.protocol === 'http:' &&
+      ['localhost', '127.0.0.1'].includes(url.hostname);
+    return url.protocol === 'https:' || local ? url.origin : '';
+  } catch {
+    return '';
+  }
+}
+
 function trackingLink(
   site: string | undefined,
   locale: string,
   number: string,
 ) {
-  if (!site) return '';
-  try {
-    const url = new URL(site);
-    if (
-      url.protocol !== 'https:' &&
-      !(
-        url.protocol === 'http:' &&
-        ['localhost', '127.0.0.1'].includes(url.hostname)
-      )
-    )
-      return '';
-    return escapeHtml(
-      url.origin + '/' + locale + '/order/' + encodeURIComponent(number),
-    );
-  } catch {
-    return '';
-  }
+  const origin = storeOrigin(site);
+  return origin
+    ? escapeHtml(`${origin}/${locale}/order/${encodeURIComponent(number)}`)
+    : '';
 }
 
 export function orderText(order: Receipt, message: string, site?: string) {

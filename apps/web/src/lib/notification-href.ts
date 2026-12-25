@@ -76,6 +76,9 @@ export function notificationHref(
     case 'SHOP_ORDER_PLACED':
     case 'SHOP_PAYMENT_PROOF_SENT':
     case 'SHOP_PAYMENT_PROOF_LATE':
+    case 'SHOP_ORDER_CONFIRMED_BY_BUYER':
+    case 'SHOP_ORDER_CANCELLED_BY_BUYER':
+    case 'SHOP_ORDER_CONFIRM_SOLD_OUT':
       return payload.shopOrderId ? `/online-orders?order=${payload.shopOrderId}` : '/online-orders';
 
     case 'PAYMENT_RECEIVED':

@@ -24,7 +24,7 @@ import { OrderNo } from './order-no';
 import { ProofUpload } from './proof-upload';
 import { TripMeter } from './trip-meter';
 
-type OrderConfig = Pick<ShopConfig, 'instapay' | 'deliveryFees'> & Omit<ContactDetails, 'social'>;
+export type OrderConfig = Pick<ShopConfig, 'instapay' | 'deliveryFees'> & Omit<ContactDetails, 'social'>;
 
 const INSTAPAY_STEPS: ShopOrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID', 'SHIPPED', 'DELIVERED'];
 const COD_STEPS: ShopOrderStatus[] = ['AWAITING_CONFIRMATION', 'CONFIRMED', 'SHIPPED', 'DELIVERED'];
@@ -185,7 +185,7 @@ function HoldTimer({ until, skew }: { until: string; skew: number }) {
   );
 }
 
-function OrderSummary({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
+export function OrderSummary({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
   const t = useTranslations('order');
   const tc = useTranslations('checkout');
   const locale = useLocale() as Locale;
@@ -220,7 +220,7 @@ function OrderSummary({ order, config }: { order: PublicShopOrder; config: Order
 }
 
 /** WhatsApp with the order's number already written; the phone and the email under it. */
-function Help({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
+export function Help({ order, config }: { order: PublicShopOrder; config: OrderConfig }) {
   const t = useTranslations('order');
   const number = order.number;
   const wa = whatsappLink(config.whatsappNumber, t('helpMessage', { number }));

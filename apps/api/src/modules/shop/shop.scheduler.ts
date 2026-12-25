@@ -6,7 +6,7 @@ import { ShopOrdersService } from './shop-orders.service';
 /**
  * The clock behind a shop order's hold (BUSINESS_LOGIC §24): an InstaPay
  * order with no proof 20 minutes after placing expires and its units go back;
- * a cash order's units go back and it waits for its call. On a host
+ * a cash order's units go back and it waits for the buyer's yes. On a host
  * with a real process the cron runs it; on serverless `GET /jobs/sweep-holds`
  * does (the same call that sweeps the portal's holds), and every read of an
  * order or of stock expires lazily as well — the deadline is the rule, the job

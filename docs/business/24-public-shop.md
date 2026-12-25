@@ -115,7 +115,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     the cart. The pin of the last order is asked about there and sent only once confirmed.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
-- The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” while the team confirms it by phone. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh. On a phone only the step the order is at is named under the bars, and a delivered order's bars and dots are green (GUESS, 2026-12-24).
+- The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” and waits for the buyer to confirm it from our WhatsApp message. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh. On a phone only the step the order is at is named under the bars, and a delivered order's bars and dots are green (GUESS, 2026-12-24).
 
 ### Reaching the shop, and its pages
 
@@ -227,7 +227,8 @@ From the phone audit (2026-12-24); the details are GUESS.
   empty and the shop says nothing about it. It was 4,000 for part of that day. To turn it on: Website CMS → the shop's
   settings → Free delivery from, and say it again on the Delivery and returns page, whose sentence was removed.
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
-  number **and** the phone; either wrong is the same 404.
+  number **and** the phone; either wrong is the same 404. One exception (2026-12-25): the private link in our WhatsApp
+  message, below, which reached that phone already.
   GUESS 2026-12-24: the seven digits alone, or `SF3432333` without the dash, are read as `SF-3432333`; still only with the phone.
 - **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
 
@@ -235,18 +236,19 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 - **DECIDED 2026-12-17 (owner: "dont tell the user that a product is booked for him"):** the hold is internal. The
   buyer is never told items are held, reserved or booked for them — the site shows only a deadline to pay (InstaPay) or
-  that we will call to confirm (COD), and an expired order reads as cancelled for not being paid or confirmed in time.
+  that we will ask them on WhatsApp to confirm (COD), and an expired order reads as cancelled for not being paid or confirmed in time.
 
 - **DECIDED (owner 2026-12-17: "hold should be 20 mins only"):** an order holds its units for **20 minutes** from
   placing (`SHOP_HOLD_MINUTES`; it replaces the plan's 24 hours).
 - **InstaPay:** no proof within the 20 minutes → the order is **Expired** and the units go back on sale; the buyer is
   told. The site shows the time to pay as a countdown (mm:ss), the checkout note and the product page say minutes.
-- **Cash on delivery (GUESS 2026-12-17):** a 20-minute expiry would cancel every cash order the office does not call
+- **Cash on delivery (GUESS 2026-12-17):** a 20-minute expiry would cancel every cash order not confirmed
   within 20 minutes — every one placed at night. So a cash order is **not** expired by the clock: when its hold
   lapses the units go back on sale, but the order stays *Awaiting confirmation*. **Confirm** then takes the stock again
   at that moment, like any sale, and is refused `NOT_ENOUGH_STOCK` if it sold meanwhile — the office tells the buyer
   and cancels. The office list and detail say "stock no longer held — confirming re-checks it"; the buyer is shown no
-  deadline for a cash order (only that we will call).
+  deadline for a cash order (only that we will ask them to confirm). Asking on WhatsApp does not hold the units longer
+  (GUESS 2026-12-25).
 - The deadline is the rule, not the job: a hold past its time is not counted against stock even before anything marks
   it. The job marks it — an InstaPay order Expired, a cash order's units released — every 5 minutes on the
   server (`GET /jobs/sweep-holds` runs it by hand); and lazily
@@ -302,9 +304,27 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 ### Cash on delivery
 
-- GUESS: confirmed by phone. *Awaiting confirmation* → a partner calls → **Confirm** makes the sale (unpaid, on the held
-  units, or on the shelf again if its 20-minute hold lapsed — see the hold) → *Confirmed*. Nothing is prepared before
-  that call.
+- **The buyer confirms from WhatsApp (DECIDED 2026-12-25, owner: "better to send a whatsapp message and the user presses
+  confirm", "build the free version"; on the practice shop first; the details below are GUESS).** *Awaiting
+  confirmation* → a partner presses **Ask on WhatsApp** on the order and sends the message, already written: the items,
+  the total in cash, the address and a private link → the buyer opens the link and presses **Confirm order** → the sale
+  (unpaid, on the held units, or on the shelf again if the 20-minute hold lapsed — see the hold) → *Confirmed*. Nothing
+  is prepared before that.
+  - It is an ordinary message from the shop's phone. A button inside WhatsApp itself needs Meta's paid platform.
+  - It is a link in WhatsApp and not a button on the site, because opening it there proves the number is theirs.
+  - Opening the link changes nothing: WhatsApp opens it by itself to show a preview. Only the press confirms.
+  - The link opens one cash order and needs no phone. While the order waits it shows the phone and the address; after
+    that, neither. A wrong link, another order's or an InstaPay order's is the same "not found".
+  - **The address can be corrected** in the same step: city, street and notes. Another governorate has another fee, so
+    that is a message to us. The old address stays in the order's history. A changed city or street drops the map pin,
+    which pointed at the old place; a changed note keeps it.
+  - **The buyer can cancel** there while the order waits; it asks once more.
+  - Sold out meanwhile: the buyer is told to write to us, with no count, and the partners are told once per order.
+  - The sale is recorded under the partner who sent the message, else the longest-standing active core partner. The
+    history says the buyer did it.
+  - Two presses, two phones, or the buyer and a partner at the same moment: one of them counts, and there is one sale.
+  - After 3 hours without an answer the office shows **No reply**: call, send again or cancel. Nothing is cancelled alone.
+  - The office's own **Confirm** and **Cancel** stay, for a number without WhatsApp and for an answer by phone.
 - **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
   other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
   cash; when the courier pays S&F is not tracked in the first version.
@@ -354,7 +374,8 @@ From the phone audit (2026-12-24); the details are GUESS.
 ### Telling the buyer and the office
 
 - **Office (§10):** every active core partner gets `SHOP_ORDER_PLACED` and `SHOP_PAYMENT_PROOF_SENT` (the one that needs
-  action; `SHOP_PAYMENT_PROOF_LATE` when it came after the time to pay), in the bell and pushed, after the commit; a failure is logged and never fails the order.
+  action; `SHOP_PAYMENT_PROOF_LATE` when it came after the time to pay), and what a buyer does from the WhatsApp link: `SHOP_ORDER_CONFIRMED_BY_BUYER`,
+  `SHOP_ORDER_CANCELLED_BY_BUYER`, `SHOP_ORDER_CONFIRM_SOLD_OUT` (2026-12-25); in the bell and pushed, after the commit; a failure is logged and never fails the order.
 - **Buyer (decided 2026-12-20)** — one email per status change for orders with an email address, in the order's language (Arabic or English, from checkout):
   placed (with the InstaPay details), proof received, paid, payment not found (with the reason), confirmed, shipped,
   delivered, returned, cancelled (with the reason, and what happened to their money), expired.
@@ -372,14 +393,16 @@ From the phone audit (2026-12-24); the details are GUESS.
     `STORE_ORIGIN` (HTTPS or local development) and the order number alone. If the origin is missing
     or invalid the button is omitted. The buyer still needs their phone number to look up the order.
   - **WhatsApp:** every office action returns the message already written and a `https://wa.me/20…` link to the buyer;
-    the partner presses send. WhatsApp login and automatic WhatsApp updates are out of scope.
+    the partner presses send. The message that asks a cash order's buyer to confirm carries their private link (above).
+    WhatsApp login and automatic WhatsApp updates are out of scope.
   - The order page always shows the live status (number + phone).
+  - A cash order reads “Awaiting your confirmation” to its buyer and “To confirm” in the office (2026-12-25).
 
 ### Office catalog and order filters (2026-12-21)
 
 - The Website CMS Products tab lets core partners change publication, featured placement and the shop address independently. Its cover uses the primary upload's card image, then the original, with the first gallery photo as a fallback when there is no upload. Missing images show the empty state. Publishing a product does not open the store or checkout.
 - `GET /shop/orders` applies search, payment method (`COD` or `INSTAPAY`) and the date the order was placed. The periods `today`, `yesterday` and `week` use Cairo calendar days. Last 7 days includes today and the six preceding days.
-- The four counts in `meta.counts` cover all matching orders across pages before applying status. Payments to check counts submitted proofs, Calls to confirm counts cash orders awaiting confirmation, and To ship combines paid and confirmed orders. Status narrows the rows, pagination total and needs-action count. Clearing one filter preserves the others. Changing filters returns to page one.
+- The four counts in `meta.counts` cover all matching orders across pages before applying status. Payments to check counts submitted proofs, Orders to confirm counts cash orders awaiting confirmation, and To ship combines paid and confirmed orders. Status narrows the rows, pagination total and needs-action count. Clearing one filter preserves the others. Changing filters returns to page one.
 - Today's online sales is a separate shop-wide figure and stays unchanged when the list is filtered.
 
 ### Today's online sales (office heading)
@@ -422,7 +445,7 @@ Tested on a throwaway database on every push (`apps/site/tests/real-api/races.sp
 
 - Model: a new `ShopOrder` (+ lines, history events, payment proofs), **not** an extension of `OrderRequest` — GUESS,
   replacing the plan's guess: a request belongs to a portal shop owner with a login and a verified B2B customer; a
-  rider has neither until the office takes the money or confirms by phone. `inventory_reservations` gains a third
+  rider has neither until the office takes the money or the order is confirmed. `inventory_reservations` gains a third
   owner (`shop_order_id`; exactly one of the three, a check constraint).
 - Settings: on the `site_settings` singleton (InstaPay, cash on delivery and its cap, free delivery, fees per
   governorate, the static pages). `GET/PUT /website/shop-settings`. Seeded with **placeholder** InstaPay details marked

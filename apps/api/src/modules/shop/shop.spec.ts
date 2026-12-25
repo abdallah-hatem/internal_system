@@ -25,7 +25,13 @@ import { ShopOfficeController } from './shop-office.controller';
 import { ShopPublicController } from './shop-public.controller';
 import { ShopEmailService } from './shop-email.service';
 import { cancelMoney, cancelNote, readCancelNote } from './shop-cancel-money';
-import { buyerMessage, whatsappUrl, type MessageOrder } from './shop-messages';
+import {
+  buyerMessage,
+  confirmAskText,
+  whatsappUrl,
+  type MessageOrder,
+} from './shop-messages';
+import { storeOrigin } from './order-html';
 import {
   SHOP_MOVES,
   holdLapsed,
@@ -346,6 +352,85 @@ describe('buyer messages', () => {
     );
     expect(ar.text).toContain('جنيه');
     expect(ar.text).not.toContain('EGP');
+  });
+
+  describe('asking a cash order to confirm on WhatsApp', () => {
+    const link = 'https://shop.example/ar/confirm/SF-1234567#' + 'a'.repeat(32);
+    const order = {
+      number: 'SF-1234567',
+      buyerName: 'Ali',
+      total: '2625',
+      governorate: 'CAI',
+      city: 'Nasr City',
+      addressLine: '12 Abbas El Akkad St',
+      lines: [
+        { name: 'Y30 headset', nameAr: 'سماعة Y30', qty: 1 },
+        { name: 'Leg bag', nameAr: null, qty: 2 },
+      ],
+    };
+
+    it('says what is bought, the cash to pay, where it goes, and the link alone on its line', () => {
+      const en = confirmAskText({ ...order, locale: 'en' }, ctx, link);
+      expect(en).toContain('• Y30 headset × 1\n• Leg bag × 2');
+      expect(en).toContain('Total: 2,625.00 EGP, in cash on delivery');
+      expect(en).toContain('Address: Cairo, Nasr City, 12 Abbas El Akkad St');
+      expect(en.split('\n')).toContain(link);
+      const ar = confirmAskText({ ...order, locale: 'ar' }, ctx, link);
+      // A product with no Arabic name is said by the name it has.
+      expect(ar).toContain('• سماعة Y30 × 1\n• Leg bag × 2');
+      expect(ar).toContain('القاهرة، Nasr City');
+      expect(ar.split('\n')).toContain(link);
+      expect(ar).not.toContain('EGP');
+    });
+
+    it('never says the items are held, nor that we will call', () => {
+      for (const locale of ['ar', 'en'])
+        expect(confirmAskText({ ...order, locale }, ctx, link)).not.toMatch(
+          /held|reserved|stock|we will call|محجوز|حجز|المخزون|سنتصل/i,
+        );
+    });
+
+    it('a long order lists six and counts the rest, so the WhatsApp link stays short enough', () => {
+      const lines = Array.from({ length: 9 }, (_, i) => ({
+        name: `Part ${i + 1}`,
+        nameAr: null,
+        qty: 1,
+      }));
+      const en = confirmAskText({ ...order, lines, locale: 'en' }, ctx, link);
+      expect(en).toContain('• Part 6 × 1\n• and 3 more');
+      expect(en).not.toContain('Part 7');
+      const six = confirmAskText(
+        { ...order, lines: lines.slice(0, 6), locale: 'en' },
+        ctx,
+        link,
+      );
+      expect(six).not.toContain('more');
+    });
+
+    it('survives being put in a wa.me link whole, line breaks, # and all', () => {
+      const text = confirmAskText({ ...order, locale: 'ar' }, ctx, link);
+      const url = new URL(whatsappUrl('01012345678', text));
+      expect(url.hash).toBe('');
+      expect(url.searchParams.get('text')).toBe(text);
+    });
+
+    it("the shop's address is HTTPS or this machine, and nothing else", () => {
+      expect(storeOrigin('https://shop.example/any/path')).toBe(
+        'https://shop.example',
+      );
+      expect(storeOrigin('http://localhost:3162')).toBe(
+        'http://localhost:3162',
+      );
+      for (const bad of [
+        undefined,
+        '',
+        'shop.example',
+        'http://shop.example',
+        'javascript:alert(1)',
+        'http://localhost.evil.example',
+      ])
+        expect(storeOrigin(bad)).toBe('');
+    });
   });
 
   it('writes Arabic in Modern Standard Arabic, with InstaPay as إنستاباي (owner 2026-12-18)', () => {
@@ -757,6 +842,7 @@ describe('RateLimitGuard', () => {
           {} as never,
           {} as never,
           { place: () => Promise.reject(badRequest(code, code)) } as never,
+          {} as never,
         );
         await expect(
           controller.place({}, req as never, {} as never),

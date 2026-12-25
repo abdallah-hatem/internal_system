@@ -100,6 +100,31 @@ export const NOTIFICATION_MESSAGES = {
       body: '{total} جنيه',
     },
   },
+  // What the buyer of a cash order answered in the link they were sent on WhatsApp (owner 2026-12-25).
+  SHOP_ORDER_CONFIRMED_BY_BUYER: {
+    en: {
+      title: '{buyer} confirmed order {number}',
+      body: '{total} EGP in cash. Ready to prepare.',
+    },
+    ar: {
+      title: '{buyer} أكّد الطلب {number}',
+      body: '{total} جنيه نقدًا. جاهز للتجهيز.',
+    },
+  },
+  SHOP_ORDER_CANCELLED_BY_BUYER: {
+    en: { title: '{buyer} cancelled order {number}', body: '{total} EGP' },
+    ar: { title: '{buyer} ألغى الطلب {number}', body: '{total} جنيه' },
+  },
+  SHOP_ORDER_CONFIRM_SOLD_OUT: {
+    en: {
+      title: '{buyer} tried to confirm {number}, but {product} sold out',
+      body: 'Write to them, then cancel the order.',
+    },
+    ar: {
+      title: '{buyer} حاول تأكيد الطلب {number}، لكن {product} نفد',
+      body: 'راسله ثم ألغِ الطلب.',
+    },
+  },
   LOW_STOCK_DETECTED: {
     en: { title: 'Low stock detected: {products}' },
     ar: { title: 'مخزون منخفض: {products}' },

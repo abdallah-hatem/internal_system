@@ -23,7 +23,9 @@
  * POST /__mock/products/:slug { stockBand?, priceEgp?, images?, gone? }, POST /__mock/categories [ShopCategory…] (answered as
  * they are, null goes back to the products'; the mock cannot look inside a photo, so its own never say where the product is), POST /__mock/account { delivery, orders } (what a signed-in
  * shopper's history answers; the ticket itself is not checked here).
+ * The key of a cash order's WhatsApp link is `confirmKeyOf(number)` here; the real one is made from the order's id and a secret.
  */
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import {
   createShopOrderSchema,
@@ -34,11 +36,15 @@ import {
   SHOP_LATE_PROOF_DAYS,
   SHOP_MAX_QTY_PER_LINE,
   SHOP_PROOF_MAX_BYTES,
+  shopConfirmAnswerSchema,
+  shopConfirmOpenSchema,
   shopPaymentProofFieldsSchema,
   shopProductQuerySchema,
   type PublicShopOrder,
   type ShopCategory,
   type ShopConfig,
+  type ShopConfirmAnswer,
+  type ShopConfirmView,
   type ShopOrderStatus,
   type ShopPriceChanged,
   type ShopProduct,
@@ -84,7 +90,9 @@ const money = (p: number) => (p / 100).toFixed(2);
 
 /** What the API works out as it answers is worked out here too, never stored. */
 type Derived = 'readAt' | 'paidLate' | 'lateProofUntil' | 'cancelMoney';
-type MockOrder = Omit<PublicShopOrder, Derived> & { phone: string; key: string; expiredAt: number | null; moneySentBack: boolean };
+type MockOrder = Omit<PublicShopOrder, Derived> & { phone: string; line: string; notes: string | null; key: string; expiredAt: number | null; moneySentBack: boolean };
+
+const confirmKeyOf = (number: string) => createHash('sha256').update(number).digest('hex').slice(0, 32);
 
 /** As the API's `lateProofUntil`: until when an expired InstaPay order still takes the picture of its transfer. */
 function lateProofUntil(o: MockOrder): string | null {
@@ -136,6 +144,8 @@ export function createMockApi() {
   function publicOrder(o: MockOrder): PublicShopOrder {
     const rest: Partial<MockOrder> = { ...o };
     delete rest.phone;
+    delete rest.line;
+    delete rest.notes;
     delete rest.key;
     delete rest.expiredAt;
     delete rest.moneySentBack;
@@ -147,6 +157,12 @@ export function createMockApi() {
     const o = orders.get(normaliseShopOrderNumber(decodeURIComponent(number)));
     return o && phone && o.phone === phone ? o : null;
   };
+
+  /** As ShopConfirmService: the phone and the address only while the order waits for its buyer. */
+  const confirmView = (o: MockOrder): ShopConfirmView => ({
+    order: publicOrder(o),
+    delivery: o.status === 'AWAITING_CONFIRMATION' ? { phone: o.phone, line: o.line, notes: o.notes } : null,
+  });
 
   async function handle(req: Request): Promise<MockResponse> {
     const url = new URL(req.url);
@@ -187,7 +203,7 @@ export function createMockApi() {
       o.expiredAt = status === 'EXPIRED' ? Date.now() - daysAgo * 86_400_000 : null;
       o.reason = reason ?? null;
       o.timeline.push({ status, at: new Date().toISOString() });
-      // As the API: only an InstaPay order awaiting payment shows a deadline; a cash order waits for its call.
+      // As the API: only an InstaPay order awaiting payment shows a deadline; a cash order waits for the buyer's yes.
       o.holdExpiresAt = status === 'AWAITING_PAYMENT' ? new Date(Date.now() + SHOP_HOLD_MINUTES * 60e3).toISOString() : null;
       return { status: 200, body: publicOrder(o) };
     }
@@ -304,6 +320,8 @@ export function createMockApi() {
         proofsSent: 0,
         timeline: [{ status, at: now.toISOString() }],
         phone: body.buyer.phone,
+        line: body.address.line,
+        notes: body.address.notes ?? null,
         key: body.idempotencyKey,
         expiredAt: null, moneySentBack: false,
       };
@@ -337,6 +355,23 @@ export function createMockApi() {
       o.holdExpiresAt = null;
       o.timeline.push({ status: 'PAYMENT_SUBMITTED', at: new Date().toISOString() });
       return ok(publicOrder(o));
+    }
+    if (method === 'POST' && (m = path.match(/^\/public\/shop\/orders\/([^/]+)\/confirmation(\/open)?$/))) {
+      const raw: unknown = await req.json().catch(() => null);
+      const answering = !m[2];
+      const parsed = answering ? shopConfirmAnswerSchema.safeParse(raw) : shopConfirmOpenSchema.safeParse(raw);
+      if (!parsed.success) return zodRefusal(parsed.error.issues);
+      const o = orders.get(normaliseShopOrderNumber(decodeURIComponent(m[1]!)));
+      if (!o || o.paymentMethod !== 'COD' || parsed.data.key !== confirmKeyOf(o.number)) return notFound('shopOrder', 'Shop order not found');
+      if (answering && o.status === 'AWAITING_CONFIRMATION') {
+        const { answer, address } = parsed.data as ShopConfirmAnswer;
+        const sold = o.lines.find((l) => products.find((p) => p.id === l.productId)?.stockBand === 'OUT_OF_STOCK');
+        if (answer === 'CONFIRM' && sold) return refuse('SHOP_CONFIRM_SOLD_OUT', `${sold.name} sold out before order ${o.number} was confirmed.`, { product: sold.name });
+        if (answer === 'CONFIRM' && address) Object.assign(o, { city: address.city, line: address.line, notes: address.notes ?? null });
+        o.status = answer === 'CONFIRM' ? 'CONFIRMED' : 'CANCELLED';
+        o.timeline.push({ status: o.status, at: new Date().toISOString() });
+      }
+      return ok(confirmView(o));
     }
     // Nest's own 404 for a path with no route: no shop code, which the site reads as the generic error.
     return { status: 404, body: { error: { code: 'Not Found', message: `Cannot ${method} /api/v1${path}` } } };

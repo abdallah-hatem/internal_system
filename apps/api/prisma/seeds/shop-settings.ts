@@ -53,7 +53,7 @@ We work from Cairo and deliver across Egypt. If you are not sure what fits your 
   deliveryReturnsEn: `Delivery time
 - Cairo: 1 to 3 days.
 - Other governorates: 3 to 7 days.
-The days count from when we confirm your order: after our call for a cash order, after we check your transfer for InstaPay.
+The days count from when we confirm your order: when you confirm it from our WhatsApp message for a cash order, after we check your transfer for InstaPay.
 
 Delivery fee
 The fee depends on your governorate. You see it on the product page and before you place the order.
@@ -76,7 +76,7 @@ We send the price of the item by InstaPay within 7 days of receiving it back and
   deliveryReturnsAr: `مدة التوصيل
 - القاهرة: من يوم إلى 3 أيام.
 - المحافظات الأخرى: من 3 إلى 7 أيام.
-تُحسب الأيام من تأكيد طلبك: بعد اتصالنا بك في الدفع عند الاستلام، وبعد مراجعة التحويل في الدفع عبر إنستاباي.
+تُحسب الأيام من تأكيد طلبك: عند تأكيدك له من رسالتنا على واتساب في الدفع عند الاستلام، وبعد مراجعة التحويل في الدفع عبر إنستاباي.
 
 رسوم التوصيل
 تختلف الرسوم حسب المحافظة، وتظهر لك في صفحة المنتج وقبل تأكيد الطلب.
@@ -156,7 +156,7 @@ Paying by InstaPay
 Send the exact total, then upload a picture of the transfer within 20 minutes of placing the order, or the order is cancelled. We check that the money arrived before we prepare the order. If you already sent the money and the time ran out, do not pay again. Send us the picture with your order number.
 
 Paying in cash
-We call you to confirm the order before it ships. If we cannot reach you, we may cancel it. Have the exact amount ready when it arrives.
+We send you a WhatsApp message with a link, and you confirm the order there before it ships. If this number has no WhatsApp, we call you. If we get no answer, we may cancel it. Have the exact amount ready when it arrives.
 
 Changing or cancelling
 Message us before the order ships and we will change or cancel it. If you have already paid, we send the money back by InstaPay.
@@ -179,7 +179,7 @@ Our return rules are on the Delivery & returns page. Nothing here takes away the
 حوّل الإجمالي بالضبط، ثم ارفع صورة التحويل خلال 20 دقيقة من تأكيد الطلب، وإلا يُلغى الطلب. نتأكد من وصول المبلغ قبل تجهيز الطلب. إذا كنت قد حوّلت المبلغ وانتهى الوقت، فلا تدفع مرة أخرى، وأرسل إلينا الصورة مع رقم طلبك.
 
 الدفع عند الاستلام
-نتصل بك لتأكيد الطلب قبل شحنه. وإذا لم نتمكن من الوصول إليك، فقد نلغيه. جهّز المبلغ المطلوب عند وصول الطلب.
+نرسل إليك رسالة على واتساب فيها رابط، وتؤكد الطلب منه قبل شحنه. وإذا لم يكن على هذا الرقم واتساب، فسنتصل بك. وإذا لم يصلنا رد، فقد نلغي الطلب. جهّز المبلغ المطلوب عند وصول الطلب.
 
 التعديل والإلغاء
 راسلنا قبل شحن الطلب لتعديله أو إلغائه. وإذا كنت قد دفعت، نعيد إليك المبلغ عبر إنستاباي.

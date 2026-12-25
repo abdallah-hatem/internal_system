@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * A rider's order status, in words and in the tone of what it asks of the
- * office: amber where a partner has to act (a proof to check, a call to make),
+ * office: amber where a partner has to act (a proof to check, an order to confirm),
  * cobalt while it waits on the buyer or the courier, emerald once the money is
  * in or the parcel delivered, rose where it ended badly, muted when it lapsed.
  */

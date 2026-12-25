@@ -9,7 +9,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
 
 /** The clock, read again every 15 seconds while something on screen counts down a 20-minute hold. */
-function useMinuteClock() {
+export function useMinuteClock() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15_000);

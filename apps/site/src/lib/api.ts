@@ -4,6 +4,8 @@ import type {
   PublicShopOrder,
   ShopCategory,
   ShopConfig,
+  ShopConfirmAnswer,
+  ShopConfirmView,
   ShopProduct,
   ShopProductSort,
 } from '@sf/shared';
@@ -112,6 +114,14 @@ export function productQueryString(q: ProductListQuery): string {
   return s ? `?${s}` : '';
 }
 
+const confirmation = (number: string, step: '' | '/open', body: object) =>
+  request<{ data: ShopConfirmView }>(`/public/shop/orders/${encodeURIComponent(number)}/confirmation${step}`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(data);
+
 export const api = {
   config: (opts?: ReadOpts) => request<{ data: ShopConfig }>('/public/shop/config', readInit(opts)).then(data),
 
@@ -140,6 +150,11 @@ export const api = {
       `/public/shop/orders/${encodeURIComponent(number)}?phone=${encodeURIComponent(phone)}`,
       { cache: 'no-store' },
     ).then(data),
+
+  /** The order behind the link in our WhatsApp message. Its key is that link's own; opening changes nothing. */
+  openConfirmation: (number: string, key: string) => confirmation(number, '/open', { key }),
+
+  answerConfirmation: (number: string, answer: ShopConfirmAnswer) => confirmation(number, '', answer),
 
   sendProof: (number: string, fields: { file: File; phone: string; reference?: string }) => {
     const form = new FormData();

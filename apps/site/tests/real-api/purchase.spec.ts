@@ -1,6 +1,6 @@
 import { advancePhone } from '../checkout-steps';
 import { expect, test, type Page } from '@playwright/test';
-import { body, office, PNG, product, SLUG } from './support';
+import { API, body, office, PNG, product, SLUG } from './support';
 
 /**
  * A rider buys on the real site against the real API, the way a person does —
@@ -111,6 +111,50 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
   await shot(page, 'instapay-7-paid', p);
 });
 
+test('Cash on delivery: the buyer confirms from our WhatsApp link, on another device, with the address corrected', async ({ page, browser, request }, info) => {
+  const p = info.project.name;
+  const phone = `010${String(Date.now()).slice(-8)}`;
+  const y30 = await product(request, SLUG.y30);
+  const o = await office(request);
+  const shelfBefore = await o.stock(y30.id);
+
+  await toCheckout(page, phone, p, 'link');
+  await advancePhone(page, 0);
+  await page.getByRole('radio', { name: /الدفع عند الاستلام/ }).check();
+  await advancePhone(page, 1);
+  await page.getByRole('button', { name: 'تأكيد الطلب' }).click();
+  await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
+  const number = decodeURIComponent(page.url().split('/').pop()!);
+  placed.push(number);
+
+  const before = await o.orderByNumber(number);
+  await o.act(number, 'confirm-asked');
+  expect((await o.orderByNumber(number)).confirmAskedAt).toBeTruthy();
+  const other = await browser.newContext({ locale: 'ar-EG', viewport: page.viewportSize() });
+  const buyer = await other.newPage();
+  await buyer.goto(await o.confirmLink(number));
+  // WhatsApp's preview opens it too: nothing is confirmed by looking.
+  await expect(buyer.getByTestId('confirm-order')).toBeVisible();
+  expect((await o.orderByNumber(number)).status).toBe('AWAITING_CONFIRMATION');
+  await buyer.getByRole('button', { name: 'تعديل العنوان' }).click();
+  await buyer.getByLabel(/العنوان بالتفصيل/).fill('٧ شارع مكرم عبيد، الدور الثاني');
+  await buyer.getByTestId('confirm-order').click();
+  await expect(buyer.getByTestId('confirm-done')).toBeVisible();
+  await other.close();
+
+  const after = await o.orderByNumber(number);
+  expect([after.status, after.addressLine, after.totalEgp]).toEqual(['CONFIRMED', '٧ شارع مكرم عبيد، الدور الثاني', before.totalEgp]);
+  expect(after.deliveryPin ?? null).toBeNull();
+  expect((await orderAlerts(o, after.id)).sort()).toEqual(['SHOP_ORDER_CONFIRMED_BY_BUYER', 'SHOP_ORDER_PLACED']);
+  expect(await o.stock(y30.id)).toBe(shelfBefore - 1);
+  // The office pressing Confirm now is refused: there is one sale.
+  const again = await request.post(`${API}/shop/orders/${after.id}/confirm`, { headers: o.headers, data: { version: after.version } });
+  expect(again.status()).toBeGreaterThanOrEqual(400);
+  expect(await o.stock(y30.id)).toBe(shelfBefore - 1);
+  await o.giveBack(number);
+  expect(await o.stock(y30.id)).toBe(shelfBefore);
+});
+
 test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash equals the goods, the fee is other income', async ({ page, request }, info) => {
   const p = info.project.name;
   const phone = `011${String(Date.now()).slice(-8)}`;
@@ -127,7 +171,7 @@ test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash 
   await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
   const number = decodeURIComponent(page.url().split('/').pop()!);
   placed.push(number);
-  await expect(page.getByTestId('order-status')).toContainText('في انتظار اتصالنا');
+  await expect(page.getByTestId('order-status')).toContainText('في انتظار تأكيدك');
   await shot(page, 'cod-5-placed', p);
 
   const { order: confirmed } = await o.act(number, 'confirm');

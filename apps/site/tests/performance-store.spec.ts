@@ -46,7 +46,7 @@ test('phone lookup protects the receipt, then shows COD confirmation, shipping a
   await page.fill('#lk-phone', phone);
   await page.locator('.lookup-form button').click();
   await expect(page).toHaveURL(/\/en\/order\/SF-90871$/);
-  await expect(page.getByTestId('order-status')).toContainText('Awaiting our call');
+  await expect(page.getByTestId('order-status')).toContainText('Awaiting your confirmation');
   if (page.viewportSize()!.width < 900) {
     await expect(page.locator('.tracking-title')).toContainText('Order received');
     await expect(page.locator('.order-balance')).toContainText('1,575.00');

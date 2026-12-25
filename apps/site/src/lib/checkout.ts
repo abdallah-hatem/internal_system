@@ -1,4 +1,4 @@
-import { createShopOrderSchema, type CreateShopOrder, type DeliveryPin, type ShopPaymentMethod } from '@sf/shared';
+import { createShopOrderSchema, shopConfirmAnswerSchema, type CreateShopOrder, type DeliveryPin, type ShopPaymentMethod } from '@sf/shared';
 import type { CartLine } from './cart';
 
 export type CheckoutField = 'name' | 'phone' | 'governorate' | 'city' | 'line' | 'notes' | 'email' | 'paymentMethod' | 'lines';
@@ -67,6 +67,19 @@ export function buildOrder(input: CheckoutInput, lines: CartLine[], idempotencyK
   }
   if (signedIn && !input.email.trim()) errors.email = 'required';
   return { ok: false, errors };
+}
+
+export type AddressErrors = Partial<Record<'city' | 'line' | 'notes', FieldMessage>>;
+
+/** An address corrected from the WhatsApp link: the same rules and words as at checkout. */
+export function addressErrors(a: Pick<CheckoutInput, 'city' | 'line' | 'notes'>): AddressErrors {
+  const parsed = shopConfirmAnswerSchema.shape.address.safeParse({ city: a.city, line: a.line, notes: a.notes.trim() || undefined });
+  const errors: AddressErrors = {};
+  for (const issue of parsed.error?.issues ?? []) {
+    const field = issue.path[0] as keyof AddressErrors;
+    errors[field] ??= messageFor(field, issue.code, { ...EMPTY_CHECKOUT, ...a });
+  }
+  return errors;
 }
 
 /** As the form reads, from the top: the first mistake is the one the buyer meets first. */

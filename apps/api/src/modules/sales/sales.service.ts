@@ -1367,10 +1367,14 @@ export class SalesService {
     return { order, confirmed, paid, settled };
   }
 
-  /** After `createConfirmedWithin` committed: the audit rows, the low-stock alert and the news — each once. */
+  /**
+   * After `createConfirmedWithin` committed: the audit rows, the low-stock alert and the news — each once. `news` false
+   * when the caller tells the partners itself: a sale the buyer confirmed is not one a partner made.
+   */
   async announceCreated(
     outcome: Awaited<ReturnType<SalesService['createConfirmedWithin']>>,
     actorId: string,
+    news = true,
   ) {
     await this.audit.log({
       actorUserId: actorId,
@@ -1379,7 +1383,7 @@ export class SalesService {
       entityId: outcome.order.id,
       afterJson: outcome.order,
     });
-    return this.afterConfirmedAndPaid(outcome, actorId);
+    return this.afterConfirmedAndPaid(outcome, actorId, news);
   }
 
   /**
@@ -1547,6 +1551,7 @@ export class SalesService {
       settled: T;
     },
     actorId: string,
+    news = true,
   ) {
     await this.logConfirmed(outcome.confirmed);
     if (outcome.paid) await this.payments.logRecorded(outcome.paid, actorId);
@@ -1555,7 +1560,7 @@ export class SalesService {
       this.notifications,
       outcome.confirmed.lowStock,
     );
-    await this.announceSale(outcome.settled.id, actorId);
+    if (news) await this.announceSale(outcome.settled.id, actorId);
     if (outcome.paid) {
       await this.payments.announcePayment(outcome.paid.payment.id, actorId);
     }

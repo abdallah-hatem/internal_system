@@ -48,6 +48,7 @@ model User {
   profitDraws           ProfitDraw[]             @relation("ProfitDrawPartner")
   saleOrders            SaleOrder[]              @relation("CreatedSaleOrderUser")
   shopOrderEvents       ShopOrderEvent[]         @relation("ShopOrderEventUser")
+  shopConfirmsAsked     ShopOrder[]              @relation("ShopConfirmAskedUser")
   payments              Payment[]                @relation("CreatedPaymentUser")
   productRequests       ProductRequest[]         @relation("CreatedProductRequestUser")
   financialTransactions FinancialTransaction[]   @relation("LedgerActor")
@@ -2362,12 +2363,16 @@ model ShopOrder {
   reason         String?
   customerId     String?           @map("customer_id") @db.Uuid
   saleOrderId    String?           @unique @map("sale_order_id") @db.Uuid
+  /// Cash on delivery: when a partner last sent the WhatsApp message asking the buyer to confirm, and who.
+  confirmAskedAt   DateTime?       @map("confirm_asked_at") @db.Timestamptz()
+  confirmAskedById String?         @map("confirm_asked_by") @db.Uuid
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
   version        Int               @default(1)
 
   customer     Customer?              @relation(fields: [customerId], references: [id])
   saleOrder    SaleOrder?             @relation(fields: [saleOrderId], references: [id])
+  confirmAskedBy User?                @relation("ShopConfirmAskedUser", fields: [confirmAskedById], references: [id])
   lines        ShopOrderLine[]
   events       ShopOrderEvent[]
   proofs       ShopPaymentProof[]
