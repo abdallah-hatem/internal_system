@@ -16,8 +16,8 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 **The store's category cards: Big product** — 2026-12-25, owner: "i dont like the categories cards in store its small and
 not cool", then "go A finish and ship". Guesses marked in §24.
 
-- Red and light grey panels with a product coming out of the top and the name big. The rows are always full, whatever the
-  number of categories.
+- Red and light grey panels with a product coming out of the top and the name big. A phone has one row that swipes; on a
+  computer the rows are always full, whatever the number of categories.
 - The picture is the main photo of the category's first product that has one, in the shop's order, so it follows the stock.
   Nothing to upload and no new field in the database.
 - A photo with its background is shown as a framed print; with no photo the card shows its icon.

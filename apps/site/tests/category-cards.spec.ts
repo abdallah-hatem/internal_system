@@ -35,23 +35,28 @@ const measure = (page: Page) =>
 test.beforeEach(({ page }) => page.route('https://photos.test/**', (r) => r.fulfill({ contentType: 'image/png', body: PIXEL })));
 test.afterAll(() => set(null));
 
-/** Owner 2026-12-25, "A, Big product": the rows are always full, the product comes out of the top, and the name is never under it. */
-const ROWS = { phone: { 1: [1], 2: [1, 1], 3: [1, 1, 1], 4: [1, 1, 2], 5: [1, 1, 2, 1], 6: [1, 1, 2, 2] }, computer: { 1: [1], 2: [2], 3: [3], 4: [4], 5: [3, 2], 6: [3, 3] } };
+/**
+ * Owner 2026-12-25, "A, Big product": the product comes out of the top, and the name is never under it. A computer's rows
+ * are always full; a phone has one row that swipes ("in mobile i think we should have categories slider").
+ */
+const ROWS = { phone: { 1: [1], 2: [2], 3: [3], 4: [4], 6: [6] }, computer: { 1: [1], 2: [2], 3: [3], 4: [4], 5: [3, 2], 6: [3, 3] } };
 test('one to six categories fill their rows, in both languages', async ({ page }, info) => {
   test.setTimeout(900_000);
-  const rows = ROWS[info.project.name.startsWith('phone') ? 'phone' : 'computer'];
+  const phone = info.project.name.startsWith('phone');
+  const rows = ROWS[phone ? 'phone' : 'computer'];
   for (const [count, expected] of Object.entries(rows)) {
     for (const locale of ['en', 'ar']) {
       await open(page, locale, Array.from({ length: Number(count) }, (_, i) => category(i + 1, i === 3 ? LONG : {})));
       const cards = await measure(page);
-      const wrap = await page.locator('.cats').evaluate((e) => ({ left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right) }));
+      const wrap = await page.locator('.sec-h').first().evaluate((e) => ({ left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right) }));
       const tops = [...new Set(cards.map((c) => c.card.top))];
       const what = `${count} ${locale}`;
       expect(tops.map((t) => cards.filter((c) => c.card.top === t).length), what).toEqual(expected);
       for (const t of tops) {
         const row = cards.filter((c) => c.card.top === t);
-        expect(Math.min(...row.map((c) => c.card.left)), what).toBeCloseTo(wrap.left, -0.5);
-        expect(Math.max(...row.map((c) => c.card.right)), what).toBeCloseTo(wrap.right, -0.5);
+        const swipes = phone && row.length > 1;
+        if (!swipes || locale === 'en') expect(Math.min(...row.map((c) => c.card.left)), what).toBeCloseTo(wrap.left, -0.5);
+        if (!swipes || locale === 'ar') expect(Math.max(...row.map((c) => c.card.right)), what).toBeCloseTo(wrap.right, -0.5);
         // What comes out of the top meets neither the row above nor the heading.
         const above = Math.max(await page.locator('#cats-h').evaluate((e) => e.getBoundingClientRect().bottom + scrollY), ...cards.filter((c) => c.card.top < t).map((c) => c.card.bottom));
         for (const c of row) expect(c.pic.top, what).toBeGreaterThan(above);
@@ -71,6 +76,16 @@ test('one to six categories fill their rows, in both languages', async ({ page }
         }),
       );
       for (const l of laid) expect(l, what).toBe('0.10,0.20,0.80,0.50');
+      if (phone && cards.length > 1) {
+        // Part of the second card shows, so it is plain that there is more; a swipe reaches the last one whole.
+        const [second, last] = [page.locator('.cat').nth(1), page.locator('.cat').last()];
+        const seen = await second.evaluate((e) => { const r = e.getBoundingClientRect(); return Math.min(r.right, innerWidth) - Math.max(r.left, 0); });
+        expect(seen, what).toBeGreaterThan(30);
+        expect(seen, what).toBeLessThan(150);
+        await page.locator('.cats').evaluate((r) => r.scrollTo({ left: getComputedStyle(r).direction === 'rtl' ? -r.scrollWidth : r.scrollWidth, behavior: 'instant' }));
+        const box = await last.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; });
+        expect(box[0]! >= 0 && box[1]! <= 390, what).toBe(true);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), what).toBeLessThanOrEqual(0);
     }
   }

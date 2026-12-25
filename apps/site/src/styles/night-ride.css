@@ -456,9 +456,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 .shop-select { cursor: pointer; justify-content: space-between; text-align: start; }
 .shop-select[data-placeholder] { color: var(--mut); }
 .shop-select:disabled { opacity: .6; cursor: not-allowed; }
-/* It is its own field, so the ring above is its focus too. */
-.shop-select:focus-visible { outline: none; }
-.shop-select[data-state="open"]:not(.bad) { border-color: var(--fg); box-shadow: 0 0 0 1.5px var(--fg); }
+/* No ring, open or focused (owner 2026-12-25): the arrow turns, and by keyboard the edge gets brighter. */
+.shop-select:focus-within { outline: none; box-shadow: none; }
+.shop-options:focus-visible { outline: none; }
+.shop-select:not(.bad):focus-within { border-color: var(--line2); }
+.shop-select:not(.bad, [data-pressed]):focus-visible { border-color: var(--fg); }
 .shop-select[data-state="open"] .ic { transform: rotate(180deg); }
 .shop-options {
   z-index: 100; width: var(--radix-select-trigger-width);

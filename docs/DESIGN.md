@@ -141,7 +141,9 @@ night ride design I love it". The mockup is deleted; the shop itself (`apps/site
   always in words (never a count), a big search under the hero on a phone.
 - **Category cards (owner 2026-12-25, "Big product" of three):** flat panels, `--red-fill` and `--steel` in turn, no border
   or gradient. The product comes out of the top, the name is upright Barlow Condensed (Cairo in Arabic) under it, never
-  over it. Section headings are straight, in the text font.
+  over it. Section headings are straight, in the text font. On a phone they swipe in one row, like the banners.
+- **Dropdowns in the store (owner 2026-12-25):** no focus ring, open or closed: the arrow turns, and only by keyboard the
+  edge gets brighter. Pressing an open one closes it, by finger too. The open list never sticks out past the page's edge.
 - **The InstaPay pay page is calm:** glow on the amount only; copy buttons, hold timer, upload, "what happens next",
   "we never ask for a card number, password or OTP".
 - **Motion:** the rev sweep plays once on load; parallax by layer; all of it off under `prefers-reduced-motion`, where

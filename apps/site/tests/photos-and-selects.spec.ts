@@ -34,6 +34,47 @@ test('missing photos and catalog sorting', async ({ page }, info) => {
   await expect(page.locator('.sum .tot .money')).toContainText('1,575.00');
 });
 
+/** Owner 2026-12-25: "pressing a dropdown again should close it not reopen it", "i dont want the focus ring in dropdowns". */
+test('pressing an open dropdown closes it, by finger and by mouse, and it never has a ring', async ({ page, hasTouch }) => {
+  await page.goto('/en/products');
+  const sort = page.locator('#sort');
+  const press = async (x?: number, y?: number) => {
+    const b = (await sort.boundingBox())!;
+    const [px, py] = [x ?? b.x + b.width / 2, y ?? b.y + b.height / 2];
+    await (hasTouch ? page.touchscreen.tap(px, py) : page.mouse.click(px, py));
+    // Long enough for a press to have closed the list and opened it again.
+    await page.waitForTimeout(400);
+  };
+  const is = (state: string) => expect(sort).toHaveAttribute('data-state', state);
+  const ring = () => sort.evaluate((e) => { const s = getComputedStyle(e); return [s.boxShadow, s.outlineStyle, s.borderTopColor].join(' '); });
+  await expect(async () => { await press(); await is('open'); }).toPass();
+  const open = await ring();
+  await press();
+  await is('closed');
+  const shut = await ring();
+  await press();
+  await is('open');
+  // Closed by a press elsewhere, the next press on it opens it at once.
+  await press(8, 200);
+  await is('closed');
+  await press();
+  await is('open');
+  await page.getByRole('option', { name: 'Newest' }).click();
+  await expect(sort).toContainText('Newest');
+  await is('closed');
+  const plain = await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); const s = getComputedStyle(document.querySelector('#sort')!); return [s.boxShadow, s.outlineStyle, s.borderTopColor].join(' '); });
+  expect([open, shut]).toEqual([plain, plain]);
+  // By keyboard its edge alone says where you are.
+  await sort.focus();
+  await page.keyboard.press('Enter');
+  await is('open');
+  await page.keyboard.press('Escape');
+  await is('closed');
+  await expect(sort).toBeFocused();
+  expect(await sort.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none');
+  expect(await ring()).not.toBe(plain);
+});
+
 test('product cards align text, stock, price and actions across rows', async ({ page }) => {
   for (const locale of ['en', 'ar']) {
     await page.goto('/' + locale + '/products');

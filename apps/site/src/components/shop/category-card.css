@@ -2,9 +2,10 @@
  * The home page's categories. --stage is how tall the product may be, --pop how much of it is above the panel, --cap
  * how big a short name gets. The panel grows with a name that needs more lines; nothing is ever laid over it.
  *
- * Phones: the first two have a row each, the rest go in pairs, and an odd one at the end has its own row.
+ * Phones: one row that swipes, like the banners (owner 2026-12-25). The next card shows at the edge; when there are too
+ * few to swipe they share the width. The room above and below is inside the row, or it would cut what comes out.
  */
-.cats { --stage: 154px; --pop: 34px; --cap: 58px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--pop) + 9px) 10px; padding-top: calc(var(--pop) + 6px); }
+.cats { --stage: 154px; --pop: 34px; --cap: 58px; display: flex; gap: 10px; padding-top: calc(var(--pop) + 6px); }
 .cat {
   --pad: 16px;
   position: relative; container-type: inline-size; min-width: 0; border-radius: 16px;
@@ -37,14 +38,12 @@ html[lang="ar"] .cat b { --em: 0.6; --most: min(12cqw, calc(var(--cap) * 0.73));
 .cat-icon .ic { font-size: 100cqh; }
 
 @media (max-width: 899.98px) {
-  .cat:last-child:nth-child(odd) { grid-column: 1 / -1; --at: end; }
-}
-@media (max-width: 599.98px) {
-  .cat:nth-child(-n + 2) { grid-column: 1 / -1; --at: end; }
+  .cats { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -18px 6px; padding-inline: 18px; padding-bottom: 8px; scroll-padding-inline: 18px; }
+  .cat { flex: 1 0 min(80%, 320px); scroll-snap-align: start; --at: end; }
 }
 @media (min-width: 900px) {
   /* Three to a row, or four when there are four. What is left shares the last row, so there is never a hole. */
-  .cats { --stage: 244px; --pop: 46px; --cap: 52px; display: flex; flex-wrap: wrap; gap: calc(var(--pop) + 18px) 16px; padding-top: calc(var(--pop) + 10px); }
+  .cats { --stage: 244px; --pop: 46px; --cap: 52px; flex-wrap: wrap; gap: calc(var(--pop) + 18px) 16px; padding-top: calc(var(--pop) + 10px); }
   .cat { --pad: 20px; flex: 1 1 30%; border-radius: 18px; padding-bottom: 16px; }
   .cat b { --least: 30px; }
   html[lang="ar"] .cat b { --least: 24px; }

@@ -297,7 +297,7 @@
   }
   html[lang] :is(.lookup-page,.order-page,.account-page) .perf-label { font-size: 12px; }
   .catalogue-head .h-srch { height: 46px; background: var(--field); border-color: var(--line2); --pad: 12px; }
-  .catalogue .tools { gap: 4px; margin-block: 12px 10px; grid-template-columns: minmax(0,1fr); }
+  .catalogue .tools { gap: 12px; margin-block: 14px; grid-template-columns: minmax(0,1fr); }
   .catalogue .chip { border-radius: 12px; font-size: 13px; padding-inline: 15px; }
   .catalogue-bar,.catalogue-count { display: flex; align-items: center; gap: 8px; }
   .catalogue-bar { justify-content: space-between; }

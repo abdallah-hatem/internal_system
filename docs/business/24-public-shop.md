@@ -41,8 +41,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   without naming the category. A published product with no price says so on its card.
 - **The category cards — DECIDED 2026-12-25** (owner: "i dont like the categories cards in store its small and not cool",
   then picked "A", Big product, from pictures). Red and light grey panels in turn, the name big, a product coming out of
-  the top. On a phone the first two have a row each, the rest go in pairs, and an odd last one has its own row. On a
-  computer there are three to a row, or four when there are four, and what is left shares the last row.
+  the top. On a phone they are one row that swipes, with part of the next one showing (owner, the same day: "in mobile
+  i think we should have categories slider not vertical cards"). On a computer there are three to a row, or four when there are four, and what is left shares the last row.
   - The picture is automatic: the main photo of the category's first product in the shop's own order (sold out last,
     starred first). It changes by itself when that product sells out. Nobody uploads a category picture.
   - **GUESS:** a first product with no photo is passed over for the next one that has one. When none has, or the photo
