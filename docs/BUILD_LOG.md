@@ -3,6 +3,22 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+### 2026-12-25 — Store: new footer and four tiles, phone fixes, no "Save my order on WhatsApp"
+
+Owner, with two phone pictures: "pressing a dropdown again should close it", "the filter bar is too close to the
+categories", "footer should look better with our logo as well", "in mobile i think we should have categories slider", "need
+redesign for this 4 cards", "i dont want the foucs ring in dropdowns"; then "save order to whatsapp sends to our number
+its not logical, remove it"; then "footer A, Cards C, finish and ship". No database change. Rules and guesses: §24.
+- **Phone fixes** (`34524b25`): a finger's press closed the list and its click opened it again; the red ring is gone from the
+  store's dropdowns; 14 px above and below the filter bar; the category cards are one row that swipes.
+- **"Save my order on WhatsApp" removed** (`dac1804f`): the order page keeps one WhatsApp link, the one that asks for help.
+- **Footer A, logo on the road, and cards C, finish flag** (`1f908e8b`): three of each were drawn. The delivery days show only
+  while Cairo and another governorate have a delivery fee; the ways to pay are the ones switched on. For him to read once:
+  the footer's sentence, mainly the Arabic.
+- Checked here: 504 store unit tests, 48 quick browser tests (320 to 1440 px, both languages), and the pictures by eye. The
+  whole browser suite runs on GitHub after the push. Not checked: Safari and a real phone.
+- **Next to it, not live:** the cash order confirmed from WhatsApp, now with a nicer message (`feature/whatsapp-confirm`).
+
 ### 2026-12-25 — Store: big category cards
 
 Owner: "i dont like the categories cards in store its small and not cool need mockups", then "go A finish and ship". Three
@@ -12,7 +28,7 @@ product coming out of the top. Built on `feature/category-cards`, no database ch
   that still has it is shown as a framed print. No photo: the icon, large.
 - Checked: 5 database tests, 116 API and 483 store unit tests, 26 quick browser tests (cards, home order, fonts, taps).
 - Pushed with it: the test fixes and log lines that waited since 2026-12-24 (`edf9a972`, `1f7d86fb`).
-- **Next to it, not live:** a cash order confirmed from WhatsApp, on `feature/whatsapp-confirm`; it goes to the practice shop.
+- GitHub run 51720321036: all passed (2,899 office, 3,756 API and 483 store unit tests, 1,366 office browser tests).
 
 ### 2026-12-24 — Store: theme, fonts, WhatsApp, map search. Live 14:50 Cairo
 
