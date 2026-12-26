@@ -55,6 +55,7 @@ import {
 import { feeRows, feeWithUs, recordFee, undoFee } from './shop-fee';
 import { customerFor } from './shop-customer';
 import { lockShopOrder, type Row } from './shop-order-row';
+import { notConfirmedReason } from './shop-messages';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
@@ -419,13 +420,32 @@ export class ShopOfficeService {
   }
 
   /** The buyer cancelled in that link: only the hold goes, since nothing was sold yet. */
-  async cancelByBuyer(o: LoadedOrder) {
+  async cancelByBuyer(o: Pick<LoadedOrder, 'id' | 'version'>) {
+    await this.cancelUnsold(o, { reason: null });
+  }
+
+  /**
+   * Nobody confirmed it for SHOP_CONFIRM_DAYS (§24, GUESS 2026-12-27). `version`
+   * is the one it had while it was seen waiting: a cash order may be cancelled
+   * after it is confirmed too, so without it one confirmed a moment ago would
+   * be cancelled under its own live sale.
+   */
+  async cancelByClock(o: Pick<LoadedOrder, 'id' | 'version' | 'locale'>) {
+    const reason = notConfirmedReason(o.locale);
+    await this.cancelUnsold(o, { reason, note: reason, byClock: true });
+  }
+
+  /** Nobody of the office pressed it, and nothing was sold yet: only the hold goes. */
+  private async cancelUnsold(
+    o: Pick<LoadedOrder, 'id' | 'version'>,
+    said: { reason: string | null; note?: string; byClock?: boolean },
+  ) {
     await this.move(o.id, 'cancel', o.version, null, '', async (tx) => {
       await tx.inventoryReservation.updateMany({
         where: { shopOrderId: o.id, status: 'ACTIVE' },
         data: { status: 'RELEASED', releasedAt: new Date() },
       });
-      return { holdExpiresAt: null, reason: null };
+      return { holdExpiresAt: null, ...said };
     });
   }
 
@@ -856,7 +876,7 @@ export class ShopOfficeService {
     id: string,
     action: ShopAction,
     version: number,
-    /** Null: the buyer, in the link they were sent. */
+    /** Null: the buyer, in the link they were sent, or the clock. */
     actorId: string | null,
     imageBase: string,
     work: (
@@ -876,6 +896,8 @@ export class ShopOfficeService {
       note?: string;
       /** The return this step recorded. */
       saleReturnId?: string;
+      /** The clock did it: with no partner on it, it would read as the buyer's. */
+      byClock?: boolean;
       /** Where it goes instead, when the work decides it: part of it came back. */
       to?: ShopOrderStatus;
     }>,
@@ -885,7 +907,13 @@ export class ShopOfficeService {
     const before = await this.prisma.$transaction(async (tx) => {
       const o = await lockShopOrder(tx, id);
       const next = nextStatus(o, action, version);
-      const { note, saleReturnId, to = next, ...changes } = await work(tx, o);
+      const {
+        note,
+        saleReturnId,
+        byClock = false,
+        to = next,
+        ...changes
+      } = await work(tx, o);
       await tx.shopOrder.update({
         where: { id },
         data: {
@@ -898,11 +926,12 @@ export class ShopOfficeService {
               byUserId: actorId,
               note: note ?? reason ?? null,
               saleReturnId,
+              byClock,
             },
           },
         },
       });
-      return { status: o.status, to };
+      return { status: o.status, to, byClock };
     });
     return this.after(id, action, before, actorId, imageBase);
   }
@@ -966,7 +995,7 @@ export class ShopOfficeService {
   private async after(
     id: string,
     action: ShopAction,
-    move: { status: ShopOrderStatus; to: ShopOrderStatus },
+    move: { status: ShopOrderStatus; to: ShopOrderStatus; byClock?: boolean },
     actorId: string | null,
     imageBase: string,
   ): Promise<OfficeShopActionResult> {
@@ -981,7 +1010,7 @@ export class ShopOfficeService {
         status: move.to,
         number: order.number,
         saleOrderId: order.saleOrderId,
-        ...(actorId ? {} : { by: 'BUYER' }),
+        ...(actorId ? {} : { by: move.byClock ? 'CLOCK' : 'BUYER' }),
       },
     });
     const told = await this.orders.tellBuyer(order);

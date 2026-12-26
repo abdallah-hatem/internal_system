@@ -10,6 +10,7 @@ import { ShopConfirmService } from './shop-confirm.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopDetailsService } from './shop-details.service';
 import { ShopEmailService } from './shop-email.service';
+import { ShopFollowUpService } from './shop-follow-up.service';
 import { ShopOfficeController } from './shop-office.controller';
 import { ShopOfficeService } from './shop-office.service';
 import { ShopOrdersService } from './shop-orders.service';
@@ -35,6 +36,7 @@ import { ShopSettingsService } from './shop-settings.service';
     ShopConfirmService,
     ShopDetailsService,
     ShopEmailService,
+    ShopFollowUpService,
     ShopScheduler,
     RateLimitGuard,
   ],

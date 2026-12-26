@@ -354,8 +354,12 @@ From the phone audit (2026-12-24); the details are GUESS.
     confirmed meanwhile.
   - What the buyer typed goes into our message on one line, never as a link and never in bold.
   - The link works while the shop is down for maintenance, like the order's page, and has no end of its own: an order
-    nobody answers waits, as No reply, at the price it was placed at, until a partner cancels it. OPEN: a limit of days.
-  - After 3 hours without an answer the office shows **No reply**: call, send again or cancel. Nothing is cancelled alone.
+    nobody answers waits, as No reply, at the price it was placed at, for 7 days at most (below, 2026-12-27).
+  - After 3 hours without an answer the office shows **No reply**: call, send again or cancel.
+  - **Not confirmed for 7 days (GUESS 2026-12-27, told to the owner):** counted from placing, the order is then cancelled by
+    itself, called or not, asked or not. The history says it was automatic, and not the buyer. The buyer reads "It was not
+    confirmed within 7 days." on the page and in the email a cancel sends, and its confirm link says it is cancelled. An
+    order confirmed or corrected at that very moment stays: the clock cancels only the order it saw waiting.
   - Without `SHOP_TICKET_SECRET` or the shop's own address (`STORE_ORIGIN`) no link can be made: the office says so and
     offers the call.
   - The office's own **Confirm** and **Cancel** stay, for a number without WhatsApp and for an answer by phone.
@@ -496,6 +500,25 @@ From the phone audit (2026-12-24); the details are GUESS.
     WhatsApp login and automatic WhatsApp updates are out of scope.
   - The order page always shows the live status (number + phone).
   - A cash order reads “Awaiting your confirmation” to its buyer and “To confirm” in the office (2026-12-25).
+
+### Reminders for orders nobody acts on (2026-12-27)
+
+**DECIDED (owner: "yes we need reminders").** Every active core partner, in the bell and on the phone. The times are GUESSES,
+told to the owner; they are counted from when the order got its status, and correcting its address does not restart them:
+
+| What waits | Reminded after | Event |
+|---|---|---|
+| InstaPay picture to check | 1 hour | `SHOP_PAYMENT_WAITING` |
+| Cash order to confirm | 24 hours | `SHOP_CONFIRM_WAITING` |
+| Paid or confirmed, not shipped | 24 hours | `SHOP_SHIP_WAITING` |
+| Shipped, not delivered or returned | 7 days | `SHOP_DELIVERY_WAITING` |
+
+- One alert per kind: how many wait too long, and the oldest one's number and buyer. One order: it opens it. More: the list,
+  filtered to them.
+- Again every 24 hours until somebody acts. Another order of the kind getting late is said at once, with all of them, and the
+  24 hours then start again for all of them.
+- None from 22:00 to 09:00 in Cairo; what got late at night is said at 09:00.
+- Sent by the shop's five-minute job. Two servers, a second run or a restart never send it twice.
 
 ### Office catalog and order filters (2026-12-21)
 

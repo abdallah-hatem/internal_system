@@ -23,6 +23,17 @@ export function businessToday(now = new Date()): string {
   }).format(now);
 }
 
+/** The hour of the day where the business is, 0 to 23. */
+export function businessHour(now = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: BUSINESS_TIMEZONE,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(now),
+  );
+}
+
 /**
  * The calendar day a value names, where the business is, as YYYY-MM-DD.
  *

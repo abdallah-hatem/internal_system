@@ -125,6 +125,45 @@ export const NOTIFICATION_MESSAGES = {
       body: 'راسله ثم ألغِ الطلب.',
     },
   },
+  // Orders nobody acted on (owner 2026-12-27: "yes we need reminders"): how many, and the one that waits longest.
+  SHOP_PAYMENT_WAITING: {
+    en: {
+      title:
+        'InstaPay payments still to check: {count}. The oldest is {number} from {buyer}',
+    },
+    ar: {
+      title:
+        'تحويلات إنستاباي لم تُراجع بعد: {count}. أقدمها {number} من {buyer}',
+    },
+  },
+  SHOP_CONFIRM_WAITING: {
+    en: {
+      title:
+        'Cash orders still not confirmed: {count}. The oldest is {number} from {buyer}',
+    },
+    ar: {
+      title:
+        'طلبات دفع عند الاستلام لم تُؤكَّد بعد: {count}. أقدمها {number} من {buyer}',
+    },
+  },
+  SHOP_SHIP_WAITING: {
+    en: {
+      title:
+        'Orders ready and still not shipped: {count}. The oldest is {number} from {buyer}',
+    },
+    ar: {
+      title: 'طلبات جاهزة لم تُشحن بعد: {count}. أقدمها {number} من {buyer}',
+    },
+  },
+  SHOP_DELIVERY_WAITING: {
+    en: {
+      title:
+        'Shipped orders still not closed: {count}. The oldest is {number} from {buyer}',
+    },
+    ar: {
+      title: 'طلبات مشحونة لم تُغلق بعد: {count}. أقدمها {number} من {buyer}',
+    },
+  },
   LOW_STOCK_DETECTED: {
     en: { title: 'Low stock detected: {products}' },
     ar: { title: 'مخزون منخفض: {products}' },

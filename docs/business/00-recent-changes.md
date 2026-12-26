@@ -13,6 +13,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Reminders for online orders nobody acts on** — 2026-12-27, owner: "yes we need reminders". A payment to check after an hour, a cash
+order to confirm or a ready one to ship after a day, a shipped one still open after a week; then once a day, never at night. A
+cash order nobody confirms for 7 days is cancelled by itself and its buyer is told. The times are guesses (§24).
+
 **The phone and address of an online order can be corrected before it ships** — 2026-12-27, owner: "yes build them all". Not the
 governorate, whose delivery costs another amount. After a corrected phone the old number, and any link sent to it, open nothing (§24).
 

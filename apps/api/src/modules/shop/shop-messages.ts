@@ -1,6 +1,7 @@
 import { BUSINESS_TIMEZONE } from '../../common/dates';
 import {
   EGYPT_GOVERNORATES,
+  SHOP_CONFIRM_DAYS,
   type PublicShopOrder,
   type ShopOrderStatus,
   type ShopPaymentMethod,
@@ -45,6 +46,12 @@ export interface MessageContext {
   brandEn: string;
   brandAr: string;
 }
+
+/** Why the clock cancelled a cash order, as the buyer reads it. The office reads the same words. */
+export const notConfirmedReason = (locale: string): string =>
+  locale === 'en'
+    ? `It was not confirmed within ${SHOP_CONFIRM_DAYS} days.`
+    : `لم يتم تأكيده خلال ${SHOP_CONFIRM_DAYS} أيام.`;
 
 const localeOf = (o: { locale: string }): ShopLocale =>
   o.locale === 'en' ? 'en' : 'ar';

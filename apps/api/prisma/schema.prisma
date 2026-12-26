@@ -2376,6 +2376,8 @@ model ShopOrder {
   /// How many times the office corrected the phone (§24, 2026-12-27). It is in the key of the private confirm link, so a
   /// link sent to the number before stops working; 0 keeps the key of every link sent before this existed.
   phoneChanges     Int             @default(0) @map("phone_changes")
+  /// When the partners were last reminded that it waits for them (§24, 2026-12-27). Older than its status: not yet about this one.
+  remindedAt       DateTime?       @map("reminded_at") @db.Timestamptz()
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
   version        Int               @default(1)
@@ -2418,6 +2420,8 @@ model ShopOrderEvent {
   note        String?
   /// The partner who moved it; null for the buyer and for the clock.
   byUserId    String?         @map("by_user_id") @db.Uuid
+  /// The clock cancelled it (§24, 2026-12-27), and not the buyer, who could have. EXPIRED is always the clock and says no more.
+  byClock     Boolean         @default(false) @map("by_clock")
   at          DateTime        @default(now()) @db.Timestamptz()
   /// The sale return this step recorded (§24, 2026-12-27). On a DELIVERED step: part of the order came back.
   saleReturnId String?        @map("sale_return_id") @db.Uuid

@@ -1631,7 +1631,11 @@
     "SHOP_ORDER_CONFIRMED_BY_BUYER": "{buyer} أكّد الطلب {number}",
     "SHOP_ORDER_CANCELLED_BY_BUYER": "{buyer} ألغى الطلب {number}",
     "SHOP_ORDER_CONFIRM_SOLD_OUT": "{buyer} حاول تأكيد الطلب {number}، لكن {product} نفد",
-    "SHOP_PAYMENT_PROOF_LATE": "دفع متأخر: {buyer} أرسل إثبات تحويل InstaPay للطلب {number} بعد انتهاء المهلة — راجع وصول المبلغ"
+    "SHOP_PAYMENT_PROOF_LATE": "دفع متأخر: {buyer} أرسل إثبات تحويل InstaPay للطلب {number} بعد انتهاء المهلة — راجع وصول المبلغ",
+    "SHOP_PAYMENT_WAITING": "تحويلات إنستاباي لم تُراجع بعد: {count}. أقدمها {number} من {buyer}",
+    "SHOP_CONFIRM_WAITING": "طلبات دفع عند الاستلام لم تُؤكَّد بعد: {count}. أقدمها {number} من {buyer}",
+    "SHOP_SHIP_WAITING": "طلبات جاهزة لم تُشحن بعد: {count}. أقدمها {number} من {buyer}",
+    "SHOP_DELIVERY_WAITING": "طلبات مشحونة لم تُغلق بعد: {count}. أقدمها {number} من {buyer}"
   },
   "notificationInbox": {
     "filters": "عرض",
@@ -4653,7 +4657,8 @@
       "sentBack": "المبلغ المُعاد",
       "cameBack": "ما أُرجع",
       "feeSentBackToo": "أُعيدت رسوم التوصيل أيضًا.",
-      "feeGivenBack": "أُعيدت رسوم التوصيل أيضًا."
+      "feeGivenBack": "أُعيدت رسوم التوصيل أيضًا.",
+      "byClock": "تلقائيًا، لأن أحدًا لم يؤكده"
     },
     "ask": {
       "title": "اطلب من المشتري التأكيد",

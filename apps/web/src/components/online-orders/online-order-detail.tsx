@@ -221,7 +221,7 @@ export function OnlineOrderDetail({
   const instapay = order.paymentMethod === 'INSTAPAY';
   const fee = Number(order.deliveryFeeEgp);
   /** Answered by the buyer from the link in our WhatsApp message: nobody else moves a cash order to these unnamed. */
-  const byBuyer = (h: OfficeShopOrder['history'][number]) => !h.by && !instapay && (h.status === 'CONFIRMED' || h.status === 'CANCELLED');
+  const byBuyer = (h: OfficeShopOrder['history'][number]) => !h.by && !h.byClock && !instapay && (h.status === 'CONFIRMED' || h.status === 'CANCELLED');
   /** Subtotal, delivery, total: the table's footer from md up, the stack's below it. */
   const totals = [
     { key: 'subtotal', label: td('subtotal'), value: <Money value={order.subtotalEgp} />, strong: false },
@@ -576,7 +576,7 @@ export function OnlineOrderDetail({
                         )}
                         <span className="text-xs text-muted-foreground">{formatDate(h.at, { includeTime: true })}</span>
                         <span className="text-xs text-muted-foreground">
-                          {h.by ? td('historyBy', { name: h.by }) : td(byBuyer(h) ? 'byBuyer' : 'byShop')}
+                          {h.by ? td('historyBy', { name: h.by }) : td(h.byClock ? 'byClock' : byBuyer(h) ? 'byBuyer' : 'byShop')}
                         </span>
                       </div>
                       {h.note && (

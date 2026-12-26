@@ -1631,7 +1631,11 @@
     "SHOP_ORDER_CONFIRMED_BY_BUYER": "{buyer} confirmed order {number}",
     "SHOP_ORDER_CANCELLED_BY_BUYER": "{buyer} cancelled order {number}",
     "SHOP_ORDER_CONFIRM_SOLD_OUT": "{buyer} tried to confirm {number}, but {product} sold out",
-    "SHOP_PAYMENT_PROOF_LATE": "Late payment: {buyer} sent InstaPay proof for {number} after the time to pay — check the money arrived"
+    "SHOP_PAYMENT_PROOF_LATE": "Late payment: {buyer} sent InstaPay proof for {number} after the time to pay — check the money arrived",
+    "SHOP_PAYMENT_WAITING": "InstaPay payments still to check: {count}. The oldest is {number} from {buyer}",
+    "SHOP_CONFIRM_WAITING": "Cash orders still not confirmed: {count}. The oldest is {number} from {buyer}",
+    "SHOP_SHIP_WAITING": "Orders ready and still not shipped: {count}. The oldest is {number} from {buyer}",
+    "SHOP_DELIVERY_WAITING": "Shipped orders still not closed: {count}. The oldest is {number} from {buyer}"
   },
   "notificationInbox": {
     "filters": "Show",
@@ -4653,7 +4657,8 @@
       "sentBack": "Sent back",
       "cameBack": "What came back",
       "feeSentBackToo": "The delivery fee was given back too.",
-      "feeGivenBack": "The delivery fee was given back too."
+      "feeGivenBack": "The delivery fee was given back too.",
+      "byClock": "automatically, because nobody confirmed it"
     },
     "ask": {
       "title": "Ask the buyer to confirm",

@@ -322,11 +322,11 @@ export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
  * INSTAPAY: AWAITING_PAYMENT → PAYMENT_SUBMITTED → PAID → SHIPPED → DELIVERED
  *           (PAYMENT_SUBMITTED → AWAITING_PAYMENT when the office does not find the money)
  * COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED, or SHIPPED → RETURNED (refused at the door)
- * Either:   CANCELLED (by the office, with a reason)
+ * Either:   CANCELLED (by the office, with a reason; a cash order also by its buyer, or by the clock after SHOP_CONFIRM_DAYS)
  *           DELIVERED → RETURNED once all of it came back; part of it back stays DELIVERED (2026-12-27). An InstaPay
  *           order the courier brings back or loses goes SHIPPED → RETURNED the same way: its money is with us.
- * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never expires on the clock: its hold lapses and it
- *           waits for the call.
+ * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never does: its hold lapses and it waits
+ *           for a yes.
  *           EXPIRED → PAYMENT_SUBMITTED when the picture arrives within SHOP_LATE_PROOF_DAYS (`paidLate`), and back to
  *           EXPIRED when the office does not find that money (2026-12-24).
  */
@@ -463,6 +463,8 @@ export const shopPaymentProofFieldsSchema = z.object({
 export const SHOP_CONFIRM_KEY_RE = /^[A-Za-z0-9]{16}$/;
 /** With no answer this long after the message, the office reads "No reply" (GUESS 2026-12-25). */
 export const SHOP_CONFIRM_REPLY_HOURS = 3;
+/** A cash order nobody confirmed this long after it was placed is cancelled by the clock (GUESS 2026-12-27). */
+export const SHOP_CONFIRM_DAYS = 7;
 
 /** POST /public/shop/orders/:number/confirmation/open. Changes nothing: WhatsApp's own preview opens links. */
 export const shopConfirmOpenSchema = z.object({ key: z.string().regex(SHOP_CONFIRM_KEY_RE) });
@@ -593,6 +595,8 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
       status: shopOrderStatusSchema,
       at: z.string(),
       by: z.string().nullable(),
+      /** The clock did it, not the buyer: a cash order nobody confirmed for SHOP_CONFIRM_DAYS. */
+      byClock: z.boolean().optional(),
       note: z.string().nullable(),
       /**
        * What the partner answered about money. On a cancellation: whether the transfer being checked had arrived.

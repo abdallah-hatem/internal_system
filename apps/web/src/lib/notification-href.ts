@@ -1,7 +1,16 @@
 import { REQUESTS_ENABLED } from './features';
 import { requestsPath } from './requests-route';
 import { viewPath } from './page-views';
+import type { StatusFilter } from '@/components/online-orders/status-filters';
 import type { Notification } from './notifications';
+
+/** A reminder of orders nobody acts on, and the list's filter that shows them (§24, 2026-12-27). */
+const WAITING_LIST: Record<string, StatusFilter> = {
+  SHOP_PAYMENT_WAITING: 'toCheck',
+  SHOP_CONFIRM_WAITING: 'toConfirm',
+  SHOP_SHIP_WAITING: 'toShip',
+  SHOP_DELIVERY_WAITING: 'shipped',
+};
 
 /**
  * Where a notification takes you.
@@ -80,6 +89,15 @@ export function notificationHref(
     case 'SHOP_ORDER_CANCELLED_BY_BUYER':
     case 'SHOP_ORDER_CONFIRM_SOLD_OUT':
       return payload.shopOrderId ? `/online-orders?order=${payload.shopOrderId}` : '/online-orders';
+
+    // One of them waits: the order. Several: the list of just those.
+    case 'SHOP_PAYMENT_WAITING':
+    case 'SHOP_CONFIRM_WAITING':
+    case 'SHOP_SHIP_WAITING':
+    case 'SHOP_DELIVERY_WAITING':
+      return `/online-orders?${
+        payload.shopOrderId ? `order=${payload.shopOrderId}` : `status=${WAITING_LIST[notification.eventType]}`
+      }`;
 
     case 'PAYMENT_RECEIVED':
     case 'PAYMENT_REVERSED':

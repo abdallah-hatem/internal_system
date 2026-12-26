@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { bellLink } from '../../../api/src/common/notification-messages';
+import { filterStatuses, isStatusFilter } from '@/components/online-orders/status-filters';
 import { notificationHref, pushLanding } from './notification-href';
 
 /**
@@ -36,6 +37,10 @@ describe('a push opens the page the bell opens', () => {
     ['SHOP_ORDER_PLACED', { shopOrderId: 'order-1' }],
     ['SHOP_PAYMENT_PROOF_SENT', { shopOrderId: 'order-2' }],
     ['SHOP_PAYMENT_PROOF_LATE', { shopOrderId: 'order-3' }],
+    ['SHOP_PAYMENT_WAITING', { shopOrderId: 'order-4' }],
+    ['SHOP_CONFIRM_WAITING', {}],
+    ['SHOP_SHIP_WAITING', {}],
+    ['SHOP_DELIVERY_WAITING', {}],
     ['SHOP_SIGNED_UP', { customerId: 'cu', shopName: 'Nile Motors' }],
     ['SETTLEMENT_APPROVED', {}],
     // A partner's news (§10, 2026-10-25).
@@ -56,6 +61,20 @@ describe('a push opens the page the bell opens', () => {
     expect(bell('ORDER_CANCELLED', { orderId: 'o-1' })).toBe('/sales?order=o-1');
     expect(bell('SALE_CONFIRMED', {})).toBe('/sales');
     expect(bell('PAYMENT_REVERSED', { paymentId: 'pm-1' })).toBe('/payments');
+  });
+
+  it.each([
+    ['SHOP_PAYMENT_WAITING', 'PAYMENT_SUBMITTED'],
+    ['SHOP_CONFIRM_WAITING', 'AWAITING_CONFIRMATION'],
+    ['SHOP_SHIP_WAITING', 'PAID,CONFIRMED'],
+    ['SHOP_DELIVERY_WAITING', 'SHIPPED'],
+  ])('%s opens the one order, or the list of just those that wait', (event, statuses) => {
+    expect(bell(event, { shopOrderId: 'o-1' })).toBe('/online-orders?order=o-1');
+    const url = new URL(bell(event, {})!, 'http://office');
+    expect(url.pathname).toBe('/online-orders');
+    const filter = url.searchParams.get('status')!;
+    // A name the list does not know shows every order, as if nothing were wrong.
+    expect(isStatusFilter(filter) && filterStatuses(filter).join(',')).toBe(statuses);
   });
 
   it('low stock lands on the stock page, as the bell does', () => {

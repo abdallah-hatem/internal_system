@@ -213,6 +213,15 @@ describe('asking a cash order\'s buyer to confirm', () => {
     expect(screen.getAllByText(en.onlineOrders.detail.byShop)).toHaveLength(1);
   });
 
+  it('cancelled because nobody answered for a week: the shop did it, not the buyer', async () => {
+    const note = 'It was not confirmed within 7 days.';
+    open(cash({ status: 'CANCELLED', confirmAsk: null, history: [{ status: 'CANCELLED', at: ago(HOUR), by: null, byClock: true, note, money: null }] }));
+    expect(await screen.findByText(en.onlineOrders.detail.byClock)).toBeTruthy();
+    expect(screen.queryByText(en.onlineOrders.detail.byBuyer)).toBeNull();
+    // The reason, and not an address that was replaced.
+    expect(screen.getAllByText(note).at(-1)!.closest('p')!.textContent).toBe(note);
+  });
+
   it('a partner who confirmed by phone is named, and their note is not an address', async () => {
     open(cash({ status: 'CANCELLED', confirmAsk: null, history: [{ status: 'CANCELLED', at: ago(HOUR), by: 'Shady', note: 'Wrong number', money: null }] }));
     expect(await screen.findByText('by Shady')).toBeTruthy();

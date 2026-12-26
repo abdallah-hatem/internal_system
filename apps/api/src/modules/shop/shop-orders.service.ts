@@ -955,6 +955,7 @@ export class ShopOrdersService {
         status: e.status,
         at: e.at.toISOString(),
         by: e.by ? nameOf(e.by) : null,
+        byClock: e.byClock,
         ...readMoneyNote(e),
         returnId: e.saleReturnId,
         changedFrom: e.changedFrom as ShopChangedDetails | null,

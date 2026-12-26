@@ -17,7 +17,8 @@ import {
  *             InstaPay SHIPPED → RETURNED the same way: refused at the door or lost, and its money is with us
  *   InstaPay: EXPIRED when the hold runs out with no proof sent. A cash order
  *             is not expired by the clock (GUESS 2026-12-17): its hold lapses,
- *             its units go back, and it waits for the call.
+ *             its units go back, and it waits for a yes, a week at most
+ *             (GUESS 2026-12-27, SHOP_CONFIRM_DAYS), then it is CANCELLED.
  *             EXPIRED → PAYMENT_SUBMITTED when the buyer's picture arrives late
  *             (2026-12-24, `takesProof`); not found, it is EXPIRED again.
  *
@@ -97,7 +98,8 @@ export const HOLD_ON_A_CLOCK: readonly ShopOrderStatus[] = [
  * proof in 20 minutes expires. A cash order does not (GUESS 2026-12-17): a
  * 20-minute expiry would cancel every order placed while nobody can call — at
  * night, say — so its hold lapses and the units go back, but the order waits
- * for the office, and confirming takes the stock again (`holdLapsed`).
+ * for the office, and confirming takes the stock again (`holdLapsed`). After
+ * SHOP_CONFIRM_DAYS it is cancelled, not expired (`cancelUnanswered`).
  */
 export const EXPIRES_ON_A_CLOCK: readonly ShopOrderStatus[] = [
   'AWAITING_PAYMENT',
