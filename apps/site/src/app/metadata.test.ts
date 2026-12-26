@@ -22,6 +22,7 @@ import * as track from './[locale]/track/page';
 type L = 'ar' | 'en';
 vi.mock('next-intl/server', () => ({
   setRequestLocale: () => undefined,
+  getMessages: async () => messages.ar,
   getTranslations: async (o: { locale: L; namespace: 'search' }) => createTranslator({ locale: o.locale, namespace: o.namespace, messages: messages[o.locale] }),
 }));
 vi.mock('@/i18n/navigation', async () => (await import('@/test/navigation-mock')).navigationMock);
@@ -162,4 +163,10 @@ describe('what is not there', () => {
     await expect(product.generateMetadata(at({ locale: 'en' as const, slug: 'y30-headset' }))).rejects.toThrow('down');
     await expect(category.generateMetadata({ ...at({ locale: 'en' as const, slug: 'headsets' }), ...asked() })).rejects.toThrow('down');
   });
+});
+
+/** A page that says "the shop did not answer" with a 200 is what a search engine then shows for it. */
+it.each(['ar', 'en'] as const)('%s: when the API does not answer, no page is drawn at all', async (locale) => {
+  vi.mocked(api.config).mockRejectedValue(new ApiError('NETWORK', 'down', 0));
+  await expect(layout.default({ children: null, params: Promise.resolve({ locale }) })).rejects.toThrow('down');
 });
