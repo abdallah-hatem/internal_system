@@ -1,5 +1,5 @@
 import { SHOP_MAX_LINES, SHOP_MAX_QTY_PER_LINE } from '@sf/shared';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CART_STORAGE_KEY, useCart } from './cart';
 
 const p = (n: number) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, slug: `p-${n}` });
@@ -135,5 +135,74 @@ describe('cart', () => {
     add(p(2));
     reconcile([p(1).id]);
     expect(useCart.getState().lines.map((l) => l.productId)).toEqual([p(2).id]);
+  });
+});
+
+/** 2026-12-27: a headset added in one tab was lost when a bag was added in another. */
+describe('one cart for every tab', () => {
+  const ids = () => useCart.getState().lines.map((l) => l.productId);
+  /** What another tab writes. A browser tells the other tabs; `told: false` is a phone's sleeping tab. */
+  const elsewhere = (lines: { productId: string; slug: string; qty: number }[], { told = true } = {}) => {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ state: { lines }, version: 1 }));
+    if (told) window.dispatchEvent(new StorageEvent('storage', { key: CART_STORAGE_KEY }));
+  };
+  const line = (i: number, qty = 1) => ({ productId: p(i).id, slug: `p-${i}`, qty });
+
+  it('shows what another tab added, at once', () => {
+    elsewhere([line(1, 2)]);
+    expect(useCart.getState().lines).toEqual([line(1, 2)]);
+  });
+
+  it('a tab that was not told adds to the cart as it is now, not as it was', () => {
+    useCart.getState().add(p(1));
+    elsewhere([line(1), line(2)], { told: false });
+    useCart.getState().add(p(3));
+    expect(ids()).toEqual([p(1).id, p(2).id, p(3).id]);
+  });
+
+  it('nor does it bring back what another tab removed or already ordered', () => {
+    useCart.getState().add(p(1));
+    useCart.getState().add(p(2));
+    elsewhere([line(2)], { told: false });
+    useCart.getState().setQty(p(2).id, 3);
+    expect(useCart.getState().lines).toEqual([line(2, 3)]);
+    elsewhere([], { told: false });
+    useCart.getState().remove(p(2).id);
+    expect(ids()).toEqual([]);
+  });
+
+  it('an order placed in one tab empties the other; so does clearing the browser', () => {
+    useCart.getState().add(p(1));
+    elsewhere([]);
+    expect(ids()).toEqual([]);
+    useCart.getState().add(p(1));
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    expect(ids()).toEqual([]);
+  });
+
+  it('a tab waking up, or shown by the Back button, reads it again', () => {
+    elsewhere([line(5)], { told: false });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(ids()).toEqual([p(5).id]);
+    elsewhere([line(6)], { told: false });
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(ids()).toEqual([p(6).id]);
+  });
+
+  it('what another tab wrote is checked like anything stored', () => {
+    elsewhere([line(1, 999), { productId: 'junk' } as never]);
+    expect(useCart.getState().lines).toEqual([line(1, SHOP_MAX_QTY_PER_LINE)]);
+  });
+
+  it('with storage blocked the cart still works in its own tab', () => {
+    const none = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    useCart.setState({ lines: [] });
+    useCart.getState().add(p(1));
+    useCart.getState().add(p(2));
+    expect(ids()).toEqual([p(1).id, p(2).id]);
+    none.mockRestore();
   });
 });

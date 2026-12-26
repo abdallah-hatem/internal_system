@@ -12,7 +12,7 @@ import { countdown, formatDateTime } from '@/lib/dates';
 import { formatAmount } from '@/lib/money';
 import { ContactLinks, type ContactDetails } from '@/components/layout/contact';
 import { pick, productName, whatsappLink } from '@/lib/localise';
-import { rememberOrder } from '@/lib/recent-orders';
+import { keepOrderPhone, rememberOrder } from '@/lib/recent-orders';
 import { rememberOrderPhone, orderPhone } from '@/lib/session';
 import { useErrorText } from '@/lib/use-error-text';
 import { useMounted } from '@/lib/use-mounted';
@@ -77,6 +77,7 @@ export function OrderView({ number, config }: { number: string; config: OrderCon
         const o = await api.order(number, p);
         rememberOrderPhone(number, p);
         rememberOrder(o.number, Date.parse(o.createdAt), Date.now());
+        keepOrderPhone(o.number, p, { known: true });
         setPhone(p);
         setOrder(o);
         setSkew(skewOf(o));

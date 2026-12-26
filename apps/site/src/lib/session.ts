@@ -1,6 +1,7 @@
 import { createShopOrderSchema } from '@sf/shared';
 import { clearDraft } from './checkout-draft';
-import { forgetRecentOrders } from './recent-orders';
+import { forgetRecentOrders, recentOrders } from './recent-orders';
+import { forgetDetails } from './saved-details';
 import { readJson, tabStorage } from './storage';
 
 /**
@@ -9,6 +10,7 @@ import { readJson, tabStorage } from './storage';
  *   retries, double taps and a reload, dropped once the order exists.
  * - The phone an order was placed or tracked with, for this tab's session
  *   only, so the order page opens without asking again. Never put in a URL.
+ *   An order a guest placed on this device keeps its own (`recent-orders`).
  * - The key of a WhatsApp confirm link opened in this tab: changing the language drops it from the address.
  */
 const KEY = 'sf-checkout-key';
@@ -45,6 +47,7 @@ export function clearShopSession() {
   clearCheckoutKey();
   clearDraft();
   forgetRecentOrders();
+  forgetDetails();
 }
 
 function byNumber(key: string): Record<string, unknown> {
@@ -68,7 +71,8 @@ export function rememberOrderPhone(number: string, phone: string): void {
 
 export function orderPhone(number: string): string | null {
   const phone = phones()[number];
-  return typeof phone === 'string' ? phone : null;
+  if (typeof phone === 'string') return phone;
+  return recentOrders().find((o) => o.number === number)?.phone ?? null;
 }
 
 export function forgetOrderPhone(number: string): void {

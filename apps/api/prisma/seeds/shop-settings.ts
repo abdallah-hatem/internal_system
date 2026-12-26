@@ -110,7 +110,7 @@ Who sees it
 We do not sell your data.
 
 On your phone or computer
-The site remembers your cart, your language, light or dark, and your last order numbers. If you sign in, it also keeps you signed in. We use no advertising or tracking cookies.
+The site remembers your cart, your language, light or dark, and your last order numbers. If you order without an account, it also remembers the name, mobile number, address and email of your last order for 180 days, so you do not type them again. You can remove them at checkout: press Forget them. If you sign in, it also keeps you signed in. We use no advertising or tracking cookies.
 
 How long we keep it
 We keep order records for our accounts and for returns.
@@ -135,7 +135,7 @@ Message us to see your data, correct it or ask us to delete it. We delete what w
 لا نبيع بياناتك.
 
 على هاتفك أو حاسوبك
-يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة. وإذا سجّلت الدخول، يبقيك مسجّلًا. لا نستخدم ملفات تتبع أو إعلانات.
+يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة. وإذا طلبت دون حساب، يتذكر أيضًا اسمك ورقم هاتفك وعنوانك وبريدك الإلكتروني من طلبك الأخير لمدة 180 يومًا، حتى لا تكتبها مرة أخرى. ويمكنك مسحها من صفحة إتمام الطلب. وإذا سجّلت الدخول، يبقيك مسجّلًا. لا نستخدم ملفات تتبع أو إعلانات.
 
 مدة الاحتفاظ بالبيانات
 نحتفظ بسجلات الطلبات من أجل حساباتنا ومن أجل الإرجاع.
@@ -253,6 +253,8 @@ export const SHOP_COPY: Record<
  * - The fee was also on the product page until 2026-12-26: at checkout only now.
  * - Nothing said who pays the delivery of a refused parcel until 2026-12-26: the
  *   buyer does, unless something is wrong with it.
+ * - Privacy did not say that the device keeps a guest's details until
+ *   2026-12-27, when it began to.
  */
 export const PAGES_EARLIER: Partial<
   Record<keyof typeof SHOP_PAGES, readonly string[]>
@@ -291,6 +293,16 @@ export const PAGES_EARLIER: Partial<
 /** The same pages, as they said it before: one change at a time, the newest first. */
 const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'privacyEn',
+    'The site remembers your cart, your language, light or dark, and your last order numbers. If you order without an account, it also remembers the name, mobile number, address and email of your last order for 180 days, so you do not type them again. You can remove them at checkout: press Forget them.',
+    'The site remembers your cart, your language, light or dark, and your last order numbers.',
+  ],
+  [
+    'privacyAr',
+    'يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة. وإذا طلبت دون حساب، يتذكر أيضًا اسمك ورقم هاتفك وعنوانك وبريدك الإلكتروني من طلبك الأخير لمدة 180 يومًا، حتى لا تكتبها مرة أخرى. ويمكنك مسحها من صفحة إتمام الطلب.',
+    'يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة.',
+  ],
   [
     'deliveryReturnsEn',
     `You pay nothing, not even the delivery. If you paid by InstaPay, we send your money back.

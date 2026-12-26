@@ -165,7 +165,8 @@ test('Back goes one step at a time, Forward works, and what was typed stays unti
   await page.goBack();
   await expect(page).toHaveURL(/\/ar\/checkout$/);
   expect(sent).toBe(1);
-  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }))).not.toContain('Ahmed Mostafa');
+  // Only the device's copy for the next order is left (§24, 2026-12-27), not the tab's half-typed form.
+  expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain('Ahmed Mostafa');
   expect(problems).toEqual([]);
 });
 

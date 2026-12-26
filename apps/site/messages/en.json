@@ -317,6 +317,8 @@
     "estimate": "You pay the total shown here. If it changes, we ask you first.",
     "place": "Place order",
     "placing": "Placing your order…",
+    "savedHere": "From your last order on this device.",
+    "forgetSaved": "Forget them",
     "holdHint": "Send the transfer within {minutes} minutes of placing the order, or the order is cancelled.",
     "refusedFee": "If you refuse it at the door and nothing is wrong with it, you pay the courier the {fee} delivery fee.",
     "holdHintCod": "Once placed, we send you a WhatsApp message to confirm before preparing it.",

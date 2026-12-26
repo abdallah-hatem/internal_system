@@ -9,7 +9,7 @@ import { recentOrders } from '@/lib/recent-orders';
 import { useMounted } from '@/lib/use-mounted';
 import { OrderNo } from './order-no';
 
-/** "Your last order SF-…, continue": the orders placed on this device. Opening one still asks for the phone. */
+/** "Your last order SF-…, continue": the orders placed on this device. One a guest placed here opens at once; any other asks for its phone. */
 export function RecentOrders({ most, className = '' }: { most: number; className?: string }) {
   const t = useTranslations('track');
   const locale = useLocale() as Locale;

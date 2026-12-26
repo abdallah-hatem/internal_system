@@ -39,6 +39,7 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await expect(page.locator('.p-price .money')).toContainText('1,500.00');
   await noOverflow(page);
 
+  const product = page.url();
   // Two of them; the stepper cannot go past 10.
   await page.getByRole('button', { name: 'زيادة الكمية' }).click();
   await expect(page.locator('.p-buy output')).toHaveText('2');
@@ -102,17 +103,29 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await expect(there.locator('.amt .money')).toContainText('3,000.00');
   await otherPhone.close();
 
-  // The rider leaves for the bank app and this page is closed: a new one still offers the order, and asks for the phone.
+  // The rider leaves for the bank app and this page is closed: a new one still offers the order, and opens it at once.
   const later = await page.context().newPage();
   await later.goto('/ar/track');
   await expect(later.getByTestId('recent-orders').getByRole('link')).toContainText(number);
   await later.goto('/ar/cart');
   await later.getByTestId('recent-orders').getByRole('link').click();
   await expect(later).toHaveURL(new RegExp(`/ar/order/${number}$`));
-  await expect(later.getByText('sf.moto@instapay')).toHaveCount(0);
-  await later.getByLabel('رقم الهاتف المحمول').pressSequentially('01012345678');
-  await later.getByRole('button', { name: 'عرض الطلب' }).click();
   await expect(later.getByText('sf.moto@instapay')).toBeVisible();
+  // … and the next order finds the details filled in, until they are forgotten: then opening it asks for the phone again.
+  await later.goto(product);
+  await later.getByRole('button', { name: 'أضف للسلة' }).click();
+  await expect(later.getByTestId('cart-count')).toHaveText('1');
+  await later.goto('/ar/checkout');
+  await expect(later.locator('#co-phone')).toHaveValue('01012345678');
+  await later.getByRole('button', { name: 'امسح البيانات' }).click();
+  await expect(later.locator('#co-phone')).toHaveValue('');
+  await later.reload();
+  await expect(later.locator('#co-name')).toHaveValue('');
+  await expect(later.getByTestId('saved-details')).toHaveCount(0);
+  await later.evaluate(() => sessionStorage.clear());
+  await later.goto(`/ar/order/${number}`);
+  await expect(later.getByText('sf.moto@instapay')).toHaveCount(0);
+  await expect(later.getByLabel('رقم الهاتف المحمول')).toBeVisible();
   await later.close();
 
   // Send proof → the page turns into the status view.

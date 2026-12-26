@@ -3,7 +3,7 @@
 import { SHOP_MAX_LINES, SHOP_MAX_QTY_PER_LINE, type ShopProduct } from '@sf/shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { deviceStorage } from './storage';
+import { deviceStorage, readJson } from './storage';
 
 /**
  * The cart lives in this browser only. A line keeps the product's id, slug and
@@ -63,12 +63,22 @@ interface CartState {
 
 export const CART_STORAGE_KEY = 'sf-cart';
 
+/**
+ * Every change starts from the cart as it is on the device, since another tab may have changed it, and shows it even
+ * when there is then nothing to change.
+ */
+function fresh(): CartLine[] {
+  const kept = readJson(deviceStorage, CART_STORAGE_KEY) as { state?: { lines?: unknown } } | null;
+  if (kept?.state) useCart.setState({ lines: sanitiseLines(kept.state.lines) });
+  return useCart.getState().lines;
+}
+
 export const useCart = create<CartState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       lines: [],
       add: (product, qty = 1) => {
-        const lines = get().lines;
+        const lines = fresh();
         const line = lines.find((l) => l.productId === product.id);
         if (!line) {
           if (lines.length >= SHOP_MAX_LINES) return 'full';
@@ -82,16 +92,16 @@ export const useCart = create<CartState>()(
         return want > SHOP_MAX_QTY_PER_LINE ? 'capped' : 'added';
       },
       setQty: (productId, qty) =>
-        set({ lines: get().lines.map((l) => (l.productId === productId ? { ...l, qty: clampQty(qty) } : l)) }),
+        set({ lines: fresh().map((l) => (l.productId === productId ? { ...l, qty: clampQty(qty) } : l)) }),
       remove: (productId) => {
-        const lines = get().lines;
+        const lines = fresh();
         const at = lines.findIndex((l) => l.productId === productId);
         if (at < 0) return null;
         set({ lines: lines.filter((_, n) => n !== at) });
         return { line: lines[at]!, at };
       },
       restore: ({ line, at }) => {
-        const lines = get().lines;
+        const lines = fresh();
         if (lines.some((l) => l.productId === line.productId)) return true;
         if (lines.length >= SHOP_MAX_LINES) return false;
         set({ lines: [...lines.slice(0, at), line, ...lines.slice(at)] });
@@ -99,8 +109,8 @@ export const useCart = create<CartState>()(
       },
       reconcile: (gone, slugs = {}) =>
         set({
-          lines: get()
-            .lines.filter((l) => !gone.includes(l.productId))
+          lines: fresh()
+            .filter((l) => !gone.includes(l.productId))
             .map((l) => (slugs[l.productId] ? { ...l, slug: slugs[l.productId]! } : l)),
         }),
       clear: () => set({ lines: [] }),
@@ -117,6 +127,19 @@ export const useCart = create<CartState>()(
     },
   ),
 );
+
+/**
+ * One cart for every tab (2026-12-27: a headset added in one tab was lost when a bag was added in another). A change made
+ * elsewhere shows here at once, and an order placed in one tab empties them all, so it is not placed twice. A tab the
+ * phone had put to sleep hears nothing meanwhile: it reads the cart again when it is looked at.
+ */
+if (typeof window !== 'undefined') {
+  const again = () => void useCart.persist.rehydrate();
+  // A null key: the whole storage was emptied.
+  window.addEventListener('storage', (e) => (e.key === CART_STORAGE_KEY || e.key === null) && again());
+  window.addEventListener('pageshow', (e) => e.persisted && again());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && again());
+}
 
 export function cartCount(lines: CartLine[]): number {
   return lines.reduce((n, l) => n + l.qty, 0);

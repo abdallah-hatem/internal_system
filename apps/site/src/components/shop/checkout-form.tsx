@@ -18,7 +18,8 @@ import { changedFigures, deliveryFee, freeDeliveryGap, noOrders, paymentMethods,
 import { bring } from '@/lib/in-view';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { nextPhoneValue } from '@/lib/phone';
-import { rememberOrder } from '@/lib/recent-orders';
+import { keepOrderPhone, rememberOrder } from '@/lib/recent-orders';
+import { forgetDetails, rememberDetails, savedDetails } from '@/lib/saved-details';
 import { checkoutKey, clearCheckoutKey, rememberOrderPhone } from '@/lib/session';
 import { useCartProducts } from '@/lib/use-cart-products';
 import { useCheckoutSteps } from '@/lib/use-checkout-steps';
@@ -41,6 +42,9 @@ interface PriceChange {
 
 /** Refusals about the shop's own settings, which came with the page: it is out of date, so it is read again. */
 const SETTINGS_CHANGED = new Set(['SHOP_CLOSED', 'COD_DISABLED', 'COD_LIMIT', 'INSTAPAY_UNAVAILABLE', 'GOVERNORATE_NOT_DELIVERED']);
+
+/** Which address a pin was put over. */
+const placeOf = (d?: Partial<CheckoutInput>) => [d?.governorate, d?.city, d?.line].join('\n');
 
 type CheckoutConfig = Pick<ShopConfig, 'brandNameEn' | 'brandNameAr' | 'whatsappNumber' | 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
@@ -90,7 +94,9 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (change) changeNotice.current?.scrollIntoView({ block: 'center' });
   }, [change]);
 
-  const savedAt = [initial?.governorate, initial?.city, initial?.line].join('\n');
+  /** A guest's details came from their last order on this device: said, with a way to take them off it. */
+  const [fromDevice, setFromDevice] = useState(false);
+  const [savedAt, setSavedAt] = useState(() => placeOf(initial));
   const choosePin = useCallback((next: PinChoice | null) => {
     setPin(next);
     keepInDraft(who, { pin: next, over: savedAt });
@@ -139,13 +145,19 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   // The server knows nothing of what was typed in this tab, so it comes back right after the first render.
   useLayoutEffect(() => {
     const draft = readDraft(who);
-    const back = { ...input, ...draft?.input };
-    const kept = draft?.pin === undefined ? pin : draft.pin;
-    const place = kept && draft?.pin && draft.over !== savedAt ? { ...kept, confirmed: false } : kept;
-    if (draft) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the tab's storage is the external system; it cannot be read while rendering
+    // A signed-in shopper's details came with the page.
+    const saved = signedIn ? null : savedDetails();
+    const over = saved ? placeOf(saved.input) : savedAt;
+    const back = { ...input, ...saved?.input, ...draft?.input };
+    const before = saved?.pin ? { point: saved.pin, confirmed: false } : pin;
+    const kept = draft?.pin === undefined ? before : draft.pin;
+    const place = kept && draft?.pin && draft.over !== over ? { ...kept, confirmed: false } : kept;
+    if (draft || saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's storage is the external system; it cannot be read while rendering
       setInput(back);
       setPin(place);
+      setSavedAt(over);
+      setFromDevice(!!saved);
     }
     steps.begin(start(back), furthest(back, place));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the form opens
@@ -165,6 +177,19 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     if (stuck) steps.move(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when it becomes so, not at every render
   }, [stuck]);
+
+  /** Not theirs, or not to be kept: the form is empty again, and so is the device. */
+  function forget() {
+    forgetDetails();
+    clearDraft();
+    setInput((s) => ({ ...EMPTY_CHECKOUT, paymentMethod: s.paymentMethod }));
+    setPin(null);
+    setErrors({});
+    setRefusal(null);
+    setSavedAt(placeOf());
+    setFromDevice(false);
+    steps.move(0, 'co-name');
+  }
 
   /** The cart is usually the page before: go back to it, as the phone's Back does, rather than open it a second time. */
   function toCart() {
@@ -195,6 +220,10 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       const order = await (sid ? api.placeOrder(ready, sid) : api.placeOrder(ready));
       rememberOrderPhone(order.number, ready.buyer.phone);
       rememberOrder(order.number);
+      if (!sid) {
+        rememberDetails(ready.buyer, ready.address);
+        keepOrderPhone(order.number, ready.buyer.phone);
+      }
       clearCheckoutKey();
       clearDraft();
       clearCart();
@@ -362,6 +391,12 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             <Icon name="pin" />
             {t('checkout.deliverTo')}
           </legend>
+          {fromDevice && (
+            <div className="hint clear-both mb-3 flex flex-wrap items-center gap-x-3" data-testid="saved-details">
+              <span>{t('checkout.savedHere')}</span>
+              <button type="button" className="min-h-11 font-bold text-red-tx underline underline-offset-4" onClick={forget}>{t('checkout.forgetSaved')}</button>
+            </div>
+          )}
           <Field id="co-name" label={t('checkout.name')} required error={err('name')} className="clear-both">
             <div className={err('name') ? 'in bad' : 'in'}>
               <input id="co-name" dir="auto" name="name" autoComplete="name" required maxLength={80} placeholder={t('checkout.namePlaceholder')} value={input.name} onChange={set('name')} aria-invalid={!!err('name')} aria-describedby={describedBy('co-name', err('name'))} />

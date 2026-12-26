@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import { useCart } from '@/lib/cart';
 import { recentOrders } from '@/lib/recent-orders';
-import { clearShopSession } from '@/lib/session';
+import { forgetDetails, rememberDetails, savedDetails } from '@/lib/saved-details';
+import { clearShopSession, orderPhone } from '@/lib/session';
 import { config, y30 } from '@/test/fixtures';
 import { messages, push, renderIntl } from '@/test/render';
 import { CheckoutForm } from './checkout-form';
@@ -443,11 +444,24 @@ describe('checkout: the order is kept on the device', () => {
     await userEvent.setup().click(placeButton());
   };
 
-  it('its number and date outlive the tab; the phone, name and address do not', async () => {
+  it('its number and the guest’s details outlive the tab, for the next order (owner 2026-12-27)', async () => {
     vi.mocked(api.placeOrder).mockResolvedValue(real);
     await place();
     await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-1234567'));
     expect(recentOrders().map((o) => o.number)).toEqual(['SF-1234567']);
+    const device = JSON.stringify({ ...localStorage });
+    for (const mine of ['SF-1234567', filled.phone, filled.name, filled.line, filled.city, filled.email]) expect(device).toContain(mine);
+    // Opening it does not ask for the phone again.
+    sessionStorage.clear();
+    expect(orderPhone('SF-1234567')).toBe(filled.phone);
+  });
+
+  it('a signed-in shopper’s details stay with the account, never on the device', async () => {
+    vi.mocked(api.placeOrder).mockResolvedValue(real);
+    renderIntl(<CheckoutForm config={config} initial={filled} sid="one" />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await userEvent.setup().click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
     const device = JSON.stringify({ ...localStorage });
     expect(device).toContain('SF-1234567');
     for (const mine of [filled.phone, filled.name, filled.line, filled.city, filled.email]) expect(device).not.toContain(mine);
@@ -458,6 +472,7 @@ describe('checkout: the order is kept on the device', () => {
     await place();
     await screen.findByRole('alert');
     expect(recentOrders()).toEqual([]);
+    expect(savedDetails()).toBeNull();
   });
 
   it('storage with no room left does not make a placed order read as failed', async () => {
@@ -624,6 +639,8 @@ describe('checkout: what was typed comes back', () => {
     await user.click(screen.getByRole('button', { name: 'Place order' }));
     await waitFor(() => expect(push).toHaveBeenCalled());
     page.unmount();
+    // The device remembers what was ordered with; the tab's half-typed form is gone.
+    forgetDetails();
     useCart.setState({ lines: [{ productId: y30.id, slug: y30.slug, qty: 1 }] });
     await open({ initial: good });
     expect(field('notes')).toHaveValue('');
@@ -671,5 +688,86 @@ describe('checkout on a phone, layout A (owner 2026-12-24)', () => {
     expect(line()).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus();
     expect(api.placeOrder).not.toHaveBeenCalled();
+  });
+});
+
+/** Owner 2026-12-27: "why dont we save the address and info as well". */
+describe('checkout: a guest who ordered here before', () => {
+  const buyer = { name: 'Ahmed Mostafa', phone: '01012345678', email: 'a@b.co' };
+  const address = { governorate: 'CAI' as const, city: 'Nasr City', line: '12 Abbas Street', notes: 'Call first' };
+  const field = (name: string) => document.querySelector<HTMLInputElement>(`#co-${name}`)!;
+  const open = async (props: Partial<Parameters<typeof CheckoutForm>[0]> = {}) => {
+    const page = renderIntl(<CheckoutForm config={config} {...props} />, 'en');
+    await screen.findAllByRole('link', { name: 'Y30 Headset' });
+    return page;
+  };
+  const forget = () => screen.queryByRole('button', { name: messages.en.checkout.forgetSaved });
+
+  it('finds everything filled in, is told why, and orders at once', async () => {
+    rememberDetails(buyer, address);
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    await open();
+    expect(['name', 'phone', 'city', 'line', 'notes', 'email'].map((f) => field(f).value)).toEqual(['Ahmed Mostafa', '01012345678', 'Nasr City', '12 Abbas Street', 'Call first', 'a@b.co']);
+    expect(screen.getByTestId('saved-details')).toHaveTextContent(messages.en.checkout.savedHere);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(vi.mocked(api.placeOrder).mock.calls[0]![0]).toMatchObject({ buyer, address });
+  });
+
+  it('what they type now wins over what was kept, and a field they emptied stays empty', async () => {
+    rememberDetails(buyer, address);
+    const user = userEvent.setup();
+    const page = await open();
+    await user.clear(field('city'));
+    await user.type(field('city'), 'Haram');
+    await user.clear(field('notes'));
+    page.unmount();
+    await open();
+    expect(field('city')).toHaveValue('Haram');
+    expect(field('notes')).toHaveValue('');
+    expect(field('name')).toHaveValue('Ahmed Mostafa');
+  });
+
+  it('Forget empties the form and the device, and an order placed after it is remembered afresh', async () => {
+    rememberDetails(buyer, address);
+    const user = userEvent.setup();
+    const page = await open();
+    await user.type(field('city'), ' 2');
+    await user.click(forget()!);
+    for (const f of ['name', 'phone', 'city', 'line', 'notes', 'email']) expect(field(f)).toHaveValue('');
+    expect(forget()).toBeNull();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Ahmed|01012345678|Abbas|Nasr/);
+    page.unmount();
+    await open();
+    expect(field('name')).toHaveValue('');
+  });
+
+  it('the last pin is asked about before it is sent, and is gone once the address changes', async () => {
+    rememberDetails(buyer, { ...address, pin: { lat: 30.05, lng: 31.3 } });
+    const user = userEvent.setup();
+    const page = await open();
+    await user.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(api.placeOrder).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm pin' }));
+    page.unmount();
+    // They confirmed it over that address; another order from here put a different one on the device.
+    rememberDetails(buyer, { ...address, line: '9 Corniche', pin: { lat: 30.05, lng: 31.3 } });
+    await open();
+    expect(screen.getByRole('button', { name: 'Confirm pin' })).toBeInTheDocument();
+  });
+
+  it('never fills in a signed-in shopper’s form', async () => {
+    rememberDetails(buyer, address);
+    await open({ sid: 'one', initial: { name: 'Mona' } });
+    expect(field('name')).toHaveValue('Mona');
+    expect(field('phone')).toHaveValue('');
+    expect(forget()).toBeNull();
+  });
+
+  it('a governorate we stopped delivering to is said, not sent', async () => {
+    rememberDetails(buyer, address);
+    await open({ config: { ...config, deliveryFees: config.deliveryFees.filter((f) => f.governorate !== 'CAI') } });
+    expect(screen.getAllByText(messages.en.field.governorate).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Place order' })).toBeDisabled();
   });
 });

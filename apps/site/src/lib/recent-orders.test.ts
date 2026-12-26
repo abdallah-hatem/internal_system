@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forgetRecentOrders, recentOrders, rememberOrder } from './recent-orders';
+import { forgetRecentOrders, keepOrderPhone, recentOrders, rememberOrder } from './recent-orders';
 import { checkoutKey, clearCheckoutKey, clearShopSession, orderPhone, rememberOrderPhone } from './session';
 
 const KEY = 'sf-recent-orders';
@@ -22,6 +22,7 @@ const full = () =>
   });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   clearShopSession();
 });
@@ -76,11 +77,48 @@ describe('the orders kept on this device', () => {
     expect(numbers()).toEqual(['SF-7654321']);
   });
 
-  it('drops anything stored beside the number and the date, and rows past the third', () => {
-    const row = (n: number) => ({ number: `SF-100000${n}`, at: at(n), phone: '01012345678' });
-    localStorage.setItem(KEY, JSON.stringify([row(1), row(2), row(3), row(4)]));
-    expect(recentOrders(now)).toEqual([1, 2, 3].map((n) => ({ number: `SF-100000${n}`, at: at(n) })));
-    expect(localStorage.getItem(KEY)).not.toMatch(/phone|010123|SF-1000004/);
+  it('drops anything stored beside the number, the date and a real phone, and rows past the third', () => {
+    const row = (n: number, more: object) => ({ number: `SF-100000${n}`, at: at(n), ...more });
+    localStorage.setItem(KEY, JSON.stringify([row(1, { phone: '01012345678', name: 'Ahmed' }), row(2, { phone: 'junk' }), row(3, { phone: 7 }), row(4, {})]));
+    expect(recentOrders(now)).toEqual([row(1, { phone: '01012345678' }), row(2, {}), row(3, {})]);
+    expect(localStorage.getItem(KEY)).not.toMatch(/Ahmed|junk|SF-1000004/);
+  });
+
+  describe('the phone a guest placed it with', () => {
+    it('opens the order without asking, on that order only', () => {
+      rememberOrder('SF-1234567', now, now);
+      rememberOrder('SF-7654321', now, now);
+      vi.setSystemTime(now);
+      keepOrderPhone('SF-1234567', '01012345678');
+      expect(orderPhone('SF-1234567')).toBe('01012345678');
+      expect(orderPhone('SF-7654321')).toBeNull();
+      expect(orderPhone('SF-0000000')).toBeNull();
+    });
+
+    it('stays when the order is opened again, and is not invented for one only opened here', () => {
+      vi.setSystemTime(now);
+      rememberOrder('SF-1234567', now, now);
+      keepOrderPhone('SF-1234567', '01012345678', { known: true });
+      expect(orderPhone('SF-1234567')).toBeNull();
+      keepOrderPhone('SF-1234567', '01012345678');
+      rememberOrder('SF-1234567', now, now);
+      expect(orderPhone('SF-1234567')).toBe('01012345678');
+    });
+
+    it('follows a phone the shop corrected, once the order opened with it', () => {
+      vi.setSystemTime(now);
+      rememberOrder('SF-1234567', now, now);
+      keepOrderPhone('SF-1234567', '01012345678');
+      keepOrderPhone('SF-1234567', '01112345678', { known: true });
+      expect(recentOrders(now)[0]!.phone).toBe('01112345678');
+    });
+
+    it.each(['', '123', '٠١٠١٢٣٤٥٦٧٨', '<b>'])('never keeps %j', (phone) => {
+      vi.setSystemTime(now);
+      rememberOrder('SF-1234567', now, now);
+      keepOrderPhone('SF-1234567', phone);
+      expect(localStorage.getItem(KEY)).not.toMatch(/phone/);
+    });
   });
 
   it('never keeps what is not an order number', () => {

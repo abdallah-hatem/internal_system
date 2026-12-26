@@ -82,12 +82,23 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 - The Orders tab asks for the order number and the phone used at checkout. Following an order link supplies the number. The same tab can reuse a previously verified phone for that order during the session.
 - **The last orders are kept on the device (2026-12-24; the owner approved the fix, the details are GUESS).** Paying by
   InstaPay means leaving the page, and a guest who closed it had lost the number. The browser now keeps the last 3
-  orders placed on it for 30 days: the number and the date only, never the phone, name or address. Track lists them
-  ("Your last order SF-…, Continue") and the empty cart offers the last one. Opening one still asks for the phone when
-  the tab does not know it. GUESS: signing out forgets them, so the next person on a shared device is not shown them.
+  orders placed on it for 30 days. Track lists them ("Your last order SF-…, Continue") and the empty cart offers the
+  last one. One a guest placed here keeps its phone too and opens at once (2026-12-27); a shopper's, or one only opened
+  here, asks for the phone when the tab does not know it. GUESS: signing out forgets them, so the next person on a
+  shared device is not shown them.
   An order placed elsewhere is added once it is opened here with the right mobile (2026-12-24, owner asked to have it back
   in the browser from their history, which no browser lets a site read), by the day it was placed, so an old one does not
   become "your last order".
+- **A guest's details are kept on their device (DECIDED 2026-12-27, owner: "why dont we save the address and info as
+  well").** Once an order is placed without signing in, the browser keeps its name, phone, governorate, city, address,
+  notes, email and pin, and the next checkout opens filled in, saying so: "From your last order on this
+  device. Forget them". What the buyer types wins over it; the pin is asked about again before it is sent. Only the
+  last order's, only what the shop accepted, only on that device, and never a signed-in shopper's: theirs come with the
+  account. GUESS: 180 days, then it is taken off; "Forget them" and signing out take it off at once, with the phones of
+  the last orders. The Privacy page says it.
+- **One cart for every tab (2026-12-27).** A headset added in one tab was lost when a bag was added in another. A change
+  made in one shows in the others, every change starts from the cart as it is now, and an order placed in one tab
+  empties them all, so it is not placed twice.
 - **Finding the place on the delivery map (2026-12-24, owner: "there should be a searchbar for user to search for his
   place").** The map opens on the governorate the buyer chose, and they can search it by area, street or building. The pin
   stays optional and must still be confirmed. GUESS: only a building takes the pin; an area or a street moves the map and
