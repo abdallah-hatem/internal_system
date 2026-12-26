@@ -2434,3 +2434,75 @@ model ShopPaymentProof {
   @@index([shopOrderId])
   @@map("shop_payment_proofs")
 }
+
+// ─── The store's statistics (BUSINESS_LOGIC §25, docs/business/25-store-stats.md) ─
+
+/// One visit to the public store. Holds no name, phone, address or order number, and is linked to no order.
+/// Everything but who and how they came is worked out again from its events after each call (`shop-visits.service.ts`),
+/// so it does not matter in which order, or how often, they arrive. Kept 13 months.
+model ShopVisit {
+  id            String             @id @db.Uuid
+  /// Random, kept on the visitor's device.
+  visitorId     String             @map("visitor_id") @db.Uuid
+  startedAt     DateTime           @map("started_at") @db.Timestamptz()
+  lastAt        DateTime           @map("last_at") @db.Timestamptz()
+  /// 'ar' | 'en'
+  language      String
+  /// 'dark' | 'light'
+  theme         String
+  /// 'phone' | 'tablet' | 'computer', read from the browser's name, which is not kept.
+  device        String
+  browser       String
+  /// The referring site's host only.
+  referrer      String?
+  utmSource     String?            @map("utm_source")
+  utmMedium     String?            @map("utm_medium")
+  utmCampaign   String?            @map("utm_campaign")
+  firstPage     String?            @map("first_page")
+  /// How far it got: the place in SHOP_VISIT_STEPS.
+  step          Int                @default(0) @db.SmallInt
+  /// Orders the API placed in this visit, their totals together, and how the last is paid.
+  orders        Int                @default(0)
+  orderTotal    Decimal?           @map("order_total") @db.Decimal(18, 2)
+  paymentMethod ShopPaymentMethod? @map("payment_method")
+  /// The cart as it was last: [{ productId, qty, priceEgp }].
+  cart          Json               @default("[]")
+  cartValue     Decimal            @default(0) @map("cart_value") @db.Decimal(18, 2)
+  /// The last thing that stood in their way: `fields:phone,city` or `refusal:PRICE_CHANGED`.
+  lastStop      String?            @map("last_stop")
+
+  events ShopVisitEvent[]
+
+  @@index([startedAt])
+  @@index([visitorId, startedAt])
+  @@map("shop_visits")
+}
+
+/// One thing done in a visit. Kept 180 days. The product has no foreign key: a deleted product was still seen.
+model ShopVisitEvent {
+  /// Made by the store, so the same event sent twice is one row.
+  id        String   @id @db.Uuid
+  visitId   String   @map("visit_id") @db.Uuid
+  at        DateTime @db.Timestamptz()
+  /// Its place in its call, for two in the same millisecond.
+  seq       Int      @default(0) @db.SmallInt
+  name      String
+  page      String?
+  productId String?  @map("product_id") @db.Uuid
+  /// A category's public address part.
+  category  String?
+  /// A button, sort, refusal, fields or way of paying, each from a fixed list.
+  target    String?
+  /// What was searched for, without numbers of six digits or more and without an e-mail address.
+  words     String?
+  count     Int?
+  ms        Int?
+  lines     Json?
+  value     Decimal? @db.Decimal(18, 2)
+
+  visit ShopVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId, at])
+  @@index([at])
+  @@map("shop_visit_events")
+}

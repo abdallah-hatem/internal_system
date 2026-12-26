@@ -5,10 +5,12 @@
 # (apps/api is not an npm workspace member, with its own
 # dependencies), and a relative import from outside src/ would move dist/main.
 # So the API carries a byte-for-byte copy, and `shared-contract.spec.ts` fails
-# the moment the two differ. Edit packages/shared/src/shop.ts, then run this.
+# the moment the two differ. Edit packages/shared/src/shop.ts or shop-stats.ts, then run this.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cp "$root/packages/shared/src/shop.ts" "$root/apps/api/src/shared-contract/shop.ts"
-echo "apps/api/src/shared-contract/shop.ts updated"
-cp "$root/packages/shared/src/shop.ts" "$root/apps/web/src/shared-contract/shop.ts"
-echo "apps/web/src/shared-contract/shop.ts updated"
+for file in shop.ts shop-stats.ts; do
+  for app in api web; do
+    cp "$root/packages/shared/src/$file" "$root/apps/$app/src/shared-contract/$file"
+    echo "apps/$app/src/shared-contract/$file updated"
+  done
+done

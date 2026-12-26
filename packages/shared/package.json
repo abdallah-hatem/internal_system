@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./shop-stats": {
+      "types": "./dist/shop-stats.d.ts",
+      "default": "./dist/shop-stats.js"
     }
   },
   "scripts": {

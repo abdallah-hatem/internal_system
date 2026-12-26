@@ -1,0 +1,248 @@
+import { z } from 'zod';
+
+import { SHOP_MAX_LINES, SHOP_MAX_QTY_PER_LINE, shopProductSortSchema, type ShopPaymentMethod } from './shop';
+
+/**
+ * The store's own statistics (BUSINESS_LOGIC §25, owner 2026-12-27): what the store sends about a visit, and what the
+ * office reads back. In a file of its own, so the store, which needs only its types, does not carry it to every phone.
+ *
+ * Nothing here can hold a name, a phone, an address or an order's number: a page, a button, a field and a refusal are
+ * each one of a fixed list, and the API drops what is not on it.
+ */
+
+// ─── Limits ────────────────────────────────────────────────────────────────
+
+/** A visit ends after this long without a touch. */
+export const SHOP_VISIT_IDLE_MINUTES = 30;
+export const SHOP_VISIT_MAX_EVENTS = 30;
+export const SHOP_VISIT_MAX_BYTES = 16 * 1024;
+/** An event older than this when it arrives is not counted. */
+export const SHOP_VISIT_LATE_HOURS = 24;
+/** One visit holds no more than this, whoever sends it. */
+export const SHOP_VISIT_EVENT_CAP = 1000;
+export const SHOP_VISIT_EVENT_DAYS = 180;
+export const SHOP_VISIT_MONTHS = 13;
+
+/** On `POST /public/shop/orders`: the visit the order was placed in, so the API can count it (§25). */
+export const SHOP_VISIT_HEADER = 'x-shop-visit';
+
+// ─── The fixed lists ───────────────────────────────────────────────────────
+
+/** Every page, without what follows it in the address: `/order/SF-1234567` is `/order`. */
+export const SHOP_STAT_PAGES = [
+  '/', '/products', '/c', '/p', '/cart', '/checkout', '/order', '/confirm', '/track', '/account', '/about',
+  '/delivery-returns', '/privacy', '/terms', 'other',
+] as const;
+export type ShopStatPage = (typeof SHOP_STAT_PAGES)[number];
+
+/** A button by its own short name, never by the words on it. */
+export const SHOP_STAT_BUTTONS = [
+  'add_to_cart', 'buy_now', 'open_cart', 'go_to_checkout', 'continue', 'place_order',
+  'open_product', 'open_category', 'all_products', 'home', 'banner', 'open_picture', 'delivery_returns',
+  'track_order', 'find_order', 'account', 'sign_in_google', 'sign_in_apple', 'sign_out',
+  'use_location', 'confirm_pin', 'copy_instapay', 'open_instapay', 'send_transfer', 'confirm_order', 'cancel_order',
+  'whatsapp', 'phone', 'email', 'facebook', 'instagram', 'tiktok', 'youtube',
+  'english', 'arabic', 'light', 'dark',
+] as const;
+export type ShopStatButton = (typeof SHOP_STAT_BUTTONS)[number];
+
+/** A checkout field that was missing or wrong when the buyer pressed on. Its name only, never what was in it. */
+export const SHOP_STAT_FIELDS = [
+  'name', 'phone', 'governorate', 'city', 'line', 'pin', 'notes', 'email', 'paymentMethod', 'lines',
+] as const;
+export type ShopStatField = (typeof SHOP_STAT_FIELDS)[number];
+
+/** A refusal by its code. One that is not here is counted as OTHER. */
+export const SHOP_STAT_REFUSALS = [
+  'SOLD_OUT', 'NOT_ENOUGH_STOCK', 'STOCK_TAKEN_MEANWHILE', 'PRODUCT_UNAVAILABLE', 'SHOP_QTY_LIMIT', 'PRICE_CHANGED',
+  'SHOP_CLOSED', 'MAINTENANCE', 'GOVERNORATE_NOT_DELIVERED', 'COD_DISABLED', 'COD_LIMIT', 'INSTAPAY_UNAVAILABLE',
+  'PHONE_INVALID', 'VALIDATION_FAILED', 'SHOP_SESSION_EXPIRED', 'IDEMPOTENCY_KEY_REUSED', 'SPAM', 'TOO_MANY_REQUESTS',
+  'ORDER_NOT_AWAITING_PAYMENT', 'SHOP_ORDER_EXPIRED', 'PROOF_TYPE', 'PROOF_TOO_LARGE', 'PROOF_EMPTY',
+  'NETWORK', 'OTHER',
+] as const;
+export type ShopStatRefusal = (typeof SHOP_STAT_REFUSALS)[number];
+
+/** How far a visit got. A visit that reached one has passed those before it (§25). */
+export const SHOP_VISIT_STEPS = ['opened', 'product', 'cart', 'checkout', 'details', 'ordered'] as const;
+export type ShopVisitStep = (typeof SHOP_VISIT_STEPS)[number];
+/** Where a visit that left without ordering stopped: something in the cart, checkout open, or details filled in. */
+export const SHOP_LEFT_STEPS = ['cart', 'checkout', 'details'] as const;
+export type ShopLeftStep = (typeof SHOP_LEFT_STEPS)[number];
+
+export const SHOP_DEVICES = ['phone', 'tablet', 'computer'] as const;
+export type ShopDevice = (typeof SHOP_DEVICES)[number];
+
+// ─── What the store sends ──────────────────────────────────────────────────
+
+const pageSchema = z.enum(SHOP_STAT_PAGES);
+/** A product's or category's public address part. The API keeps it only when it is one of the shop's. */
+const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,119}$/);
+const linesSchema = z
+  .array(z.object({ product: z.string().uuid(), qty: z.number().int().min(1).max(SHOP_MAX_QTY_PER_LINE) }))
+  .max(SHOP_MAX_LINES);
+
+const base = {
+  /** Made once by the store. The same one twice is one event. */
+  id: z.string().uuid(),
+  /** How long ago it happened, in milliseconds, when it was sent: never an hour read off the phone's own clock. */
+  ago: z.number(),
+  /** The page it happened on. */
+  page: pageSchema.optional().catch(undefined),
+};
+const cartChange = { ...base, product: z.string().uuid(), qty: z.number().int().min(1).max(SHOP_MAX_QTY_PER_LINE), lines: linesSchema };
+
+export const shopVisitEventSchema = z.discriminatedUnion('name', [
+  z.object({ ...base, name: z.literal('page'), page: pageSchema, slug: slugSchema.optional().catch(undefined) }),
+  /** The time a page was in front of them, sent as they leave it. */
+  z.object({ ...base, name: z.literal('look'), page: pageSchema, slug: slugSchema.optional().catch(undefined), ms: z.number().min(0) }),
+  z.object({ ...base, name: z.literal('button'), button: z.enum(SHOP_STAT_BUTTONS) }),
+  z.object({ ...cartChange, name: z.literal('add') }),
+  z.object({ ...cartChange, name: z.literal('quantity') }),
+  z.object({ ...cartChange, name: z.literal('remove') }),
+  z.object({ ...base, name: z.literal('search'), words: z.string().max(200), results: z.number().int().min(0).max(100_000) }),
+  z.object({ ...base, name: z.literal('sort'), sort: shopProductSortSchema }),
+  z.object({ ...base, name: z.literal('checkout'), lines: linesSchema }),
+  /** Everything the delivery needs is filled in. That it is, never what it says. */
+  z.object({ ...base, name: z.literal('details') }),
+  z.object({ ...base, name: z.literal('wrong'), fields: z.array(z.enum(SHOP_STAT_FIELDS)).min(1).max(SHOP_STAT_FIELDS.length) }),
+  z.object({ ...base, name: z.literal('refused'), code: z.enum(SHOP_STAT_REFUSALS).catch('OTHER') }),
+  /** The picture of an InstaPay transfer went through. */
+  z.object({ ...base, name: z.literal('transfer') }),
+]);
+export type ShopVisitEvent = z.infer<typeof shopVisitEventSchema>;
+
+/** What is stored: the store's events, and `order`, which only the API writes. */
+export type ShopVisitEventName = ShopVisitEvent['name'] | 'order';
+
+const from = z.string().max(300).optional().catch(undefined);
+/** POST /public/shop/visits. An event that is not on the lists is dropped alone; the rest of its call still counts. */
+export const shopVisitBatchSchema = z.object({
+  /** Random, kept on the device. */
+  visitor: z.string().uuid(),
+  /** Random, until SHOP_VISIT_IDLE_MINUTES without a touch. */
+  visit: z.string().uuid(),
+  language: z.enum(['ar', 'en']),
+  theme: z.enum(['dark', 'light']),
+  /** The screen is touched: an iPad says it is a Mac. */
+  touch: z.boolean().optional().catch(undefined),
+  from: z.object({ host: from, source: from, medium: from, campaign: from }).optional().catch(undefined),
+  events: z.array(z.unknown()).min(1).max(SHOP_VISIT_MAX_EVENTS),
+});
+export type ShopVisitBatch = Omit<z.input<typeof shopVisitBatchSchema>, 'events'> & { events: z.input<typeof shopVisitEventSchema>[] };
+
+// ─── What the office reads ─────────────────────────────────────────────────
+
+export interface ShopStatsTotals {
+  visitors: number;
+  visits: number;
+  /** Every order placed on the store, counted visit or not. */
+  orders: number;
+  /** Visits that ordered. */
+  visitsOrdered: number;
+  /** `visitsOrdered` for every 100 visits; null when there was no visit. */
+  ordersPer100Visits: number | null;
+  /** As the Online orders card counts them (§24): the goods of orders that became a sale. */
+  salesEgp: string;
+  salesCount: number;
+}
+
+export interface ShopStatsProductName {
+  id: string;
+  /** Null when the product was deleted since. */
+  name: string | null;
+  nameAr: string | null;
+}
+
+/** GET /shop/stats?from=&to= — visits that began on those Cairo days, both included, and all that happened in them. */
+export interface ShopStats {
+  from: string;
+  to: string;
+  /** The day the first visit still kept began; null when nothing was ever counted. */
+  countingSince: string | null;
+  /** Set when part of the period is older than the details are kept: pages, buttons and the like count from this day. */
+  detailsFrom: string | null;
+  now: ShopStatsTotals;
+  /** The same length of time just before. A period not over yet is compared up to the same hour. */
+  before: ShopStatsTotals;
+  /** False when counting began after that earlier period did: its visits say nothing. */
+  beforeCounted: boolean;
+  /** `left`: this is as far as they got, and the visit is over. */
+  steps: { step: ShopVisitStep; reached: number; left: number }[];
+  /** Visits not over yet: a touch less than SHOP_VISIT_IDLE_MINUTES ago. Nobody of these has left. */
+  here: number;
+  left: { visits: number; cartsEgp: string };
+  pages: { page: ShopStatPage; category: { slug: string; name: string | null; nameAr: string | null } | null; opened: number; visits: number; visitors: number; averageMs: number | null; left: number }[];
+  products: { product: ShopStatsProductName; seen: number; added: number; ordered: number }[];
+  buttons: { button: ShopStatButton; presses: number; visitors: number }[];
+  sources: { source: string | null; visits: number; ordered: number }[];
+  campaigns: { source: string | null; medium: string | null; campaign: string; visits: number; ordered: number }[];
+  devices: { device: ShopDevice; visits: number; ordered: number }[];
+  browsers: { browser: string; visits: number; ordered: number }[];
+  languages: { language: 'ar' | 'en'; visits: number; ordered: number }[];
+  themes: { theme: 'dark' | 'light'; visits: number; ordered: number }[];
+  /** All 24, Cairo time. */
+  hours: { hour: number; visits: number }[];
+  /** Those that found nothing first. */
+  searches: { words: string; times: number; visitors: number; found: number }[];
+  fields: { field: ShopStatField; times: number; visits: number }[];
+  refusals: { code: ShopStatRefusal; times: number; visits: number }[];
+}
+
+export interface ShopStatsCartLine {
+  product: ShopStatsProductName;
+  qty: number;
+  /** The shop's price when it was counted; null when it was not for sale then. */
+  priceEgp: string | null;
+}
+
+/** The last thing that stood in their way. */
+export type ShopStatsStop = { fields: ShopStatField[] } | { refusal: ShopStatRefusal };
+
+export interface ShopStatsVisit {
+  id: string;
+  startedAt: string;
+  lastAt: string;
+  language: 'ar' | 'en';
+  theme: 'dark' | 'light';
+  device: ShopDevice;
+  browser: string;
+  source: string | null;
+  campaign: string | null;
+  firstPage: ShopStatPage | null;
+  step: ShopVisitStep;
+  cart: ShopStatsCartLine[];
+  cartEgp: string;
+  lastStop: ShopStatsStop | null;
+  orders: number;
+  orderTotalEgp: string | null;
+  paymentMethod: ShopPaymentMethod | null;
+  /** They came back in a later visit and ordered. */
+  orderedLater: boolean;
+}
+
+/** GET /shop/stats/left?from=&to=&stopped=&page=&pageSize= — `counts` before `stopped` is applied. */
+export interface ShopStatsLeftMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  counts: Record<'all' | ShopLeftStep, number>;
+}
+
+/** GET /shop/stats/visits/:id — one visit, step by step. */
+export interface ShopStatsVisitStory extends ShopStatsVisit {
+  events: {
+    at: string;
+    name: ShopVisitEventName;
+    page: ShopStatPage | null;
+    product: ShopStatsProductName | null;
+    category: { name: string | null; nameAr: string | null } | null;
+    /** A button, a sort, a refusal, fields (comma between), or the way an order is paid. */
+    target: string | null;
+    words: string | null;
+    /** Pieces of the product, results of a search, or pieces in the cart. */
+    count: number | null;
+    ms: number | null;
+    valueEgp: string | null;
+  }[];
+}
