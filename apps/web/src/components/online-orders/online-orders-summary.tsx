@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { ShoppingBag, Wallet, Truck, MessageCircle, CheckCircle } from '@/components/ui/icons';
+import { ShoppingBag, Wallet, Package, Truck, MessageCircle, CheckCircle } from '@/components/ui/icons';
 import { Money } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -12,7 +12,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import type { ShopTodaySummary } from '@/shared-contract/shop';
 import type { StatusFilter } from './status-filters';
 
-export type OrderCounts = Record<'all' | 'toCheck' | 'toConfirm' | 'toShip', number>;
+export type OrderCounts = Record<'all' | 'toCheck' | 'toConfirm' | 'toShip' | 'shipped', number>;
 
 /** Counts follow search, payment and placement date. Today's sales always cover the whole shop. */
 export function OnlineOrdersSummary({
@@ -37,7 +37,8 @@ export function OnlineOrdersSummary({
     { key: 'all', label: t('filter.all'), icon: ShoppingBag, tone: 'text-primary bg-primary/10' },
     { key: 'toCheck', label: t('summary.toCheck'), icon: Wallet, tone: 'text-warning bg-warning/10' },
     { key: 'toConfirm', label: t('summary.toConfirm'), icon: MessageCircle, tone: 'text-info bg-info/10' },
-    { key: 'toShip', label: t('summary.toShip'), icon: Truck, tone: 'text-success bg-success/10' },
+    { key: 'toShip', label: t('summary.toShip'), icon: Package, tone: 'text-success bg-success/10' },
+    { key: 'shipped', label: t('summary.shipped'), icon: Truck, tone: 'text-info bg-info/10' },
   ] as const;
   return (
     <section data-testid="online-orders-summary" className="space-y-5">
@@ -63,7 +64,7 @@ export function OnlineOrdersSummary({
           )}
         </div>
       </div>
-      <div role="group" className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label={t('summary.label')}>
+      <div role="group" className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label={t('summary.label')}>
         {cards.map(({ key, label, icon: Icon, tone }) => {
           const active = status === key;
           return (
@@ -73,7 +74,9 @@ export function OnlineOrdersSummary({
               aria-pressed={active}
               onClick={() => onFilter(active ? 'all' : key)}
               className={cn(
-                'relative flex min-w-0 cursor-pointer flex-col items-start gap-2 rounded-xl border bg-card p-4 text-start shadow-sm transition-colors sm:flex-row sm:items-center sm:gap-4 sm:py-5 sm:pe-6',
+                'relative flex min-w-0 cursor-pointer flex-col items-start gap-2 rounded-xl border bg-card p-4 text-start shadow-sm transition-colors sm:flex-row sm:items-center sm:gap-4 sm:py-5 sm:pe-6 lg:flex-col lg:items-start lg:gap-3 2xl:flex-row 2xl:items-center 2xl:gap-4',
+                // Five cards, two to a row: the total has a row of its own, so none is left alone under the others.
+                key === 'all' && 'max-lg:col-span-2 max-sm:flex-row max-sm:items-center max-sm:gap-4',
                 active
                   ? 'border-primary ring-1 ring-primary'
                   : 'border-border hover:border-primary/50 hover:bg-muted/30',

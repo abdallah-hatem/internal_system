@@ -196,6 +196,7 @@ export class ShopOfficeService {
       toCheck: count(['PAYMENT_SUBMITTED']),
       toConfirm: count(['AWAITING_CONFIRMATION']),
       toShip: count(['PAID', 'CONFIRMED']),
+      shipped: count(['SHIPPED']),
     };
     const total = count(selected);
     const urgentCount = count(

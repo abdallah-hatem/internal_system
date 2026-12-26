@@ -47,7 +47,7 @@ vi.mock('@/lib/api', () => ({
               totalPages: 1,
               page: 1,
               pageSize: 10,
-              counts: { all: 24, toShip: 4, toCheck: 2, toConfirm: 3 },
+              counts: { all: 24, toShip: 4, toCheck: 2, toConfirm: 3, shipped: 5 },
               needsAction,
             },
           },
@@ -147,6 +147,19 @@ describe('the Online orders list', () => {
         get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.status === 'PAID,CONFIRMED' && p.pageSize !== 1),
       ).toBe(true),
     );
+  });
+
+  it('the Shipped card has its count, asks for what is out with the courier, and pressing it again shows all', async () => {
+    rows = [];
+    const { rerender } = render(wrap(<OnlineOrdersList />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Shipped 5', pressed: false }));
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders?status=shipped');
+    rerender(wrap(<OnlineOrdersList />));
+    await waitFor(() =>
+      expect(get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.status === 'SHIPPED' && p.pageSize !== 1)).toBe(true),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Shipped 5', pressed: true }));
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders');
   });
 
   it('takes counts for every card from the list response without extra page requests', async () => {

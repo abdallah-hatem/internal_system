@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A Shipped card on Online orders** — 2026-12-26, owner: "in online orders tab i think we need another card for shipped orders". It
+counts what is out with the courier now, and pressing it lists them (§24).
+
 **A buyer who refuses a cash order at the door pays the delivery** — 2026-12-26, owner: "when refused on door the client should
 pay the delivery". Not when the item is faulty or the mistake is ours. "Refused at the door" now asks whether the courier took
 the fee and records it only then; the store says it at checkout and on Delivery & returns (§24).
