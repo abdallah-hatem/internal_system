@@ -211,6 +211,17 @@ own pages (Search Central and the Merchant Center product data specification), r
 - **A shared link has a picture** (WhatsApp, Facebook): a product its own first photo, every other page a card in its language
   with the shop's logo (`scripts/share-cards.mjs`). A category's is of its kind of thing, the same kinds as its picture in the
   shop, so a new one has it too; so has a product without a photo.
+- **What the pages say in a search engine's own words** (structured data, `lib/structured-data.ts`): a product with its price,
+  whether it can be bought, its condition and its specifications; the shop with its logo, phone, email and social pages, only
+  those that are set; the trail to a page; the products on a list.
+  - The maker of a product is named only when its own specifications have a row "Brand" («الماركة»); it was "S&F" on every one
+    before, though most are other makers'. To have it shown, the office adds that row.
+  - Delivery, GUESS: Google reads no Egyptian governorates and shows the lowest of several prices, so it is told one thing for
+    the country: the highest fee and 1 to 7 days, on Delivery & returns, and products point to it. Only while all 27
+    governorates are delivered to and a fee is set; a fee of 0 is not free delivery. Free from an amount is said only while
+    that is switched on. The product page itself still says nothing about delivery (owner 2026-12-26).
+  - **The return policy is left out** until a lawyer has read the rule (see the open point above). Google would like it; saying
+    a wrong one is worse. No reviews or ratings either: the shop has none.
 
 ### The cart
 

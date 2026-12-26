@@ -9,12 +9,16 @@ export function productName(locale: Locale, p: { name: string; nameAr: string | 
   return pick(locale, p.name, p.nameAr);
 }
 
-/** A wa.me link from the number in config ("+20 100 …" or "0100…") and a prefilled message. */
+/** The number in config ("+20 100 …" or "0100…") as it is dialled from anywhere: country code first, digits only. */
+export function internationalNumber(number: string): string | null {
+  const digits = number.replace(/\D/g, '').replace(/^00/, '');
+  return digits ? digits.replace(/^0/, '20') : null;
+}
+
+/** A wa.me link from the number in config and a prefilled message. */
 export function whatsappLink(number: string, message: string): string | null {
-  let digits = number.replace(/\D/g, '');
-  if (!digits) return null;
-  if (digits.startsWith('0')) digits = `20${digits.slice(1)}`;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  const digits = internationalNumber(number);
+  return digits && `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 export function siteUrl(): string {

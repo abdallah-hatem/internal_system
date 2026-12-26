@@ -2,6 +2,7 @@ import type { ShopProduct } from '@sf/shared';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { FontsAhead } from '@/components/layout/fonts';
+import { JsonLd } from '@/components/seo/json-ld';
 import { SearchBox } from '@/components/layout/header-search';
 import { Suspense } from 'react';
 import { CategoryCards } from '@/components/shop/category-card';
@@ -18,6 +19,7 @@ import { pick } from '@/lib/localise';
 import { homeText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
 import { pageCard } from '@/lib/share-picture';
+import { shopAndSite } from '@/lib/structured-data';
 
 export const revalidate = 120;
 
@@ -51,6 +53,7 @@ export default async function HomePage({ params }: Props) {
 
   return (
     <>
+      <JsonLd things={shopAndSite(config)} />
       <FontsAhead files={fontsAhead.home(locale)} />
       <div className="wrap only-ph home-search">
         <Suspense fallback={null}><SearchBox variant="hero" /></Suspense>

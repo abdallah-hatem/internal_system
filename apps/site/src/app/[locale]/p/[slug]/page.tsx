@@ -1,7 +1,7 @@
 import { FontsAhead } from '@/components/layout/fonts';
 import { ProductCard } from '@/components/shop/product-card';
 import { ProductView } from '@/components/shop/product-view';
-import { productSpecs } from '@/lib/product-specs';
+import { JsonLd } from '@/components/seo/json-ld';
 import type { ShopProduct } from '@sf/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -9,11 +9,11 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE, isNotFound } from '@/lib/api';
 import { fontsAhead } from '@/lib/fonts';
-import { pick, productName, siteUrl } from '@/lib/localise';
 import { relatedProducts } from '@/lib/related';
 import { productText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
 import { productPicture } from '@/lib/share-picture';
+import { breadcrumbs, product, productTrail } from '@/lib/structured-data';
 
 export const revalidate = 120;
 
@@ -35,30 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMeta({ locale, path: `/p/${p.slug}`, text: productText(t, locale, config, p), picture: await productPicture(p, locale) });
 }
 
-function jsonLd(p: ShopProduct, locale: Locale) {
-  const availability = { IN_STOCK: 'InStock', LOW_STOCK: 'LimitedAvailability', OUT_OF_STOCK: 'OutOfStock' }[p.stockBand];
-  const url = `${siteUrl()}/${locale}/p/${p.slug}`;
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: productName(locale, p),
-    sku: p.sku,
-    description: pick(locale, p.description ?? '', p.descriptionAr) || undefined,
-    additionalProperty: productSpecs(p.content, locale).map(({label, value}) => ({ '@type': 'PropertyValue', name: label, value })),
-    image: p.images.length ? p.images : undefined,
-    category: p.category ? pick(locale, p.category.name, p.category.nameAr) : undefined,
-    brand: { '@type': 'Brand', name: 'S&F' },
-    offers: {
-      '@type': 'Offer',
-      url,
-      priceCurrency: 'EGP',
-      price: p.priceEgp,
-      availability: `https://schema.org/${availability}`,
-      itemCondition: 'https://schema.org/NewCondition',
-    },
-  };
-}
-
 export default async function ProductPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
@@ -67,7 +43,7 @@ export default async function ProductPage({ params }: Props) {
   const [others, t] = await Promise.all([relatedProducts(p), getTranslations('product')]);
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(p, locale)).replace(/</g, '\\u003c') }} />
+      <JsonLd things={[product(locale, p, config), breadcrumbs(locale, productTrail(t('home'), locale, p))]} />
       <FontsAhead files={fontsAhead.product(locale)} />
       <ProductView product={p} config={config} />
       {others.length > 0 && (

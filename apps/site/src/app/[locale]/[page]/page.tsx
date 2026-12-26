@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ContactLinks } from '@/components/layout/contact';
+import { JsonLd } from '@/components/seo/json-ld';
 import { PageText } from '@/components/shop/page-text';
 import type { Locale } from '@/i18n/routing';
 import { api } from '@/lib/api';
@@ -10,6 +11,7 @@ import { pick } from '@/lib/localise';
 import { infoText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
 import { pageCard } from '@/lib/share-picture';
+import { deliveryPolicy } from '@/lib/structured-data';
 
 /** The shop's static pages, written in the office (shop settings → pages). */
 const PAGES = {
@@ -44,6 +46,7 @@ export default async function StaticPage({ params }: Props) {
   const body = text(page);
   return (
     <article className="wrap pb-16">
+      {page === 'delivery-returns' && <JsonLd things={deliveryPolicy(config)} />}
       <h1 className="disp page-h pt-4">{t(`pages.${page}`)}</h1>
       {body ? (
         <PageText body={body} linkReturns={page !== 'delivery-returns' && !!text('delivery-returns')} />

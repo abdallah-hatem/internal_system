@@ -3,12 +3,14 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
+import { JsonLd } from '@/components/seo/json-ld';
 import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { fontsAhead } from '@/lib/fonts';
 import { pick } from '@/lib/localise';
+import { breadcrumbs, productList } from '@/lib/structured-data';
 import { Chips } from './chips';
 import { PagedResults } from './page-link';
 import { Pagination } from './pagination';
@@ -89,6 +91,7 @@ export async function Catalogue({
 
   return (
     <div className="wrap pb-16 catalogue">
+      {!search && <JsonLd things={[breadcrumbs(locale, [{ name: nav('home'), path: '' }, { name: title, path: basePath }]), ...productList(locale, title, list.data, (page - 1) * CATALOGUE_PAGE_SIZE + 1)]} />}
       <FontsAhead files={fontsAhead.list()} />
       {/* The buyer's own words keep their case and direction: only the frame around them is display type. */}
       <header className="perf-panel catalogue-head">
