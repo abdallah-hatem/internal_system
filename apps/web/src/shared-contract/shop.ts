@@ -64,6 +64,33 @@ export const egMobileSchema = z
   .transform(normaliseEgMobile)
   .refine((v) => EG_MOBILE_RE.test(v), { message: 'PHONE_INVALID' });
 
+/** Arabic (٠-٩) or Persian (۰-۹) digits: refused with a word, never converted (owner 2026-12-24). */
+export function hasArabicDigits(raw: string): boolean {
+  return /[\u0660-\u0669\u06f0-\u06f9]/.test(raw);
+}
+
+/**
+ * What a phone field holds after a keystroke or a paste, at checkout and in the office.
+ *
+ * - A pasted "+20 101 234 5678" / "0020…" / "20…" becomes "01012345678".
+ * - Only digits are kept; a 12th digit is never entered — the change is
+ *   refused and the previous value stays (never trimmed, or the last digit
+ *   silently falls off).
+ * - A number that cannot become an Egyptian mobile (a prefix other than 01) is
+ *   refused as soon as its second digit is typed.
+ */
+export function nextPhoneValue(previous: string, raw: string): string {
+  let v = raw.trim().replace(/^(\+20|0020)/, '0').replace(/\D/g, '');
+  if (v.startsWith('20') && v.length === 12) v = `0${v.slice(2)}`;
+  // Beside the "+20" prefix people often type the number without its 0.
+  const full = v.startsWith('1') ? `0${v}` : v;
+  if (full.length > 11) return previous;
+  if (full.length >= 1 && full[0] !== '0') return previous;
+  if (full.length >= 2 && full[1] !== '1') return previous;
+  if (full.length >= 3 && !'0125'.includes(full[2]!)) return previous;
+  return full.length === 11 ? full : v;
+}
+
 /** An order number: `SF-` and seven digits. */
 export const SHOP_ORDER_NUMBER_RE = /^SF-\d{7}$/;
 /** People leave out the SF or the dash: "3432333" and "sf3432333" are SF-3432333. Anything else is only trimmed and upper-cased. */
@@ -461,6 +488,28 @@ export type ShopConfirmView = z.infer<typeof shopConfirmViewSchema>;
 export const shopReturnConditionSchema = z.enum(['GOOD', 'DAMAGED', 'LOST']);
 export type ShopReturnCondition = z.infer<typeof shopReturnConditionSchema>;
 
+/**
+ * The statuses whose phone and address the office may still correct (§24, owner 2026-12-27): all of them before the
+ * parcel leaves. The governorate is not among what is corrected, because its delivery costs another amount.
+ */
+export const SHOP_DETAILS_OPEN: readonly ShopOrderStatus[] = [
+  'AWAITING_PAYMENT',
+  'PAYMENT_SUBMITTED',
+  'PAID',
+  'AWAITING_CONFIRMATION',
+  'CONFIRMED',
+];
+/** What a correction replaced: only the details that changed. */
+export const shopChangedDetailsSchema = z.object({
+  name: z.string().optional(),
+  phone: z.string().optional(),
+  city: z.string().optional(),
+  line: z.string().optional(),
+  /** Null: there were none. */
+  notes: z.string().nullable().optional(),
+});
+export type ShopChangedDetails = z.infer<typeof shopChangedDetailsSchema>;
+
 export const officeShopOrderSchema = publicShopOrderSchema.extend({
   /**
    * While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends (or ended). A cash order past it is still
@@ -554,6 +603,8 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
         .nullable(),
       /** The one of `returns` this step recorded. On a DELIVERED step it means part of the order came back. */
       returnId: z.string().uuid().nullable().optional(),
+      /** Set when a partner corrected the buyer's details here: what each of them was before. The status did not move. */
+      changedFrom: shopChangedDetailsSchema.nullable().optional(),
     }),
   ),
 });
@@ -578,6 +629,35 @@ export type ShopTodaySummary = z.infer<typeof shopTodaySummarySchema>;
 
 export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
 export const shopVersionSchema = z.object({ version: z.number().int() });
+/**
+ * POST /shop/orders/:id/details: the buyer's name, phone and address, corrected before it ships, by checkout's own
+ * rules. Every detail is sent, changed or not.
+ */
+export const shopDetailsSchema = shopVersionSchema.extend({
+  name: createShopOrderSchema.shape.buyer.shape.name,
+  phone: createShopOrderSchema.shape.buyer.shape.phone,
+  city: createShopOrderSchema.shape.address.shape.city,
+  line: createShopOrderSchema.shape.address.shape.line,
+  notes: createShopOrderSchema.shape.address.shape.notes,
+});
+export type ShopDetails = Omit<z.infer<typeof shopDetailsSchema>, 'version'>;
+export const officeShopDetailsResultSchema = z.object({
+  order: officeShopOrderSchema,
+  /**
+   * What happened to the customer its sale is on, when they had the old name or phone: corrected with the order, or
+   * left as they are because they have more than this order (`HAS_MORE`) or another customer has the new number
+   * (`NUMBER_TAKEN`). The sale never moves. Null when there was nothing to correct.
+   */
+  customer: z
+    .object({
+      outcome: z.enum(['CORRECTED', 'HAS_MORE', 'NUMBER_TAKEN']),
+      id: z.string().uuid(),
+      name: z.string(),
+      phone: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type OfficeShopDetailsResult = z.infer<typeof officeShopDetailsResultSchema>;
 /**
  * POST /shop/orders/:id/deliver. For cash on delivery `cashEgp` is the amount the partner was shown (`cashDueEgp`). A
  * return recorded on the sale meanwhile changes it, and then the press is refused (SHOP_CASH_CHANGED) rather than

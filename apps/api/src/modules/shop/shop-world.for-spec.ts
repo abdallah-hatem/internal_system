@@ -12,6 +12,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { ReturnsService } from '../returns/returns.service';
 import { SalesService } from '../sales/sales.service';
 import { ShopConfirmService } from './shop-confirm.service';
+import { ShopDetailsService } from './shop-details.service';
 import type { ShopEmailService } from './shop-email.service';
 import { ShopOfficeService } from './shop-office.service';
 import { ShopOrdersService } from './shop-orders.service';
@@ -95,6 +96,7 @@ export function shopWorld() {
     office,
     audit,
   );
+  const details = new ShopDetailsService(db, confirm, audit);
   const ids = { cycle: '', partner: '' };
 
   async function open() {
@@ -327,6 +329,7 @@ export function shopWorld() {
     orders,
     office,
     confirm,
+    details,
     open,
     close,
     product,

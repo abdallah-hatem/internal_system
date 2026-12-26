@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**The phone and address of an online order can be corrected before it ships** — 2026-12-27, owner: "yes build them all". Not the
+governorate, whose delivery costs another amount. After a corrected phone the old number, and any link sent to it, open nothing (§24).
+
 **Return, on a finished online order** — 2026-12-27, owner: "refund is an extra step return that can happen to any finished
 order". What came back and its condition (good, damaged, lost), whether the delivery fee goes back too, and the exact amount to
 send. Part of an order can come back. "Refused at the door" asks the condition as well, and the buyer reads "Returned" after a

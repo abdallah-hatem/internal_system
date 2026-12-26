@@ -149,12 +149,6 @@ export function justCameBack(
   return told([one], feeToo ? feeGivenBack(o.feeRows) : ZERO);
 }
 
-/** Part of it came back: a step of its own in the history, on an order that stays delivered. */
-export const isPartReturn = (e: {
-  status: ShopOrderStatus;
-  saleReturnId: string | null;
-}) => e.status === 'DELIVERED' && e.saleReturnId !== null;
-
 /**
  * How a RETURNED order ended. Only a cash order that never arrived was refused
  * at the door; one paid by InstaPay is asked for nothing there, so the courier

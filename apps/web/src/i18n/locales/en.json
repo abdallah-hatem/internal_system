@@ -1809,7 +1809,8 @@
       "lender": "Lender",
       "saleOrder": "Sale order",
       "allocations": "Applied to orders",
-      "refundMethod": "Refund method"
+      "refundMethod": "Refund method",
+      "city": "City"
     },
     "everyone": "Everyone",
     "systemActor": "System",
@@ -1860,7 +1861,8 @@
       "ACCOUNT_WITHDRAWAL": "<who></who> recorded a withdrawal from a partner account <rec></rec>",
       "FUNDING_TARGET": "<who></who> changed the funding target of {noun} <rec></rec>",
       "UPDATE_PROFIT_SPLIT": "<who></who> changed the profit split of {noun} <rec></rec>",
-      "other": "<who></who>: {action}, {noun} <rec></rec>"
+      "other": "<who></who>: {action}, {noun} <rec></rec>",
+      "SHOP_DETAILS_CHANGED": "<who></who> corrected the buyer's details on <rec></rec>"
     },
     "nouns": {
       "ProfitDraw": "profit taken",
@@ -3064,7 +3066,8 @@
       "ARCHIVE": "Archived",
       "RESTORE": "Restored",
       "FUNDING_TARGET": "Funding target set",
-      "UPDATE_PROFIT_SPLIT": "Profit split changed"
+      "UPDATE_PROFIT_SPLIT": "Profit split changed",
+      "SHOP_DETAILS_CHANGED": "Buyer's details corrected"
     },
     "entityType": {
       "ProfitDraw": "Profit taken",
@@ -4775,6 +4778,51 @@
       "amountLater": "The amount to send back shows here once the questions above are answered.",
       "waitAmount": "The amount is still being worked out. Try again in a moment.",
       "noAmount": "The amount could not be worked out. Try again."
+    },
+    "editDetails": {
+      "title": "Edit details",
+      "name": "Buyer's name",
+      "phone": "Mobile number",
+      "governorate": "Governorate",
+      "city": "City or area",
+      "line": "Full address",
+      "notes": "Notes for the courier",
+      "ph": {
+        "name": "Ahmed Mostafa",
+        "phone": "01012345678",
+        "city": "Nasr City",
+        "line": "Street, building, floor, flat",
+        "notes": "Call before arriving"
+      },
+      "governorateStays": "It cannot be changed here, because delivery to another governorate costs another amount. If it is wrong, cancel this order and ask the buyer to order again.",
+      "newPhone": "{phone} will no longer open this order, and a link already sent to it stops working.",
+      "save": "Save details",
+      "saved": "Details saved.",
+      "dismiss": "Done",
+      "corrected": "Details corrected",
+      "none": "none",
+      "before": {
+        "name": "Name before:",
+        "phone": "Phone before:",
+        "city": "City before:",
+        "line": "Address before:",
+        "notes": "Notes before:"
+      },
+      "customer": {
+        "CORRECTED": "<who></who>, the customer on its sale, was corrected too.",
+        "HAS_MORE": "<who></who>, the customer on its sale, was left as it is because they have more than this order. If the correction is theirs too, make it on their page.",
+        "NUMBER_TAKEN": "<who></who>, the customer on its sale, was left as it is because another customer already has this number."
+      },
+      "wrong": {
+        "required": "Fill this in.",
+        "tooLong": "That is too long.",
+        "name": "Write at least 2 letters.",
+        "phone": "Enter an Egyptian mobile: 11 digits starting 010, 011, 012 or 015.",
+        "englishDigits": "Write the number in English digits (0-9).",
+        "city": "Write the city or area.",
+        "line": "Write the full address, at least 5 letters.",
+        "notes": "Check the notes."
+      }
     }
   },
   "website": {

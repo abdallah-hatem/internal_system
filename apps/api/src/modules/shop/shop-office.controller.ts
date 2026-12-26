@@ -20,6 +20,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles, RolesGuard } from '../../common/guards/roles.guard';
 import { apiBase } from './api-base';
 import { ShopConfirmService } from './shop-confirm.service';
+import { ShopDetailsService } from './shop-details.service';
 import { ShopOfficeService } from './shop-office.service';
 import { ShopOrdersService } from './shop-orders.service';
 
@@ -38,6 +39,7 @@ export class ShopOfficeController {
     private office: ShopOfficeService,
     private orders: ShopOrdersService,
     private asking: ShopConfirmService,
+    private details: ShopDetailsService,
   ) {}
 
   @Get()
@@ -129,6 +131,27 @@ export class ShopOfficeController {
   ) {
     return {
       data: await this.asking.asked(id, user.id, apiBase(this.config, req)),
+    };
+  }
+
+  @Post(':id/details')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "The buyer's name, phone and address corrected before it ships",
+  })
+  async editDetails(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: { id: string },
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.details.edit(
+        id,
+        body,
+        user.id,
+        apiBase(this.config, req),
+      ),
     };
   }
 

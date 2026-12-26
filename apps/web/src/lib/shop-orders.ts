@@ -1,13 +1,15 @@
 import type {
   OfficeShopActionResult,
+  OfficeShopDetailsResult,
   OfficeShopOrder,
+  ShopDetails,
   ShopOrderStatus,
   ShopPaymentMethod,
   ShopRefusedFee,
   ShopReturnLine,
   ShopReturnQuote,
 } from '@/shared-contract/shop';
-import { SHOP_CONFIRM_REPLY_HOURS, SHOP_HOLD_MINUTES, SHOP_LATE_PROOF_DAYS } from '@/shared-contract/shop';
+import { EGYPT_GOVERNORATES, SHOP_CONFIRM_REPLY_HOURS, SHOP_DETAILS_OPEN, SHOP_HOLD_MINUTES, SHOP_LATE_PROOF_DAYS } from '@/shared-contract/shop';
 import { api } from './api';
 
 /**
@@ -74,6 +76,15 @@ export function allowedActions(
   return SHOP_ACTIONS.filter(
     (a) => FROM[a][order.paymentMethod].includes(order.status) && !(a === 'deliver' && order.cashRefusal),
   );
+}
+
+/** The buyer's name, phone and address can be corrected until the parcel leaves (owner 2026-12-27). */
+export const detailsOpen = (order: Pick<OfficeShopOrder, 'status'>) => SHOP_DETAILS_OPEN.includes(order.status);
+
+export function governorateName(code: string, locale: string): string {
+  const g = EGYPT_GOVERNORATES.find((x) => x.code === code);
+  if (!g) return code;
+  return locale === 'ar' ? g.ar : g.en;
 }
 
 /** Paid after its time ran out, and still going on: an order that ended is not "paid". */
@@ -227,6 +238,11 @@ export async function quoteShopReturn(id: string, lines: ShopReturnLine[], giveF
 export async function runShopAction(id: string, action: ShopAction, body: ShopActionBody): Promise<OfficeShopActionResult> {
   const res = await api.post(`/shop/orders/${id}/${action}`, body);
   return res.data.data as OfficeShopActionResult;
+}
+
+export async function editShopDetails(id: string, body: ShopDetails & { version: number }): Promise<OfficeShopDetailsResult> {
+  const res = await api.post(`/shop/orders/${id}/details`, body);
+  return res.data.data as OfficeShopDetailsResult;
 }
 
 /** How many orders a status filter holds: the list's own count, one row fetched. */

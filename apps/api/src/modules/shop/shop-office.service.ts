@@ -37,7 +37,7 @@ import {
 import {
   NEEDS_ACTION,
   nextStatus,
-  paidLate,
+  pinAfter,
   type ShopAction,
 } from './shop-order-status';
 import {
@@ -53,20 +53,12 @@ import {
   saleIsOver,
 } from './shop-cash';
 import { feeRows, feeWithUs, recordFee, undoFee } from './shop-fee';
+import { customerFor } from './shop-customer';
+import { lockShopOrder, type Row } from './shop-order-row';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
 type Tx = Prisma.TransactionClient;
-/** What an action reads of the order, under its lock. */
-const ROW_INCLUDE = {
-  lines: true,
-  events: { select: { status: true }, orderBy: { at: 'asc' as const } },
-  _count: { select: { proofs: true } },
-} satisfies Prisma.ShopOrderInclude;
-type Row = Prisma.ShopOrderGetPayload<{ include: typeof ROW_INCLUDE }> & {
-  /** Its picture came after the time to pay ran out (`shop-order-status.ts`). */
-  paidLate: boolean;
-};
 type Sale = Awaited<ReturnType<SalesService['createConfirmedWithin']>>;
 type MadeReturn = Awaited<ReturnType<ReturnsService['createWithin']>>;
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
@@ -263,6 +255,7 @@ export class ShopOfficeService {
            SELECT 1 FROM shop_order_events e
             WHERE e.shop_order_id = o.id
               AND e.status IN ('PAID', 'CONFIRMED')
+              AND e.changed_from IS NULL
               AND (e.at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${today}::date
          )`;
     return { todaySalesEgp: row.egp, todaySalesCount: row.n };
@@ -411,10 +404,7 @@ export class ShopOfficeService {
           addressLine: address.line,
           addressNotes: address.notes || null,
         }),
-        ...(moved && {
-          deliveryLatitude: null,
-          deliveryLongitude: null,
-        }),
+        ...(address && pinAfter(row, address)),
         // What it replaced, a note for the courier included.
         ...((moved || (address && said && said !== address.notes)) && {
           note: [`${row.city}, ${row.addressLine}`, said]
@@ -893,7 +883,7 @@ export class ShopOfficeService {
   ): Promise<OfficeShopActionResult> {
     if (!isUuid(id)) throw notFound('shopOrder');
     const before = await this.prisma.$transaction(async (tx) => {
-      const o = await this.lock(tx, id);
+      const o = await lockShopOrder(tx, id);
       const next = nextStatus(o, action, version);
       const { note, saleReturnId, to = next, ...changes } = await work(tx, o);
       await tx.shopOrder.update({
@@ -937,7 +927,7 @@ export class ShopOfficeService {
   ): Promise<OfficeShopActionResult> {
     if (!isUuid(id)) throw notFound('shopOrder');
     const claimed = await this.prisma.$transaction(async (tx) => {
-      const o = await this.lock(tx, id);
+      const o = await lockShopOrder(tx, id);
       const to = nextStatus(o, action, version);
       const event = await tx.shopOrderEvent.create({
         data: { shopOrderId: id, status: to, byUserId: actorId, note },
@@ -998,16 +988,6 @@ export class ShopOfficeService {
     return { order: this.orders.presentOffice(order, imageBase), ...told };
   }
 
-  private async lock(tx: Tx, id: string): Promise<Row> {
-    await tx.$queryRaw`SELECT id FROM shop_orders WHERE id = ${id}::uuid FOR UPDATE`;
-    const o = await tx.shopOrder.findUnique({
-      where: { id },
-      include: ROW_INCLUDE,
-    });
-    if (!o) throw notFound('shopOrder');
-    return { ...o, paidLate: paidLate(o.events) };
-  }
-
   private async find(id: string) {
     if (!isUuid(id)) throw notFound('shopOrder');
     const o = await this.prisma.shopOrder.findUnique({ where: { id } });
@@ -1045,7 +1025,7 @@ export class ShopOfficeService {
       where: { shopOrderId: o.id, status: 'ACTIVE' },
       data: { status: 'CONSUMED', releasedAt: now },
     });
-    const customer = await this.customerFor(tx, o);
+    const customer = await customerFor(tx, o);
     return this.sales.createConfirmedWithin(
       tx,
       {
@@ -1061,37 +1041,6 @@ export class ShopOfficeService {
       actorId,
       paidWith,
     );
-  }
-
-  /**
-   * The rider as a customer: found by phone among B2C customers, else made —
-   * verified, since they paid, spoke to the office, or confirmed from a message on that number.
-   * Serialised per phone, so two of their orders approved at once make one.
-   */
-  private async customerFor(tx: Tx, o: Row) {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`shop-customer:${o.buyerPhone}`}))`;
-    const found = await tx.customer.findFirst({
-      where: { type: 'B2C', isWalkIn: false, phone: o.buyerPhone },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (found) {
-      if (found.verificationStatus !== 'VERIFIED') {
-        return tx.customer.update({
-          where: { id: found.id },
-          data: { verificationStatus: 'VERIFIED' },
-        });
-      }
-      return found;
-    }
-    return tx.customer.create({
-      data: {
-        type: 'B2C',
-        displayName: o.buyerName,
-        phone: o.buyerPhone,
-        email: o.buyerEmail,
-        verificationStatus: 'VERIFIED',
-      },
-    });
   }
 
   /** What of a sale has not come back yet, what it still owes, and whether it is over: returned whole, or cancelled, by hand. */

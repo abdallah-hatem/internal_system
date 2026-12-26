@@ -3436,6 +3436,25 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect(await canStillOrder(request, product.id, 1)).toBeNull();
   });
 
+  test('TC-INV-108d: a corrected phone closes the order to the old number, moves no money, and stops at shipping', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopDetails ${Date.now()}`, 1, 250);
+    const { order } = await codConfirmed(request, headers, product.id, 1);
+    const old = order.buyerPhone;
+    const phone = `011${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const body = { version: order.version, name: order.buyerName, phone, city: 'Maadi', line: '9 Street 200' };
+    expect((await act(request, headers, order.id, 'details', { ...body, phone: '0223456789' })).error.code).toBe('PHONE_INVALID');
+    const books = moneyRows(order.id, order.saleOrderId);
+    const done = await act(request, headers, order.id, 'details', { ...body, governorate: 'ASN', totalEgp: '1.00' });
+    expect(done.status, JSON.stringify(done.error)).toBe(200);
+    expect([done.data.order.governorate, done.data.order.totalEgp]).toEqual([order.governorate, order.totalEgp]);
+    expect(moneyRows(order.id, order.saleOrderId)).toEqual(books);
+    const opens = async (p: string) => (await request.get(`${API}/public/shop/orders/${order.number}?phone=${p}`)).status();
+    expect([await opens(old), await opens(phone)]).toEqual([404, 200]);
+    expect((await act(request, headers, order.id, 'details', body)).error.code).toBe('STALE_VERSION');
+    const shipped = await act(request, headers, order.id, 'ship', { version: done.data.order.version });
+    expect((await act(request, headers, order.id, 'details', { ...body, version: shipped.data.order.version, city: 'Giza' })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
+  });
+
   test('TC-INV-109: things that do not exist are a 400 or 404, never a 500', async ({ request }) => {
     const { headers } = await apiCtx(request);
     for (const id of [uuid(), 'not-a-uuid']) {

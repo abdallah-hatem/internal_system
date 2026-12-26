@@ -21,6 +21,7 @@ import {
   shopPaymentProofFieldsSchema,
   type OfficeShopOrder,
   type PublicShopOrder,
+  type ShopChangedDetails,
   type ShopOrderStatus,
   type ShopPriceChanged,
 } from '../../shared-contract/shop';
@@ -33,7 +34,6 @@ import {
 } from './shop-cancel-money';
 import {
   cameBack,
-  isPartReturn,
   justCameBack,
   returnable,
   returnedAs,
@@ -47,6 +47,8 @@ import {
   EXPIRES_ON_A_CLOCK,
   HOLD_ON_A_CLOCK,
   isLapsed,
+  isMove,
+  isPartReturn,
   lateProofUntil,
   paidLate,
   takesProof,
@@ -592,7 +594,8 @@ export class ShopOrdersService {
         where: { id: order.id },
         include: { lines: true },
       });
-      // Read again under the lock: the office or the clock may have moved it.
+      // Read again under the lock: the office or the clock may have moved it, or corrected whose phone opens it.
+      if (o.buyerPhone !== order.buyerPhone) throw notFound('shopOrder');
       const now = new Date();
       const isLate = takesProof(o, now) === 'LATE';
       if (isLate) {
@@ -899,13 +902,11 @@ export class ShopOrdersService {
       returnedAs: returnedAs(o),
       cameBack: cameBack(o),
       proofsSent: o.proofs.length,
-      // Part of it coming back is not a second delivery: `cameBack` says it.
-      timeline: o.events
-        .filter((e) => !isPartReturn(e))
-        .map((e) => ({
-          status: e.status,
-          at: e.at.toISOString(),
-        })),
+      // Part of it coming back is not a second delivery (`cameBack` says it), and a corrected phone is nobody's step.
+      timeline: o.events.filter(isMove).map((e) => ({
+        status: e.status,
+        at: e.at.toISOString(),
+      })),
     };
   }
 
@@ -956,6 +957,7 @@ export class ShopOrdersService {
         by: e.by ? nameOf(e.by) : null,
         ...readMoneyNote(e),
         returnId: e.saleReturnId,
+        changedFrom: e.changedFrom as ShopChangedDetails | null,
       })),
     };
   }

@@ -116,6 +116,31 @@ for (const [size, viewport] of [['phone', { width: 390, height: 844 }], ['deskto
         await expect(pop).toHaveCount(0);
         await expect(page.getByTestId('online-order-detail').getByTestId('shop-status').first()).toHaveText(m.returnedAs.REFUSED);
       });
+
+      test('Edit details: a wrong number is refused, the right one is saved, and the message goes to it', async ({ page, request }) => {
+        const { order, buyer } = await codOrder(request, 'placed');
+        await openOrder(page, locale, order.number);
+        const detail = page.getByTestId('online-order-detail');
+        await detail.getByTestId('edit-details').click();
+        const pop = page.getByTestId('edit-details-dialog');
+        const phoneBox = pop.locator('input[name="phone"]');
+        await phoneBox.fill('');
+        // Typed as a person types: a letter and a twelfth digit are never entered.
+        await phoneBox.pressSequentially('01x1000011119');
+        await expect(phoneBox).toHaveValue('01100001111');
+        await phoneBox.press('Backspace');
+        await pop.getByRole('button', { name: m.editDetails.save }).click();
+        await expect(pop).toContainText(m.editDetails.wrong.phone);
+        await fits(page, 'edit-details-dialog');
+        const next = phone();
+        await phoneBox.fill(next);
+        await expect(pop).toContainText(buyer);
+        await pop.getByRole('button', { name: m.editDetails.save }).click();
+        await expect(pop).toHaveCount(0);
+        await expect(detail.getByTestId('details-saved')).toContainText(m.editDetails.saved);
+        await expect(detail.getByTestId('call-buyer')).toContainText(next);
+        await expect(detail.getByTestId('changed-from')).toContainText(buyer);
+      });
     });
   }
 }

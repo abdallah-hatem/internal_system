@@ -43,8 +43,11 @@ export interface ShopActionProps {
 /** A Latin figure inside an Arabic sentence stays one left-to-right run. */
 export const isolate = (s: string) => `\u2066${s}\u2069`;
 
-/** Sends an action with the version the screen showed, once however often it is pressed. */
-export function useShopAction(action: ShopAction, { order, onDone, onStale }: Omit<ShopActionProps, 'onClose'>) {
+/** Sends what a pop-up asks for once, however often it is pressed, and says why it was refused. */
+export function useSendOnce<Body, Result>(
+  save: (body: Body) => Promise<Result>,
+  { onDone, onStale }: { onDone: (result: Result) => void; onStale: (message: string) => void },
+) {
   const t = useTranslations('onlineOrders');
   const apiError = useApiError();
   const [problem, setProblem] = useState<string | null>(null);
@@ -52,8 +55,7 @@ export function useShopAction(action: ShopAction, { order, onDone, onStale }: Om
   // frame sees `isPending` still false and would send the action twice.
   const sending = useRef(false);
   const run = useMutation({
-    mutationFn: (body: Omit<ShopActionBody, 'version'>) =>
-      runShopAction(order.id, action, { version: order.version, ...body }),
+    mutationFn: save,
     onSuccess: onDone,
     onSettled: () => {
       sending.current = false;
@@ -70,13 +72,20 @@ export function useShopAction(action: ShopAction, { order, onDone, onStale }: Om
     busy: () => sending.current,
     problem,
     setProblem,
-    send: (body: Omit<ShopActionBody, 'version'>) => {
+    send: (body: Body) => {
       setProblem(null);
       sending.current = true;
       run.mutate(body);
     },
   };
 }
+
+/** An action, with the version the screen showed. */
+export const useShopAction = (action: ShopAction, { order, onDone, onStale }: Omit<ShopActionProps, 'onClose'>) =>
+  useSendOnce(
+    (body: Omit<ShopActionBody, 'version'>) => runShopAction(order.id, action, { version: order.version, ...body }),
+    { onDone, onStale },
+  );
 
 const REASON_MAX = 300;
 

@@ -26,7 +26,8 @@ import { parseOrRefuse } from './zod-refusal';
  *
  * The link's key stands in for the phone number: it is only ever written in the message a partner sends to that
  * number, so whoever has it received the message there. The key is made from the order's id and the shop's secret, so
- * it is stored nowhere, and it answers for one cash order only.
+ * it is stored nowhere, and it answers for one cash order only. Once the office corrects the phone it is another key
+ * (owner 2026-12-27), so what was sent to the number before opens nothing.
  */
 @Injectable()
 export class ShopConfirmService {
@@ -41,15 +42,20 @@ export class ShopConfirmService {
     private audit: AuditService,
   ) {}
 
-  private keyOf(orderId: string): string | null {
+  private keyOf(o: { id: string; phoneChanges: number }): string | null {
     const secret = this.config.get<string>('SHOP_TICKET_SECRET');
     if (!secret || secret.length < 32) return null;
     // 16 letters and digits (95 bits): short enough to look like a link in a message, far too many to guess.
-    return createHmac('sha256', secret)
-      .update(`cod-confirm|${orderId}`)
-      .digest('base64url')
-      .replace(/[-_]/g, '')
-      .slice(0, 16);
+    return (
+      createHmac('sha256', secret)
+        // Never corrected: the key it always had, or every link already sent would stop working.
+        .update(
+          `cod-confirm|${o.id}${o.phoneChanges > 0 ? `|${o.phoneChanges}` : ''}`,
+        )
+        .digest('base64url')
+        .replace(/[-_]/g, '')
+        .slice(0, 16)
+    );
   }
 
   // ── The office ──────────────────────────────────────────────────────
@@ -63,7 +69,7 @@ export class ShopConfirmService {
 
   private async ask(o: LoadedOrder): Promise<OfficeShopOrder['confirmAsk']> {
     const origin = storeOrigin(this.config.get<string>('STORE_ORIGIN'));
-    const key = this.keyOf(o.id);
+    const key = this.keyOf(o);
     if (!origin || !key) return null;
     const { brandNameEn, brandNameAr } = await this.settings.row();
     const text = confirmAskText(
@@ -126,26 +132,28 @@ export class ShopConfirmService {
       shopConfirmAnswerSchema,
       body,
     );
-    const order = await this.byKey(number, key);
     const asked = { answer, address };
-    if (order.status !== 'AWAITING_CONFIRMATION') {
-      return this.view(order, imageBase, missed(order, asked));
-    }
     const confirming = answer === 'CONFIRM';
-    let done = true;
-    try {
-      if (confirming) await this.office.confirmByBuyer(order, address);
-      else await this.office.cancelByBuyer(order);
-    } catch (err) {
-      if (isRefusal(err, 'NOT_ENOUGH_STOCK'))
-        throw await this.soldOut(order, err);
-      const overtaken =
-        isRefusal(err, 'STALE_VERSION') ||
-        isRefusal(err, 'SHOP_ORDER_WRONG_STATUS');
-      if (!overtaken) throw this.inPublicWords(order, err);
-      done = false;
+    let done = false;
+    let now = await this.byKey(number, key);
+    // Twice: a partner correcting the address meanwhile leaves it waiting, and the buyer's answer still stands.
+    for (let tries = 0; tries < 2 && !done; tries++) {
+      if (now.status !== 'AWAITING_CONFIRMATION') break;
+      try {
+        if (confirming) await this.office.confirmByBuyer(now, address);
+        else await this.office.cancelByBuyer(now);
+        done = true;
+      } catch (err) {
+        if (isRefusal(err, 'NOT_ENOUGH_STOCK'))
+          throw await this.soldOut(now, err);
+        const overtaken =
+          isRefusal(err, 'STALE_VERSION') ||
+          isRefusal(err, 'SHOP_ORDER_WRONG_STATUS');
+        if (!overtaken) throw this.inPublicWords(now, err);
+      }
+      // By the key again, not by the id: the phone may have been corrected, and this link is then somebody else's.
+      now = await this.byKey(number, key);
     }
-    const now = await this.orders.load(order.id);
     if (done) {
       await this.orders.tellPartners(
         confirming
@@ -161,9 +169,9 @@ export class ShopConfirmService {
   private async byKey(number: string, key: string): Promise<LoadedOrder> {
     const found = await this.prisma.shopOrder.findUnique({
       where: { number: normaliseShopOrderNumber(String(number ?? '')) },
-      select: { id: true, paymentMethod: true },
+      select: { id: true, paymentMethod: true, phoneChanges: true },
     });
-    const right = found && this.keyOf(found.id);
+    const right = found && this.keyOf(found);
     if (
       !right ||
       found.paymentMethod !== 'COD' ||

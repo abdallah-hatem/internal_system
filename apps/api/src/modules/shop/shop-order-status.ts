@@ -1,5 +1,6 @@
 import { badRequest, conflict } from '../../common/api-error';
 import {
+  SHOP_DETAILS_OPEN,
   SHOP_LATE_PROOF_DAYS,
   type ShopOrderStatus,
   type ShopPaymentMethod,
@@ -147,6 +148,22 @@ export function paidLate(
   );
 }
 
+/** Part of it came back: a step of its own in the history, on an order that stays delivered. */
+export const isPartReturn = (e: {
+  status: ShopOrderStatus;
+  saleReturnId: string | null;
+}) => e.status === 'DELIVERED' && e.saleReturnId !== null;
+
+/**
+ * The step moved the order. Part of it coming back, and its buyer's details
+ * being corrected, are written in the history too, under the status it kept.
+ */
+export const isMove = (e: {
+  status: ShopOrderStatus;
+  saleReturnId: string | null;
+  changedFrom: unknown;
+}) => e.changedFrom === null && !isPartReturn(e);
+
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Until when an expired InstaPay order still takes the picture of its transfer; null once it does not. */
@@ -223,6 +240,51 @@ export function nextStatus(
   version: number,
   now = new Date(),
 ): ShopOrderStatus {
+  stillGoing(order, version, now);
+  const move = SHOP_MOVES[action];
+  if (!move.from[order.paymentMethod].includes(order.status)) {
+    throw wrongStatus(order, action);
+  }
+  return (order.paidLate && move.toWhenLate) || move.to;
+}
+
+/** Refuses unless the buyer's details can still be corrected: from placing until the parcel leaves. */
+export function detailsOpen(
+  order: OpenOrder,
+  version: number,
+  now = new Date(),
+): void {
+  stillGoing(order, version, now);
+  if (!SHOP_DETAILS_OPEN.includes(order.status)) {
+    throw wrongStatus(order, 'details');
+  }
+}
+
+/** The pin marks the address it was dropped for: another city or street, and it goes. */
+export const pinAfter = (
+  was: { city: string; addressLine: string },
+  to: { city: string; line: string },
+) =>
+  to.city === was.city && to.line === was.addressLine
+    ? {}
+    : { deliveryLatitude: null, deliveryLongitude: null };
+
+interface OpenOrder {
+  number: string;
+  status: ShopOrderStatus;
+  holdExpiresAt: Date | null;
+  version: number;
+}
+
+const wrongStatus = (order: OpenOrder, action: string) =>
+  badRequest(
+    'SHOP_ORDER_WRONG_STATUS',
+    `Order ${order.number} is ${order.status}, so "${action}" cannot be done on it.`,
+    { order: order.number, status: order.status, action },
+  );
+
+/** The order on the screen is the one stored, and its time did not run out. */
+function stillGoing(order: OpenOrder, version: number, now: Date): void {
   if (order.version !== version) {
     throw conflict(
       'STALE_VERSION',
@@ -237,13 +299,4 @@ export function nextStatus(
       { order: order.number },
     );
   }
-  const move = SHOP_MOVES[action];
-  if (!move.from[order.paymentMethod].includes(order.status)) {
-    throw badRequest(
-      'SHOP_ORDER_WRONG_STATUS',
-      `Order ${order.number} is ${order.status}, so "${action}" cannot be done on it.`,
-      { order: order.number, status: order.status, action },
-    );
-  }
-  return (order.paidLate && move.toWhenLate) || move.to;
 }

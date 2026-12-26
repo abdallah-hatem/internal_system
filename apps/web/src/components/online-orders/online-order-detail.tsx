@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { EGYPT_GOVERNORATES, type OfficeShopActionResult, type OfficeShopOrder } from '@/shared-contract/shop';
+import type { OfficeShopActionResult, OfficeShopDetailsResult, OfficeShopOrder, ShopChangedDetails } from '@/shared-contract/shop';
 import { Dialog } from '@/components/ui/dialog';
 import { CustomerLink } from '@/components/ui/entity-link';
 import { LatinText } from '@/components/ui/latin-text';
@@ -12,7 +12,7 @@ import { Skeleton, SkeletonText, SkeletonRegion, repeat } from '@/components/ui/
 import { toast } from '@/components/ui/toast';
 import { Link } from '@/i18n/navigation';
 import { ExternalProductImage } from '@/components/products/product-image';
-import { Mail, MapPin, Phone, User, Package, Wallet, Receipt, History, ImagePlus, Undo2, type IconComponent } from '@/components/ui/icons';
+import { Mail, MapPin, Phone, User, Package, Wallet, Receipt, History, ImagePlus, PencilLine, Undo2, type IconComponent } from '@/components/ui/icons';
 import { localName } from '@/lib/localized-name';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
@@ -24,7 +24,9 @@ import {
   SHOP_ORDERS_KEY,
   allowedActions,
   askedState,
+  detailsOpen,
   fetchShopOrder,
+  governorateName,
   partReturned,
   shopOrderKey,
   type ShopAction,
@@ -32,17 +34,12 @@ import {
 import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
 import { ShopActionDialog } from './shop-action-dialog';
 import { ShopReturnDialog } from './shop-return-dialog';
+import { DetailsSaved, EditDetailsDialog } from './edit-details-dialog';
 import { WhatsappResult } from './whatsapp-result';
 import { AskToConfirm } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
 import { actionLabelKey } from './action-labels';
 import { PaymentProof } from './payment-proof';
-
-export function governorateName(code: string, locale: string): string {
-  const g = EGYPT_GOVERNORATES.find((x) => x.code === code);
-  if (!g) return code;
-  return locale === 'ar' ? g.ar : g.en;
-}
 
 /** What the partner answered about money as the order ended, in the history. */
 const MONEY_ANSWER = {
@@ -67,15 +64,34 @@ function LinePhoto({ image }: { image: string | null }) {
   );
 }
 
-function Section({ title, children, testId, icon: Icon }: { icon: IconComponent; title: string; children: ReactNode; testId?: string }) {
+function Section({ title, children, testId, icon: Icon, action }: { icon: IconComponent; title: string; children: ReactNode; testId?: string; action?: ReactNode }) {
   return (
     <section data-testid={testId} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-card-foreground">
-        <Icon className="size-5 text-primary" />
-        {title}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-card-foreground">
+          <Icon className="size-5 text-primary" />
+          {title}
+        </h3>
+        {action}
+      </div>
       {children}
     </section>
+  );
+}
+
+/** What a partner corrected, each as it was before. */
+function ChangedFrom({ was }: { was: ShopChangedDetails }) {
+  const t = useTranslations('onlineOrders.editDetails');
+  return (
+    <ul data-testid="changed-from" className="mt-1 space-y-0.5 text-xs text-foreground [overflow-wrap:anywhere]">
+      {(['name', 'phone', 'city', 'line', 'notes'] as const)
+        .filter((k) => was[k] !== undefined)
+        .map((k) => (
+          <li key={k}>
+            <span className="text-muted-foreground">{t(`before.${k}`)}</span> {was[k] === null ? t('none') : <bdi>{was[k]}</bdi>}
+          </li>
+        ))}
+    </ul>
   );
 }
 
@@ -109,6 +125,9 @@ export function OnlineOrderDetail({
   /** With the order as it was when they pressed: the buyer may answer meanwhile, and the partner never saw that. */
   const [pending, setPending] = useState<{ action: ShopAction; order: OfficeShopOrder } | null>(null);
   const [result, setResult] = useState<OfficeShopActionResult | null>(null);
+  /** The order as it was when they pressed Edit details, and what saving it did. */
+  const [editing, setEditing] = useState<OfficeShopOrder | null>(null);
+  const [saved, setSaved] = useState<OfficeShopDetailsResult | null>(null);
 
   const query = useQuery({
     queryKey: shopOrderKey(id),
@@ -143,11 +162,23 @@ export function OnlineOrderDetail({
     // phone the toast lay over the drawer's own header — the order number and
     // its × (UI audit 2026-12-17, 24).
     setResult(r);
+    setSaved(null);
     void refreshLists();
+  };
+
+  const onSaved = (r: OfficeShopDetailsResult) => {
+    qc.setQueryData(shopOrderKey(id), r.order);
+    setEditing(null);
+    setSaved(r);
+    // The message under it was written to the number before.
+    setResult(null);
+    void refreshLists();
+    void qc.invalidateQueries({ queryKey: ['customers'] });
   };
 
   const onStale = (message: string) => {
     setPending(null);
+    setEditing(null);
     toast.error(message);
     void query.refetch();
     void refreshLists();
@@ -288,6 +319,8 @@ export function OnlineOrderDetail({
               onDismiss={() => setResult(null)}
             />
           )}
+
+          {saved && <DetailsSaved customer={saved.customer} onDismiss={() => setSaved(null)} />}
 
           <AskToConfirm order={order} loading={query.isPlaceholderData} onStale={onStale} />
 
@@ -461,7 +494,24 @@ export function OnlineOrderDetail({
               </Section>
             </div>
             <div className="min-w-0 space-y-4">
-              <Section icon={User} title={td('buyer')}>
+              <Section
+                icon={User}
+                title={td('buyer')}
+                action={
+                  detailsOpen(order) && (
+                    <button
+                      type="button"
+                      data-testid="edit-details"
+                      disabled={query.isPlaceholderData}
+                      onClick={() => setEditing(order)}
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+                    >
+                      <PencilLine className="size-4" />
+                      {t('editDetails.title')}
+                    </button>
+                  )
+                }
+              >
                 <div className="space-y-1.5 text-sm">
                   <p className="font-bold text-foreground">
                     <bdi>{order.buyerName}</bdi>
@@ -515,7 +565,11 @@ export function OnlineOrderDetail({
                     <li key={`${h.status}-${h.at}-${i}`} className="relative text-sm">
                       <span aria-hidden="true" className={cn('absolute -start-[1.35rem] top-1.5 size-2.5 rounded-full ring-4 ring-card', i === 0 ? 'bg-primary' : 'bg-border')} />
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {h.returnId && h.status === 'DELIVERED' ? (
+                        {h.changedFrom ? (
+                          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                            {t('editDetails.corrected')}
+                          </span>
+                        ) : h.returnId && h.status === 'DELIVERED' ? (
                           <PartReturnedPill />
                         ) : (
                           <ShopStatusPill status={h.status} returnedAs={order.returnedAs} />
@@ -532,6 +586,7 @@ export function OnlineOrderDetail({
                           <bdi>{h.note}</bdi>
                         </p>
                       )}
+                      {h.changedFrom && <ChangedFrom was={h.changedFrom} />}
                       {h.money && (
                         <p data-testid="history-money" className="mt-1 text-xs font-semibold text-foreground">
                           {td(MONEY_ANSWER[h.money])}
@@ -547,6 +602,7 @@ export function OnlineOrderDetail({
         </div>
       </Dialog>
 
+      {editing && <EditDetailsDialog order={editing} onClose={() => setEditing(null)} onDone={onSaved} onStale={onStale} />}
       {pending?.action === 'return' && (
         <ShopReturnDialog order={pending.order} onClose={() => setPending(null)} onDone={onDone} onStale={onStale} />
       )}

@@ -246,7 +246,8 @@ From the phone audit (2026-12-24); the details are GUESS.
   settings → Free delivery from, and say it again on the Delivery and returns page, whose sentence was removed.
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
   number **and** the phone; either wrong is the same 404. One exception (2026-12-25): the private link in our WhatsApp
-  message, below, which reached that phone already.
+  message, below, which reached that phone already. When the office corrects the phone (2026-12-27, below), the number
+  before is a wrong one from that moment.
   GUESS 2026-12-24: the seven digits alone, or `SF3432333` without the dash, are read as `SF-3432333`; still only with the phone.
 - **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
 
@@ -358,6 +359,8 @@ From the phone audit (2026-12-24); the details are GUESS.
   - Without `SHOP_TICKET_SECRET` or the shop's own address (`STORE_ORIGIN`) no link can be made: the office says so and
     offers the call.
   - The office's own **Confirm** and **Cancel** stay, for a number without WhatsApp and for an answer by phone.
+  - The link's key is made from the order and how many times its phone was corrected (2026-12-27). Correct the phone and
+    every link sent before is "not found" at once; links of orders whose phone was never corrected keep working.
 - **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
   other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
   cash; when the courier pays S&F is not tracked in the first version.
@@ -417,6 +420,25 @@ From the phone audit (2026-12-24); the details are GUESS.
   - Cash on delivery: nothing more is needed from you.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
+
+### Editing the phone and the address before it ships (2026-12-27)
+
+- **DECIDED 2026-12-27** (owner: "yes build them all"): **Edit details** on the order's page, in every status before *Shipped*:
+  the buyer's name, phone, city or area, address and notes. The rules are checkout's own (an Egyptian mobile, English digits).
+  The details below are GUESS.
+- **Not the governorate:** its delivery costs another amount. The pop-up says to cancel and have the buyer order again.
+- What was there before stays in the order's history with who changed it, for the office only. The buyer is not messaged and
+  sees no step for it. It moves no status, no clock and no money, and an order corrected today is not a sale made today.
+- Another city or street drops the map pin, as the buyer's own correction does. A name, a phone or a note keeps it.
+- **A corrected phone changes who may see the order.** The number before no longer opens the page, cannot send the picture
+  of a transfer, and its confirm link stops working at once, also if the phone is later put back. "Asked on WhatsApp" is
+  cleared, so the partner is offered to ask the new number. A buyer who mistyped their number opens the order with the right one.
+- **When it is already a sale,** its customer is corrected with it only when they are nothing but this order (no other order,
+  payment, request, plan, branch or login) and no other B2C customer has the new number. Otherwise the customer is left as they are
+  and the partner is told which of the two it was. A sale never moves and customers are never merged.
+- Two partners at once: one is saved, the other is told the order changed (`STALE_VERSION`). A buyer who presses Confirm or
+  Cancel in their link while the address is being corrected is still heard, unless the phone was corrected too.
+- The change log says "Buyer's details corrected" (`SHOP_DETAILS_CHANGED`), with before and after.
 
 ### Return, on a finished order (2026-12-27)
 

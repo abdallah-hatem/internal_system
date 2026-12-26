@@ -8,6 +8,7 @@ import { SalesModule } from '../sales/sales.module';
 import { RateLimitGuard } from '../../common/guards/rate-limit.guard';
 import { ShopConfirmService } from './shop-confirm.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
+import { ShopDetailsService } from './shop-details.service';
 import { ShopEmailService } from './shop-email.service';
 import { ShopOfficeController } from './shop-office.controller';
 import { ShopOfficeService } from './shop-office.service';
@@ -32,6 +33,7 @@ import { ShopSettingsService } from './shop-settings.service';
     ShopOrdersService,
     ShopOfficeService,
     ShopConfirmService,
+    ShopDetailsService,
     ShopEmailService,
     ShopScheduler,
     RateLimitGuard,

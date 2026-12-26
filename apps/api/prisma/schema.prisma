@@ -2373,6 +2373,9 @@ model ShopOrder {
   /// Cash on delivery: when a partner last sent the WhatsApp message asking the buyer to confirm, and who.
   confirmAskedAt   DateTime?       @map("confirm_asked_at") @db.Timestamptz()
   confirmAskedById String?         @map("confirm_asked_by") @db.Uuid
+  /// How many times the office corrected the phone (§24, 2026-12-27). It is in the key of the private confirm link, so a
+  /// link sent to the number before stops working; 0 keeps the key of every link sent before this existed.
+  phoneChanges     Int             @default(0) @map("phone_changes")
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
   version        Int               @default(1)
@@ -2418,6 +2421,8 @@ model ShopOrderEvent {
   at          DateTime        @default(now()) @db.Timestamptz()
   /// The sale return this step recorded (§24, 2026-12-27). On a DELIVERED step: part of the order came back.
   saleReturnId String?        @map("sale_return_id") @db.Uuid
+  /// A partner corrected the buyer's details here (§24, 2026-12-27): what each of them was before. The status stayed.
+  changedFrom  Json?          @map("changed_from")
 
   shopOrder  ShopOrder   @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
   by         User?       @relation("ShopOrderEventUser", fields: [byUserId], references: [id])
