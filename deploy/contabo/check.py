@@ -43,6 +43,8 @@ def check(host, path, expected, key=None, page=False, kept=False):
 assert b'COMING' in check(store, '/', [200])
 assert b'COMING' in check(store, '/en/products', [200], 'invalid')
 check(store, catalog, [403])
+# What UptimeRobot asks (docs/deployment.md, "Told when it is down").
+assert check(store, '/up', [200]).split() == b'store ok office ok api ok'.split()
 # The office is open to its own login (owner 2026-12-22); its data still needs one, and nothing indexes it.
 check(staff, '/', [200, 302, 307, 308])
 login = check(staff, '/en/login', [200]).decode()

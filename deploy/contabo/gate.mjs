@@ -25,6 +25,23 @@ setInterval(() => { for (const ip of wrong.keys()) recent(ip).length || wrong.de
 // The API, the store or the office, by the name each has beside this gateway.
 const at = (name,port) => UPSTREAM ? {hostname:'127.0.0.1',port:UPSTREAM} : {hostname:name,port};
 
+// Is it all up? (owner 2026-12-27: UptimeRobot asks every five minutes, from outside, since a server that is off tells nobody.)
+// The store's own page, the office's login, and an answer of the API that is read from the database. Kept 20 seconds.
+const PARTS = {store:['sf-site',3000,'/en'],office:['sf-web',3000,'/en/login'],api:['sf-api',3001,'/api/v1/public/shop/config']};
+const answers = ([name,port,path]) => new Promise(done => {
+  const ask = http.get({...at(name,port),path,headers:{host:store,'x-forwarded-proto':'https','x-forwarded-host':store},timeout:8_000},up => {
+    up.resume();
+    done(up.statusCode === 200);
+  });
+  ask.on('timeout',()=>ask.destroy());
+  ask.on('error',()=>done(false));
+});
+let up = {at:0};
+const isUp = () => {
+  if (up.at < Date.now()-20_000) up = {at:Date.now(),parts:Promise.all(Object.entries(PARTS).map(async ([part,where]) => [part,await answers(where)]))};
+  return up.parts;
+};
+
 // Who may see the store before it opens: the office staff who edit its products.
 const STAFF = ['CORE_PARTNER','ADMIN_SUPPORT'];
 const staffLogin = authorization => new Promise(done => {
@@ -70,6 +87,11 @@ http.createServer(async (req,res) => {
   if (![store,admin,api].includes(host) || !req.url.startsWith('/')) return send(404);
   if ((host === store || host === admin) && ['/sf-moto.svg','/favicon.ico'].includes(req.url)) return send(200, icon, 'image/svg+xml');
   if (host === store && req.url === '/images/sf-email-avatar.png') return send(200, apple, 'image/png');
+  if (host === store && req.url === '/up') {
+    if (!['GET','HEAD'].includes(req.method)) return send(405);
+    const parts = await isUp();
+    return send(parts.every(([,ok]) => ok) ? 200 : 503, parts.map(([part,ok]) => part+(ok ? ' ok' : ' DOWN')).join('\n'));
+  }
   const key = host === store ? STORE_KEY : STAFF_KEY;
   const sign = exp => createHmac('sha256',key).update(host+'|'+exp).digest('hex');
   const cookies = (req.headers.cookie || '').split(/;\s*/);

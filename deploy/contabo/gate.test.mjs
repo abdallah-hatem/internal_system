@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'gate-'));
 const seen = [], from = [];
-let up, gate, port;
+let up, gate, port, broken;
 const listen = server => new Promise(done => server.listen(0, '127.0.0.1', () => done(server.address().port)));
 const ask = (host, path, { method = 'GET', headers = {}, body } = {}) => new Promise((done, fail) => {
   const req = http.request({ hostname: '127.0.0.1', port, path, method, headers: { host, ...headers } }, async res => {
@@ -28,7 +28,7 @@ before(async () => {
     seen.push(req.method + ' ' + req.url);
     from.push(req.headers['x-forwarded-for']);
     req.resume();
-    res.writeHead(req.headers['x-test-wrong'] ? 401 : 200).end('behind');
+    res.writeHead(req.url === broken ? 500 : req.headers['x-test-wrong'] ? 401 : 200).end('behind');
   });
   const behind = await listen(up);
   const free = http.createServer();
@@ -93,4 +93,26 @@ test('what is behind sees the visitor\'s own address, and only the one our proxy
   await ask(API, '/mcp', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.7' } });
   await ask(API, '/mcp', { method: 'POST', headers: { 'x-forwarded-for': '203.0.113.9, 198.51.100.8' } });
   assert.deepEqual(from, ['198.51.100.7', '198.51.100.8']);
+});
+
+test('/up answers for the store, the office and the API, and says which one is not', async () => {
+  seen.length = 0;
+  const all = await Promise.all([ask(STORE, '/up'), ask(STORE, '/up'), ask(STORE, '/up', { method: 'HEAD' })]);
+  assert.deepEqual(all.map(a => a.status), [200, 200, 200]);
+  assert.equal(all[0].text, 'store ok\noffice ok\napi ok');
+  // Asked once for everybody, and kept: it cannot be used to load the server.
+  assert.deepEqual(seen.sort(), ['GET /api/v1/public/shop/config', 'GET /en', 'GET /en/login']);
+  assert.equal((await ask(STORE, '/up', { method: 'POST' })).status, 405);
+  // Nowhere else, and nothing near it.
+  assert.equal((await ask(STORE, '/up/x')).text, 'soon.html');
+  assert.equal((await ask(API, '/up')).status, 403);
+});
+
+test('/up is 503 when one of them fails, once what was kept is old', { timeout: 40_000 }, async () => {
+  broken = '/api/v1/public/shop/config';
+  await new Promise(r => setTimeout(r, 20_500));
+  const down = await ask(STORE, '/up');
+  assert.deepEqual([down.status, down.text], [503, 'store ok\noffice ok\napi DOWN']);
+  assert.equal((await ask(STORE, '/up', { method: 'HEAD' })).status, 503);
+  broken = undefined;
 });

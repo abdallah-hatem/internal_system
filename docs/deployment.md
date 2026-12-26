@@ -97,6 +97,18 @@ holds every 30 minutes, overdue instalments and samples reminders once a day. `G
 
 ---
 
+## Told when it is down
+Everything inside the server can say it is well only while the server is on, so something outside has to ask (owner
+2026-12-27: UptimeRobot). It asks **`https://sfmotostore.com/up`** every 5 minutes. The gateway answers that address to
+anybody, before the preview gate: it opens the store's first page, the office's login and the API's shop settings (read from the
+database), and says `store ok / office ok / api ok` with 200, or 503 with the one that is DOWN. The answer is kept 20
+seconds, so asking often costs nothing. The store's own address would not do: while the shop is closed the gateway
+answers it with Coming Soon, whatever is behind.
+
+The monitor: type HTTP(s), that address, 5 minutes, alert after it is down twice in a row, to each partner's email and the
+UptimeRobot app on their phones. A release restarts the store and the office for a few seconds; two in a row does not
+ring for that.
+
 ## The practice shop
 
 Buying from real phones, with real mail and alerts and nothing real behind it (owner, 2026-12-23). Files are in
