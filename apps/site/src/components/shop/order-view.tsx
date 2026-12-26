@@ -40,9 +40,6 @@ function aboutTransfer(o: Pick<PublicShopOrder, 'status' | 'paymentMethod'>): bo
   return o.paymentMethod === 'INSTAPAY' && ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'EXPIRED'].includes(o.status);
 }
 
-/** The money is in our account: only then does the page say the payment is done. */
-const PAID_UP: ShopOrderStatus[] = ['PAID', 'SHIPPED', 'DELIVERED'];
-
 type StepKey = 'next1' | 'next2' | 'next3' | 'next4' | 'nextCod1' | 'nextCod2' | 'nextCod3';
 
 /** What is still to come, from where the order is now. Empty when nothing is left to tell. */
@@ -264,20 +261,6 @@ function NotPaid() {
   );
 }
 
-function SafeBox({ order }: { order: PublicShopOrder }) {
-  const t = useTranslations('order');
-  const body = order.paymentMethod === 'COD' ? t('safeBodyCod') : PAID_UP.includes(order.status) ? t('safeBodyPaid') : t('safeBody');
-  return (
-    <div className="safe">
-      <Icon name="shield" />
-      <div>
-        <b>{t('safeTitle')}</b>
-        <span>{body}</span>
-      </div>
-    </div>
-  );
-}
-
 function Steps({ order }: { order: PublicShopOrder }) {
   const t = useTranslations('order');
   const keys = stepsFrom(order);
@@ -403,7 +386,6 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
         <div className="pay-side">
           {timer && <div className="only-desk">{timer}</div>}
           <Steps order={order} />
-          <SafeBox order={order} />
           <Help order={order} config={config} />
           <OrderSummary order={order} config={config} />
         </div>
@@ -519,7 +501,6 @@ function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy 
         </div>
         <div className="pay-side">
           {!final && <Steps order={order} />}
-          <SafeBox order={order} />
           <Help order={order} config={config} />
           <OrderSummary order={order} config={config} />
         </div>

@@ -567,9 +567,6 @@ html[lang="en"] .p-name { font-size: 46px; }
 .steps li { list-style: none; display: grid; grid-template-columns: 30px 1fr; gap: 12px; }
 .steps i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 15px/1 var(--fig); font-style: normal; background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line2); }
 .steps b { display: block; font-size: 15px; } .steps span { font-size: 13px; color: var(--mut); line-height: 1.6; }
-.safe { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; background: color-mix(in srgb, var(--info) 6%, transparent); border: 1px solid color-mix(in srgb, var(--info) 35%, transparent); }
-.safe > .ic { font-size: 26px; color: var(--info); }
-.safe b { display: block; font-size: 15px; } .safe span { font-size: 13px; color: var(--fg2); line-height: 1.6; }
 .hist { display: grid; gap: 10px; padding: 0; margin: 0; }
 .hist li { list-style: none; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .hist li:last-child { border-bottom: 0; padding-bottom: 0; }

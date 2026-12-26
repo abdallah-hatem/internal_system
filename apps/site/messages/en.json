@@ -387,8 +387,6 @@
     "nextCod2Body": "Track shipping here or by email if you provided an address.",
     "nextCod3Title": "You pay the courier",
     "nextCod3Body": "Cash, when the order is in your hands.",
-    "safeTitle": "We will never ask for a card number, password or OTP code.",
-    "safeBody": "The transfer is made from your own app only, and we never see your account details.",
     "helpTitle": "Need help with the transfer?",
     "helpBody": "WhatsApp us and mention order <n>{number}</n>.",
     "helpMessage": "Hello S&F, about my order {number}",
@@ -409,8 +407,6 @@
     "whatNextTitle": "What happens next",
     "next4Title": "It reaches you",
     "next4Body": "Nothing to pay at the door: it is already paid.",
-    "safeBodyCod": "You pay the courier in cash once the order is in your hands, never before.",
-    "safeBodyPaid": "Your payment is done. Nobody from S&F will ask you to pay again, or for your account details.",
     "helpTitleOrder": "Questions about your order?"
   },
   "confirm": {

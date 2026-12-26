@@ -13,6 +13,11 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**No warning about card numbers on an order's page** — 2026-12-26, owner: "that card thast sais we will never ask you for a
+card number or otp remove it its useless". Gone from every order, in both languages (§24).
+
+---
+
 **A cut-out picture on every category card** — 2026-12-26, owner: "i dont like screws also I want for all the rest
 categories". Our own pictures for the kinds whose products have no cut-out photo; icons are gone (§24).
 

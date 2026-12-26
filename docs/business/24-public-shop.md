@@ -284,6 +284,8 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 ### InstaPay: proof and approval
 
+- **DECIDED 2026-12-26:** no order's page carries a card saying that we never ask for a card number, password or OTP
+  (owner: "remove it its useless").
 - The order page shows the total, S&F's InstaPay address and name, and the order number to write in the transfer, each
   with its own Copy, and the picture's form right after them.
 - **Proof (GUESS: screenshot required, reference optional):** an image (JPEG, PNG, WebP, HEIC) or a PDF, at most 5 MB,

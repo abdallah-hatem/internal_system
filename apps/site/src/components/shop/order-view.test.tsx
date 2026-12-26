@@ -69,7 +69,6 @@ describe('order page: cash on delivery never talks about a transfer', () => {
     await open(order('COD', status, ['AWAITING_CONFIRMATION'].filter((s) => s !== status) as ShopOrderStatus[]));
     expect(document.body.textContent).not.toMatch(/transfer|InstaPay app|own app/i);
     expect(screen.getByText(en.order.helpTitleOrder)).toBeVisible();
-    expect(screen.getByText(en.order.safeBodyCod)).toBeVisible();
   });
 
   it('Arabic too: no التحويل on a cash order', async () => {
@@ -85,10 +84,9 @@ describe('order page: cash on delivery never talks about a transfer', () => {
 });
 
 describe('order page: InstaPay copy follows where the money is', () => {
-  it('awaiting payment: the transfer help, the safe-transfer note and "After you send the proof"', async () => {
+  it('awaiting payment: the transfer help and "After you send the proof"', async () => {
     await open(order('INSTAPAY', 'AWAITING_PAYMENT'));
     expect(screen.getByText(en.order.helpTitle)).toBeVisible();
-    expect(screen.getByText(en.order.safeBody)).toBeVisible();
     expect(screen.getByText(en.order.nextTitle)).toBeVisible();
   });
 
@@ -96,7 +94,6 @@ describe('order page: InstaPay copy follows where the money is', () => {
     await open(order('INSTAPAY', 'PAID', ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED']));
     expect(screen.queryByText(en.order.nextTitle)).toBeNull();
     expect(screen.queryByText(en.order.helpTitle)).toBeNull();
-    expect(screen.queryByText(en.order.safeBody)).toBeNull();
     expect(statusCard()).toHaveTextContent(en.status.PAIDBody);
   });
 
@@ -356,10 +353,19 @@ describe('order page: what it says about money that has not arrived', () => {
     expect(statusCard()).not.toHaveTextContent(/transfer|InstaPay/);
   });
 
-  it.each(['EXPIRED', 'CANCELLED'] as const)('%s never says the payment is done', async (status) => {
-    await open(order('INSTAPAY', status, ['AWAITING_PAYMENT']));
-    expect(document.body.textContent).not.toContain(en.order.safeBodyPaid);
-  });
+});
+
+/** Owner 2026-12-26: "that card thast sais we will never ask you for a card number or otp remove it its useless". */
+it.each([
+  ['a cash order', order('COD', 'AWAITING_CONFIRMATION')],
+  ['a transfer to make', order('INSTAPAY', 'AWAITING_PAYMENT')],
+  ['a paid order', order('INSTAPAY', 'PAID', ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED'])],
+])('%s has no warning about card numbers and codes, in either language', async (_, o) => {
+  for (const locale of ['en', 'ar'] as const) {
+    await open(o, locale);
+    expect(document.body.textContent).not.toMatch(/card number|OTP|رقم بطاقة|كلمة مرور/);
+    cleanup();
+  }
 });
 
 describe('reaching the shop from an order', () => {
