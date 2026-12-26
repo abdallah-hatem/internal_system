@@ -1,18 +1,25 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Catalogue, readCatalogueParams } from '@/components/shop/catalogue';
+import { Catalogue, catalogueAddress, readCatalogueParams } from '@/components/shop/catalogue';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
-import { alternates } from '@/lib/seo';
+import { productsText } from '@/lib/search-text';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ locale: Locale }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: 'meta' });
-  return { title: t('productsTitle'), alternates: alternates(locale, '/products') };
+  const list = readCatalogueParams(await searchParams);
+  const [t, config, categories, { products, path }] = await Promise.all([
+    getTranslations({ locale, namespace: 'search' }),
+    api.config({ revalidate: 60 }),
+    api.categories({ revalidate: CATALOGUE_REVALIDATE }).catch(() => []),
+    catalogueAddress('/products', locale, list),
+  ]);
+  return pageMeta({ locale, path, text: productsText(t, locale, config, categories, products, list.page) });
 }
 
 export default async function ProductsPage({ params, searchParams }: Props) {

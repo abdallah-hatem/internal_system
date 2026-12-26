@@ -1,4 +1,5 @@
 import { shopProductSortSchema, type ShopCategory, type ShopProductSort } from '@sf/shared';
+import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
@@ -29,6 +30,31 @@ export function readCatalogueParams(sp: Record<string, string | string[] | undef
   return { search: one(sp.search).trim().slice(0, 80), sort: sort.success ? sort.data : 'featured', page };
 }
 
+type ListParams = { category?: ShopCategory; search: string; sort: ShopProductSort; page: number };
+
+/** One page of the catalogue, as the page and what it says about itself both read it. */
+export const catalogueList = ({ category, search, sort, page }: ListParams) =>
+  api.products({ category: category?.slug, search, sort, page, pageSize: CATALOGUE_PAGE_SIZE }, { revalidate: CATALOGUE_REVALIDATE });
+
+/** The filters as they stand in the address; what is not chosen, and page one, are not written. */
+export function catalogueQuery({ search, sort, page }: Partial<Omit<ListParams, 'category'>>): Record<string, string> {
+  return { ...(search && { search }), ...(sort && sort !== 'featured' && { sort }), ...(page && page > 1 && { page: String(page) }) };
+}
+
+/**
+ * What a list tells a search engine about its address (§24): each page of it is a page of its own, a sort is the same page
+ * in another order, and a search is the buyer's own. A page after the last goes to the last one, since lists get shorter.
+ */
+export async function catalogueAddress(basePath: string, locale: Locale, params: ListParams) {
+  const list = await catalogueList(params);
+  const last = Math.max(1, list.meta.totalPages);
+  if (!params.search && params.page > last) {
+    const query = new URLSearchParams(catalogueQuery({ ...params, page: last })).toString();
+    redirect(`/${locale}${basePath}${query && `?${query}`}`);
+  }
+  return { products: list.data, path: params.search ? null : `${basePath}${params.page > 1 ? `?page=${params.page}` : ''}` };
+}
+
 /** The catalogue grid: category chips, sort, the products of one page, and the page bar. Filters live in the URL. */
 export async function Catalogue({
   categories,
@@ -51,13 +77,8 @@ export async function Catalogue({
   const perf = await getTranslations('performance');
   const nav = await getTranslations('nav');
   const locale = (await getLocale()) as Locale;
-  const list = await api.products({ category: category?.slug, search, sort, page, pageSize: CATALOGUE_PAGE_SIZE }, { revalidate: CATALOGUE_REVALIDATE });
-  const query = (over: Record<string, string | number | undefined>) => {
-    const q: Record<string, string> = {};
-    const merged = { search: search || undefined, sort: sort === 'featured' ? undefined : sort, ...over };
-    for (const [k, v] of Object.entries(merged)) if (v !== undefined && v !== '' && !(k === 'page' && String(v) === '1')) q[k] = String(v);
-    return q;
-  };
+  const list = await catalogueList({ category, search, sort, page });
+  const query = (over: { page?: number }) => catalogueQuery({ search, sort, ...over });
   const filtered = Boolean(search) || sort !== 'featured';
   const pastLast = list.meta.total > 0 && !list.data.length;
 

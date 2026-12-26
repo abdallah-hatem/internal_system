@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { BootScript } from '@/components/layout/boot-script';
 import { FontsAhead } from '@/components/layout/fonts';
@@ -12,7 +12,7 @@ import { MaintenanceGate } from '@/components/layout/maintenance-gate';
 import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
 import { TapFeedback } from '@/components/layout/tap-feedback';
 import { NoticeToast } from '@/components/shop/notice-toast';
-import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
+import { htmlAttrs, isLocale } from '@/i18n/routing';
 import { fontsAhead } from '@/lib/fonts';
 import { api } from '@/lib/api';
 import { DEFAULT_THEME } from '@/lib/theme';
@@ -40,13 +40,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     icons: { icon: '/sf-moto.svg', apple: '/images/sf-email-avatar.png' },
     metadataBase: new URL(siteUrl()),
-    title: { default: t('title'), template: `%s · ${t('siteName')}` },
-    description: t('description'),
+    // A page for the public says all of its own (pageMeta in lib/seo.ts), its address too. What stands here is for the rest,
+    // and names no address: an address here would send a search engine from every page that forgot its own to the home page.
+    title: { default: t('siteName'), template: `%s | ${t('siteName')}` },
     // Sign-in and sign-out are taken only from the shop's own pages. Without this a page under a stricter rule (the live
     // gateway's) sends its own forms as from nowhere, and they are refused. Other sites are still told nothing.
     referrer: 'same-origin',
-    alternates: { canonical: `/${locale}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])) },
-    openGraph: { siteName: t('siteName'), locale: locale === 'ar' ? 'ar_EG' : 'en_US', type: 'website' },
   };
 }
 
@@ -55,6 +54,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
   const config = await api.config({ revalidate: 60 }).catch(() => null);
+  // The words for search engines are read on the server only (lib/search-text.ts): no page carries them all.
+  const messages = Object.fromEntries(Object.entries(await getMessages()).filter(([part]) => part !== 'search'));
   const brand = config ? pick(locale, config.brandNameEn, config.brandNameAr) : 'S&F';
 
   return (
@@ -64,7 +65,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         <FontsAhead files={fontsAhead.every(locale)} />
       </head>
       <body>
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}>
           <TapFeedback />
           {!config ? (
             <ShopDown />

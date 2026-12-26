@@ -16,6 +16,10 @@ import { literals, readMessages, SITE_ROOT, sourceFiles, type Text } from '@/tes
  * مش، مفيش، احنا، موتوسيكل…). Each is matched as a whole word: Arabic letters
  * on neither side, apart from the conjunctions و and ف. A generic "هـ/بـ +
  * anything" rule is not used on purpose — بتوصيل، بيانات، هنا، هيئة are MSA.
+ *
+ * One exception, the owner's (2026-12-27): riders search for "موتوسيكل" and "موتسيكل", so the titles and descriptions a
+ * search engine shows may say those two, and only there: the `search` part of the messages. Every other word is refused
+ * there as well.
  */
 
 const AR = '\\u0600-\\u06FF';
@@ -57,13 +61,34 @@ const COLLOQUIAL = [
 const bare = (s: string) => s.replace(/[ً-ْٰ]/g, '');
 const colloquial = (s: string) => COLLOQUIAL.find((re) => re.test(bare(s)));
 const arabic = (t: Text) => /[؀-ۿ]/.test(t.text);
-const offending = (texts: Text[]) => texts.filter(arabic).flatMap((t) => (colloquial(t.text) ? [`${t.where}: ${t.text}`] : []));
+/** The two spellings, with ال or لل before them and nothing after: not موتوسيكلك, nor موتوسيكلات. */
+const AS_RIDERS_SEARCH = new RegExp(`(?<![${AR}])(?:ال|لل)?(?:موتوسيكل|موتسيكل)(?![${AR}])`, 'gu');
+/** Read by a search engine and never drawn on a page. */
+const forSearch = (t: Text) => t.where.startsWith('ar.search.');
+const offending = (texts: Text[]) =>
+  texts.filter(arabic).flatMap((t) => (colloquial(forSearch(t) ? bare(t.text).replace(AS_RIDERS_SEARCH, '') : t.text) ? [`${t.where}: ${t.text}`] : []));
 
 describe("the store's Arabic is Modern Standard Arabic, not Egyptian colloquial", () => {
   it('messages/ar.json', () => {
     const found = readMessages('ar');
     expect(found.length).toBeGreaterThan(100);
     expect(offending(found)).toEqual([]);
+  });
+
+  it('the two words riders search with are let through for search engines, and nowhere else', () => {
+    const at = (where: string, text: string) => offending([{ where, text }]);
+    for (const text of ['إكسسوارات الموتوسيكل في مصر', '{name} للموتسيكل', 'خوذة موتوسيكل']) {
+      expect(at('ar.search.homeTitle', text), text).toEqual([]);
+      for (const seen of ['ar.home.h1', 'ar.products.title', 'ar.footer.line', 'ar.searching.x', 'src/content/guides.ts:12']) expect(at(seen, text), `${seen}: ${text}`).toHaveLength(1);
+    }
+    for (const bad of ['موتوسيكلك', 'الموتوسيكلات', 'موتور سيكل', 'إكسسوارات الموتوسيكل دلوقتي', 'عشان الموتسيكل', 'هنوصّل الموتوسيكل'])
+      expect(at('ar.search.homeTitle', bad), bad).toHaveLength(1);
+  });
+
+  it('no text for search engines says both spellings', () => {
+    const texts = readMessages('ar').filter(forSearch);
+    expect(texts.filter((t) => t.text.includes('موتوسيكل')).length).toBeGreaterThan(2);
+    expect(texts.filter((t) => t.text.includes('موتوسيكل') && t.text.includes('موتسيكل'))).toEqual([]);
   });
 
   it('Arabic strings and JSX text in apps/site/src', () => {

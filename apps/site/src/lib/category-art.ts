@@ -26,9 +26,20 @@ const KINDS: { words: RegExp; art: CategoryArt; always?: true }[] = [
 const PARTS = art('parts', 594, 640);
 export const CATEGORY_ART: CategoryArt[] = [...KINDS.map((k) => k.art), PARTS];
 
-/** `known`: it is a picture of this very kind of thing, not of parts in general. */
-export function categoryArt(c: Pick<ShopCategory, 'slug' | 'name' | 'nameAr'>): CategoryArt & { always: boolean; known: boolean } {
+type Named = Pick<ShopCategory, 'slug' | 'name' | 'nameAr'>;
+const kindOf = (c: Named) => {
   const said = `${c.slug} ${c.name} ${c.nameAr ?? ''}`.toLowerCase();
-  const kind = KINDS.find((k) => k.words.test(said));
+  return KINDS.find((k) => k.words.test(said));
+};
+
+/** `known`: it is a picture of this very kind of thing, not of parts in general. */
+export function categoryArt(c: Named): CategoryArt & { always: boolean; known: boolean } {
+  const kind = kindOf(c);
   return { ...(kind?.art ?? PARTS), always: kind?.always ?? false, known: Boolean(kind) };
+}
+
+/** A name that says itself what kind of thing the category holds ("Y30 Headset" in Headsets). True too when nobody can tell. */
+export function saysKind(name: string, c: Named): boolean {
+  const kind = kindOf(c);
+  return !kind || kind.words.test(name.toLowerCase());
 }

@@ -88,14 +88,56 @@
     "saved": "Delivery details from your last order are filled in below."
   },
   "meta": {
-    "siteName": "S&F",
-    "title": "S&F — motorcycle accessories, delivered across Egypt",
-    "description": "Helmet intercoms, bags and tools. Original imports, delivered to your door in every governorate. Pay by InstaPay or cash on delivery.",
-    "productsTitle": "All products",
+    "siteName": "S&F Moto",
     "cartTitle": "Cart",
     "checkoutTitle": "Checkout",
-    "trackTitle": "Track your order",
     "orderTitle": "Order {number}"
+  },
+  "search": {
+    "riderWord": "motorcycle",
+    "homeTitle": "Motorcycle accessories and parts in Egypt",
+    "homeLead": "Motorcycle accessories and parts in Egypt: {list}.",
+    "homeLeadPlain": "Motorcycle accessories and parts in Egypt.",
+    "imported": "We import them ourselves.",
+    "everywhere": "Delivery to every governorate.",
+    "toDoor": "Delivered to your door.",
+    "payBoth": "Pay in cash on delivery or by InstaPay.",
+    "payCod": "Pay in cash on delivery.",
+    "payInstapay": "Pay by InstaPay.",
+    "promise": "Try it at the door, with a one-month warranty.",
+    "page": ", page {n}",
+    "productsTitle": "Motorcycle accessories & prices in Egypt",
+    "productsLead": "All motorcycle accessories at S&F Moto, with prices in Egyptian pounds: {list}.",
+    "productsLeadPlain": "All motorcycle accessories at S&F Moto, with prices in Egyptian pounds.",
+    "nameFor": "{name} for motorcycles",
+    "inEgypt": "{name} in Egypt",
+    "categoryLead": "{name} for motorcycles, with prices in Egyptian pounds: {list}.",
+    "categoryLeadSaid": "{name} with prices in Egyptian pounds: {list}.",
+    "categoryLeadPlain": "{name} for motorcycles at S&F Moto.",
+    "nameKind": "{name}, {category}",
+    "productLead": "{name} at S&F Moto.",
+    "productShop": "Motorcycle accessories at S&F Moto.",
+    "trackTitle": "Track your order",
+    "trackDescription": "See where your S&F Moto order is: enter the order number and the mobile number you ordered with, and follow it step by step until it reaches you.",
+    "notFoundTitle": "Page not found",
+    "pages": {
+      "about": {
+        "title": "About S&F Moto: motorcycle accessories in Egypt",
+        "description": "S&F Moto imports motorcycle accessories and parts itself and delivers them across Egypt. Read who we are, how buying works and how to reach us."
+      },
+      "delivery-returns": {
+        "title": "Delivery, warranty and returns",
+        "description": "How long delivery takes in Cairo and the rest of Egypt, trying the product at the door, the one-month warranty, and how returns work at S&F Moto."
+      },
+      "privacy": {
+        "title": "Privacy policy",
+        "description": "What S&F Moto asks for when you order, such as your name, mobile and address, what we use it for, who sees it, and how to correct or delete it."
+      },
+      "terms": {
+        "title": "Terms of buying",
+        "description": "The terms of buying from S&F Moto: prices in Egyptian pounds, paying by InstaPay or in cash, changing or cancelling an order, and returns."
+      }
+    }
   },
   "nav": {
     "contact": "Contact us",

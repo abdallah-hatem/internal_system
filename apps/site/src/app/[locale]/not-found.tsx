@@ -1,5 +1,12 @@
+import type { Metadata } from 'next';
 import { useTranslations } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('search');
+  return { title: t('notFoundTitle') };
+}
 
 export default function NotFound() {
   const t = useTranslations('notFound');

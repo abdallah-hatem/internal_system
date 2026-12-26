@@ -194,6 +194,20 @@ own pages (Search Central and the Merchant Center product data specification), r
 - **The site map** (`/sitemap.xml`) is made when it is asked for: every page, every category with a product in it, every
   product with its photos, in both languages. When the API does not answer it fails, so a search engine keeps the list it has;
   it never shows a shop without products. It names no date of change, since the shop does not keep one for a product.
+- **What a result says.** Every public page has its own title (up to 60 letters) and description (up to 155), in both
+  languages: `lib/search-text.ts`, words in the `search` part of the messages. A product is its name and what it is for; its
+  description is the owner's, completed from its specifications, the ways to pay and the warranty when it is short. A category
+  is told by its name and the products on that page, so a new one needs nothing written. Never a price, a number of pieces or
+  free delivery; the ways to pay and "every governorate" only while the settings say so. A name is never cut: the shop's name
+  goes first. The shop's name there is "S&F Moto".
+- **«موتوسيكل» and «موتسيكل» — DECIDED 2026-12-27** (owner: "موتوسيكل and موتسيكل as well"): riders type these, so the Arabic
+  titles and descriptions that search engines show may say them, and only there. Everything a buyer reads on a page, in an
+  email or on WhatsApp stays «دراجة نارية». `msa-words.test.ts` lets just these two spellings through in just that part of the
+  messages. GUESS: «موتوسيكل» in titles, «موتسيكل» in the descriptions of the home page and the categories, never both in one
+  text.
+- **Addresses.** Each page names itself, its other language, and the Arabic one for everybody else. A later page of a list is a
+  page of its own; a sort is the same page in another order; a search is kept out (`noindex, follow`); a page after the last
+  goes to the last. A category with nothing in it is kept out until its first product.
 
 ### The cart
 

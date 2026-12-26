@@ -15,7 +15,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 **Being found on Google** — 2026-12-27, owner: "do we have amazing seo with all best practices and conventions … and tests as
 well?", then "Fix all, I need all best things for SEO". The site map lists every product from the first request after a release,
-and fails instead of showing a shop without products when the API is down (§24).
+and fails instead of showing a shop without products when the API is down. Every public page has its own title and description
+in both languages; in Arabic those may say «موتوسيكل» and «موتسيكل», as riders search (owner, the same day), and nothing a
+buyer reads on the page does (§24).
 
 **A guest's details are remembered on their device, and one cart for every tab** — 2026-12-27, owner: "why dont we save the
 address and info as well". The next checkout opens filled in, with "Forget them" beside it, and a guest's last orders open

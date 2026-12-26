@@ -7,7 +7,8 @@ import { PageText } from '@/components/shop/page-text';
 import type { Locale } from '@/i18n/routing';
 import { api } from '@/lib/api';
 import { pick } from '@/lib/localise';
-import { alternates } from '@/lib/seo';
+import { infoText } from '@/lib/search-text';
+import { pageMeta } from '@/lib/seo';
 
 /** The shop's static pages, written in the office (shop settings → pages). */
 const PAGES = {
@@ -27,9 +28,8 @@ type Props = { params: Promise<{ locale: Locale; page: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, page } = await params;
-  if (!isPage(page)) return {};
-  const t = await getTranslations({ locale, namespace: 'pages' });
-  return { title: t(page), alternates: alternates(locale, `/${page}`) };
+  if (!isPage(page)) notFound();
+  return pageMeta({ locale, path: `/${page}`, text: infoText(await getTranslations({ locale, namespace: 'search' }), page) });
 }
 
 export default async function StaticPage({ params }: Props) {

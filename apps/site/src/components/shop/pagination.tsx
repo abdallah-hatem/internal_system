@@ -15,7 +15,7 @@ export async function Pagination({
 }: {
   meta: PaginatedMeta;
   basePath: string;
-  query: (over: Record<string, string | number | undefined>) => Record<string, string>;
+  query: (over: { page?: number }) => Record<string, string>;
 }) {
   const t = await getTranslations('products');
   if (meta.total === 0) return null;

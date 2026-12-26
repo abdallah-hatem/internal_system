@@ -5,14 +5,14 @@ import { Link } from '@/i18n/navigation';
 import { RecentOrders } from '@/components/shop/recent-orders';
 import { TrackForm } from '@/components/shop/track-form';
 import type { Locale } from '@/i18n/routing';
-import { alternates } from '@/lib/seo';
+import { trackText } from '@/lib/search-text';
+import { pageMeta } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: Locale }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: 'meta' });
-  return { title: t('trackTitle'), alternates: alternates(locale, '/track') };
+  return pageMeta({ locale, path: '/track', text: trackText(await getTranslations({ locale, namespace: 'search' })) });
 }
 
 export default async function TrackPage({ params }: Props) {

@@ -1,4 +1,5 @@
 import type { ShopProduct } from '@sf/shared';
+import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { FontsAhead } from '@/components/layout/fonts';
 import { SearchBox } from '@/components/layout/header-search';
@@ -14,10 +15,24 @@ import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { fontsAhead } from '@/lib/fonts';
 import { pick } from '@/lib/localise';
+import { homeText } from '@/lib/search-text';
+import { pageMeta } from '@/lib/seo';
 
 export const revalidate = 120;
 
-export default async function HomePage({ params }: { params: Promise<{ locale: Locale }> }) {
+type Props = { params: Promise<{ locale: Locale }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const [t, config, categories] = await Promise.all([
+    getTranslations({ locale, namespace: 'search' }),
+    api.config({ revalidate: 60 }),
+    api.categories({ revalidate: CATALOGUE_REVALIDATE }).catch(() => []),
+  ]);
+  return pageMeta({ locale, path: '', text: homeText(t, locale, config, categories) });
+}
+
+export default async function HomePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('home');

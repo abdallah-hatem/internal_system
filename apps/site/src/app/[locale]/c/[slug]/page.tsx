@@ -2,12 +2,13 @@ import { Suspense } from 'react';
 import { CatalogueSkeleton } from '@/components/shop/shop-skeletons';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { setRequestLocale } from 'next-intl/server';
-import { Catalogue, readCatalogueParams } from '@/components/shop/catalogue';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { Catalogue, catalogueAddress, readCatalogueParams } from '@/components/shop/catalogue';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { pick } from '@/lib/localise';
-import { alternates } from '@/lib/seo';
+import { categoryText } from '@/lib/search-text';
+import { pageMeta } from '@/lib/seo';
 
 // It reads the address's search, sort and page, so it cannot be ready-made.
 export const dynamic = 'force-dynamic';
@@ -19,11 +20,19 @@ async function find(slug: string) {
   return { categories, category: categories.find((c) => c.slug === decodeURIComponent(slug)) };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const { category } = await find(slug).catch(() => ({ category: undefined }));
-  if (!category) return {};
-  return { title: pick(locale, category.name, category.nameAr), alternates: alternates(locale, `/c/${category.slug}`) };
+  const { category } = await find(slug);
+  // Said here too, before anything is sent: a page that has begun has already answered 200.
+  if (!category) notFound();
+  const list = readCatalogueParams(await searchParams);
+  const [t, config, { products, path }] = await Promise.all([
+    getTranslations({ locale, namespace: 'search' }),
+    api.config({ revalidate: 60 }),
+    catalogueAddress(`/c/${category.slug}`, locale, { category, ...list }),
+  ]);
+  // One with nothing in it yet is for the buyer who follows a link, not for a search engine to show.
+  return pageMeta({ locale, path: category.productCount > 0 ? path : null, text: categoryText(t, locale, config, category, products, list.page) });
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {

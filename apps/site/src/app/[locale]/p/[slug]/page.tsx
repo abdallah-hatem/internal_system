@@ -11,7 +11,8 @@ import { api, CATALOGUE_REVALIDATE, isNotFound } from '@/lib/api';
 import { fontsAhead } from '@/lib/fonts';
 import { pick, productName, siteUrl } from '@/lib/localise';
 import { relatedProducts } from '@/lib/related';
-import { alternates } from '@/lib/seo';
+import { productText } from '@/lib/search-text';
+import { pageMeta } from '@/lib/seo';
 
 export const revalidate = 120;
 
@@ -28,16 +29,9 @@ async function load(slug: string): Promise<ShopProduct | null> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const p = await load(slug).catch(() => null);
-  if (!p) return {};
-  const name = productName(locale, p);
-  const description = pick(locale, p.description ?? '', p.descriptionAr) || undefined;
-  return {
-    title: name,
-    description,
-    alternates: alternates(locale, `/p/${p.slug}`),
-    openGraph: { title: name, description, images: p.images.slice(0, 1) },
-  };
+  const [t, config, p] = await Promise.all([getTranslations({ locale, namespace: 'search' }), api.config({ revalidate: 60 }), load(slug)]);
+  if (!p) notFound();
+  return pageMeta({ locale, path: `/p/${p.slug}`, text: productText(t, locale, config, p) });
 }
 
 function jsonLd(p: ShopProduct, locale: Locale) {
