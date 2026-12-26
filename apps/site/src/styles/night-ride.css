@@ -368,8 +368,6 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
   .odo button:disabled { opacity: 0.4; cursor: default; }
   .odo-back .ic { rotate: 180deg; }
 }
-.p-name { font-size: 34px; overflow-wrap: anywhere; }
-html[lang="en"] .p-name { font-size: 46px; }
 .p-sub { color: var(--fg2); margin-top: 6px; font-size: 16px; line-height: 1.7; }
 .p-price { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .p-price .money { font-size: 46px; line-height: 1; }
@@ -405,7 +403,11 @@ html[lang="en"] .p-name { font-size: 46px; }
 [dir="rtl"] .gg .pips { justify-content: flex-end; }
 .p-desc { color: var(--fg2); margin-top: 18px; line-height: 1.8; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
-  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 540px); gap: 56px; padding-block: 10px 32px; align-items: start; }
+  /* The name over the price and the button, as one column. The last row takes what a tall picture leaves over. */
+  .pdp { grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 540px); gap: 0 56px; padding-block: 10px 32px; align-items: start; }
+  .pdp-gal { grid-area: 1 / 1 / span 2; }
+  .pdp-head { grid-area: 1 / 2; }
+  .pdp-info { grid-area: 2 / 2; }
   .stage { aspect-ratio: 1.22; }
   .stage[data-tall="true"] { aspect-ratio: 1.1; }
   .stage .photo[data-detail="true"] { inset: 8px; }
@@ -414,7 +416,7 @@ html[lang="en"] .p-name { font-size: 46px; }
   .thumbs button { flex-basis: calc((100% - var(--gaps-desk) * var(--gap)) / var(--cols-desk)); }
   .odo[data-desk="false"] { display: none; }
   .pdp-gal:has(.odo[data-desk="false"]) .stage[data-full="false"] .view { display: block; }
-  .p-name { font-size: 50px; }
+  .p-name { font-size: 50px; overflow-wrap: anywhere; }
   html[lang="en"] .p-name { font-size: 72px; }
   .p-price .money { font-size: 60px; }
   .gauges { grid-template-columns: repeat(4, 1fr); }

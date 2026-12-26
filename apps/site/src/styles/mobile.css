@@ -54,7 +54,6 @@
   .pc-buy .add:disabled { font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
   .pc-info h3 a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   .pdp .stage { aspect-ratio: 1.4; max-height: 350px; width: 100%; }
-  html[lang] .pdp .p-name { font: 800 24px/1.25 var(--ui); text-transform: none; }
   .p-price .money { font-size: 34px; }
   .p-buy { grid-template-columns: auto 1fr; }
   .p-buy .btn { font-size: 15px; padding-inline: 10px; }

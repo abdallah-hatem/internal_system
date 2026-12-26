@@ -208,6 +208,7 @@ own pages (Search Central and the Merchant Center product data specification), r
 - **Addresses.** Each page names itself, its other language, and the Arabic one for everybody else. A later page of a list is a
   page of its own; a sort is the same page in another order; a search is kept out (`noindex, follow`); a page after the last
   goes to the last. A category with nothing in it is kept out until its first product.
+- **One heading on a product page**: its name, the same element on a phone and a desktop. It was there twice.
 - **A shared link has a picture** (WhatsApp, Facebook): a product its own first photo, every other page a card in its language
   with the shop's logo (`scripts/share-cards.mjs`). A category's is of its kind of thing, the same kinds as its picture in the
   shop, so a new one has it too; so has a product without a photo.

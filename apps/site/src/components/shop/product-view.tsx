@@ -50,18 +50,17 @@ export function ProductView({ product: p, config, preview = false }: {
       </nav>
       <div className="pdp performance-product">
         <div className="pdp-first">
-          <div className="only-ph perf-panel">
-            <div className="perf-label">{p.category ? pick(locale, p.category.name, p.category.nameAr) : p.sku}</div>
-            <h1 className="disp"><bdi>{name}</bdi></h1>
-            {p.stockBand && <StockBand band={p.stockBand} />}
+          {/* A panel of its own on a phone; the top of the column beside the picture on a desktop. One heading for both. */}
+          <div className="perf-panel pdp-head">
+            <div className="only-ph perf-label">{p.category ? pick(locale, p.category.name, p.category.nameAr) : p.sku}</div>
+            <h1 className="disp p-name"><bdi>{name}</bdi></h1>
+            {lead ? <p className="p-sub only-desk">{lead}</p> : null}
+            {p.stockBand && <div className="only-ph"><StockBand band={p.stockBand} /></div>}
             {facts}
           </div>
           <Gallery name={name} images={p.images} tag={tag} />
         </div>
         <div className="pdp-info">
-          <h1 className="disp p-name only-desk">{name}</h1>
-          {lead ? <p className="p-sub only-desk">{lead}</p> : null}
-          {facts && <div className="only-desk">{facts}</div>}
           <div className="p-price">
             <div>
               <small className="only-ph">{t('performance.unit')}</small>
