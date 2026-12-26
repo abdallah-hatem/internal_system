@@ -9,6 +9,9 @@ export const routing = defineRouting({
   defaultLocale: 'ar',
   localePrefix: 'always',
   localeDetection: false,
+  // The pages name their other language themselves (lib/seo.ts). The header it would add names another address for readers
+  // of neither language, and Google follows one of the two, not both.
+  alternateLinks: false,
 });
 
 export function isLocale(value: string | undefined): value is Locale {

@@ -9,7 +9,7 @@ import { Footer } from '@/components/layout/footer';
 import { SearchProvider } from '@/components/layout/header-search';
 import { Header } from '@/components/layout/header';
 import { MaintenanceGate } from '@/components/layout/maintenance-gate';
-import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
+import { ClosedBand, MaintenancePage } from '@/components/layout/closed';
 import { TapFeedback } from '@/components/layout/tap-feedback';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale } from '@/i18n/routing';
@@ -53,10 +53,11 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   setRequestLocale(locale);
-  const config = await api.config({ revalidate: 60 }).catch(() => null);
+  // It fails when the API does not answer, and the page is then a 500 (app/global-error.tsx), never a 200 that says so.
+  const config = await api.config({ revalidate: 60 });
   // The words for search engines are read on the server only (lib/search-text.ts): no page carries them all.
   const messages = Object.fromEntries(Object.entries(await getMessages()).filter(([part]) => part !== 'search'));
-  const brand = config ? pick(locale, config.brandNameEn, config.brandNameAr) : 'S&F';
+  const brand = pick(locale, config.brandNameEn, config.brandNameAr);
 
   return (
     <html {...htmlAttrs(locale)} data-theme={DEFAULT_THEME} suppressHydrationWarning>
@@ -67,9 +68,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body>
         <NextIntlClientProvider messages={messages}>
           <TapFeedback />
-          {!config ? (
-            <ShopDown />
-          ) : config.maintenanceMode ? (
+          {config.maintenanceMode ? (
             <>
               <Header brand={brand} minimal />
               <MaintenanceGate closed={<MaintenancePage whatsapp={config.whatsappNumber} />}>

@@ -53,6 +53,10 @@ const nextConfig: NextConfig = {
     ...(allowsLocal ? { dangerouslyAllowLocalIP: true } : {}),
   },
   poweredByHeader: false,
+  // Whoever reads a page for a search engine or a chat waits for its title, its address and whether it exists at all, and
+  // finds them in <head>. Without this, when the API is slow, a page has begun (200) before it knows, and says the rest at
+  // the end of the body, where Google does not take a page's address from. Next has its own list; it leaves out Googlebot.
+  htmlLimitedBots: /bot|crawl|spider|slurp|google|bing|yandex|baidu|facebook|whatsapp|telegram|twitter|linkedin|slack|discord|skype|pinterest|preview|embed|archive|lighthouse|yeti|sogou|vkshare|tumblr/i,
   devIndicators: false,
 };
 

@@ -1,6 +1,5 @@
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/ui/icons';
-import { WORDMARK } from '@/lib/drawn-words';
 import { whatsappLink } from '@/lib/localise';
 
 export async function ClosedBand({ maintenance = false }: { maintenance?: boolean }) {
@@ -12,15 +11,6 @@ export async function ClosedBand({ maintenance = false }: { maintenance?: boolea
         {maintenance ? t('maintenanceBand') : t('banner')}
       </div>
     </div>
-  );
-}
-
-function Brand() {
-  return (
-    <span className="brand" aria-hidden="true">
-      <span className="brand-bars" />
-      <span className="brand-word">{WORDMARK}</span>
-    </span>
   );
 }
 
@@ -42,17 +32,6 @@ export async function MaintenancePage({ whatsapp }: { whatsapp: string }) {
           {tf('contact')}
         </a>
       )}
-    </main>
-  );
-}
-
-export async function ShopDown() {
-  const t = await getTranslations('error');
-  return (
-    <main id="main" className="wrap center-page min-h-dvh">
-      <Brand />
-      <h1 className="disp page-h">{t('title')}</h1>
-      <p className="lead max-w-[44ch]">{t('body')}</p>
     </main>
   );
 }
