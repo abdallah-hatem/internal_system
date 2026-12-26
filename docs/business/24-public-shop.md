@@ -231,6 +231,13 @@ own pages (Search Central and the Merchant Center product data specification), r
     that is switched on. The product page itself still says nothing about delivery (owner 2026-12-26).
   - **The return policy is left out** until a lawyer has read the rule (see the open point above). Google would like it; saying
     a wrong one is worse. No reviews or ratings either: the shop has none.
+- **A product file for Google's shopping pages** (`/feeds/products-ar.xml`, `/feeds/products-en.xml`; `lib/product-feed.ts`),
+  for the free listings of Google Merchant Center, asked for by the coordinator of this work the same day. Made when it is
+  asked for, from the same figures as the pages: our product code, what the shop says about it, its photos, whether it can be
+  bought, its price, its maker only from a "Brand" row. The Arabic one may say «موتوسيكل», as the results do. It answers 503,
+  never an empty or half file, when the API does not answer, when nothing can be listed and during maintenance: Google takes
+  off what a file leaves out. GUESS: a product without a photo is left out, since Google takes none; "Only a few left" is in
+  stock; delivery is the highest fee, as above, and only while the fees are really on. No page leads to it.
 - **Speed**, measured 2026-12-27 on a phone's screen, slow 4G and a slow processor: the largest thing on screen shows after
   1.2 s on the home page, 1.0 s on a category and 1.2 s on a product (Google asks for 2.5), and nothing moves while it loads
   (the home page's search box used to push the page down: 0.050, now 0.001; Google asks for 0.1). The scripts are 318 KB

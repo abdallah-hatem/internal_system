@@ -18,7 +18,8 @@ well?", then "Fix all, I need all best things for SEO". The site map lists every
 and fails instead of showing a shop without products when the API is down. Every public page has its own title and description
 in both languages; in Arabic those may say «موتوسيكل» and «موتسيكل», as riders search (owner, the same day), and nothing a
 buyer reads on the page does. A shared link has a picture. A product no longer tells Google that its maker is S&F; it names a
-maker only when its specifications have a "Brand" row (§24).
+maker only when its specifications have a "Brand" row. When the API does not answer, pages answer 500 instead of a 200 that says
+so. There is a product file in each language for Google Merchant Center (§24).
 
 **A guest's details are remembered on their device, and one cart for every tab** — 2026-12-27, owner: "why dont we save the
 address and info as well". The next checkout opens filled in, with "Forget them" beside it, and a guest's last orders open

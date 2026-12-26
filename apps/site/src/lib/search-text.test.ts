@@ -157,7 +157,8 @@ describe('a category and the lists', () => {
 
 /** موتوسيكل is for search engines only (owner 2026-12-27): the words it lives in are read by what describes a page, never by what draws one. */
 it('no component draws the words written for search engines', () => {
-  const drawn = sourceFiles(join(SITE_ROOT, 'src')).flatMap((file) => {
+  // The product file for Google's shopping pages is read by Google and never shown to a buyer (the owner's rule names it).
+  const drawn = sourceFiles(join(SITE_ROOT, 'src')).filter((file) => !file.startsWith(join(SITE_ROOT, 'src', 'app', 'feeds'))).flatMap((file) => {
     const code = readFileSync(file, 'utf8').replace(/export async function generateMetadata[\s\S]*?\n}\n/g, '');
     return /(namespace: |Translations\()'search'|\bt[a-z]*(\.\w+)?\('search\./.test(code) ? [file.slice(SITE_ROOT.length)] : [];
   });

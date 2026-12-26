@@ -111,18 +111,40 @@ export function categoryText(t: SearchWords, locale: Locale, config: Said, categ
 /** The Arabic page says nothing in English to a search engine: a product with no Arabic text is told by its name and facts. */
 const own = (locale: Locale, en: string | null | undefined, ar: string | null | undefined) => (locale === 'ar' ? ar : en)?.trim() ?? '';
 
-export function productText(t: SearchWords, locale: Locale, config: Said, p: ShopProduct): SearchText {
+/** A product's name, with its kind of thing when the name does not say it, and what it is for. */
+function namesOf(t: SearchWords, locale: Locale, p: ShopProduct) {
   const name = productName(locale, p);
   const kind = p.category && !saysKind(name, p.category) ? t('nameKind', { name, category: pick(locale, p.category.name, p.category.nameAr) }) : null;
   const what = (s: string) => (saysVehicle(s) ? s : t('nameFor', { name: s }));
-  const heading = title(...(kind ? [withShop(what(kind))] : []), withShop(what(name)), withShop(name), name);
+  return { name, kind, what };
+}
 
-  const facts = (p.content?.specs ?? [])
+const factsOf = (locale: Locale, p: ShopProduct) =>
+  (p.content?.specs ?? [])
     .map((s) => [own(locale, s.label, s.labelAr), pick(locale, s.value, s.valueAr).trim()] as const)
     .filter(([label, value]) => label && value)
     .map(([label, value]) => `${label}: ${value}`);
+
+const moreOf = (locale: Locale, p: ShopProduct) =>
+  sentencesOf([own(locale, p.content?.full, p.content?.fullAr), ...(locale === 'ar' ? p.content?.featuresAr : p.content?.features) ?? []].join('\n'));
+
+/** All that the shop says about a product, for the file Google's shopping pages read (lib/product-feed.ts): there is room for it. */
+export function productInFull(t: SearchWords, locale: Locale, p: ShopProduct): SearchText {
+  const { name, kind, what } = namesOf(t, locale, p);
+  const heading = what(kind ?? name);
   const text = sentencesOf(own(locale, p.description, p.descriptionAr));
-  const more = sentencesOf([own(locale, p.content?.full, p.content?.fullAr), ...(locale === 'ar' ? p.content?.featuresAr : p.content?.features) ?? []].join('\n'));
+  const facts = factsOf(locale, p);
+  const said = [...new Set([...text, ...moreOf(locale, p), ...(facts.length ? [`${facts.join(COMMA[locale])}.`] : [])])];
+  return { title: heading, description: said.length ? said.join(' ') : t('productLead', { name: heading }) };
+}
+
+export function productText(t: SearchWords, locale: Locale, config: Said, p: ShopProduct): SearchText {
+  const { name, kind, what } = namesOf(t, locale, p);
+  const heading = title(...(kind ? [withShop(what(kind))] : []), withShop(what(name)), withShop(name), name);
+
+  const facts = factsOf(locale, p);
+  const text = sentencesOf(own(locale, p.description, p.descriptionAr));
+  const more = moreOf(locale, p);
   const lead = text.length ? text : [t('productLead', { name: what(kind ?? name) })];
   const told = describe(lead, []);
   const spec = withList(locale, facts, (list) => `${list}.`, DESCRIPTION_MAX - told.length - 1);
