@@ -11,6 +11,8 @@ describe('online order list filters', () => {
       { status: 'CONFIRMED', _count: { _all: 2 } },
       { status: 'PAID', _count: { _all: 4 } },
       { status: 'DELIVERED', _count: { _all: 12 } },
+      { status: 'SHIPPED', _count: { _all: 7 } },
+      { status: 'RETURNED', _count: { _all: 1 } },
     ]);
   const findMany = jest
     .fn<Promise<unknown[]>, [{ where: { AND: unknown[] } }]>()
@@ -32,7 +34,7 @@ describe('online order list filters', () => {
     jest.useRealTimers();
   });
 
-  it('keeps all four counts scoped to search, payment and placement date before filtering by status', async () => {
+  it('keeps all five counts scoped to search, payment and placement date before filtering by status', async () => {
     const { meta } = await service.list(
       {
         search: 'Omar',
@@ -61,7 +63,8 @@ describe('online order list filters', () => {
     expect(meta).toMatchObject({
       total: 6,
       needsAction: 0,
-      counts: { all: 26, toCheck: 3, toConfirm: 5, toShip: 6 },
+      // Shipped is what is out with the courier now: neither delivered nor refused at the door.
+      counts: { all: 34, toCheck: 3, toConfirm: 5, toShip: 6, shipped: 7 },
     });
   });
 
@@ -74,7 +77,7 @@ describe('online order list filters', () => {
       gte: new Date(from),
       lt: new Date(end),
     });
-    expect(meta).toMatchObject({ total: 26, needsAction: 8, totalPages: 2 });
+    expect(meta).toMatchObject({ total: 34, needsAction: 8, totalPages: 2 });
   });
   it.each([{ period: 'future' }, { payment: 'cash' }, { status: 'UNKNOWN' }])(
     'rejects an unsupported filter %j',

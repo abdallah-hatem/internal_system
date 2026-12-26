@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A Shipped card on Online orders** — 2026-12-26, owner: "in online orders tab i think we need another card for shipped orders". It
+counts what is out with the courier now, and pressing it lists them (§24).
+
 **No warning about card numbers on an order's page** — 2026-12-26, owner: "that card thast sais we will never ask you for a
 card number or otp remove it its useless". Gone from every order, in both languages (§24).
 
