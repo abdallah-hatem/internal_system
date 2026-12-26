@@ -1,6 +1,6 @@
 # Deployment
 
-Updated 23 December 2026. S&F Moto runs on its own server, a Contabo VPS, through Coolify. The `prod` branch is
+Updated 27 December 2026. S&F Moto runs on its own server, a Contabo VPS, through Coolify. The `prod` branch is
 production. The server's database holds the real books since 2026-12-23.
 
 | app | directory | Coolify application | address |
@@ -133,6 +133,38 @@ Buying from real phones, with real mail and alerts and nothing real behind it (o
 
 To remove it: `docker compose -p sf-practice down -v` in `/opt/sf-practice`, delete the route file, the folder and the
 three `sf-practice-*` images, the two DNS records, and the "practice shop" key in Resend.
+
+---
+
+## Opening day: being found on Google
+
+What the store does by itself is in [§24, "Being found on Google"](business/24-public-shop.md). This is what is left for the
+day it opens, in this order. The accounts are the owner's to make. Checked on Google's own help pages 2026-12-27.
+
+1. **Take the store out of hiding.** While it is closed the gateway answers Coming Soon and tells search engines to stay out:
+   `X-Robots-Tag: noindex, nofollow` on every answer (`deploy/contabo/gate.mjs`). Take it off for `sfmotostore.com` only.
+   The office, the API and the practice shop keep it. While it is on, nothing below has any effect. Checks:
+   - `curl -sI https://sfmotostore.com/ar | grep -i robots` prints nothing; the same for `admin.` still prints `noindex`.
+   - `https://sfmotostore.com/robots.txt` and `/sitemap.xml` open without the preview key, and the site map lists the products.
+   - A product's page opened with a wrong address (`/en/p/nothing`) answers 404, not Coming Soon.
+2. **`www` to the main name.** `www.sfmotostore.com` leads to `https://sfmotostore.com` for good (301 or 308), with the rest of
+   the address kept. Two names for one shop share what each earns.
+3. **Google Search Console** (search.google.com/search-console): add `sfmotostore.com` as a *domain*, which covers `www` and
+   both languages, and prove it with the TXT record it gives, in Cloudflare's DNS. Keep the record. Then Sitemaps → send
+   `https://sfmotostore.com/sitemap.xml`, and URL inspection → "Request indexing" for `/ar`, `/en` and the best sellers.
+4. **Bing Webmaster Tools** (bing.com/webmasters): it can take the site over from Search Console. Send the same site map.
+5. **Google Merchant Center** (free listings; Egypt and EGP are supported): add the shop, prove the address, and add two files
+   as scheduled fetches, once a day: `https://sfmotostore.com/feeds/products-ar.xml` (Arabic, Egypt) and
+   `https://sfmotostore.com/feeds/products-en.xml` (English, Egypt). No page of the store links to them.
+   - It asks for a **return and refund policy** that is easy to find, saying what the buyer does, in how many days and when the
+     money comes back. Ours waits for a lawyer (§24): finish it first, or the products may be refused.
+   - Every product needs a photo, or it is left out of the files. Where a product names its maker, add a "Brand" row to its
+     specifications («الماركة») in the office.
+6. **Google Business Profile** (business.google.com): only for a business with a place that customers can visit, or that goes
+   to its customers itself. A shop that only sells online and sends a courier does not appear to qualify. If there is a place
+   buyers can come to, make one, with the same name and phone as the store.
+7. **After a week, and then monthly:** Search Console → Pages (what was left out, and why), Performance (what people typed: a
+   word that is searched and that no page says is the next guide to write), and Core Web Vitals.
 
 ---
 
