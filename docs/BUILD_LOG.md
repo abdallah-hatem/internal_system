@@ -51,6 +51,7 @@ its not logical, remove it"; then "footer A, Cards C, finish and ship". No datab
 - **Live since 2026-12-25 14:28 Cairo** (`6dea784f`), looked at on the live store on a phone and a computer, both languages: a
   dropdown opens, closes and opens with three taps, no ring, 14 px above the filter bar. The Delivery tile says "To your
   door" there, since no delivery fee is set yet.
+- GitHub run 51784424133: all four jobs passed.
 - **Next to it, not live:** the cash order confirmed from WhatsApp, now with a nicer message (`feature/whatsapp-confirm`).
 
 ### 2026-12-25 — Store: big category cards
