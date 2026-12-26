@@ -214,7 +214,9 @@ own pages (Search Central and the Merchant Center product data specification), r
   search engine would take for the shop's words. The home page and the lists keep the last good copy meanwhile.
 - **`robots.txt` closes only the sign-in's own addresses.** The cart, checkout, account and an order's page say `noindex`
   themselves, and that is read only by a search engine that is let in.
-- **One heading on a product page**: its name, the same element on a phone and a desktop. It was there twice.
+- **One heading on a product page**: its name, the same element on a phone and a desktop. It was there twice. On a
+  phone the word above it leads to its category, as the trail does on a desktop (GUESS), so each product and its category
+  lead to each other on both.
 - **A shared link has a picture** (WhatsApp, Facebook): a product its own first photo, every other page a card in its language
   with the shop's logo (`scripts/share-cards.mjs`). A category's is of its kind of thing, the same kinds as its picture in the
   shop, so a new one has it too; so has a product without a photo.

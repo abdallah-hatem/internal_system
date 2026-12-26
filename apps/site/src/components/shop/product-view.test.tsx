@@ -32,4 +32,12 @@ describe.each(['ar', 'en'] as const)('the name of a product (%s)', (locale) => {
     expect(within(crumbs).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/', '/c/headsets']);
     expect(within(crumbs).getByText(name)).toHaveAttribute('aria-current', 'page');
   });
+  it('has its category above it on a phone, which is a way there too', () => {
+    const { container, unmount } = renderIntl(<ProductView product={withFacts} config={config} />, locale);
+    expect(container.querySelector('.perf-label.only-ph a')).toHaveAttribute('href', '/c/headsets');
+    unmount();
+    const bare = renderIntl(<ProductView product={{ ...withFacts, category: null }} config={config} />, locale).container;
+    expect(bare.querySelector('.perf-label.only-ph')).toHaveTextContent(withFacts.sku);
+    expect(bare.querySelector('.perf-label.only-ph a')).toBeNull();
+  });
 });

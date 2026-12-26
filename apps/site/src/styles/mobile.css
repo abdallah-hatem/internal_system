@@ -115,6 +115,9 @@
   }
   .perf-panel:has(.step-back, .order-reference)::before { display: none; } /* a button sits in that corner */
   .perf-panel > .perf-label { padding-inline-end: 32px; }
+  /* The way from a product to its category, where a desktop has the trail above. A finger needs more room than the word. */
+  .pdp-cat { position: relative; }
+  .pdp-cat::after { content: ""; position: absolute; inset: -14px -18px; }
   .perf-label { color: var(--redtx); text-transform: uppercase; font-weight: 850; font-size: 12px; }
   html[lang=en] .perf-label { letter-spacing: 1.4px; }
   .perf-panel .disp { margin: 8px 0; max-width: 90%; overflow-wrap: anywhere; text-wrap: balance; font-size: 28px; }

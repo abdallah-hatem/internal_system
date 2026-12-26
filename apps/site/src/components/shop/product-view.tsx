@@ -52,7 +52,9 @@ export function ProductView({ product: p, config, preview = false }: {
         <div className="pdp-first">
           {/* A panel of its own on a phone; the top of the column beside the picture on a desktop. One heading for both. */}
           <div className="perf-panel pdp-head">
-            <div className="only-ph perf-label">{p.category ? pick(locale, p.category.name, p.category.nameAr) : p.sku}</div>
+            <div className="only-ph perf-label">
+              {p.category ? <Link href={`/c/${p.category.slug}`} className="pdp-cat">{pick(locale, p.category.name, p.category.nameAr)}</Link> : p.sku}
+            </div>
             <h1 className="disp p-name"><bdi>{name}</bdi></h1>
             {lead ? <p className="p-sub only-desk">{lead}</p> : null}
             {p.stockBand && <div className="only-ph"><StockBand band={p.stockBand} /></div>}
