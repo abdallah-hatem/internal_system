@@ -15,6 +15,8 @@ import { ShopOrdersService } from './shop-orders.service';
 import { ShopPublicController } from './shop-public.controller';
 import { ShopScheduler } from './shop.scheduler';
 import { ShopSettingsService } from './shop-settings.service';
+import { ShopStatsController } from './shop-stats.controller';
+import { ShopStatsService } from './shop-stats.service';
 import { ShopVisitsService } from './shop-visits.service';
 
 /** The public B2C shop, its Online orders (BUSINESS_LOGIC §24) and its statistics (§25). */
@@ -26,7 +28,11 @@ import { ShopVisitsService } from './shop-visits.service';
     PaymentsModule,
     ReturnsModule,
   ],
-  controllers: [ShopPublicController, ShopOfficeController],
+  controllers: [
+    ShopPublicController,
+    ShopOfficeController,
+    ShopStatsController,
+  ],
   providers: [
     ShopSettingsService,
     ShopCatalogueService,
@@ -35,6 +41,7 @@ import { ShopVisitsService } from './shop-visits.service';
     ShopConfirmService,
     ShopEmailService,
     ShopVisitsService,
+    ShopStatsService,
     ShopScheduler,
     RateLimitGuard,
   ],

@@ -5,9 +5,10 @@ import { Prisma, RefundMethod } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { badRequest, notFound } from '../../common/api-error';
 import {
-  BUSINESS_TIMEZONE,
   businessToday,
+  endOfBusinessDay,
   instantRange,
+  startOfBusinessDay,
 } from '../../common/dates';
 import { isUuid } from '../../common/uuid';
 import { lockBatchesOf } from '../../common/batch-stock';
@@ -49,6 +50,7 @@ import {
   saleIsOver,
 } from './shop-cash';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
+import { storeSales } from './shop-sales';
 import { parseOrRefuse } from './zod-refusal';
 
 type Tx = Prisma.TransactionClient;
@@ -254,20 +256,12 @@ export class ShopOfficeService {
    */
   async todaySummary(now = new Date()): Promise<ShopTodaySummary> {
     const today = businessToday(now);
-    const [row] = await this.prisma.$queryRaw<{ egp: string; n: number }[]>`
-      SELECT COALESCE(SUM(o.subtotal), 0)::numeric(18, 2)::text AS egp,
-             COUNT(*)::int AS n
-        FROM shop_orders o
-        JOIN sale_orders s ON s.id = o.sale_order_id
-       WHERE o.status IN ('PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED')
-         AND s.status NOT IN ('CANCELLED', 'RETURNED')
-         AND EXISTS (
-           SELECT 1 FROM shop_order_events e
-            WHERE e.shop_order_id = o.id
-              AND e.status IN ('PAID', 'CONFIRMED')
-              AND (e.at AT TIME ZONE ${BUSINESS_TIMEZONE})::date = ${today}::date
-         )`;
-    return { todaySalesEgp: row.egp, todaySalesCount: row.n };
+    const { egp, count } = await storeSales(
+      this.prisma,
+      startOfBusinessDay(today),
+      endOfBusinessDay(today),
+    );
+    return { todaySalesEgp: egp, todaySalesCount: count };
   }
 
   async detail(id: string, imageBase: string) {
