@@ -20,7 +20,8 @@
  * Test hooks (never in the real API): POST /__mock/reset, POST /__mock/config
  * (merge into config), POST /__mock/orders/:number/status { status, reason?, daysAgo?, moneySentBack? }
  * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago; `moneySentBack`: a CANCELLED one's transfer went back),
- * POST /__mock/products/:slug { stockBand?, priceEgp?, images?, gone? }, POST /__mock/categories [ShopCategory…] (answered as
+ * POST /__mock/products/:slug { stockBand?, priceEgp?, images?, gone? }, POST /__mock/products ShopProduct (one more; a page of
+ * an address never asked for before is not one the shop kept), POST /__mock/down { down } (answers 503 to the shop), POST /__mock/categories [ShopCategory…] (answered as
  * they are, null goes back to the products'; the mock cannot look inside a photo, so its own never say where the product is), POST /__mock/account { delivery, orders } (what a signed-in
  * shopper's history answers; the ticket itself is not checked here).
  * The key of a cash order's WhatsApp link is `confirmKeyOf(number)` here; the real one is made from the order's id and a secret.
@@ -127,6 +128,7 @@ export function createMockApi() {
   let seq = 1010426;
   const nobody = { delivery: null, orders: [] };
   let account: Body = nobody;
+  let down = false;
 
   const listable = () => products.filter((p) => !gone.has(p.slug));
 
@@ -139,6 +141,7 @@ export function createMockApi() {
     byKey = new Map();
     seq = 1010426;
     account = nobody;
+    down = false;
   }
 
   function publicOrder(o: MockOrder): PublicShopOrder {
@@ -193,6 +196,14 @@ export function createMockApi() {
       account = await req.json();
       return { status: 200, body: { ok: true } };
     }
+    if (method === 'POST' && path === '/__mock/down') {
+      down = Boolean(((await req.json()) as { down?: boolean }).down);
+      return { status: 200, body: { ok: true } };
+    }
+    if (method === 'POST' && path === '/__mock/products') {
+      products = [...products, (await req.json()) as ShopProduct];
+      return { status: 200, body: { ok: true } };
+    }
     if (method === 'POST' && (m = path.match(/^\/__mock\/products\/([^/]+)$/))) {
       const patch = (await req.json()) as Partial<ShopProduct> & { gone?: boolean };
       if (patch.gone) gone.add(m[1]!);
@@ -213,6 +224,8 @@ export function createMockApi() {
       o.holdExpiresAt = status === 'AWAITING_PAYMENT' ? new Date(Date.now() + SHOP_HOLD_MINUTES * 60e3).toISOString() : null;
       return { status: 200, body: publicOrder(o) };
     }
+
+    if (down) return { status: 503, body: { error: { code: 'ERROR', message: 'The API is down (a test asked for it).' } } };
 
     // ── public shop ──
     if (method === 'GET' && path === '/public/shop/config') return ok(config);
