@@ -4,9 +4,9 @@ const MOCK = `http://localhost:${process.env.MOCK_PORT ?? '3011'}`;
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const CUT = { x: 0.1, y: 0.2, width: 0.8, height: 0.5, ratio: 1 };
 const LONG = { name: 'Waterproof luggage and accessories for long motorcycle journeys', nameAr: 'حقائب ومستلزمات مقاومة للماء لرحلات الدراجات النارية الطويلة' };
-/** Of every kind: the first cut out, the second with its background, the third with no photo. The rest are cut out. */
+/** Of every kind: the first cut out, the second with its background, the third with no photo (our own picture). The rest are cut out. */
 const category = (n: number, over = {}) => ({
-  id: `7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d${String(n).padStart(2, '0')}`, slug: `c${n}`, name: `Bags ${n}`, nameAr: `حقائب ${n}`, productCount: 1,
+  id: `7d1c8a52-6c0e-4a5b-9f0b-0a1e2b3c4d${String(n).padStart(2, '0')}`, slug: `c${n}`, name: `Gloves ${n}`, nameAr: `قفازات ${n}`, productCount: 1,
   imageUrl: n === 3 ? null : `https://photos.test/${n}-card.webp`, imageCutOut: n === 2 || n === 3 ? null : CUT, ...over,
 });
 const set = (categories: unknown) => fetch(`${MOCK}/__mock/categories`, { method: 'POST', body: JSON.stringify(categories) });
@@ -28,7 +28,7 @@ const measure = (page: Page) =>
         const r = e!.getBoundingClientRect();
         return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), right: Math.round(r.right) };
       };
-      return { card: box(card), pic: box(card.querySelector('.cat-pic, .cat-icon .ic')), icon: Boolean(card.querySelector('.cat-icon')), name: box(card.querySelector('b')) };
+      return { card: box(card), pic: box(card.querySelector('.cat-pic')), name: box(card.querySelector('b')) };
     }),
   );
 
@@ -62,14 +62,13 @@ test('one to six categories fill their rows, in both languages', async ({ page }
         for (const c of row) expect(c.pic.top, what).toBeGreaterThan(above);
       }
       for (const c of cards) {
-        if (c.icon) expect(c.pic.top, what).toBeGreaterThan(c.card.top);
-        else expect(c.pic.top, what).toBeLessThan(c.card.top - 20);
+        expect(c.pic.top, what).toBeLessThan(c.card.top - 20);
         expect(c.name.top, what).toBeGreaterThanOrEqual(c.pic.bottom);
         expect(c.name.bottom, what).toBeLessThan(c.card.bottom);
         expect(c.name.left >= c.card.left && c.name.right <= c.card.right, what).toBe(true);
       }
       // The product fills its window: the photo starts as far to the left and above as the product is into it. In both languages.
-      const laid = await page.locator('.cat-pic:not(.cat-print)').evaluateAll((all) =>
+      const laid = await page.locator('.cat-pic:not(.cat-print):has(img[src*="photos.test"])').evaluateAll((all) =>
         all.map((pic) => {
           const [w, i] = [pic.getBoundingClientRect(), pic.querySelector('img')!.getBoundingClientRect()];
           return [(w.left - i.left) / i.width, (w.top - i.top) / i.height, w.width / i.width, w.height / i.height].map((n) => n.toFixed(2)).join();
@@ -91,7 +90,7 @@ test('one to six categories fill their rows, in both languages', async ({ page }
   }
 });
 
-test('nothing moves while the photos arrive, and a photo that never does leaves its icon', async ({ page }) => {
+test('nothing moves while the photos arrive, and one that never does gives way to our own', async ({ page }) => {
   test.setTimeout(240_000);
   let answer = () => {};
   const asked = new Promise<void>((go) => { answer = go; });
@@ -109,7 +108,7 @@ test('nothing moves while the photos arrive, and a photo that never does leaves 
   await page.evaluate(() => document.fonts.ready);
   const before = (await measure(page)).map((c) => [c.card, c.name]);
   answer();
-  await expect(page.locator('.cat').first().locator('.cat-icon svg')).toBeVisible();
-  await expect.poll(() => page.locator('.cat img').evaluateAll((all) => all.map((i) => (i as HTMLImageElement).complete))).toEqual([true, true]);
+  await expect(page.locator('.cat').first().locator('img')).toHaveAttribute('src', /\/images\/categories\/parts\.webp$/);
+  await expect.poll(() => page.locator('.cat img').evaluateAll((all) => all.map((i) => (i as HTMLImageElement).complete))).toEqual([true, true, true]);
   expect((await measure(page)).map((c) => [c.card, c.name])).toEqual(before);
 });

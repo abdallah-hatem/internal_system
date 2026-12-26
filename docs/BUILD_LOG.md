@@ -4,6 +4,19 @@
 
 ## Current stage
 
+### Category pictures, delivery at checkout only, the bar on a phone (owner, 2026-12-26)
+
+On `feature/category-pictures`. **Not live: needs his yes.** Rules and guesses: §24.
+- **"i like category designs for headsets and basg i dont like screws also I want for all the rest"**: every category card has
+  a cut-out picture; icons are gone. Nine are drawn by us in 3D (`apps/site/scripts/category-art`, needs a graphics card; it
+  rests between passes, because the first run made his laptop stutter), three are our own product photos. Which goes where:
+  `apps/site/src/lib/category-art.ts`.
+- **"dont put delivery tab in the product details page"**: no tab, fee, days or free delivery on a product. When it ships,
+  the saved Delivery & returns text changes in both databases ("You see it at checkout").
+- **"you see the navbar i can see whats above it looks floating"**: seen again on an iPhone 17 Pro simulator, only with the
+  practice shop's label. Safari colours the strip behind the clock from what is at the top edge, and the label there stopped
+  it; the bar cannot draw there itself (tried). The label now sits in the bar. The real shop has no label and was right.
+
 ### One-month warranty, tried at the door (owner, 2026-12-26: "add a one month warranty", "you can test it at door so 14 days return is not logical remove it")
 
 - **Built on `feature/warranty`, not pushed.** The Delivery & returns page in both languages, the line under a product's price,

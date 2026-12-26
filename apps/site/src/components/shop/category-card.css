@@ -33,9 +33,6 @@ html[lang="ar"] .cat b { --em: 0.6; --most: min(12cqw, calc(var(--cap) * 0.73));
 /* A photo with its background: a print with a white edge, square, as product photos are. */
 .cat-print { border: 5px solid #fff; border-radius: 14px; background: #fff; filter: none; box-shadow: 0 9px 14px -4px rgba(8, 10, 14, 0.45); }
 .cat-print img { object-fit: cover; }
-/* No photo: the icon stays inside its panel, where its colour can be seen. */
-.cat-icon { inset-inline: var(--pad); top: 12px; height: calc(var(--stage) - var(--pop) - 12px); }
-.cat-icon .ic { font-size: 100cqh; }
 
 @media (max-width: 899.98px) {
   .cats { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -18px 6px; padding-inline: 18px; padding-bottom: 8px; scroll-padding-inline: 18px; }

@@ -45,12 +45,18 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   i think we should have categories slider not vertical cards"). On a computer there are three to a row, or four when there are four, and what is left shares the last row.
   - The picture is automatic: the main photo of the category's first product in the shop's own order (sold out last,
     starred first). It changes by itself when that product sells out. Nobody uploads a category picture.
-  - **GUESS:** a first product with no photo is passed over for the next one that has one. When none has, or the photo
-    does not load, the card shows the category's icon.
+  - **A cut-out picture on every card — DECIDED 2026-12-26** (owner: "i like category designs for headsets and basg i dont
+    like screws also I want for all the rest categories"; screws had an icon). When the first product has no photo with the
+    background taken off, the card has our own picture of that kind of thing: headset, bag, screws, phone holder, brake
+    pads, brake disc, oil filters, exhaust, full-face helmet, helmet, charger. The kind is told from the category's name in
+    English or Arabic and its address. The pictures are drawn by us (`apps/site/scripts/category-art`) or are our own
+    product photos; none is of another maker's product. No card shows an icon any more.
+  - **GUESS:** Screws always has our picture, also when its products have photos: they are photos of a closed box. A kind
+    nobody has drawn (gloves, say) has its product's photo as a print, or our picture of a sprocket when there is none.
+  - **GUESS:** a first product with no photo is passed over for the next one that has one.
   - **GUESS:** only a photo whose background was taken off comes out of the top. The API looks inside the photo to tell,
-    and to leave out the empty space around the product, so every product is shown equally big. A photo that keeps its
-    background is shown as a print with a white edge. If the photo store does not answer within 2 seconds, the print is
-    shown until the next time.
+    and to leave out the empty space around the product, so every product is shown equally big. If the photo store does not answer within 2
+    seconds, the card has our own picture until the next time.
   - **GUESS:** a name is as big as fits on one line. A long one gets smaller, then goes on to up to four lines and the
     card grows. The number of products is no longer on the card. Section headings on a computer are straight, as on a
     phone, on the home page and under a product.

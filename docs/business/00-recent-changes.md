@@ -13,6 +13,11 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A cut-out picture on every category card** — 2026-12-26, owner: "i dont like screws also I want for all the rest
+categories". Our own pictures for the kinds whose products have no cut-out photo; icons are gone (§24).
+
+---
+
 **Delivery is said at checkout only** — 2026-12-26, owner: "dont put delivery tab in the product details page in the store,
 delivery only shown at checkout". A product page has no Delivery tab, fee or days any more (§24).
 

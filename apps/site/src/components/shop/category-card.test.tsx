@@ -1,7 +1,10 @@
 import type { ShopCategory } from '@sf/shared';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { readdirSync, statSync } from 'node:fs';
 import type { ReactNode } from 'react';
+import sharp from 'sharp';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { CATEGORY_ART } from '@/lib/category-art';
 import { CategoryCards } from './category-card';
 
 const locale = vi.hoisted(() => ({ now: 'en' }));
@@ -15,7 +18,7 @@ const category = (slug: string, over: Partial<ShopCategory> = {}): ShopCategory 
   id: slug, slug, name: slug, nameAr: null, productCount: 1, imageUrl: PHOTO, imageCutOut: CUT, ...over,
 });
 const show = (...categories: ShopCategory[]) => render(<CategoryCards categories={categories} />).container;
-const icons = (c: HTMLElement) => c.querySelectorAll('.cat-icon svg').length;
+const pictures = (c: HTMLElement) => [...c.querySelectorAll('img')].map((i) => i.getAttribute('src')!.replace(/^.*\/(categories|products)\//, '').replace(/-(thumb|card|original)/, ''));
 
 it.each([1, 2, 3, 4, 5, 6, 9])('has one card for each of %i categories, each a link of its own', (n) => {
   show(...Array.from({ length: n }, (_, i) => category(`c${i}`)));
@@ -43,18 +46,59 @@ it('lays a cut-out photo under a window of the product’s own shape, waits to l
   expect(img.getAttribute('srcset')).toMatch(/-thumb\.webp 256w.*-card\.webp 640w/);
 });
 
-it.each([['null', null], ['missing, from an API that does not say yet', undefined]])('frames a photo whose cut-out is %s', (_, imageCutOut) => {
-  const c = show(category('bags', { imageCutOut: imageCutOut as null }));
-  expect(c.querySelector('.cat-print img')).toBeInTheDocument();
+it('frames a photo that kept its background, for a kind of thing we have no picture of', () => {
+  const c = show(category('gloves', { imageCutOut: null }), category('visors', { imageCutOut: undefined as never }));
+  expect(c.querySelectorAll('.cat-print img')).toHaveLength(2);
   expect(c.querySelector<HTMLElement>('.cat-whole')!.style.width).toBe('');
 });
 
-it('shows its icon with no photo, and when the photo does not arrive, without touching the others', () => {
-  const c = show(category('bags', { imageUrl: null, imageCutOut: null }), category('headsets'), category('tools'));
-  expect(icons(c)).toBe(1);
+it.each([
+  ['Brake pads', null, 'brake-pads.webp'],
+  ['Brakes', null, 'brakes.webp'],
+  ['Full face', null, 'helmet-road.webp'],
+  ['Helmets', null, 'helmet-cross.webp'],
+  ['Engine & exhaust', null, 'exhaust.webp'],
+  ['Engine oil', null, 'oil-filters.webp'],
+  ['Oil filters', null, 'oil-filters.webp'],
+  ['Phone holders', null, 'phone-holder.webp'],
+  ['Headphones', null, 'headset.webp'],
+  ['Electronics', null, 'electronics.webp'],
+  ['Handlebar bags', null, 'bag.webp'],
+  ['Screws & tools', null, 'screws.webp'],
+  // Named in Arabic only, with an address that says nothing.
+  ['x1', 'تيل فرامل', 'brake-pads.webp'],
+  ['x2', 'خوذ', 'helmet-cross.webp'],
+  ['x3', 'سماعات بلوتوث', 'headset.webp'],
+  // Nothing we have drawn: parts in general.
+  ['Gloves', 'قفازات', 'parts.webp'],
+])('has our own cut-out picture for “%s” (%s) with no photo', (name, nameAr, file) => {
+  const c = show(category('x', { name, nameAr, imageUrl: null, imageCutOut: null }));
+  expect(pictures(c)).toEqual([file]);
+  expect(c.querySelector('.cat-print')).toBeNull();
+});
+
+it('has our picture instead of a photo with a background, and always for screws, but never instead of a cut-out bag', () => {
+  const c = show(category('brakes', { imageCutOut: null }), category('screws'), category('bags'));
+  expect(pictures(c)).toEqual(['brakes.webp', 'screws.webp', 'x/y.webp']);
+});
+
+it('has our picture when the photo does not arrive, without touching the others, and does not go round when ours fails too', () => {
+  const c = show(category('bags'), category('headsets'));
   fireEvent.error(c.querySelectorAll('img')[0]!);
-  expect(icons(c)).toBe(2);
-  expect(c.querySelectorAll('img')).toHaveLength(1);
+  expect(pictures(c)).toEqual(['bag.webp', 'x/y.webp']);
+  fireEvent.error(c.querySelectorAll('img')[0]!);
+  expect(pictures(c)).toEqual(['bag.webp', 'x/y.webp']);
+});
+
+it('knows the shape of each of our pictures, and none is heavy', async () => {
+  const files = readdirSync('public/images/categories');
+  expect(CATEGORY_ART.map((a) => a.src.split('/').pop()).sort()).toEqual(files.sort());
+  for (const { src, ratio } of CATEGORY_ART) {
+    const { width, height, hasAlpha } = await sharp(`public${src}`).metadata();
+    expect(ratio, src).toBeCloseTo(width! / height!, 2);
+    expect(hasAlpha, src).toBe(true);
+    expect(statSync(`public${src}`).size, src).toBeLessThan(100_000);
+  }
 });
 
 it('tells the styles how long the name shown is', () => {
