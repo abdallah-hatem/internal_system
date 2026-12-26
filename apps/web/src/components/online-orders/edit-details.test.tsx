@@ -46,7 +46,7 @@ function open(order: OfficeShopOrder = makeOrder(), locale: 'en' | 'ar' = 'en') 
       <QueryClientProvider client={client}>
         <ToastProvider>
           <ToastBridge />
-          <OnlineOrderDetail id={order.id} onClose={() => {}} />
+          <OnlineOrderDetail id={order.id} onClose={() => {}} onShowPhone={() => {}} />
         </ToastProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,

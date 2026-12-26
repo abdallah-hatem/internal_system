@@ -154,9 +154,16 @@ export function justCameBack(
  * at the door; one paid by InstaPay is asked for nothing there, so the courier
  * bringing it back reads as a return (GUESS 2026-12-27).
  */
-export function returnedAs(
-  o: Pick<CameBackOrder, 'status' | 'paymentMethod' | 'events' | 'saleOrder'>,
-): PublicShopOrder['returnedAs'] {
+export function returnedAs(o: {
+  status: ShopOrderStatus;
+  paymentMethod: ShopPaymentMethod;
+  events: readonly { status: ShopOrderStatus }[];
+  saleOrder: {
+    returns: readonly {
+      items: readonly { restocked: boolean; lost: boolean }[];
+    }[];
+  } | null;
+}): PublicShopOrder['returnedAs'] {
   if (o.status !== 'RETURNED') return null;
   if (o.events.some((e) => e.status === 'DELIVERED')) return 'RETURNED';
   const units = o.saleOrder?.returns.flatMap((r) => r.items) ?? [];

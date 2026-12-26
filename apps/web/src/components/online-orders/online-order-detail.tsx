@@ -32,6 +32,7 @@ import {
   type ShopAction,
 } from '@/lib/shop-orders';
 import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
+import { PhonePast } from './phone-past';
 import { ShopActionDialog } from './shop-action-dialog';
 import { ShopReturnDialog } from './shop-return-dialog';
 import { DetailsSaved, EditDetailsDialog } from './edit-details-dialog';
@@ -105,11 +106,14 @@ export function OnlineOrderDetail({
   id,
   placeholder,
   onClose,
+  onShowPhone,
 }: {
   id: string;
   /** The list's row, shown while the full order loads. */
   placeholder?: OfficeShopOrder;
   onClose: () => void;
+  /** Closes the order and lists everything this phone ordered. */
+  onShowPhone: (phone: string) => void;
 }) {
   const t = useTranslations('onlineOrders');
   const tp = useTranslations('deliveryPin');
@@ -525,6 +529,7 @@ export function OnlineOrderDetail({
                     <Phone className="size-4" />
                     <LatinText>{order.buyerPhone}</LatinText>
                   </a>
+                  <PhonePast past={order.phonePast} onShow={() => onShowPhone(order.buyerPhone)} />
                   {order.buyerEmail && (
                     <p className="flex min-w-0 items-center gap-2 text-muted-foreground">
                       <Mail className="size-4 shrink-0" />

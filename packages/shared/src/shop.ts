@@ -465,6 +465,11 @@ export const SHOP_CONFIRM_KEY_RE = /^[A-Za-z0-9]{16}$/;
 export const SHOP_CONFIRM_REPLY_HOURS = 3;
 /** A cash order nobody confirmed this long after it was placed is cancelled by the clock (GUESS 2026-12-27). */
 export const SHOP_CONFIRM_DAYS = 7;
+/** How many orders one phone may have waiting for its buyer at a time, to pay or to confirm (GUESS 2026-12-27). */
+export const SHOP_MAX_WAITING = 3;
+/** Parcels a phone turned away at the door within so many months, from which it may not choose cash (GUESS 2026-12-27). */
+export const SHOP_NO_CASH_REFUSALS = 2;
+export const SHOP_NO_CASH_MONTHS = 12;
 
 /** POST /public/shop/orders/:number/confirmation/open. Changes nothing: WhatsApp's own preview opens links. */
 export const shopConfirmOpenSchema = z.object({ key: z.string().regex(SHOP_CONFIRM_KEY_RE) });
@@ -587,6 +592,24 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
    * WhatsApp address that opens it. Null in a list, and when the shop's own address is not set.
    */
   confirmAsk: z.object({ text: z.string(), url: z.string().url() }).nullable(),
+  /** What else was ordered with this phone, this order left out (§24, 2026-12-27). Never told to a buyer. */
+  phonePast: z
+    .object({
+      delivered: z.number().int(),
+      /** Turned away at the door, and it was not our doing. */
+      refused: z.number().int(),
+      /** Turned away because it was faulty or our mistake, or lost by the courier: never held against the buyer. */
+      excused: z.number().int(),
+      returned: z.number().int(),
+      cancelled: z.number().int(),
+      /** InstaPay, never paid. */
+      expired: z.number().int(),
+      /** Not over yet. */
+      open: z.number().int(),
+      /** Checkout refuses it cash on delivery now (SHOP_NO_CASH_REFUSALS). */
+      noCash: z.boolean(),
+    })
+    .optional(),
   proofs: z.array(
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),
@@ -683,7 +706,8 @@ export type ShopReturnLine = z.infer<typeof shopReturnLinesSchema>[number];
  * POST /shop/orders/:id/returned: refused at the door. The buyer owes the delivery fee unless the item was faulty or the
  * mistake was ours (§24, owner 2026-12-26), so `fee` says what happened at the door: the courier took it, it was not
  * owed, or they would not pay. Without it the press is refused (SHOP_FEE_ANSWER_REQUIRED), unless delivery was free or
- * the courier lost the parcel.
+ * the courier lost the parcel. With free delivery `NOT_OWED` is still kept: a refusal that was our doing is never held
+ * against the phone.
  *
  * `lines`: the condition of every unit still out. Left out they are good, except when the fee was not owed: something was
  * wrong with it then, so the condition is asked for (SHOP_CONDITION_REQUIRED).

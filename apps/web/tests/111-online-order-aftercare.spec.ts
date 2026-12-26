@@ -141,6 +141,26 @@ for (const [size, viewport] of [['phone', { width: 390, height: 844 }], ['deskto
         await expect(detail.getByTestId('call-buyer')).toContainText(next);
         await expect(detail.getByTestId('changed-from')).toContainText(buyer);
       });
+
+      test('A phone that refused before: a mark on its row, a warning on the order, and pressing it lists that phone', async ({ page, request }) => {
+        const { order: before, buyer, headers } = await codOrder(request, 'shipped');
+        await act(request, headers, before.id, 'returned', { version: before.version, reason: 'Not at home', fee: 'NOT_PAID' });
+        const { order } = await codOrder(request, 'placed', { buyer });
+        await login(page, locale);
+        await openNav(page, messages(locale).nav.onlineOrders);
+        await page.getByPlaceholder(m.search).fill(order.number);
+        const row = page.getByTestId('online-order-row').filter({ hasText: order.number });
+        await expect(row.getByTestId('phone-past-mark')).toHaveText(m.phonePast.markRefused.replace('{count}', '1'));
+        await row.click();
+        const past = page.getByTestId('online-order-detail').getByTestId('phone-past');
+        await expect(past).toHaveAttribute('data-warns', 'true');
+        await expect(past).toContainText(m.phonePast.refused.replace('{count}', '1'));
+        await past.click();
+        await expect(page.getByTestId('online-order-detail')).toHaveCount(0);
+        await expect(page.getByPlaceholder(m.search)).toHaveValue(buyer);
+        await expect(page.getByTestId('online-order-row')).toHaveCount(2);
+        await expect(page.getByTestId('online-order-row').filter({ hasText: before.number })).toBeVisible();
+      });
     });
   }
 }

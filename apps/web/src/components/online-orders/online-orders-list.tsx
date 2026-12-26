@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { AskedPill } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail } from './online-order-detail';
+import { PhonePastMark } from './phone-past';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
 import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
 import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter } from './status-filters';
@@ -77,6 +78,11 @@ export function OnlineOrdersList() {
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     }
     setOpenId(id);
+  };
+  /** Every order of one phone, whatever the list was narrowed to before. */
+  const showPhone = (phone: string) => {
+    setOpenId(null);
+    list.setMany({ q: phone, status: null, payment: null, period: null, sort: null, order: null });
   };
   const openRow = list.rows.find((o) => o.id === openId);
   const hydrated = useSyncExternalStore(
@@ -235,6 +241,7 @@ export function OnlineOrdersList() {
                       {partReturned(o) && `${t('partReturned')} · `}
                       {isPaidLate(o) && `${t('paidLate')} · `}
                       <Money value={o.totalEgp} />
+                      {!!o.phonePast?.refused && ` · ${t('phonePast.markRefused', { count: o.phonePast.refused })}`}
                     </span>
                     <span className="flex min-w-0 items-center gap-3">
                       <span
@@ -259,6 +266,7 @@ export function OnlineOrdersList() {
                       <LatinText dir="ltr" className="block w-fit text-xs tabular-nums text-muted-foreground">
                         {o.buyerPhone}
                       </LatinText>
+                      <PhonePastMark past={o.phonePast} />
                     </span>
                     <span className="col-span-2 flex min-w-0 items-center gap-1 border-t border-border pt-2 text-xs text-muted-foreground @min-[55rem]:col-auto @min-[55rem]:block @min-[55rem]:border-0 @min-[55rem]:pt-0">
                       <MapPin className="size-4 shrink-0 @min-[55rem]:hidden" />
@@ -313,7 +321,7 @@ export function OnlineOrdersList() {
       {/* Only once mounted: the server never draws a dialog, so opening one from
           ?order= on the first paint would not match what it sent (hydration). */}
       {openId && hydrated && (
-        <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} />
+        <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} onShowPhone={showPhone} />
       )}
       </PhoneSheet>
     </div>

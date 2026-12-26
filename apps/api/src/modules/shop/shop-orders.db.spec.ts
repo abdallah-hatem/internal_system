@@ -15,6 +15,7 @@ import { ShopOfficeService } from './shop-office.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
+import { newPhone } from './shop-world.for-spec';
 import { businessToday } from '../../common/dates';
 import { SHOP_HOLD_MINUTES } from '../../shared-contract/shop';
 import { seedShopSettings } from '../../../prisma/seeds/shop-settings';
@@ -419,7 +420,7 @@ suite('shop orders (Postgres)', () => {
       const input = {
         idempotencyKey: randomUUID(),
         locale: 'ar',
-        buyer: { name: 'Rider', phone: '01012345678' },
+        buyer: { name: 'Rider', phone: newPhone() },
         address: {
           governorate: 'CAI',
           city: 'Nasr City',
@@ -511,7 +512,7 @@ suite('shop orders (Postgres)', () => {
             {
               idempotencyKey: randomUUID(),
               locale: 'en',
-              buyer: { name: 'Rider', phone: '01012345678' },
+              buyer: { name: 'Rider', phone: newPhone() },
               address: { governorate: 'CAI', city: 'Nasr City', line: '12 St' },
               paymentMethod: 'COD',
               lines: [{ productId: id, qty }],
@@ -590,7 +591,7 @@ suite('shop orders (Postgres)', () => {
           {
             idempotencyKey: randomUUID(),
             locale: 'ar',
-            buyer: { name: 'Rider', phone: '01012345678' },
+            buyer: { name: 'Rider', phone: newPhone() },
             address: {
               governorate: 'CAI',
               city: 'Nasr City',

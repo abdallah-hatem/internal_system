@@ -1,5 +1,5 @@
 import { advancePhone } from '../checkout-steps';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { PublicShopOrder } from '@sf/shared';
 import { API, body, newPhone, office, orderBody, pastDeadline, placeViaApi, PNG, product, SLUG } from './support';
 
@@ -16,6 +16,20 @@ test.afterEach(async ({ request }) => {
   const o = await office(request);
   for (const n of placed.splice(0)) await o.cancelOpen(n);
 });
+
+/** One Y30 in the cart, and the checkout filled in as a buyer fills it. */
+async function fillCheckout(page: Page, phone: string) {
+  await page.goto(`/ar/p/${SLUG.y30}`);
+  await page.getByRole('button', { name: 'أضف للسلة' }).click();
+  await page.getByTestId('cart-link').click();
+  await page.getByRole('link', { name: 'متابعة الطلب' }).click();
+  await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
+  await page.getByLabel('رقم الهاتف المحمول').pressSequentially(phone);
+  await page.getByRole('combobox', { name: 'المحافظة' }).click();
+  await page.getByRole('option', { name: 'الجيزة', exact: true }).click();
+  await page.getByLabel('المدينة / المنطقة').fill('الدقي');
+  await page.getByLabel('العنوان بالتفصيل').fill('5 شارع التحرير، الدور 2');
+}
 
 test('a double tap on Place order makes exactly one order, and so do two requests with the same key', async ({ page, request }) => {
   const y30 = await product(request, SLUG.y30);
@@ -45,16 +59,7 @@ test('a double tap on Place order makes exactly one order, and so do two request
   page.on('request', (r) => {
     if (r.method() === 'POST' && r.url().endsWith('/public/shop/orders')) posts.push(r.postDataJSON().idempotencyKey);
   });
-  await page.goto(`/ar/p/${SLUG.y30}`);
-  await page.getByRole('button', { name: 'أضف للسلة' }).click();
-  await page.getByTestId('cart-link').click();
-  await page.getByRole('link', { name: 'متابعة الطلب' }).click();
-  await page.getByLabel('الاسم بالكامل').fill('كريم سمير');
-  await page.getByLabel('رقم الهاتف المحمول').pressSequentially(uiPhone);
-  await page.getByRole('combobox', { name: 'المحافظة' }).click();
-  await page.getByRole('option', { name: 'الجيزة', exact: true }).click();
-  await page.getByLabel('المدينة / المنطقة').fill('الدقي');
-  await page.getByLabel('العنوان بالتفصيل').fill('5 شارع التحرير، الدور 2');
+  await fillCheckout(page, uiPhone);
   await advancePhone(page, 0);
   await advancePhone(page, 1);
   // Two taps landing before the screen updates (a slow phone): Playwright's dblclick is too polite — its second
@@ -120,6 +125,61 @@ test('more than 10 of one product: the page stops at 10, and the API refuses it 
   expect(refusal.error.code).toBe('SHOP_QTY_LIMIT');
   expect(refusal.error.params?.max).toBe(10);
   expect(await (await office(request)).ordersFor(phone)).toHaveLength(0);
+});
+
+test('a fourth order while three wait: the buyer is told, shown the way to them, and orders once one is over', async ({ page, request }) => {
+  const y30 = await product(request, SLUG.y30);
+  const o = await office(request);
+  const phone = newPhone();
+  for (const method of ['INSTAPAY', 'COD', 'INSTAPAY'] as const) {
+    const res = await placeViaApi(request, orderBody({ productId: y30.id, phone, method }));
+    expect(res.status(), await res.text()).toBe(201);
+    placed.push((await body<{ data: PublicShopOrder }>(res)).data.number);
+  }
+  await fillCheckout(page, phone);
+  await advancePhone(page, 0);
+  await advancePhone(page, 1);
+  const place = page.getByRole('button', { name: 'تأكيد الطلب' });
+  await place.click();
+  const why = page.locator('#co-api-error');
+  await expect(why).toContainText('لدى هذا الرقم 3 طلبات لم تكتمل بعد');
+  await expect(why.getByRole('link', { name: 'عرض طلباتي' })).toHaveAttribute('href', '/ar/track');
+  expect(await o.ordersFor(phone)).toHaveLength(3);
+  await o.cancelOpen(placed[0]!);
+  await place.click();
+  await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
+  placed.push(page.url().split('/').at(-1)!);
+});
+
+test('a phone that refused two parcels: cash is not offered, never said why, and InstaPay is one press away', async ({ page, request }) => {
+  const y30 = await product(request, SLUG.y30);
+  const o = await office(request);
+  const phone = newPhone();
+  for (const fee of ['NOT_PAID', 'PAID']) {
+    const res = await placeViaApi(request, orderBody({ productId: y30.id, phone, method: 'COD' }));
+    expect(res.status(), await res.text()).toBe(201);
+    const { number } = (await body<{ data: PublicShopOrder }>(res)).data;
+    await o.act(number, 'confirm');
+    await o.act(number, 'ship');
+    await o.act(number, 'returned', { reason: 'e2e', fee });
+  }
+  await fillCheckout(page, phone);
+  await advancePhone(page, 0);
+  const pay = (method: 'COD' | 'INSTAPAY') => page.locator(`input[type="radio"][value="${method}"]`);
+  await page.locator('label').filter({ has: pay('COD') }).click();
+  await advancePhone(page, 1);
+  const place = page.getByRole('button', { name: 'تأكيد الطلب' });
+  await place.click();
+  const why = page.locator('#co-api-error');
+  await expect(why).toHaveText('الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى الدفع عبر إنستاباي.');
+  await expect(pay('COD')).toBeDisabled();
+  await expect(pay('INSTAPAY')).toBeChecked();
+  // On a phone they are back at the ways to pay, where it can be changed.
+  await advancePhone(page, 1);
+  await place.click();
+  await expect(page).toHaveURL(/\/ar\/order\/SF-\d{7}$/);
+  placed.push(page.url().split('/').at(-1)!);
+  expect((await o.orderByNumber(placed.at(-1)!)).paymentMethod).toBe('INSTAPAY');
 });
 
 test('a sold-out product cannot be bought: not from its page, not from an old cart, not from the API', async ({ page, request }) => {

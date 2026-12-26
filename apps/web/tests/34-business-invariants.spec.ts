@@ -3455,6 +3455,57 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect((await act(request, headers, order.id, 'details', { ...body, version: shipped.data.order.version, city: 'Giza' })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
   });
 
+  test('TC-INV-108e: three orders of one phone may wait at a time — sent together or one by one, and the third asked for again is still theirs', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopWaiting ${Date.now()}`, 20, 250);
+    const buyer = { name: 'Rider Test', phone: riderPhone() };
+    const bodies = Array.from({ length: 6 }, (_, i) => checkout(product.id, { buyer, paymentMethod: i % 2 ? 'COD' : 'INSTAPAY' }));
+    const all = await Promise.all(bodies.map((b) => placeOrder(request, b)));
+    expect(all.filter((r) => r.status === 201)).toHaveLength(3);
+    expect(all.filter((r) => r.status !== 201).map((r) => [r.status, r.error.code])).toEqual(Array(3).fill([400, 'SHOP_TOO_MANY_WAITING']));
+    expect(psqlQuery(`SELECT count(*) FROM shop_orders WHERE buyer_phone = '${buyer.phone}'`)).toBe('3');
+    // Their own checkout asked for again: the same order, not a refusal.
+    const i = all.findIndex((r) => r.status === 201);
+    const again = await placeOrder(request, bodies[i]);
+    expect([again.status, again.order?.number]).toEqual([200, all[i]!.order.number]);
+    // The same number typed another way is the same phone; somebody else's is not.
+    expect((await placeOrder(request, checkout(product.id, { buyer: { ...buyer, phone: `+2${buyer.phone}` } }))).error.code).toBe('SHOP_TOO_MANY_WAITING');
+    expect((await placeOrder(request, checkout(product.id))).status).toBe(201);
+    // One of them over: there is room for one, and only one.
+    const o = await officeOrder(request, headers, all[i]!.order.number);
+    expect((await act(request, headers, o.id, 'cancel', { version: o.version, reason: 'Changed their mind' })).status).toBe(200);
+    expect((await placeOrder(request, checkout(product.id, { buyer }))).status).toBe(201);
+    expect((await placeOrder(request, checkout(product.id, { buyer }))).error.code).toBe('SHOP_TOO_MANY_WAITING');
+  });
+
+  test('TC-INV-108f: a phone that refused two parcels cannot choose cash, is not told why, and can still pay by InstaPay; our mistake is never counted', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopNoCash ${Date.now()}`, 20, 250);
+    const buyer = { name: 'Rider Test', phone: riderPhone() };
+    const cash = () => checkout(product.id, { buyer, paymentMethod: 'COD' });
+    const refusedAtDoor = async (extra: (lines: { saleItemId: string }[]) => Record<string, unknown>) => {
+      const placed = await placeOrder(request, cash());
+      expect(placed.status, JSON.stringify(placed.error)).toBe(201);
+      let o = await officeOrder(request, headers, placed.order.number);
+      for (const step of ['confirm', 'ship']) o = (await act(request, headers, o.id, step, { version: o.version })).data.order;
+      const back = await act(request, headers, o.id, 'returned', { version: o.version, reason: 'Not at home', ...extra(o.returnable.lines) });
+      expect(back.status, JSON.stringify(back.error)).toBe(200);
+      return back.data.order;
+    };
+    await refusedAtDoor(() => ({ fee: 'NOT_PAID' }));
+    // Ours: faulty. Not held against them, so one real refusal is still one.
+    await refusedAtDoor(([l]) => ({ fee: 'NOT_OWED', lines: [{ saleItemId: l!.saleItemId, qty: 1, condition: 'DAMAGED' }] }));
+    const last = await refusedAtDoor(() => ({ fee: 'PAID' }));
+
+    const refused = await placeOrder(request, cash());
+    expect([refused.status, refused.error.code]).toEqual([400, 'COD_NOT_FOR_THIS_ORDER']);
+    expect(JSON.stringify(refused.error)).not.toMatch(/refus|return|before|\b2\b/i);
+    const paid = await placeOrder(request, { ...cash(), paymentMethod: 'INSTAPAY' });
+    expect(paid.status, JSON.stringify(paid.error)).toBe(201);
+    expect(paid.order).not.toHaveProperty('phonePast');
+
+    const seen = await officeOrder(request, headers, last.number);
+    expect(seen.phonePast).toEqual({ delivered: 0, refused: 1, excused: 1, returned: 0, cancelled: 0, expired: 0, open: 1, noCash: true });
+  });
+
   test('TC-INV-109: things that do not exist are a 400 or 404, never a 500', async ({ request }) => {
     const { headers } = await apiCtx(request);
     for (const id of [uuid(), 'not-a-uuid']) {

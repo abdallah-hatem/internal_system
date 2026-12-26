@@ -56,6 +56,7 @@ import { feeRows, feeWithUs, recordFee, undoFee } from './shop-fee';
 import { customerFor } from './shop-customer';
 import { lockShopOrder, type Row } from './shop-order-row';
 import { notConfirmedReason } from './shop-messages';
+import { phonePasts } from './shop-phone-past';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
@@ -221,7 +222,7 @@ export class ShopOfficeService {
     }
     const rows = await Promise.all(ids.map((id) => this.orders.load(id)));
     return {
-      data: rows.map((o) => this.orders.presentOffice(o, imageBase)),
+      data: await this.shown(rows, imageBase),
       meta: {
         page,
         pageSize,
@@ -265,7 +266,16 @@ export class ShopOfficeService {
   async detail(id: string, imageBase: string) {
     if (!isUuid(id)) throw notFound('shopOrder');
     await this.orders.expireLapsed();
-    return this.orders.presentOffice(await this.orders.load(id), imageBase);
+    const [order] = await this.shown([await this.orders.load(id)], imageBase);
+    return order;
+  }
+
+  /** Orders as the office reads them: with what else their phones ordered. */
+  private async shown(orders: LoadedOrder[], imageBase: string) {
+    const pasts = await phonePasts(this.prisma, orders);
+    return orders.map((o) =>
+      this.orders.presentOffice(o, imageBase, pasts.get(o.id)),
+    );
   }
 
   // ── The buttons ─────────────────────────────────────────────────────
@@ -598,7 +608,12 @@ export class ShopOfficeService {
             actorId,
           );
         }
-        const answer = feeAsked && parsed.fee ? FEE_ANSWER[parsed.fee] : null;
+        // With no fee to pay, only "faulty, or our mistake" is worth keeping: it
+        // is not held against the phone (2026-12-27).
+        const answer =
+          parsed.fee && (feeAsked || (parsed.fee === 'NOT_OWED' && !lost))
+            ? FEE_ANSWER[parsed.fee]
+            : null;
         if (answer === 'FEE_PAID') {
           await recordFee(tx, o, actorId, ', refused at the door');
         }
@@ -1014,7 +1029,8 @@ export class ShopOfficeService {
       },
     });
     const told = await this.orders.tellBuyer(order);
-    return { order: this.orders.presentOffice(order, imageBase), ...told };
+    const [shown] = await this.shown([order], imageBase);
+    return { order: shown, ...told };
   }
 
   private async find(id: string) {

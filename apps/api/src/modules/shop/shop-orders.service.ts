@@ -43,6 +43,7 @@ import {
 import { cashDue, SALE_CASH_SELECT } from './shop-cash';
 import { feeRows, type FeeRow } from './shop-fee';
 import { buyerMessage, whatsappUrl } from './shop-messages';
+import { guardPhone } from './shop-phone-past';
 import {
   EXPIRES_ON_A_CLOCK,
   HOLD_ON_A_CLOCK,
@@ -315,6 +316,7 @@ export class ShopOrdersService {
   ) {
     const ids = [...wanted.keys()];
     return this.prisma.$transaction(async (tx) => {
+      await guardPhone(tx, input.buyer.phone, input.paymentMethod);
       const products = await tx.product.findMany({
         where: { id: { in: ids } },
         select: {
@@ -910,7 +912,11 @@ export class ShopOrdersService {
     };
   }
 
-  presentOffice(o: LoadedOrder, imageBase: string): OfficeShopOrder {
+  presentOffice(
+    o: LoadedOrder,
+    imageBase: string,
+    phonePast?: OfficeShopOrder['phonePast'],
+  ): OfficeShopOrder {
     const cash =
       o.paymentMethod === 'COD' &&
       (o.status === 'CONFIRMED' || o.status === 'SHIPPED') &&
@@ -944,6 +950,7 @@ export class ShopOrdersService {
       confirmAskedAt: o.confirmAskedAt?.toISOString() ?? null,
       confirmAskedBy: o.confirmAskedBy ? nameOf(o.confirmAskedBy) : null,
       confirmAsk: null,
+      phonePast,
       // Behind the office's login, never a public link (§24).
       proofs: o.proofs.map((p) => ({
         id: p.id,

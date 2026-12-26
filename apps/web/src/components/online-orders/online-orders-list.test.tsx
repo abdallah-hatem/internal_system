@@ -136,6 +136,34 @@ describe('the Online orders list', () => {
     expect(document.getElementById(`order-summary-${id(2)}`)?.textContent).not.toContain(en.onlineOrders.paidLate);
   });
 
+  const PAST = { delivered: 1, refused: 0, excused: 0, returned: 0, cancelled: 0, expired: 0, open: 0, noCash: false };
+
+  it('a phone that turned a parcel away before is marked on its row, and read out with it', async () => {
+    rows = [
+      makeOrder({ id: id(1), number: 'SHOP-1', phonePast: { ...PAST, refused: 2 } }),
+      makeOrder({ id: id(2), number: 'SHOP-2', phonePast: PAST }),
+      makeOrder({ id: id(3), number: 'SHOP-3', phonePast: { ...PAST, delivered: 0 } }),
+    ];
+    render(wrap(<OnlineOrdersList />));
+    const shown = await screen.findAllByTestId('online-order-row');
+    expect(shown.map((r) => within(r).queryByTestId('phone-past-mark')?.textContent)).toEqual(['Refused before: 2', 'Other orders: 1', undefined]);
+    expect(document.getElementById(`order-summary-${id(1)}`)?.textContent).toContain('Refused before: 2');
+    expect(document.getElementById(`order-summary-${id(2)}`)?.textContent).not.toContain('Refused');
+  });
+
+  it("pressing a phone's past closes the order and lists all of that phone's, whatever the list was narrowed to", async () => {
+    rows = [makeOrder({ id: id(1), number: 'SHOP-1', buyerPhone: '01055555555', phonePast: PAST })];
+    search = `order=${id(1)}&status=toCheck&payment=INSTAPAY&period=today&page=2`;
+    const { rerender } = render(wrap(<OnlineOrdersList />));
+    fireEvent.click(await screen.findByTestId('phone-past'));
+    expect(screen.queryByTestId('online-order-detail')).toBeNull();
+    expect(replace).toHaveBeenLastCalledWith('/en/online-orders?q=01055555555');
+    rerender(wrap(<OnlineOrdersList />));
+    await waitFor(() => expect(get.mock.calls.some(([u, p]) => u === '/shop/orders' && p.search === '01055555555' && p.page === 1)).toBe(true));
+    const asked = get.mock.calls.find(([u, p]) => u === '/shop/orders' && p.search)![1];
+    for (const narrowed of ['status', 'payment', 'period']) expect(asked).not.toHaveProperty(narrowed);
+  });
+
   it('the To ship card requests both preparing statuses', async () => {
     rows = [];
     const { rerender } = render(wrap(<OnlineOrdersList />));

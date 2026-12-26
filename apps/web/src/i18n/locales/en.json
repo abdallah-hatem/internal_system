@@ -2782,7 +2782,9 @@
     "SHOP_SALE_STILL_OWES": "The sale for {order} still owes {owes} EGP, so there may be no money to send back. Record this return on the Sales page.",
     "SHOP_RETURN_NOTHING": "Say what came back of {order}, and in what condition.",
     "SHOP_FEE_NOT_WITH_US": "Nobody paid the delivery fee of {order}, or it was already given back.",
-    "SHOP_RETURN_WHOLE": "All of {order} comes back from the courier: say the condition of every unit still out. If the buyer kept part of it, press Delivered first."
+    "SHOP_RETURN_WHOLE": "All of {order} comes back from the courier: say the condition of every unit still out. If the buyer kept part of it, press Delivered first.",
+    "SHOP_TOO_MANY_WAITING": "This phone already has {max} orders waiting to be paid or confirmed.",
+    "COD_NOT_FOR_THIS_ORDER": "Cash on delivery is not available for this order. Please pay by InstaPay."
   },
   "requests": {
     "tabs": {
@@ -4722,7 +4724,8 @@
       "required": "Say whether the buyer paid the delivery fee.",
       "recorded": "Records the {fee} delivery fee received in cash.",
       "nothing": "No money is recorded.",
-      "lost": "The courier lost it, so no delivery fee is taken."
+      "lost": "The courier lost it, so no delivery fee is taken.",
+      "notTheirs": "It was faulty, or our mistake"
     },
     "moneyArrived": {
       "question": "Did the money arrive?",
@@ -4828,6 +4831,20 @@
         "line": "Write the full address, at least 5 letters.",
         "notes": "Check the notes."
       }
+    },
+    "phonePast": {
+      "title": "This phone before",
+      "first": "First order from this phone.",
+      "delivered": "Delivered: {count}",
+      "refused": "Refused at the door: {count}",
+      "excused": "Faulty, our mistake, or lost: {count}",
+      "returned": "Returned: {count}",
+      "cancelled": "Cancelled: {count}",
+      "expired": "Never paid: {count}",
+      "open": "Still open: {count}",
+      "noCash": "Refused {shown} times or more in {months} months: the shop does not offer this phone cash on delivery.",
+      "markRefused": "Refused before: {count}",
+      "markOthers": "Other orders: {count}"
     }
   },
   "website": {

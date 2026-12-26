@@ -20,6 +20,17 @@ describe('payment methods offered at checkout', () => {
     expect(paymentMethods({ ...config, codMaxTotalEgp: null }, 10_000_000_00).find((m) => m.method === 'COD')?.available).toBe(true);
   });
 
+  it('cash refused for this very order stays in sight, says so and not the cap, and InstaPay is picked', () => {
+    const cap = toPiastres(config.codMaxTotalEgp!);
+    for (const total of [1, cap + 1]) {
+      const methods = paymentMethods(config, total, true);
+      expect(methods.map((m) => m.method)).toEqual(['INSTAPAY', 'COD']);
+      expect(methods[1]).toEqual({ method: 'COD', available: false, reason: 'COD_NOT_FOR_THIS_ORDER' });
+      expect(settleMethod(methods, 'COD')).toBe('INSTAPAY');
+    }
+    expect(settleMethod(paymentMethods({ ...config, instapay: null }, 1, true), 'COD')).toBeNull();
+  });
+
   it('a pick that is no longer allowed moves to one that is; none at all when nothing is set up', () => {
     const over = paymentMethods(config, toPiastres(config.codMaxTotalEgp!) + 1);
     expect(settleMethod(over, 'COD')).toBe('INSTAPAY');

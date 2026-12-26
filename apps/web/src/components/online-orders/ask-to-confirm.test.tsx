@@ -62,7 +62,7 @@ function open(order: OfficeShopOrder, locale: 'en' | 'ar' = 'en', row: OfficeSho
       <QueryClientProvider client={client}>
         <ToastProvider>
           <ToastBridge />
-          <OnlineOrderDetail id={order.id} placeholder={row} onClose={() => {}} />
+          <OnlineOrderDetail id={order.id} placeholder={row} onClose={() => {}} onShowPhone={() => {}} />
         </ToastProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,

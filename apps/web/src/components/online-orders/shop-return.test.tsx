@@ -61,7 +61,7 @@ function open(over: Partial<OfficeShopOrder>, action: 'return' | 'returned', loc
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ToastProvider>
           <ToastBridge />
-          <OnlineOrderDetail id={current.id} placeholder={current} onClose={() => {}} />
+          <OnlineOrderDetail id={current.id} placeholder={current} onClose={() => {}} onShowPhone={() => {}} />
         </ToastProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
@@ -339,7 +339,7 @@ describe('what the order says afterwards', () => {
     render(
       <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar} timeZone="Africa/Cairo">
         <QueryClientProvider client={new QueryClient()}>
-          <OnlineOrderDetail id={current.id} placeholder={current} onClose={() => {}} />
+          <OnlineOrderDetail id={current.id} placeholder={current} onClose={() => {}} onShowPhone={() => {}} />
         </QueryClientProvider>
       </NextIntlClientProvider>,
     );

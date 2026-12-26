@@ -13,6 +13,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**What a phone did before** — 2026-12-27, owner: "yes build them all". An online order shows how the same phone's other orders
+ended, amber from one real refusal at the door. At most 3 orders of a phone may wait at a time, and after 2 real refusals in 12
+months it is not offered cash. Faulty, our mistake or lost never counts. The numbers are guesses (§24).
+
 **Reminders for online orders nobody acts on** — 2026-12-27, owner: "yes we need reminders". A payment to check after an hour, a cash
 order to confirm or a ready one to ship after a day, a shipped one still open after a week; then once a day, never at night. A
 cash order nobody confirms for 7 days is cancelled by itself and its buyer is told. The times are guesses (§24).

@@ -62,7 +62,7 @@ function renderDetail(order: OfficeShopOrder, locale: 'en' | 'ar' = 'en') {
       <QueryClientProvider client={client}>
         <ToastProvider>
           <ToastBridge />
-          <OnlineOrderDetail id={order.id} placeholder={order} onClose={() => {}} />
+          <OnlineOrderDetail id={order.id} placeholder={order} onClose={() => {}} onShowPhone={() => {}} />
         </ToastProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
@@ -337,6 +337,35 @@ describe('a cash order whose sale changed', () => {
       confirm();
       await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
       expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Too small' });
+    });
+
+    it('delivery was free but it was faulty: said, so it is not held against the phone, and the condition is asked', async () => {
+      const line = { saleItemId: '33333333-3333-4333-8333-333333333333', name: 'LS2 helmet', nameAr: null, out: 2 };
+      renderDetail(shipped({ version: 7, deliveryFeeEgp: '0.00', returnable: { whole: true, lines: [line], feeEgp: null } }));
+      press('returned');
+      const ours = () => within(dialog()).getByTestId('not-theirs') as HTMLInputElement;
+      expect(ours().checked).toBe(false);
+      fireEvent.click(ours());
+      fireEvent.change(dialog().querySelector('textarea')!, { target: { value: 'Too small' } });
+      confirm();
+      // Something was wrong with it: nobody's silence says it is good.
+      expect((await screen.findByTestId('shop-action-error')).textContent).toBe(en.onlineOrders.cameBack.required);
+      expect(post).not.toHaveBeenCalled();
+      fireEvent.change(dialog().querySelector('input[data-condition="DAMAGED"]')!, { target: { value: '2' } });
+      confirm();
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(post.mock.calls[0][1]).toEqual({
+        version: 7,
+        reason: 'Too small',
+        fee: 'NOT_OWED',
+        lines: [{ saleItemId: line.saleItemId, qty: 2, condition: 'DAMAGED' }],
+      });
+    });
+
+    it('a delivery fee has its own question: that one is not asked beside it', () => {
+      renderDetail(shipped());
+      press('returned');
+      expect(within(dialog()).queryByTestId('not-theirs')).toBeNull();
     });
 
     it.each(['en', 'ar'] as const)('the answer stays in the history, in words (%s)', (locale) => {

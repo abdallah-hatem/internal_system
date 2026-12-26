@@ -48,6 +48,8 @@ export function ShopActionDialog({ order, action, onClose, onDone, onStale }: Sh
   // Faulty, or our mistake: something was wrong with it, so nobody's silence says it is good.
   const back = useCameBack(out, { whole: true, good: feeAnswer !== 'NOT_OWED' });
   const asksForFee = action === 'returned' && fee > 0;
+  // Delivery was free, so there is no fee to answer about; whose doing it was still is, for what this phone did before.
+  const asksWhose = action === 'returned' && fee === 0;
   const label = t(`action.${actionLabelKey(action, order)}`);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -63,7 +65,7 @@ export function ShopActionDialog({ order, action, onClose, onDone, onStale }: Sh
     if (sentBack && data.get('refunded') !== 'on') return setProblem(t('refundRequired'));
     send({
       ...(needsReason && reason ? { reason } : {}),
-      ...(asksForFee && !back.allLost && feeAnswer ? { fee: feeAnswer } : {}),
+      ...((asksForFee || asksWhose) && !back.allLost && feeAnswer ? { fee: feeAnswer } : {}),
       ...(out.length > 0 ? { lines: back.lines } : {}),
       ...(asksForMoney ? { moneyArrived: arrived === 'yes' } : {}),
       ...(sentBack ? { refunded: true } : {}),
@@ -134,6 +136,16 @@ export function ShopActionDialog({ order, action, onClose, onDone, onStale }: Sh
             />
             <p className="mt-2 text-xs text-muted-foreground">{t(back.allLost ? 'refusedFee.lost' : 'refusedFee.rule')}</p>
           </fieldset>
+        )}
+        {asksWhose && (
+          <Checkbox
+            data-testid="not-theirs"
+            className="font-medium"
+            disabled={back.allLost || pending}
+            checked={feeAnswer === 'NOT_OWED' && !back.allLost}
+            onChange={(e) => setFeeAnswer(e.target.checked ? 'NOT_OWED' : '')}
+            label={t('refusedFee.notTheirs')}
+          />
         )}
         {out.length > 0 && <CameBackLines value={back} disabled={pending} />}
         {needsReason && <ReasonField action={action} />}
