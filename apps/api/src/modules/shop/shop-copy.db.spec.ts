@@ -163,12 +163,14 @@ suite('the shop copy for riders (Postgres)', () => {
   it('the MSA migration moves the colloquial defaults and seeded pages, and nothing the owner typed', async () => {
     const earlier = PAGES_EARLIER as Record<Page, readonly string[]>;
     const typed = 'سماعات وحقائب، كتبها المالك بنفسه';
-    // What it wrote then: the last wording before the full pages of 2026-12-24.
+    // What it wrote then: the last wording before the full pages of 2026-12-24, when each was one paragraph.
+    const then = (page: Page) =>
+      earlier[page].findLast((text) => !text.includes('\n'))!;
     const written = {
       ...SHOP_PAGES,
-      aboutAr: earlier.aboutAr.at(-1),
-      deliveryReturnsAr: earlier.deliveryReturnsAr.at(-1),
-      termsAr: earlier.termsAr.at(-1),
+      aboutAr: then('aboutAr'),
+      deliveryReturnsAr: then('deliveryReturnsAr'),
+      termsAr: then('termsAr'),
       privacyAr: typed,
     };
     await prisma.siteSettings.update({
@@ -179,7 +181,7 @@ suite('the shop copy for riders (Postgres)', () => {
           ...SHOP_PAGES,
           aboutAr: earlier.aboutAr[0],
           deliveryReturnsAr: earlier.deliveryReturnsAr[0],
-          termsAr: earlier.termsAr[earlier.termsAr.length - 1],
+          termsAr: then('termsAr'),
           privacyAr: typed,
         },
       },
