@@ -32,8 +32,9 @@ test('product tabs and review edits preserve a guest order until explicit submis
   });
   await page.locator('.info-tabs button').nth(1).click();
   await expect(page.locator('.part-code')).toBeVisible();
-  await page.locator('.info-tabs button').last().click();
-  await expect(page.locator('.fee-row').filter({ hasText: 'Cairo' })).toContainText('75.00');
+  // What delivery costs is said at checkout only (owner 2026-12-26).
+  await expect(page.locator('.info-tabs')).not.toContainText('Delivery');
+  await expect(page.locator('.performance-product, .product-details').filter({ hasText: '75.00' })).toHaveCount(0);
   await page.locator('.p-buy .qty button').last().click();
   await expect(page.locator('.buy-action')).toContainText('3,000.00');
   await page.locator('.p-buy .btn-ghost').click();

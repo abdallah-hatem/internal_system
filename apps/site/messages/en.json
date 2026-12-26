@@ -42,7 +42,6 @@
     "numberHint": "Find your order number on the confirmation screen, in your order email, or in your WhatsApp chat with us.",
     "overview": "Overview",
     "fit": "Fit & details",
-    "delivery": "Delivery",
     "next": "Continue",
     "edit": "Change",
     "unit": "Unit price",
@@ -54,8 +53,6 @@
     "mounts": "Mount options",
     "sku": "Product code",
     "ask": "Contact us for more information about this item.",
-    "fees": "Delivery fees by governorate",
-    "freeFrom": "Free delivery from",
     "noFees": "Delivery is currently unavailable.",
     "last": "Last delivery",
     "updates": "Order updates",
@@ -64,8 +61,7 @@
     "choose": "Choose a delivery area to see the final total.",
     "current": "Current order",
     "summary": "Order summary",
-    "title": "Checkout",
-    "days": "{min} to {max} days"
+    "title": "Checkout"
   },
   "account": {
     "title": "My account",
@@ -221,7 +217,7 @@
     "noPhoto": "No photo",
     "gallery": "Photos of {name}",
     "view": "View {n} of {total}",
-    "priceNote": "Prices in Egyptian pounds. Delivery is charged by governorate.",
+    "priceNote": "Prices in Egyptian pounds. Delivery is added at checkout.",
     "qty": "Quantity",
     "qtyMore": "One more",
     "qtyLess": "One less",
@@ -247,9 +243,6 @@
     "viewTag": "VIEW {n} / {total}",
     "related": "You may also like",
     "promiseCash": "Pay in cash when it arrives, or by InstaPay",
-    "promiseFrom": "Delivery from <amount></amount>.",
-    "promiseDays": "Cairo in {min} to {max} days, elsewhere in {min2} to {max2}",
-    "promiseFree": "Free delivery from <amount></amount>",
     "promiseWarranty": "Try it at the door. One-month warranty"
   },
   "cart": {

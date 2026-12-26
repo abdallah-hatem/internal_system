@@ -142,13 +142,15 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   edited in the CMS. In a page, an empty line parts blocks, a short first line over more lines is a heading, and lines
   starting with "-" are a list. "Delivery & returns page" («صفحة التوصيل والإرجاع») written in one becomes a link to it,
   when it has a text and is not the page being read (2026-12-24). Everything else typed is shown as plain text.
-- **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown beside
-  the price, beside each governorate's fee and at checkout. "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
+- **Delivery time — DECIDED 2026-12-24** ("1 to 3 days in Cairo, 3 to 7 elsewhere"): `SHOP_DELIVERY_DAYS`, shown on the
+  home page and at checkout (it was on the product page too until 2026-12-26). "Cairo" is the governorate; Giza counts as elsewhere (GUESS).
   The days count from the order's confirmation (GUESS).
-- **Delivery prices on a product (2026-12-24, the phone audit):** governorates with the same price and days share one
-  row, cheapest first, and the delivery line under the price starts with the lowest fee ("Delivery from 75.00 EGP"). No
-  fees set, no price said. A fee of 0 is a fee like any other: here and at checkout it is 0.00, never
-  called free. An order's own page writes “Free” beside a delivery that cost nothing, whatever the reason.
+- **Delivery is said at checkout only — DECIDED 2026-12-26** ("dont put delivery tab in the product details page in the
+  store, delivery only shown at checkout"): a product page has no Delivery tab, no fee, no days and no free delivery. Under
+  the price it says only that delivery is added at checkout (GUESS: kept, so that the total surprises nobody). With one
+  thing to read, the page has no tabs. The days stay on the home page's Delivery tile, which the owner picked, and on
+  Delivery & returns. A fee of 0 is a fee like any other: at checkout it is 0.00, never called free. An order's own page
+  writes “Free” beside a delivery that cost nothing, whatever the reason.
 - **Free delivery — off since 2026-12-24.** Superseded the same day: it was from 4,000 EGP of goods (see "Placing an
   order").
 - **Warranty and returns — DECIDED 2026-12-26** ("we need to add a one month warranty", "you can test it at door so 14 days

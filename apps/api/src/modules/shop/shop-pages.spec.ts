@@ -32,6 +32,17 @@ describe('the Delivery & returns page', () => {
     expect(RETURNS[lang]).toContain(words);
   });
 
+  it.each([
+    ['en', 'at checkout', 'product page'],
+    ['ar', 'عند إتمام الطلب', 'صفحة المنتج'],
+  ] as const)(
+    '%s: the fee is seen at checkout, not on a product (owner 2026-12-26)',
+    (lang, where, not) => {
+      expect(RETURNS[lang]).toContain(where);
+      expect(RETURNS[lang]).not.toContain(not);
+    },
+  );
+
   it('no page gives 14 days to send an item back, nor a second length for the warranty', () => {
     for (const [page, text] of Object.entries(SHOP_PAGES)) {
       expect([page, /\b14\b|٣٠|١٤|\b30\b/.test(text)]).toEqual([page, false]);
@@ -66,6 +77,10 @@ describe('the wordings the seed may replace', () => {
         (t) => t.includes('\n') && /\b14\b/.test(t),
       );
       expect(full.map((t) => /WhatsApp|واتساب/.test(t))).toEqual([true, false]);
+      // And the warranty, as it first went live.
+      expect(PAGES_EARLIER[page]).toHaveLength(
+        PAGES_EARLIER[page]!.filter((t) => !t.includes('\n')).length + 3,
+      );
     },
   );
 });

@@ -20,18 +20,19 @@ describe('Performance product facts', () => {
     expect(productSpecs(content, 'ar')).toEqual([{label:'المدى',value:'1 km'}]);
   });
   it('shows localized content and only populated sections', () => {
-    renderIntl(<ProductDetails content={content} description="" sku="X" fees={[]} freeFrom={null} />);
+    renderIntl(<ProductDetails content={content} description="" sku="X" />);
     expect(screen.getByText('صوت الطريق')).toBeVisible();
     expect(screen.getByText('Voice control')).toBeVisible();
-    expect(screen.getAllByRole('button')).toHaveLength(4);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['نظرة عامة', 'المواصفات', 'التركيب والتفاصيل']);
     fireEvent.click(screen.getByRole('button', { name: 'المواصفات' }));
     expect(screen.getByText('المدى')).toBeVisible();
     expect(screen.getByText('1 km')).toBeVisible();
   });
   it('keeps legacy copy without making up facts', () => {
-    renderIntl(<ProductDetails content={null} description="Bluetooth 5.3" sku="X" fees={[]} freeFrom={null} />, 'en');
+    renderIntl(<ProductDetails content={null} description="Bluetooth 5.3" sku="X" />, 'en');
     expect(screen.getByText('Bluetooth 5.3')).toBeVisible();
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    // One thing to read is no choice, so there are no tabs.
+    expect(screen.queryAllByRole('button')).toEqual([]);
   });
 });
 

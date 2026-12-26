@@ -685,13 +685,8 @@ html[lang="en"] .p-name { font-size: 46px; }
 .product-details li { display:flex; align-items:baseline; gap:10px; margin-block:8px; }
 .product-details li .ic { flex:none; color:var(--redtx); }
 .product-details dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:0 42px; }
-.product-details dl > div,.product-details .fee-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-block:12px; border-bottom:1px solid var(--line); }
+.product-details dl > div { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-block:12px; border-bottom:1px solid var(--line); }
 .product-details dd { font-weight:750; text-align:end; }
-.product-details .fee-row { max-width:640px; }
-/* Many places can share one price: it stays level with the first of them. */
-.product-details .fee-row { align-items:baseline; }
-.product-details .fee-row > .ic { flex:none; }
-.product-details .fee-row .money { margin-inline-start:auto; }
 .product-details dt,.product-details .part-code { color:var(--mut); }
 .product-details .part-code { font-size:13px; margin-top:18px; }
 @media(max-width:899.98px) {
@@ -720,7 +715,6 @@ html[lang="en"] .p-name { font-size: 46px; }
 .promises { grid-column: 1 / -1; }
 .promises .money { font: 700 14px var(--ui); color: var(--fg); } .promises .cur { font-size: 12.5px; }
 .promises a { text-decoration: underline; text-underline-offset: 3px; }
-.fee-row small { display: block; font-size: 12.5px; color: var(--mut); }
 
 /* The page behind our WhatsApp message (§24, 2026-12-25): one column, read from the top down to Confirm. */
 .confirm-page { display: grid; gap: 14px; max-width: 620px; margin-inline: auto; padding-top: 14px; }

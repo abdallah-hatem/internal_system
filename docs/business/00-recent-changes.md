@@ -13,6 +13,11 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Delivery is said at checkout only** — 2026-12-26, owner: "dont put delivery tab in the product details page in the store,
+delivery only shown at checkout". A product page has no Delivery tab, fee or days any more (§24).
+
+---
+
 **One-month warranty, tried at the door; no more 14 days to return** — 2026-12-26, owner: "add a one month warranty on the
 manufacture issues", "you can test it at door so 14 days return is not logical remove it". Guesses, and the law's 14 days, in §24.
 

@@ -56,7 +56,7 @@ We work from Cairo and deliver across Egypt. If you are not sure what fits your 
 The days count from when we confirm your order: when you confirm it from our WhatsApp message for a cash order, after we check your transfer for InstaPay.
 
 Delivery fee
-The fee depends on your governorate. You see it on the product page and before you place the order.
+The fee depends on your governorate. You see it at checkout, before you place the order.
 
 When it arrives
 Open the box and try the item while you are with the courier. If it is damaged, does not work, is not what you ordered, or something is missing, give it back to the courier and message us. You do not pay for it. If you paid by InstaPay, we send your money back.
@@ -75,7 +75,7 @@ We send the price of the item by InstaPay within 7 days of receiving it back and
 تُحسب الأيام من تأكيد طلبك: عند تأكيدك له من رسالتنا على واتساب في الدفع عند الاستلام، وبعد مراجعة التحويل في الدفع عبر إنستاباي.
 
 رسوم التوصيل
-تختلف الرسوم حسب المحافظة، وتظهر لك في صفحة المنتج وقبل تأكيد الطلب.
+تختلف الرسوم حسب المحافظة، وتظهر لك عند إتمام الطلب، قبل تأكيده.
 
 عند وصول الطلب
 افتح العلبة وجرّب المنتج قبل مغادرة مندوب التوصيل. إذا كان تالفًا أو لا يعمل، أو لم يكن ما طلبته، أو كان به نقص، فأعده إلى المندوب وراسلنا. لا تدفع ثمنه، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.
@@ -246,6 +246,7 @@ export const SHOP_COPY: Record<
  *   it from our WhatsApp message now.
  * - 14 days to send an item back until 2026-12-26: now it is tried at the door,
  *   with a one-month warranty.
+ * - The fee was also on the product page until 2026-12-26: at checkout only now.
  */
 export const PAGES_EARLIER: Partial<
   Record<keyof typeof SHOP_PAGES, readonly string[]>
@@ -284,6 +285,16 @@ export const PAGES_EARLIER: Partial<
 /** The same pages, as they said it before: one change at a time, the newest first. */
 const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'deliveryReturnsEn',
+    'The fee depends on your governorate. You see it at checkout, before you place the order.',
+    'The fee depends on your governorate. You see it on the product page and before you place the order.',
+  ],
+  [
+    'deliveryReturnsAr',
+    'تختلف الرسوم حسب المحافظة، وتظهر لك عند إتمام الطلب، قبل تأكيده.',
+    'تختلف الرسوم حسب المحافظة، وتظهر لك في صفحة المنتج وقبل تأكيد الطلب.',
+  ],
   [
     'deliveryReturnsEn',
     `When it arrives

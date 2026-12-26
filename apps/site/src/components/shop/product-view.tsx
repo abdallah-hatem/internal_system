@@ -1,6 +1,5 @@
 import { ProductDetails } from '@/components/shop/product-details';
 import { productSpecs } from '@/lib/product-specs';
-import { SHOP_DELIVERY_DAYS } from '@sf/shared';
 import type { ShopConfig, ShopProductDraft, ShopStockBand } from '@sf/shared';
 import { BuyBox } from '@/components/shop/buy-box';
 import { Gallery } from '@/components/shop/gallery';
@@ -9,9 +8,7 @@ import { StockBand } from '@/components/shop/stock-band';
 import { Forward, Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
-import { deliveryGroups } from '@/lib/delivery-groups';
 import { pick, productName, siteUrl, whatsappLink } from '@/lib/localise';
-import { fromPiastres } from '@/lib/money';
 
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -20,7 +17,7 @@ export type ProductViewData = ShopProductDraft & { stockBand?: ShopStockBand };
 export function ProductView({ product: p, config, preview = false }: {
   product: ProductViewData;
   preview?: boolean;
-  config: Pick<ShopConfig, 'whatsappNumber' | 'deliveryFees' | 'freeDeliveryFromEgp' | 'codEnabled'>;
+  config: Pick<ShopConfig, 'whatsappNumber' | 'codEnabled'>;
 }) {
   const locale = useLocale() as Locale;
   const t = useTranslations();
@@ -37,7 +34,6 @@ export function ProductView({ product: p, config, preview = false }: {
   );
   const soldOut = p.stockBand === 'OUT_OF_STOCK';
   const wa = whatsappLink(config.whatsappNumber, t('product.waMessage', { name, url: `${siteUrl()}/${locale}/p/${p.slug}` }));
-  const [cheapest] = deliveryGroups(config.deliveryFees);
   const tag = pick(locale, p.badgeEn ?? '', p.badgeAr) || null;
   return (
     <div className="wrap">
@@ -77,8 +73,6 @@ export function ProductView({ product: p, config, preview = false }: {
           {p.priceEgp && p.stockBand && <BuyBox preview={preview} key={p.id} price={p.priceEgp} product={{ id: p.id, slug: p.slug }} soldOut={soldOut} />}
           <ul className="promises">
             {config.codEnabled && <li><Icon name="cash" />{t('product.promiseCash')}</li>}
-            <li><Icon name="truck" /><span>{cheapest && <>{t.rich('product.promiseFrom', { amount: () => <Money amount={fromPiastres(cheapest.piastres)} /> })} </>}{t('product.promiseDays', { min: SHOP_DELIVERY_DAYS.cairo.min, max: SHOP_DELIVERY_DAYS.cairo.max, min2: SHOP_DELIVERY_DAYS.elsewhere.min, max2: SHOP_DELIVERY_DAYS.elsewhere.max })}</span></li>
-            {config.freeDeliveryFromEgp !== null && <li><Icon name="seal" /><span>{t.rich('product.promiseFree', { amount: () => <Money amount={config.freeDeliveryFromEgp!} /> })}</span></li>}
             <li><Icon name="shield" /><Link href="/delivery-returns">{t('product.promiseWarranty')}</Link></li>
           </ul>
           {wa && (
@@ -95,7 +89,7 @@ export function ProductView({ product: p, config, preview = false }: {
           )}
         </div>
       </div>
-      <ProductDetails key={p.slug} description={desc} content={p.content} sku={p.sku} fees={config.deliveryFees} freeFrom={config.freeDeliveryFromEgp} />
+      <ProductDetails key={p.slug} description={desc} content={p.content} sku={p.sku} />
     </div>
   );
 }

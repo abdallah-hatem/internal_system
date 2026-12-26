@@ -26,8 +26,6 @@ export default async function ProductPreview({ params, searchParams }: {
   ]);
   return <DraftProduct published={product} config={{
     whatsappNumber: config.whatsappNumber,
-    deliveryFees: config.deliveryFees,
-    freeDeliveryFromEgp: config.freeDeliveryFromEgp,
     codEnabled: config.codEnabled,
   }} />;
 }
