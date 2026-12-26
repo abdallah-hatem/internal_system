@@ -206,7 +206,7 @@ test('the mock answers every public shop request as the real API does', async ({
   await both('link: a wrong key', link('/open', () => ({ key: 'f'.repeat(32) })), linked);
   await both('link: opens', link('/open', (x) => ({ key: x.key })), linked, (s) => {
     expect(stands(s)).toBe('AWAITING_CONFIRMATION');
-    expect(viewKeys(s)).toEqual(['delivery', 'order']);
+    expect(viewKeys(s)).toEqual(['delivery', 'missed', 'order']);
   });
   await both('link: neither yes nor no', link('', (x) => ({ key: x.key, answer: 'MAYBE' })), linked);
   await both('link: an address too short', link('', (x) => ({ key: x.key, answer: 'CONFIRM', address: { city: 'x', line: 'y' } })), linked);
