@@ -179,7 +179,7 @@ export function DeliveryMap({
           <PlaceSearch near={centre} onPick={goTo} />
           <p ref={says} role="status" data-testid="map-says">{t(state === 'ready' ? 'hint' : state)}</p>
           <div dir="ltr" className="pin-map" ref={host} />
-          <button type="button" disabled={!ready || state === 'busy' || state === 'offline'} onClick={locate}>
+          <button type="button" data-stat="use_location" disabled={!ready || state === 'busy' || state === 'offline'} onClick={locate}>
             {t('gps')}
           </button>
         </>
@@ -202,6 +202,7 @@ export function DeliveryMap({
           ref={confirm}
           type="button"
           id="confirm-pin"
+          data-stat="confirm_pin"
           className="btn btn-red"
           disabled={state === 'busy'}
           onClick={() => onChange({ ...value, confirmed: true })}

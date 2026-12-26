@@ -511,6 +511,10 @@
     "title": "The shop did not answer",
     "body": "Something went wrong on our side. Try again in a moment."
   },
+  "visits": {
+    "off": "Visits from this device are no longer counted.",
+    "on": "Visits from this device are counted again."
+  },
   "theme": {
     "light": "Day",
     "dark": "Night"

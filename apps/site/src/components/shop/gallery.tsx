@@ -126,7 +126,7 @@ export function Gallery({ name, images, tag }: { name: string; images: string[];
                 onReady={() => setWaiting(false)}
               />
             </div>
-            <button type="button" className="stage-full" ref={opener} aria-label={t('openPicture')} onClick={openFull}><Icon name="expand" weight="bold" /></button>
+            <button type="button" className="stage-full" data-stat="open_picture" ref={opener} aria-label={t('openPicture')} onClick={openFull}><Icon name="expand" weight="bold" /></button>
           </>
         ) : (
           <ProductVisual src={undefined} label={name} />

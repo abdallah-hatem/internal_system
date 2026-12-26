@@ -24,6 +24,7 @@ import { useCartProducts } from '@/lib/use-cart-products';
 import { useCheckoutSteps } from '@/lib/use-checkout-steps';
 import { useEnglishDigits } from '@/lib/use-english-digits';
 import { useErrorText } from '@/lib/use-error-text';
+import { detailsFilled, leftWrong, orderPlaced, wasRefused } from '@/lib/visit-stats';
 import { pick, productName, whatsappLink } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { CheckoutTop } from './checkout-top';
@@ -118,10 +119,14 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       const shown: Partial<Record<CheckoutField, string>> = {};
       for (const [f, m] of Object.entries(built.errors)) shown[f as CheckoutField] = t(`field.${m}`);
       setErrors(shown);
+      leftWrong(Object.keys(shown));
       return { order: null, wrong: `co-${firstWrong(built.errors)}` };
     }
-    if (!govName) return { order: null, wrong: 'co-governorate' };
-    if (pin && !pin.confirmed) return { order: null, wrong: 'confirm-pin' };
+    const last = !govName ? 'governorate' : pin && !pin.confirmed ? 'pin' : null;
+    if (last) {
+      leftWrong([last]);
+      return { order: null, wrong: last === 'pin' ? 'confirm-pin' : 'co-governorate' };
+    }
     if (pin) built.order.address.pin = pin.point;
     built.order.seenTotalEgp = fromPiastres(total);
     return { order: built.order, wrong: null };
@@ -132,6 +137,10 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     !deliveryDone(i, signedIn) || !config.deliveryFees.some((f) => f.governorate === i.governorate) ? 0 : p && !p.confirmed ? 1 : 2;
   /** A signed-in buyer whose saved details are complete starts at the payment (owner 2026-12-24). */
   const start = (i: CheckoutInput) => (signedIn && furthest(i, null) > 0 ? 1 : 0);
+  const filled = furthest(input, null) > 0;
+  useEffect(() => {
+    if (filled) detailsFilled();
+  }, [filled]);
   const [first] = useState(() => start(input));
   const steps = useCheckoutSteps(first, () => furthest(input, pin), () => check().wrong);
   const { step } = steps;
@@ -197,9 +206,11 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       rememberOrder(order.number);
       clearCheckoutKey();
       clearDraft();
+      orderPlaced();
       clearCart();
       steps.rewind(() => router.push(`/order/${encodeURIComponent(order.number)}`));
     } catch (err) {
+      wasRefused(err instanceof ApiError ? err.code : 'OTHER');
       // The key answered to another phone (a retry after the number was changed): the next tap starts afresh.
       if (err instanceof ApiError && err.code === 'IDEMPOTENCY_KEY_REUSED') clearCheckoutKey();
       const now = changedFigures(err);
@@ -465,10 +476,10 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               </div>
             )}
             <div className="only-ph"><small>{t(fee ? 'performance.total' : 'performance.subtotal')}</small>{amount(total)}</div>
-            {step < 2 && <button type="submit" className="btn btn-red only-ph advance" disabled={blocked || submitting}>
+            {step < 2 && <button type="submit" className="btn btn-red only-ph advance" data-stat="continue" disabled={blocked || submitting}>
               {t('performance.next')}<Forward />
             </button>}
-            <button type="submit" className={step === 2 ? 'btn btn-red place' : 'btn btn-red place only-desk'} disabled={blocked || submitting} aria-busy={submitting}>
+            <button type="submit" className={step === 2 ? 'btn btn-red place' : 'btn btn-red place only-desk'} data-stat="place_order" disabled={blocked || submitting} aria-busy={submitting}>
             {submitting ? <span className="spin" aria-hidden="true" /> : <Icon name="check" weight="bold" />}
             {submitting ? t('checkout.placing') : t(changed ? 'checkout.placeAgreed' : 'checkout.place')}
           </button>

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { BootScript } from '@/components/layout/boot-script';
 import { FontsAhead } from '@/components/layout/fonts';
 import { Footer } from '@/components/layout/footer';
@@ -11,6 +11,7 @@ import { Header } from '@/components/layout/header';
 import { MaintenanceGate } from '@/components/layout/maintenance-gate';
 import { ClosedBand, MaintenancePage, ShopDown } from '@/components/layout/closed';
 import { TapFeedback } from '@/components/layout/tap-feedback';
+import { VisitCounter } from '@/components/layout/visit-counter';
 import { NoticeToast } from '@/components/shop/notice-toast';
 import { htmlAttrs, isLocale, LOCALES } from '@/i18n/routing';
 import { fontsAhead } from '@/lib/fonts';
@@ -66,6 +67,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body>
         <NextIntlClientProvider>
           <TapFeedback />
+          <Suspense>
+            <VisitCounter />
+          </Suspense>
           {!config ? (
             <ShopDown />
           ) : config.maintenanceMode ? (

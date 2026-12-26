@@ -26,7 +26,7 @@ export function ProductSuggestions({ term }: { term: string }) {
   }, [term]);
 
   return (
-    <div id="home-matches" className="home-matches scrollbar-clean" aria-live="polite" aria-busy={!products}>
+    <div id="home-matches" className="home-matches scrollbar-clean" {...(Array.isArray(products) && { 'data-found': products.length, 'data-found-for': term })} aria-live="polite" aria-busy={!products}>
       {products === null ? (
         <div aria-hidden="true" className="match-loading" />
       ) : products === 'error' ? (

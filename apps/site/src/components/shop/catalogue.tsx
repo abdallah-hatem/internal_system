@@ -92,7 +92,7 @@ export async function Catalogue({
           )}
         </Chips>
         <div className="catalogue-bar">
-          <div className="only-ph catalogue-count" aria-live="polite">
+          <div className="only-ph catalogue-count" aria-live="polite" {...(search && { 'data-found': list.meta.total, 'data-found-for': search })}>
             {perf('productCount', { count: list.meta.total })}
             {filtered && list.data.length > 0 && <Link scroll={false} href={basePath}>{t('clear')}</Link>}
           </div>

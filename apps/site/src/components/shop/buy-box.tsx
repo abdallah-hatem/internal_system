@@ -39,6 +39,7 @@ export function BuyBox({ product, soldOut, price, preview = false }: { preview?:
         <button
           type="button"
           className="btn btn-ghost"
+          data-stat="buy_now"
           aria-disabled={preview || undefined}
           onClick={() => {
             if (preview) return;

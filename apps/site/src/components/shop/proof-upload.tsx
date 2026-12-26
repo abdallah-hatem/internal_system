@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api';
 import { checkProofFile, PROOF_ACCEPT, PROOF_MAX_MB } from '@/lib/upload';
 import { useErrorText } from '@/lib/use-error-text';
+import { sentTransfer, wasRefused } from '@/lib/visit-stats';
 
 /** "I've paid — send proof": the screenshot (image or PDF ≤ 5 MB, checked here first), an optional reference. */
 export function ProofUpload({ number, phone, onSent }: { number: string; phone: string; onSent: (o: PublicShopOrder) => void }) {
@@ -34,6 +35,7 @@ export function ProofUpload({ number, phone, onSent }: { number: string; phone: 
     if (!f) return;
     const problem = checkProofFile(f);
     if (problem) {
+      wasRefused(problem);
       setFile(null);
       setFileError(t(`errors.${problem}`, { mb: PROOF_MAX_MB }));
       return;
@@ -53,8 +55,11 @@ export function ProofUpload({ number, phone, onSent }: { number: string; phone: 
     setSending(true);
     setApiError(null);
     try {
-      onSent(await api.sendProof(number, { file, phone, reference }));
+      const sent = await api.sendProof(number, { file, phone, reference });
+      sentTransfer();
+      onSent(sent);
     } catch (err) {
+      wasRefused(err instanceof ApiError ? err.code : 'OTHER');
       // The order moved on (the office acted, or it ended too long ago to take a picture): show it as it is now rather than
       // a form that cannot work.
       if (err instanceof ApiError && (err.code === 'ORDER_NOT_AWAITING_PAYMENT' || err.code === 'SHOP_ORDER_EXPIRED')) {
@@ -112,7 +117,7 @@ export function ProofUpload({ number, phone, onSent }: { number: string; phone: 
           {apiError}
         </p>
       )}
-      <button type="submit" className="btn btn-red place" disabled={sending} aria-busy={sending}>
+      <button type="submit" className="btn btn-red place" data-stat="send_transfer" disabled={sending} aria-busy={sending}>
         {sending ? <span className="spin" aria-hidden="true" /> : <Icon name="check" weight="bold" />}
         {sending ? t('order.sending') : t('order.send')}
       </button>

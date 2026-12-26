@@ -129,6 +129,12 @@ test('the mock answers every public shop request as the real API does', async ({
   await both('product not listable', async () => ({ method: 'GET', path: '/public/shop/products/no-such-thing' }), st, (s) => expect(s.params).toEqual({ entity: 'product' }));
   await both('unknown route', async () => ({ method: 'GET', path: '/public/shop/nothing-here' }), st);
 
+  const visits = (over: object = {}) => ({ method: 'POST' as const, path: '/public/shop/visits', json: { visitor: crypto.randomUUID(), visit: crypto.randomUUID(), language: 'en', theme: 'dark', events: [{ id: crypto.randomUUID(), ago: 0, name: 'page', page: '/' }], ...over } });
+  await both('visits', async () => visits(), st);
+  await both('visits: an unknown event is dropped alone', async () => visits({ events: [{ name: 'x' }] }), st);
+  await both('visits: nothing in it', async () => visits({ events: [] }), st);
+  await both('visits: no visit named', async () => visits({ visit: 'SF-1234567' }), st);
+
   await both('order: bad phone', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, '0123') }), st);
   await both('order: honeypot', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { website: 'http://spam' }) }), st);
   await both('order: missing address', async (_s, x) => ({ method: 'POST', path: '/public/shop/orders', json: order(x.y30!, phone, { address: undefined }) }), st);

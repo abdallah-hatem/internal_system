@@ -67,7 +67,7 @@ export function OrderLookup({
           {error}
         </p>
       )}
-      <button type="submit" className="btn btn-red place" disabled={busy} aria-busy={busy}>
+      <button type="submit" className="btn btn-red place" data-stat="find_order" disabled={busy} aria-busy={busy}>
         {busy ? <span className="spin" aria-hidden="true" /> : <Icon name="search" weight="bold" />}
         {submitLabel}
       </button>

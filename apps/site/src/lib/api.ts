@@ -9,6 +9,7 @@ import type {
   ShopProduct,
   ShopProductSort,
 } from '@sf/shared';
+import { visitHeader } from './visit-id';
 
 /**
  * The one way the shop talks to the API: `/api/v1/public/shop/*` (plan §10).
@@ -140,6 +141,7 @@ export const api = {
       cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
+        ...visitHeader(),
         ...(sid && { 'x-shop-ticket': await checkoutTicket(sid, order.idempotencyKey) }),
       },
       body: JSON.stringify(order),
