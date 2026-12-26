@@ -5,6 +5,7 @@ import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { productsText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
+import { pageCard } from '@/lib/share-picture';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     api.categories({ revalidate: CATALOGUE_REVALIDATE }).catch(() => []),
     catalogueAddress('/products', locale, list),
   ]);
-  return pageMeta({ locale, path, text: productsText(t, locale, config, categories, products, list.page) });
+  const text = productsText(t, locale, config, categories, products, list.page);
+  return pageMeta({ locale, path, text, picture: pageCard('products', locale, text.title) });
 }
 
 export default async function ProductsPage({ params, searchParams }: Props) {

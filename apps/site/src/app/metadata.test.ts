@@ -74,6 +74,9 @@ describe.each(['ar', 'en'] as const)('the public pages (%s)', (locale) => {
     const title = (m.title as { absolute: string }).absolute;
     expect(m.openGraph).toMatchObject({ title, description: m.description, siteName: 'S&F Moto', url: `/${locale}${path}`, locale: locale === 'ar' ? 'ar_EG' : 'en_US' });
     expect(m.twitter).toMatchObject({ card: 'summary_large_image', title });
+    const [picture] = (m.openGraph as { images: { url: string }[] }).images;
+    expect(picture).toMatchObject({ width: 1200, height: 630, alt: expect.stringMatching(/\S/) });
+    expect(picture!.url).toMatch(new RegExp(`^/images/share/.*-${locale}\\.jpg$`));
   });
 
   it('each has a title and a description of its own', async () => {

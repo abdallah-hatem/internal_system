@@ -1,8 +1,11 @@
 import type { ShopCategory } from '@sf/shared';
 
+/** Each kind has two pictures under its name: the cut-out here, and the card for a shared link (scripts/share-cards.mjs). */
+export type CategoryKind =
+  | 'headset' | 'bag' | 'screws' | 'phone-holder' | 'brake-pads' | 'brakes' | 'oil-filters' | 'exhaust' | 'helmet-road' | 'helmet-cross' | 'electronics' | 'parts';
 /** A cut-out picture of our own for a kind of category, and its shape (width / height). */
-export interface CategoryArt { src: string; ratio: number }
-const art = (file: string, width: number, height: number): CategoryArt => ({ src: `/images/categories/${file}.webp`, ratio: width / height });
+export interface CategoryArt { kind: CategoryKind; src: string; ratio: number }
+const art = (kind: CategoryKind, width: number, height: number): CategoryArt => ({ kind, src: `/images/categories/${kind}.webp`, ratio: width / height });
 
 /**
  * Which picture goes with which category, from its address and its names; the first that fits, so the narrower kind

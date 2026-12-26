@@ -9,6 +9,7 @@ import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { pick } from '@/lib/localise';
 import { categoryText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
+import { categoryCard } from '@/lib/share-picture';
 
 // It reads the address's search, sort and page, so it cannot be ready-made.
 export const dynamic = 'force-dynamic';
@@ -31,8 +32,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     api.config({ revalidate: 60 }),
     catalogueAddress(`/c/${category.slug}`, locale, { category, ...list }),
   ]);
+  const text = categoryText(t, locale, config, category, products, list.page);
   // One with nothing in it yet is for the buyer who follows a link, not for a search engine to show.
-  return pageMeta({ locale, path: category.productCount > 0 ? path : null, text: categoryText(t, locale, config, category, products, list.page) });
+  return pageMeta({ locale, path: category.productCount > 0 ? path : null, text, picture: categoryCard(category, locale, text.title) });
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {

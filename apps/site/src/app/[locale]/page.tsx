@@ -17,6 +17,7 @@ import { fontsAhead } from '@/lib/fonts';
 import { pick } from '@/lib/localise';
 import { homeText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
+import { pageCard } from '@/lib/share-picture';
 
 export const revalidate = 120;
 
@@ -29,7 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     api.config({ revalidate: 60 }),
     api.categories({ revalidate: CATALOGUE_REVALIDATE }).catch(() => []),
   ]);
-  return pageMeta({ locale, path: '', text: homeText(t, locale, config, categories) });
+  const text = homeText(t, locale, config, categories);
+  return pageMeta({ locale, path: '', text, picture: pageCard('home', locale, text.title) });
 }
 
 export default async function HomePage({ params }: Props) {

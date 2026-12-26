@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { pick } from '@/lib/localise';
 import { infoText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
+import { pageCard } from '@/lib/share-picture';
 
 /** The shop's static pages, written in the office (shop settings → pages). */
 const PAGES = {
@@ -29,7 +30,8 @@ type Props = { params: Promise<{ locale: Locale; page: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, page } = await params;
   if (!isPage(page)) notFound();
-  return pageMeta({ locale, path: `/${page}`, text: infoText(await getTranslations({ locale, namespace: 'search' }), page) });
+  const text = infoText(await getTranslations({ locale, namespace: 'search' }), page);
+  return pageMeta({ locale, path: `/${page}`, text, picture: pageCard(page, locale, text.title) });
 }
 
 export default async function StaticPage({ params }: Props) {

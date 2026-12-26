@@ -7,12 +7,14 @@ import { TrackForm } from '@/components/shop/track-form';
 import type { Locale } from '@/i18n/routing';
 import { trackText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
+import { pageCard } from '@/lib/share-picture';
 
 type Props = { params: Promise<{ locale: Locale }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return pageMeta({ locale, path: '/track', text: trackText(await getTranslations({ locale, namespace: 'search' })) });
+  const text = trackText(await getTranslations({ locale, namespace: 'search' }));
+  return pageMeta({ locale, path: '/track', text, picture: pageCard('track', locale, text.title) });
 }
 
 export default async function TrackPage({ params }: Props) {

@@ -13,6 +13,7 @@ import { pick, productName, siteUrl } from '@/lib/localise';
 import { relatedProducts } from '@/lib/related';
 import { productText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
+import { productPicture } from '@/lib/share-picture';
 
 export const revalidate = 120;
 
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   const [t, config, p] = await Promise.all([getTranslations({ locale, namespace: 'search' }), api.config({ revalidate: 60 }), load(slug)]);
   if (!p) notFound();
-  return pageMeta({ locale, path: `/p/${p.slug}`, text: productText(t, locale, config, p) });
+  return pageMeta({ locale, path: `/p/${p.slug}`, text: productText(t, locale, config, p), picture: await productPicture(p, locale) });
 }
 
 function jsonLd(p: ShopProduct, locale: Locale) {
