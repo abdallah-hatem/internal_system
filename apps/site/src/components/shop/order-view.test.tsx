@@ -368,6 +368,19 @@ it.each([
   }
 });
 
+/** Owner 2026-12-26: a buyer who refuses the parcel pays the delivery. */
+it.each(['en', 'ar'] as const)('refused at the door (%s): says the delivery is all they paid, or that nothing was charged', async (locale) => {
+  const m = messages[locale];
+  const back = order('COD', 'RETURNED', ['AWAITING_CONFIRMATION', 'CONFIRMED', 'SHIPPED']);
+  await open({ ...back, refusedFeePaid: true }, locale);
+  expect(statusCard()).toHaveTextContent('75.00');
+  expect(statusCard()).not.toHaveTextContent(m.status.RETURNEDBody);
+  cleanup();
+  await open({ ...back, refusedFeePaid: false }, locale);
+  expect(statusCard()).toHaveTextContent(m.status.RETURNEDBody);
+  expect(statusCard()).not.toHaveTextContent('75.00');
+});
+
 describe('reaching the shop from an order', () => {
   const at = () => screen.getByTestId('order-contact');
 

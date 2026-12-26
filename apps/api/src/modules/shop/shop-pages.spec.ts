@@ -43,6 +43,25 @@ describe('the Delivery & returns page', () => {
     },
   );
 
+  it.each([
+    [
+      'en',
+      'You pay nothing, not even the delivery.',
+      'nothing is wrong with it and you refuse it, you still pay the delivery fee',
+    ],
+    [
+      'ar',
+      'لا تدفع شيئًا، ولا حتى رسوم التوصيل',
+      'رفضت الاستلام دون عيب أو خطأ، فتدفع رسوم التوصيل',
+    ],
+  ] as const)(
+    '%s: refused at the door, the buyer pays the delivery unless something is wrong (owner 2026-12-26)',
+    (lang, faulty, refused) => {
+      expect(RETURNS[lang]).toContain(faulty);
+      expect(RETURNS[lang]).toContain(refused);
+    },
+  );
+
   it('no page gives 14 days to send an item back, nor a second length for the warranty', () => {
     for (const [page, text] of Object.entries(SHOP_PAGES)) {
       expect([page, /\b14\b|٣٠|١٤|\b30\b/.test(text)]).toEqual([page, false]);
@@ -77,9 +96,9 @@ describe('the wordings the seed may replace', () => {
         (t) => t.includes('\n') && /\b14\b/.test(t),
       );
       expect(full.map((t) => /WhatsApp|واتساب/.test(t))).toEqual([true, false]);
-      // And the warranty, as it first went live.
+      // And the warranty, as it first went live, and before it said who pays for a refused parcel.
       expect(PAGES_EARLIER[page]).toHaveLength(
-        PAGES_EARLIER[page]!.filter((t) => !t.includes('\n')).length + 3,
+        PAGES_EARLIER[page]!.filter((t) => !t.includes('\n')).length + 4,
       );
     },
   );

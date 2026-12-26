@@ -293,6 +293,59 @@ describe('a cash order whose sale changed', () => {
     expect(screen.getByTestId('money-effect').textContent).toBe(en.onlineOrders.effect.returned);
   });
 
+  /** Owner 2026-12-26: "when refused on door the client should pay the delivery". */
+  describe('refused at the door: did the buyer pay the delivery', () => {
+    const card = (value: string) => within(dialog()).getAllByTestId('choice-card').find((c) => c.dataset.value === value)!;
+    const reason = () => fireEvent.change(within(dialog()).getByRole('textbox'), { target: { value: 'Too small' } });
+
+    it('nothing is sent until it is answered', async () => {
+      renderDetail(shipped());
+      press('returned');
+      expect(within(dialog()).getByTestId('choice-refusedFee').textContent).toContain('25.00');
+      expect(within(dialog()).getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false);
+      reason();
+      confirm();
+      expect((await screen.findByTestId('shop-action-error')).textContent).toBe(en.onlineOrders.refusedFee.required);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['PAID', /^Records the .*25\.00.* delivery fee received in cash\./],
+      ['NOT_OWED', /^No money is recorded\./],
+      ['NOT_PAID', /^No money is recorded\./],
+    ] as const)('%s: says what the money does before the press, and sends the answer', async (fee, says) => {
+      renderDetail(shipped({ version: 7 }));
+      press('returned');
+      expect(screen.getByTestId('money-effect').textContent).not.toMatch(/recorded|Records/);
+      fireEvent.click(within(card(fee)).getByRole('radio'));
+      expect(plain(screen.getByTestId('money-effect'))).toMatch(says);
+      reason();
+      confirm();
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Too small', fee });
+    });
+
+    it('delivery was free: nothing is asked, and no money is recorded', async () => {
+      renderDetail(shipped({ version: 7, deliveryFeeEgp: '0.00' }));
+      press('returned');
+      expect(within(dialog()).queryByRole('radio')).toBeNull();
+      expect(screen.getByTestId('money-effect').textContent).toContain(en.onlineOrders.refusedFee.nothing);
+      reason();
+      confirm();
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(post.mock.calls[0][1]).toEqual({ version: 7, reason: 'Too small' });
+    });
+
+    it.each(['en', 'ar'] as const)('the answer stays in the history, in words (%s)', (locale) => {
+      const words = (locale === 'en' ? en : ar).onlineOrders.detail;
+      for (const [money, says] of [['FEE_PAID', words.feePaid], ['FEE_NOT_OWED', words.feeNotOwed], ['FEE_NOT_PAID', words.feeNotPaid]] as const) {
+        renderDetail(shipped({ status: 'RETURNED', history: [{ status: 'RETURNED', at: '2026-12-26T10:00:00.000Z', by: 'Shady', note: 'Too small', money }] }), locale);
+        expect(screen.getByTestId('history-money').textContent).toBe(says);
+        cleanup();
+      }
+    });
+  });
+
   it('confirmed and all of it back: cancelling only closes the order', () => {
     renderDetail(shipped({ status: 'CONFIRMED', cashDueEgp: null, cashRefusal: 'SHOP_SALE_RETURNED' }));
     press('cancel');

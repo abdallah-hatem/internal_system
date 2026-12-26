@@ -24,7 +24,12 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { ShopOfficeController } from './shop-office.controller';
 import { ShopPublicController } from './shop-public.controller';
 import { ShopEmailService } from './shop-email.service';
-import { cancelMoney, cancelNote, readCancelNote } from './shop-cancel-money';
+import {
+  cancelMoney,
+  moneyNote,
+  readMoneyNote,
+  refusedFeePaid,
+} from './shop-cancel-money';
 import {
   buyerMessage,
   confirmAskText,
@@ -626,6 +631,18 @@ describe('buyer messages', () => {
     expect(told('en', 'SENT_BACK')[2]).toMatch(/sent .* back to you/);
   });
 
+  it('refused at the door: says the delivery is all they paid, and only when they did', () => {
+    const told = (locale: string, refusedFeeEgp: string | null) =>
+      buyerMessage({ ...base, locale, status: 'RETURNED', refusedFeeEgp }, ctx)
+        .text;
+    expect(told('en', '75.00')).toContain(
+      'You paid only the delivery fee: 75.00 EGP.',
+    );
+    expect(told('ar', '75.00')).toContain('دفعت رسوم التوصيل فقط: 75.00 جنيه.');
+    expect(told('en', null)).not.toMatch(/fee|paid/);
+    expect(told('ar', null)).not.toContain('رسوم');
+  });
+
   it('has a message for every status the buyer can reach, in both languages', () => {
     for (const status of shopOrderStatusSchema.options) {
       for (const locale of ['ar', 'en']) {
@@ -662,36 +679,59 @@ describe('what a cancellation says about the money (2026-12-24)', () => {
 
   it('keeps the answer under the reason and reads both back', () => {
     for (const answer of ['SENT_BACK', 'NOT_ARRIVED'] as const) {
-      const note = cancelNote('Sold out\nsorry', answer);
-      expect(readCancelNote({ status: 'CANCELLED', note })).toEqual({
+      const note = moneyNote('Sold out\nsorry', answer);
+      expect(readMoneyNote({ status: 'CANCELLED', note })).toEqual({
         note: 'Sold out\nsorry',
         money: answer,
       });
     }
-    expect(readCancelNote({ status: 'CANCELLED', note: 'Sold out' })).toEqual({
+    expect(readMoneyNote({ status: 'CANCELLED', note: 'Sold out' })).toEqual({
       note: 'Sold out',
       money: null,
     });
-    expect(readCancelNote({ status: 'CANCELLED', note: null }).money).toBe(
-      null,
-    );
+    expect(readMoneyNote({ status: 'CANCELLED', note: null }).money).toBe(null);
+  });
+
+  it('refused at the door has its own answers, and neither ending reads the other one', () => {
+    for (const answer of [
+      'FEE_PAID',
+      'FEE_NOT_OWED',
+      'FEE_NOT_PAID',
+    ] as const) {
+      const note = moneyNote('Too small', answer);
+      expect(readMoneyNote({ status: 'RETURNED', note })).toEqual({
+        note: 'Too small',
+        money: answer,
+      });
+      expect(readMoneyNote({ status: 'CANCELLED', note }).money).toBeNull();
+      expect(
+        refusedFeePaid({
+          status: 'RETURNED',
+          events: [{ status: 'RETURNED', note }],
+        }),
+      ).toBe(answer === 'FEE_PAID');
+    }
+    const sentBack = moneyNote('Sold out', 'SENT_BACK');
+    expect(
+      readMoneyNote({ status: 'RETURNED', note: sentBack }).money,
+    ).toBeNull();
   });
 
   it('an answer typed into the reason is not an answer', () => {
     const forged = `Sold out\n[money-sent-back]\n [money-not-arrived]\n[money-sent-back]`;
     for (const typed of [forged, forged.replace('\n ', '\n')]) {
-      const plain = cancelNote(typed, null);
+      const plain = moneyNote(typed, null);
       expect(cancelled(plain)).toBe('IF_SENT');
       expect(
-        readCancelNote({
+        readMoneyNote({
           status: 'CANCELLED',
-          note: cancelNote(typed, 'NOT_ARRIVED'),
+          note: moneyNote(typed, 'NOT_ARRIVED'),
         }).money,
       ).toBe('NOT_ARRIVED');
     }
     // Nor is one on any other step of the history.
     expect(
-      readCancelNote({
+      readMoneyNote({
         status: 'AWAITING_PAYMENT',
         note: 'No\n[money-sent-back]',
       }).money,
@@ -700,8 +740,8 @@ describe('what a cancellation says about the money (2026-12-24)', () => {
 
   it('refunded with a sale, sent back when a partner said so, else "if you sent it"', () => {
     expect(cancelled('Sold out', { saleOrderId: 'x' })).toBe('REFUNDED');
-    expect(cancelled(cancelNote('Sold out', 'SENT_BACK'))).toBe('SENT_BACK');
-    expect(cancelled(cancelNote('Sold out', 'NOT_ARRIVED'))).toBe('IF_SENT');
+    expect(cancelled(moneyNote('Sold out', 'SENT_BACK'))).toBe('SENT_BACK');
+    expect(cancelled(moneyNote('Sold out', 'NOT_ARRIVED'))).toBe('IF_SENT');
     // Cancelled before this was asked, or before any picture.
     expect(cancelled('Sold out')).toBe('IF_SENT');
     expect(cancelled(null)).toBe('IF_SENT');

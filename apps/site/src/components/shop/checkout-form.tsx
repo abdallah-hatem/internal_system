@@ -477,6 +477,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             <Icon name="info" />
             {method === 'COD' ? t('checkout.holdHintCod') : t('checkout.holdHint', { minutes: config.holdMinutes || SHOP_HOLD_MINUTES })}
           </p>
+          {method === 'COD' && !!fee?.piastres && <p className="hint mt-1">{t('checkout.refusedFee', { fee: inWords(fee.piastres) })}</p>}
           <p className="hint mt-1">{t('checkout.estimate')}</p>
         </div>
       </aside>

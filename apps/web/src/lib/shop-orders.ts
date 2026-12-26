@@ -3,6 +3,7 @@ import type {
   OfficeShopOrder,
   ShopOrderStatus,
   ShopPaymentMethod,
+  ShopRefusedFee,
 } from '@/shared-contract/shop';
 import { SHOP_CONFIRM_REPLY_HOURS, SHOP_HOLD_MINUTES, SHOP_LATE_PROOF_DAYS } from '@/shared-contract/shop';
 import { api } from './api';
@@ -190,6 +191,8 @@ export interface ShopActionBody {
   refunded?: boolean;
   /** Cancel with a picture sent and no sale yet: whether the money arrived (`SHOP_MONEY_ANSWER_REQUIRED` without it). */
   moneyArrived?: boolean;
+  /** Refused at the door: whether the buyer paid the delivery fee (`SHOP_FEE_ANSWER_REQUIRED` without it, unless it was 0). */
+  fee?: ShopRefusedFee;
   /** Delivered, cash on delivery: the amount the partner was shown (`SHOP_CASH_CHANGED` when it is another by then). */
   cashEgp?: string;
 }

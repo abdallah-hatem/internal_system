@@ -320,7 +320,7 @@ suite('shop orders (Postgres)', () => {
       const refused = await placed('COD', 1, 3000);
       await act(refused, 'confirm');
       await act(refused, 'ship');
-      await withReason(refused, 'returned');
+      await withReason(refused, 'returned', { fee: 'NOT_PAID' });
 
       // Not counted: paid, delivered, and every unit brought back since.
       const broughtBack = await placed('INSTAPAY', 1, 9000);
@@ -1168,7 +1168,7 @@ suite('shop orders (Postgres)', () => {
       const id = await shipped(product);
       await bringBack(id, 3);
       expect(await shelf(product)).toBe(5);
-      await withReason(id, 'returned');
+      await withReason(id, 'returned', { fee: 'NOT_OWED' });
       expect((await order(id)).status).toBe('RETURNED');
       expect(await shelf(product)).toBe(5);
       expect(await returnedQty(id)).toBe(3);
@@ -1183,7 +1183,7 @@ suite('shop orders (Postgres)', () => {
       const product = await productWithStock(5);
       const id = await shipped(product);
       await bringBack(id, 1);
-      await withReason(id, 'returned');
+      await withReason(id, 'returned', { fee: 'NOT_OWED' });
       expect(await returnedQty(id)).toBe(3);
       expect(await shelf(product)).toBe(5);
       const sale = await saleOf(id);
@@ -1234,6 +1234,193 @@ suite('shop orders (Postgres)', () => {
       expect((await order(id)).status).toBe('CANCELLED');
     });
 
+    /** Owner 2026-12-26: "when refused on door the client should pay the delivery". */
+    describe('refused at the door: the delivery fee', () => {
+      const told = async (id: string) =>
+        orders.presentOffice(await orders.load(id), '');
+
+      it('no answer is refused, and nothing has moved: the same press goes through with one', async () => {
+        const product = await productWithStock(5);
+        const id = await shipped(product);
+        const before = await version(id);
+        expect(await codeOf(withReason(id, 'returned'))).toBe(
+          'SHOP_FEE_ANSWER_REQUIRED',
+        );
+        for (const fee of ['paid', '', null, true, 75]) {
+          expect(await codeOf(withReason(id, 'returned', { fee }))).toBe(
+            'VALIDATION_FAILED',
+          );
+        }
+        expect(await version(id)).toBe(before);
+        expect((await order(id)).status).toBe('SHIPPED');
+        expect(await shelf(product)).toBe(2);
+        expect(await fees(id)).toEqual([]);
+        await withReason(id, 'returned', { fee: 'PAID' });
+        expect((await order(id)).status).toBe('RETURNED');
+      });
+
+      it('the courier took it: the fee is income once, the goods owe nothing and are back', async () => {
+        const product = await productWithStock(5);
+        const id = await shipped(product);
+        await withReason(id, 'returned', { fee: 'PAID' });
+        expect(await fees(id)).toEqual(['INFLOW 75']);
+        expect(await paidOn(id)).toEqual([]);
+        expect(await shelf(product)).toBe(5);
+        const sale = await saleOf(id);
+        expect([sale.status, Number(sale.outstanding)]).toEqual([
+          'RETURNED',
+          0,
+        ]);
+        const seen = await told(id);
+        expect(seen.refusedFeePaid).toBe(true);
+        expect(seen.reason).toBe('Buyer changed mind');
+        expect(seen.history.at(-1)).toMatchObject({
+          status: 'RETURNED',
+          note: 'Buyer changed mind',
+          money: 'FEE_PAID',
+        });
+        // The second time.
+        expect(await codeOf(withReason(id, 'returned', { fee: 'PAID' }))).toBe(
+          'SHOP_ORDER_WRONG_STATUS',
+        );
+        expect(await fees(id)).toEqual(['INFLOW 75']);
+      });
+
+      it.each(['NOT_OWED', 'NOT_PAID'] as const)(
+        '%s: no money at all, and which of the two it was is kept',
+        async (fee) => {
+          const id = await shipped();
+          await withReason(id, 'returned', { fee });
+          expect(await fees(id)).toEqual([]);
+          expect(await paidOn(id)).toEqual([]);
+          const seen = await told(id);
+          expect(seen.refusedFeePaid).toBe(false);
+          expect(seen.history.at(-1)!.money).toBe(`FEE_${fee}`);
+        },
+      );
+
+      it('delivery was free: nothing to ask, and an answer all the same records nothing', async () => {
+        for (const extra of [{}, { fee: 'PAID' }]) {
+          const id = await placed('COD', 1, 100, { fee: 0 });
+          await act(id, 'confirm');
+          await act(id, 'ship');
+          await withReason(id, 'returned', extra);
+          expect(await fees(id)).toEqual([]);
+          const seen = await told(id);
+          expect(seen.refusedFeePaid).toBe(false);
+          expect(seen.history.at(-1)!.money).toBeNull();
+        }
+      });
+
+      it('everything was already brought back by hand: the fee is still asked and still taken', async () => {
+        const product = await productWithStock(5);
+        const id = await shipped(product);
+        await bringBack(id, 3);
+        expect(await codeOf(withReason(id, 'returned'))).toBe(
+          'SHOP_FEE_ANSWER_REQUIRED',
+        );
+        await withReason(id, 'returned', { fee: 'PAID' });
+        expect(await fees(id)).toEqual(['INFLOW 75']);
+        expect(await shelf(product)).toBe(5);
+        expect(await returnedQty(id)).toBe(3);
+      });
+
+      it('an order that is not out with the courier says so, not "answer about the fee"', async () => {
+        const confirmed = await placed('COD', 1, 100, { fee: FEE });
+        await act(confirmed, 'confirm');
+        const paid = await placed('INSTAPAY', 1, 100, { fee: FEE });
+        await act(paid, 'paymentReceived');
+        await act(paid, 'ship');
+        for (const id of [confirmed, paid]) {
+          const before = await fees(id);
+          for (const extra of [{}, { fee: 'PAID' }]) {
+            expect(await codeOf(withReason(id, 'returned', extra))).toBe(
+              'SHOP_ORDER_WRONG_STATUS',
+            );
+          }
+          expect(await fees(id)).toEqual(before);
+        }
+      });
+
+      it('an answer typed into the reason takes no money', async () => {
+        const id = await shipped();
+        await withReason(id, 'returned', {
+          reason: 'Too small\n[fee-paid]',
+          fee: 'NOT_PAID',
+        });
+        expect(await fees(id)).toEqual([]);
+        const seen = await told(id);
+        expect([seen.refusedFeePaid, seen.reason]).toEqual([
+          false,
+          'Too small',
+        ]);
+        expect(seen.history.at(-1)!.money).toBe('FEE_NOT_PAID');
+      });
+
+      it('two partners at once, or Delivered against Refused: the fee is taken once', async () => {
+        for (const other of ['returned', 'deliver'] as const) {
+          const id = await shipped();
+          const v = await version(id);
+          const refuse = () =>
+            office.returned(
+              id,
+              { version: v, reason: 'Buyer changed mind', fee: 'PAID' },
+              partner,
+              '',
+            );
+          const codes = await Promise.all(
+            [
+              refuse(),
+              other === 'returned'
+                ? refuse()
+                : office.deliver(
+                    id,
+                    { version: v, cashEgp: '375.00' },
+                    partner,
+                    '',
+                  ),
+            ].map((w) => codeOf(w)),
+          );
+          expect(codes.filter((c) => c === undefined)).toHaveLength(1);
+          expect(await fees(id)).toEqual(['INFLOW 75']);
+        }
+      });
+
+      it('what it leaves behind passes scripts/check-data.sh 40.5, which sees a fee that is not its own', async () => {
+        const script = readFileSync(
+          join(__dirname, '../../../../../scripts/check-data.sh'),
+          'utf8',
+        );
+        const from = script.indexOf('SELECT 40.5,');
+        const check = script
+          .slice(from, script.indexOf('\nSQL', from))
+          .replace(/^SELECT 40\.5, '[^']*',/, 'SELECT');
+        const broken = async (id: string) =>
+          Number(
+            (
+              await prisma.$queryRaw<{ count: bigint }[]>(
+                Prisma.sql`${Prisma.raw(check)} AND o.id = ${id}::uuid`,
+              )
+            )[0].count,
+          );
+        for (const fee of ['PAID', 'NOT_PAID'] as const) {
+          const id = await shipped();
+          await withReason(id, 'returned', { fee });
+          expect(await broken(id)).toBe(0);
+          if (fee === 'NOT_PAID') continue;
+          await prisma.financialTransaction.updateMany({
+            where: { relatedType: 'SHOP_ORDER', relatedId: id },
+            data: { amount: 20 },
+          });
+          expect(await broken(id)).toBe(1);
+          await prisma.financialTransaction.updateMany({
+            where: { relatedType: 'SHOP_ORDER', relatedId: id },
+            data: { amount: FEE },
+          });
+        }
+      });
+    });
+
     it('what it leaves behind passes scripts/check-data.sh 40.4', async () => {
       const id = await shipped();
       await bringBack(id, 1);
@@ -1243,7 +1430,10 @@ suite('shop orders (Postgres)', () => {
         'utf8',
       );
       const from = script.indexOf('SELECT 40.4,');
-      const check = script.slice(from, script.indexOf('\nSQL', from));
+      const check = script.slice(
+        from,
+        script.indexOf('\n  -- Refused at the door', from),
+      );
       const broken = async () =>
         prisma.$queryRaw<{ count: bigint }[]>(
           Prisma.sql`${Prisma.raw(check.replace(/^SELECT 40\.4, '[^']*',/, 'SELECT'))} AND o.id = ${id}::uuid`,
@@ -1319,10 +1509,13 @@ suite('shop orders (Postgres)', () => {
       for (let i = 0; i < 4; i++) {
         const product = await productWithStock(5);
         const id = await shipped(product);
-        await settle([withReason(id, 'returned'), bringBack(id, 1)]);
+        await settle([
+          withReason(id, 'returned', { fee: 'NOT_OWED' }),
+          bringBack(id, 1),
+        ]);
         // Whichever came first, pressing again finishes it.
         if ((await order(id)).status !== 'RETURNED') {
-          await withReason(id, 'returned');
+          await withReason(id, 'returned', { fee: 'NOT_OWED' });
         }
         expect(await returnedQty(id)).toBe(3);
         expect(await shelf(product)).toBe(5);

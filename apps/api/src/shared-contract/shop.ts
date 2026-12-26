@@ -395,6 +395,8 @@ export const publicShopOrderSchema = z.object({
    * to us and it is sent back. Null for cash on delivery and every other status.
    */
   cancelMoney: z.enum(['REFUNDED', 'SENT_BACK', 'IF_SENT']).nullable(),
+  /** Refused at the door (RETURNED), and the courier took the delivery fee: the buyer is told that is all they paid. */
+  refusedFeePaid: z.boolean().optional(),
   proofsSent: z.number().int(),
   timeline: z.array(z.object({ status: shopOrderStatusSchema, at: z.string() })),
 });
@@ -479,8 +481,11 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
       at: z.string(),
       by: z.string().nullable(),
       note: z.string().nullable(),
-      /** On a cancellation: whether the transfer being checked had arrived, as the partner answered. */
-      money: z.enum(['SENT_BACK', 'NOT_ARRIVED']).nullable(),
+      /**
+       * What the partner answered about money. On a cancellation: whether the transfer being checked had arrived.
+       * Refused at the door: whether the buyer paid the delivery fee.
+       */
+      money: z.enum(['SENT_BACK', 'NOT_ARRIVED', 'FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID']).nullable(),
     }),
   ),
 });
@@ -511,6 +516,15 @@ export const shopVersionSchema = z.object({ version: z.number().int() });
  * recording a figure nobody saw. Left out, it stands for the order's total.
  */
 export const shopDeliverSchema = shopVersionSchema.extend({ cashEgp: moneyStringSchema.optional() });
+/**
+ * POST /shop/orders/:id/returned: refused at the door. The buyer owes the delivery fee unless the item was faulty or the
+ * mistake was ours (§24, owner 2026-12-26), so `fee` says what happened at the door: the courier took it, it was not
+ * owed, or they would not pay. Without it the press is refused (SHOP_FEE_ANSWER_REQUIRED), unless delivery was free.
+ */
+export const shopReturnedSchema = shopReasonSchema.extend({
+  fee: z.enum(['PAID', 'NOT_OWED', 'NOT_PAID']).optional(),
+});
+export type ShopRefusedFee = NonNullable<z.infer<typeof shopReturnedSchema>['fee']>;
 /**
  * POST /shop/orders/:id/cancel. Once money was received (PAID), cancelling is a refund: the partner sends it back by
  * InstaPay and says so with `refunded: true`, and the API records it (the existing return, refunded in cash). Without

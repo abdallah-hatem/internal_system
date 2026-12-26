@@ -42,6 +42,15 @@ export function governorateName(code: string, locale: string): string {
 }
 
 /** A tel: link keeps digits and a leading +. */
+/** What the partner answered about money as the order ended, in the history. */
+const MONEY_ANSWER = {
+  SENT_BACK: 'moneySentBack',
+  NOT_ARRIVED: 'moneyNotArrived',
+  FEE_PAID: 'feePaid',
+  FEE_NOT_OWED: 'feeNotOwed',
+  FEE_NOT_PAID: 'feeNotPaid',
+} as const;
+
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 function LinePhoto({ image }: { image: string | null }) {
@@ -481,7 +490,7 @@ export function OnlineOrderDetail({
                       )}
                       {h.money && (
                         <p data-testid="history-money" className="mt-1 text-xs font-semibold text-foreground">
-                          {td(h.money === 'SENT_BACK' ? 'moneySentBack' : 'moneyNotArrived')}
+                          {td(MONEY_ANSWER[h.money])}
                         </p>
                       )}
                     </li>

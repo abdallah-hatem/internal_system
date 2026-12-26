@@ -59,7 +59,9 @@ Delivery fee
 The fee depends on your governorate. You see it at checkout, before you place the order.
 
 When it arrives
-Open the box and try the item while you are with the courier. If it is damaged, does not work, is not what you ordered, or something is missing, give it back to the courier and message us. You do not pay for it. If you paid by InstaPay, we send your money back.
+Open the box and try the item while you are with the courier. If it is damaged, does not work, is not what you ordered, or something is missing, give it back to the courier and message us. You pay nothing, not even the delivery. If you paid by InstaPay, we send your money back.
+
+If nothing is wrong with it and you refuse it, you still pay the delivery fee.
 
 One-month warranty
 Every product has a one-month warranty against manufacturing defects, from the day you receive it.
@@ -78,7 +80,9 @@ We send the price of the item by InstaPay within 7 days of receiving it back and
 تختلف الرسوم حسب المحافظة، وتظهر لك عند إتمام الطلب، قبل تأكيده.
 
 عند وصول الطلب
-افتح العلبة وجرّب المنتج قبل مغادرة مندوب التوصيل. إذا كان تالفًا أو لا يعمل، أو لم يكن ما طلبته، أو كان به نقص، فأعده إلى المندوب وراسلنا. لا تدفع ثمنه، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.
+افتح العلبة وجرّب المنتج قبل مغادرة مندوب التوصيل. إذا كان تالفًا أو لا يعمل، أو لم يكن ما طلبته، أو كان به نقص، فأعده إلى المندوب وراسلنا. لا تدفع شيئًا، ولا حتى رسوم التوصيل، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.
+
+أما إذا رفضت الاستلام دون عيب أو خطأ، فتدفع رسوم التوصيل.
 
 ضمان لمدة شهر
 على كل منتج ضمان لمدة شهر ضد عيوب الصناعة، من يوم الاستلام.
@@ -247,6 +251,8 @@ export const SHOP_COPY: Record<
  * - 14 days to send an item back until 2026-12-26: now it is tried at the door,
  *   with a one-month warranty.
  * - The fee was also on the product page until 2026-12-26: at checkout only now.
+ * - Nothing said who pays the delivery of a refused parcel until 2026-12-26: the
+ *   buyer does, unless something is wrong with it.
  */
 export const PAGES_EARLIER: Partial<
   Record<keyof typeof SHOP_PAGES, readonly string[]>
@@ -285,6 +291,20 @@ export const PAGES_EARLIER: Partial<
 /** The same pages, as they said it before: one change at a time, the newest first. */
 const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'deliveryReturnsEn',
+    `You pay nothing, not even the delivery. If you paid by InstaPay, we send your money back.
+
+If nothing is wrong with it and you refuse it, you still pay the delivery fee.`,
+    'You do not pay for it. If you paid by InstaPay, we send your money back.',
+  ],
+  [
+    'deliveryReturnsAr',
+    `لا تدفع شيئًا، ولا حتى رسوم التوصيل، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.
+
+أما إذا رفضت الاستلام دون عيب أو خطأ، فتدفع رسوم التوصيل.`,
+    'لا تدفع ثمنه، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.',
+  ],
   [
     'deliveryReturnsEn',
     'The fee depends on your governorate. You see it at checkout, before you place the order.',

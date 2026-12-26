@@ -31,6 +31,8 @@ export interface MessageOrder {
   paidLate?: boolean;
   /** While CANCELLED: what happened to their transfer (`shop-cancel-money.ts`). */
   cancelMoney?: PublicShopOrder['cancelMoney'];
+  /** While RETURNED: the fee, when the courier took it at the door. */
+  refusedFeeEgp?: string | null;
 }
 
 export interface MessageContext {
@@ -175,13 +177,18 @@ export function buyerMessage(
               `Your order ${n} was delivered`,
               `Your order ${n} was delivered. Thank you for buying from ${brand}.`,
             ];
-      case 'RETURNED':
+      case 'RETURNED': {
+        const fee = order.refusedFeeEgp ? money(order.refusedFeeEgp, l) : null;
         return l === 'ar'
-          ? [`عاد إلينا طلبك ${n}`, `لم يُستلَم طلبك ${n} وعاد إلينا.`]
+          ? [
+              `عاد إلينا طلبك ${n}`,
+              `لم يُستلَم طلبك ${n} وعاد إلينا.${fee ? ` دفعت رسوم التوصيل فقط: ${fee}.` : ''}`,
+            ]
           : [
               `Your order ${n} came back`,
-              `Your order ${n} was not accepted on delivery and has come back to us.`,
+              `Your order ${n} was not accepted on delivery and has come back to us.${fee ? ` You paid only the delivery fee: ${fee}.` : ''}`,
             ];
+      }
       case 'CANCELLED': {
         // Their money, on its own line: the reason is the office's words, with
         // or without a full stop.

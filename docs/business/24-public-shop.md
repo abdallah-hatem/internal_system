@@ -370,11 +370,22 @@ From the phone audit (2026-12-24); the details are GUESS.
   - Money recorded on the sale **by hand** is still refused (`SHOP_SALE_ALREADY_PAID`): reverse that payment, then press
     Delivered. The two are told apart by the sale's payments, not by what it owes; a reversed payment does not count.
   - Everything already returned by hand, or the sale cancelled on the Sales page: there is no cash, so Delivered is
-    refused (`SHOP_SALE_RETURNED`) and not offered (GUESS 2026-12-24: no fee is charged). Refused at the door closes it.
+    refused (`SHOP_SALE_RETURNED`) and not offered. Refused at the door closes it, and asks about the fee.
 - **Refused at the door → Returned:** what is still out of the sale is returned through the existing sale return (credit
-  note: it owes nothing), the units go back to the batches they left, and **no money** is recorded. Units already
-  returned by hand are not returned twice; with none left, it only closes the order (2026-12-24). OPEN (GUESS no): does
-  the buyer owe the delivery fee? Nothing is charged.
+  note: it owes nothing) and the units go back to the batches they left. Units already returned by hand are not returned
+  twice; with none left, it only closes the order (2026-12-24).
+  - **The buyer pays the delivery fee — DECIDED 2026-12-26** ("when refused on door the client should pay the delivery"),
+    **unless the item is faulty or the mistake is ours** (his rule for returns, 2026-12-24: "if faulty he dont pay
+    delivery").
+  - The office answers "Did the buyer pay the delivery fee?": the courier took it, not owed (faulty, or our mistake), or
+    they would not pay. No answer is refused (`SHOP_FEE_ANSWER_REQUIRED`); with a free delivery nothing is asked. The
+    answer stays in the order's history.
+  - The fee is recorded only when the courier took it: the whole fee, once, in cash, as other income, as on Delivered. When
+    they would not pay, nothing is recorded: no debt is kept against them (GUESS).
+  - It is asked even when every unit was already returned by hand (GUESS).
+  - The buyer is told before ordering: at checkout with cash chosen, with the amount, and on Delivery & returns. Afterwards
+    the order's page and message say that the delivery is all they paid.
+  - OPEN: a parcel paid by InstaPay and refused at the door has no button yet, so its refund less the fee cannot be recorded.
 - GUESS: the CMS can cap cash orders (`codMaxTotalEgp`, off until set).
 
 ### Shipping, delivery, cancelling

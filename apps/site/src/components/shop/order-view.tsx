@@ -415,6 +415,8 @@ function useStatusBody(order: PublicShopOrder): string {
     case 'CANCELLED':
       // Their money first: sent back, or how to have it sent back. A cash order had none to send.
       return order.cancelMoney ? t(`status.CANCELLEDBody${order.cancelMoney}`, { amount }) : t('status.CANCELLEDBody');
+    case 'RETURNED':
+      return order.refusedFeePaid ? t('status.RETURNEDBodyFee', { fee: `${formatAmount(order.deliveryFeeEgp)} ${locale === 'ar' ? 'ج.م' : 'EGP'}` }) : t('status.RETURNEDBody');
     default:
       return t(`status.${order.status}Body`);
   }

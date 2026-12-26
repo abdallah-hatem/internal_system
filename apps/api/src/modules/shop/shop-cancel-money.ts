@@ -6,45 +6,61 @@ import type {
 } from '../../shared-contract/shop';
 
 /**
- * What happened to the buyer's transfer when the order was cancelled
- * (BUSINESS_LOGIC §24, 2026-12-24).
+ * What the partner answered about money as an order ended (BUSINESS_LOGIC §24).
  *
- * A paid order's refund is in the books: its sale was returned. A transfer
- * still being checked was never recorded received, so sending it back records
- * no money either — but the partner says whether it arrived and went back, and
- * the buyer is told. That answer is a last line on the cancellation's note in
- * the order's history, read back here and nowhere else.
+ * Cancelled (2026-12-24): a paid order's refund is in the books, its sale was
+ * returned. A transfer still being checked was never recorded received, so
+ * sending it back records no money either — but the partner says whether it
+ * arrived and went back, and the buyer is told.
+ *
+ * Refused at the door (2026-12-26): whether the courier took the delivery fee.
+ *
+ * The answer is a last line on the note in the order's history, read back here
+ * and nowhere else.
  */
-export type CancelAnswer = NonNullable<
+export type MoneyAnswer = NonNullable<
   OfficeShopOrder['history'][number]['money']
 >;
+export type CancelAnswer = Extract<MoneyAnswer, 'SENT_BACK' | 'NOT_ARRIVED'>;
 
-const MARK: Record<CancelAnswer, string> = {
+const MARK: Record<MoneyAnswer, string> = {
   SENT_BACK: '[money-sent-back]',
   NOT_ARRIVED: '[money-not-arrived]',
+  FEE_PAID: '[fee-paid]',
+  FEE_NOT_OWED: '[fee-not-owed]',
+  FEE_NOT_PAID: '[fee-not-paid]',
 };
-const MARKS = /(\s*\n\[money-(?:sent-back|not-arrived)\])+$/;
+/** Which answers each ending has: a mark on any other status is only text. */
+const ANSWERS: Partial<Record<ShopOrderStatus, readonly MoneyAnswer[]>> = {
+  CANCELLED: ['SENT_BACK', 'NOT_ARRIVED'],
+  RETURNED: ['FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID'],
+};
+const MARKS =
+  /(\s*\n\[(?:money-sent-back|money-not-arrived|fee-paid|fee-not-owed|fee-not-paid)\])+$/;
 
-/** The note of a cancellation: the reason, and the partner's answer under it. A mark typed as a reason is not one. */
-export function cancelNote(reason: string, answer: CancelAnswer | null) {
+/** The note of an ending: the reason, and the partner's answer under it. A mark typed as a reason is not one. */
+export function moneyNote(reason: string, answer: MoneyAnswer | null) {
   const typed = reason.replace(MARKS, '');
   return answer ? `${typed}\n${MARK[answer]}` : typed;
 }
 
-export function readCancelNote(event: {
+export function readMoneyNote(event: {
   status: ShopOrderStatus;
   note: string | null;
-}): { note: string | null; money: CancelAnswer | null } {
-  if (event.status !== 'CANCELLED' || !event.note) {
-    return { note: event.note, money: null };
-  }
-  const note = event.note.replace(MARKS, '');
-  if (note === event.note) return { note, money: null };
-  return {
-    note,
-    money: event.note.endsWith(MARK.SENT_BACK) ? 'SENT_BACK' : 'NOT_ARRIVED',
-  };
+}): { note: string | null; money: MoneyAnswer | null } {
+  const { status, note } = event;
+  const money =
+    ANSWERS[status]?.find((a) => note?.endsWith(`\n${MARK[a]}`)) ?? null;
+  return { note: money ? note!.replace(MARKS, '') : note, money };
 }
+
+/** Refused at the door, and the courier took the delivery fee. */
+export const refusedFeePaid = (order: {
+  status: ShopOrderStatus;
+  events: readonly { status: ShopOrderStatus; note: string | null }[];
+}) =>
+  order.status === 'RETURNED' &&
+  order.events.some((e) => readMoneyNote(e).money === 'FEE_PAID');
 
 /** What a buyer of a cancelled InstaPay order is told about money; null when there is nothing to say. */
 export function cancelMoney(order: {
@@ -58,7 +74,7 @@ export function cancelMoney(order: {
   }
   // A sale means its money was recorded received, and cancelling recorded the refund.
   if (order.saleOrderId) return 'REFUNDED';
-  return order.events.some((e) => readCancelNote(e).money === 'SENT_BACK')
+  return order.events.some((e) => readMoneyNote(e).money === 'SENT_BACK')
     ? 'SENT_BACK'
     : 'IF_SENT';
 }

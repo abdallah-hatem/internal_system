@@ -217,6 +217,31 @@ describe('checkout', () => {
     expect(screen.getByText(/الدفع عند الاستلام متاح للطلبات حتى 5,000.00/)).toBeInTheDocument();
   });
 
+  /** Owner 2026-12-26: refused at the door, the buyer pays the delivery. Said before they order, with its amount. */
+  it('cash says who pays the delivery of a refused parcel; InstaPay, no governorate and a free delivery do not', async () => {
+    const says = /تدفع للمندوب رسوم التوصيل/;
+    const user = userEvent.setup();
+    const initial = { name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'x', line: 'y' };
+    const cod = () => user.click(screen.getByRole('radio', { name: new RegExp(ar.checkout.COD) }));
+    const { unmount } = renderIntl(<CheckoutForm config={config} initial={initial} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    expect(screen.queryByText(says)).toBeNull();
+    await cod();
+    const fee = config.deliveryFees.find((f) => f.governorate === 'CAI')!.feeEgp;
+    expect(screen.getByText(says)).toHaveTextContent(Number(fee).toFixed(2));
+    unmount();
+    for (const [over, at] of [
+      [{}, { ...initial, governorate: '' }],
+      [{ deliveryFees: config.deliveryFees.map((f) => ({ ...f, feeEgp: '0.00' })) }, initial],
+    ] as const) {
+      const shown = renderIntl(<CheckoutForm config={{ ...config, ...over }} initial={at} />);
+      await screen.findAllByRole('link', { name: 'سماعة Y30' });
+      await cod();
+      expect(screen.queryByText(says)).toBeNull();
+      shown.unmount();
+    }
+  });
+
   it('with no InstaPay set up, only cash on delivery is shown', async () => {
     renderIntl(<CheckoutForm config={{ ...config, instapay: null }} />);
     await screen.findAllByRole('link', { name: 'سماعة Y30' });

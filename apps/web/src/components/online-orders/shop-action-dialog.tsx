@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import type { OfficeShopActionResult, OfficeShopOrder } from '@/shared-contract/shop';
+import type { OfficeShopActionResult, OfficeShopOrder, ShopRefusedFee } from '@/shared-contract/shop';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ChoiceCards } from '@/components/ui/choice-cards';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
@@ -42,12 +42,16 @@ const isolate = (s: string) => `⁦${s}⁩`;
 
 const REASON_MAX = 300;
 
+/** What happened to the delivery fee at the door: taken, not owed, or refused with the parcel. */
+const FEE_ANSWERS: readonly ShopRefusedFee[] = ['PAID', 'NOT_OWED', 'NOT_PAID'];
+
 /**
  * "Are you sure", saying what the money does before anything is pressed
  * (owner: "Records 2,225.00 EGP received by InstaPay and creates the sale").
  * Sends the version the screen showed; a reason where the buyer is told one;
- * and, cancelling, the partner's word that the money went back: of a paid order,
- * or of a transfer still being checked that turns out to have arrived.
+ * cancelling, the partner's word that the money went back: of a paid order, or of
+ * a transfer still being checked that turns out to have arrived; and, refused at
+ * the door, whether the buyer paid the delivery (owner 2026-12-26).
  */
 export function ShopActionDialog({
   order,
@@ -72,6 +76,9 @@ export function ShopActionDialog({
   const refund = action === 'cancel' && cancelIsRefund(order);
   const asksForMoney = action === 'cancel' && !refund && cancelAsksForMoney(order);
   const [arrived, setArrived] = useState<'' | 'no' | 'yes'>('');
+  const fee = Number(order.deliveryFeeEgp);
+  const asksForFee = action === 'returned' && fee > 0;
+  const [feeAnswer, setFeeAnswer] = useState<'' | ShopRefusedFee>('');
   const label = t(`action.${actionLabelKey(action, order)}`);
 
   // Held from the press, not from the re-render: a second click in the same
@@ -98,6 +105,7 @@ export function ShopActionDialog({
     const data = new FormData(e.currentTarget);
     const reason = String(data.get('reason') ?? '').trim();
     if (needsReason && reason.length < 2) return setProblem(t('reasonTooShort'));
+    if (asksForFee && !feeAnswer) return setProblem(t('refusedFee.required'));
     if (asksForMoney && !arrived) return setProblem(t('moneyArrived.required'));
     const sentBack = refund || arrived === 'yes';
     if (sentBack && data.get('refunded') !== 'on') return setProblem(t('refundRequired'));
@@ -105,13 +113,14 @@ export function ShopActionDialog({
     sending.current = true;
     run.mutate({
       ...(needsReason ? { reason } : {}),
+      ...(asksForFee && feeAnswer ? { fee: feeAnswer } : {}),
       ...(asksForMoney ? { moneyArrived: arrived === 'yes' } : {}),
       ...(sentBack ? { refunded: true } : {}),
       ...(action === 'deliver' && order.cashDueEgp ? { cashEgp: order.cashDueEgp } : {}),
     });
   };
 
-  const fee = Number(order.deliveryFeeEgp);
+  const feeText = isolate(formatMoney(order.deliveryFeeEgp));
   // Cash on delivery takes what its sale owes now, which part returned makes less than the order's total.
   const total = (action === 'deliver' || action === 'ship') && order.cashDueEgp ? order.cashDueEgp : order.totalEgp;
   const effect = t(`effect.${moneyEffect(action, order)}`, {
@@ -151,12 +160,15 @@ export function ShopActionDialog({
     >
       <div className="space-y-4">
         <p data-testid="money-effect" className="rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm font-medium leading-relaxed text-foreground">
+          {action === 'returned' && (feeAnswer || !asksForFee) && (
+            <span className="block">{t(feeAnswer === 'PAID' ? 'refusedFee.recorded' : 'refusedFee.nothing', { fee: feeText })}</span>
+          )}
           {effect}
           {takesMoney && fee > 0 && (
             <span className="mt-1 block text-xs font-normal text-muted-foreground">
               {t('effect.feeSplit', {
                 subtotal: isolate(formatMoney(Number(total) - fee)),
-                fee: isolate(formatMoney(order.deliveryFeeEgp)),
+                fee: feeText,
               })}
             </span>
           )}
@@ -167,6 +179,20 @@ export function ShopActionDialog({
           )}
         </p>
         {action === 'payment-received' && <p className="text-xs text-muted-foreground">{t('detail.checkTheBank')}</p>}
+        {asksForFee && (
+          <div>
+            <ChoiceCards
+              name="refusedFee"
+              legend={t('refusedFee.question', { fee: feeText })}
+              options={FEE_ANSWERS.map((value) => ({ value, label: t(`refusedFee.${value}`) }))}
+              value={feeAnswer}
+              onChange={(v) => setFeeAnswer(v as ShopRefusedFee)}
+              columns="grid-cols-1"
+              compact
+            />
+            <p className="mt-2 text-xs text-muted-foreground">{t('refusedFee.rule')}</p>
+          </div>
+        )}
         {needsReason && (
           <div>
             <label htmlFor={reasonId} className="mb-1 block text-sm font-medium text-foreground">

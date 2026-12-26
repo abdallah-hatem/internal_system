@@ -3368,22 +3368,24 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     const out = await act(request, headers, whole.id, 'ship', { version: whole.version });
     await bringBack(whole.saleOrderId, 2);
     expect((await act(request, headers, whole.id, 'deliver', { version: out.data.order.version })).error.code).toBe('SHOP_SALE_RETURNED');
-    const closed = await act(request, headers, whole.id, 'returned', { version: out.data.order.version, reason: 'Kept none' });
+    const closed = await act(request, headers, whole.id, 'returned', { version: out.data.order.version, reason: 'Kept none', fee: 'NOT_OWED' });
     expect(closed.data.order.status).toBe('RETURNED');
     expect(psqlQuery(`SELECT count(*) FROM sale_returns WHERE sale_order_id = '${whole.saleOrderId}'`)).toBe('1');
     expect(moneyRows(whole.id, whole.saleOrderId)).toEqual({ payments: 0, fee: 0 });
   });
 
-  test('TC-INV-108: refused at the door puts the units back and records no money', async ({ request }) => {
+  test('TC-INV-108: refused at the door puts the units back, and takes the delivery fee only when the courier did', async ({ request }) => {
     // Three: two go to the door and come back, so two can be ordered again only if they did.
     const { headers, product } = await shopProduct(request, `ShopRefused ${Date.now()}`, 3, 250);
     const { order } = await codConfirmed(request, headers, product.id, 2);
     const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
-    const back = await act(request, headers, order.id, 'returned', { version: shipped.data.order.version, reason: 'Buyer refused it' });
+    const refused = { version: shipped.data.order.version, reason: 'Buyer refused it' };
+    expect((await act(request, headers, order.id, 'returned', refused)).error.code).toBe('SHOP_FEE_ANSWER_REQUIRED');
+    const back = await act(request, headers, order.id, 'returned', { ...refused, fee: 'PAID' });
     expect(back.status, JSON.stringify(back.error)).toBe(200);
     expect(back.data.order.status).toBe('RETURNED');
     expect(psqlQuery(`SELECT status || ' ' || outstanding FROM sale_orders WHERE id = '${order.saleOrderId}'`)).toBe('RETURNED 0.00');
-    expect(moneyRows(order.id, order.saleOrderId)).toEqual({ payments: 0, fee: 0 });
+    expect(moneyRows(order.id, order.saleOrderId)).toEqual({ payments: 0, fee: Number(order.deliveryFeeEgp) });
     expect(await canStillOrder(request, product.id, 2)).not.toBeNull();
     // An InstaPay order is never "returned" this way.
     const { order: insta } = await proofSent(request, headers, product.id);

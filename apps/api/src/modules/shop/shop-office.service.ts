@@ -21,20 +21,27 @@ import {
   shopOrderStatusSchema,
   shopPaymentMethodSchema,
   shopReasonSchema,
+  shopReturnedSchema,
   shopVersionSchema,
   SHOP_HOLD_MINUTES,
   type OfficeShopActionResult,
   type ShopConfirmAnswer,
+  type ShopRefusedFee,
   type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
 import {
   NEEDS_ACTION,
   nextStatus,
+  SHOP_MOVES,
   paidLate,
   type ShopAction,
 } from './shop-order-status';
-import { cancelNote, type CancelAnswer } from './shop-cancel-money';
+import {
+  moneyNote,
+  type CancelAnswer,
+  type MoneyAnswer,
+} from './shop-cancel-money';
 import {
   cashDue,
   cashRefused,
@@ -80,6 +87,13 @@ const FEE_TYPE = 'OTHER_INCOME';
  * row beside it, so the money recorded is exactly the order's total.
  */
 const FEE_CATEGORY = 'other_income';
+
+/** Refused at the door: what the partner answered about the fee, as the history keeps it. */
+const FEE_ANSWER: Record<ShopRefusedFee, MoneyAnswer> = {
+  PAID: 'FEE_PAID',
+  NOT_OWED: 'FEE_NOT_OWED',
+  NOT_PAID: 'FEE_NOT_PAID',
+};
 
 /**
  * The office's side of a shop order (BUSINESS_LOGIC §24): the Online orders
@@ -507,9 +521,14 @@ export class ShopOfficeService {
   /**
    * Refused at the door (cash on delivery): the sale is returned through the
    * existing return — the units go back to the batches they left, the sale
-   * owes nothing — and no money is recorded. Only what is still out comes back:
-   * units a partner already returned on the sale are not returned twice, and
-   * with none left this only closes the order (2026-12-24).
+   * owes nothing. Only what is still out comes back: units a partner already
+   * returned on the sale are not returned twice, and with none left this only
+   * closes the order (2026-12-24).
+   *
+   * The buyer owes the delivery fee, unless the item was faulty or the mistake
+   * was ours (owner 2026-12-26). The partner says what happened at the door, and
+   * the fee is recorded only when the courier took it: a debt nobody will come
+   * back to pay is not money.
    */
   async returned(
     id: string,
@@ -517,17 +536,37 @@ export class ShopOfficeService {
     actorId: string,
     imageBase: string,
   ) {
-    const { version, reason } = parseOrRefuse(shopReasonSchema, body);
+    const parsed = parseOrRefuse(shopReturnedSchema, body);
+    const reason = moneyNote(parsed.reason, null);
+    const peek = await this.find(id);
+    const feeDue = new Prisma.Decimal(peek.deliveryFee).gt(0);
+    const refusable = SHOP_MOVES.returned.from[peek.paymentMethod].includes(
+      peek.status,
+    );
+    if (feeDue && refusable && !parsed.fee) {
+      throw badRequest(
+        'SHOP_FEE_ANSWER_REQUIRED',
+        `Say whether the buyer of ${peek.number} paid the ${peek.deliveryFee.toFixed(2)} delivery fee.`,
+        { order: peek.number, fee: peek.deliveryFee.toFixed(2) },
+      );
+    }
+    const answer = feeDue && parsed.fee ? FEE_ANSWER[parsed.fee] : null;
     return this.claimThen(
       id,
       'returned',
-      version,
+      parsed.version,
       actorId,
       imageBase,
       reason,
       async (o) => {
         await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
+        if (answer === 'FEE_PAID') {
+          await this.prisma.$transaction((tx) =>
+            this.recordFee(tx, o, actorId, ', refused at the door'),
+          );
+        }
       },
+      moneyNote(reason, answer),
     );
   }
 
@@ -545,7 +584,7 @@ export class ShopOfficeService {
   async cancel(id: string, body: unknown, actorId: string, imageBase: string) {
     const parsed = parseOrRefuse(shopCancelSchema, body);
     const { version, refunded, moneyArrived } = parsed;
-    const reason = cancelNote(parsed.reason, null);
+    const reason = moneyNote(parsed.reason, null);
     const refundRequired = (o: { number: string; total: Prisma.Decimal }) =>
       badRequest(
         'REFUND_REQUIRED',
@@ -583,7 +622,7 @@ export class ShopOfficeService {
           return {
             holdExpiresAt: null,
             reason,
-            note: cancelNote(reason, answer),
+            note: moneyNote(reason, answer),
           };
         },
       );
@@ -687,13 +726,15 @@ export class ShopOfficeService {
     imageBase: string,
     reason: string,
     work: (o: Row) => Promise<void>,
+    /** What the history keeps, when it is more than the reason the buyer is told. */
+    note = reason,
   ): Promise<OfficeShopActionResult> {
     if (!isUuid(id)) throw notFound('shopOrder');
     const claimed = await this.prisma.$transaction(async (tx) => {
       const o = await this.lock(tx, id);
       const to = nextStatus(o, action, version);
       const event = await tx.shopOrderEvent.create({
-        data: { shopOrderId: id, status: to, byUserId: actorId, note: reason },
+        data: { shopOrderId: id, status: to, byUserId: actorId, note },
       });
       await tx.shopOrder.update({
         where: { id },
@@ -847,7 +888,7 @@ export class ShopOfficeService {
     });
   }
 
-  private async recordFee(tx: Tx, o: Row, actorId: string) {
+  private async recordFee(tx: Tx, o: Row, actorId: string, how = '') {
     if (!new Prisma.Decimal(o.deliveryFee).gt(0)) return;
     await tx.financialTransaction.create({
       data: {
@@ -859,7 +900,7 @@ export class ShopOfficeService {
         relatedType: 'SHOP_ORDER',
         relatedId: o.id,
         occurredOn: new Date(businessToday()),
-        reason: `Delivery fee for shop order ${o.number}`,
+        reason: `Delivery fee for shop order ${o.number}${how}`,
         createdBy: actorId,
       },
     });

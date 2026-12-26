@@ -26,7 +26,11 @@ import {
 } from '../../shared-contract/shop';
 import { shopPrices } from './shop-catalogue.service';
 import { ShopEmailService } from './shop-email.service';
-import { cancelMoney, readCancelNote } from './shop-cancel-money';
+import {
+  cancelMoney,
+  readMoneyNote,
+  refusedFeePaid,
+} from './shop-cancel-money';
 import { cashDue, SALE_CASH_SELECT } from './shop-cash';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
@@ -790,6 +794,9 @@ export class ShopOrdersService {
         payBy: order.holdExpiresAt,
         paidLate: paidLate(order.events),
         cancelMoney: cancelMoney(order),
+        refusedFeeEgp: refusedFeePaid(order)
+          ? order.deliveryFee.toFixed(2)
+          : null,
       },
       {
         instapay: instapayOf(toSettings(row)),
@@ -855,6 +862,7 @@ export class ShopOrdersService {
       totalEgp: o.total.toFixed(2),
       reason: o.reason,
       cancelMoney: cancelMoney(o),
+      refusedFeePaid: refusedFeePaid(o),
       proofsSent: o.proofs.length,
       timeline: o.events.map((e) => ({
         status: e.status,
@@ -906,7 +914,7 @@ export class ShopOrdersService {
         status: e.status,
         at: e.at.toISOString(),
         by: e.by ? nameOf(e.by) : null,
-        ...readCancelNote(e),
+        ...readMoneyNote(e),
       })),
     };
   }

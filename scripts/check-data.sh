@@ -924,6 +924,15 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
                                   FROM financial_transactions f
                                  WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id
                                    AND f.category = 'other_income'))
+  -- Refused at the door: no payment, and the fee either taken whole or not at
+  -- all (2026-12-26).
+  UNION ALL SELECT 40.5, 'cash-on-delivery shop order refused at the door with money on it other than its delivery fee',
+         count(*) FROM shop_orders o
+   WHERE o.payment_method = 'COD' AND o.status = 'RETURNED'
+     AND (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)
+            FROM financial_transactions f
+           WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id
+             AND f.category = 'other_income') NOT IN (0, o.delivery_fee)
 SQL
 )
 

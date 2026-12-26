@@ -196,7 +196,8 @@ export class ShopOfficeController {
   @Post(':id/returned')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Cash on delivery refused at the door: units back, no money',
+    summary:
+      'Cash on delivery refused at the door: units back, and the delivery fee if the courier took it',
   })
   async returned(
     @Param('id') id: string,

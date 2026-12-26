@@ -180,7 +180,7 @@ test('refused at the door while another partner marks it delivered: goods back o
     await o.act(number!, 'confirm');
     await o.act(number!, 'ship');
     const at = await o.orderByNumber(number!);
-    await onlyOneWon(await Promise.all([press(request, o, at, 'deliver'), press(request, o, at, 'returned', { reason: 'refused' })]), /STALE_VERSION|ORDER_/);
+    await onlyOneWon(await Promise.all([press(request, o, at, 'deliver'), press(request, o, at, 'returned', { reason: 'refused', fee: 'NOT_PAID' })]), /STALE_VERSION|ORDER_/);
     const after = await o.orderByNumber(number!);
     const delivered = after.status === 'DELIVERED';
     expect(await o.stock(screws.id)).toBe(delivered ? shelf - 1 : shelf);
@@ -383,7 +383,7 @@ for (const locale of ['ar', 'en'] as const) {
     const b = `cod-${locale}-${Date.now()}@example.test`;
     const two = await place(request, { productId: screws.id, method: 'COD', email: b, locale });
     for (const step of ['confirm', 'ship']) await o.act(two.number!, step);
-    await o.act(two.number!, 'returned', { reason: 'refused' });
+    await o.act(two.number!, 'returned', { reason: 'refused', fee: 'NOT_PAID' });
     await check(b, two.number!, [words.cod, words.ok, words.ship, words.back]);
 
     const c = `cancel-${locale}-${Date.now()}@example.test`;
