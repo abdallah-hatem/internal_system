@@ -16,7 +16,9 @@ const wrong = new Map();
 const recent = (ip) => (wrong.get(ip) || []).filter((t) => t > Date.now() - 900_000);
 
 // Said on every page, so nobody takes it for the real shop or the real office.
-const RIBBON = `<style>html::after{content:"PRACTICE - NOT REAL";position:fixed;z-index:2147483647;pointer-events:none;top:calc(env(safe-area-inset-top) + 2px);left:50%;transform:translateX(-50%);background:#ffd400;color:#000;font:700 10px/16px system-ui;padding:0 8px;border-radius:8px}</style>`;
+// On a phone it sits in the bar and not at the top edge: Safari colours the strip behind the clock from what touches that
+// edge, and with this there it left it open, so the page showed above the bar (owner 2026-12-26).
+const RIBBON = `<style>html::after{content:"PRACTICE - NOT REAL";position:fixed;z-index:2147483647;pointer-events:none;top:calc(env(safe-area-inset-top) + 2px);left:50%;transform:translateX(-50%);background:#ffd400;color:#000;font:700 10px/16px system-ui;padding:0 8px;border-radius:8px}@media(max-width:899.98px){html::after{content:"PRACTICE";top:calc(env(safe-area-inset-top) + 22px);padding:0 6px}}</style>`;
 
 http.createServer((req, res) => {
   const send = (status, body = '', headers = {}) => {
