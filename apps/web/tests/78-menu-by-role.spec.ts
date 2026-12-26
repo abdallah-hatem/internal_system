@@ -26,7 +26,7 @@ const PARTNER_HREFS = [
   '/dashboard', '/analytics',
   '/cycles',
   '/products', '/inventory',
-  '/website', '/sales', '/online-orders', '/customers',
+  '/website', '/sales', '/online-orders', '/store-stats', '/customers',
   '/payments', '/ledger',
   '/partners',
   '/settings',
@@ -103,7 +103,7 @@ test.describe('The menu', () => {
     }
   });
 
-  test('TC-MENU-07: a core partner sees the 13 v2 entries and nothing that became a tab', async ({ page }) => {
+  test('TC-MENU-07: a core partner sees the 14 v2 entries and nothing that became a tab', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await login(page, EMAIL);
     const hrefs = await sidebarHrefs(page);

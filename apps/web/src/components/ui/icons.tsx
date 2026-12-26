@@ -50,7 +50,9 @@ import {
   Factory as PhFactory,
   FileText as PhFileText,
   FileX as PhFileX,
+  Copy as PhCopy,
   Funnel as PhFunnel,
+  HandTap as PhHandTap,
   GasPump,
   GearSix,
   Globe as PhGlobe,
@@ -158,7 +160,9 @@ export const ArrowUpDown = icon(ArrowsDownUp, 'arrow-up-down');
 export const ArrowUpRight = icon(PhArrowUpRight, 'arrow-up-right');
 export const BadgePercent = icon(Percent, 'badge-percent');
 export const Ban = icon(Prohibit, 'ban');
+export const Copy = icon(PhCopy, 'copy');
 export const Funnel = icon(PhFunnel, 'funnel');
+export const HandTap = icon(PhHandTap, 'hand-tap');
 export const Banknote = icon(Money, 'banknote');
 export const BarChart3 = icon(ChartBar, 'bar-chart3');
 export const Barcode = icon(PhBarcode, 'barcode');

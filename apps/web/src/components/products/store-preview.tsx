@@ -3,15 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { pairedStore } from '@/lib/paired-store';
 import type { ShopProductDraft } from '@/shared-contract/shop';
 
 const subscribe = () => () => {};
-
-function pairedStore() {
-  const host = window.location.hostname;
-  if (host === 'localhost' || host === '127.0.0.1') return `http://${host}:3002`;
-  return host === 'admin.sfmotostore.com' ? 'https://sfmotostore.com' : null;
-}
 
 /**
  * The address the frame opens. The live store shows visitors Coming Soon, so
