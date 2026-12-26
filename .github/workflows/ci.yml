@@ -286,6 +286,45 @@ jobs:
         # Fonts are self-hosted (src/fonts, next/font/local): the build fetches nothing.
         run: npm run build
 
+  # The store as a phone and a computer see it, against the stand-in API: checkout, the lists, both languages, and every
+  # address in the site map as a search engine reads it. Nothing ran these here until 2026-12-27.
+  store-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/site/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm --prefix packages/shared run build
+          npm --prefix apps/site ci
+
+      - name: Install Playwright browser
+        working-directory: apps/site
+        run: npx playwright install --with-deps chromium
+
+      - name: The store's pages
+        working-directory: apps/site
+        run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: store-pages
+          path: apps/site/test-results/
+          retention-days: 7
+
   # The shop against the real API and a real database: orders, InstaPay pictures,
   # emails (into a file, never sent) and everything that can happen at the same
   # moment (owner 2026-12-23). Its own database, so it never waits for `test`.
