@@ -343,16 +343,19 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
         Promise.resolve({ samplesDue: 1, notifications: 3 }),
       ),
     };
+    const shop = {
+      forgetOldVisits: jest.fn(() => Promise.resolve({ events: 7, visits: 2 })),
+    };
     const jobs = new JobsController(
       {} as HoldsScheduler,
       plans as unknown as PaymentPlansService,
       lenders as unknown as LendersService,
       sales as unknown as SalesService,
-      {} as ShopScheduler,
+      shop as unknown as ShopScheduler,
       {} as PrismaService,
       {} as NotificationsService,
     );
-    return { jobs, plans, lenders, sales };
+    return { jobs, plans, lenders, sales, shop };
   }
 
   async function codeOf(p: Promise<unknown>) {
@@ -393,11 +396,20 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
     expect(res).toMatchObject({ samples: { samplesDue: 1, notifications: 3 } });
   });
 
-  it('the wrong secret sends no samples reminder either', async () => {
+  it("the store's statistics past their time go with the same call (§25)", async () => {
     process.env.CRON_SECRET = 'right-secret';
-    const { jobs, sales } = controller();
+    const { jobs, shop } = controller();
+    const res = await jobs.overduePayments('Bearer right-secret');
+    expect(shop.forgetOldVisits).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({ storeStats: { events: 7, visits: 2 } });
+  });
+
+  it('the wrong secret sends no samples reminder and removes no statistic either', async () => {
+    process.env.CRON_SECRET = 'right-secret';
+    const { jobs, sales, shop } = controller();
     await jobs.overduePayments('Bearer wrong').catch(() => undefined);
     expect(sales.notifySamplesReminders).not.toHaveBeenCalled();
+    expect(shop.forgetOldVisits).not.toHaveBeenCalled();
   });
 
   it('no header, or the wrong secret → 401 CRON_FORBIDDEN, nothing runs', async () => {

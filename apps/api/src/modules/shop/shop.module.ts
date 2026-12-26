@@ -15,8 +15,9 @@ import { ShopOrdersService } from './shop-orders.service';
 import { ShopPublicController } from './shop-public.controller';
 import { ShopScheduler } from './shop.scheduler';
 import { ShopSettingsService } from './shop-settings.service';
+import { ShopVisitsService } from './shop-visits.service';
 
-/** The public B2C shop and its Online orders (BUSINESS_LOGIC §24). */
+/** The public B2C shop, its Online orders (BUSINESS_LOGIC §24) and its statistics (§25). */
 @Module({
   imports: [
     AuditModule,
@@ -33,6 +34,7 @@ import { ShopSettingsService } from './shop-settings.service';
     ShopOfficeService,
     ShopConfirmService,
     ShopEmailService,
+    ShopVisitsService,
     ShopScheduler,
     RateLimitGuard,
   ],
