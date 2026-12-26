@@ -1,37 +1,38 @@
 import type { MetadataRoute } from 'next';
-import type { ShopCategory, ShopProduct } from '@sf/shared';
 import { LOCALES } from '@/i18n/routing';
-import { api } from '@/lib/api';
+import { allProducts } from '@/lib/all-products';
+import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
 import { siteUrl } from '@/lib/localise';
+import { languages } from '@/lib/seo';
+import { xmlText } from '@/lib/xml';
 
-export const revalidate = 3600;
+/**
+ * Made when it is asked for, never with the build: no API answers there, and the shop was then listed without a product
+ * for an hour after every release. What it reads is kept for two minutes.
+ */
+export const dynamic = 'force-dynamic';
 
-/** Every listable product and category, in both languages, each naming its other-language twin (hreflang). */
+/**
+ * Every page a search engine may show, in both languages, each naming its other-language twin (hreflang). When the API
+ * does not answer this fails, so that a search engine keeps the list it has. No date of change: the shop does not know
+ * when a product was last changed, and Google stops reading dates that are wrong.
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  let products: ShopProduct[] = [];
-  let categories: ShopCategory[] = [];
-  try {
-    categories = await api.categories({ revalidate: 3600 });
-    for (let page = 1; page <= 50; page++) {
-      const res = await api.products({ page, pageSize: 48, sort: 'newest' }, { revalidate: 3600 });
-      products = products.concat(res.data);
-      if (page >= res.meta.totalPages) break;
-    }
-  } catch {
-    // The API is down: the static pages are still listed.
-  }
-  const entry = (path: string, lastModified?: string): MetadataRoute.Sitemap =>
+  const [categories, products] = await Promise.all([api.categories({ revalidate: CATALOGUE_REVALIDATE }), allProducts()]);
+  // Next writes addresses as they are, and one bare & would make the whole file unreadable.
+  const entry = (path: string, images: string[] = []): MetadataRoute.Sitemap =>
     LOCALES.map((l) => ({
-      url: `${base}/${l}${path}`,
-      lastModified,
-      alternates: { languages: Object.fromEntries(LOCALES.map((o) => [o, `${base}/${o}${path}`])) },
+      url: xmlText(`${base}/${l}${path}`),
+      alternates: { languages: Object.fromEntries(Object.entries(languages(path, base)).map(([k, v]) => [k, xmlText(v)])) },
+      ...(images.length > 0 && { images: images.map(xmlText) }),
     }));
   return [
     ...entry(''),
     ...entry('/products'),
-    ...categories.flatMap((c) => entry(`/c/${c.slug}`)),
-    ...products.flatMap((p) => entry(`/p/${p.slug}`, p.createdAt)),
-    ...['/about', '/delivery-returns', '/privacy', '/terms', '/track'].flatMap((p) => entry(p)),
+    // One with nothing in it is not worth a reader's visit; it comes back with its first product.
+    ...categories.filter((c) => c.productCount > 0).flatMap((c) => entry(`/c/${c.slug}`)),
+    ...products.flatMap((p) => entry(`/p/${p.slug}`, p.images)),
+    ...['/about', '/delivery-returns', '/privacy', '/terms', '/track'].flatMap((path) => entry(path)),
   ];
 }

@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-27 (§24: a guest's details kept on the device, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-27 (§24: being found on Google, and a guest's details kept on the device, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -12,6 +12,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 ---
+
+**Being found on Google** — 2026-12-27, owner: "do we have amazing seo with all best practices and conventions … and tests as
+well?", then "Fix all, I need all best things for SEO". The site map lists every product from the first request after a release,
+and fails instead of showing a shop without products when the API is down (§24).
 
 **A guest's details are remembered on their device, and one cart for every tab** — 2026-12-27, owner: "why dont we save the
 address and info as well". The next checkout opens filled in, with "Forget them" beside it, and a guest's last orders open

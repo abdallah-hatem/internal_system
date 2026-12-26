@@ -185,6 +185,16 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     faulty item, 30 days (21); some durable goods, two years' warranty, on a list we have not seen (22). So the page does
     not say that there is no return, and the Terms still say that nothing takes away what the law gives.
 
+### Being found on Google (2026-12-27)
+
+Owner 2026-12-27: "do we have amazing seo with all best practices and conventions to be at the top and all tips and tricks?
+and tests as well?" and "Fix all, I need all best things for SEO". That it is done is **DECIDED**; how is GUESS, from Google's
+own pages (Search Central and the Merchant Center product data specification), read 2026-12-27.
+
+- **The site map** (`/sitemap.xml`) is made when it is asked for: every page, every category with a product in it, every
+  product with its photos, in both languages. When the API does not answer it fails, so a search engine keeps the list it has;
+  it never shows a shop without products. It names no date of change, since the shop does not keep one for a product.
+
 ### The cart
 
 From the phone audit (2026-12-24); the details are GUESS.
