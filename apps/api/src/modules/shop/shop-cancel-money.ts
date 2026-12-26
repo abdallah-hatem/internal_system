@@ -14,6 +14,7 @@ import type {
  * arrived and went back, and the buyer is told.
  *
  * Refused at the door (2026-12-26): whether the courier took the delivery fee.
+ * Returned, whole or in part (2026-12-27): that the fee was given back too.
  *
  * The answer is a last line on the note in the order's history, read back here
  * and nowhere else.
@@ -29,14 +30,16 @@ const MARK: Record<MoneyAnswer, string> = {
   FEE_PAID: '[fee-paid]',
   FEE_NOT_OWED: '[fee-not-owed]',
   FEE_NOT_PAID: '[fee-not-paid]',
+  FEE_GIVEN_BACK: '[fee-given-back]',
 };
 /** Which answers each ending has: a mark on any other status is only text. */
 const ANSWERS: Partial<Record<ShopOrderStatus, readonly MoneyAnswer[]>> = {
   CANCELLED: ['SENT_BACK', 'NOT_ARRIVED'],
-  RETURNED: ['FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID'],
+  RETURNED: ['FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID', 'FEE_GIVEN_BACK'],
+  DELIVERED: ['FEE_GIVEN_BACK'],
 };
 const MARKS =
-  /(\s*\n\[(?:money-sent-back|money-not-arrived|fee-paid|fee-not-owed|fee-not-paid)\])+$/;
+  /(\s*\n\[(?:money-sent-back|money-not-arrived|fee-paid|fee-not-owed|fee-not-paid|fee-given-back)\])+$/;
 
 /** The note of an ending: the reason, and the partner's answer under it. A mark typed as a reason is not one. */
 export function moneyNote(reason: string, answer: MoneyAnswer | null) {

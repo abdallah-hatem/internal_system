@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-27 (§24: what happens to an online order after it is placed, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,13 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**Return, on a finished online order** — 2026-12-27, owner: "refund is an extra step return that can happen to any finished
+order". What came back and its condition (good, damaged, lost), whether the delivery fee goes back too, and the exact amount to
+send. Part of an order can come back. "Refused at the door" asks the condition as well, and the buyer reads "Returned" after a
+delivery (§24).
 
 ---
 

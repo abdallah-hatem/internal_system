@@ -12,7 +12,7 @@ import { Skeleton, SkeletonText, SkeletonRegion, repeat } from '@/components/ui/
 import { toast } from '@/components/ui/toast';
 import { Link } from '@/i18n/navigation';
 import { ExternalProductImage } from '@/components/products/product-image';
-import { Mail, MapPin, Phone, User, Package, Wallet, Receipt, History, ImagePlus, type IconComponent } from '@/components/ui/icons';
+import { Mail, MapPin, Phone, User, Package, Wallet, Receipt, History, ImagePlus, Undo2, type IconComponent } from '@/components/ui/icons';
 import { localName } from '@/lib/localized-name';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
@@ -20,15 +20,18 @@ import { useNumberFormat } from '@/lib/numbers';
 import { useApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import {
+  ENDING,
   SHOP_ORDERS_KEY,
   allowedActions,
   askedState,
   fetchShopOrder,
+  partReturned,
   shopOrderKey,
   type ShopAction,
 } from '@/lib/shop-orders';
-import { PaidLatePill, ShopStatusPill } from './shop-status-pill';
+import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
 import { ShopActionDialog } from './shop-action-dialog';
+import { ShopReturnDialog } from './shop-return-dialog';
 import { WhatsappResult } from './whatsapp-result';
 import { AskToConfirm } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
@@ -41,7 +44,6 @@ export function governorateName(code: string, locale: string): string {
   return locale === 'ar' ? g.ar : g.en;
 }
 
-/** A tel: link keeps digits and a leading +. */
 /** What the partner answered about money as the order ended, in the history. */
 const MONEY_ANSWER = {
   SENT_BACK: 'moneySentBack',
@@ -49,8 +51,10 @@ const MONEY_ANSWER = {
   FEE_PAID: 'feePaid',
   FEE_NOT_OWED: 'feeNotOwed',
   FEE_NOT_PAID: 'feeNotPaid',
+  FEE_GIVEN_BACK: 'feeGivenBack',
 } as const;
 
+/** A tel: link keeps digits and a leading +. */
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 function LinePhoto({ image }: { image: string | null }) {
@@ -99,6 +103,7 @@ export function OnlineOrderDetail({
   const qc = useQueryClient();
   const apiError = useApiError();
   const codeLabel = useCodeLabel();
+  const statusLabel = useShopStatusLabel();
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
   /** With the order as it was when they pressed: the buyer may answer meanwhile, and the partner never saw that. */
@@ -199,7 +204,8 @@ export function OnlineOrderDetail({
         title={
           <span className="flex flex-wrap items-center gap-2">
             <LatinText className="font-mono font-bold">{order.number}</LatinText>
-            <ShopStatusPill status={order.status} />
+            <ShopStatusPill status={order.status} returnedAs={order.returnedAs} />
+            {partReturned(order) && <PartReturnedPill />}
             <PaidLatePill order={order} />
           </span>
         }
@@ -213,7 +219,7 @@ export function OnlineOrderDetail({
             {actions.map((a) => {
               // Asking the buyer on WhatsApp is the way; confirming for them is for an answer by phone.
               const quiet = a === 'confirm' && !!order.confirmAsk;
-              const ending = a === 'cancel' || a === 'returned' || a === 'payment-not-found';
+              const ending = ENDING.has(a);
               return (
                 <button
                   key={a}
@@ -248,6 +254,9 @@ export function OnlineOrderDetail({
               {order.cashDueEgp && order.cashDueEgp !== order.totalEgp && (
                 <div data-testid="cash-due"><p className="text-xs text-muted-foreground">{td('cashDue')}</p><p className="font-semibold"><Money value={order.cashDueEgp} /></p></div>
               )}
+              {order.cameBack && Number(order.cameBack.sentBackEgp) > 0 && (
+                <div data-testid="sent-back"><p className="text-xs text-muted-foreground">{td('sentBack')}</p><p className="font-semibold"><Money value={order.cameBack.sentBackEgp} /></p></div>
+              )}
               <HoldLeft order={order} withLabel />
             </div>
           </div>
@@ -275,7 +284,7 @@ export function OnlineOrderDetail({
           {result && (
             <WhatsappResult
               result={result}
-              done={t('actionDone', { number: result.order.number, status: codeLabel('shopOrderStatus', result.order.status) })}
+              done={t('actionDone', { number: result.order.number, status: partReturned(result.order) ? t('partReturned') : statusLabel(result.order) })}
               onDismiss={() => setResult(null)}
             />
           )}
@@ -382,6 +391,37 @@ export function OnlineOrderDetail({
                   </table>
                 </div>
               </Section>
+              {!!order.returns?.length && order.cameBack && (
+                <Section icon={Undo2} title={td('cameBack')} testId="came-back-list">
+                  <ul className="divide-y divide-border rounded-[10px] border border-border text-sm">
+                    {order.returns.map((r) => (
+                      <li key={r.id} data-testid="came-back-return" className="space-y-1.5 px-3 py-2.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                          <span>
+                            <LatinText className="font-mono">{r.reference}</LatinText> · {formatDate(r.at, { includeTime: true })}
+                          </span>
+                          <span>
+                            {td('sentBack')}: <Money value={r.sentBackEgp} className="font-semibold text-foreground" />
+                          </span>
+                        </div>
+                        <ul className="space-y-0.5">
+                          {r.lines.map((l, i) => (
+                            <li key={i} className="flex flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
+                              <span className="font-semibold text-foreground">
+                                <span className="tabular-nums">{formatNumber(l.qty)}</span> × <bdi>{localName(l, locale)}</bdi>
+                              </span>
+                              <span className={l.condition === 'GOOD' ? 'text-muted-foreground' : 'text-destructive'}>
+                                {t(`cameBack.condition.${l.condition}`)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                  {order.cameBack.feeSentBack && <p className="text-xs text-muted-foreground">{td('feeSentBackToo')}</p>}
+                </Section>
+              )}
               {instapay && (
                 <Section icon={Wallet} title={td('proofs')} testId="payment-proofs">
                   <div className="flex flex-wrap items-baseline gap-2 text-sm">
@@ -475,7 +515,11 @@ export function OnlineOrderDetail({
                     <li key={`${h.status}-${h.at}-${i}`} className="relative text-sm">
                       <span aria-hidden="true" className={cn('absolute -start-[1.35rem] top-1.5 size-2.5 rounded-full ring-4 ring-card', i === 0 ? 'bg-primary' : 'bg-border')} />
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <ShopStatusPill status={h.status} />
+                        {h.returnId && h.status === 'DELIVERED' ? (
+                          <PartReturnedPill />
+                        ) : (
+                          <ShopStatusPill status={h.status} returnedAs={order.returnedAs} />
+                        )}
                         <span className="text-xs text-muted-foreground">{formatDate(h.at, { includeTime: true })}</span>
                         <span className="text-xs text-muted-foreground">
                           {h.by ? td('historyBy', { name: h.by }) : td(byBuyer(h) ? 'byBuyer' : 'byShop')}
@@ -503,7 +547,10 @@ export function OnlineOrderDetail({
         </div>
       </Dialog>
 
-      {pending && (
+      {pending?.action === 'return' && (
+        <ShopReturnDialog order={pending.order} onClose={() => setPending(null)} onDone={onDone} onStale={onStale} />
+      )}
+      {pending && pending.action !== 'return' && (
         <ShopActionDialog
           order={pending.order}
           action={pending.action}

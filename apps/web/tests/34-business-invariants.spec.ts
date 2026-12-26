@@ -3392,6 +3392,50 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect((await act(request, headers, insta.id, 'returned', { version: insta.version, reason: 'x y' })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
   });
 
+  test('TC-INV-108b: a delivered order comes back in part, then the rest — the amount shown is the amount recorded, and the fee goes back once', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopReturn ${Date.now()}`, 3, 250);
+    const { order } = await codConfirmed(request, headers, product.id, 3);
+    const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
+    const done = await act(request, headers, order.id, 'deliver', { version: shipped.data.order.version });
+    const saleItemId = done.data.order.returnable.lines[0].saleItemId;
+    const one = [{ saleItemId, qty: 1, condition: 'DAMAGED' }];
+    const quote = await act(request, headers, order.id, 'return-quote', { lines: one, giveFeeBack: true });
+    const fee = Number(order.deliveryFeeEgp);
+    expect(Number(quote.data.totalEgp)).toBe(250 + fee);
+
+    const body = { version: done.data.order.version, reason: 'Cracked', lines: one, giveFeeBack: true, refunded: true, refundEgp: quote.data.totalEgp };
+    expect((await act(request, headers, order.id, 'return', { ...body, refundEgp: '1.00' })).error.code).toBe('SHOP_REFUND_CHANGED');
+    expect((await act(request, headers, order.id, 'return', { ...body, refunded: false })).error.code).toBe('SHOP_RETURN_SEND_MONEY');
+    expect((await act(request, headers, order.id, 'return', { ...body, lines: [{ ...one[0], qty: 4 }] })).error.code).toBe('RETURN_EXCEEDS_RETURNABLE');
+    const part = await act(request, headers, order.id, 'return', body);
+    expect(part.status, JSON.stringify(part.error)).toBe(200);
+    expect(part.data.order.status).toBe('DELIVERED');
+    expect(moneyRows(order.id, order.saleOrderId).fee).toBe(0);
+    expect(psqlQuery(`SELECT refund_method || ' ' || refund_egp FROM sale_returns WHERE sale_order_id = '${order.saleOrderId}'`)).toBe('CASH 250.00');
+    // Damaged: not one unit of it can be ordered again.
+    expect(await canStillOrder(request, product.id, 1)).toBeNull();
+
+    const rest = { lines: [{ saleItemId, qty: 2, condition: 'GOOD' }], version: part.data.order.version, reason: 'Changed their mind', refunded: true, refundEgp: '500.00' };
+    expect((await act(request, headers, order.id, 'return', { ...rest, giveFeeBack: true, refundEgp: (500 + fee).toFixed(2) })).error.code).toBe('SHOP_FEE_NOT_WITH_US');
+    const all = await act(request, headers, order.id, 'return', { ...rest, giveFeeBack: false });
+    expect([all.data.order.status, all.data.order.returnedAs]).toEqual(['RETURNED', 'RETURNED']);
+    expect((await act(request, headers, order.id, 'return', { ...rest, giveFeeBack: false, version: all.data.order.version })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
+    expect(await canStillOrder(request, product.id, 2)).not.toBeNull();
+  });
+
+  test('TC-INV-108c: refused because it was faulty — its condition has to be said, and damaged units are not sold again', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopFaulty ${Date.now()}`, 1, 250);
+    const { order } = await codConfirmed(request, headers, product.id, 1);
+    const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
+    const body = { version: shipped.data.order.version, reason: 'Broken', fee: 'NOT_OWED' };
+    expect((await act(request, headers, order.id, 'returned', body)).error.code).toBe('SHOP_CONDITION_REQUIRED');
+    const { saleItemId } = shipped.data.order.returnable.lines[0];
+    const back = await act(request, headers, order.id, 'returned', { ...body, lines: [{ saleItemId, qty: 1, condition: 'DAMAGED' }] });
+    expect(back.status, JSON.stringify(back.error)).toBe(200);
+    expect(back.data.order.returnedAs).toBe('REFUSED');
+    expect(await canStillOrder(request, product.id, 1)).toBeNull();
+  });
+
   test('TC-INV-109: things that do not exist are a 400 or 404, never a 500', async ({ request }) => {
     const { headers } = await apiCtx(request);
     for (const id of [uuid(), 'not-a-uuid']) {

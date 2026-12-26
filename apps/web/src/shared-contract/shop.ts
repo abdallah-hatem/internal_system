@@ -296,6 +296,8 @@ export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
  *           (PAYMENT_SUBMITTED → AWAITING_PAYMENT when the office does not find the money)
  * COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED, or SHIPPED → RETURNED (refused at the door)
  * Either:   CANCELLED (by the office, with a reason)
+ *           DELIVERED → RETURNED once all of it came back; part of it back stays DELIVERED (2026-12-27). An InstaPay
+ *           order the courier brings back or loses goes SHIPPED → RETURNED the same way: its money is with us.
  * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never expires on the clock: its hold lapses and it
  *           waits for the call.
  *           EXPIRED → PAYMENT_SUBMITTED when the picture arrives within SHOP_LATE_PROOF_DAYS (`paidLate`), and back to
@@ -397,6 +399,24 @@ export const publicShopOrderSchema = z.object({
   cancelMoney: z.enum(['REFUNDED', 'SENT_BACK', 'IF_SENT']).nullable(),
   /** Refused at the door (RETURNED), and the courier took the delivery fee: the buyer is told that is all they paid. */
   refusedFeePaid: z.boolean().optional(),
+  /**
+   * While RETURNED, how it ended (2026-12-27). `REFUSED`: a cash order not accepted at the door. `LOST`: the courier lost
+   * all of it on the way. `RETURNED`: it was brought back, after it was delivered or (paid by InstaPay) at the door.
+   */
+  returnedAs: z.enum(['REFUSED', 'LOST', 'RETURNED']).nullable().optional(),
+  /**
+   * What came back of it so far and the money sent back for it, the delivery fee included when it was given back. Read
+   * from the sale's returns, so one recorded by hand on the Sales page counts too. Null while nothing came back, and on
+   * an order that ended before it shipped.
+   */
+  cameBack: z
+    .object({
+      lines: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.number() })),
+      sentBackEgp: moneyStringSchema,
+      feeSentBack: z.boolean(),
+    })
+    .nullable()
+    .optional(),
   proofsSent: z.number().int(),
   timeline: z.array(z.object({ status: shopOrderStatusSchema, at: z.string() })),
 });
@@ -437,6 +457,10 @@ export type ShopConfirmView = z.infer<typeof shopConfirmViewSchema>;
 
 // ─── Office ────────────────────────────────────────────────────────────────
 
+/** How a unit came back: to the shelf, damaged, or lost. The last two are never sold again and their cost stays spent. */
+export const shopReturnConditionSchema = z.enum(['GOOD', 'DAMAGED', 'LOST']);
+export type ShopReturnCondition = z.infer<typeof shopReturnConditionSchema>;
+
 export const officeShopOrderSchema = publicShopOrderSchema.extend({
   /**
    * While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends (or ended). A cash order past it is still
@@ -464,6 +488,46 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   cashDueEgp: moneyStringSchema.nullable(),
   /** The refusal "Delivered" would meet: every unit already came back, or money was recorded on the sale by hand. */
   cashRefusal: z.enum(['SHOP_SALE_RETURNED', 'SHOP_SALE_ALREADY_PAID']).nullable(),
+  /**
+   * What "Return" and "Refused at the door" ask about: every unit still out, counting returns recorded by hand, and the
+   * delivery fee while it is with us and can be given back. `whole`: it is still with the courier, so all of it comes
+   * back at once. Null when neither can be pressed.
+   */
+  returnable: z
+    .object({
+      whole: z.boolean(),
+      lines: z.array(
+        z.object({
+          saleItemId: z.string().uuid(),
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          out: z.number(),
+        }),
+      ),
+      feeEgp: moneyStringSchema.nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Every return on its sale, oldest first, whichever page recorded it. */
+  returns: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        reference: z.string(),
+        at: z.string(),
+        lines: z.array(
+          z.object({
+            name: z.string(),
+            nameAr: z.string().nullable(),
+            qty: z.number(),
+            condition: shopReturnConditionSchema,
+          }),
+        ),
+        /** Money sent back for the goods; "0.00" when it only lowered what the sale owed. */
+        sentBackEgp: moneyStringSchema,
+      }),
+    )
+    .optional(),
   /** Cash on delivery: when a partner last sent the message asking the buyer to confirm, and who. Null until one is sent. */
   confirmAskedAt: z.string().nullable(),
   confirmAskedBy: z.string().nullable(),
@@ -483,9 +547,13 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
       note: z.string().nullable(),
       /**
        * What the partner answered about money. On a cancellation: whether the transfer being checked had arrived.
-       * Refused at the door: whether the buyer paid the delivery fee.
+       * Refused at the door: whether the buyer paid the delivery fee. On a return: that the fee was given back too.
        */
-      money: z.enum(['SENT_BACK', 'NOT_ARRIVED', 'FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID']).nullable(),
+      money: z
+        .enum(['SENT_BACK', 'NOT_ARRIVED', 'FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID', 'FEE_GIVEN_BACK'])
+        .nullable(),
+      /** The one of `returns` this step recorded. On a DELIVERED step it means part of the order came back. */
+      returnId: z.string().uuid().nullable().optional(),
     }),
   ),
 });
@@ -516,13 +584,29 @@ export const shopVersionSchema = z.object({ version: z.number().int() });
  * recording a figure nobody saw. Left out, it stands for the order's total.
  */
 export const shopDeliverSchema = shopVersionSchema.extend({ cashEgp: moneyStringSchema.optional() });
+/** Units that came back, by line and condition: a line of three may be two good and one damaged. */
+export const shopReturnLinesSchema = z
+  .array(
+    z.object({
+      saleItemId: z.string().uuid(),
+      qty: z.number().int().min(1).max(1_000_000),
+      condition: shopReturnConditionSchema,
+    }),
+  )
+  .max(200);
+export type ShopReturnLine = z.infer<typeof shopReturnLinesSchema>[number];
 /**
  * POST /shop/orders/:id/returned: refused at the door. The buyer owes the delivery fee unless the item was faulty or the
  * mistake was ours (§24, owner 2026-12-26), so `fee` says what happened at the door: the courier took it, it was not
- * owed, or they would not pay. Without it the press is refused (SHOP_FEE_ANSWER_REQUIRED), unless delivery was free.
+ * owed, or they would not pay. Without it the press is refused (SHOP_FEE_ANSWER_REQUIRED), unless delivery was free or
+ * the courier lost the parcel.
+ *
+ * `lines`: the condition of every unit still out. Left out they are good, except when the fee was not owed: something was
+ * wrong with it then, so the condition is asked for (SHOP_CONDITION_REQUIRED).
  */
 export const shopReturnedSchema = shopReasonSchema.extend({
   fee: z.enum(['PAID', 'NOT_OWED', 'NOT_PAID']).optional(),
+  lines: shopReturnLinesSchema.optional(),
 });
 export type ShopRefusedFee = NonNullable<z.infer<typeof shopReturnedSchema>['fee']>;
 /**
@@ -537,4 +621,30 @@ export type ShopRefusedFee = NonNullable<z.infer<typeof shopReturnedSchema>['fee
 export const shopCancelSchema = shopReasonSchema.extend({
   refunded: z.boolean().optional(),
   moneyArrived: z.boolean().optional(),
+});
+
+/**
+ * POST /shop/orders/:id/return-quote: the money to send back for these units, worked out by the API. The page shows it
+ * and never works it out itself.
+ */
+export const shopReturnQuoteSchema = z.object({
+  /** Empty only when nothing is out any more: then it closes an order whose units were all returned by hand. */
+  lines: shopReturnLinesSchema,
+  giveFeeBack: z.boolean(),
+});
+export const shopReturnQuoteResultSchema = z.object({
+  goodsEgp: moneyStringSchema,
+  feeEgp: moneyStringSchema,
+  totalEgp: moneyStringSchema,
+});
+export type ShopReturnQuote = z.infer<typeof shopReturnQuoteResultSchema>;
+/**
+ * POST /shop/orders/:id/return (2026-12-27): a delivered order, or an InstaPay one the courier brings back or lost. The
+ * partner sends `totalEgp` of the quote back first and says so with `refunded: true` (SHOP_RETURN_SEND_MONEY without it).
+ * If the amount changed meanwhile the press is refused (SHOP_REFUND_CHANGED) and nothing is recorded.
+ */
+export const shopReturnSchema = shopReasonSchema.extend({
+  ...shopReturnQuoteSchema.shape,
+  refunded: z.boolean().optional(),
+  refundEgp: moneyStringSchema,
 });

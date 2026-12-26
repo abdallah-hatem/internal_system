@@ -15,6 +15,7 @@ import { ShopOfficeService } from './shop-office.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
+import { businessToday } from '../../common/dates';
 import { SHOP_HOLD_MINUTES } from '../../shared-contract/shop';
 import { seedShopSettings } from '../../../prisma/seeds/shop-settings';
 
@@ -1040,7 +1041,9 @@ suite('shop orders (Postgres)', () => {
           customerId: sale.customerId,
           amount,
           currency: 'EGP',
-          receivedOn: new Date().toISOString().slice(0, 10),
+          // Today in Cairo: between midnight and 2 the UTC day is yesterday,
+          // before the sale (seen 2026-12-27).
+          receivedOn: businessToday(),
           method: 'CASH',
           orderId: sale.id,
         },
@@ -1070,6 +1073,15 @@ suite('shop orders (Postgres)', () => {
           orderBy: { createdAt: 'asc' },
         })
       ).map((r) => `${r.direction} ${Number(r.amount)}`);
+    /** The fee was not owed, so what came back has to be said (2026-12-27): every unit still out, good. */
+    const notOwed = async (id: string) => ({
+      fee: 'NOT_OWED',
+      lines: (await office.detail(id, '')).returnable!.lines.map((l) => ({
+        saleItemId: l.saleItemId,
+        qty: l.out,
+        condition: 'GOOD',
+      })),
+    });
     const returnedQty = async (id: string) =>
       (await saleOf(id)).items[0].returnItems.reduce(
         (n, r) => n + Number(r.qty),
@@ -1183,7 +1195,7 @@ suite('shop orders (Postgres)', () => {
       const product = await productWithStock(5);
       const id = await shipped(product);
       await bringBack(id, 1);
-      await withReason(id, 'returned', { fee: 'NOT_OWED' });
+      await withReason(id, 'returned', await notOwed(id));
       expect(await returnedQty(id)).toBe(3);
       expect(await shelf(product)).toBe(5);
       const sale = await saleOf(id);
@@ -1290,7 +1302,7 @@ suite('shop orders (Postgres)', () => {
         '%s: no money at all, and which of the two it was is kept',
         async (fee) => {
           const id = await shipped();
-          await withReason(id, 'returned', { fee });
+          await withReason(id, 'returned', { ...(await notOwed(id)), fee });
           expect(await fees(id)).toEqual([]);
           expect(await paidOn(id)).toEqual([]);
           const seen = await told(id);
@@ -1510,12 +1522,12 @@ suite('shop orders (Postgres)', () => {
         const product = await productWithStock(5);
         const id = await shipped(product);
         await settle([
-          withReason(id, 'returned', { fee: 'NOT_OWED' }),
+          withReason(id, 'returned', await notOwed(id)),
           bringBack(id, 1),
         ]);
         // Whichever came first, pressing again finishes it.
         if ((await order(id)).status !== 'RETURNED') {
-          await withReason(id, 'returned', { fee: 'NOT_OWED' });
+          await withReason(id, 'returned', await notOwed(id));
         }
         expect(await returnedQty(id)).toBe(3);
         expect(await shelf(product)).toBe(5);

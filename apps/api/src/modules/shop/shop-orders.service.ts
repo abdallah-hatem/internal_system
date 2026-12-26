@@ -31,7 +31,17 @@ import {
   readMoneyNote,
   refusedFeePaid,
 } from './shop-cancel-money';
+import {
+  cameBack,
+  isPartReturn,
+  justCameBack,
+  returnable,
+  returnedAs,
+  returnsOf,
+  SALE_RETURNS_SELECT,
+} from './shop-came-back';
 import { cashDue, SALE_CASH_SELECT } from './shop-cash';
+import { feeRows, type FeeRow } from './shop-fee';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import {
   EXPIRES_ON_A_CLOCK,
@@ -95,7 +105,9 @@ export const ORDER_INCLUDE = {
     },
   },
   proofs: { orderBy: { createdAt: 'asc' as const } },
-  saleOrder: { select: { orderNo: true, ...SALE_CASH_SELECT } },
+  saleOrder: {
+    select: { orderNo: true, ...SALE_CASH_SELECT, ...SALE_RETURNS_SELECT },
+  },
   // Whether its units are set aside now (§24: a late payment may have none).
   // Who last asked a cash order's buyer to confirm it, on WhatsApp.
   confirmAskedBy: {
@@ -108,7 +120,10 @@ export const ORDER_INCLUDE = {
 
 export type LoadedOrder = Prisma.ShopOrderGetPayload<{
   include: typeof ORDER_INCLUDE;
-}>;
+}> & {
+  /** Its delivery fee in the books: taken, and given back (`shop-fee.ts`). */
+  feeRows: FeeRow[];
+};
 
 /**
  * What a proof may be, by its first bytes — never by the name or the type the
@@ -431,10 +446,7 @@ export class ShopOrdersService {
   }
 
   private async byKey(key: string, phone: string) {
-    const found = await this.prisma.shopOrder.findUnique({
-      where: { idempotencyKey: key },
-      include: ORDER_INCLUDE,
-    });
+    const found = await this.read({ idempotencyKey: key });
     if (!found) return null;
     // A key is the checkout page's own secret; it answers only to the phone
     // that placed it, never with someone else's address.
@@ -507,9 +519,8 @@ export class ShopOrdersService {
   private async byNumberAndPhone(number: string, phone: unknown) {
     const normalised =
       typeof phone === 'string' ? normaliseEgMobile(phone.trim()) : '';
-    const order = await this.prisma.shopOrder.findUnique({
-      where: { number: normaliseShopOrderNumber(String(number ?? '')) },
-      include: ORDER_INCLUDE,
+    const order = await this.read({
+      number: normaliseShopOrderNumber(String(number ?? '')),
     });
     if (!order || !normalised || order.buyerPhone !== normalised) {
       throw notFound('shopOrder');
@@ -518,12 +529,22 @@ export class ShopOrdersService {
   }
 
   async load(id: string): Promise<LoadedOrder> {
-    const order = await this.prisma.shopOrder.findUnique({
-      where: { id },
-      include: ORDER_INCLUDE,
-    });
+    const order = await this.read({ id });
     if (!order) throw notFound('shopOrder');
     return order;
+  }
+
+  private async read(
+    where: Prisma.ShopOrderWhereUniqueInput,
+  ): Promise<LoadedOrder | null> {
+    const order = await this.prisma.shopOrder.findUnique({
+      where,
+      include: ORDER_INCLUDE,
+    });
+    if (!order) return null;
+    // The fee is recorded with the sale or later, so before one there is none.
+    const fee = order.saleOrderId ? await feeRows(this.prisma, order.id) : [];
+    return { ...order, feeRows: fee };
   }
 
   // ── The InstaPay proof ──────────────────────────────────────────────
@@ -781,6 +802,15 @@ export class ShopOrdersService {
    */
   async tellBuyer(order: LoadedOrder) {
     const row = await this.settings.row();
+    const last = order.events.at(-1);
+    const partReturn = !!last && isPartReturn(last);
+    const back =
+      partReturn || order.status === 'RETURNED'
+        ? justCameBack(
+            order,
+            !!last && readMoneyNote(last).money === 'FEE_GIVEN_BACK',
+          )
+        : null;
     const message = buyerMessage(
       {
         number: order.number,
@@ -797,6 +827,8 @@ export class ShopOrdersService {
         refusedFeeEgp: refusedFeePaid(order)
           ? order.deliveryFee.toFixed(2)
           : null,
+        returnedAs: returnedAs(order),
+        cameBack: back,
       },
       {
         instapay: instapayOf(toSettings(row)),
@@ -809,6 +841,7 @@ export class ShopOrdersService {
       ? await this.email.send(order.buyerEmail, message.subject, message.text, {
           ...this.presentPublic(order, ''),
           locale: order.locale,
+          partReturn,
         })
       : false;
     return {
@@ -863,11 +896,16 @@ export class ShopOrdersService {
       reason: o.reason,
       cancelMoney: cancelMoney(o),
       refusedFeePaid: refusedFeePaid(o),
+      returnedAs: returnedAs(o),
+      cameBack: cameBack(o),
       proofsSent: o.proofs.length,
-      timeline: o.events.map((e) => ({
-        status: e.status,
-        at: e.at.toISOString(),
-      })),
+      // Part of it coming back is not a second delivery: `cameBack` says it.
+      timeline: o.events
+        .filter((e) => !isPartReturn(e))
+        .map((e) => ({
+          status: e.status,
+          at: e.at.toISOString(),
+        })),
     };
   }
 
@@ -900,6 +938,8 @@ export class ShopOrdersService {
       unitsHeld: o._count.reservations > 0,
       cashDueEgp: cash && 'total' in cash ? cash.total.toFixed(2) : null,
       cashRefusal: cash && 'refusal' in cash ? cash.refusal : null,
+      returnable: returnable(o),
+      returns: returnsOf(o),
       confirmAskedAt: o.confirmAskedAt?.toISOString() ?? null,
       confirmAskedBy: o.confirmAskedBy ? nameOf(o.confirmAskedBy) : null,
       confirmAsk: null,
@@ -915,6 +955,7 @@ export class ShopOrdersService {
         at: e.at.toISOString(),
         by: e.by ? nameOf(e.by) : null,
         ...readMoneyNote(e),
+        returnId: e.saleReturnId,
       })),
     };
   }

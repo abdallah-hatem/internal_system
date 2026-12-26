@@ -22,18 +22,21 @@ import {
   shopPaymentMethodSchema,
   shopReasonSchema,
   shopReturnedSchema,
+  shopReturnQuoteSchema,
+  shopReturnSchema,
   shopVersionSchema,
   SHOP_HOLD_MINUTES,
   type OfficeShopActionResult,
   type ShopConfirmAnswer,
   type ShopRefusedFee,
+  type ShopReturnLine,
+  type ShopReturnQuote,
   type ShopTodaySummary,
   type ShopOrderStatus,
 } from '../../shared-contract/shop';
 import {
   NEEDS_ACTION,
   nextStatus,
-  SHOP_MOVES,
   paidLate,
   type ShopAction,
 } from './shop-order-status';
@@ -42,12 +45,14 @@ import {
   type CancelAnswer,
   type MoneyAnswer,
 } from './shop-cancel-money';
+import { stillOutOf } from './shop-came-back';
 import {
   cashDue,
   cashRefused,
   SALE_CASH_SELECT,
   saleIsOver,
 } from './shop-cash';
+import { feeRows, feeWithUs, recordFee, undoFee } from './shop-fee';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { parseOrRefuse } from './zod-refusal';
 
@@ -63,6 +68,8 @@ type Row = Prisma.ShopOrderGetPayload<{ include: typeof ROW_INCLUDE }> & {
   paidLate: boolean;
 };
 type Sale = Awaited<ReturnType<SalesService['createConfirmedWithin']>>;
+type MadeReturn = Awaited<ReturnType<ReturnsService['createWithin']>>;
+const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
 
 /** The money came late and its units were sold meanwhile: what the partner does about it, not a bare "not enough". */
 function lateWithoutStock(order: string, err: unknown): unknown {
@@ -78,15 +85,6 @@ function lateWithoutStock(order: string, err: unknown): unknown {
     { order, product },
   );
 }
-
-const FEE_TYPE = 'OTHER_INCOME';
-/**
- * GUESS 2026-12-17: the delivery fee the buyer pays is other income (§9), not a
- * sale — the courier's bill is an expense (`transport_delivery`) when it is
- * paid. The goods are the sale and the sale's payment; the fee is one ledger
- * row beside it, so the money recorded is exactly the order's total.
- */
-const FEE_CATEGORY = 'other_income';
 
 /** Refused at the door: what the partner answered about the fee, as the history keeps it. */
 const FEE_ANSWER: Record<ShopRefusedFee, MoneyAnswer> = {
@@ -306,7 +304,7 @@ export class ShopOfficeService {
         ).catch((err: unknown) => {
           throw o.paidLate ? lateWithoutStock(o.number, err) : err;
         }));
-        await this.recordFee(tx, o, actorId);
+        await recordFee(tx, o, actorId);
         return {
           saleOrderId: sale.order.id,
           customerId: sale.order.customerId,
@@ -508,7 +506,7 @@ export class ShopOfficeService {
             actorId,
           );
         }
-        await this.recordFee(tx, o, actorId);
+        await recordFee(tx, o, actorId);
         return {};
       },
     );
@@ -530,6 +528,11 @@ export class ShopOfficeService {
    * was ours (owner 2026-12-26). The partner says what happened at the door, and
    * the fee is recorded only when the courier took it: a debt nobody will come
    * back to pay is not money.
+   *
+   * What came back may be damaged, or lost by the courier (2026-12-27): neither
+   * goes back on the shelf. When the fee was not owed something was wrong, so
+   * the condition has to be said; otherwise it is good unless they say not. A
+   * parcel lost whole never reached the door, so there is no fee to speak of.
    */
   async returned(
     id: string,
@@ -539,36 +542,228 @@ export class ShopOfficeService {
   ) {
     const parsed = parseOrRefuse(shopReturnedSchema, body);
     const reason = moneyNote(parsed.reason, null);
-    const peek = await this.find(id);
-    const feeDue = new Prisma.Decimal(peek.deliveryFee).gt(0);
-    const refusable = SHOP_MOVES.returned.from[peek.paymentMethod].includes(
-      peek.status,
-    );
-    if (feeDue && refusable && !parsed.fee) {
-      throw badRequest(
-        'SHOP_FEE_ANSWER_REQUIRED',
-        `Say whether the buyer of ${peek.number} paid the ${peek.deliveryFee.toFixed(2)} delivery fee.`,
-        { order: peek.number, fee: peek.deliveryFee.toFixed(2) },
-      );
-    }
-    const answer = feeDue && parsed.fee ? FEE_ANSWER[parsed.fee] : null;
-    return this.claimThen(
+    const made: { back?: MadeReturn } = {};
+    const result = await this.move(
       id,
       'returned',
       parsed.version,
       actorId,
       imageBase,
-      reason,
-      async (o) => {
-        await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
-        if (answer === 'FEE_PAID') {
-          await this.prisma.$transaction((tx) =>
-            this.recordFee(tx, o, actorId, ', refused at the door'),
+      async (tx, o) => {
+        await this.returns.lock(tx, o.saleOrderId!);
+        const { items } = await this.stillOut(tx, o.saleOrderId!);
+        const lost =
+          !!parsed.lines?.length &&
+          parsed.lines.every((l) => l.condition === 'LOST');
+        const fee = o.deliveryFee.toFixed(2);
+        if (lost && parsed.fee === 'PAID') {
+          throw badRequest(
+            'SHOP_LOST_FEE_PAID',
+            `The courier lost ${o.number}, so its buyer paid no delivery fee.`,
+            { order: o.number },
           );
         }
+        const feeAsked = o.deliveryFee.gt(0) && !lost;
+        if (feeAsked && !parsed.fee) {
+          throw badRequest(
+            'SHOP_FEE_ANSWER_REQUIRED',
+            `Say whether the buyer of ${o.number} paid the ${fee} delivery fee.`,
+            { order: o.number, fee },
+          );
+        }
+        if (parsed.fee === 'NOT_OWED' && !parsed.lines && items.length > 0) {
+          throw badRequest(
+            'SHOP_CONDITION_REQUIRED',
+            `The buyer of ${o.number} did not owe the fee, so something was wrong. Say what condition the goods came back in.`,
+            { order: o.number },
+          );
+        }
+        const lines = parsed.lines
+          ? this.wholeOrder(o, items, parsed.lines)
+          : items.map((i) => ({ ...i, qty: Number(i.qty) }));
+        if (lines.length > 0) {
+          made.back = await this.returns.createWithin(
+            tx,
+            this.returnOf(o, reason, RefundMethod.CREDIT_NOTE, lines),
+            actorId,
+          );
+        }
+        const answer = feeAsked && parsed.fee ? FEE_ANSWER[parsed.fee] : null;
+        if (answer === 'FEE_PAID') {
+          await recordFee(tx, o, actorId, ', refused at the door');
+        }
+        return {
+          reason,
+          note: moneyNote(reason, answer),
+          saleReturnId: made.back?.created?.id,
+        };
       },
-      moneyNote(reason, answer),
     );
+    if (made.back) await this.returns.announce(made.back, actorId);
+    return result;
+  }
+
+  /**
+   * Return (2026-12-27): goods of a delivered order come back, whole or in
+   * part, or an InstaPay parcel the courier brings back or lost. The return and
+   * its refund are the existing sale return, refunded in money; the delivery
+   * fee's income is undone with it when it is given back. Everything is written
+   * in one transaction with the order, so a refusal anywhere leaves it as it was.
+   *
+   * The partner sends the money first and says so. What they sent is what they
+   * were shown, so an amount that changed since is refused, never recorded.
+   */
+  async return(id: string, body: unknown, actorId: string, imageBase: string) {
+    const parsed = parseOrRefuse(shopReturnSchema, body);
+    const reason = moneyNote(parsed.reason, null);
+    const made: { back?: MadeReturn } = {};
+    const result = await this.move(
+      id,
+      'return',
+      parsed.version,
+      actorId,
+      imageBase,
+      async (tx, o) => {
+        await this.returns.lock(tx, o.saleOrderId!);
+        const { dto, fee } = await this.planReturn(tx, o, parsed, reason);
+        if (dto) {
+          made.back = await this.returns.createWithin(tx, dto, actorId);
+        }
+        const total = fee.add(made.back?.refundEgp ?? 0);
+        const params = { order: o.number, total: total.toFixed(2) };
+        if (!total.eq(parsed.refundEgp)) {
+          throw badRequest(
+            'SHOP_REFUND_CHANGED',
+            `The money to send back for ${o.number} is now ${params.total}. Check the amount and press again.`,
+            params,
+          );
+        }
+        if (total.gt(0) && parsed.refunded !== true) {
+          throw badRequest(
+            'SHOP_RETURN_SEND_MONEY',
+            `Send ${params.total} back to the buyer of ${o.number} first, then say it was sent.`,
+            params,
+          );
+        }
+        if (parsed.giveFeeBack) await undoFee(tx, o, actorId, 'returned');
+        const { closed } = await this.stillOut(tx, o.saleOrderId!);
+        return {
+          // Part of it is still with the buyer: a delivered order it stays.
+          to: closed ? 'RETURNED' : 'DELIVERED',
+          ...(closed && { reason }),
+          note: moneyNote(reason, parsed.giveFeeBack ? 'FEE_GIVEN_BACK' : null),
+          saleReturnId: made.back?.created?.id,
+        };
+      },
+    );
+    if (made.back) await this.returns.announce(made.back, actorId);
+    return result;
+  }
+
+  /** What `return` would send back for these units, for the page to show. Nothing is written. */
+  async returnQuote(id: string, body: unknown): Promise<ShopReturnQuote> {
+    const asked = parseOrRefuse(shopReturnQuoteSchema, body);
+    const o = await this.find(id);
+    nextStatus(o, 'return', o.version);
+    const { dto, fee } = await this.planReturn(this.prisma, o, asked, 'quote');
+    const goods = dto ? await this.returns.quote(dto) : D(0);
+    return {
+      goodsEgp: goods.toFixed(2),
+      feeEgp: fee.toFixed(2),
+      totalEgp: goods.add(fee).toFixed(2),
+    };
+  }
+
+  /** The return these units make, and the fee that goes back with it; or why not. */
+  private async planReturn(
+    db: Tx,
+    o: Pick<Row, 'id' | 'number' | 'status' | 'saleOrderId'>,
+    asked: { lines: ShopReturnLine[]; giveFeeBack: boolean },
+    reason: string,
+  ) {
+    const { items, owes } = await this.stillOut(db, o.saleOrderId!);
+    if (owes.gt(0)) {
+      // Its payment was reversed on the Payments page: money that never came
+      // cannot be sent back, and which it was is not ours to guess.
+      throw badRequest(
+        'SHOP_SALE_STILL_OWES',
+        `The sale for ${o.number} still owes ${owes.toFixed(2)}, so there may be no money to send back. Record this return on the Sales page.`,
+        { order: o.number, owes: owes.toFixed(2) },
+      );
+    }
+    if (items.length > 0 && asked.lines.length === 0) {
+      throw badRequest(
+        'SHOP_RETURN_NOTHING',
+        `Say what came back of ${o.number}, and in what condition.`,
+        { order: o.number },
+      );
+    }
+    if (o.status === 'SHIPPED') this.wholeOrder(o, items, asked.lines);
+    let fee = D(0);
+    if (asked.giveFeeBack) {
+      const taken = feeWithUs(await feeRows(db, o.id));
+      if (!taken) {
+        throw badRequest(
+          'SHOP_FEE_NOT_WITH_US',
+          `The delivery fee of ${o.number} was never paid, or was already given back.`,
+          { order: o.number },
+        );
+      }
+      fee = taken.amount;
+    }
+    return {
+      fee,
+      dto:
+        asked.lines.length > 0
+          ? this.returnOf(o, reason, RefundMethod.CASH, asked.lines)
+          : null,
+    };
+  }
+
+  /** Still with the courier, so all of it comes back: these lines are every unit still out, or it is refused. */
+  private wholeOrder(
+    o: Pick<Row, 'number'>,
+    items: readonly { saleItemId: string; qty: Prisma.Decimal }[],
+    lines: ShopReturnLine[],
+  ) {
+    const said = new Map<string, number>();
+    for (const l of lines) {
+      said.set(l.saleItemId, (said.get(l.saleItemId) ?? 0) + l.qty);
+    }
+    const whole =
+      said.size === items.length &&
+      items.every((i) => i.qty.eq(said.get(i.saleItemId) ?? -1));
+    if (!whole) {
+      throw badRequest(
+        'SHOP_RETURN_WHOLE',
+        `All of ${o.number} comes back from the courier: say the condition of every unit still out. If the buyer kept part of it, press Delivered first.`,
+        { order: o.number },
+      );
+    }
+    return lines;
+  }
+
+  private returnOf(
+    o: Pick<Row, 'number' | 'saleOrderId'>,
+    reason: string,
+    refundMethod: RefundMethod,
+    lines: readonly {
+      saleItemId: string;
+      qty: number;
+      condition?: ShopReturnLine['condition'];
+    }[],
+  ) {
+    return {
+      saleOrderId: o.saleOrderId!,
+      reason: `${o.number}: ${reason}`,
+      refundMethod,
+      items: lines.map(({ saleItemId, qty, condition = 'GOOD' }) => ({
+        saleItemId,
+        qty,
+        restock: condition === 'GOOD',
+        lost: condition === 'LOST',
+      })),
+    };
   }
 
   /**
@@ -640,7 +835,10 @@ export class ShopOfficeService {
           // A confirmed cash order: nothing was paid, so the sale is cancelled
           // and its units go back — or, once part of it was returned, the rest
           // is returned too. Cancelling would put that part back twice.
-          const { closed, returned } = await this.stillOut(o.saleOrderId!);
+          const { closed, returned } = await this.stillOut(
+            this.prisma,
+            o.saleOrderId!,
+          );
           if (closed) return;
           if (returned) {
             await this.returnRest(o, reason, RefundMethod.CREDIT_NOTE, actorId);
@@ -650,7 +848,9 @@ export class ShopOfficeService {
           return;
         }
         await this.returnRest(o, reason, RefundMethod.CASH, actorId);
-        await this.prisma.$transaction((tx) => this.undoFee(tx, o, actorId));
+        await this.prisma.$transaction((tx) =>
+          undoFee(tx, o, actorId, 'cancelled'),
+        );
       },
     );
   }
@@ -684,14 +884,18 @@ export class ShopOfficeService {
       deliveryLongitude?: null;
       /** What the history keeps, when it is more than the reason the buyer is told. */
       note?: string;
+      /** The return this step recorded. */
+      saleReturnId?: string;
+      /** Where it goes instead, when the work decides it: part of it came back. */
+      to?: ShopOrderStatus;
     }>,
     reason?: string,
   ): Promise<OfficeShopActionResult> {
     if (!isUuid(id)) throw notFound('shopOrder');
     const before = await this.prisma.$transaction(async (tx) => {
       const o = await this.lock(tx, id);
-      const to = nextStatus(o, action, version);
-      const { note, ...changes } = await work(tx, o);
+      const next = nextStatus(o, action, version);
+      const { note, saleReturnId, to = next, ...changes } = await work(tx, o);
       await tx.shopOrder.update({
         where: { id },
         data: {
@@ -703,6 +907,7 @@ export class ShopOfficeService {
               status: to,
               byUserId: actorId,
               note: note ?? reason ?? null,
+              saleReturnId,
             },
           },
         },
@@ -889,58 +1094,13 @@ export class ShopOfficeService {
     });
   }
 
-  private async recordFee(tx: Tx, o: Row, actorId: string, how = '') {
-    if (!new Prisma.Decimal(o.deliveryFee).gt(0)) return;
-    await tx.financialTransaction.create({
-      data: {
-        type: FEE_TYPE,
-        category: FEE_CATEGORY,
-        direction: 'INFLOW',
-        amount: o.deliveryFee,
-        currency: 'EGP',
-        relatedType: 'SHOP_ORDER',
-        relatedId: o.id,
-        occurredOn: new Date(businessToday()),
-        reason: `Delivery fee for shop order ${o.number}${how}`,
-        createdBy: actorId,
-      },
-    });
-  }
-
-  /** The fee handed back with a refund: its income row undone, pointing at it. */
-  private async undoFee(tx: Tx, o: Row, actorId: string) {
-    const fee = await tx.financialTransaction.findFirst({
-      where: {
-        relatedType: 'SHOP_ORDER',
-        relatedId: o.id,
-        category: FEE_CATEGORY,
-        direction: 'INFLOW',
-      },
-    });
-    if (!fee) return;
-    await tx.financialTransaction.create({
-      data: {
-        type: FEE_TYPE,
-        category: FEE_CATEGORY,
-        direction: 'OUTFLOW',
-        amount: fee.amount,
-        currency: 'EGP',
-        relatedType: 'SHOP_ORDER',
-        relatedId: o.id,
-        reversalOfId: fee.id,
-        occurredOn: new Date(businessToday()),
-        reason: `Delivery fee refunded for cancelled shop order ${o.number}`,
-        createdBy: actorId,
-      },
-    });
-  }
-
-  /** What of a sale has not come back yet, and whether it is over: returned whole, or cancelled, by hand. */
-  private async stillOut(saleOrderId: string) {
-    const sale = await this.prisma.saleOrder.findUniqueOrThrow({
+  /** What of a sale has not come back yet, what it still owes, and whether it is over: returned whole, or cancelled, by hand. */
+  private async stillOut(db: Tx, saleOrderId: string) {
+    const sale = await db.saleOrder.findUniqueOrThrow({
       where: { id: saleOrderId },
       select: {
         status: true,
+        outstanding: true,
         items: {
           select: {
             id: true,
@@ -950,17 +1110,17 @@ export class ShopOfficeService {
         },
       },
     });
-    const items = sale.items.map((i) => ({
-      saleItemId: i.id,
-      qty: i.returnItems.reduce(
-        (left, r) => left.sub(r.qty),
-        new Prisma.Decimal(i.quantity),
-      ),
-    }));
+    const closed = saleIsOver(sale.status);
     return {
-      closed: saleIsOver(sale.status),
+      closed,
+      owes: closed ? D(0) : sale.outstanding,
       returned: sale.items.some((i) => i.returnItems.length > 0),
-      items: items.filter((i) => i.qty.gt(0)),
+      items: closed
+        ? []
+        : stillOutOf(sale.items).map(({ item, out }) => ({
+            saleItemId: item.id,
+            qty: out,
+          })),
     };
   }
 
@@ -971,15 +1131,15 @@ export class ShopOfficeService {
     refundMethod: RefundMethod,
     actorId: string,
   ) {
-    const { closed, items } = await this.stillOut(o.saleOrderId!);
-    if (closed || items.length === 0) return;
+    const { items } = await this.stillOut(this.prisma, o.saleOrderId!);
+    if (items.length === 0) return;
     await this.returns.create(
-      {
-        saleOrderId: o.saleOrderId!,
-        reason: `${o.number}: ${reason}`,
+      this.returnOf(
+        o,
+        reason,
         refundMethod,
-        items: items.map((i) => ({ ...i, qty: Number(i.qty) })),
-      },
+        items.map((i) => ({ ...i, qty: Number(i.qty) })),
+      ),
       actorId,
     );
   }

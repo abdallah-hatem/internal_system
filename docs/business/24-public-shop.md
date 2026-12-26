@@ -385,7 +385,11 @@ From the phone audit (2026-12-24); the details are GUESS.
   - It is asked even when every unit was already returned by hand (GUESS).
   - The buyer is told before ordering: at checkout with cash chosen, with the amount, and on Delivery & returns. Afterwards
     the order's page and message say that the delivery is all they paid.
-  - OPEN: a parcel paid by InstaPay and refused at the door has no button yet, so its refund less the fee cannot be recorded.
+  - **What condition it came back in (2026-12-27; GUESS):** asked per unit as for Return, below. It starts at good, except when
+    the fee was not owed: then something was wrong with it, so the partner says it, and silence is refused
+    (`SHOP_CONDITION_REQUIRED`). Lost means the courier lost it: when all of it is lost the fee is not asked for and
+    cannot be recorded (`SHOP_LOST_FEE_PAID`), and the buyer reads "Lost on the way", never "refused".
+  - A parcel paid by InstaPay and refused at the door, or lost, goes through **Return** (below).
 - GUESS: the CMS can cap cash orders (`codMaxTotalEgp`, off until set).
 
 ### Shipping, delivery, cancelling
@@ -393,7 +397,7 @@ From the phone audit (2026-12-24); the details are GUESS.
 - **DECIDED:** nothing ships before it is ready: InstaPay only once *Paid*, cash only once *Confirmed*
   (`SHOP_ORDER_WRONG_STATUS`). Shipped → Delivered.
 - **Cancel** (with a reason) from any status before shipping. GUESS: a shipped order is not cancelled — it ends
-  Delivered or (cash) Returned; a return after delivery is the existing sale return. Before a sale exists the hold is
+  Delivered or Returned; a return after delivery is its own step, below. Before a sale exists the hold is
   released. A confirmed cash order's sale is cancelled (units back, it owes nothing); when part of it was already returned
   by hand, the rest is returned instead, and when all of it was, only the order is closed (2026-12-24).
 - **Cancel after payment is a refund (DECIDED):** the partner sends the money back by InstaPay, then cancels with
@@ -413,7 +417,35 @@ From the phone audit (2026-12-24); the details are GUESS.
   - Cash on delivery: nothing more is needed from you.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
-- **Returns after delivery:** the rules are under "Reaching the shop, and its pages"; recorded as the existing sale return.
+
+### Return, on a finished order (2026-12-27)
+
+- **DECIDED 2026-12-27** (owner: "it should be delivered normally then refund is an extra step return that can happen to any
+  finished order", "this can be recorded as cash", "yes build them all"): one **Return** button on the order's page. When a
+  buyer may return something is under "Reaching the shop, and its pages". The details below are GUESS.
+- On a *Delivered* order, whichever way it was paid, and on an InstaPay order still *Shipped* that the courier brings back or
+  lost: it was paid, so "Delivered" would tell its buyer something untrue.
+- **What came back,** per unit: *good* goes back on the shelf; *damaged* and *lost* never do, and their cost stays spent (the
+  sale return's `restock: false`, with which of the two kept in `sale_return_items.lost`). One line can come back in more than
+  one condition. Never more than is still out, counting what was returned by hand on the Sales page.
+- **The delivery fee** is given back when the item is faulty or the mistake is ours, otherwise kept: the partner answers, and
+  nothing is chosen for them. Asked only while a fee was really recorded and not undone, so it goes back once at most.
+- **The money** is what the sale return works out, never a figure from the page. The pop-up shows the exact amount, the partner
+  sends it and says so (`SHOP_RETURN_SEND_MONEY` otherwise). The press carries the amount shown: if the sale changed meanwhile it is
+  refused (`SHOP_REFUND_CHANGED`) and nothing is recorded. It is recorded as money sent back; how it was sent is not kept.
+- From *Shipped* all of it comes back at once (`SHOP_RETURN_WHOLE`): if the buyer kept part, press Delivered, then Return. From
+  *Delivered*, part or all. All back → *Returned*. Part back → it stays *Delivered*, reads "Part returned", and the rest can
+  come back later.
+- Everything was already returned by hand on a delivered order: Return only closes it, and can still give the fee back.
+- The sale still owes money (its payment was reversed on the Payments page): refused (`SHOP_SALE_STILL_OWES`). Money that is
+  not there is not sent back; that return is recorded on the Sales page.
+- **What it is called.** Only a cash order that never arrived is "Refused at the door". After a delivery, and for an InstaPay
+  order brought back by the courier, it is "Returned"; all of it lost on the way is "Lost by the courier".
+- **The buyer is told** on the order's page, in the email and in the WhatsApp text: what came back and how much was sent back,
+  the fee included or not. Never the condition we wrote down. A message tells that return; the page shows all of them.
+- A return recorded by hand on the Sales page shows on both order pages too, with its reference: both read the sale's returns.
+- One transaction: the order, the return, the refund, the fee and the history are written together or not at all. Two partners,
+  or a partner and a return by hand, at the same moment: no unit comes back twice and no money is sent twice.
 
 ### Telling the buyer and the office
 
@@ -455,7 +487,7 @@ From the phone audit (2026-12-24); the details are GUESS.
 - **GUESS 2026-12-17:** `GET /shop/orders/summary` (core partners) answers `todaySalesEgp` and `todaySalesCount`: the
   shop orders that **became a sale today** — payment received (`PAID`) or cash confirmed (`CONFIRMED`), the day read
   in Cairo — and are still a sale: not cancelled, not refused at the door (`RETURNED`), and their sale not cancelled or
-  wholly returned since. The figure is the **goods only** (the order's subtotal): the card says "sales", the sale is the
+  wholly returned since (with Return as by hand, 2026-12-27). The figure is the **goods only** (the order's subtotal): the card says "sales", the sale is the
   goods, and the delivery fee is other income booked beside it, not revenue. A partial return after delivery does not
   lower it.
 

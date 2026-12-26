@@ -12,6 +12,8 @@ import {
  *             PAYMENT_SUBMITTED → AWAITING_PAYMENT (the office did not find the money)
  *   COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED | RETURNED
  *   Either:   CANCELLED by the office before it ships
+ *             DELIVERED → RETURNED, or DELIVERED again while part of it is still out (2026-12-27, `return`);
+ *             InstaPay SHIPPED → RETURNED the same way: refused at the door or lost, and its money is with us
  *   InstaPay: EXPIRED when the hold runs out with no proof sent. A cash order
  *             is not expired by the clock (GUESS 2026-12-17): its hold lapses,
  *             its units go back, and it waits for the call.
@@ -28,6 +30,7 @@ export type ShopAction =
   | 'ship'
   | 'deliver'
   | 'returned'
+  | 'return'
   | 'cancel';
 
 interface Move {
@@ -62,9 +65,17 @@ export const SHOP_MOVES: Record<ShopAction, Move> = {
   },
   // Refused at the door: only a cash order is handed over unpaid.
   returned: { from: { INSTAPAY: [], COD: ['SHIPPED'] }, to: 'RETURNED' },
+  // Owner 2026-12-27: "it should be delivered normally then refund is an extra
+  // step return that can happen to any finished order". An InstaPay parcel the
+  // courier brings back or loses is returned from SHIPPED, or its buyer would
+  // be told "delivered". While part of a delivered order is still out it stays
+  // DELIVERED (`ShopOfficeService.return`).
+  return: {
+    from: { INSTAPAY: ['SHIPPED', 'DELIVERED'], COD: ['DELIVERED'] },
+    to: 'RETURNED',
+  },
   // GUESS 2026-12-17: an order is cancelled only before it ships. Once the
-  // goods are with the courier it ends delivered or (COD) refused; a return
-  // after delivery is the existing sale return.
+  // goods are with the courier it ends delivered, refused (COD) or returned.
   cancel: {
     from: {
       INSTAPAY: ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID'],

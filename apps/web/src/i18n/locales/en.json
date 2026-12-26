@@ -2768,7 +2768,15 @@
     "ORDER_NOT_AWAITING_PAYMENT": "Order {order} is not waiting for a payment, so a proof cannot be sent for it.",
     "PROOF_EMPTY": "No file was sent.",
     "SOCIAL_LINK_INVALID": "That is not a page on {network}. Open your page there, copy its address and paste it here.",
-    "CONTACT_EMAIL_INVALID": "The store email is not a complete address, like name@example.com."
+    "CONTACT_EMAIL_INVALID": "The store email is not a complete address, like name@example.com.",
+    "SHOP_LOST_FEE_PAID": "The courier lost all of {order}, so nobody at the door paid the delivery fee. Say it was not paid, or correct the condition.",
+    "SHOP_CONDITION_REQUIRED": "Say what condition {order} came back in: something was wrong with it, so it is not taken as good.",
+    "SHOP_REFUND_CHANGED": "The money to send back for {order} is now {total} EGP: its sale changed. Check the amount and press again.",
+    "SHOP_RETURN_SEND_MONEY": "Send {total} EGP back to the buyer of {order} first, then say it was sent.",
+    "SHOP_SALE_STILL_OWES": "The sale for {order} still owes {owes} EGP, so there may be no money to send back. Record this return on the Sales page.",
+    "SHOP_RETURN_NOTHING": "Say what came back of {order}, and in what condition.",
+    "SHOP_FEE_NOT_WITH_US": "Nobody paid the delivery fee of {order}, or it was already given back.",
+    "SHOP_RETURN_WHOLE": "All of {order} comes back from the courier: say the condition of every unit still out. If the buyer kept part of it, press Delivered first."
   },
   "requests": {
     "tabs": {
@@ -3214,7 +3222,7 @@
       "CONFIRMED": "Confirmed — preparing",
       "SHIPPED": "Shipped",
       "DELIVERED": "Delivered",
-      "RETURNED": "Refused at the door",
+      "RETURNED": "Returned",
       "CANCELLED": "Cancelled",
       "EXPIRED": "Expired"
     },
@@ -4638,7 +4646,11 @@
       "reason": "Reason: {reason}",
       "loadFailed": "This order could not be loaded.",
       "actions": "Next step",
-      "noActions": "Nothing more to do on this order."
+      "noActions": "Nothing more to do on this order.",
+      "sentBack": "Sent back",
+      "cameBack": "What came back",
+      "feeSentBackToo": "The delivery fee was given back too.",
+      "feeGivenBack": "The delivery fee was given back too."
     },
     "ask": {
       "title": "Ask the buyer to confirm",
@@ -4663,7 +4675,8 @@
       "deliver": "Mark delivered",
       "deliverCod": "Delivered — cash received",
       "returned": "Refused at the door",
-      "cancel": "Cancel order"
+      "cancel": "Cancel order",
+      "return": "Return"
     },
     "back": "Back",
     "effect": {
@@ -4677,7 +4690,7 @@
       "shipPaid": "No money moves. {total} was already received by InstaPay.",
       "deliverCod": "Records {total} received in cash and marks the sale paid.",
       "deliverPaid": "No money moves. {total} was already received by InstaPay.",
-      "returned": "What the buyer has not already given back is returned on the sale and goes back on the shelf.",
+      "returned": "What has not already come back is returned on the sale. Good units go back on the shelf; damaged and lost ones do not.",
       "returnedClosed": "Everything already came back, so nothing is returned again: this only closes the order.",
       "cancelHold": "No money moves. The held units are released.",
       "cancelChecking": "No money is recorded in the books. The units go back on sale, and {buyer} is told what happened to their money.",
@@ -4685,7 +4698,8 @@
       "cancelSaleClosed": "No money moves. Everything already came back, so this only closes the order.",
       "cancelRefund": "Records a refund of {total}, sent back by InstaPay. The sale is returned and its units go back on the shelf.",
       "feeSplit": "The sale takes {subtotal} for the goods; the {fee} delivery fee is booked as other income beside it.",
-      "cashLess": "Less than the {total} it was ordered for: part of it came back, or its price was lowered."
+      "cashLess": "Less than the {total} it was ordered for: part of it came back, or its price was lowered.",
+      "return": "Records what came back on the sale, and the money you sent back for it."
     },
     "reasonLabel": "Reason — the buyer is told",
     "reasonTooShort": "Write the reason in a few words.",
@@ -4699,7 +4713,8 @@
       "NOT_PAID": "No, they would not pay",
       "required": "Say whether the buyer paid the delivery fee.",
       "recorded": "Records the {fee} delivery fee received in cash.",
-      "nothing": "No money is recorded."
+      "nothing": "No money is recorded.",
+      "lost": "The courier lost it, so no delivery fee is taken."
     },
     "moneyArrived": {
       "question": "Did the money arrive?",
@@ -4720,7 +4735,46 @@
     "reasonPh": {
       "payment-not-found": "No transfer of this amount arrived today",
       "cancel": "Buyer called to cancel; ordered by mistake",
-      "returned": "Buyer refused at the door; wrong size"
+      "returned": "Buyer refused at the door; wrong size",
+      "return": "The visor was cracked; wrong size"
+    },
+    "returnedAs": {
+      "REFUSED": "Refused at the door",
+      "LOST": "Lost by the courier"
+    },
+    "partReturned": "Part returned",
+    "cameBack": {
+      "question": "What came back?",
+      "allGood": "All of it, good",
+      "stays": "With the buyer",
+      "condition": {
+        "GOOD": "Good",
+        "DAMAGED": "Damaged",
+        "LOST": "Lost"
+      },
+      "rule": "Good units go back on the shelf. Damaged and lost ones never do, and their cost stays spent.",
+      "required": "Say what condition every unit came back in.",
+      "tooMany": "Only {out} went out and have not come back.",
+      "sayMore": "{count, plural, one {Say the condition of # more unit.} other {Say the condition of # more units.}}",
+      "allSaid": "Every unit is answered for.",
+      "withBuyer": "{count, plural, =0 {None left with the buyer.} one {# stays with the buyer.} other {# stay with the buyer.}}"
+    },
+    "returning": {
+      "record": "Record the return",
+      "whole": "It was not delivered, so all of it comes back. If the buyer kept part of it, press Mark delivered first.",
+      "nothingBack": "Say what came back.",
+      "sayEach": "Say what condition every unit came back in.",
+      "feeQuestion": "Give the {fee} delivery fee back too?",
+      "feeKeep": "No, keep it",
+      "feeGive": "Yes: faulty, or our mistake",
+      "feeRule": "It is given back when the item is faulty or the mistake is ours. Otherwise it is kept.",
+      "feeRequired": "Say whether the delivery fee is given back.",
+      "goods": "Goods",
+      "send": "To send back",
+      "sent": "I have sent {total} back to the buyer",
+      "amountLater": "The amount to send back shows here once the questions above are answered.",
+      "waitAmount": "The amount is still being worked out. Try again in a moment.",
+      "noAmount": "The amount could not be worked out. Try again."
     }
   },
   "website": {

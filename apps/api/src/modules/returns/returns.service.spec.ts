@@ -54,6 +54,8 @@ function world(order: Order) {
     saleItemId: string;
     qty: Prisma.Decimal;
     inventoryBatchId: string;
+    restocked?: boolean;
+    lost?: boolean;
   }[] = [];
   const fin: Fin[] = [];
   let n = 0;
@@ -154,7 +156,13 @@ function world(order: Order) {
   const audit = {
     log: jest.fn(() => Promise.resolve()),
   } as unknown as AuditService;
-  return { service: new ReturnsService(prisma, audit), returns, fin, order };
+  return {
+    service: new ReturnsService(prisma, audit),
+    returns,
+    returnItems,
+    fin,
+    order,
+  };
 }
 
 /** ORD-2026-00016 as it stood: one line of 2,000, paid in full. */
@@ -342,5 +350,57 @@ describe('a return on a credit note cannot credit more than is owed', () => {
     const r = await w.service.create(back(w.order, 1), 'actor');
     expect(r.data!.refundMethod).toBe('CASH');
     expect(refundsPaid(w.fin)).toEqual(['500.00']);
+  });
+});
+
+/**
+ * One line of a sale may come back in more than one condition (§24, "Return",
+ * 2026-12-27): the same sale line twice in one return. Each was checked against
+ * what was sold as if the other were not there, so 4 sold could come back as 8.
+ */
+describe('one line, said twice in one return', () => {
+  const split = (
+    order: Order,
+    ...units: { qty: number; restock?: boolean; lost?: boolean }[]
+  ) => ({
+    ...back(order, 1, 'CASH'),
+    items: units.map((u) => ({ saleItemId: 'line-1', ...u })),
+  });
+
+  it('part good, part damaged: together never more than was sold', async () => {
+    const w = world(shopOrder());
+    expect(
+      await refusal(
+        w.service.create(
+          split(w.order, { qty: 4 }, { qty: 1, restock: false }),
+        ),
+      ),
+    ).toMatchObject({
+      code: 'RETURN_EXCEEDS_RETURNABLE',
+      params: { returned: '4.000', returnable: '0.000' },
+    });
+    expect(w.returns).toHaveLength(0);
+  });
+
+  it('exactly what was sold goes through, each part as it was said', async () => {
+    const w = world(shopOrder());
+    await w.service.create(
+      split(
+        w.order,
+        { qty: 1 },
+        { qty: 2, restock: false },
+        // Lost: said to be restocked all the same, it is not.
+        { qty: 1, lost: true, restock: true },
+      ),
+    );
+    expect(refundsPaid(w.fin)).toEqual(['2000.00']);
+    expect(w.order.status).toBe('RETURNED');
+    expect(
+      w.returnItems.map((r) => [Number(r.qty), r.restocked, r.lost]),
+    ).toEqual([
+      [1, true, false],
+      [2, false, false],
+      [1, false, true],
+    ]);
   });
 });

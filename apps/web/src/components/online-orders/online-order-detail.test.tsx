@@ -96,11 +96,14 @@ describe('which buttons an order offers', () => {
     [{ paymentMethod: 'INSTAPAY', status: 'AWAITING_PAYMENT' }, ['cancel']],
     [{ paymentMethod: 'INSTAPAY', status: 'PAYMENT_SUBMITTED' }, ['payment-received', 'payment-not-found', 'cancel']],
     [{ paymentMethod: 'INSTAPAY', status: 'PAID' }, ['ship', 'cancel']],
-    [{ paymentMethod: 'INSTAPAY', status: 'SHIPPED' }, ['deliver']],
+    [{ paymentMethod: 'INSTAPAY', status: 'SHIPPED' }, ['deliver', 'return']],
     [{ paymentMethod: 'COD', status: 'AWAITING_CONFIRMATION' }, ['confirm', 'cancel']],
     [{ paymentMethod: 'COD', status: 'CONFIRMED' }, ['ship', 'cancel']],
     [{ paymentMethod: 'COD', status: 'SHIPPED' }, ['deliver', 'returned']],
-    [{ paymentMethod: 'COD', status: 'DELIVERED' }, []],
+    // Owner 2026-12-27: a return "can happen to any finished order".
+    [{ paymentMethod: 'COD', status: 'DELIVERED' }, ['return']],
+    [{ paymentMethod: 'INSTAPAY', status: 'DELIVERED' }, ['return']],
+    [{ paymentMethod: 'COD', status: 'RETURNED' }, []],
     [{ paymentMethod: 'INSTAPAY', status: 'CANCELLED' }, []],
     [{ paymentMethod: 'COD', status: 'EXPIRED' }, []],
   ];

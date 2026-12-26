@@ -707,6 +707,8 @@ model SaleReturn {
   saleOrder SaleOrder        @relation(fields: [saleOrderId], references: [id])
   creator   User?            @relation("CreatedSaleReturnUser", fields: [createdBy], references: [id])
   items     SaleReturnItem[]
+  /// The step of a shop order's history that recorded it (§24).
+  shopOrderEvents ShopOrderEvent[]
 
   @@map("sale_returns")
 }
@@ -729,6 +731,11 @@ model SaleReturnItem {
    * False when goods come back damaged and are written off instead.
    */
   restocked        Boolean @default(true)
+  /**
+   * Not restocked because it was lost, not damaged (§24, 2026-12-27). Never
+   * true on restocked units: a CHECK in the migration, which Prisma cannot express.
+   */
+  lost             Boolean @default(false)
 
   saleReturn     SaleReturn     @relation(fields: [saleReturnId], references: [id])
   saleItem       SaleItem       @relation(fields: [saleItemId], references: [id])
@@ -2409,11 +2416,15 @@ model ShopOrderEvent {
   /// The partner who moved it; null for the buyer and for the clock.
   byUserId    String?         @map("by_user_id") @db.Uuid
   at          DateTime        @default(now()) @db.Timestamptz()
+  /// The sale return this step recorded (§24, 2026-12-27). On a DELIVERED step: part of the order came back.
+  saleReturnId String?        @map("sale_return_id") @db.Uuid
 
-  shopOrder ShopOrder @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
-  by        User?     @relation("ShopOrderEventUser", fields: [byUserId], references: [id])
+  shopOrder  ShopOrder   @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  by         User?       @relation("ShopOrderEventUser", fields: [byUserId], references: [id])
+  saleReturn SaleReturn? @relation(fields: [saleReturnId], references: [id], onDelete: SetNull)
 
   @@index([shopOrderId, at])
+  @@index([saleReturnId])
   @@map("shop_order_events")
 }
 

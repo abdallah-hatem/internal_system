@@ -25,8 +25,21 @@ const TONE: Record<ShopOrderStatus, string> = {
   EXPIRED: 'bg-muted text-muted-foreground',
 };
 
-export function ShopStatusPill({ status, className }: { status: ShopOrderStatus; className?: string }) {
+type Ended = Pick<OfficeShopOrder, 'status'> & Partial<Pick<OfficeShopOrder, 'returnedAs'>>;
+
+/**
+ * An order's status in words. RETURNED ends an order three ways (§24, 2026-12-27) and each is said as what it was:
+ * refused at the door, lost by the courier, or returned.
+ */
+export function useShopStatusLabel(): (order: Ended) => string {
   const codeLabel = useCodeLabel();
+  const t = useTranslations('onlineOrders.returnedAs');
+  return ({ status, returnedAs }) =>
+    status === 'RETURNED' && returnedAs && returnedAs !== 'RETURNED' ? t(returnedAs) : codeLabel('shopOrderStatus', status);
+}
+
+export function ShopStatusPill({ status, returnedAs, className }: Ended & { className?: string }) {
+  const label = useShopStatusLabel();
   return (
     <span
       data-testid="shop-status"
@@ -37,7 +50,20 @@ export function ShopStatusPill({ status, className }: { status: ShopOrderStatus;
         className,
       )}
     >
-      {codeLabel('shopOrderStatus', status)}
+      {label({ status, returnedAs })}
+    </span>
+  );
+}
+
+/** Beside "Delivered": part of the order came back, with the Return button or by hand on the Sales page. */
+export function PartReturnedPill() {
+  const t = useTranslations('onlineOrders');
+  return (
+    <span
+      data-testid="part-returned"
+      className="inline-flex items-center whitespace-nowrap rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning"
+    >
+      {t('partReturned')}
     </span>
   );
 }

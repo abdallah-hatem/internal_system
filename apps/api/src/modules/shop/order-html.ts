@@ -12,7 +12,12 @@ export type Receipt = Pick<
   | 'deliveryFeeEgp'
   | 'totalEgp'
   | 'reason'
-> & { locale: string };
+  | 'returnedAs'
+> & {
+  locale: string;
+  /** This email is about part of a delivered order coming back (§24, 2026-12-27). */
+  partReturn?: boolean;
+};
 
 const headings: Record<ShopOrderStatus, [string, string, number]> = {
   AWAITING_PAYMENT: ['Complete your payment', 'أكمل الدفع', 1],
@@ -26,6 +31,17 @@ const headings: Record<ShopOrderStatus, [string, string, number]> = {
   CANCELLED: ['Order cancelled', 'أُلغي طلبك', 0],
   EXPIRED: ['Order expired', 'انتهت مهلة الطلب', 0],
 };
+/** The heading of the email: the order's status, except where that says the wrong thing. */
+function headingOf(order: Receipt): [string, string] {
+  if (order.partReturn) {
+    return ['Part of your order came back', 'عاد إلينا جزء من طلبك'];
+  }
+  if (order.returnedAs === 'LOST') {
+    return ['Order lost on the way', 'فُقد طلبك أثناء الشحن'];
+  }
+  const [en, ar] = headings[order.status];
+  return [en, ar];
+}
 const escapeHtml = (value: string) =>
   value
     .replaceAll('&', '&amp;')
@@ -83,7 +99,8 @@ export function orderText(order: Receipt, message: string, site?: string) {
 export function orderHtml(order: Receipt, message: string, site?: string) {
   const ar = order.locale !== 'en';
   const t = (en: string, arabic: string) => (ar ? arabic : en);
-  const [en, arabic, step] = headings[order.status];
+  const [en, arabic] = headingOf(order);
+  const step = headings[order.status][2];
   const payment = order.status === 'AWAITING_PAYMENT';
   const retry = payment && order.reason;
   const head = retry ? t('Check your transfer', 'راجع التحويل') : t(en, arabic);

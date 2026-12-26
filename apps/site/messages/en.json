@@ -408,7 +408,10 @@
     "whatNextTitle": "What happens next",
     "next4Title": "It reaches you",
     "next4Body": "Nothing to pay at the door: it is already paid.",
-    "helpTitleOrder": "Questions about your order?"
+    "helpTitleOrder": "Questions about your order?",
+    "cameBack": "Returned from this order",
+    "sentBack": "We sent <amount></amount> back to you.",
+    "sentBackWithFee": "We sent <amount></amount> back to you, the delivery fee included."
   },
   "confirm": {
     "title": "Confirm your order",
@@ -468,7 +471,11 @@
     "CONFIRMEDBody": "Confirmed. We’re preparing your order. Track shipping here or by email if you provided an address.",
     "PAIDBody": "Your payment arrived. We are preparing the order and will message you when it ships.",
     "SHIPPEDBodyCod": "On its way. Have {amount} ready in cash for the courier.",
-    "SHIPPEDBodyInstapay": "On its way. It is paid, so there is nothing to pay at the door."
+    "SHIPPEDBodyInstapay": "On its way. It is paid, so there is nothing to pay at the door.",
+    "LOST": "Lost on the way",
+    "LOSTBody": "The courier lost this order, so it will not reach you. You have nothing to pay.",
+    "LOSTBodyPaid": "The courier lost this order, so it will not reach you.",
+    "RETURNEDBodyAfter": "This order came back to us."
   },
   "trip": {
     "PLACED": "Placed",

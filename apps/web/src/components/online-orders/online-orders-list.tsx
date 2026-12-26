@@ -23,13 +23,13 @@ import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
 import { useServerList } from '@/lib/server-list';
-import { SHOP_ORDERS_KEY, isPaidLate, needsAction } from '@/lib/shop-orders';
+import { SHOP_ORDERS_KEY, isPaidLate, needsAction, partReturned } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
 import { AskedPill } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail, governorateName } from './online-order-detail';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
-import { PaidLatePill, ShopStatusPill } from './shop-status-pill';
+import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
 import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter } from './status-filters';
 
 /**
@@ -47,6 +47,7 @@ export function OnlineOrdersList() {
   const tc = useTranslations('common');
   const locale = useLocale();
   const codeLabel = useCodeLabel();
+  const statusLabel = useShopStatusLabel();
   const apiError = useApiError();
   const { formatDate } = useDateFormat();
   const searchParams = useSearchParams();
@@ -230,7 +231,8 @@ export function OnlineOrdersList() {
                     )}
                   >
                     <span id={`order-summary-${o.id}`} className="sr-only">
-                      {o.buyerName} · {codeLabel('shopOrderStatus', o.status)} ·{' '}
+                      {o.buyerName} · {statusLabel(o)} ·{' '}
+                      {partReturned(o) && `${t('partReturned')} · `}
                       {isPaidLate(o) && `${t('paidLate')} · `}
                       <Money value={o.totalEgp} />
                     </span>
@@ -273,7 +275,8 @@ export function OnlineOrdersList() {
                       )}
                     </span>
                     <span className="col-start-2 row-start-1 flex min-w-0 flex-col items-end gap-1 text-xs @min-[55rem]:col-auto @min-[55rem]:row-auto @min-[55rem]:max-w-none @min-[55rem]:items-start">
-                      <ShopStatusPill status={o.status} className="whitespace-normal text-start" />
+                      <ShopStatusPill status={o.status} returnedAs={o.returnedAs} className="whitespace-normal text-start" />
+                      {partReturned(o) && <PartReturnedPill />}
                       <PaidLatePill order={o} />
                       <AskedPill order={o} />
                       <HoldLeft order={o} compact withLabel />
