@@ -46,18 +46,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16-alpine
-        env:
-          POSTGRES_DB: motorcycle_parts
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d motorcycle_parts"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motorcycle_parts
       JWT_SECRET: ci-only-throwaway-value-not-used-outside-continuous-integration
@@ -74,6 +62,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Database server
+        run: scripts/ci-postgres.sh motorcycle_parts
 
       - uses: actions/setup-node@v4
         with:
@@ -176,13 +167,6 @@ jobs:
             curl -fsS http://localhost:3000 >/dev/null && break
             sleep 2
           done
-
-      # The e2e setup snapshots and reseeds through `docker exec` on
-      # DB_CONTAINER (tests/support/env.ts), `motorcycle_parts_db` on a
-      # developer's machine; GitHub names the service container itself, so the
-      # suite stopped before any test ran. Hand it the service's real id.
-      - name: Name the database container for the e2e setup
-        run: echo "DB_CONTAINER=${{ job.services.postgres.id }}" >> "$GITHUB_ENV"
 
       - name: End-to-end tests
         id: e2e
@@ -305,17 +289,6 @@ jobs:
   shop-orders:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16-alpine
-        env:
-          POSTGRES_DB: motorcycle_parts_shop_ci
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d motorcycle_parts_shop_ci"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/motorcycle_parts_shop_ci
       JWT_SECRET: ci-only-throwaway-value-not-used-outside-continuous-integration
@@ -330,6 +303,9 @@ jobs:
       FAKE_INBOX: /tmp/shop-inbox.jsonl
     steps:
       - uses: actions/checkout@v4
+
+      - name: Database server
+        run: scripts/ci-postgres.sh motorcycle_parts_shop_ci
 
       - uses: actions/setup-node@v4
         with:
@@ -380,10 +356,10 @@ jobs:
 
       - name: Shop orders, races, pictures and emails
         working-directory: apps/site
-        run: DB_CONTAINER="${{ job.services.postgres.id }}" npm run test:e2e:real
+        run: npm run test:e2e:real
 
       - name: The books after it all
-        run: DB=motorcycle_parts_shop_ci CONTAINER="${{ job.services.postgres.id }}" scripts/check-data.sh
+        run: DB=motorcycle_parts_shop_ci CONTAINER="$DB_CONTAINER" scripts/check-data.sh
 
       - uses: actions/upload-artifact@v4
         if: failure()

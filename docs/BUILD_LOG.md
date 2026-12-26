@@ -3,6 +3,16 @@
 `prod` is production and the repository's main branch; the server releases every push to it. `master` and `dev` hold the old Vercel office. Push only with explicit permission.
 
 ## Current stage
+
+### One-month warranty, tried at the door (owner, 2026-12-26: "add a one month warranty", "you can test it at door so 14 days return is not logical remove it")
+
+- **Built on `feature/warranty`, not pushed.** The Delivery & returns page in both languages, the line under a product's price,
+  §24. Tests: `shop-pages.spec.ts` (5 of 16 fail on the old text), a browser test, `shop-copy.db` 5/5.
+- **When it ships:** the saved page texts change too, in the live and the practice database (`deliveryReturnsEn/Ar`), only
+  where they are still ours.
+- **OPEN for the owner:** Law 181 of 2018 lets an online buyer send an item back within 14 days (§24); the courier has to
+  allow the box to be opened.
+- With it: the GitHub jobs take their database image from the first of three sources that gives it.
 ### 2026-12-25 — A cash order is confirmed on WhatsApp: built, practice shop only
 
 Owner: "once order placed we dont call to confirm i guess its better to send a whatsapp message and the user presses
