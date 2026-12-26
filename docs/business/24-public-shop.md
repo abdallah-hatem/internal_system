@@ -231,6 +231,11 @@ own pages (Search Central and the Merchant Center product data specification), r
     that is switched on. The product page itself still says nothing about delivery (owner 2026-12-26).
   - **The return policy is left out** until a lawyer has read the rule (see the open point above). Google would like it; saying
     a wrong one is worse. No reviews or ratings either: the shop has none.
+- **Speed**, measured 2026-12-27 on a phone's screen, slow 4G and a slow processor: the largest thing on screen shows after
+  1.2 s on the home page, 1.0 s on a category and 1.2 s on a product (Google asks for 2.5), and nothing moves while it loads
+  (the home page's search box used to push the page down: 0.050, now 0.001; Google asks for 0.1). The scripts are 318 KB
+  there. The largest part that is not needed is 93 KB of the library that checks forms (zod), which comes with any constant
+  read from `packages/shared`; splitting that package would remove it. Not done here.
 
 ### The cart
 

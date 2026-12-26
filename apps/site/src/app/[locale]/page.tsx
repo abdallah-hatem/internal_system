@@ -56,7 +56,8 @@ export default async function HomePage({ params }: Props) {
       <JsonLd things={shopAndSite(config)} />
       <FontsAhead files={fontsAhead.home(locale)} />
       <div className="wrap only-ph home-search">
-        <Suspense fallback={null}><SearchBox variant="hero" /></Suspense>
+        {/* The box reads the address, so it comes with the scripts: its place is kept, or all below it would jump down. */}
+        <Suspense fallback={<div className="h-srch" aria-hidden="true" />}><SearchBox variant="hero" /></Suspense>
       </div>
       <Hero title={title} lead={lead} />
       <HomeBanners banners={banners} swipe />
