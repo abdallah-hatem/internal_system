@@ -1,0 +1,24 @@
+.guide-list { display: grid; gap: 12px; }
+.guide-list > li { position: relative; }
+.guide-list :is(h2, h3) { font: 800 18px/1.4 var(--ui); overflow-wrap: anywhere; }
+/* The whole card is pressed, and only the title is read out as the link. */
+.guide-list a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.guide-list a:focus-visible { outline: none; }
+.guide-list > li:has(a:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
+.guide-list p { margin-top: 6px; color: var(--fg2); font-size: 15px; line-height: 1.7; }
+.guide-day { margin-top: 6px; color: var(--mut); font-size: 13px; }
+.guide-end { padding-block: 40px 0; }
+.guide-hint { padding-bottom: 64px; }
+.guide-hint p { color: var(--fg2); font-size: 15px; }
+.guide-hint ul { max-width: 72ch; }
+.guide-hint li + li { border-top: 1px solid var(--line); }
+.guide-hint a { display: flex; align-items: center; min-height: 48px; padding-block: 8px; font-weight: 700; line-height: 1.5; text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 4px; }
+/* It stands right under the products. */
+.catalogue:has(+ .guide-hint) { padding-bottom: 32px; }
+@media (min-width: 900px) {
+  .guide-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .guide-list :is(h2, h3) { font-size: 20px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .guide-list > li:hover { border-color: var(--red); }
+}

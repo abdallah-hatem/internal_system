@@ -136,6 +136,10 @@
       "terms": {
         "title": "Terms of buying",
         "description": "The terms of buying from S&F Moto: prices in Egyptian pounds, paying by InstaPay or in cash, changing or cancelling an order, and returns."
+      },
+      "guides": {
+        "title": "How to choose and fit motorcycle gear",
+        "description": "Short guides from S&F Moto: how to choose a helmet headset or a leg bag, how to fit it, and what the numbers on the box mean."
       }
     }
   },
@@ -588,5 +592,14 @@
     "thisProduct": "this product",
     "SHOP_CONFIRM_SOLD_OUT": "Sorry, {product} is no longer available. We will contact you about your order, or you can cancel it here.",
     "SHOP_CONFIRM_FAILED": "Your order could not be confirmed just now. Try again, or write to us on WhatsApp."
+  },
+  "guides": {
+    "title": "Guides",
+    "lead": "What riders ask before they buy, and after.",
+    "updated": "Last updated {date}",
+    "products": "In the shop",
+    "seeAll": "See all",
+    "others": "Other guides",
+    "unsure": "Not sure which one? Read:"
   }
 }

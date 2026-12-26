@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../../mock/data.ts';
 import { SITE_ROOT } from '@/test/buyer-text';
 import { y30 } from '@/test/fixtures';
+import { GUIDES } from '@/content/guides';
 import { CATEGORY_ART } from './category-art';
-import { categoryCard, pageCard, productPicture, SHARE_PAGES } from './share-picture';
+import { categoryCard, guideCard, pageCard, productPicture, SHARE_PAGES } from './share-picture';
 import { webpSize } from './webp-size';
 
 const file = (url: string) => join(SITE_ROOT, 'public', url);
@@ -18,6 +19,7 @@ function jpegSize(b: Buffer) {
 describe.each(['ar', 'en'] as const)('the cards for a shared link (%s)', (locale) => {
   const cards = [
     ...SHARE_PAGES.map((p) => pageCard(p, locale, p)),
+    ...GUIDES.map((g) => guideCard(g.slug, locale, g.slug)),
     ...CATEGORY_ART.map((a) => ({ url: `/images/share/kind-${a.kind}-${locale}.jpg`, width: 1200, height: 630 })),
   ];
   it.each(cards.map((c) => [c.url, c] as const))('%s is there, of the size it says, and light enough for a chat', (url, c) => {
@@ -28,7 +30,7 @@ describe.each(['ar', 'en'] as const)('the cards for a shared link (%s)', (locale
 });
 
 it('nothing drawn is left behind that no page uses', () => {
-  const used = new Set(['ar', 'en'].flatMap((l) => [...SHARE_PAGES, ...CATEGORY_ART.map((a) => `kind-${a.kind}`)].map((n) => `${n}-${l}.jpg`)));
+  const used = new Set(['ar', 'en'].flatMap((l) => [...SHARE_PAGES, ...CATEGORY_ART.map((a) => `kind-${a.kind}`), ...GUIDES.map((g) => `guide-${g.slug}`)].map((n) => `${n}-${l}.jpg`)));
   expect(readdirSync(file('/images/share')).filter((f) => !used.has(f))).toEqual([]);
 });
 

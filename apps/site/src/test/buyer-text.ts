@@ -5,7 +5,8 @@ import ts from 'typescript';
 /** Where the words a buyer reads live, for the guards that scan them (no-hold-words, msa-words). */
 export const SITE_ROOT = join(__dirname, '..', '..');
 
-export type Text = { where: string; text: string };
+/** `field`: the names of the object fields a literal stands in, outermost first ("searchAr.title"). */
+export type Text = { where: string; text: string; field?: string };
 
 /** Every string in a message file, with its key path. */
 export function messageStrings(value: unknown, path: string, out: Text[] = []): Text[] {
@@ -31,14 +32,15 @@ export function sourceFiles(dir: string): string[] {
 export function literals(file: string): Text[] {
   const src = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const out: Text[] = [];
-  const visit = (node: ts.Node) => {
+  const visit = (node: ts.Node, field: string) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
     if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       const { line } = src.getLineAndCharacterOfPosition(node.getStart(src));
-      out.push({ where: `${relative(SITE_ROOT, file)}:${line + 1}`, text: node.text });
+      out.push({ where: `${relative(SITE_ROOT, file)}:${line + 1}`, text: node.text, ...(field && { field }) });
     }
-    ts.forEachChild(node, visit);
+    const inside = ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) ? [field, node.name.text].filter(Boolean).join('.') : field;
+    ts.forEachChild(node, (child) => visit(child, inside));
   };
-  visit(src);
+  visit(src, '');
   return out;
 }

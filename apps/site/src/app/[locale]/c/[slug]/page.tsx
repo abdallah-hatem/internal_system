@@ -3,6 +3,7 @@ import { CatalogueSkeleton } from '@/components/shop/shop-skeletons';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { GuideHint } from '@/components/guides/guide-hint';
 import { Catalogue, catalogueAddress, readCatalogueParams } from '@/components/shop/catalogue';
 import type { Locale } from '@/i18n/routing';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
@@ -54,6 +55,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         basePath={`/c/${category.slug}`}
         title={pick(locale, category.name, category.nameAr)}
       />
+      {/* With the products, so that it never stands under their empty places and is pushed down. */}
+      <GuideHint category={category.slug} />
     </Suspense>
   );
 }

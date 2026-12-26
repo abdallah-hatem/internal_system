@@ -1,4 +1,5 @@
 import { EGYPT_GOVERNORATES, shopDeliveryDays, type ShopCategory, type ShopConfig, type ShopProduct } from '@sf/shared';
+import type { Guide } from '@/content/guides';
 import type { Locale } from '@/i18n/routing';
 import { internationalNumber, pick, productName, siteUrl } from './localise';
 import { fromPiastres, toPiastres } from './money';
@@ -143,6 +144,23 @@ export function product(locale: Locale, p: ShopProduct, config: Fees): Thing {
       seller: theShop(),
       ...(deliveryForAll(config) && { shippingDetails: { '@type': 'OfferShippingDetails', hasShippingService: { '@id': deliveryId() } } }),
     },
+  };
+}
+
+/** A guide, written by the shop. It names the day its words last changed; the day it was first shown is not kept. */
+export function article(locale: Locale, g: Guide, picture: string): Thing {
+  const url = absolute(locale, `/guides/${g.slug}`);
+  return {
+    '@type': 'Article',
+    '@id': `${url}#article`,
+    headline: g.title[locale],
+    description: g.description[locale],
+    image: [`${siteUrl()}${picture}`],
+    inLanguage: locale,
+    dateModified: g.updated,
+    author: theShop(),
+    publisher: theShop(),
+    mainEntityOfPage: url,
   };
 }
 

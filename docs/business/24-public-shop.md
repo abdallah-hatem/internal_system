@@ -193,7 +193,7 @@ own pages (Search Central and the Merchant Center product data specification), r
 
 - **The site map** (`/sitemap.xml`) is made when it is asked for: every page, every category with a product in it, every
   product with its photos, in both languages. When the API does not answer it fails, so a search engine keeps the list it has;
-  it never shows a shop without products. It names no date of change, since the shop does not keep one for a product.
+  it never shows a shop without products. It names no date of change, since the shop does not keep one for a product; only a guide has one.
 - **What a result says.** Every public page has its own title (up to 60 letters) and description (up to 155), in both
   languages: `lib/search-text.ts`, words in the `search` part of the messages. A product is its name and what it is for; its
   description is the owner's, completed from its specifications, the ways to pay and the warranty when it is short. A category
@@ -238,6 +238,16 @@ own pages (Search Central and the Merchant Center product data specification), r
   never an empty or half file, when the API does not answer, when nothing can be listed and during maintenance: Google takes
   off what a file leaves out. GUESS: a product without a photo is left out, since Google takes none; "Only a few left" is in
   stock; delivery is the highest fee, as above, and only while the fees are really on. No page leads to it.
+- **Guides** (`/guides`, five to begin with; texts approved 2026-12-27, in `apps/site/src/content/guides.ts`): what riders ask
+  before they buy, in both languages: choosing a helmet headset, comparing four of them, fitting one, what IPX6 and IP67 mean,
+  choosing a leg bag. No prices, and nothing about what is in stock. Under a guide stand up to four products of its category
+  that can be ordered today, then the other guides; under a category's products, "Not sure which one? Read: …". They are in the
+  footer and the site map. A new one is an entry in that file and one run of `scripts/share-cards.mjs`.
+  - A guide says the day its words last changed, and that day is changed only with the words. A search engine reads the shop as
+    its writer.
+  - GUESS: the section is called «أدلة ونصائح» / "Guides"; a guide whose category does not exist shows no products. An Arabic
+    guide has a second title and description for search engines alone where «موتوسيكل» is natural (`searchAr`); the guide itself
+    says «دراجة نارية».
 - **Speed**, measured 2026-12-27 on a phone's screen, slow 4G and a slow processor: the largest thing on screen shows after
   1.2 s on the home page, 1.0 s on a category and 1.2 s on a product (Google asks for 2.5), and nothing moves while it loads
   (the home page's search box used to push the page down: 0.050, now 0.001; Google asks for 0.1). The scripts are 318 KB

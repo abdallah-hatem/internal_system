@@ -21,6 +21,7 @@ const PAGES = [
   ['/products', 'nav.shop'],
   ['/track', 'nav.track'],
   ['/delivery-returns', 'footer.deliveryReturns'],
+  ['/guides', 'guides.title'],
   ['/about', 'footer.about'],
   ['/terms', 'footer.terms'],
   ['/privacy', 'footer.privacy'],

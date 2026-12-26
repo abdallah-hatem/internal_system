@@ -85,7 +85,7 @@ test('every page of the site map, in both languages, is one a search engine can 
   expect(status).toBe(200);
   const urls = entries.map((e) => e.url);
   expect(new Set(urls).size).toBe(urls.length);
-  for (const must of ['/ar', '/en', '/ar/products', '/ar/c/headsets', '/en/p/y30-headset', '/ar/about', '/en/track']) expect(urls).toContain(`${named}${must}`);
+  for (const must of ['/ar', '/en', '/ar/products', '/ar/c/headsets', '/en/p/y30-headset', '/ar/about', '/en/track', '/ar/guides', '/en/guides/choose-helmet-headset']) expect(urls).toContain(`${named}${must}`);
   for (const never of ['cart', 'checkout', 'account', 'order', 'confirm', 'product-preview', '?']) expect(urls.filter((u) => u.includes(never))).toEqual([]);
 
   const titles = new Map<string, string>();
@@ -135,6 +135,14 @@ test('every page of the site map, in both languages, is one a search engine can 
         for (const i of items) expect(urls).toContain(i.url);
         // And there is a link a search engine can follow to each.
         for (const i of items) expect(said.links).toContain(i.url.slice(named.length));
+      }
+      if (rest.startsWith('/guides/')) {
+        const [guide] = of(said.things, 'Article');
+        expect(guide!.headline).toBe(said.h1[0]);
+        expect(guide!.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect((guide!.author as Thing).url).toBe(`${named}/`);
+        for (const i of guide!.image as string[]) expect(i).toBe(said.og.image);
+        expect(of(said.things, 'BreadcrumbList')).toHaveLength(1);
       }
       if (rest.startsWith('/p/')) {
         const products = of(said.things, 'Product');
@@ -195,7 +203,7 @@ test('an address has one spelling, and what is not there says so in its language
     expect(res.headers().location!.replace(/^https?:\/\/[^/]+/, ''), from).toBe(to);
   }
   for (const [l, title] of [['ar', 'الصفحة غير موجودة'], ['en', 'Page not found']] as const) {
-    for (const path of ['p/never-was', 'c/never-was', 'never-was', 'never/was', 'p/%E0%A4%A']) {
+    for (const path of ['guides/never-was', 'p/never-was', 'c/never-was', 'never-was', 'never/was', 'p/%E0%A4%A']) {
       const said = await read(page, `/${l}/${path}`);
       expect(said.status, `/${l}/${path}`).toBe(404);
       expect(said.titles[0], `/${l}/${path}`).toContain(title);

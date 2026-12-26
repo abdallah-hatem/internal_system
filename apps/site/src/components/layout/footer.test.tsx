@@ -35,16 +35,16 @@ describe('the logo', () => {
 });
 
 describe('the pages', () => {
-  it('are the six, in this order', () => {
+  it('are the seven, in this order', () => {
     show();
     expect(pages()).toEqual([
       ['Shop', '/products'], ['Track order', '/track'], ['Delivery & returns', '/delivery-returns'],
-      ['About us', '/about'], ['Terms', '/terms'], ['Privacy', '/privacy'],
+      ['Guides', '/guides'], ['About us', '/about'], ['Terms', '/terms'], ['Privacy', '/privacy'],
     ]);
   });
   it('in Arabic too, with the line that says who we are', () => {
     const c = show({}, 'ar');
-    expect(pages().map(([name]) => name)).toEqual(['المتجر', 'تتبّع طلبك', 'التوصيل والإرجاع', 'من نحن', 'الشروط', 'الخصوصية']);
+    expect(pages().map(([name]) => name)).toEqual(['المتجر', 'تتبّع طلبك', 'التوصيل والإرجاع', 'أدلة ونصائح', 'من نحن', 'الشروط', 'الخصوصية']);
     expect(c.querySelector('.ft-us')).toHaveTextContent('نستورد قطع الدراجات النارية وإكسسواراتها بأنفسنا، ونوصّلها إلى جميع محافظات مصر.');
   });
 });
@@ -64,7 +64,7 @@ describe('how to reach the shop', () => {
     const c = show(nobody);
     expect(outside()).toEqual([]);
     expect(c.querySelector('.ft-talk, .ft-call, .ft-write, .social')).toBeNull();
-    expect(pages()).toHaveLength(6);
+    expect(pages()).toHaveLength(7);
   });
   it('blank spaces are not a phone number or an email', () => {
     show({ ...nobody, phoneNumber: '   ', contactEmail: '  ' });

@@ -1,4 +1,5 @@
 import { EGYPT_GOVERNORATES, type ShopCategory, type ShopConfig, type ShopProduct } from '@sf/shared';
+import type { Guide } from '@/content/guides';
 import type { Locale } from '@/i18n/routing';
 import { saysKind } from './category-art';
 import { paymentMethods } from './checkout-rules';
@@ -161,9 +162,16 @@ export function productText(t: SearchWords, locale: Locale, config: Said, p: Sho
 }
 
 export type InfoPage = 'about' | 'delivery-returns' | 'privacy' | 'terms';
-export const infoText = (t: SearchWords, page: InfoPage): SearchText => ({
+export const infoText = (t: SearchWords, page: InfoPage | 'guides'): SearchText => ({
   title: t(`pages.${page}.title`).includes(SHOP_NAME) ? t(`pages.${page}.title`) : withShop(t(`pages.${page}.title`)),
   description: t(`pages.${page}.description`),
 });
+
+/** The guide's own words, but for the Arabic ones written for a search engine. */
+export function guideText(locale: Locale, g: Guide): SearchText {
+  const said = locale === 'ar' ? g.searchAr : undefined;
+  const heading = said?.title ?? g.title[locale];
+  return { title: title(withShop(heading), heading), description: said?.description ?? g.description[locale] };
+}
 
 export const trackText = (t: SearchWords): SearchText => ({ title: withShop(t('trackTitle')), description: t('trackDescription') });

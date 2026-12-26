@@ -1,6 +1,7 @@
 import type { ShopProduct } from '@sf/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../../mock/data.ts';
+import { GUIDES } from '@/content/guides';
 import { screws, y30 } from '@/test/fixtures';
 import { api, ApiError } from '@/lib/api';
 import { siteUrl } from '@/lib/localise';
@@ -41,8 +42,11 @@ describe('the site map', () => {
     expect(paths.filter((u) => /cart|checkout|order|confirm|account|preview/.test(u))).toEqual([]);
   });
 
-  it('names no date of change: the shop does not know one', async () => {
-    expect((await sitemap()).filter((r) => r.lastModified || r.changeFrequency || r.priority)).toEqual([]);
+  it('names no date of change but a guide its own: the shop does not know another', async () => {
+    const rows = await sitemap();
+    expect(rows.filter((r) => r.changeFrequency || r.priority)).toEqual([]);
+    const dated = rows.filter((r) => r.lastModified).map((r) => [r.url.slice(base.length), r.lastModified]);
+    expect(dated).toEqual(GUIDES.flatMap((g) => ['ar', 'en'].map((l) => [`/${l}/guides/${g.slug}`, g.updated])));
   });
 
   it('carries the photos, with what would break the file escaped', async () => {

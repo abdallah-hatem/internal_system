@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const site = (path) => new URL(`../${path}`, import.meta.url);
-const font = (file) => `url(data:font/woff2;base64,${readFileSync(site(`src/fonts/${file}.woff2`)).toString('base64')})`;
+export const font = (file) => `url(data:font/woff2;base64,${readFileSync(site(`src/fonts/${file}.woff2`)).toString('base64')})`;
 
 export const picture = (path) => `data:image/webp;base64,${readFileSync(site(`public/images/${path}`)).toString('base64')}`;
 export const messages = (locale) => JSON.parse(readFileSync(site(`messages/${locale}.json`), 'utf8'));

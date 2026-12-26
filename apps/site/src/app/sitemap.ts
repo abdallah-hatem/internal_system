@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { GUIDES } from '@/content/guides';
 import { LOCALES } from '@/i18n/routing';
 import { allProducts } from '@/lib/all-products';
 import { api, CATALOGUE_REVALIDATE } from '@/lib/api';
@@ -14,18 +15,19 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Every page a search engine may show, in both languages, each naming its other-language twin (hreflang). When the API
- * does not answer this fails, so that a search engine keeps the list it has. No date of change: the shop does not know
- * when a product was last changed, and Google stops reading dates that are wrong.
+ * does not answer this fails, so that a search engine keeps the list it has. Only a guide has a date of change: the shop
+ * does not know when a product was last changed, and Google stops reading dates that are wrong.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const [categories, products] = await Promise.all([api.categories({ revalidate: CATALOGUE_REVALIDATE }), allProducts()]);
   // Next writes addresses as they are, and one bare & would make the whole file unreadable.
-  const entry = (path: string, images: string[] = []): MetadataRoute.Sitemap =>
+  const entry = (path: string, images: string[] = [], lastModified?: string): MetadataRoute.Sitemap =>
     LOCALES.map((l) => ({
       url: xmlText(`${base}/${l}${path}`),
       alternates: { languages: Object.fromEntries(Object.entries(languages(path, base)).map(([k, v]) => [k, xmlText(v)])) },
       ...(images.length > 0 && { images: images.map(xmlText) }),
+      ...(lastModified && { lastModified }),
     }));
   return [
     ...entry(''),
@@ -33,6 +35,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // One with nothing in it is not worth a reader's visit; it comes back with its first product.
     ...categories.filter((c) => c.productCount > 0).flatMap((c) => entry(`/c/${c.slug}`)),
     ...products.flatMap((p) => entry(`/p/${p.slug}`, p.images)),
+    ...entry('/guides'),
+    ...GUIDES.flatMap((g) => entry(`/guides/${g.slug}`, [], g.updated)),
     ...['/about', '/delivery-returns', '/privacy', '/terms', '/track'].flatMap((path) => entry(path)),
   ];
 }

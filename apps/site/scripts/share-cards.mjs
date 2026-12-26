@@ -1,11 +1,13 @@
 /**
  * Draws the picture a chat or a social page shows when a link to the shop is shared (§24, "Being found on Google"), one a
  * page and language, into public/images/share. A category has the picture of its kind (lib/category-art.ts), so a new one
- * needs nothing drawn; so does a product with no photo. Pictures say what the page is, in the words of the page: nothing
+ * needs nothing drawn; so does a product with no photo. A guide has its title over the picture of what it is about. Pictures say what the page is, in the words of the page: nothing
  * that can change, such as a price. Run it again after changing the words: node scripts/share-cards.mjs
  */
 import { mkdirSync } from 'node:fs';
-import { card, draw, LANGUAGES, LOGO, messages, picture } from './card.mjs';
+import { GUIDES } from '../src/content/guides.ts';
+import { categoryArt } from '../src/lib/category-art.ts';
+import { card, draw, font, LANGUAGES, LOGO, messages, picture } from './card.mjs';
 
 /** The kinds of lib/category-art.ts, by the name of their file. */
 const KINDS = {
@@ -32,10 +34,13 @@ p{font-size:${locale === 'ar' ? 40 : 46}px;line-height:1.3;color:#c9cdd6;font-we
 /* Leaves room for a title on two lines. */
 .art.low{height:250px}.art.low img{max-height:250px}
 .art.many img{max-height:240px;max-width:270px}
-.glow{bottom:120px;height:420px}`;
+.glow{bottom:120px;height:420px}
+/* A guide's title is a sentence, and an Arabic one has names in Latin letters. */
+h1.long{font-size:${locale === 'ar' ? 58 : 72}px;max-width:860px;text-wrap:balance}
+@font-face{font-family:Cairo;font-weight:200 1000;src:${font('cairo-latin-wght-normal')};unicode-range:U+0000-00FF}`;
 
 const drawn = (locale, title, files, low = title.length > 24 ? ' low' : '') =>
-  card(LANGUAGES[locale], `${css(locale)}main{gap:18px}`, `<div class="with">${LOGO}</div><div class="art${files.length > 1 ? ' many' : low}">${files.map((f) => `<img src="${picture(f)}">`).join('')}</div><h1>${title}</h1>`);
+  card(LANGUAGES[locale], `${css(locale)}main{gap:18px}`, `<div class="with">${LOGO}</div><div class="art${files.length > 1 ? ' many' : low}">${files.map((f) => `<img src="${picture(f)}">`).join('')}</div><h1${title.length > 36 ? ' class="long"' : ''}>${title}</h1>`);
 const written = (locale, title, line = '') => card(LANGUAGES[locale], css(locale), `${LOGO}<h1 class="big">${title}</h1>${line && `<p>${line}</p>`}`);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -48,6 +53,8 @@ await draw(
       home: drawn(locale, at(['Motorcycle accessories in Egypt', 'إكسسوارات الدراجات النارية في مصر']), ['headset-cutout.webp']),
       products: drawn(locale, esc(m.products.title), ['categories/bag.webp', 'headset-cutout.webp', 'categories/phone-holder.webp']),
       ...Object.fromEntries(['about', 'delivery-returns', 'privacy', 'terms'].map((p) => [p, written(locale, esc(m.pages[p]))])),
+      guides: drawn(locale, esc(m.guides.title), ['headset-cutout.webp', 'categories/bag.webp']),
+      ...Object.fromEntries(GUIDES.map((g) => [`guide-${g.slug}`, drawn(locale, esc(g.title[locale]), [`categories/${categoryArt({ slug: g.category ?? '', name: '', nameAr: '' }).kind}.webp`])])),
       track: written(locale, esc(m.track.title)),
       ...Object.fromEntries(Object.entries(KINDS).map(([kind, title]) => [`kind-${kind}`, drawn(locale, esc(at(title)), [`categories/${kind}.webp`])])),
     };

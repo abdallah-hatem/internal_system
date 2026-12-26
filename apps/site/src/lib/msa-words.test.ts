@@ -18,8 +18,8 @@ import { literals, readMessages, SITE_ROOT, sourceFiles, type Text } from '@/tes
  * anything" rule is not used on purpose — بتوصيل، بيانات، هنا، هيئة are MSA.
  *
  * One exception, the owner's (2026-12-27): riders search for "موتوسيكل" and "موتسيكل", so the titles and descriptions a
- * search engine shows may say those two, and only there: the `search` part of the messages. Every other word is refused
- * there as well.
+ * search engine shows may say those two, and only there: the `search` part of the messages, and a guide's `searchAr`. Every
+ * other word is refused there as well.
  */
 
 const AR = '\\u0600-\\u06FF';
@@ -61,10 +61,11 @@ const COLLOQUIAL = [
 const bare = (s: string) => s.replace(/[ً-ْٰ]/g, '');
 const colloquial = (s: string) => COLLOQUIAL.find((re) => re.test(bare(s)));
 const arabic = (t: Text) => /[؀-ۿ]/.test(t.text);
-/** The two spellings, with ال or لل before them and nothing after: not موتوسيكلك, nor موتوسيكلات. */
-const AS_RIDERS_SEARCH = new RegExp(`(?<![${AR}])(?:ال|لل)?(?:موتوسيكل|موتسيكل)(?![${AR}])`, 'gu');
+/** The two spellings, with ال or لل before them and no letter after: not موتوسيكلك, nor موتوسيكلات. A comma may follow. */
+const AS_RIDERS_SEARCH = /(?<![\u0621-\u064A])(?:ال|لل)?(?:موتوسيكل|موتسيكل)(?![\u0621-\u064A])/gu;
 /** Read by a search engine and never drawn on a page. */
-const forSearch = (t: Text) => t.where.startsWith('ar.search.');
+const forSearch = (t: Text) =>
+  t.where.startsWith('ar.search.') || (/^src\/content\/guides\.ts:/.test(t.where) && /^searchAr\.(title|description)$/.test(t.field ?? ''));
 const offending = (texts: Text[]) =>
   texts.filter(arabic).flatMap((t) => (colloquial(forSearch(t) ? bare(t.text).replace(AS_RIDERS_SEARCH, '') : t.text) ? [`${t.where}: ${t.text}`] : []));
 
@@ -76,8 +77,11 @@ describe("the store's Arabic is Modern Standard Arabic, not Egyptian colloquial"
   });
 
   it('the two words riders search with are let through for search engines, and nowhere else', () => {
-    const at = (where: string, text: string) => offending([{ where, text }]);
-    for (const text of ['إكسسوارات الموتوسيكل في مصر', '{name} للموتسيكل', 'خوذة موتوسيكل']) {
+    const at = (where: string, text: string, field?: string) => offending([{ where, text, ...(field && { field }) }]);
+    for (const text of ['إكسسوارات الموتوسيكل في مصر', '{name} للموتسيكل', 'خوذة موتوسيكل', 'خوذة الموتوسيكل، وكيف تختارها']) {
+      for (const field of ['searchAr.title', 'searchAr.description']) expect(at('src/content/guides.ts:12', text, field), `${field}: ${text}`).toEqual([]);
+      for (const field of ['title.ar', 'body.ar', 'description.ar', 'searchAr', 'x.searchAr.title']) expect(at('src/content/guides.ts:12', text, field), `${field}: ${text}`).toHaveLength(1);
+      expect(at('src/components/guides/guide-hint.tsx:9', text, 'searchAr.title'), text).toHaveLength(1);
       expect(at('ar.search.homeTitle', text), text).toEqual([]);
       for (const seen of ['ar.home.h1', 'ar.products.title', 'ar.footer.line', 'ar.searching.x', 'src/content/guides.ts:12']) expect(at(seen, text), `${seen}: ${text}`).toHaveLength(1);
     }
@@ -86,7 +90,8 @@ describe("the store's Arabic is Modern Standard Arabic, not Egyptian colloquial"
   });
 
   it('no text for search engines says both spellings', () => {
-    const texts = readMessages('ar').filter(forSearch);
+    const texts = [...readMessages('ar'), ...literals(join(SITE_ROOT, 'src', 'content', 'guides.ts'))].filter(forSearch);
+    expect(texts.filter((t) => t.field).length).toBeGreaterThan(3);
     expect(texts.filter((t) => t.text.includes('موتوسيكل')).length).toBeGreaterThan(2);
     expect(texts.filter((t) => t.text.includes('موتوسيكل') && t.text.includes('موتسيكل'))).toEqual([]);
   });
