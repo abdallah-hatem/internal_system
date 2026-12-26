@@ -36,8 +36,13 @@ export function Select({ id, name, value, onValueChange, options, placeholder, c
       document.removeEventListener('keydown', typed, true);
     };
   }, [open]);
+  // The library closes an open list when the window changes size. On a phone that is the browser's own bar growing or
+  // shrinking for a moment after a scroll, so a list opened just then shut by itself. It follows its button anyway.
+  const change = (next: boolean) => {
+    if (next || window.event?.type !== 'resize') setOpen(next);
+  };
   return (
-    <SelectPrimitive.Root open={open} onOpenChange={setOpen} dir={dir} name={name} value={value} onValueChange={onValueChange} required={required} disabled={!options.length}>
+    <SelectPrimitive.Root open={open} onOpenChange={change} dir={dir} name={name} value={value} onValueChange={onValueChange} required={required} disabled={!options.length}>
       <SelectPrimitive.Trigger
         ref={button}
         id={id}

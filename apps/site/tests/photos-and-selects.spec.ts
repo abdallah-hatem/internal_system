@@ -93,3 +93,27 @@ test('product cards align text, stock, price and actions across rows', async ({ 
     for (const layout of layouts) expect(layout).toEqual(layouts[0]);
   }
 });
+
+/** Owner 2026-12-26: "some times in store when i open the Governorate dropdown it auto closes". On an iPhone its bar grows
+ * and shrinks for a moment after every scroll, and each step changes the size of the window. */
+test('an open dropdown stays open, and on its button, while the window changes size', async ({ page, hasTouch }) => {
+  await page.goto('/en/products');
+  const sort = page.locator('#sort');
+  const list = page.getByRole('listbox');
+  await expect(async () => {
+    await (hasTouch ? sort.tap() : sort.click());
+    await expect(sort).toHaveAttribute('data-state', 'open', { timeout: 1000 });
+  }).toPass();
+  const { width, height } = page.viewportSize()!;
+  for (const less of [12, 40, 90, 0]) {
+    await page.setViewportSize({ width, height: height - less });
+    // The event itself, so that it is known to have come before we look.
+    await page.evaluate(() => new Promise((done) => { window.dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    await expect(sort).toHaveAttribute('data-state', 'open');
+    const [b, l] = [(await sort.boundingBox())!, (await list.boundingBox())!];
+    expect(Math.min(Math.abs(l.y - b.y - b.height), Math.abs(b.y - l.y - l.height)), `${less} less`).toBeLessThan(9);
+  }
+  // It still closes for the reasons it should.
+  await page.mouse.click(8, 200);
+  await expect(sort).toHaveAttribute('data-state', 'closed');
+});
