@@ -110,7 +110,10 @@ Who sees it
 We do not sell your data.
 
 On your phone or computer
-The site remembers your cart, your language, light or dark, and your last order numbers. If you sign in, it also keeps you signed in. We use no advertising or tracking cookies.
+The site remembers your cart, your language, light or dark, and your last order numbers. If you sign in, it also keeps you signed in. We use no advertising cookies, and nothing follows you to other sites.
+
+How we count visits
+We count visits, the pages opened, the buttons pressed, the words searched for, what is put in the cart, the site you came from and the kind of phone or computer, to make the shop better. For this your device keeps a random number. It is never kept with your name, mobile number, address or order number. We do this ourselves, with no advertising or statistics company. We delete the details after 180 days, and the summary of each visit after 13 months.
 
 How long we keep it
 We keep order records for our accounts and for returns.
@@ -135,7 +138,10 @@ Message us to see your data, correct it or ask us to delete it. We delete what w
 لا نبيع بياناتك.
 
 على هاتفك أو حاسوبك
-يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة. وإذا سجّلت الدخول، يبقيك مسجّلًا. لا نستخدم ملفات تتبع أو إعلانات.
+يتذكر الموقع سلتك ولغتك والمظهر الفاتح أو الداكن وأرقام طلباتك الأخيرة. وإذا سجّلت الدخول، يبقيك مسجّلًا. لا نستخدم ملفات إعلانات، ولا نتتبعك في المواقع الأخرى.
+
+كيف نحصي الزيارات
+نحصي الزيارات والصفحات المفتوحة والأزرار المضغوطة وكلمات البحث وما يوضع في السلة والموقع الذي جئت منه ونوع الجهاز، لتحسين المتجر. ولهذا يحتفظ جهازك برقم عشوائي، ولا نحفظه أبدًا مع اسمك أو رقم هاتفك أو عنوانك أو رقم طلبك. نفعل ذلك بأنفسنا، دون أي شركة إعلانات أو إحصاءات. ونحذف التفاصيل بعد 180 يومًا، وملخص كل زيارة بعد 13 شهرًا.
 
 مدة الاحتفاظ بالبيانات
 نحتفظ بسجلات الطلبات من أجل حساباتنا ومن أجل الإرجاع.
@@ -253,6 +259,8 @@ export const SHOP_COPY: Record<
  * - The fee was also on the product page until 2026-12-26: at checkout only now.
  * - Nothing said who pays the delivery of a refused parcel until 2026-12-26: the
  *   buyer does, unless something is wrong with it.
+ * - Visits were not counted until 2026-12-27, and "no tracking cookies" said more
+ *   than is true once a device keeps a random number (§25).
  */
 export const PAGES_EARLIER: Partial<
   Record<keyof typeof SHOP_PAGES, readonly string[]>
@@ -291,6 +299,22 @@ export const PAGES_EARLIER: Partial<
 /** The same pages, as they said it before: one change at a time, the newest first. */
 const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'privacyEn',
+    `We use no advertising cookies, and nothing follows you to other sites.
+
+How we count visits
+We count visits, the pages opened, the buttons pressed, the words searched for, what is put in the cart, the site you came from and the kind of phone or computer, to make the shop better. For this your device keeps a random number. It is never kept with your name, mobile number, address or order number. We do this ourselves, with no advertising or statistics company. We delete the details after 180 days, and the summary of each visit after 13 months.`,
+    'We use no advertising or tracking cookies.',
+  ],
+  [
+    'privacyAr',
+    `لا نستخدم ملفات إعلانات، ولا نتتبعك في المواقع الأخرى.
+
+كيف نحصي الزيارات
+نحصي الزيارات والصفحات المفتوحة والأزرار المضغوطة وكلمات البحث وما يوضع في السلة والموقع الذي جئت منه ونوع الجهاز، لتحسين المتجر. ولهذا يحتفظ جهازك برقم عشوائي، ولا نحفظه أبدًا مع اسمك أو رقم هاتفك أو عنوانك أو رقم طلبك. نفعل ذلك بأنفسنا، دون أي شركة إعلانات أو إحصاءات. ونحذف التفاصيل بعد 180 يومًا، وملخص كل زيارة بعد 13 شهرًا.`,
+    'لا نستخدم ملفات تتبع أو إعلانات.',
+  ],
   [
     'deliveryReturnsEn',
     `You pay nothing, not even the delivery. If you paid by InstaPay, we send your money back.
