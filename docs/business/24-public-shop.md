@@ -151,10 +151,20 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   called free. An order's own page writes “Free” beside a delivery that cost nothing, whatever the reason.
 - **Free delivery — off since 2026-12-24.** Superseded the same day: it was from 4,000 EGP of goods (see "Placing an
   order").
-- **Returns — DECIDED 2026-12-24** ("the customer pays delivery, if faulty he dont pay delivery"): the buyer pays to send
-  an item back; if it is faulty we pay. GUESS, for the owner to check: 14 days from delivery, unused and complete; a wrong
-  or damaged item counts as our fault too; 30 days for something that stops working; money back by InstaPay within 7 days
-  of getting it back; the first delivery fee is refunded only when the mistake was ours. Not checked by a lawyer.
+- **Warranty and returns — DECIDED 2026-12-26** ("we need to add a one month warranty", "you can test it at door so 14 days
+  return is not logical remove it"): every product has a one-month warranty against manufacturing defects («عيوب الصناعة»),
+  and the buyer tries it while the courier is there. The 14 days to send an item back are gone from the page and the product.
+  - GUESS, for the owner to check: the month runs from the day it is received; it covers every product, screws and bags too;
+    we choose nothing for the buyer in advance (repair, replace or money back) and pay the delivery; a fall, too much water
+    and taking it apart are not covered. At the door: damaged, not working, wrong or incomplete goes back with the courier
+    and is not paid for. The courier has to agree to wait while the box is opened, and none is chosen yet.
+  - Money back by InstaPay within 7 days of getting it back; the first delivery fee only when the mistake was ours (GUESS
+    2026-12-24).
+  - **OPEN, before the shop opens: the law.** Read 2026-12-26 on a third party's copy of Law 181 of 2018, not by a lawyer:
+    somebody who buys online may send the item back within 14 days without a reason (article 40), paying the return
+    delivery; a term that takes this away is void (28); the seller must say the withdrawal rules before the sale (37); a
+    faulty item, 30 days (21); some durable goods, two years' warranty, on a list we have not seen (22). So the page does
+    not say that there is no return, and the Terms still say that nothing takes away what the law gives.
 
 ### The cart
 

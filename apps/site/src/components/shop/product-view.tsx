@@ -79,7 +79,7 @@ export function ProductView({ product: p, config, preview = false }: {
             {config.codEnabled && <li><Icon name="cash" />{t('product.promiseCash')}</li>}
             <li><Icon name="truck" /><span>{cheapest && <>{t.rich('product.promiseFrom', { amount: () => <Money amount={fromPiastres(cheapest.piastres)} /> })} </>}{t('product.promiseDays', { min: SHOP_DELIVERY_DAYS.cairo.min, max: SHOP_DELIVERY_DAYS.cairo.max, min2: SHOP_DELIVERY_DAYS.elsewhere.min, max2: SHOP_DELIVERY_DAYS.elsewhere.max })}</span></li>
             {config.freeDeliveryFromEgp !== null && <li><Icon name="seal" /><span>{t.rich('product.promiseFree', { amount: () => <Money amount={config.freeDeliveryFromEgp!} /> })}</span></li>}
-            <li><Icon name="undo" /><Link href="/delivery-returns">{t('product.promiseReturn')}</Link></li>
+            <li><Icon name="shield" /><Link href="/delivery-returns">{t('product.promiseWarranty')}</Link></li>
           </ul>
           {wa && (
             <a className="wa-q" href={wa} target="_blank" rel="noopener noreferrer">

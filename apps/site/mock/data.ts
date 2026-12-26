@@ -91,8 +91,8 @@ export const CONFIG: ShopConfig = {
   pages: {
     aboutEn: 'S&F imports motorcycle accessories ourselves: helmet intercoms, bags and tools.\n\nWe started in Cairo and deliver across Egypt.',
     aboutAr: 'تستورد S&F إكسسوارات الدراجات النارية بنفسها: سماعات إنتركم وحقائب وأدوات.\n\nبدأنا من القاهرة، ونوصّل إلى جميع أنحاء مصر.',
-    deliveryReturnsEn: 'Delivery takes 2–5 working days depending on the governorate.\n\nYou can return an unused item in its original packaging within 14 days of delivery.',
-    deliveryReturnsAr: 'يستغرق التوصيل من 2 إلى 5 أيام عمل حسب المحافظة.\n\nيمكنك إرجاع أي منتج غير مستخدم في عبوته الأصلية خلال 14 يومًا من الاستلام.',
+    deliveryReturnsEn: 'Delivery takes 2–5 working days depending on the governorate.\n\nTry the item while you are with the courier. Every product has a one-month warranty against manufacturing defects.',
+    deliveryReturnsAr: 'يستغرق التوصيل من 2 إلى 5 أيام عمل حسب المحافظة.\n\nجرّب المنتج قبل مغادرة مندوب التوصيل. على كل منتج ضمان لمدة شهر ضد عيوب الصناعة.',
     privacyEn: 'We use your name, mobile and address only to deliver your order and tell you about it.',
     privacyAr: 'نستخدم اسمك ورقم هاتفك وعنوانك فقط لتوصيل طلبك وإبلاغك بحالته.',
     termsEn: '',

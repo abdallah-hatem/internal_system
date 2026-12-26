@@ -250,7 +250,7 @@
     "promiseFrom": "رسوم التوصيل تبدأ من <amount></amount>.",
     "promiseDays": "القاهرة خلال {min} إلى {max} أيام، والمحافظات الأخرى خلال {min2} إلى {max2} أيام",
     "promiseFree": "توصيل مجاني للطلبات من <amount></amount>",
-    "promiseReturn": "14 يومًا للإرجاع"
+    "promiseWarranty": "جرّبه عند الاستلام، وعليه ضمان شهر"
   },
   "cart": {
     "title": "السلة",

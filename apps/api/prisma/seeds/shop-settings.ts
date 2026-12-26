@@ -59,17 +59,13 @@ Delivery fee
 The fee depends on your governorate. You see it on the product page and before you place the order.
 
 When it arrives
-Check the box while you are with the courier. If it is damaged or something is missing, tell us the same day and send a photo.
+Open the box and try the item while you are with the courier. If it is damaged, does not work, is not what you ordered, or something is missing, give it back to the courier and message us. You do not pay for it. If you paid by InstaPay, we send your money back.
 
-Returning an item
-- You have 14 days from the day you receive it.
-- It must be unused, with its box and everything that came in it.
-- Message us with your order number first. We will agree how it comes back.
-- If you changed your mind, you pay the return delivery.
-- If we sent the wrong item, or it arrived damaged or faulty, we pay it.
-
-An item that is faulty
-If it stops working within 30 days of normal use, tell us. We repair it, replace it or give you your money back. This does not cover damage from a fall, water beyond what the product allows, or opening it.
+One-month warranty
+Every product has a one-month warranty against manufacturing defects, from the day you receive it.
+- If it stops working in normal use, message us with your order number and a photo or a video.
+- We repair it, replace it or give you your money back, and we pay the delivery.
+- The warranty does not cover damage from a fall, water beyond what the product allows, or taking it apart.
 
 Getting your money back
 We send the price of the item by InstaPay within 7 days of receiving it back and checking it. The delivery fee is returned only when the mistake was ours.`,
@@ -82,17 +78,13 @@ We send the price of the item by InstaPay within 7 days of receiving it back and
 تختلف الرسوم حسب المحافظة، وتظهر لك في صفحة المنتج وقبل تأكيد الطلب.
 
 عند وصول الطلب
-افحص العلبة قبل مغادرة مندوب التوصيل. إذا كانت تالفة أو كان بها نقص، فأخبرنا في اليوم نفسه وأرسل صورة.
+افتح العلبة وجرّب المنتج قبل مغادرة مندوب التوصيل. إذا كان تالفًا أو لا يعمل، أو لم يكن ما طلبته، أو كان به نقص، فأعده إلى المندوب وراسلنا. لا تدفع ثمنه، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.
 
-إرجاع منتج
-- لديك 14 يومًا من يوم الاستلام.
-- يجب أن يكون المنتج غير مستخدم، ومعه علبته وكل ما جاء فيها.
-- راسلنا أولًا برقم طلبك، ونتفق معك على طريقة إعادته.
-- إذا غيّرت رأيك، فتكلفة الإرجاع عليك.
-- إذا أرسلنا منتجًا خاطئًا، أو وصل تالفًا أو معيبًا، فتكلفة الإرجاع علينا.
-
-إذا كان المنتج معيبًا
-إذا توقف عن العمل خلال 30 يومًا من الاستخدام العادي، فأخبرنا. نصلحه أو نستبدله أو نعيد إليك ثمنه. لا يشمل ذلك التلف الناتج عن السقوط، أو عن ماء يتجاوز ما يتحمله المنتج، أو عن فتحه.
+ضمان لمدة شهر
+على كل منتج ضمان لمدة شهر ضد عيوب الصناعة، من يوم الاستلام.
+- إذا توقف عن العمل في الاستخدام العادي، فراسلنا برقم طلبك مع صورة أو فيديو.
+- نصلحه أو نستبدله أو نعيد إليك ثمنه، ونتحمل تكلفة التوصيل.
+- لا يشمل الضمان التلف الناتج عن السقوط، أو عن ماء يتجاوز ما يتحمله المنتج، أو عن تفكيكه.
 
 استرداد المبلغ
 نرسل إليك ثمن المنتج عبر إنستاباي خلال 7 أيام من استلامه وفحصه. ولا تُرد رسوم التوصيل إلا إذا كان الخطأ منا.`,
@@ -252,6 +244,8 @@ export const SHOP_COPY: Record<
  *   with basic return rules.
  * - A cash order was confirmed by our call until 2026-12-25; the buyer confirms
  *   it from our WhatsApp message now.
+ * - 14 days to send an item back until 2026-12-26: now it is tried at the door,
+ *   with a one-month warranty.
  */
 export const PAGES_EARLIER: Partial<
   Record<keyof typeof SHOP_PAGES, readonly string[]>
@@ -287,8 +281,55 @@ export const PAGES_EARLIER: Partial<
   ],
 };
 
-/** The same pages, as they said we call: only that sentence changed. */
+/** The same pages, as they said it before: one change at a time, the newest first. */
+const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'deliveryReturnsEn',
+    `When it arrives
+Open the box and try the item while you are with the courier. If it is damaged, does not work, is not what you ordered, or something is missing, give it back to the courier and message us. You do not pay for it. If you paid by InstaPay, we send your money back.
+
+One-month warranty
+Every product has a one-month warranty against manufacturing defects, from the day you receive it.
+- If it stops working in normal use, message us with your order number and a photo or a video.
+- We repair it, replace it or give you your money back, and we pay the delivery.
+- The warranty does not cover damage from a fall, water beyond what the product allows, or taking it apart.`,
+    `When it arrives
+Check the box while you are with the courier. If it is damaged or something is missing, tell us the same day and send a photo.
+
+Returning an item
+- You have 14 days from the day you receive it.
+- It must be unused, with its box and everything that came in it.
+- Message us with your order number first. We will agree how it comes back.
+- If you changed your mind, you pay the return delivery.
+- If we sent the wrong item, or it arrived damaged or faulty, we pay it.
+
+An item that is faulty
+If it stops working within 30 days of normal use, tell us. We repair it, replace it or give you your money back. This does not cover damage from a fall, water beyond what the product allows, or opening it.`,
+  ],
+  [
+    'deliveryReturnsAr',
+    `عند وصول الطلب
+افتح العلبة وجرّب المنتج قبل مغادرة مندوب التوصيل. إذا كان تالفًا أو لا يعمل، أو لم يكن ما طلبته، أو كان به نقص، فأعده إلى المندوب وراسلنا. لا تدفع ثمنه، وإذا دفعت عبر إنستاباي أعدنا إليك المبلغ.
+
+ضمان لمدة شهر
+على كل منتج ضمان لمدة شهر ضد عيوب الصناعة، من يوم الاستلام.
+- إذا توقف عن العمل في الاستخدام العادي، فراسلنا برقم طلبك مع صورة أو فيديو.
+- نصلحه أو نستبدله أو نعيد إليك ثمنه، ونتحمل تكلفة التوصيل.
+- لا يشمل الضمان التلف الناتج عن السقوط، أو عن ماء يتجاوز ما يتحمله المنتج، أو عن تفكيكه.`,
+    `عند وصول الطلب
+افحص العلبة قبل مغادرة مندوب التوصيل. إذا كانت تالفة أو كان بها نقص، فأخبرنا في اليوم نفسه وأرسل صورة.
+
+إرجاع منتج
+- لديك 14 يومًا من يوم الاستلام.
+- يجب أن يكون المنتج غير مستخدم، ومعه علبته وكل ما جاء فيها.
+- راسلنا أولًا برقم طلبك، ونتفق معك على طريقة إعادته.
+- إذا غيّرت رأيك، فتكلفة الإرجاع عليك.
+- إذا أرسلنا منتجًا خاطئًا، أو وصل تالفًا أو معيبًا، فتكلفة الإرجاع علينا.
+
+إذا كان المنتج معيبًا
+إذا توقف عن العمل خلال 30 يومًا من الاستخدام العادي، فأخبرنا. نصلحه أو نستبدله أو نعيد إليك ثمنه. لا يشمل ذلك التلف الناتج عن السقوط، أو عن ماء يتجاوز ما يتحمله المنتج، أو عن فتحه.`,
+  ],
   [
     'deliveryReturnsEn',
     'when you confirm it from our WhatsApp message for a cash order,',
@@ -310,10 +351,9 @@ for (const [page, now, before] of [
     'نتصل بك لتأكيد الطلب قبل شحنه. وإذا لم نتمكن من الوصول إليك، فقد نلغيه.',
   ],
 ] as const) {
-  PAGES_EARLIER[page] = [
-    ...(PAGES_EARLIER[page] ?? []),
-    SHOP_PAGES[page].replace(now, before),
-  ];
+  const text = (asItWas[page] ?? SHOP_PAGES[page]).replace(now, before);
+  asItWas[page] = text;
+  PAGES_EARLIER[page] = [...(PAGES_EARLIER[page] ?? []), text];
 }
 
 export async function seedShopSettings(prisma: PrismaClient) {

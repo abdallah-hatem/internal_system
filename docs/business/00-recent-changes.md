@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -10,6 +10,13 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 
+
+---
+
+**One-month warranty, tried at the door; no more 14 days to return** — 2026-12-26, owner: "add a one month warranty on the
+manufacture issues", "you can test it at door so 14 days return is not logical remove it". Guesses, and the law's 14 days, in §24.
+
+- The Delivery and returns page and the line under every product's price say it, in both languages.
 
 ---
 

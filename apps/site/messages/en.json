@@ -250,7 +250,7 @@
     "promiseFrom": "Delivery from <amount></amount>.",
     "promiseDays": "Cairo in {min} to {max} days, elsewhere in {min2} to {max2}",
     "promiseFree": "Free delivery from <amount></amount>",
-    "promiseReturn": "14 days to return it"
+    "promiseWarranty": "Try it at the door. One-month warranty"
   },
   "cart": {
     "title": "Cart",

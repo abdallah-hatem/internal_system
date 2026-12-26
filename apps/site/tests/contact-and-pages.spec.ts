@@ -32,3 +32,17 @@ test('under a product: others that can be ordered, never itself or a sold-out on
   await expect(related.getByRole('link', { name, exact: true })).toHaveCount(0);
   expect(await related.locator('article.pc').count()).toBeLessThanOrEqual(4);
 });
+
+test('a product says it can be tried at the door and has a month of warranty, and leads to the rules', async ({ page }) => {
+  for (const [locale, line] of [['en', 'Try it at the door. One-month warranty'], ['ar', 'جرّبه عند الاستلام، وعليه ضمان شهر']] as const) {
+    await page.goto(`/${locale}/products`);
+    await page.locator('.board article.pc a').first().click();
+    const promise = page.locator('.promises').getByRole('link', { name: line });
+    await expect(promise).toBeVisible();
+    // Until 2026-12-26 it promised 14 days to send an item back.
+    await expect(page.locator('.promises')).not.toContainText('14');
+    await promise.click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/delivery-returns$`));
+    await expect(page.locator('main')).not.toContainText('14');
+  }
+});
