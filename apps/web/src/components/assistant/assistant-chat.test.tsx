@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 import ar from '@/i18n/locales/ar.json';
-import { AssistantChat } from './assistant-chat';
+import { AssistantChat, AssistantChatButton } from './assistant-chat';
 
 /**
  * The office chat panel (owner 2026-10-20/25): a question goes to the API, the
@@ -58,6 +58,7 @@ function show(locale: 'en' | 'ar' = 'en') {
   return render(
     <QueryClientProvider client={client}>
       <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar} timeZone="Africa/Cairo">
+        <AssistantChatButton />
         <AssistantChat />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -189,6 +190,27 @@ describe('the chat panel', () => {
     state.role = 'ADMIN_SUPPORT';
     show();
     expect(screen.queryByTestId('assistant-chat-open')).toBeNull();
+  });
+
+  it('the button opens it, says so, and pressed again closes it; the conversation is still there', async () => {
+    show();
+    await openAndAsk('How many brake pads?');
+    await screen.findByText('You have 40 brake pads.');
+    const button = screen.getByTestId('assistant-chat-open');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(button);
+    expect(screen.queryByTestId('assistant-chat')).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(screen.getByText('You have 40 brake pads.')).toBeTruthy();
+  });
+
+  it('left open at sign-out, it is closed for whoever signs in next', () => {
+    const first = show();
+    fireEvent.click(screen.getByTestId('assistant-chat-open'));
+    first.unmount();
+    show();
+    expect(screen.queryByTestId('assistant-chat')).toBeNull();
   });
 
   it('in Arabic: translated, and the send arrow mirrors', async () => {

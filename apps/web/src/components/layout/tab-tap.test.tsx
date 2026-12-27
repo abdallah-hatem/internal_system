@@ -30,7 +30,7 @@ vi.mock('@/lib/auth-context', () => ({
 }));
 vi.mock('@/components/layout/notification-bell', () => ({ NotificationBell: () => null }));
 vi.mock('@/components/layout/account-menu', () => ({ AccountMenu: () => null }));
-vi.mock('@/components/assistant/assistant-chat', () => ({ AssistantChat: () => null, AssistantChatBarButton: () => null }));
+vi.mock('@/components/assistant/assistant-chat', () => ({ AssistantChat: () => null, AssistantChatButton: () => null }));
 vi.mock('@/components/online-orders/use-shop-counts', () => ({ useShopNeedsActionCount: () => 0 }));
 
 import { AppShell } from './app-shell';

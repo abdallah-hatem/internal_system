@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { SamplesAtShopHint, type ShopSamplesOrder } from '@/components/sales/samples-at-shop-hint';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,31 +49,39 @@ interface Status {
 const rows = <T,>(r: { data: { data?: unknown } }) => (r.data.data ?? r.data) as T;
 
 /**
- * Where the chat opens from (UI audit 2026-12-17, 7). From a tablet up it is
- * the round button floating at the bottom end. On a phone a floating button
- * sat on whatever scrolled under it — an order card's status, the delivery
- * fees' "Apply to all", an address field — so there it is a button in the top
- * bar, beside the theme switch, where the phone's global controls are
- * (DESIGN.md, Motion & Responsiveness). Both open the one conversation.
+ * The chat opens from one button in the top bar, on every screen (owner 2026-12-27: "the assistant button should be at
+ * the navbar forget the floating button"). A floating one sat on whatever scrolled under it. The button and the panel are
+ * apart in the page, so whether it is open is kept here for both.
  */
-const openers = new Set<() => void>();
-function openChat() {
-  openers.forEach((open) => open());
+let isOpen = false;
+const watchers = new Set<() => void>();
+function setChatOpen(next: boolean) {
+  isOpen = next;
+  watchers.forEach((tell) => tell());
 }
+const watch = (tell: () => void) => {
+  watchers.add(tell);
+  return () => {
+    watchers.delete(tell);
+  };
+};
+const useChatOpen = () => useSyncExternalStore(watch, () => isOpen, () => false);
 
-/** The top bar's chat button, on a phone only (below `md`). */
-export function AssistantChatBarButton() {
+/** The top bar's chat button. Pressed again, it closes the chat. */
+export function AssistantChatButton() {
   const t = useTranslations('assistantChat');
   const allowed = useCan('assistant.chat');
+  const open = useChatOpen();
   if (!allowed) return null;
   return (
     <button
       type="button"
-      data-testid="assistant-chat-open-bar"
-      onClick={openChat}
+      data-testid="assistant-chat-open"
+      onClick={() => setChatOpen(!isOpen)}
       aria-label={t('open')}
+      aria-expanded={open}
       title={t('open')}
-      className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-foreground active:bg-muted md:hidden print:hidden"
+      className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-foreground active:bg-muted md:border md:border-border md:bg-card md:hover:bg-muted print:hidden"
     >
       <Bot className="h-5 w-5" />
     </button>
@@ -86,7 +94,7 @@ export function AssistantChat() {
   const apiError = useApiError();
   const queryClient = useQueryClient();
   const allowed = useCan('assistant.chat');
-  const [open, setOpen] = useState(false);
+  const open = useChatOpen();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [draft, setDraft] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -99,17 +107,11 @@ export function AssistantChat() {
     enabled: allowed && open,
   });
 
-  // The top bar's button (on a phone) opens this same panel.
   useEffect(() => {
-    const open = () => {
-      setOpen(true);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    };
-    openers.add(open);
-    return () => {
-      openers.delete(open);
-    };
-  }, []);
+    if (open) inputRef.current?.focus();
+  }, [open]);
+  // Signed out with it open: the next person does not find it open.
+  useEffect(() => () => setChatOpen(false), []);
 
   // The newest message stays in view.
   useEffect(() => {
@@ -173,28 +175,12 @@ export function AssistantChat() {
 
   return (
     <>
-      {!open && (
-        <button
-          type="button"
-          data-testid="assistant-chat-open"
-          onClick={() => {
-            setOpen(true);
-            setTimeout(() => inputRef.current?.focus(), 50);
-          }}
-          aria-label={t('open')}
-          title={t('open')}
-          className="fixed end-6 bottom-6 z-40 hidden size-12 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex print:hidden"
-        >
-          <Bot className="size-6" />
-        </button>
-      )}
-
       {open && (
         <section
           role="dialog"
           aria-label={t('title')}
           data-testid="assistant-chat"
-          className="fixed inset-x-0 bottom-0 top-14 z-50 flex flex-col border-t border-border bg-card shadow-2xl md:inset-x-auto md:end-6 md:bottom-6 md:top-auto md:h-[min(36rem,calc(100vh-6rem))] md:w-[26rem] md:rounded-2xl md:border print:hidden"
+          className="fixed inset-x-0 bottom-0 top-14 z-50 flex flex-col border-t border-border bg-card shadow-2xl md:inset-x-auto md:end-6 md:bottom-auto md:top-[77px] md:h-[min(36rem,calc(100dvh-6.5rem))] md:w-[26rem] md:rounded-2xl md:border print:hidden"
         >
           <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -225,7 +211,7 @@ export function AssistantChat() {
               )}
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => setChatOpen(false)}
                 aria-label={t('close')}
                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
               >

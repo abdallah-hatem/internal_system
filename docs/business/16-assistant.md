@@ -285,7 +285,7 @@ service asks first.
 
 ### The office chat — DECIDED 2026-10-20 / 2026-10-25 (owner), built 2026-10-25, live 2026-10-26 (Groq set on Vercel by the owner), details GUESSED
 
-A chat inside the office app, on every page (a round button at the bottom corner), on **the assistant's own tools**:
+A chat inside the office app, on every page (a button in the top bar, on a phone and on a computer, since 2026-12-27; no floating button), on **the assistant's own tools**:
 the same services, the same roles, the same preview before every change. `apps/api/src/modules/assistant/chat/`
 runs the tool server in process (the MCP client over an in-memory transport), so no tool is copied;
 `components/assistant/assistant-chat.tsx` is the panel.

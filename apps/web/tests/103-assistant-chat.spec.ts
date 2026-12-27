@@ -3,7 +3,7 @@
  * ═══════════════════════════════════════════════════════════════════════
  *  TEST SUITE: the office chat (owner 2026-10-20, built 2026-10-25)
  * ═══════════════════════════════════════════════════════════════════════
- *  Ask from the floating button; the API runs the assistant's own tools; a
+ *  Ask from the top bar's button; the API runs the assistant's own tools; a
  *  change comes back as a preview card and only its Confirm button saves it.
  *
  *  The model is a stand-in served here (an OpenAI-style chat endpoint on

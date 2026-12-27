@@ -4,7 +4,7 @@
  * ═══════════════════════════════════════════════════════════════════════
  *  At 390px the floating chat button covered whatever scrolled under it: an
  *  online order card's status pill, the delivery fees' "Apply to all", an
- *  address field. On a phone the chat now opens from the top bar.
+ *  address field. The chat now opens from the top bar on every screen.
  *
  *  Measured, not read from classes: each page is scrolled from top to bottom
  *  in steps, and at every step no visible link, button or field of the page
@@ -86,7 +86,7 @@ for (const locale of ['en', 'ar'] as Locale[]) {
     });
 
     test('the top bar opens the chat, and it closes again', async ({ page }) => {
-      const opener = page.getByTestId('assistant-chat-open-bar');
+      const opener = page.getByTestId('assistant-chat-open');
       await expect(opener).toBeVisible();
       const header = await page.locator('header').first().boundingBox();
       const box = await opener.boundingBox();
@@ -106,9 +106,17 @@ for (const locale of ['en', 'ar'] as Locale[]) {
   });
 }
 
-test('from a tablet up the chat still floats, and the bar button is gone', async ({ page }) => {
+test('on a computer it is in the top bar too, and the chat opens under it, inside the screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await login(page);
-  await expect(page.getByTestId('assistant-chat-open')).toBeVisible();
-  await expect(page.getByTestId('assistant-chat-open-bar')).toBeHidden();
+  const opener = page.locator('header').getByTestId('assistant-chat-open');
+  await opener.click();
+  const chat = page.getByTestId('assistant-chat');
+  await expect(chat).toBeVisible();
+  const bar = (await page.locator('header').first().boundingBox())!;
+  const box = (await chat.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+  await opener.click();
+  await expect(chat).toBeHidden();
 });

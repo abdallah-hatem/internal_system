@@ -49,7 +49,7 @@ import {
 import { PhoneBar } from './phone-bar';
 import { ThemeToggle } from './theme-toggle';
 import { useTheme } from '../../lib/theme-context';
-import { AssistantChat, AssistantChatBarButton } from '@/components/assistant/assistant-chat';
+import { AssistantChat, AssistantChatButton } from '@/components/assistant/assistant-chat';
 import { ENABLED_FEATURES } from '../../lib/features';
 import {
   NAV_GROUPS,
@@ -387,8 +387,7 @@ export function AppShell({
               <LanguageToggle onSelect={switchLocale} />
             </div>
 
-            {/* The office chat's opener on a phone; from md up it floats. */}
-            <AssistantChatBarButton />
+            <AssistantChatButton />
 
             {/* Apex Light/Dark Theme Toggle */}
             <div className="max-md:hidden">
@@ -403,13 +402,12 @@ export function AppShell({
 
         {/* Page content. On a phone the page is a sheet with rounded shoulders
             over the header's dark (globals.css, "Phone layout"), padded by the
-            dock's height so its last row can always be scrolled clear. From md
-            up the padding clears the floating chat button. */}
+            dock's height so its last row can always be scrolled clear. */}
         <PullToRefresh page={mainRef} />
         <main
           ref={mainRef}
           onScroll={onPageScroll}
-          className="scrollbar-clean relative flex-1 overflow-y-auto md:px-6 md:pt-6 md:pb-20"
+          className="scrollbar-clean relative flex-1 overflow-y-auto md:px-6 md:pt-6 md:pb-8"
         >
           <div data-phone-page className="md:contents">
             {slow ? <PageLoading /> : children}
