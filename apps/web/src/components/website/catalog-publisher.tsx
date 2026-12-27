@@ -282,8 +282,9 @@ export function CatalogPublisher() {
   );
 }
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] items-start gap-4';
-const CARD = 'min-w-0 overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4';
+// Every card of a row is as tall as the tallest, its switch and star level with the others' (owner 2026-12-27).
+const CARD = 'flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
 
 function Listing({ p }: { p: CmsProduct }) {
   const t = useTranslations('website');
@@ -370,7 +371,7 @@ function Listing({ p }: { p: CmsProduct }) {
       {p.publishedOnWebsite && !p.inShop && (
         <p data-testid="cms-needs-price" className="mx-4 mb-4 text-xs font-semibold text-warning">{t('catalog.needsPrice')}</p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-border px-4 py-1">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 border-t border-border px-4 py-1">
         <button
           type="button" role="switch" aria-checked={p.publishedOnWebsite}
           aria-label={t('catalog.publishOne', { name })} disabled={pending}
