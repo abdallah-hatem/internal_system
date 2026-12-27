@@ -323,6 +323,9 @@ From the phone audit (2026-12-24); the details are GUESS.
   created (a database trigger, so every way a product is made gets one), backfilled for existing ones, editable on
   `PUT /website/products/:id` (`SLUG_INVALID`, `SLUG_TAKEN`). GUESS: renaming a product keeps its slug, so a shared link
   never breaks; a clash takes `-2`, `-3`.
+  - **DECIDED 2026-12-27** (owner: "so i guess we dont make it editable from admin ?"): the address of a product in the store
+    cannot be changed (`SLUG_LOCKED`), its card only shows it. Nothing forwards an old address, so a change would break
+    shared links and lose what Google knows of the page. GUESS: a hidden product's can still be corrected, for a typo.
 
 ### Placing an order
 

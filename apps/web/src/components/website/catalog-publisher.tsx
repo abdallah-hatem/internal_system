@@ -76,7 +76,7 @@ function StockPill({ band }: { band: CmsProduct['stockBand'] }) {
   );
 }
 
-/** One product's shop address, saved on its own. */
+/** One product's shop address, saved on its own; only while the product is hidden. */
 function SlugEditor({
   product,
   pending,
@@ -96,6 +96,13 @@ function SlugEditor({
     setValue(product.slug ?? '');
     setEditing(false);
   };
+  // In the store it stays as it is (SLUG_LOCKED): links people shared and Google both know it.
+  if (product.publishedOnWebsite && product.slug) return (
+    <p className="flex min-h-10 w-full items-center gap-2 rounded-lg bg-muted/60 px-3 text-xs text-muted-foreground">
+      <Globe className="size-4 shrink-0" />
+      <span className="flex-1 truncate text-start font-mono" dir="ltr" title={product.slug}>{`/p/${product.slug}`}</span>
+    </p>
+  );
   if (!editing) return (
     <button
       type="button"

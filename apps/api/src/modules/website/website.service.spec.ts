@@ -206,6 +206,40 @@ describe('WebsiteService validation & abuse cases', () => {
     ).rejects.toThrow();
   });
 
+  it('a product in the store keeps its address: only a hidden one can take another', async () => {
+    const pid = '11111111-1111-4111-8111-111111111111';
+    const row = (publishedOnWebsite: boolean, slug: string | null) =>
+      prisma.product.findUnique.mockResolvedValue({
+        id: pid,
+        status: 'ACTIVE',
+        publishedOnWebsite,
+        slug,
+      });
+    prisma.product.findFirst.mockResolvedValue(null);
+    prisma.product.update.mockResolvedValue({ id: pid });
+    const save = (body: Record<string, unknown>) =>
+      svc.updateProductWebsite(pid, body, 'u1');
+
+    row(true, 'q58-max');
+    await expect(
+      save({ publishedOnWebsite: true, slug: 'q58' }),
+    ).rejects.toMatchObject({ response: { code: 'SLUG_LOCKED' } });
+    // Hiding it in the same request is no way round.
+    await expect(
+      save({ publishedOnWebsite: false, slug: 'q58' }),
+    ).rejects.toMatchObject({ response: { code: 'SLUG_LOCKED' } });
+    expect(prisma.product.update).not.toHaveBeenCalled();
+
+    // Its own address sent back, or none, is not a change.
+    await save({ publishedOnWebsite: true, slug: 'Q58-Max' });
+    await save({ publishedOnWebsite: true });
+    row(false, 'q58-max');
+    await save({ publishedOnWebsite: true, slug: 'q58' });
+    row(true, null);
+    await save({ publishedOnWebsite: true, slug: 'q58' });
+    expect(prisma.product.update).toHaveBeenCalledTimes(4);
+  });
+
   it('refuses inquiry with missing fields or unpublished productId', async () => {
     await expect(
       svc.submitInquiry({

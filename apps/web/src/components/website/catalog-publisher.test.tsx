@@ -84,7 +84,15 @@ describe('Website catalog', () => {
     expect(within(card).queryByRole('textbox')).toBeNull();
   });
 
-  it('edits an address only on request, validates and saves the normalized slug', async () => {
+  it('shows the address of a product in the store without a way to change it', async () => {
+    show();
+    const card = await screen.findByTestId('cms-product-card');
+    expect(within(card).getByText('/p/q58-max-headset').closest('button')).toBeNull();
+    expect(within(card).queryByRole('button', { name: /Shop address/ })).toBeNull();
+  });
+
+  it('edits a hidden product\'s address only on request, validates and saves the normalized slug', async () => {
+    get.mockResolvedValue({ data: { data: [product({ publishedOnWebsite: false })] } });
     show();
     const card = await screen.findByTestId('cms-product-card');
     fireEvent.click(within(card).getByText('/p/q58-max-headset'));

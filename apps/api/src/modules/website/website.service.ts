@@ -437,7 +437,7 @@ export class WebsiteService {
     if (!isUuid(productId)) throw notFound('product');
     const existing = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, slug: true, publishedOnWebsite: true },
     });
     if (!existing) throw notFound('product');
 
@@ -492,6 +492,18 @@ export class WebsiteService {
 
     // The shop's address for it (§24). Only when sent: left out, it stays.
     const slug = body.slug === undefined ? undefined : cleanSlug(body.slug);
+    // In the store its address is for good: a shared link and Google both know it, and nothing forwards the old one.
+    if (
+      slug &&
+      existing.slug &&
+      slug !== existing.slug &&
+      existing.publishedOnWebsite
+    ) {
+      throw badRequest(
+        'SLUG_LOCKED',
+        'This product is in the store, so its address stays as it is.',
+      );
+    }
     if (slug) {
       const taken = await this.prisma.product.findFirst({
         where: { slug, id: { not: productId } },

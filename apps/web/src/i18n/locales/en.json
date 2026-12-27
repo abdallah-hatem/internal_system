@@ -2828,6 +2828,7 @@
     "OFFER_NOT_LOWER": "The old price must be higher than the new one.",
     "KEEP_BACK_INVALID": "Enter a whole number from 0 to {max} for the units kept for merchants.",
     "SLUG_TAKEN": "Another product already uses the address \"{slug}\".",
+    "SLUG_LOCKED": "This product is in the store, so its address stays as it is.",
     "SLUG_INVALID": "An address is lowercase letters and digits joined by single hyphens, at most 80 characters.",
     "TOO_MANY_REQUESTS": "Too many attempts from this connection. Wait a few minutes and try again.",
     "MAINTENANCE": "The shop is down for maintenance. Try again a little later.",
