@@ -66,7 +66,7 @@ dbSuite('units kept for merchants (Postgres)', () => {
         locale: 'en',
         buyer: { name: 'Rider', phone: newPhone() },
         address: { governorate: 'CAI', city: 'Nasr City', line: '12 Long St' },
-        paymentMethod: 'INSTAPAY',
+        paymentMethod: 'COD',
         lines: [{ productId, qty }],
       },
       '',
