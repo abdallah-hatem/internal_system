@@ -30,7 +30,7 @@ export function SignOut({ checkout = false }: { checkout?: boolean }) {
   return (
     <form method="post" action={'/api/account/logout?locale=' + locale + (checkout ? '&next=checkout' : '')}
       onSubmit={clearShopSession}>
-      <button className="min-h-11 text-sm font-bold text-red-tx underline underline-offset-4">
+      <button data-stat="sign_out" className="min-h-11 text-sm font-bold text-red-tx underline underline-offset-4">
         {t(checkout ? 'switch' : 'logout')}
       </button>
     </form>

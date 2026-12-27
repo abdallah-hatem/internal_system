@@ -41,6 +41,7 @@ import {
   Tag,
   Truck,
   Users,
+  Walk,
   X,
   type IconComponent,
 } from '@/components/ui/icons';
@@ -81,6 +82,7 @@ const NAV_ICONS: Record<string, IconComponent> = {
   requests: Store,
   sales: BadgePercent,
   onlineOrders: ShoppingBag,
+  storeStats: Walk,
   customers: Users,
   payments: CreditCard,
   ledger: BookOpen,

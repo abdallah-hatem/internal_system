@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 
 import { ShopFollowUpService } from './shop-follow-up.service';
 import { ShopOrdersService } from './shop-orders.service';
+import { ShopVisitsService } from './shop-visits.service';
 
 /**
  * The clock behind a shop order (BUSINESS_LOGIC §24): an InstaPay order with no
@@ -22,6 +23,7 @@ export class ShopScheduler {
   constructor(
     private orders: ShopOrdersService,
     private followUp: ShopFollowUpService,
+    private visits: ShopVisitsService,
   ) {}
 
   // Every 5 minutes: a 20-minute hold marked half an hour late reads stale in
@@ -54,6 +56,26 @@ export class ShopScheduler {
     } catch (err) {
       this.log.error(`shop order sweep failed: ${(err as Error).message}`);
       return none;
+    }
+  }
+
+  /**
+   * The store's statistics past the time they are kept (§25), with the other daily checks and by hand with
+   * `GET /jobs/overdue-payments`.
+   */
+  @Cron('0 5 * * *')
+  async forgetOldVisits() {
+    try {
+      const removed = await this.visits.forgetOld();
+      if (removed.events + removed.visits > 0) {
+        this.log.log(
+          `store stats: removed ${removed.events} event(s) and ${removed.visits} visit(s) past their time`,
+        );
+      }
+      return removed;
+    } catch (err) {
+      this.log.error(`store stats clean-up failed: ${(err as Error).message}`);
+      return { events: 0, visits: 0 };
     }
   }
 }

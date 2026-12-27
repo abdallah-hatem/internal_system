@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { assertOwnStack, STORE } from './tests/real-api/support';
+import { onlyOnGitHub } from '../../scripts/only-on-github';
+
+onlyOnGitHub();
 
 /**
  * The shop against the real API (apps/api) and a real database — not the mock.
@@ -25,7 +28,7 @@ export default defineConfig({
   use: { baseURL: STORE, trace: 'retain-on-failure', locale: 'ar-EG', colorScheme: process.env.THEME === 'light' ? 'light' : 'dark' },
   projects: [
     { name: 'api', testMatch: /(mock-parity|races)\.spec\.ts/ },
-    { name: 'phone-390', testMatch: /(purchase|abuse|guest)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
-    { name: 'desktop-1440', testMatch: /(purchase|abuse|guest)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'phone-390', testMatch: /(purchase|abuse|guest|visits)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'desktop-1440', testMatch: /(purchase|abuse|guest|visits)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
 });

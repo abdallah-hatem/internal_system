@@ -70,6 +70,7 @@ The owner picked these from mockups, since deleted. This list is the record.
 | Login | One step at a time: email, then password |
 | Dashboard | Briefing: three headline figures, Needs attention, the rest as rows |
 | Analytics | Chart first, figures beside it, both lists as ranked bars; today's Sales cash card kept |
+| Store stats | Five figures, then the steps from visit to order as bars that show who was lost at each, then who left; every list is ranked bars, five rows and "Show all" (2026-12-27, not from a mockup) |
 | Notifications | Inbox: filters by kind with counts, grouped by day |
 | Cycle page | Big figures and the stage track, then tabs |
 | New cycle | All steps on one page with a running total; a step's name scrolls to it |

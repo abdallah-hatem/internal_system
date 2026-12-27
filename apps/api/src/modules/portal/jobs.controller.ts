@@ -68,12 +68,15 @@ export class JobsController {
     // Samples left at a shop for 14 days (§4, samples at shops, 2026-10-18)
     // ride it too.
     const samples = await this.sales.notifySamplesReminders();
+    // The store's statistics past the time they are kept (§25) go with the same call.
+    const storeStats = await this.shop.forgetOldVisits();
     return {
       ok: true,
       ranAt: new Date().toISOString(),
       ...result,
       lenders,
       samples,
+      storeStats,
     };
   }
 

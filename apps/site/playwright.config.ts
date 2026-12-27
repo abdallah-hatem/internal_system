@@ -1,4 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { onlyOnGitHub } from '../../scripts/only-on-github';
+
+onlyOnGitHub();
 
 /**
  * The shop's smoke flow against the mock API (mock/server.ts): the site on 3002

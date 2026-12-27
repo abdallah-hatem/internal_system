@@ -346,14 +346,14 @@ function PayView({ order, phone, config, skew, onChange }: { order: PublicShopOr
               <span>{t('order.amountLabel')}</span>
               <Money amount={order.totalEgp} />
               <span className="exact">{t('order.exact')}</span>
-              <CopyButton value={order.totalEgp} name={t('order.copyAmount')} full />
+              <CopyButton value={order.totalEgp} name={t('order.copyAmount')} stat="copy_instapay" full />
             </div>
             <div className="kv">
               <div>
                 <small>{t('order.address')}</small>
                 <b>{addressParts(ip.address)}</b>
               </div>
-              <CopyButton value={ip.address} name={t('order.copyAddress')} />
+              <CopyButton value={ip.address} name={t('order.copyAddress')} stat="copy_instapay" />
             </div>
             {/* dir="auto" isolates a Latin account name inside the Arabic sentence, so the two never reorder each other. */}
             <p className="kv-foot">{t.rich('order.accountName', { name: ip.accountName, b: (c) => <b dir="auto">{c}</b> })}</p>

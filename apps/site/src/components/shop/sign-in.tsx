@@ -10,7 +10,7 @@ export async function SignIn({ checkout = false }: { checkout?: boolean }) {
     <div className="grid gap-3">
       {(['google', 'apple'] as const).map((provider) => (
         <form key={provider} method="post" action={'/api/account/start?provider=' + provider + '&locale=' + locale + (checkout ? '&next=checkout' : '')}>
-          <button disabled={!available(provider)}
+          <button data-stat={'sign_in_' + provider} disabled={!available(provider)}
             className={'provider ' + provider}>
             <Icon name={provider} weight="fill" />{t(provider)}
           </button>

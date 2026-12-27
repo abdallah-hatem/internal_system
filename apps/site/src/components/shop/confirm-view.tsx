@@ -325,7 +325,7 @@ function Waiting({ view, waiting, config, busy, error, onAnswer }: {
           <span className="block text-xs text-fg-2">{t('confirm.cash')}</span>
           <Money amount={order.totalEgp} />
         </div>
-        <button type="button" className="btn btn-red place" onClick={confirm} disabled={busy !== null} aria-busy={busy === 'CONFIRM'} data-testid="confirm-order">
+        <button type="button" className="btn btn-red place" data-stat="confirm_order" onClick={confirm} disabled={busy !== null} aria-busy={busy === 'CONFIRM'} data-testid="confirm-order">
           <Icon name="checkCircle" />
           {t('confirm.confirm')}
         </button>
@@ -335,7 +335,7 @@ function Waiting({ view, waiting, config, busy, error, onAnswer }: {
           <p id="cf-cancel" className="font-bold">{t('confirm.cancelSure')}</p>
           <div className="grid grid-cols-2 gap-2.5">
             <button ref={keep} type="button" className="btn btn-ghost" onClick={() => setCancelling(false)} disabled={busy !== null}>{t('confirm.cancelNo')}</button>
-            <button type="button" className="btn btn-ghost confirm-end" onClick={() => onAnswer('CANCEL')} disabled={busy !== null} aria-busy={busy === 'CANCEL'}>{t('confirm.cancelYes')}</button>
+            <button type="button" className="btn btn-ghost confirm-end" data-stat="cancel_order" onClick={() => onAnswer('CANCEL')} disabled={busy !== null} aria-busy={busy === 'CANCEL'}>{t('confirm.cancelYes')}</button>
           </div>
         </div>
       ) : (

@@ -10,6 +10,7 @@ import { cartCount } from '@/lib/cart';
 import { freeDeliveryGap } from '@/lib/checkout-rules';
 import { currencyLabel, formatAmount, fromPiastres } from '@/lib/money';
 import { useCartProducts } from '@/lib/use-cart-products';
+import { wasRefused } from '@/lib/visit-stats';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { Money } from './money';
 
@@ -26,6 +27,7 @@ export function CartView({ config }: { config: Pick<ShopConfig, 'freeDeliveryFro
   if (!loading && lines.length === 0) return <EmptyCart />;
 
   const toSoldOut = () => {
+    wasRefused('SOLD_OUT');
     const line = list.current?.querySelector('[data-out="true"]');
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     line?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });

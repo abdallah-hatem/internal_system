@@ -50,6 +50,7 @@ import {
   type ShopPriceChanged,
   type ShopProduct,
 } from '@sf/shared';
+import { shopVisitBatchSchema, shopVisitEventSchema, type ShopVisitEvent } from '@sf/shared/shop-stats';
 import { CATEGORIES, CONFIG, PRODUCTS } from './data.ts';
 
 type Body = unknown;
@@ -126,6 +127,8 @@ export function createMockApi() {
   let orders = new Map<string, MockOrder>();
   let byKey = new Map<string, string>();
   let seq = 1010426;
+  /** What was counted, for a test to read: `GET /__mock/visits`. */
+  let visits: { visit: string; visitor: string; events: ShopVisitEvent[]; ordered?: true }[] = [];
   const nobody = { delivery: null, orders: [] };
   let account: Body = nobody;
   let down = false;
@@ -140,6 +143,7 @@ export function createMockApi() {
     orders = new Map();
     byKey = new Map();
     seq = 1010426;
+    visits = [];
     account = nobody;
     down = false;
   }
@@ -232,9 +236,19 @@ export function createMockApi() {
       return { status: 200, body: publicOrder(o) };
     }
 
+    if (method === 'GET' && path === '/__mock/visits') return ok(visits);
+
     if (down) return { status: 503, body: { error: { code: 'ERROR', message: 'The API is down (a test asked for it).' } } };
 
     // ── public shop ──
+    if (method === 'POST' && path === '/public/shop/visits') {
+      const parsed = shopVisitBatchSchema.safeParse(await req.json().catch(() => null));
+      if (!parsed.success) return zodRefusal(parsed.error.issues);
+      const { visit, visitor } = parsed.data;
+      const events = parsed.data.events.map((e) => shopVisitEventSchema.safeParse(e)).filter((e) => e.success).map((e) => e.data);
+      visits.push({ visit, visitor, events });
+      return { status: 202, body: { data: { counted: events.length } } };
+    }
     if (method === 'GET' && path === '/public/shop/config') return ok(config);
     if (method === 'GET' && path === '/public/shop/account') return req.headers.get('x-shop-ticket') ? ok(account) : refuse('SHOP_SESSION_EXPIRED', 'Please sign in again.');
     if (method === 'GET' && path === '/public/shop/categories') {
@@ -351,6 +365,8 @@ export function createMockApi() {
         key: body.idempotencyKey,
         expiredAt: null, moneySentBack: false,
       };
+      const visit = req.headers.get('x-shop-visit');
+      if (visit) visits.push({ visit, visitor: '', events: [], ordered: true });
       orders.set(number, order);
       byKey.set(body.idempotencyKey, number);
       return ok(publicOrder(order), 201);
@@ -414,7 +430,7 @@ async function serve(port: number) {
     for await (const c of req) chunks.push(c as Buffer);
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Idempotency-Key, X-Shop-Ticket', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Idempotency-Key, X-Shop-Ticket, X-Shop-Visit', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, cors).end();
       return;

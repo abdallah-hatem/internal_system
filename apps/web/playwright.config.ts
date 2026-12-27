@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { API_IS_LOCAL, WEB } from './tests/support/env';
+import { onlyOnGitHub } from '../../scripts/only-on-github';
+
+onlyOnGitHub();
 
 /** True when the suite is aimed at a deployed API rather than localhost. */
 const REMOTE = !API_IS_LOCAL;

@@ -1,4 +1,8 @@
 import { PAGES_EARLIER, SHOP_PAGES } from '../../../prisma/seeds/shop-settings';
+import {
+  SHOP_VISIT_EVENT_DAYS,
+  SHOP_VISIT_MONTHS,
+} from '../../shared-contract/shop-stats';
 
 /**
  * What the Delivery & returns page promises (§24, owner 2026-12-26): the buyer tries the item at the door, and it has a
@@ -76,6 +80,46 @@ describe('the Delivery & returns page', () => {
     }
     expect(SHOP_PAGES.termsEn).toContain('rights that Egyptian law gives you');
     expect(SHOP_PAGES.termsAr).toContain('حقوقك كمشترٍ في القانون المصري');
+  });
+});
+
+/** Visits are counted since 2026-12-27 (§25): the Privacy page says so, and says no less than what is done. */
+describe('the Privacy page', () => {
+  it.each([
+    [
+      'privacyEn',
+      'How we count visits',
+      ['pages', 'buttons', 'searched', 'cart', 'random number'],
+      ['name', 'mobile number', 'address', 'order number'],
+      [`${SHOP_VISIT_EVENT_DAYS} days`, `${SHOP_VISIT_MONTHS} months`],
+    ],
+    [
+      'privacyAr',
+      'كيف نحصي الزيارات',
+      ['الصفحات', 'الأزرار', 'البحث', 'السلة', 'رقم عشوائي'],
+      ['اسمك', 'رقم هاتفك', 'عنوانك', 'رقم طلبك'],
+      [`${SHOP_VISIT_EVENT_DAYS} يومًا`, `${SHOP_VISIT_MONTHS} شهرًا`],
+    ],
+  ] as const)(
+    '%s: what is counted, what it is never kept with, and for as long as the daily job keeps it',
+    (page, title, counted, never, kept) => {
+      const block = SHOP_PAGES[page]
+        .split('\n\n')
+        .find((b) => b.startsWith(`${title}\n`));
+      for (const words of [...counted, ...never, ...kept])
+        expect(block).toContain(words);
+    },
+  );
+
+  it('no longer says that nothing of the kind is kept, and the seed knows the page that did', () => {
+    const said = { privacyEn: /tracking cookies/, privacyAr: /ملفات تتبع/ };
+    for (const page of ['privacyEn', 'privacyAr'] as const) {
+      expect(SHOP_PAGES[page]).not.toMatch(said[page]);
+      const full = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
+      for (const text of full) expect(text).toMatch(said[page]);
+      // As it was the day before the details of a guest were kept on the device (180 days), and the day after.
+      expect(full.map((t) => t.includes('180'))).toEqual([true, false]);
+    }
   });
 });
 

@@ -81,8 +81,9 @@ export default tseslint.config(
       'coverage/**',
       'node_modules/**',
       'generated/**',
-      // A byte-for-byte copy of packages/shared/src/shop.ts, formatted there.
+      // Byte-for-byte copies of packages/shared/src/shop.ts and shop-stats.ts, formatted there.
       'src/shared-contract/shop.ts',
+      'src/shared-contract/shop-stats.ts',
     ],
   },
 

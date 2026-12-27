@@ -977,6 +977,7 @@ describe('RateLimitGuard', () => {
           {} as never,
           { place: () => Promise.reject(badRequest(code, code)) } as never,
           {} as never,
+          {} as never,
         );
         await expect(
           controller.place({}, req as never, {} as never),

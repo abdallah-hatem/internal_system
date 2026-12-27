@@ -38,8 +38,8 @@ test('"More" holds the whole menu, grouped as the sidebar is, bar entries includ
   assert.deepEqual(groups.map((g) => g.key), NAV_GROUPS.map((g) => g.key));
   assert.ok(!allKeys(groups).includes('suppliers'));
   assert.ok(!allKeys(groups).includes('lenders'));
-  assert.equal(allKeys(groups).length, 13 - SYSTEM_ITEMS.length);
-  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 13);
+  assert.equal(allKeys(groups).length, 14 - SYSTEM_ITEMS.length);
+  assert.equal(allKeys(groups).length + systemForRole('CORE_PARTNER').length, 14);
 });
 
 const restricted = [

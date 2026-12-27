@@ -1,6 +1,7 @@
 import type { ShopFollowUpService } from './shop-follow-up.service';
 import type { ShopOrdersService } from './shop-orders.service';
 import { ShopScheduler } from './shop.scheduler';
+import type { ShopVisitsService } from './shop-visits.service';
 
 /** The five-minute job of the shop (BUSINESS_LOGIC §24). */
 describe('ShopScheduler', () => {
@@ -18,6 +19,7 @@ describe('ShopScheduler', () => {
         cancelUnanswered: step('cancel', 3),
         remind: step('remind', 4),
       } as unknown as ShopFollowUpService,
+      {} as ShopVisitsService,
     );
     const said = jest.fn();
     Object.assign(job, { log: { log: said, error: said } });

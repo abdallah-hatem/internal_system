@@ -27,6 +27,7 @@ import {
 } from '../../common/guards/rate-limit.guard';
 import { isRefusal } from '../../common/api-error';
 import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
+import { SHOP_VISIT_HEADER } from '../../shared-contract/shop-stats';
 import { shopperFor } from './shop-identity';
 import { apiBase } from './api-base';
 import { ProofSizeInterceptor } from './proof-size.interceptor';
@@ -34,6 +35,7 @@ import { ShopConfirmService } from './shop-confirm.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
+import { ShopVisitsService } from './shop-visits.service';
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
@@ -52,6 +54,7 @@ export class ShopPublicController {
     private catalogue: ShopCatalogueService,
     private orders: ShopOrdersService,
     private confirm: ShopConfirmService,
+    private visits: ShopVisitsService,
   ) {}
 
   @Get('banners/:id')
@@ -142,9 +145,30 @@ export class ShopPublicController {
         if (isRefusal(e, 'PRICE_CHANGED')) takeBackAttempt(req);
         throw e;
       });
+    if (created) {
+      // Not waited for: the buyer's answer does not depend on a statistic, and it never throws (§25).
+      void this.visits.ordered(req.get(SHOP_VISIT_HEADER), order, {
+        language: (body as { locale?: unknown }).locale === 'en' ? 'en' : 'ar',
+        userAgent: req.get('user-agent'),
+      });
+    }
     // eslint-disable-next-line no-restricted-syntax -- see the parameter above
     res.status(created ? 201 : 200);
     return { data: order };
+  }
+
+  /**
+   * The store's own statistics (§25): what was done in a visit, by a random number. The limit is wide because many phones
+   * share one address on Egypt's mobile networks; it stops a script, not a busy evening.
+   */
+  @Post('visits')
+  @HttpCode(202)
+  @RateLimit(1200, TEN_MINUTES)
+  @ApiOperation({ summary: 'Count what was done in a visit to the store' })
+  async visit(@Body() body: unknown, @Req() req: Request) {
+    return {
+      data: await this.visits.receive(body, req.get('user-agent')),
+    };
   }
 
   @Get('orders/:number')

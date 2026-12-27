@@ -41,6 +41,7 @@ export function HomeBanners({
             <Link
               key={banner.id}
               className="promo"
+              data-stat="banner"
               data-tone={banner.tone}
               href={banner.slug ? `/${product ? 'p' : 'c'}/${encodeURIComponent(banner.slug)}` : '/products'}
             >

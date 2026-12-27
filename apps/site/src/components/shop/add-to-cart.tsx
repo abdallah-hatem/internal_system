@@ -50,14 +50,14 @@ export function AddToCartButton({
         {t('soldOut')}
       </button>
     ) : (
-      <button type="button" className={done ? 'add done' : 'add'} onClick={onClick}>
+      <button type="button" className={done ? 'add done' : 'add'} data-stat="add_to_cart" onClick={onClick}>
         <Icon name={done ? 'check' : 'plus'} weight="bold" />
         <span>{done ? t('added') : t('add')}</span>
       </button>
     );
   }
   return (
-    <button type="button" className={done ? 'btn btn-red done' : 'btn btn-red'} onClick={onClick} disabled={soldOut} aria-disabled={preview || undefined}>
+    <button type="button" className={done ? 'btn btn-red done' : 'btn btn-red'} data-stat="add_to_cart" onClick={onClick} disabled={soldOut} aria-disabled={preview || undefined}>
       {!soldOut && <Icon name={done ? 'check' : 'cart'} />}
       <span>{soldOut ? t('soldOut') : done ? t('added') : t('addToCart')}</span>
     </button>

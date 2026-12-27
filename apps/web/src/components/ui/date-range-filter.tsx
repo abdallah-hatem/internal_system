@@ -155,7 +155,7 @@ export function DateRangeFilter({
       <DatePicker
         compact
         past
-        className={cn('min-w-0', inFilters ? 'sm:w-full sm:px-1' : 'sm:w-44')}
+        className={cn('min-w-0', inFilters ? 'sm:w-full sm:px-1' : 'sm:w-50')}
         name={`${idPrefix}From`}
         value={value.from}
         max={value.to || undefined}
@@ -165,7 +165,7 @@ export function DateRangeFilter({
       <DatePicker
         compact
         past
-        className={cn('min-w-0', inFilters ? 'sm:w-full sm:px-1' : 'sm:w-44')}
+        className={cn('min-w-0', inFilters ? 'sm:w-full sm:px-1' : 'sm:w-50')}
         name={`${idPrefix}To`}
         value={value.to}
         min={value.from || undefined}

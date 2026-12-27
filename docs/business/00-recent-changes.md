@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-27 (§24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-27 (§24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed; §25: store stats, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -42,6 +42,10 @@ order". What came back and its condition (good, damaged, lost), whether the deli
 send. Part of an order can come back. "Refused at the door" asks the condition as well, and the buyer reads "Returned" after a
 delivery (§24).
 
+**Store stats** — 2026-12-27, owner: "I also need stats for my store like number of visits for each page clicks on buttons who
+moved through the whole process but did not order at the end etc... need all details". A page beside Online orders, counted by
+ourselves with a random number and never with a name, phone or address; the Privacy page says so. What each figure means, and
+the guesses, in §25. Nothing is counted on the live store until its gateway lets the counting through.
 
 **A Shipped card on Online orders** — 2026-12-26, owner: "in online orders tab i think we need another card for shipped orders". It
 counts what is out with the courier now, and pressing it lists them (§24).
