@@ -119,6 +119,9 @@ function cancelMoney(o: MockOrder): PublicShopOrder['cancelMoney'] {
 const shopOrder = (a: ShopProduct, b: ShopProduct) =>
   Number(a.stockBand === 'OUT_OF_STOCK') - Number(b.stockBand === 'OUT_OF_STOCK') || Number(b.featured) - Number(a.featured);
 
+/** One dot. */
+const PICTURE = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
+
 export function createMockApi() {
   let config: ShopConfig = structuredClone(CONFIG);
   let products: ShopProduct[] = structuredClone(PRODUCTS);
@@ -434,6 +437,11 @@ async function serve(port: number) {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Idempotency-Key, X-Shop-Ticket, X-Shop-Visit', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, cors).end();
+      return;
+    }
+    // A product given pictures by one test stays on a kept page for two minutes, and the next test asks for them.
+    if (req.method === 'GET' && /\/pictures\/[^/]+\.webp$/.test(req.url ?? '')) {
+      res.writeHead(200, { 'Content-Type': 'image/webp', ...cors }).end(PICTURE);
       return;
     }
     const request = new Request(`http://localhost:${port}${req.url}`, {
