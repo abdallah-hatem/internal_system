@@ -137,14 +137,23 @@ function realHeightAt(page: Page, box: { x: number; y: number; width: number; he
     // first order, below the Branches card since 2026-10-25), and the topmost
     // hit was the bar — read as "nothing landed there".
     const found: number[] = [];
-    for (const hit of document.elementsFromPoint(x + 6, y + 6)) {
+    // A row that lands below the fold is scrolled to first: nothing off the
+    // screen can be hit, so a cycle's first product (957px down an 844px phone
+    // since the goods bar, 2026-12-27) read as "nothing landed there".
+    // The page scrolls inside <main>, not the window.
+    const page = document.querySelector('main')!;
+    const from = page.scrollTop;
+    if (y + 6 >= window.innerHeight) page.scrollTo({ top: from + y - window.innerHeight / 2, behavior: 'instant' });
+    const top = y - (page.scrollTop - from);
+    for (const hit of document.elementsFromPoint(x + 6, top + 6)) {
       let el: Element | null = hit;
       while (el && el !== document.body) {
         const r = el.getBoundingClientRect();
-        if (Math.abs(r.width - width) < 4 && Math.abs(r.top - y) < 4) found.push(r.height);
+        if (Math.abs(r.width - width) < 4 && Math.abs(r.top - top) < 4) found.push(r.height);
         el = el.parentElement;
       }
     }
+    page.scrollTo({ top: from, behavior: 'instant' });
     found.sort((a, b) => Math.abs(a - height) - Math.abs(b - height));
     return found[0] ?? -1;
   }, box);

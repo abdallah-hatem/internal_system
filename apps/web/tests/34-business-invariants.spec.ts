@@ -246,26 +246,26 @@ test.describe('Revenue is counted once, when the money arrives', () => {
     const { headers, mk, customer, stockUp, owe, request: req } = await ctx(request);
     await stockUp();
 
-    const revenueTotal = async () => {
+    // Only the rows this test adds: the list is the newest 200, so in a full run an old row leaves it as a new one
+    // arrives, and a total of the whole list came out 50 short (CI, 2026-12-27).
+    const revenueRows = async (): Promise<any[]> => {
       const res = await req.get(`${API}/ledger?limit=200`, { headers });
-      const rows = (await res.json()).data ?? [];
-      return rows
-        .filter((r: any) => r.category === 'revenue')
-        .reduce((sum: number, r: any) => sum + Number(r.amount), 0);
+      return ((await res.json()).data ?? []).filter((r: any) => r.category === 'revenue');
     };
+    const known = new Set((await revenueRows()).map((r) => r.id));
+    const added = async () => (await revenueRows()).filter((r) => !known.has(r.id)).map((r) => Number(r.amount));
 
-    const before = await revenueTotal();
     await owe(300);
 
     // Sold, not collected: the ledger has not moved.
-    expect(await revenueTotal()).toBe(before);
+    expect(await added()).toEqual([]);
 
     await mk('payments', {
       customerId: customer.id, amount: 300, currency: 'EGP', method: 'CASH',
     });
 
     // Collected: counted once, for what actually arrived.
-    expect(await revenueTotal()).toBe(before + 300);
+    expect(await added()).toEqual([300]);
   });
 
   test('TC-INV-11: the dashboard separates what was sold from what was collected', async ({
