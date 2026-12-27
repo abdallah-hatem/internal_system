@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { timingSafeEqual, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { BlockList, isIP } from 'node:net';
 
 const store = 'sfmotostore.com';
 const admin = 'admin.' + store;
@@ -21,6 +22,18 @@ const TRIES = 10, WINDOW = 15*60_000;
 const wrong = new Map();
 const recent = ip => (wrong.get(ip) || []).filter(at => at > Date.now()-WINDOW);
 setInterval(() => { for (const ip of wrong.keys()) recent(ip).length || wrong.delete(ip); }, WINDOW).unref();
+
+// The store is behind Cloudflare (owner 2026-12-28), so the address our proxy sees there is Cloudflare's and the visitor's is
+// in CF-Connecting-IP: believed only when it is Cloudflare that brings it, since anybody can write the header himself.
+// The ranges are https://www.cloudflare.com/ips, read 2026-12-28. The office and the API are not behind it.
+const cloudflare = new BlockList();
+for (const range of ('173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 ' +
+  '188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 ' +
+  '2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32').split(' ')) {
+  const [net,bits] = range.split('/');
+  cloudflare.addSubnet(net,Number(bits),isIP(net) === 6 ? 'ipv6' : 'ipv4');
+}
+const visitor = (peer,said) => isIP(peer) && isIP(said || '') && cloudflare.check(peer,isIP(peer) === 6 ? 'ipv6' : 'ipv4') ? said : peer;
 
 // The API, the store or the office, by the name each has beside this gateway.
 const at = (name,port) => UPSTREAM ? {hostname:'127.0.0.1',port:UPSTREAM} : {hostname:name,port};
@@ -171,7 +184,8 @@ http.createServer(async (req,res) => {
       (host===store || /\/public\/shop/i.test(req.url))) return send(403);
   const login = backend && req.method === 'POST' && (/\/auth\/(portal\/)?login\/?$/i.test(path) || path === '/oauth/authorize');
   // The proxy in front adds the caller's own address last; anything before it is the caller's claim.
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+  const peer = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+  const ip = host === store ? visitor(peer,req.headers['cf-connecting-ip']) : peer;
   if (login && recent(ip).length >= TRIES) {
     res.setHeader('Retry-After','900');
     return send(429, JSON.stringify({error:{code:'TOO_MANY_REQUESTS',message:'Too many wrong passwords. Try again in 15 minutes.'}}),'application/json');

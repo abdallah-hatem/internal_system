@@ -95,6 +95,23 @@ test('what is behind sees the visitor\'s own address, and only the one our proxy
   assert.deepEqual(from, ['198.51.100.7', '198.51.100.8']);
 });
 
+test('behind Cloudflare the store sees the visitor Cloudflare names, and believes nobody else', async () => {
+  const seenAs = async (host, path, headers) => { from.length = 0; await ask(host, path, { headers }); return from.at(-1); };
+  const pass = { 'x-sf-preview': 'a'.repeat(64) };
+  const cf = 'cf-connecting-ip';
+  // Through Cloudflare, over both kinds of address.
+  assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '172.70.1.2', [cf]: '41.33.1.9' }), '41.33.1.9');
+  assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '1.1.1.1, 2606:4700::1', [cf]: '2a02:9b0::7' }), '2a02:9b0::7');
+  // Straight to the server with a made-up name: his own address counts.
+  assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '203.0.113.5', [cf]: '41.33.1.9' }), '203.0.113.5');
+  assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '172.70.1.2, 203.0.113.5', [cf]: '41.33.1.9' }), '203.0.113.5');
+  // Cloudflare's own address, but nothing that is an address in its header.
+  assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '172.70.1.2', [cf]: 'me' }), '172.70.1.2');
+  assert.equal(await seenAs(STORE, '/en', { ...pass, 'x-forwarded-for': '172.70.1.2' }), '172.70.1.2');
+  // The API's name is not behind it, and its limits guard the logins.
+  assert.equal(await seenAs(API, '/mcp', { 'x-forwarded-for': '172.70.1.2', [cf]: '41.33.1.9' }), '172.70.1.2');
+});
+
 test('/up answers for the store, the office and the API, and says which one is not', async () => {
   seen.length = 0;
   const all = await Promise.all([ask(STORE, '/up'), ask(STORE, '/up'), ask(STORE, '/up', { method: 'HEAD' })]);
