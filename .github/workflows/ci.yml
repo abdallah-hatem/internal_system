@@ -291,6 +291,11 @@ jobs:
   store-pages:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Four machines, each with its own store and pretend API: nothing shared.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       TZ: Africa/Cairo
     steps:
@@ -316,12 +321,12 @@ jobs:
 
       - name: The store's pages
         working-directory: apps/site
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/4
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: store-pages
+          name: store-pages-${{ matrix.part }}
           path: apps/site/test-results/
           retention-days: 7
 
