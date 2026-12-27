@@ -30,6 +30,8 @@ describe('WebsiteService helpers', () => {
 
 describe('WebsiteService validation & abuse cases', () => {
   const prisma = {
+    inventoryBatch: { groupBy: jest.fn().mockResolvedValue([]) },
+    inventoryReservation: { findMany: jest.fn().mockResolvedValue([]) },
     siteSettings: {
       findUnique: jest.fn(),
       create: jest.fn(),
@@ -72,6 +74,7 @@ describe('WebsiteService validation & abuse cases', () => {
       ].map((fileAssets) => ({ fileAssets, prices: [], inventoryBatches: [] })),
     );
     prisma.product.findMany.mockResolvedValueOnce([]); // the ones the shop lists
+    prisma.product.findMany.mockResolvedValueOnce([]); // the ones kept for merchants
     const { data } = await svc.listProductsForCms();
     expect(data.map((p) => p.primaryImageKey)).toEqual([
       'small',
@@ -93,7 +96,7 @@ describe('WebsiteService validation & abuse cases', () => {
     prisma.siteSettings.findUnique.mockResolvedValueOnce({
       showPricesGlobally: false,
     });
-    prisma.product.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    prisma.product.findMany.mockResolvedValue([]);
     await svc.listProductsForCms(query);
     expect(prisma.product.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { status: 'ACTIVE', ...where } }),

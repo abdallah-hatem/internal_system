@@ -19,6 +19,7 @@ import { useApiError } from '@/lib/api-error';
 import { localName } from '@/lib/localized-name';
 import { cn } from '@/lib/utils';
 import { CMS_INPUT, SwitchTrack } from './cms-field';
+import { KeepBack } from './keep-back';
 
 export interface CmsProduct {
   id: string;
@@ -34,6 +35,11 @@ export interface CmsProduct {
   inShop: boolean;
   websiteFeatured: boolean;
   websiteSortOrder: number;
+  /** Units the store never sells, kept for merchants (§24). */
+  websiteKeepBack: number;
+  /** What a sale can draw now, and how much of it the store may sell. */
+  onShelf: number;
+  storeCanSell: number;
   websiteBadgeEn: string | null;
   websiteBadgeAr: string | null;
   /** B2B: whether the wholesale price shows. Hidden from the UI (§24, the shop shows its retail price); sent back unchanged. */
@@ -47,7 +53,7 @@ export interface CmsProduct {
 export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const validSlug = (s: string) => SLUG_RE.test(s) && s.length <= 80;
 
-type Change = Partial<Pick<CmsProduct, 'publishedOnWebsite' | 'websiteFeatured' | 'slug'>>;
+type Change = Partial<Pick<CmsProduct, 'publishedOnWebsite' | 'websiteFeatured' | 'slug' | 'websiteKeepBack'>>;
 
 const STOCK_TONE: Record<CmsProduct['stockBand'], string> = {
   IN_STOCK: 'bg-success/15 text-success',
@@ -334,8 +340,13 @@ function Listing({ p }: { p: CmsProduct }) {
           </div>
         </div>
       </Link>
-      <div className="mx-4 mb-4">
+      <div className="mx-4 mb-4 space-y-2">
         <SlugEditor key={p.slug ?? ''} product={p} pending={pending} onSave={(slug) => change({ slug })} />
+        <KeepBack
+          key={p.websiteKeepBack}
+          name={name} kept={p.websiteKeepBack} onShelf={p.onShelf} canSell={p.storeCanSell}
+          pending={pending} onSave={(websiteKeepBack) => change({ websiteKeepBack })}
+        />
       </div>
       {p.publishedOnWebsite && !p.inShop && (
         <p data-testid="cms-needs-price" className="mx-4 mb-4 text-xs font-semibold text-warning">{t('catalog.needsPrice')}</p>

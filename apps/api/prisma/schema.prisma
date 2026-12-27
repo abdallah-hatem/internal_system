@@ -166,6 +166,8 @@ model Product {
   publishedOnWebsite     Boolean  @default(false) @map("published_on_website")
   websiteFeatured        Boolean  @default(false) @map("website_featured")
   websiteSortOrder       Int      @default(0) @map("website_sort_order")
+  /// Units the online store never sells, kept for merchants (§24). A CHECK keeps it from 0 to 100000.
+  websiteKeepBack        Int      @default(0) @map("website_keep_back")
   websiteBadgeEn         String?  @map("website_badge_en")
   websiteBadgeAr         String?  @map("website_badge_ar")
   websitePriceVisibility String   @default("INHERIT") @map("website_price_visibility")

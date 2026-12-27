@@ -6,7 +6,7 @@ import type { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { notFound } from '../../common/api-error';
-import { availableByProduct } from '../../common/available-stock';
+import { shopStock } from '../../common/available-stock';
 import { listPricesFor } from '../../common/default-price';
 import { netUnitsSold, SOLD_LINE_WHERE } from '../../common/units-sold';
 import { resolveStockBand } from '../website/website.service';
@@ -110,8 +110,8 @@ const PHOTO_WAIT_MS = 2000;
 
 /**
  * The public catalogue. Never a cost, a batch, a cycle or a count: the stock
- * is a band, worked out from what can be sold now (`availableByProduct`, which
- * already takes live holds — a shop order's included — off the shelf).
+ * is a band, worked out from what can be sold now (`shopStock`, which
+ * takes live holds and what is kept for merchants off the shelf).
  */
 @Injectable()
 export class ShopCatalogueService {
@@ -170,7 +170,7 @@ export class ShopCatalogueService {
   private async soldOut(
     rows: Pick<Row, 'id' | 'minStock'>[],
   ): Promise<Set<string>> {
-    const available = await availableByProduct(
+    const available = await shopStock(
       this.prisma,
       rows.map((r) => r.id),
     );
@@ -300,7 +300,7 @@ export class ShopCatalogueService {
     prices: Map<string, string>,
     imageBase: string,
   ) {
-    const available = await availableByProduct(
+    const available = await shopStock(
       this.prisma,
       rows.map((r) => r.id),
     );
@@ -334,7 +334,7 @@ export class ShopCatalogueService {
 
 function bandOf(
   r: Pick<Row, 'id' | 'minStock'>,
-  available: Awaited<ReturnType<typeof availableByProduct>>,
+  available: Awaited<ReturnType<typeof shopStock>>,
 ) {
   return resolveStockBand(
     Number(available.get(r.id) ?? 0),

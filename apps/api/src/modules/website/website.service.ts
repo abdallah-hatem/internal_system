@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { SITE_SETTINGS_AUDIT_ID } from './site-settings-audit';
 import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
+import { availableByProduct, shopStock } from '../../common/available-stock';
 import { isUuid } from '../../common/uuid';
 import { among, shopPrices } from '../shop/shop-catalogue.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
@@ -32,6 +33,9 @@ export function resolvePublicPrice(
   if (!Number.isFinite(n) || n <= 0) return null;
   return n.toFixed(2);
 }
+
+/** The most units kept from the store; the column's CHECK says the same. */
+const KEEP_BACK_MAX = 100_000;
 
 export function resolveStockBand(
   availableUnits: number,
@@ -281,22 +285,20 @@ export class WebsiteService {
             take: 1,
             select: { amount: true },
           },
-          inventoryBatches: {
-            where: { remainingQty: { gt: 0 } },
-            select: { remainingQty: true, reservedQty: true },
-          },
         },
       }),
       shopPrices(this.prisma),
     ]);
+    // The store's own count, so this page and the store never disagree.
+    const ids = products.map((p) => p.id);
+    const [canSell, onShelf] = await Promise.all([
+      shopStock(this.prisma, ids),
+      availableByProduct(this.prisma, ids),
+    ]);
 
     const showGlobally = settingsRes.data.showPricesGlobally;
     const rows = products.map((p) => {
-      const available = p.inventoryBatches.reduce(
-        (sum, b) =>
-          sum + Math.max(0, Number(b.remainingQty) - Number(b.reservedQty)),
-        0,
-      );
+      const available = Number(canSell.get(p.id) ?? 0);
       const photo = p.fileAssets[0];
       const b2b = p.prices[0]?.amount ?? null;
       return {
@@ -315,6 +317,9 @@ export class WebsiteService {
         inShop: listed.has(p.id),
         websiteFeatured: p.websiteFeatured,
         websiteSortOrder: p.websiteSortOrder,
+        websiteKeepBack: p.websiteKeepBack,
+        onShelf: Number(onShelf.get(p.id) ?? 0),
+        storeCanSell: available,
         websiteBadgeEn: p.websiteBadgeEn,
         websiteBadgeAr: p.websiteBadgeAr,
         websitePriceVisibility: p.websitePriceVisibility,
@@ -423,6 +428,22 @@ export class WebsiteService {
       );
     }
 
+    // Only when sent: a page opened before this existed must not clear it.
+    const keepBack = body.websiteKeepBack;
+    if (
+      keepBack !== undefined &&
+      (typeof keepBack !== 'number' ||
+        !Number.isInteger(keepBack) ||
+        keepBack < 0 ||
+        keepBack > KEEP_BACK_MAX)
+    ) {
+      throw badRequest(
+        'KEEP_BACK_INVALID',
+        `The units kept for merchants must be a whole number from 0 to ${KEEP_BACK_MAX}.`,
+        { max: KEEP_BACK_MAX },
+      );
+    }
+
     const rawGallery = Array.isArray(body.websiteGalleryUrls)
       ? body.websiteGalleryUrls
       : [];
@@ -464,6 +485,7 @@ export class WebsiteService {
           websitePriceVisibility: visibility,
           websiteGalleryUrls: galleryUrls,
           ...(slug ? { slug } : {}),
+          ...(keepBack === undefined ? {} : { websiteKeepBack: keepBack }),
         },
         select: {
           id: true,
@@ -473,6 +495,7 @@ export class WebsiteService {
           publishedOnWebsite: true,
           websiteFeatured: true,
           websiteSortOrder: true,
+          websiteKeepBack: true,
           websiteBadgeEn: true,
           websiteBadgeAr: true,
           websitePriceVisibility: true,

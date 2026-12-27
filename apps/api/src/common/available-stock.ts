@@ -126,6 +126,31 @@ export async function availableByProduct(
 }
 
 /**
+ * What the online store may sell: the same count, less the units a partner
+ * keeps for merchants (`products.website_keep_back`, §24, owner 2026-12-27).
+ *
+ * Only the store reads this. The office sells from `availableByProduct`: the
+ * units are kept from the store, not from the merchant they are kept for.
+ */
+export async function shopStock(
+  db: Db & Pick<Prisma.TransactionClient, 'product'>,
+  productIds: string[],
+): Promise<Map<string, Prisma.Decimal>> {
+  const [available, kept] = await Promise.all([
+    availableByProduct(db, productIds),
+    db.product.findMany({
+      where: { id: { in: productIds }, websiteKeepBack: { gt: 0 } },
+      select: { id: true, websiteKeepBack: true },
+    }),
+  ]);
+  for (const { id, websiteKeepBack } of kept) {
+    const left = (available.get(id) ?? zero()).sub(websiteKeepBack);
+    available.set(id, left.lt(0) ? zero() : left);
+  }
+  return available;
+}
+
+/**
  * The band a customer sees.
  *
  * Never a count. A public page saying "12 left" tells a competitor the exact

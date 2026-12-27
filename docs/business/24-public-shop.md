@@ -292,8 +292,16 @@ From the phone audit (2026-12-24); the details are GUESS.
     refusal. If the new total passes the cash limit, the page says that too, before they accept.
   - GUESS: a page opened before this existed sends no total and is charged the price of the moment, as before.
 - **DECIDED:** the stock shown is a band — In stock / Only a few left / Out of stock — never a count. Worked out from what
-  can be sold now (verified batches less every live hold, a shop order's included), with the website's band rule
+  can be sold now (verified batches less every live hold, a shop order's included, less what is kept for merchants), with the website's band rule
   (low at the product's minimum, else 5).
+- **DECIDED 2026-12-27** (owner: "when there are 60 pcs left it shows out of stock in website, and i can control it however i
+  want"): **units kept for merchants**. Website CMS → Products has a number on each product, 0 until a partner sets it. The
+  store sells only what is above it: at or below it the product shows out of stock and checkout refuses it. The office is
+  not limited by it: those units are for a merchant's sale. The buyer is never told.
+  - GUESS: the number stays as set. It does not go down when the merchant takes the units, so set it back to 0 then, or
+    the next shipment is kept as well. It is not tied to one merchant: any office sale can use the units.
+  - GUESS: an order already placed is not undone when the number goes up, and a partner confirming a cash order whose
+    20 minutes ended, or taking a late payment, may use the kept units: a person decides those.
 - GUESS: at most 10 of one product and 20 lines per order (`SHOP_MAX_QTY_PER_LINE`, `SHOP_MAX_LINES`); two lines of
   the same product count together (`SHOP_QTY_LIMIT`).
 - **DECIDED:** no discounts and no coupons in the first version. Quantity is a whole number ≥ 1; an order totals more

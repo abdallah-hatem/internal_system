@@ -27,6 +27,9 @@ const product = (over: Partial<CmsProduct> = {}): CmsProduct => ({
   inShop: true,
   websiteFeatured: false,
   websiteSortOrder: 0,
+  websiteKeepBack: 0,
+  onShelf: 100,
+  storeCanSell: 100,
   websiteBadgeEn: null,
   websiteBadgeAr: null,
   websitePriceVisibility: 'INHERIT',
@@ -179,5 +182,53 @@ describe('the featured filter', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Feature Q58 Max Headset' }));
     await waitFor(() => expect(screen.queryByTestId('cms-product-card')).toBeNull());
     expect(screen.queryByText(en.website.catalog.noProducts)).toBeNull();
+  });
+});
+
+describe('units kept for merchants', () => {
+  const w = en.website.catalog.keepBack;
+  const edit = 'Units of Q58 Max Headset kept for merchants: change';
+  const field = 'Units of Q58 Max Headset kept for merchants';
+
+  it('saves the number, and only a whole one from 0 to 100,000 that is new', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: edit }));
+    const input = screen.getByRole('textbox', { name: field });
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: w.save });
+    for (const bad of ['', '-5', '2.5', 'abc', '100001', '1e3']) {
+      fireEvent.change(input, { target: { value: bad } });
+      expect(save.disabled, bad).toBe(true);
+      expect(input.getAttribute('aria-invalid'), bad).toBe('true');
+      fireEvent.submit(input.closest('form')!);
+    }
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(save.disabled).toBe(true);
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '60' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/website/products/' + product().id, expect.objectContaining({ websiteKeepBack: 60, websiteFeatured: false })));
+  });
+
+  it('says what the store can still sell, and when nothing is left for it', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product({ websiteKeepBack: 60, storeCanSell: 40 }),
+      product({ id: 'b', websiteKeepBack: 60, onShelf: 60, storeCanSell: 0 }),
+      product({ id: 'c' }),
+    ] } });
+    show();
+    await screen.findAllByTestId('cms-product-card');
+    expect(screen.getAllByTestId('cms-keep-back-left').map((e) => e.textContent)).toEqual([
+      '100 in stock. The store can sell 40.',
+      '60 in stock, all kept. The store shows it as out of stock.',
+    ]);
+    expect(screen.getAllByText('Kept for merchants: 60')).toHaveLength(2);
+  });
+
+  it('a change of another thing never touches the number', async () => {
+    get.mockResolvedValue({ data: { data: [product({ websiteKeepBack: 60, storeCanSell: 40 })] } });
+    show();
+    fireEvent.click(await screen.findByRole('switch'));
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(put.mock.calls[0][1]).not.toHaveProperty('websiteKeepBack');
   });
 });

@@ -13,6 +13,8 @@ interface Made {
   id: string;
   category: string;
   qty?: number;
+  /** Kept for merchants, never sold online. */
+  kept?: number;
   held?: number;
   featured?: boolean;
   order?: number;
@@ -62,6 +64,11 @@ function shopWith(products: Made[], categories = ['Bags', 'Headsets']) {
       findMany: answer(
         'products',
         ({ where }: { where: Prisma.ProductWhereInput }) => {
+          if (where.websiteKeepBack) {
+            return products
+              .filter((p) => p.kept)
+              .map((p) => ({ id: p.id, websiteKeepBack: p.kept }));
+          }
           // What the shop may list at all is the query's to say.
           expect(where.AND).toContainEqual(
             expect.objectContaining({ publishedOnWebsite: true }),
@@ -157,6 +164,7 @@ describe("a category's picture", () => {
       await pictures([
         bag('star-gone', { featured: true, qty: 0 }),
         bag('star-held', { featured: true, qty: 2, held: 2 }),
+        bag('star-kept', { featured: true, qty: 60, kept: 60 }),
         bag('plain', { day: 9 }),
       ]),
     ).toEqual(['plain']);
@@ -228,9 +236,9 @@ describe("a category's picture", () => {
     const many = shopWith(names.flatMap(make), names);
     expect(await many.shop.categories('')).toHaveLength(12);
     expect(many.calls).toEqual(one.calls);
-    // The stock is one question (two reads), on top of the three there were.
+    // The stock is one question (three reads: the shelf, the holds, what is kept for merchants), on top of the three there were.
     expect(one.calls.sort()).toEqual(
-      ['categories', 'costs', 'holds', 'products', 'stock'].sort(),
+      ['categories', 'costs', 'holds', 'products', 'products', 'stock'].sort(),
     );
   });
 

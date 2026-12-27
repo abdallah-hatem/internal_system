@@ -7,7 +7,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 import { badRequest, conflict, notFound } from '../../common/api-error';
-import { availableByProduct } from '../../common/available-stock';
+import { shopStock } from '../../common/available-stock';
 import { holdUnits, lockBatchesOf } from '../../common/batch-stock';
 import { storageForEnvironment, type StorageAdapter } from '../files/storage';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -373,7 +373,7 @@ export class ShopOrdersService {
       // checkouts racing for the last unit queue here, and the second reads
       // the first one's hold.
       await lockBatchesOf(tx, ids);
-      const available = await availableByProduct(tx, ids);
+      const available = await shopStock(tx, ids);
       for (const p of products) {
         if (wanted.get(p.id)!.gt(available.get(p.id) ?? D(0))) {
           // Never the count: the public API says only that there is not enough.
@@ -668,7 +668,7 @@ export class ShopOrdersService {
     }
     const ids = [...wanted.keys()];
     await lockBatchesOf(tx, ids);
-    const available = await availableByProduct(tx, ids);
+    const available = await shopStock(tx, ids);
     if (ids.some((id) => wanted.get(id)!.gt(available.get(id) ?? D(0)))) return;
     await holdUnits(tx, { shopOrderId: order.id }, wanted, null, () =>
       conflict(
