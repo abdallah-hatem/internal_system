@@ -40,8 +40,8 @@
   .sec-h a { color: var(--redtx); font-size: 13px; white-space: nowrap; }
   html[lang] .disp.page-h { font: 800 20px/1.25 var(--ui); text-transform: none; }
   html[lang] .disp.page-h { font-size: 24px; margin: 0 0 14px; }
-  .pc .pos, .pc-info p { display: none; }
-  .pc, .pc.has-pos { grid-template-columns: 68px minmax(0,1fr) 44px; grid-template-areas: "art info action" "art price action"; row-gap: 5px; }
+  .pc-info p { display: none; }
+  .pc { grid-template-columns: 68px minmax(0,1fr) 44px; grid-template-areas: "art info action" "art price action"; row-gap: 5px; }
   .pc .pc-art { width: 68px; height: 72px; }
   .pc-info { grid-template-rows: auto auto; align-self: end; }
   .pc-info h3 { font-size: 15px; block-size: auto; min-block-size: 2lh; display: flex; align-items: end; }

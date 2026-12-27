@@ -142,8 +142,8 @@ Picked by the owner from four directions (A Pit lane, B Clean catalogue, C Rider
 night ride design I love it". The mockup is deleted; the shop itself (`apps/site`) is the reference.
 
 - **Idea:** the shop is a motorcycle's TFT dashboard at night. The featured product sits in a rev-counter ring, with its
-  price in the speed readout's place; a red road grid and speed streaks give depth; best sellers are A's P1…P6 timing
-  board; the reasons to buy are the finish flag, and the footer is the logo on that road; a product's specs are gauges; checkout steps are a trip meter.
+  price in the speed readout's place; a red road grid and speed streaks give depth; best sellers are plain product cards (their P1…P6 numbers
+  went, owner 2026-12-27); the reasons to buy are the finish flag, and the footer is the logo on that road; a product's specs are gauges; checkout steps are a trip meter.
 - **Brand kept from the office:** S&F wordmark, racing red `#F62E39`, Barlow Condensed italic for display, Cairo for
   Arabic. Chakra Petch is added for readouts and gauge numbers only.
 - **The rule that keeps it usable:** spectacle stays in the hero, transitions and details. Product cards, prices,

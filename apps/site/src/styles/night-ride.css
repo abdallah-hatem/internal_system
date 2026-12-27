@@ -204,12 +204,9 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
 
 @media (hover: hover) and (pointer: fine) { .pc:hover { border-color: var(--line2); } }
 
-/* product cards: a timing board (rows on a phone, cards on a desktop) */
+/* product cards: rows on a phone, cards on a desktop */
 .board { display: grid; gap: 10px; }
 .pc { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr); grid-template-areas: "art info" "art buy"; column-gap: 12px; row-gap: 8px; align-items: center; padding: 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
-.pc.has-pos { grid-template-columns: 30px 72px minmax(0, 1fr); grid-template-areas: "pos art info" "pos art buy"; }
-.pc .pos { grid-area: pos; font: italic 900 22px/1 var(--fig); color: var(--red-hi); direction: ltr; text-shadow: 0 0 12px var(--glow); align-self: center; }
-[data-theme="light"] .pc .pos { color: var(--redtx); }
 .pc-art { grid-area: art; width: 72px; height: 72px; border-radius: 12px; background: radial-gradient(circle at 50% 60%, rgba(246, 46, 57, 0.1), transparent 70%), var(--tile); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; position: relative; }
 .pc-art img { object-fit: contain; }
 .no-photo {
@@ -254,10 +251,8 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
 .pc > .offer-tag { position: absolute; z-index: 1; top: 0; inset-inline-end: 0; padding: 5px 9px; border-radius: 0; border-start-end-radius: 13px; border-end-start-radius: 10px; pointer-events: none; }
 @media (min-width: 900px) {
   .board { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-  .pc, .pc.has-pos { grid-template-columns: 1fr; grid-template-areas: "art" "info" "buy"; padding: 18px; row-gap: 14px; align-content: start; }
-  .pc .pos { position: absolute; top: 16px; inset-inline-start: 18px; font-size: 30px; z-index: 1; }
+  .pc { grid-template-columns: 1fr; grid-template-areas: "art" "info" "buy"; padding: 18px; row-gap: 14px; align-content: start; }
   .pc-art { width: 100%; height: 210px; }
-  .pc.has-pos .pos { color: var(--red); text-shadow: none; }
   .pc-info { font-size: 14px; row-gap: 5px; }
   .pc-info h3 { font-size: 20px; }
   .pc-buy { flex-direction: column; align-items: stretch; }

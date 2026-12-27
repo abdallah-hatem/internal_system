@@ -1,5 +1,5 @@
 import type { ShopProduct } from '@sf/shared';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { pick, productName } from '@/lib/localise';
@@ -8,20 +8,14 @@ import { OfferTag, Price } from './offer';
 import { ProductVisual } from './product-visual';
 import { StockBand } from './stock-band';
 
-/** One product on the timing board: P1…P6 on the home page, plain in the catalogue. */
-export function ProductCard({ product, position }: { product: ShopProduct; position?: number }) {
+/** One product: a row on a phone, a card on a desktop. The same on the home page and in the catalogue. */
+export function ProductCard({ product }: { product: ShopProduct }) {
   const locale = useLocale() as Locale;
-  const t = useTranslations('common');
   const name = productName(locale, product);
   const out = product.stockBand === 'OUT_OF_STOCK';
   const sub = pick(locale, product.description ?? '', product.descriptionAr);
   return (
-    <article className={`pc${position ? ' has-pos' : ''}${out ? ' is-out' : ''}`}>
-      {position ? (
-        <span className="pos" aria-label={t('position', { n: position })}>
-          {`P${position}`}
-        </span>
-      ) : null}
+    <article className={`pc${out ? ' is-out' : ''}`}>
       <OfferTag product={product} />
       <div className="pc-art">
         <ProductVisual src={product.images[0]} label={name} />

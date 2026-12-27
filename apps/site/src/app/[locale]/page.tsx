@@ -85,8 +85,8 @@ export default async function HomePage({ params }: Props) {
             <p className="lead">{t('empty')}</p>
           ) : (
             <div className="board">
-              {board.map((p, i) => (
-                <ProductCard key={p.id} product={p} position={i + 1} />
+              {board.map((p) => (
+                <ProductCard key={p.id} product={p} />
               ))}
             </div>
           )}
