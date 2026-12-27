@@ -164,6 +164,8 @@ async function openSettings(page: Page, label: string) {
   await expect(page).toHaveURL(/\/settings/, { timeout: 10000 });
   const section = page.getByTestId('claude-connections');
   await expect(section).toBeVisible();
+  // The row says how many are connected; its button opens the list, or how to connect.
+  await section.getByTestId('claude-toggle').click();
   return section;
 }
 

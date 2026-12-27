@@ -195,6 +195,8 @@ describe('Disconnect every Claude app', () => {
   const open = async () => {
     state.connections = [{ id: 'k-1', clientName: 'Claude phone', connectedAt: '2026-10-01T10:00:00Z', lastRefreshedAt: null }];
     wrap(<AssistantConnections />);
+    // The apps and Disconnect all sit under the row's own button (owner 2026-12-27).
+    fireEvent.click(await screen.findByRole('button', { name: en.claudeConnections.manage }));
     fireEvent.click(await screen.findByRole('button', { name: en.claudeConnections.disconnectAll }));
   };
 

@@ -89,6 +89,18 @@ describe('the ledger opens the entry a link names', () => {
     expect(nav.replace).toHaveBeenCalledWith('/en/ledger?page=2', { scroll: false });
   });
 
+  it('Edit and Reverse open their own dialog in its place, one at a time', async () => {
+    show();
+    fireEvent.click(within(await screen.findByTestId('ledger-entry-view')).getByRole('button', { name: en.ledger.edit }));
+    expect(screen.queryByTestId('ledger-entry-view')).toBeNull();
+    expect(within(screen.getByRole('dialog')).getByRole('heading', { level: 2 }).textContent).toContain(en.ledger.editTitle);
+    cleanup();
+    show();
+    fireEvent.click(within(await screen.findByTestId('ledger-entry-view')).getByRole('button', { name: en.ledger.reverse }));
+    expect(screen.queryByTestId('ledger-entry-view')).toBeNull();
+    expect(screen.getByRole('dialog').textContent).toContain(en.ledger.reverseTitle);
+  });
+
   it('with no link, nothing opens by itself', async () => {
     nav.query = '';
     show();

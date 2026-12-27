@@ -107,6 +107,8 @@ export function TabBar<K extends string>({
 
 export interface SideTab<K extends string> extends TabBarTab<K> {
   icon: IconComponent;
+  /** Something waiting in that view: edits not saved, or a field to fix. The label is read out after the tab's name. */
+  mark?: { icon: IconComponent; label: string; className: string };
 }
 
 /**
@@ -136,6 +138,7 @@ export function SideTabs<K extends string>({
       {tabs.map((tab, i) => {
         const selected = tab.key === value;
         const Icon = tab.icon;
+        const Mark = tab.mark?.icon;
         return (
           <button
             key={tab.key}
@@ -165,7 +168,15 @@ export function SideTabs<K extends string>({
               <Icon className="size-4" />
             </span>
             {tab.label}
-            <ChevronRight aria-hidden="true" className="ms-auto hidden size-4 text-muted-foreground lg:block rtl:rotate-180" />
+            {tab.mark && Mark ? (
+              // In the arrow's place: a long name beside both would push one out of the box.
+              <span title={tab.mark.label} className={cn('shrink-0 lg:ms-auto', tab.mark.className)}>
+                <Mark aria-hidden="true" className="size-4" />
+                <span className="sr-only">{tab.mark.label}</span>
+              </span>
+            ) : (
+              <ChevronRight aria-hidden="true" className="ms-auto hidden size-4 text-muted-foreground lg:block rtl:rotate-180" />
+            )}
           </button>
         );
       })}

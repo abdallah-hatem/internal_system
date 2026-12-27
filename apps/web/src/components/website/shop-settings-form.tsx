@@ -8,10 +8,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { LatinText } from '@/components/ui/latin-text';
 import { MoneyInput } from '@/components/ui/money-input';
 import { toast } from '@/components/ui/toast';
-import { Check, Loader2 } from '@/components/ui/icons';
+import { Banknote, FileText, ImagePlus, ShoppingBag, Smartphone, Truck, type IconComponent } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { useApiError } from '@/lib/api-error';
+import { apiErrorCode, useApiError } from '@/lib/api-error';
 import {
   PAGE_KEYS,
   PAGE_MAX,
@@ -26,22 +26,40 @@ import {
   type ShopSettingsDraft,
 } from '@/lib/shop-settings-form';
 import { CMS_INPUT, CmsField } from './cms-field';
+import { CmsSaveBar, CmsSections, sectionAtFault, sectionOf, useFocusFault } from './cms-sections';
 import { BannerEditor } from './banner-editor';
 import { GovernorateFees } from './governorate-fees';
 
 export const SHOP_SETTINGS_KEY = ['website', 'shop-settings'] as const;
 
-function Panel({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="space-y-4 rounded-[10px] border border-border bg-card p-4 sm:p-6">
-      <div>
-        <h2 className="apex-heading text-lg font-bold text-foreground">{title}</h2>
-        {hint && <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
+export const SHOP_SECTIONS = ['orders', 'instapay', 'cod', 'delivery', 'banners', 'pages'] as const;
+export type ShopSection = (typeof SHOP_SECTIONS)[number];
+
+/** Which section each part of the draft is edited in. A field missing here does not compile. */
+const SECTION_OF: Record<keyof ShopSettingsDraft, ShopSection> = {
+  ordersOpen: 'orders',
+  instapayAddress: 'instapay',
+  instapayAccountName: 'instapay',
+  instapayPhone: 'instapay',
+  instapayLink: 'instapay',
+  instapayQrUrl: 'instapay',
+  codEnabled: 'cod',
+  codMaxTotalEgp: 'cod',
+  freeDeliveryFromEgp: 'delivery',
+  fees: 'delivery',
+  banners: 'banners',
+  pages: 'pages',
+};
+const FIELDS = Object.keys(SECTION_OF) as (keyof ShopSettingsDraft)[];
+
+/** The section a field error belongs to: `fees.CAI` is Delivery's. */
+const sectionOfError = (path: string) => SECTION_OF[path.split('.')[0] as keyof ShopSettingsDraft] as ShopSection | undefined;
+
+/** What the API refuses about one field, by code: the section that holds it. */
+const SECTION_OF_REFUSAL: Record<string, ShopSection | undefined> = {
+  COD_LIMIT_INVALID: 'cod',
+  DELIVERY_FEE_TWICE: 'delivery',
+};
 
 /**
  * The shop's settings in the Website CMS (BUSINESS_LOGIC §24): whether it takes
@@ -51,17 +69,24 @@ function Panel({ title, hint, children }: { title: string; hint?: string; childr
  * another tab and coming back finds the edits where they were, a refetch never
  * overwrites them, and a refused save keeps every one of them (CLAUDE.md §0 —
  * the second visit). Only a save that succeeds lets go of the draft.
+ *
+ * One section shows at a time; a save that is refused opens the section at fault.
  */
 export function ShopSettingsForm({
   saved,
   draft,
   onDraft,
+  section,
+  onSection,
 }: {
   /** What the server holds. */
   saved: ShopSettings;
   /** The edits not yet saved, or null when there are none. */
   draft: ShopSettingsDraft | null;
   onDraft: (draft: ShopSettingsDraft | null) => void;
+  /** The section asked for; the first when it is not one of ours. */
+  section: string | undefined;
+  onSection: (section: ShopSection) => void;
 }) {
   const t = useTranslations('shopSettings');
   const tb = useTranslations('bannerEditor');
@@ -75,6 +100,10 @@ export function ShopSettingsForm({
   const form = draft ?? base;
   const dirty = draft !== null && !sameDraft(draft, base);
   const errors = tried ? validateDraft(form) : {};
+  const open = sectionOf(SHOP_SECTIONS, section);
+  const { body, focusFault } = useFocusFault();
+  /** The section the API's last refusal is about. */
+  const [refused, setRefused] = useState<ShopSection | null>(null);
   const edit = (next: Partial<ShopSettingsDraft>) => onDraft({ ...form, ...next });
   const err = (key: string) => {
     const e: FieldError | undefined = errors[key];
@@ -89,12 +118,18 @@ export function ShopSettingsForm({
       onDraft(null);
       setTried(false);
       setRefusal(null);
+      setRefused(null);
       toast.success(t('saved'));
     },
     onError: (e) => {
       // The draft stays exactly as typed: nothing is discarded on a refusal.
       const message = apiError(e, t('saveFailed'));
       setRefusal(message);
+      const at = SECTION_OF_REFUSAL[apiErrorCode(e) ?? ''];
+      if (at) {
+        setRefused(at);
+        onSection(at);
+      }
       toast.error(message);
     },
   });
@@ -103,8 +138,14 @@ export function ShopSettingsForm({
     e.preventDefault();
     if (uploading) return;
     setTried(true);
-    if (Object.keys(validateDraft(form)).length > 0) {
+    setRefused(null);
+    const found = Object.keys(validateDraft(form));
+    if (found.length > 0) {
       setRefusal(t('invalid'));
+      // The field may be in a section nobody is looking at.
+      const at = sectionAtFault(SHOP_SECTIONS, open, (key) => found.some((path) => sectionOfError(path) === key));
+      if (at !== open) onSection(at);
+      focusFault();
       return;
     }
     setRefusal(null);
@@ -170,12 +211,11 @@ export function ShopSettingsForm({
 
   const qrOk = /^https?:\/\/\S+$/i.test(form.instapayQrUrl.trim());
 
-  return (
-    <form inert={uploading || save.isPending} noValidate onSubmit={submit} data-testid="shop-settings-form" className="space-y-6 pb-24">
-      <Panel title={tb('title')} hint={tb('hint')}>
-        <BannerEditor rows={form.banners ?? []} onChange={banners => edit({ banners })} invalid={!!errors.banners} onBusy={setUploading} />
-      </Panel>
-      <Panel title={t('orders')}>
+  const content: Record<ShopSection, { title: string; hint?: string; icon: IconComponent; content: ReactNode }> = {
+    orders: {
+      title: t('orders'),
+      icon: ShoppingBag,
+      content: (
         <Checkbox
           name="ordersOpen"
           checked={form.ordersOpen}
@@ -187,9 +227,13 @@ export function ShopSettingsForm({
             </span>
           }
         />
-      </Panel>
-
-      <Panel title={t('instapay')} hint={t('instapayHint')}>
+      ),
+    },
+    instapay: {
+      title: t('instapay'),
+      hint: t('instapayHint'),
+      icon: Smartphone,
+      content: (
         <div className="grid gap-4 md:grid-cols-2">
           {text('instapayAddress', t('ph.instapayAddress'))}
           {text('instapayAccountName', t('ph.instapayAccountName'), false)}
@@ -209,9 +253,12 @@ export function ShopSettingsForm({
             )}
           </div>
         </div>
-      </Panel>
-
-      <Panel title={t('cod')}>
+      ),
+    },
+    cod: {
+      title: t('cod'),
+      icon: Banknote,
+      content: (
         <div className="grid gap-4 md:grid-cols-2 md:items-start">
           <Checkbox
             name="codEnabled"
@@ -222,21 +269,39 @@ export function ShopSettingsForm({
           />
           {money('codMaxTotalEgp', t('codMaxHint'), !form.codEnabled)}
         </div>
-      </Panel>
-
-      <Panel title={t('delivery')} hint={t('feesHint')}>
-        <div className="max-w-sm">{money('freeDeliveryFromEgp', t('freeFromHint'))}</div>
-        <h3 className="text-sm font-bold text-foreground">{t('fees')}</h3>
-        <GovernorateFees
-          fees={form.fees}
-          errors={errors}
-          onChange={(row) => edit({ fees: form.fees.map((f) => (f.governorate === row.governorate ? row : f)) })}
-          onSetAll={(fee) => onDraft(setAllFees(form, fee))}
-          onAllEnabled={(on) => onDraft(setAllEnabled(form, on))}
-        />
-      </Panel>
-
-      <Panel title={t('pages')} hint={t('pagesHint')}>
+      ),
+    },
+    delivery: {
+      title: t('delivery'),
+      hint: t('feesHint'),
+      icon: Truck,
+      content: (
+        <>
+          <div className="max-w-sm">{money('freeDeliveryFromEgp', t('freeFromHint'))}</div>
+          <h3 className="text-sm font-bold text-foreground">{t('fees')}</h3>
+          <GovernorateFees
+            fees={form.fees}
+            errors={errors}
+            onChange={(row) => edit({ fees: form.fees.map((f) => (f.governorate === row.governorate ? row : f)) })}
+            onSetAll={(fee) => onDraft(setAllFees(form, fee))}
+            onAllEnabled={(on) => onDraft(setAllEnabled(form, on))}
+          />
+        </>
+      ),
+    },
+    banners: {
+      title: tb('title'),
+      hint: tb('hint'),
+      icon: ImagePlus,
+      content: (
+        <BannerEditor rows={form.banners ?? []} onChange={banners => edit({ banners })} invalid={!!errors.banners} onBusy={setUploading} />
+      ),
+    },
+    pages: {
+      title: t('pages'),
+      hint: t('pagesHint'),
+      icon: FileText,
+      content: (
         <div className="space-y-6">
           {PAGE_KEYS.map((page) => (
             <div key={page} className="grid gap-4 md:grid-cols-2">
@@ -272,39 +337,51 @@ export function ShopSettingsForm({
             </div>
           ))}
         </div>
-      </Panel>
+      ),
+    },
+  };
 
-      {/* Pinned while the long form scrolls: Save is never only at the end. */}
-      <div className="sticky bottom-0 max-md:bottom-[calc(5.25rem+var(--phone-bar-inset))] z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-[10px] border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
-        {refusal && (
-          <p role="alert" data-testid="shop-settings-error" className="me-auto text-sm font-medium text-destructive">
-            {refusal}
-          </p>
-        )}
-        {dirty && !refusal && <span className="me-auto text-sm text-warning">{t('unsaved')}</span>}
-        {dirty && (
-          <button
-            type="button"
-            disabled={uploading || save.isPending}
-            onClick={() => {
-              onDraft(null);
-              setTried(false);
-              setRefusal(null);
-            }}
-            className="min-h-11 cursor-pointer rounded-lg px-4 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-10"
+  return (
+    <form inert={uploading || save.isPending} noValidate onSubmit={submit} data-testid="shop-settings-form">
+      <CmsSections
+        label={t('sections')}
+        open={open}
+        onOpen={onSection}
+        body={body}
+        sections={SHOP_SECTIONS.map((key) => ({
+          key,
+          ...content[key],
+          edited: draft !== null && FIELDS.some((f) => SECTION_OF[f] === key && JSON.stringify(draft[f]) !== JSON.stringify(base[f])),
+          error: refused === key || Object.keys(errors).some((path) => sectionOfError(path) === key),
+        }))}
+        footer={
+          <CmsSaveBar
+            refusal={refusal}
+            refusalTestId="shop-settings-error"
+            edited={dirty}
+            disabled={!dirty || uploading || save.isPending}
+            pending={save.isPending}
+            save={t('save')}
+            saving={t('saving')}
           >
-            {t('discard')}
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={!dirty || uploading || save.isPending}
-          className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-          {save.isPending ? t('saving') : t('save')}
-        </button>
-      </div>
+            {dirty && (
+              <button
+                type="button"
+                disabled={uploading || save.isPending}
+                onClick={() => {
+                  onDraft(null);
+                  setTried(false);
+                  setRefusal(null);
+                  setRefused(null);
+                }}
+                className="min-h-11 cursor-pointer rounded-lg px-4 text-sm text-muted-foreground hover:bg-muted disabled:cursor-not-allowed sm:min-h-10"
+              >
+                {t('discard')}
+              </button>
+            )}
+          </CmsSaveBar>
+        }
+      />
     </form>
   );
 }

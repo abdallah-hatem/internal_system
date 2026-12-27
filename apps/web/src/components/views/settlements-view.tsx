@@ -6,7 +6,7 @@ import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/
 import { ListCapNotice } from '@/components/ui/list-cap-notice';
 import { Select } from '@/components/ui/select';
 
-import { ProfitSplit, SettlementWaterfall } from '@/components/settlements/settlement-charts';
+import { ProfitSplit, SettlementFigures } from '@/components/settlements/settlement-charts';
 import { cn } from '@/lib/utils';
 import type { AxiosError } from 'axios';
 import { useTranslations } from 'next-intl';
@@ -17,8 +17,9 @@ import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/toast';
 import { Money } from '@/components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
-import { Scale, Loader2, CheckCircle2, Wallet, RotateCcw, Calculator } from '@/components/ui/icons';
+import { Scale, Loader2, CheckCircle2, Wallet, RotateCcw, Calculator, ChevronDown } from '@/components/ui/icons';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
@@ -29,7 +30,7 @@ import {
   participantRows,
   type SettlementLine,
 } from '@/components/settlements/settlement-participants';
-import { PayoutBreakdownSkeleton, PayoutBreakdownView, type PayoutBreakdown } from '@/components/settlements/payout-breakdown';
+import { PayoutBreakdownView, type PayoutBreakdown } from '@/components/settlements/payout-breakdown';
 import { LenderDebtNotice } from '@/components/settlements/lender-debt-notice';
 import { UnsoldStockPrompt } from '@/components/settlements/unsold-stock-prompt';
 import { LeaveInDialog } from '@/components/settlements/leave-in-dialog';
@@ -58,6 +59,7 @@ const STATUS_STYLE: Record<string, string> = {
   PAID: 'bg-success/10 text-success',
   REVERSED: 'bg-destructive/10 text-destructive',
 };
+const PANEL = 'rounded-xl border border-border bg-card';
 
 type SettlementPermissions = { calculate: boolean; approve: boolean; pay: boolean; reverse: boolean };
 
@@ -329,9 +331,9 @@ export default function SettlementsPage() {
       </PhoneCluster>
       <PhoneSheet className="space-y-5">
       {isLoading ? (
-        <SettlementsSkeleton showSplit={may.calculate} />
+        <SettlementsSkeleton />
       ) : !list.length ? (
-        <div className="bg-card rounded-xl border border-border">
+        <div className={PANEL}>
           <EmptyState icon={Scale} title={t('empty')} description={t('emptyHint')} />
         </div>
       ) : (
@@ -354,10 +356,10 @@ export default function SettlementsPage() {
                   )}
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <bdi dir="ltr" className="font-mono text-sm font-bold">
+                    <bdi dir="ltr" className="font-display text-lg leading-tight font-extrabold">
                       {s.cycle?.code ?? '—'}
                     </bdi>
-                    <span className={cn('rounded-full px-2 py-1 text-xs font-semibold', STATUS_STYLE[s.status])}>
+                    <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_STYLE[s.status])}>
                       {codeLabel('settlementStatus', s.status)}
                     </span>
                   </span>
@@ -451,7 +453,7 @@ const settlementLayout = 'grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_min
 
 const settlementRail = 'scrollbar-clean max-h-60 overflow-y-auto rounded-xl border border-border bg-card divide-y divide-border lg:max-h-[70vh]';
 
-function SettlementsSkeleton({ showSplit }: { showSplit: boolean }) {
+function SettlementsSkeleton() {
   return (
     <SkeletonRegion className={settlementLayout} testId="settlements-skeleton">
       <div className={settlementRail}>
@@ -462,40 +464,29 @@ function SettlementsSkeleton({ showSplit }: { showSplit: boolean }) {
           </div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex items-center justify-between border-b border-border p-4 sm:px-5">
-          <SkeletonText className="w-36" /><Skeleton className="h-9 w-24" />
-        </div>
-        <div className="@container space-y-3 p-4 sm:p-5">
-          <SkeletonText className="w-32" lineClassName="mb-4" />
-          {repeat(4, (i) => (
-            <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 @lg:grid-cols-[9rem_minmax(0,1fr)_10rem]">
-              <SkeletonText className="w-24" />
-              <Skeleton className="col-span-2 row-start-2 h-3 @lg:col-span-1 @lg:col-start-2 @lg:row-start-1 @lg:h-5" />
-              <SkeletonText className="w-20" lineClassName="justify-end" />
-            </div>
-          ))}
-        </div>
-        <div className="bg-muted/40 px-5 py-3"><SkeletonText size="xs" className="w-44" /></div>
-        {showSplit && (
-          <div className="space-y-3 border-y border-border p-4 sm:p-5">
-            <SkeletonText className="w-28" /><Skeleton className="h-5" /><SkeletonText size="xs" className="w-2/3" />
+      <div className="min-w-0 space-y-3.5">
+        <div className={cn(PANEL, 'space-y-3.5 p-4 sm:p-5')}>
+          <div className="flex items-center justify-between">
+            <SkeletonText className="w-36" />
+            <Skeleton className="h-10 w-28 rounded-lg" />
           </div>
-        )}
-        <div className="divide-y divide-border">
+          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-11 rounded-lg" />
+          <SkeletonText size="xs" className="w-2/3" />
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-3.5">
           {repeat(3, (i) => (
-            <div key={i} className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-5">
-              <SkeletonText className="w-24" lineClassName="col-span-2 md:col-span-1" />
-              {repeat(4, (j) => (
-                <div key={j}>
-                  <SkeletonText size="xs" className="w-14" lineClassName="md:hidden" />
-                  <SkeletonText className="w-16" />
-                </div>
-              ))}
+            <div key={i} className={cn(PANEL, 'space-y-3 p-4')}>
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-10 rounded-lg" />
+                <SkeletonText className="w-24" />
+              </div>
+              <SkeletonText size="xs" className="w-16" />
+              <Skeleton className="h-8 w-36 rounded" />
+              <Skeleton className="h-32 rounded-lg" />
             </div>
           ))}
         </div>
-        <div className="border-t border-border"><PayoutBreakdownSkeleton /></div>
       </div>
     </SkeletonRegion>
   );
@@ -519,120 +510,136 @@ function SettlementCard({
   const { formatNumber } = useNumberFormat();
 
   const remaining = Number(s.unitsRemaining ?? 0);
+  const rows = participantRows(s.lines ?? []);
 
   return (
-    <div
-      data-testid="settlement-card"
-      data-cycle={s.cycle?.code}
-      className="bg-card rounded-xl border border-border overflow-hidden"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-border">
-        <div className="flex min-w-0 items-center gap-3">
-          <span dir="ltr" className="font-mono text-sm text-foreground whitespace-nowrap">
-            {s.cycle?.code ?? '—'}
-          </span>
-          <span
-            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-              STATUS_STYLE[s.status] ?? 'bg-muted text-muted-foreground'
-            }`}
-          >
-            {codeLabel('settlementStatus', s.status)}
-          </span>
+    <div data-testid="settlement-card" data-cycle={s.cycle?.code} className="min-w-0 space-y-3.5">
+      <div className={cn(PANEL, 'space-y-3.5 p-4 sm:p-5')}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="font-display text-2xl leading-tight font-extrabold text-foreground">
+              <bdi dir="ltr">{s.cycle?.code ?? '—'}</bdi>
+            </h2>
+            <span
+              className={cn(
+                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                STATUS_STYLE[s.status] ?? 'bg-muted text-muted-foreground',
+              )}
+            >
+              {codeLabel('settlementStatus', s.status)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {may.reverse && s.status !== 'REVERSED' && (
+              <ActionButton onClick={() => onAction('reverse')} busy={busy} icon={RotateCcw} tone="danger">
+                {t('reverse')}
+              </ActionButton>
+            )}
+            {may.pay && s.status === 'APPROVED' && (
+              <ActionButton onClick={() => onAction('payLeaveIn')} busy={busy} icon={Wallet} tone="quiet">
+                {tAccounts('payLeaveIn')}
+              </ActionButton>
+            )}
+            {may.approve && s.status === 'DRAFT' && (
+              <ActionButton onClick={() => onAction('approve')} busy={busy} icon={CheckCircle2}>
+                {t('approve')}
+              </ActionButton>
+            )}
+            {may.pay && s.status === 'APPROVED' && (
+              <ActionButton onClick={() => onAction('pay')} busy={busy} icon={Wallet}>
+                {t('markPaid')}
+              </ActionButton>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {may.approve && s.status === 'DRAFT' && (
-            <ActionButton onClick={() => onAction('approve')} busy={busy} icon={CheckCircle2}>
-              {t('approve')}
-            </ActionButton>
+        {s.cycle && s.status === 'DRAFT' && <LenderDebtNotice cycleId={s.cycle.id} />}
+        <SettlementFigures figures={s} />
+        <div
+          data-testid="settlement-unsold"
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-3.5 py-2.5 text-[13px]',
+            remaining > 0 ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground',
           )}
-          {may.pay && s.status === 'APPROVED' && (
-            <ActionButton onClick={() => onAction('pay')} busy={busy} icon={Wallet}>
-              {t('markPaid')}
-            </ActionButton>
-          )}
-          {may.pay && s.status === 'APPROVED' && (
-            <ActionButton onClick={() => onAction('payLeaveIn')} busy={busy} icon={Wallet}>
-              {tAccounts('payLeaveIn')}
-            </ActionButton>
-          )}
-          {may.reverse && s.status !== 'REVERSED' && (
-            <ActionButton onClick={() => onAction('reverse')} busy={busy} icon={RotateCcw} tone="danger">
-              {t('reverse')}
-            </ActionButton>
-          )}
+        >
+          <span>
+            {t('unsoldStock')} {s.unsoldValueEgp == null ? '—' : <Money value={s.unsoldValueEgp} className="font-bold" />}
+          </span>
+          {remaining > 0 && <span>{t('unsoldWarning', { units: formatNumber(remaining) })}</span>}
         </div>
       </div>
 
-      {s.cycle && s.status === 'DRAFT' && <LenderDebtNotice cycleId={s.cycle.id} />}
-      <SettlementWaterfall figures={s} />
-      <div
-        className={cn(
-          'flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs',
-          remaining > 0 ? 'bg-warning/10 text-warning' : 'bg-muted/40 text-muted-foreground',
-        )}
-      >
-        <span className="flex items-center gap-2">
-          {t('unsoldStock')} {s.unsoldValueEgp == null ? '—' : <Money value={s.unsoldValueEgp} className="font-bold" />}
-        </span>
-        {remaining > 0 && <span>{t('unsoldWarning', { units: formatNumber(remaining) })}</span>}
-      </div>
-      {may.calculate && <ProfitSplit rows={participantRows(s.lines ?? [])} />}
-
-      {/* Participants */}
       <SettlementParticipants
         lines={s.lines ?? []}
-        cycleCode={s.cycle?.code}
-        projectedRunningCosts={
-          s.status === 'DRAFT' || s.status === 'APPROVED'
-            ? Object.fromEntries(
-                (s.breakdown?.participants ?? []).map((p) => [p.participantId, Number(p.runningCostsEgp)]),
-              )
-            : undefined
-        }
+        status={s.status}
+        breakdown={s.breakdown?.participants}
+        remainderCode={s.breakdown?.remainderCode}
       />
 
       {/* Line by line, before approving, approved and paid (§8, L7). */}
-      {s.breakdown && (
-        <div className="border-t border-border">
-          <PayoutBreakdownView
-            breakdown={s.breakdown}
-            status={s.status}
-            names={Object.fromEntries(participantRows(s.lines ?? []).map((r) => [r.key, r.name ?? '']))}
+      <Collapsible className={PANEL}>
+        <CollapsibleTrigger
+          data-testid="settlement-how"
+          className="group flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-3 text-start text-sm font-bold text-foreground hover:bg-muted/50 sm:px-5"
+        >
+          {t('howWorkedOut')}
+          <ChevronDown
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
           />
-        </div>
-      )}
-
-      <p className="px-5 py-2 text-[11px] text-muted-foreground border-t border-border">{t('footnote')}</p>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="divide-y divide-border border-t border-border">
+          {may.calculate && rows.length > 0 && (
+            <div className="p-4 sm:px-5">
+              <ProfitSplit rows={rows} />
+            </div>
+          )}
+          {s.breakdown && (
+            <PayoutBreakdownView
+              breakdown={s.breakdown}
+              status={s.status}
+              names={Object.fromEntries(rows.map((r) => [r.key, r.name ?? '']))}
+              heading={false}
+            />
+          )}
+          <p className="px-4 py-3 text-xs text-muted-foreground sm:px-5">{t('footnote')}</p>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }
+
+const ACTION = {
+  main: 'bg-primary text-primary-foreground hover:bg-primary/90',
+  quiet: 'border border-border bg-card text-foreground hover:bg-muted',
+  danger: 'border border-destructive/40 bg-card text-destructive hover:bg-destructive/10',
+} as const;
 
 function ActionButton({
   onClick,
   busy,
   icon: Icon,
   children,
-  tone,
+  tone = 'main',
 }: {
   onClick: () => void;
   busy: boolean;
   icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
-  tone?: 'danger';
+  tone?: keyof typeof ACTION;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={busy}
-      className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
-        tone === 'danger'
-          ? 'border border-destructive/30 text-destructive hover:bg-destructive/10'
-          : 'bg-primary text-primary-foreground hover:bg-primary/90'
-      }`}
+      className={cn(
+        'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10',
+        ACTION[tone],
+      )}
     >
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className="h-4 w-4" />
       {children}
     </button>
   );

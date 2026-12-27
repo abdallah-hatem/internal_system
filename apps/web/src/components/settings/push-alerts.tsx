@@ -1,13 +1,15 @@
 'use client';
 
-import { Bell, BellOff, BellRing, Info, Loader2 } from '@/components/ui/icons';
+import { Bell, Loader2 } from '@/components/ui/icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { api } from '../../lib/api';
 import { useApiError } from '../../lib/api-error';
+import { SwitchTrack } from '../website/cms-field';
 import { HowToAllow } from './how-to-allow';
+import { ROW_BUTTON, ROW_PANEL, SettingRow } from './setting-row';
 import {
   needsHomeScreenFirst,
   pushSupported,
@@ -25,8 +27,11 @@ import {
  * shop asking to buy, or asking for an import, is time-sensitive in a way the
  * bell cannot convey when nobody has the tab open.
  *
- * "This device" is the point and is said on screen: a subscription belongs to
- * one browser on one phone, so turning alerts on here does nothing for the
+ * One row of Settings (owner 2026-12-27): a switch, or "How to turn on" when the
+ * browser blocks alerts, whose steps open under it.
+ *
+ * "This device" is the point and is said in the row and under "How it works": a
+ * subscription belongs to one browser on one phone, so turning alerts on here does nothing for the
  * laptop at the desk, and turning them off does not silence it either.
  *
  * The section renders nothing when the API reports no VAPID key. A button that
@@ -54,6 +59,8 @@ export function PushAlerts() {
   const [status, setStatus] = useState<Status>('checking');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The steps when it is blocked, else what "this device" means. */
+  const [open, setOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
 
@@ -131,6 +138,7 @@ export function PushAlerts() {
         locale: locale === 'en' || locale === 'ar' ? locale : undefined,
       });
       setStatus('on');
+      setOpen(false);
     } catch (err) {
       setError(describe(err, apiError, t('failed')));
     } finally {
@@ -141,6 +149,7 @@ export function PushAlerts() {
   const disable = async () => {
     setBusy(true);
     setError(null);
+    setTestResult(null);
 
     try {
       const registration = await navigator.serviceWorker.getRegistration();
@@ -184,76 +193,102 @@ export function PushAlerts() {
   // Nothing to offer: still checking, or push was never configured on the API.
   if (status === 'checking' || publicKey === null || publicKey === undefined) return null;
 
-  const button = (
+  const stuck = status === 'blocked' || status === 'homeScreenFirst';
+  const more = (
     <button
       type="button"
-      onClick={status === 'on' ? disable : enable}
-      disabled={busy}
-      data-push={status}
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
+      data-testid="push-more"
+      aria-expanded={open}
+      aria-controls="push-details"
+      onClick={() => setOpen((now) => !now)}
+      className={stuck ? ROW_BUTTON : LINK}
     >
-      {busy ? (
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-      ) : status === 'on' ? (
-        <BellOff className="h-4 w-4" aria-hidden />
-      ) : (
-        <Bell className="h-4 w-4" aria-hidden />
-      )}
-      {status === 'on' ? t('turnOff') : t('turnOn')}
+      {stuck ? t('howToTurnOn') : t('howItWorks')}
     </button>
   );
 
   return (
-    <section className="bg-card rounded-xl border border-border p-6" data-testid="push-alerts">
-      <h2 className="text-sm font-semibold text-foreground mb-1">{t('title')}</h2>
-      <p className="text-sm text-muted-foreground mb-4">{t('deviceScope')}</p>
-
-      <div className="space-y-3">
-        {status === 'unsupported' ? (
-          <p className="flex items-start gap-2 text-sm text-muted-foreground">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span>{t('unsupported')}</span>
-          </p>
-        ) : status === 'homeScreenFirst' || status === 'blocked' ? (
+    <section data-testid="push-alerts" aria-labelledby="push-alerts-title">
+      <SettingRow
+        icon={Bell}
+        title={t('title')}
+        titleId="push-alerts-title"
+        hint={
           <>
-            <HowToAllow reason={status === 'blocked' ? 'blocked' : 'install'} />
-            {button}
+            <p>{stuck || status === 'unsupported' || status === 'on' ? t(status) : t('intro')}</p>
+            {!stuck && (
+              <div className="flex flex-wrap gap-x-4">
+                {more}
+                {status === 'on' && (
+                  <button
+                    type="button"
+                    onClick={() => void sendTest()}
+                    disabled={testing || busy}
+                    data-testid="push-test"
+                    className={LINK}
+                  >
+                    {testing && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+                    {t('sendTest')}
+                  </button>
+                )}
+              </div>
+            )}
           </>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">{status === 'on' ? t('on') : t('intro')}</p>
-            <div className="flex flex-wrap gap-2">
-              {button}
-              {status === 'on' && (
-                <button
-                  type="button"
-                  onClick={() => void sendTest()}
-                  disabled={testing || busy}
-                  data-testid="push-test"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
-                >
-                  {testing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <BellRing className="h-4 w-4" aria-hidden />}
-                  {t('sendTest')}
-                </button>
-              )}
-            </div>
-            {testResult ? (
-              <p role="status" className="text-sm text-muted-foreground" data-testid="push-test-result">
-                {testResult}
-              </p>
-            ) : null}
-          </>
+        }
+      >
+        {stuck ? (
+          more
+        ) : status === 'unsupported' ? null : (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={status === 'on'}
+            aria-label={t('title')}
+            onClick={() => void (status === 'on' ? disable() : enable())}
+            disabled={busy}
+            data-push={status}
+            className="-me-1 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait disabled:opacity-60"
+          >
+            {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />}
+            <SwitchTrack on={status === 'on'} />
+          </button>
         )}
+      </SettingRow>
 
-        {error ? (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+      {open && (
+        <div id="push-details" className={`space-y-3 ${ROW_PANEL}`}>
+          {stuck && (
+            <>
+              <HowToAllow reason={status === 'blocked' ? 'blocked' : 'install'} />
+              <button type="button" onClick={() => void enable()} disabled={busy} data-push={status} className={ROW_BUTTON}>
+                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Bell className="size-4" aria-hidden />}
+                {t('turnOn')}
+              </button>
+            </>
+          )}
+          <p className="max-w-prose text-sm text-muted-foreground">{t('deviceScope')}</p>
+        </div>
+      )}
+
+      {testResult && (
+        <p role="status" data-testid="push-test-result" className={`text-sm text-muted-foreground ${ROW_PANEL}`}>
+          {testResult}
+        </p>
+      )}
+      {error && (
+        <div className={ROW_PANEL}>
+          <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </p>
-        ) : null}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
+
+/** A small action in a row's own line; a thumb's height on a phone. */
+const LINK =
+  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold text-info hover:underline disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-7';
 
 /**
  * Two kinds of failure reach the catch blocks and only one has anything to say.

@@ -1,16 +1,17 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Money } from '@/components/ui/money';
-import { DataTable, type Column } from '@/components/ui/data-table';
+import { CURRENCY_PX, EM_PER_CHAR, STAT_CURRENCY } from '@/components/ui/stat-head';
+import { initials } from '@/lib/initials';
+import { formatAmount } from '@/lib/numbers';
+import { cn } from '@/lib/utils';
+import { ExitedLine, RemainderLines, type ParticipantPayout } from './payout-breakdown';
 
 /**
- * Who gets what from one settlement.
- *
- * A five-column table does not fit a phone: at 390px the Fee column was cut
- * off, "EGP" wrapped onto a line of its own and names broke mid-word (UI audit
- * 2026-10-10, #1). Below `md` each participant is a small card with labelled
- * amounts; from `md` up it is the table. Same figures, worked out once.
+ * Who gets what from one settlement: a card each, what he is paid large, and
+ * the lines that make it (owner 2026-12-27, "Payout cards").
  */
 
 export interface SettlementLine {
@@ -60,17 +61,8 @@ const nameOf = (l: SettlementLine) =>
   l.participant?.investor?.email ||
   null;
 
-/**
- * Group the lines by participant so each person reads as one row.
- *
- * `projected`: before a settlement is paid it has no RUNNING_COSTS line yet;
- * what paying today would take comes from its breakdown (participantId →
- * amount, negative), so the table and the breakdown under it agree (§8).
- */
-export function participantRows(
-  lines: SettlementLine[],
-  projected: Record<string, number> = {},
-): ParticipantRow[] {
+/** Group the lines by participant so each person reads as one row. */
+export function participantRows(lines: SettlementLine[]): ParticipantRow[] {
   const byParticipant = new Map<string, SettlementLine[]>();
   for (const l of lines) {
     const k = l.participant?.id ?? l.id;
@@ -88,8 +80,7 @@ export function participantRows(
     const feeCharged = pick('INVESTOR_FEE');
     const feeReceived = pick('INVESTOR_FEE_RECEIVED');
     // Running costs come out of a core partner's payout (§8, 2026-12-22).
-    const hasLine = group.some((l) => l.component === 'RUNNING_COSTS');
-    const runningCosts = hasLine ? pick('RUNNING_COSTS') : (projected[key] ?? 0);
+    const runningCosts = pick('RUNNING_COSTS');
     // Profit taken before settlement comes off the payout (§8, 2026-11-08).
     const profitDrawn = pick('PROFIT_DRAWN');
     // Capital taken back early comes off his capital back, the split untouched.
@@ -128,163 +119,180 @@ export function owedAfterPayout(payable: number, drawn: number): number {
   return Math.min(-payable, drawn);
 }
 
-const feeTone = (fee: number) =>
-  fee < 0 ? 'text-destructive' : fee > 0 ? 'text-foreground' : 'text-muted-foreground';
+const round2 = (n: number) => Math.round(n * 100) / 100 || 0;
+
+export interface PayoutLine {
+  key: 'capital' | 'share' | 'fee' | 'feeReceived' | 'running' | 'drawn' | 'capitalEarly' | 'remainderOwed';
+  amount: number;
+}
+
+/**
+ * One participant's payout and the lines behind it. The breakdown's figures
+ * where the settlement carries one: it knows what paying today would take for
+ * running costs, and a capital share that never arrived. The settlement's own
+ * lines otherwise. The lines, plus what he owes, add up to what he is paid.
+ */
+export function payoutOf(r: ParticipantRow, p?: ParticipantPayout): { paid: number; owed: number; lines: PayoutLine[] } {
+  const all: PayoutLine[] = p
+    ? [
+        { key: 'capital', amount: Number(p.capitalBackEgp) },
+        { key: 'share', amount: Number(p.profitShareEgp) },
+        { key: 'fee', amount: Number(p.investorFeeEgp) },
+        { key: 'feeReceived', amount: Number(p.feeReceivedEgp) },
+        { key: 'running', amount: Number(p.runningCostsEgp) },
+        { key: 'drawn', amount: Number(p.profitDrawnEgp ?? 0) },
+        { key: 'capitalEarly', amount: Number(p.capitalTakenEarlyEgp ?? 0) },
+        { key: 'remainderOwed', amount: Number(p.remainderOwedEgp ?? 0) },
+      ]
+    : [
+        { key: 'capital', amount: r.capital },
+        // The share stored is after the fee; shown before it, with the fee under it.
+        { key: 'share', amount: round2(r.share - r.feeCharged) },
+        { key: 'fee', amount: r.feeCharged },
+        { key: 'feeReceived', amount: round2(r.fee - r.feeCharged) },
+        { key: 'running', amount: r.runningCosts },
+        { key: 'drawn', amount: r.profitDrawn },
+        { key: 'capitalEarly', amount: r.capitalTakenEarly },
+      ];
+  return {
+    paid: p ? Number(p.paidEgp) : r.payout,
+    owed: p ? Number(p.owedEgp ?? 0) : r.owed,
+    // Capital and profit always; the rest only when there is some.
+    lines: all.filter((l) => l.key === 'capital' || l.key === 'share' || l.amount !== 0),
+  };
+}
+
+const lineTone = ({ key, amount }: PayoutLine) =>
+  key === 'capital' || amount === 0 ? 'text-foreground' : amount < 0 ? 'text-destructive' : 'text-success';
 
 export function SettlementParticipants({
   lines,
-  cycleCode,
-  projectedRunningCosts,
+  status,
+  breakdown = [],
+  remainderCode = null,
 }: {
   lines: SettlementLine[];
-  cycleCode?: string;
-  /** Before it is paid: what paying today would take, per participant (§8). */
-  projectedRunningCosts?: Record<string, number>;
+  status: string;
+  /** Each participant's payout as the API worked it out; absent on an older settlement. */
+  breakdown?: ParticipantPayout[];
+  remainderCode?: string | null;
 }) {
   const t = useTranslations('settlementsPage');
-  const rows = participantRows(lines, projectedRunningCosts);
-  const name = (r: ParticipantRow) => r.name ?? t('unknownParticipant');
-  const feeTitle = (r: ParticipantRow) =>
-    r.feeCharged < 0 ? t('feeAlreadyDeducted') : undefined;
-  const fee = (r: ParticipantRow) =>
-    r.fee === 0 ? '—' : <Money value={r.fee} />;
-  // Running costs taken from payouts: a column only when any were.
-  const anyRunning = rows.some((r) => r.runningCosts !== 0);
-  const running = (r: ParticipantRow) =>
-    r.runningCosts === 0 ? '—' : <Money value={r.runningCosts} />;
-  // Profit taken before settlement (§8, 2026-11-08): a column only when
-  // someone took some, so a settlement without any reads as it always did.
-  const anyDrawn = rows.some((r) => r.profitDrawn !== 0);
-  const drawn = (r: ParticipantRow) =>
-    r.profitDrawn === 0 ? '—' : <Money value={r.profitDrawn} />;
-  // Capital taken back before settlement: the same, a column only when any.
-  const anyCapitalEarly = rows.some((r) => r.capitalTakenEarly !== 0);
-  const capitalEarly = (r: ParticipantRow) =>
-    r.capitalTakenEarly === 0 ? '—' : <Money value={r.capitalTakenEarly} />;
-  const payout = (r: ParticipantRow) => (
-    <>
-      <Money value={r.payout} />
-      {r.owed > 0 && (
-        <span data-testid="payout-owed" className="block text-[11px] font-normal text-destructive whitespace-normal">
-          {t.rich('owesNote', { amount: () => <Money value={r.owed} /> })}
-        </span>
-      )}
-    </>
-  );
+  const open = status === 'DRAFT' || status === 'APPROVED';
+  const headline = open ? t('wouldBePaid') : status === 'PAID' ? t('paidOut') : t('payout');
 
-  // The participant takes what is left and wraps; every amount fits
-  // "-123,456.00 EGP" and never cuts.
-  const columns: Column<ParticipantRow>[] = [
-    {
-      key: 'participant', header: t('participant'), width: 'auto', kind: 'name', title: name,
-      cell: (r) => (
-        <>
-          <span className="text-foreground"><bdi>{name(r)}</bdi></span>
-          {r.isInvestor && (
-            <span className="ms-2 text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary whitespace-nowrap">
-              {t('investor')}
-            </span>
-          )}
-          {r.exited && (
-            <span data-testid="settlement-exited" className="ms-2 text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground whitespace-nowrap">
-              {t('exitedTag')}
-            </span>
-          )}
-        </>
-      ),
-    },
-    { key: 'capital', header: t('capital'), width: '8.75rem', kind: 'value', align: 'end', className: 'text-muted-foreground', cell: (r) => <Money value={r.capital} /> },
-    { key: 'share', header: t('netProfit'), width: '8.75rem', kind: 'value', align: 'end', className: 'text-foreground', cell: (r) => <Money value={r.share} /> },
-    {
-      key: 'fee', header: t('fee'), width: '8.75rem', kind: 'value', align: 'end', className: (r) => feeTone(r.fee),
-      cellProps: (r) => ({ title: feeTitle(r) }), cell: fee,
-    },
-    ...(anyRunning
-      ? [{ key: 'running', header: t('runningCosts'), width: '8.75rem', kind: 'value', align: 'end', className: 'text-muted-foreground', cell: running } satisfies Column<ParticipantRow>]
-      : []),
-    ...(anyDrawn
-      ? [{ key: 'drawn', header: t('profitTaken'), width: '8.75rem', kind: 'value', align: 'end', className: 'text-muted-foreground', cell: drawn } satisfies Column<ParticipantRow>]
-      : []),
-    ...(anyCapitalEarly
-      ? [{ key: 'capitalEarly', header: t('capitalTakenBack'), width: '8.75rem', kind: 'value', align: 'end', className: 'text-muted-foreground', cell: capitalEarly } satisfies Column<ParticipantRow>]
-      : []),
-    { key: 'payout', header: t('payout'), width: '9.25rem', kind: 'value', align: 'end', className: 'font-semibold text-foreground', cell: payout },
-  ];
+  const label = (l: PayoutLine, p?: ParticipantPayout): string => {
+    switch (l.key) {
+      case 'capital':
+        return t('capitalBack');
+      case 'share':
+        return p?.sharePct == null ? t('profit') : t('profitPct', { pct: p.sharePct });
+      case 'fee':
+        return t('fee');
+      case 'feeReceived':
+        return t('investorFeeReceived');
+      case 'running':
+        return t('runningCosts');
+      case 'drawn':
+        return t('profitTaken');
+      case 'capitalEarly':
+        return t('capitalTakenBack');
+      case 'remainderOwed':
+        return t('remainderOwedLine');
+    }
+  };
+  const note = (l: PayoutLine, r: ParticipantRow, p?: ParticipantPayout): ReactNode => {
+    if (l.key === 'fee') return t.rich('afterFee', { amount: () => <Money value={r.share} /> });
+    if (l.key !== 'running') return null;
+    if (p?.runningCostsStatus === 'projected') return t('runningCostsProjected');
+    if (p?.runningCostsStatus === 'released') return t('runningCostsReleased');
+    return null;
+  };
 
   return (
-    <>
-      {/* Phone: one card per participant. */}
-      <ul data-testid="settlement-participants-cards" className="divide-y divide-border md:hidden">
-        {rows.map((r) => (
-          <li key={r.key} className="px-4 py-3">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="min-w-0 break-words font-medium text-foreground [overflow-wrap:anywhere]">
-                <bdi>{name(r)}</bdi>
+    <ul
+      data-testid="settlement-participants-cards"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-3.5"
+    >
+      {participantRows(lines).map((r) => {
+        const p = breakdown.find((b) => b.participantId === r.key);
+        const { paid, owed, lines: made } = payoutOf(r, p);
+        const name = r.name ?? t('unknownParticipant');
+        return (
+          <li
+            key={r.key}
+            data-testid="payout-card"
+            data-participant={r.key}
+            className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4"
+          >
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-display text-lg font-extrabold text-primary"
+              >
+                {initials(r.name ?? '')}
               </span>
-              {r.isInvestor && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary/10 text-primary">
-                  {t('investor')}
-                </span>
-              )}
-              {r.exited && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                  {t('exitedTag')}
-                </span>
-              )}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="min-w-0 text-sm font-bold text-foreground [overflow-wrap:anywhere]">
+                  <bdi>{name}</bdi>
+                </h3>
+                {r.isInvestor && (
+                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">{t('investor')}</span>
+                )}
+                {r.exited && (
+                  <span data-testid="settlement-exited" className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                    {t('exitedTag')}
+                  </span>
+                )}
+              </div>
             </div>
-            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t('capital')}</dt>
-                <dd className="whitespace-nowrap tabular-nums text-muted-foreground"><Money value={r.capital} /></dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t('netProfit')}</dt>
-                <dd className="whitespace-nowrap tabular-nums text-foreground"><Money value={r.share} /></dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t('fee')}</dt>
-                <dd className={`whitespace-nowrap tabular-nums ${feeTone(r.fee)}`} title={feeTitle(r)}>
-                  {fee(r)}
-                </dd>
-              </div>
-              {anyRunning && (
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('runningCosts')}</dt>
-                  <dd className="whitespace-nowrap tabular-nums text-muted-foreground">{running(r)}</dd>
-                </div>
+            <div className="@container">
+              <p className="text-[13px] font-semibold text-muted-foreground">{headline}</p>
+              <p
+                data-testid="payout-amount"
+                className={cn(
+                  'flex h-9 items-center font-display font-extrabold whitespace-nowrap tabular-nums',
+                  paid < 0 ? 'text-destructive' : status === 'REVERSED' ? 'text-muted-foreground' : 'text-foreground',
+                )}
+                style={{
+                  fontSize: `min(1.875rem, calc((100cqi - ${CURRENCY_PX}px) / ${(formatAmount(paid, 'en').length * EM_PER_CHAR).toFixed(2)}))`,
+                }}
+              >
+                <Money value={paid} currencyClassName={STAT_CURRENCY} />
+              </p>
+              {owed > 0 && (
+                <p data-testid="payout-owed" className="text-xs text-destructive">
+                  {t.rich('owesNote', { amount: () => <Money value={owed} /> })}
+                </p>
               )}
-              {anyDrawn && (
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('profitTaken')}</dt>
-                  <dd className="whitespace-nowrap tabular-nums text-muted-foreground">{drawn(r)}</dd>
-                </div>
-              )}
-              {anyCapitalEarly && (
-                <div className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{t('capitalTakenBack')}</dt>
-                  <dd className="whitespace-nowrap tabular-nums text-muted-foreground">{capitalEarly(r)}</dd>
-                </div>
-              )}
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t('payout')}</dt>
-                <dd className="whitespace-nowrap tabular-nums font-semibold text-foreground">{payout(r)}</dd>
-              </div>
-            </dl>
+              {p?.exitedOn && <ExitedLine p={p} className="mt-1" />}
+            </div>
+            <div className="rounded-lg bg-muted px-3.5 py-1 text-[13px]">
+              <dl className="divide-y divide-border">
+                {made.map((l) => {
+                  const said = note(l, r, p);
+                  return (
+                    <div key={l.key} data-payout-line={l.key} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5">
+                      <dt className="min-w-0 text-muted-foreground">
+                        {label(l, p)}
+                        {said && <span className="block text-xs">{said}</span>}
+                      </dt>
+                      <dd className={cn('ms-auto font-semibold whitespace-nowrap tabular-nums', lineTone(l))}>
+                        <bdi dir="ltr">
+                          {l.key !== 'capital' && l.amount > 0 && '+'}
+                          {/* The figure above says the currency; here only a screen reader hears it. */}
+                          <Money value={l.amount} currencyClassName="sr-only" />
+                        </bdi>
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              {p && <RemainderLines p={p} code={remainderCode} testId={`payout-remainder-${r.key}`} />}
+            </div>
           </li>
-        ))}
-      </ul>
-
-      {/* Tablet and up: the table (components/ui/data-table.tsx). */}
-      <DataTable
-        className="hidden md:block"
-        frame="none"
-        density="dense"
-        autoMin="10rem"
-        caption={<>{t('participant')} — {cycleCode}</>}
-        rows={rows}
-        rowKey={(r) => r.key}
-        columns={columns}
-      />
-    </>
+        );
+      })}
+    </ul>
   );
 }

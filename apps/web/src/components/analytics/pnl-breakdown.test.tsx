@@ -7,6 +7,7 @@ import ar from '@/i18n/locales/ar.json';
 import en from '@/i18n/locales/en.json';
 import { ProfitAndLossSection, type PnlBucket, type ProfitAndLoss } from './profit-and-loss-section';
 import type { PnlBreakdownData } from './pnl-breakdown';
+import { splitPound } from './pnl-share';
 import { weekStartOf } from './pnl-weeks';
 
 /**
@@ -453,37 +454,82 @@ describe('clicking a bar opens what made it', () => {
   });
 });
 
-/**
- * UI audit M12 (2026-11-06): at 375 an order's three figures sat in three
- * columns that ran past the row's padding — "Gross profit 1,017.15 EGP"
- * against the card's border, the labels not over their values. A phone now
- * has a line per figure, its label at the start and the figure at the end;
- * sm and up keep the three columns. jsdom has no layout, so this pins that.
- */
-describe('an order’s figures fit a phone', () => {
-  it('one line per figure on a phone, label then figure; three columns from sm', async () => {
+/** An order's revenue, cost and gross profit are all still there, each whole and named (UI audit M12; restyled 2026-12-27). */
+describe('an order’s figures', () => {
+  it('gross at the end, cost and revenue named under it; a loss has no share and no bar', async () => {
     renderIn();
     const popup = await openBar('2026-10-08');
     const orders = await within(popup).findByTestId('pnl-breakdown-orders');
     const row = orders.querySelector('li[data-order="o-cheap"]') as HTMLElement;
-    // The row keeps its inner padding on both sides.
-    expect(row.className.split(' ')).toEqual(expect.arrayContaining(['px-3']));
-    const figures = within(row).getByTestId('pnl-bd-figures');
-    const cls = figures.className.split(' ');
-    expect(cls).toEqual(expect.arrayContaining(['grid-cols-1', 'w-full', 'sm:grid-cols-3', 'sm:w-auto']));
-    expect(cls).not.toContain('grid-cols-3');
-    // Each label is paired with its own figure, in the order they read.
-    const pairs = [...figures.children].map((f) => {
-      expect(f.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'justify-between', 'sm:block']));
-      return [f.querySelector('dt')!.textContent, f.querySelector('dd')!.textContent];
-    });
+    expect(within(row).getByTestId('pnl-bd-gross').textContent).toBe('-30.00 EGP');
+    const pairs = [...within(row).getByTestId('pnl-bd-figures').children].map((f) => [f.querySelector('dt')!.textContent, f.querySelector('dd')!.textContent]);
     expect(pairs).toEqual([
-      [en.analytics.pnl.breakdown.revenue, expect.stringContaining('EGP')],
-      [en.analytics.pnl.breakdown.cogs, expect.stringContaining('EGP')],
-      [en.analytics.pnl.breakdown.gross, '-30.00 EGP'],
+      [en.analytics.pnl.breakdown.cogs, '330.00 EGP'],
+      [en.analytics.pnl.breakdown.revenue, '300.00 EGP'],
     ]);
-    // A figure is never broken across lines.
-    for (const dd of figures.querySelectorAll('dd')) expect(dd.className).toContain('whitespace-nowrap');
+    for (const dd of row.querySelectorAll('dd')) expect(dd.className).toContain('whitespace-nowrap');
+    expect(within(row).queryByTestId('pnl-bd-split')).toBeNull();
+    expect(within(row).queryByTestId('pnl-bd-kept')).toBeNull();
+    // A sale that made money has both.
+    fireEvent.click(within(popup).getByTestId('pnl-breakdown-orders-more'));
+    await waitFor(() => expect(orders.querySelector('li[data-order="o-good"]')).toBeTruthy());
+    const good = orders.querySelector('li[data-order="o-good"]') as HTMLElement;
+    expect(within(good).getByTestId('pnl-bd-kept').textContent).toBe('45% kept');
+    expect(within(good).getByTestId('pnl-bd-split')).toBeTruthy();
+  });
+});
+
+/** "Where each pound went" (owner 2026-12-27): the bar fills exactly, or it is not drawn. */
+describe('where each pound went', () => {
+  const T = LOSS_DAY.totals;
+  const GOOD = { ...T, salesEgp: 1000, cogsEgp: 700, grossProfitEgp: 300, expensesEgp: 50, netProfitEgp: 250 };
+
+  it('a profit is split into goods, expenses and kept, which fill the bar', () => {
+    expect(splitPound(GOOD)).toEqual({
+      kind: 'shares',
+      of: 'sales',
+      parts: [{ key: 'cogs', pct: 70 }, { key: 'expenses', pct: 5 }, { key: 'kept', pct: 25 }],
+    });
+  });
+
+  it('other money in, or an exchange loss, still fills it exactly and says what it is a share of', () => {
+    for (const more of [
+      { deliveryFeesEgp: 60, netProfitEgp: 310 },
+      { otherIncomeEgp: 10, recoveredEgp: 5, exchangeDifferenceEgp: 100, netProfitEgp: 165 },
+      { exchangeDifferenceEgp: -40, netProfitEgp: 290 },
+      { salesEgp: 0, cogsEgp: 0, grossProfitEgp: 0, otherIncomeEgp: 500, netProfitEgp: 450 },
+    ]) {
+      const split = splitPound({ ...GOOD, ...more });
+      if (split?.kind !== 'shares') throw new Error('expected a bar');
+      expect(split.of).toBe('all');
+      expect(split.parts.reduce((s, p) => s + p.pct, 0)).toBeCloseTo(100, 6);
+      expect(split.parts.every((p) => p.pct > 0)).toBe(true);
+    }
+  });
+
+  it('never a bar for a loss, no sales, more returned than sold, a cost taken back, or nothing at all', () => {
+    expect(splitPound(T)).toEqual({ kind: 'loss', why: 'costs' });
+    expect(splitPound({ ...T, salesEgp: 0, cogsEgp: 0, netProfitEgp: -500 })).toEqual({ kind: 'loss', why: 'noSales' });
+    expect(splitPound({ ...T, salesEgp: -400, cogsEgp: -220, netProfitEgp: -180 })).toEqual({ kind: 'loss', why: 'returns' });
+    expect(splitPound({ ...GOOD, expensesEgp: -50, netProfitEgp: 350 })).toEqual({ kind: 'backwards' });
+    expect(splitPound(EMPTY.totals)).toBeNull();
+  });
+
+  it('on screen: a loss is said in words with its amount; a profit draws the bar with every share readable', async () => {
+    renderIn();
+    let popup = await openBar('2026-10-08');
+    const loss = await within(popup).findByTestId('pnl-breakdown-loss');
+    expect(loss.textContent).toBe(`A loss of 530.00 EGP. ${en.analytics.pnl.breakdown.lossWhy.costs}`);
+    expect(within(popup).queryByTestId('pnl-breakdown-bar')).toBeNull();
+    // An expense takes away.
+    expect(popup.querySelector('[data-expense="e-fuel"]')!.textContent).toContain('-500.00 EGP');
+    cleanup();
+    breakdownReply = () => Promise.resolve({ ...LOSS_DAY, totals: { ...GOOD, expensesEgp: 5, netProfitEgp: 295 } });
+    renderIn();
+    popup = await openBar('2026-10-08');
+    const bar = await within(popup).findByTestId('pnl-breakdown-bar');
+    expect([...bar.querySelectorAll('li')].map((li) => li.title)).toEqual(['Goods 70%', 'Expenses <1%', 'Kept 30%']);
+    expect(within(popup).queryByTestId('pnl-breakdown-loss')).toBeNull();
   });
 });
 

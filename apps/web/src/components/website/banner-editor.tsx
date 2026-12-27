@@ -78,7 +78,7 @@ export function BannerEditor({
           {t('retry')}
         </button>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {rows.map((row, i) => {
           const target = targets.data?.find((x) => x.id === row.targetId && x.kind === row.kind);
           const title = (ar ? row.titleAr : row.titleEn) || (ar && target?.nameAr) || target?.name;

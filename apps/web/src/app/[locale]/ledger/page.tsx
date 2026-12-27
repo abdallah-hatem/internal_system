@@ -18,6 +18,7 @@ import { useDateFormat } from '../../../lib/dates';
 import { useToast } from '../../../components/ui/toast';
 import { LedgerEntryDialog } from '@/components/ledger/LedgerEntryDialog';
 import { LedgerEditDialog } from '@/components/ledger/LedgerEditDialog';
+import { LedgerEntryView } from '@/components/ledger/ledger-entry-view';
 import { MANUAL_CATEGORIES, manualKindOf } from '@/lib/ledger-categories';
 import { downloadCsv, datedFilename } from '../../../lib/export-csv';
 import { Download } from '@/components/ui/icons';
@@ -29,7 +30,6 @@ import { StatementSummary, type Statement } from '@/components/ledger/statement-
 import { cn } from '@/lib/utils';
 import { DataTable, DataTableSkeletonRow, type Column } from '@/components/ui/data-table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Dialog } from '@/components/ui/dialog';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 
@@ -294,7 +294,9 @@ export default function LedgerPage() {
       <NoMatch filtered={!!(cycleFilter || directionFilter || typeFilter || categoryFilter)} onClear={list.clear} />
     );
 
-  const detail = (entryDetail as LedgerEntry) ?? viewingEntry;
+  // The list's row knows who recorded it; the entry fetched on its own does not
+  // say, so the row stays underneath it.
+  const detail = entryDetail ? { ...viewingEntry, ...(entryDetail as LedgerEntry) } : viewingEntry;
 
   // ── Handlers ──────────────────────────────────────────────────────
   const signed = (e: LedgerEntry) => (
@@ -734,61 +736,32 @@ export default function LedgerPage() {
 
       {/* ─── View Entry Detail ─────────────────────────────────────── */}
       {viewingId && detail && (
-        <Dialog title={`${t('type')}: ${typeLabel(detail.type)}`} onClose={() => setViewingEntry(null)}>
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <Detail label={t('date')} value={formatDate(entryDate(detail))} />
-              <Detail label={t('createdBy')} value={actorName(detail)} />
-              <Detail label={t('type')} value={typeLabel(detail.type)} />
-              <Detail label={t('category')} value={<bdi>{categoryLabel(detail.category)}</bdi>} />
-              <Detail
-                label={t('direction')}
-                value={
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${DIRECTION_COLORS[detail.direction] ?? 'bg-muted text-muted-foreground'}`}
-                  >
-                    {detail.direction === 'INFLOW' ? (
-                      <ArrowUpRight className="h-3 w-3" />
-                    ) : (
-                      <ArrowDownRight className="h-3 w-3" />
-                    )}
-                    {t(detail.direction?.toLowerCase() ?? detail.direction)}
-                  </span>
+        <LedgerEntryView
+          entry={detail}
+          typeLabel={typeLabel(detail.type)}
+          categoryLabel={categoryLabel(detail.category)}
+          addedBy={detail.actor ? actorName(detail) : null}
+          onClose={() => setViewingEntry(null)}
+          // One dialog at a time: the view closes, then the form or the question opens.
+          onEdit={
+            canWrite && editable(detail)
+              ? () => {
+                  setViewingEntry(null);
+                  setEditing(detail);
                 }
-              />
-              <Detail label={t('amount')} value={<Money value={detail.amount} currency={detail.currency} />} />
-              {detail.originalAmount != null && detail.originalCurrency && (
-                <Detail
-                  label={t('originalAmount')}
-                  value={<Money value={detail.originalAmount} currency={detail.originalCurrency} />}
-                />
-              )}
-              <Detail label={t('fxRate')} value={detail.fxRateToEgp?.toString() ?? '—'} />
-              <Detail label={t('cycle')} value={detail.cycle?.code ?? '—'} />
-              {detail.paidBy && <Detail label={t('paidBy')} value={detail.paidBy.partner?.displayName ?? '—'} />}
-              <Detail
-                label={t('relatedTo')}
-                value={
-                  detail.relatedType && detail.relatedId
-                    ? `${codeLabel('referenceType', detail.relatedType)} (${detail.relatedId})`
-                    : '—'
+              : undefined
+          }
+          onReverse={
+            canWrite && reversible(detail)
+              ? () => {
+                  setViewingEntry(null);
+                  reverse(detail);
                 }
-              />
-              <Detail label={t('reason')} value={detail.reason ?? '—'} />
-            </div>
-          </div>
-        </Dialog>
+              : undefined
+          }
+        />
       )}
       </PhoneSheet>
-    </div>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <p className="font-medium text-foreground">{value}</p>
     </div>
   );
 }

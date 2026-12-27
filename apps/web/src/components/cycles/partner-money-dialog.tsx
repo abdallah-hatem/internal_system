@@ -5,13 +5,16 @@ import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useDateFormat } from '@/lib/dates';
+import { useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
 import { Money } from '@/components/ui/money';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EffectPanel, EffectRow, QtyList } from '@/components/ui/form-parts';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { STAT_CURRENCY } from '@/components/ui/stat-head';
 import { AlertTriangle, Wallet } from '@/components/ui/icons';
+import { ShareBar } from './share-bar';
 import type { AccountMovement } from '@/components/partners/account-dialogs';
 
 /**
@@ -25,6 +28,9 @@ import type { AccountMovement } from '@/components/partners/account-dialogs';
  * 3. total available, into the cycle's capital, left in their account — and,
  *    when part of their contribution was entered by hand, that part and the
  *    row's "Put in", so the totals explain the figure the link sat beside.
+ *
+ * What went into the cycle leads, large, against their equal share when the
+ * split gives everyone one ("Figures on top", owner 2026-12-27).
  */
 export interface PartnerMoney {
   cycleId: string;
@@ -64,12 +70,15 @@ export function PartnerMoneyDialog({
   cycleCode,
   partnerUserId,
   name,
+  shareEgp,
   onClose,
 }: {
   cycleId: string;
   cycleCode: string;
   partnerUserId: string;
   name: string;
+  /** Their equal share of the cycle, when the split gives everyone the same. */
+  shareEgp?: string;
   onClose: () => void;
 }) {
   const t = useTranslations('fundingCard.details');
@@ -84,12 +93,9 @@ export function PartnerMoneyDialog({
     <Dialog
       size="md"
       data-testid="partner-money-dialog"
-      title={t.rich('title', {
-        name: () => <bdi>{name}</bdi>,
-        // A code never breaks at its hyphens: "CYC-2026-" over "0002" at 390.
-        cycle: () => <bdi dir="ltr" className="whitespace-nowrap">{cycleCode}</bdi>,
-      })}
-      description={t('subtitle')}
+      title={t.rich('title', { name: () => <bdi>{name}</bdi> })}
+      // A code never breaks at its hyphens: "CYC-2026-" over "0002" at 390.
+      description={t.rich('subtitle', { cycle: () => <bdi dir="ltr" className="whitespace-nowrap">{cycleCode}</bdi> })}
       onClose={onClose}
       footer={<DialogCancel onClick={onClose} label={tc('close')} />}
     >
@@ -104,14 +110,15 @@ export function PartnerMoneyDialog({
           className="text-destructive"
         />
       ) : (
-        <Body d={d} />
+        <Body d={d} shareEgp={num(shareEgp)} />
       )}
     </Dialog>
   );
 }
 
-function Body({ d }: { d: PartnerMoney }) {
+function Body({ d, shareEgp }: { d: PartnerMoney; shareEgp: number }) {
   const t = useTranslations('fundingCard.details');
+  const { formatNumber } = useNumberFormat();
   const nothing =
     d.forCycle.movements.length === 0 &&
     !d.untied.shown &&
@@ -122,9 +129,67 @@ function Body({ d }: { d: PartnerMoney }) {
   }
   const entered = num(d.totals.enteredEgp) > 0;
   const bothLeft = num(d.totals.leftForCycleEgp) > 0 && num(d.totals.leftUntiedEgp) > 0;
+  const putIn = num(d.totals.putInEgp);
+  // Rounded down: never 100% with a piastre missing. Past the share it says how far past.
+  const pct = shareEgp > 0 ? Math.max(0, Math.floor((putIn / shareEgp) * 1000) / 10) : null;
 
   return (
     <div className="space-y-5 py-1">
+      <div className="space-y-3">
+        <div>
+          <p className="text-sm font-semibold text-muted-foreground">{t('putIn')}</p>
+          <p data-testid="money-put-in" className="font-display text-4xl leading-tight font-extrabold tabular-nums text-foreground sm:text-[2.75rem]">
+            <Money value={putIn} currencyClassName={STAT_CURRENCY} />
+          </p>
+        </div>
+        {pct !== null && (
+          <div data-testid="money-of-share" className="space-y-1.5">
+            <ShareBar
+              share={shareEgp}
+              put={putIn}
+              scale={Math.max(shareEgp, putIn)}
+              state={putIn < shareEgp ? 'SHORT' : putIn > shareEgp ? 'OVER' : 'EVEN'}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t.rich('ofShare', {
+                pct: () => <bdi dir="ltr">{formatNumber(pct, { maximumFractionDigits: 1 })}%</bdi>,
+                share: () => <Money value={shareEgp} />,
+              })}
+            </p>
+          </div>
+        )}
+        <EffectPanel testId="money-totals" className="sm:min-h-0">
+          {entered && (
+            <EffectRow
+              testId="money-entered"
+              label={
+                <>
+                  {t('entered')}
+                  <span className="block text-xs">{t('enteredHint')}</span>
+                </>
+              }
+              value={<Money value={d.totals.enteredEgp} />}
+            />
+          )}
+          <EffectRow testId="money-available" label={t('total')} value={<Money value={d.totals.availableEgp} />} />
+          <EffectRow testId="money-into-capital" label={t('intoCapital')} value={<Money value={d.totals.intoCapitalEgp} />} />
+          <EffectRow
+            rule
+            testId="money-left"
+            label={<span className="font-semibold text-foreground">{t('left')}</span>}
+            value={<Money value={d.totals.leftEgp} />}
+          />
+          {bothLeft && (
+            <p data-testid="money-left-split" className="text-xs text-muted-foreground">
+              {t.rich('leftSplit', {
+                own: () => <Money value={d.totals.leftForCycleEgp} />,
+                untied: () => <Money value={d.totals.leftUntiedEgp} />,
+              })}
+            </p>
+          )}
+        </EffectPanel>
+      </div>
+
       <section data-testid="money-for-cycle">
         <Heading total={d.forCycle.totalEgp}>{t('forCycle')}</Heading>
         {d.forCycle.movements.length === 0 ? (
@@ -165,41 +230,9 @@ function Body({ d }: { d: PartnerMoney }) {
           </QtyList>
         </section>
       )}
-
-      <EffectPanel testId="money-totals" className="sm:min-h-0">
-        <EffectRow testId="money-available" label={t('total')} value={<Money value={d.totals.availableEgp} />} />
-        <EffectRow testId="money-into-capital" label={t('intoCapital')} value={<Money value={d.totals.intoCapitalEgp} />} />
-        <EffectRow rule testId="money-left" label={<Strong>{t('left')}</Strong>} value={<Money value={d.totals.leftEgp} />} />
-        {bothLeft && (
-          <p data-testid="money-left-split" className="text-xs text-muted-foreground">
-            {t.rich('leftSplit', {
-              own: () => <Money value={d.totals.leftForCycleEgp} />,
-              untied: () => <Money value={d.totals.leftUntiedEgp} />,
-            })}
-          </p>
-        )}
-        {entered && (
-          <>
-            <EffectRow
-              rule
-              testId="money-entered"
-              label={
-                <>
-                  {t('entered')}
-                  <span className="block text-xs">{t('enteredHint')}</span>
-                </>
-              }
-              value={<Money value={d.totals.enteredEgp} />}
-            />
-            <EffectRow testId="money-put-in" label={<Strong>{t('putIn')}</Strong>} value={<Money value={d.totals.putInEgp} />} />
-          </>
-        )}
-      </EffectPanel>
     </div>
   );
 }
-
-const Strong = ({ children }: { children: ReactNode }) => <span className="font-semibold text-foreground">{children}</span>;
 
 function Heading({ children, total }: { children: ReactNode; total: string }) {
   return (
@@ -256,6 +289,11 @@ function MovementRow({ m, value }: { m: AccountMovement; value: string }) {
 function MoneySkeleton() {
   return (
     <SkeletonRegion className="space-y-5 py-1">
+      <div className="space-y-3">
+        <SkeletonText className="w-24" />
+        <Skeleton className="h-10 w-52" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+      </div>
       {repeat(2, (s) => (
         <div key={s}>
           <SkeletonText className="mb-2 w-40" />
@@ -270,7 +308,6 @@ function MoneySkeleton() {
           </div>
         </div>
       ))}
-      <Skeleton className="h-32 w-full rounded-xl" />
     </SkeletonRegion>
   );
 }

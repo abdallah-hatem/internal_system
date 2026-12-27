@@ -134,7 +134,7 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
     await page.locator('#cycle-tab-overview').click();
-    await expect.poll(() => cards(page)).toMatchObject({ inChina: '50', toUae: '0' });
+    await expect.poll(() => cards(page)).toEqual({ inChina: '50' });
 
     await page.locator('#cycle-tab-shipment').click();
     // The dialog starts every product at everything waiting.
@@ -164,7 +164,7 @@ test.describe('Goods leave in parts, from the cycle page', () => {
     await expect(dialog(page, 'record-departure')).toHaveCount(0);
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.IN_TRANSIT);
     await page.locator('#cycle-tab-overview').click();
-    await expect.poll(() => cards(page)).toMatchObject({ inChina: '0', toUae: '50' });
+    await expect.poll(() => cards(page)).toEqual({ toUae: '50' });
     await page.locator('#cycle-tab-shipment').click();
     await expect(leg(page, legs[0].id).getByTestId('record-departure')).toHaveCount(0);
     await expect(leg(page, legs[0].id).getByTestId('shipment-departure')).toHaveCount(2);

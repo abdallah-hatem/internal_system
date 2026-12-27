@@ -136,6 +136,7 @@ test.describe('A payout takes his share of the running costs and says so (§8, 2
     await login(page);
     await openSettlements(page);
     const c = card(page, w.cycle.code);
+    await c.getByTestId('settlement-how').click();
     const linesA = c.getByTestId(`breakdown-${pidA}`);
     await expect(linesA).toContainText(m.settlementsPage.runningCostsProjected);
     const running = linesA.locator('[data-line]').filter({ hasText: m.settlementsPage.runningCostsLine.slice(0, 12) });
@@ -199,7 +200,8 @@ test.describe('Screens, line by line, in both languages (§8, 2026-12-22)', () =
         await openSettlements(page, locale);
         const c = card(page, w.cycle.code);
         const section = c.getByTestId('payout-breakdown');
-        await expect(section).toContainText(m.settlementsPage.howWorkedOut);
+        await expect(c.getByTestId('settlement-how')).toContainText(m.settlementsPage.howWorkedOut);
+        await c.getByTestId('settlement-how').click();
         await expect(section).toContainText(m.settlementsPage.cycleProfit);
         await expect(section).toContainText(m.settlementsPage.runningCostsProjected);
         await expect(section).toContainText(m.settlementsPage.wouldBePaid);
@@ -209,6 +211,7 @@ test.describe('Screens, line by line, in both languages (§8, 2026-12-22)', () =
 
         await w.mk(`settlements/${draft.id}/approve`, {});
         await page.reload();
+        await card(page, w.cycle.code).getByTestId('settlement-how').click();
         await expect(card(page, w.cycle.code).getByTestId('payout-breakdown')).toContainText(m.settlementsPage.runningCostsProjected);
         await noSidewaysScroll(page);
         await shot(page, `settlement-approved-${tag}`, card(page, w.cycle.code));
@@ -264,6 +267,7 @@ test.describe('An investor never bears a cost with no cycle', () => {
     await login(page);
     await openSettlements(page);
     const c = card(page, w.cycle.code);
+    await c.getByTestId('settlement-how').click();
     await expect(c.getByTestId('breakdown-cycle')).not.toContainText(m.codes.ledgerCategory.utilities);
     await expect(c.getByTestId('payout-breakdown')).toContainText(m.settlementsPage.runningCostsProjected);
     await linesSumToTotal(c.getByTestId('breakdown-cycle'));

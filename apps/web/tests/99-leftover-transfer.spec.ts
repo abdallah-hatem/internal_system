@@ -104,7 +104,7 @@ test.describe('Moving leftovers from the cycle page', () => {
     const fundBefore = (await (await request.get(`${API}/costing/cycles/${b.id}/landed-cost`, { headers })).json()).totals.toFundEgp;
     await login(page);
     await openCycle(page, a.code, a.id);
-    expect(await cards(page)).toEqual({ inUae: '0', toEgypt: '0', inEgypt: '30', atShops: '0', sold: '10', lost: '0' });
+    expect(await cards(page)).toEqual({ inEgypt: '30', sold: '10' });
 
     await page.getByTestId('move-leftovers').click();
     const d = dialog(page, 'move-leftovers');
@@ -117,7 +117,7 @@ test.describe('Moving leftovers from the cycle page', () => {
     await expect(page.getByText(en.transfers.moved)).toBeVisible();
 
     // A: a place of its own, and still 40 in all; no reload.
-    await expect.poll(() => cards(page)).toEqual({ inUae: '0', toEgypt: '0', inEgypt: '10', atShops: '0', sold: '10', lost: '0', moved: '20' });
+    await expect.poll(() => cards(page)).toEqual({ inEgypt: '10', sold: '10', moved: '20' });
     const out = page.getByTestId('cycle-transfers').getByTestId('transfer-row');
     await expect(out).toHaveCount(1);
     await expect(out.first()).toHaveAttribute('data-direction', 'out');
@@ -230,10 +230,12 @@ test.describe('Carrying the costs with them (§8, owner 2026-12-01)', () => {
     await openView(page, 'settlements');
     const card = (code: string) => page.locator(`[data-testid="settlement-card"][data-cycle="${code}"]`);
     await page.locator(`[data-testid="settlement-choice"][data-cycle="${a.code}"]`).first().click();
+    await card(a.code).getByTestId('settlement-how').click();
     await expect(card(a.code).getByTestId('payout-breakdown')).toContainText(
       en.settlementsPage.costCarriedTo.replace('{cycle}', b.code).replace('{cost}', en.codes.ledgerCategory.salaries),
     );
     await page.locator(`[data-testid="settlement-choice"][data-cycle="${b.code}"]`).first().click();
+    await card(b.code).getByTestId('settlement-how').click();
     await expect(card(b.code).getByTestId('payout-breakdown')).toContainText(
       en.settlementsPage.costCarriedFrom.replace('{cycle}', a.code).replace('{cost}', en.codes.ledgerCategory.salaries),
     );

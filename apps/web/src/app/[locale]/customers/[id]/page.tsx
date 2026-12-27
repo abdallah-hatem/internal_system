@@ -18,9 +18,12 @@ import {
   RecordPaymentDialog,
   oldestFirst,
 } from '../../../../components/payments/RecordPaymentDialog';
-import {
-  Wallet, ShoppingCart, AlertTriangle, Plus, HandCoins,
-} from '@/components/ui/icons';
+import { Wallet, AlertTriangle, Plus } from '@/components/ui/icons';
+import { FigureStrip } from '@/components/ui/figure-strip';
+import { EffectBar } from '@/components/ui/form-parts';
+import { cn } from '@/lib/utils';
+import { useNumberFormat } from '@/lib/numbers';
+import { paidShare } from '@/components/customers/paid-share';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { BackLink } from '../../../../components/ui/back-link';
 import { CustomerStatement } from '../../../../components/customers/customer-statement';
@@ -76,16 +79,6 @@ const ORDER_STATUS_COLORS: Record<string, string> = {
   SAMPLES_BOUGHT: 'bg-muted text-muted-foreground',
 };
 
-const ORDER_TOP_RULE: Record<string, string> = {
-  DRAFT: 'border-t-border',
-  CONFIRMED: 'border-t-chip-info',
-  PARTIALLY_PAID: 'border-t-chip-warning',
-  PAID: 'border-t-chip-success',
-  CANCELLED: 'border-t-chip-destructive',
-  RETURNED: 'border-t-chip-stock',
-  SAMPLES: 'border-t-chip-stock',
-};
-
 const METHOD_COLORS: Record<string, string> = {
   CASH: 'bg-success/10 text-success',
   BANK_TRANSFER: 'bg-info/10 text-info',
@@ -101,6 +94,11 @@ const PAYMENT_STATUS_COLORS: Record<string, string> = {
 
 const SECTION_SKELETON_ROWS = 4;
 
+const PANEL = 'overflow-hidden rounded-xl border border-border bg-card print:hidden';
+const TABLE_HEAD = 'border-b border-border text-[13px] font-semibold text-muted-foreground';
+const TABLE_FOOT = 'border-t-2 border-foreground font-bold text-foreground';
+const PHONE_ROWS = 'divide-y divide-border px-4 md:hidden';
+
 export default function CustomerPage() {
   const t = useTranslations('customers');
   const tp = useTranslations('payments');
@@ -110,6 +108,7 @@ export default function CustomerPage() {
   const tb = useTranslations('branches');
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
   const { id, locale } = useParams<{ id: string; locale: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -166,6 +165,9 @@ export default function CustomerPage() {
         ? tb('noBranch')
         : filteredBranch?.name;
 
+  // Of every branch together: a payment is the customer's, not a branch's.
+  const share = branchFilter === null && !ordersLoading && !ordersCapped ? paidShare(allOrders) : null;
+
   const recordedPayments = paymentList.filter((p) => p.status === 'RECORDED');
   const paid = recordedPayments.reduce((s, p) => s + num(p.amount), 0);
 
@@ -192,7 +194,7 @@ export default function CustomerPage() {
   );
 
   const tabs: { key: AccountTab; label: string; count?: number }[] = [
-    { key: 'orders', label: ts('title'), count: orderList.length },
+    { key: 'orders', label: t('orders'), count: orderList.length },
     { key: 'payments', label: tp('title'), count: paymentList.length },
     { key: 'contracts', label: tk('title'), count: planList.length },
     { key: 'statement', label: t('statement.title') },
@@ -211,8 +213,6 @@ export default function CustomerPage() {
     );
   }
 
-  const avatarTone = customer?.type === 'B2C' ? 'bg-success/12 text-success' : 'bg-info/12 text-info';
-
   return (
     <div className="space-y-5">
       <div className="print:hidden">
@@ -221,21 +221,20 @@ export default function CustomerPage() {
 
       {(isLoading || ordersLoading || paymentsLoading || plansLoading) && <LoadingStatus />}
 
-      {/* Option B: Fixed Account Header Card */}
       {isLoading ? (
         <CustomerHeaderSkeleton />
       ) : (
-        <section className="rounded-xl border border-border bg-card p-5 print:hidden">
+        <section className="rounded-xl border border-border bg-card p-4 sm:p-5 print:hidden">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3.5">
               <span
                 aria-hidden="true"
-                className={`flex size-12 shrink-0 items-center justify-center rounded-xl text-lg font-extrabold ${avatarTone}`}
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-display text-xl font-extrabold text-primary"
               >
                 {initials(customer.displayName)}
               </span>
               <div className="min-w-0">
-                <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">
+                <h1 className="text-xl font-bold text-foreground [overflow-wrap:anywhere] sm:text-2xl">
                   {customer.displayName}
                 </h1>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
@@ -276,65 +275,62 @@ export default function CustomerPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setShowPay(true)}
-                className="main-button inline-flex cursor-pointer justify-center items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <Wallet className="h-4 w-4" /> {tp('create')}
-              </button>
+            <div className="flex flex-wrap gap-2 max-sm:w-full">
               <button
                 type="button"
                 onClick={() => router.push(`/${locale}/sales?new=1&customer=${id}`)}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:min-h-0"
+                className="main-button inline-flex cursor-pointer items-center justify-center gap-2 border border-border bg-card text-foreground hover:bg-muted max-sm:flex-1"
               >
                 <Plus className="h-4 w-4" /> {ts('create')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPay(true)}
+                className="main-button inline-flex cursor-pointer items-center justify-center gap-2 bg-primary whitespace-nowrap text-primary-foreground hover:bg-primary/90 max-sm:flex-1"
+              >
+                <Wallet className="h-4 w-4" /> {tp('create')}
               </button>
             </div>
           </div>
 
-          {/* 3 S&F Apex Telemetry Stat Cards */}
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {ordersLoading ? (
-              <TileSkeleton label={t('balance')} />
-            ) : (
-              <StatTile
-                testId="customer-balance"
-                label={t('balance')}
-                value={<Money value={displayedOwed} currency={customer.currency ?? 'EGP'} />}
-                sub={owedSub}
-                icon={HandCoins}
-                tone={displayedOwed > 0 ? 'info' : 'success'}
-              />
-            )}
-            {paymentsLoading ? (
-              <TileSkeleton label={tp('title')} />
-            ) : (
-              <StatTile
-                label={tp('title')}
-                value={<Money value={paid} currency={customer.currency ?? 'EGP'} />}
-                sub={String(recordedPayments.length)}
-                icon={Wallet}
-                tone="success"
-              />
-            )}
-            {ordersLoading ? (
-              <TileSkeleton label={ts('title')} />
-            ) : (
-              <StatTile
-                label={ts('title')}
-                value={String(orderList.length)}
-                sub={
-                  branchFilter === null
-                    ? undefined
-                    : branchFilter === NO_BRANCH
-                      ? tb('noBranch')
-                      : filteredBranch?.name
-                }
-                icon={ShoppingCart}
-                tone="stock"
-              />
+          <div className="mt-4 space-y-3">
+            <FigureStrip
+              figures={[
+                {
+                  key: 'owes',
+                  testId: 'customer-balance',
+                  label: t('balance'),
+                  value: displayedOwed,
+                  currency: customer.currency ?? 'EGP',
+                  tone: displayedOwed > 0 ? 'info' : 'good',
+                  sub: owedSub,
+                  loading: ordersLoading,
+                },
+                {
+                  key: 'paid',
+                  label: t('paid'),
+                  value: paid,
+                  currency: customer.currency ?? 'EGP',
+                  tone: 'good',
+                  loading: paymentsLoading,
+                },
+                {
+                  key: 'orders',
+                  label: t('orders'),
+                  value: orderList.length,
+                  count: true,
+                  sub: branchFilter === null ? undefined : owedSub,
+                  loading: ordersLoading,
+                },
+              ]}
+            />
+            {share !== null && (
+              <div data-testid="customer-paid-share" className="space-y-2 [&>div]:h-3">
+                <EffectBar parts={[{ value: share, tone: 'good' }]} total={100} />
+                <p className="text-[13px] text-muted-foreground">
+                  {t('paidShare', { pct: formatNumber(share, { maximumFractionDigits: 1 }) })}
+                </p>
+              </div>
             )}
           </div>
 
@@ -355,11 +351,10 @@ export default function CustomerPage() {
         </section>
       )}
 
-      {/* Underline Tab Bar */}
       <div
         role="tablist"
         aria-label={t('title')}
-        className="scrollbar-clean flex gap-6 overflow-x-auto border-b border-border print:hidden"
+        className="scrollbar-clean flex gap-1 overflow-x-auto border-b border-border print:hidden"
       >
         {tabs.map((tab) => {
           const active = activeTab === tab.key;
@@ -371,22 +366,13 @@ export default function CustomerPage() {
               aria-selected={active}
               data-testid={`customer-tab-${tab.key}`}
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 pb-3 pt-1 text-sm ${
-                active
-                  ? 'border-primary font-bold text-foreground'
-                  : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.count !== undefined && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-                    active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  {tab.count}
-                </span>
+              className={cn(
+                'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-[3px] px-3 text-sm font-semibold whitespace-nowrap',
+                active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
+            >
+              {tab.label}
+              {tab.count !== undefined && <span className="tabular-nums">{tab.count}</span>}
             </button>
           );
         })}
@@ -394,7 +380,7 @@ export default function CustomerPage() {
 
       {/* Tab Content: Sales */}
       {activeTab === 'orders' && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card print:hidden">
+        <div className={PANEL}>
           <ListCapNotice capped={ordersCapped} count={allOrders.length} />
           {!ordersLoading && orderList.length === 0 ? (
             <EmptyState
@@ -406,7 +392,7 @@ export default function CustomerPage() {
             <>
               <div className="scrollbar-clean hidden overflow-x-auto md:block">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-border bg-muted/50 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <thead className={TABLE_HEAD}>
                     <tr>
                       <th className="whitespace-nowrap px-4 py-3 text-start first:ps-5">{ts('orderNo')}</th>
                       <th className="whitespace-nowrap px-4 py-3 text-start">{ts('date')}</th>
@@ -438,7 +424,7 @@ export default function CustomerPage() {
                             className="cursor-pointer transition-colors hover:bg-muted/40"
                           >
                             <td className="whitespace-nowrap px-4 py-3.5 first:ps-5">
-                              <bdi dir="ltr" className="font-mono text-xs font-semibold text-primary">
+                              <bdi dir="ltr" className="text-sm font-bold text-foreground">
                                 {o.orderNo}
                               </bdi>
                             </td>
@@ -475,10 +461,10 @@ export default function CustomerPage() {
                         ))}
                   </tbody>
                   {!ordersLoading && orderList.length > 0 && (
-                    <tfoot className="border-t border-border bg-muted/35 font-semibold text-foreground">
+                    <tfoot className={TABLE_FOOT}>
                       <tr>
                         <td colSpan={hasBranches ? 5 : 4} className="px-4 py-3 text-xs text-muted-foreground first:ps-5">
-                          {ts('title')} ({orderList.length})
+                          {t('orders')} ({orderList.length})
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-end tabular-nums last:pe-5">
                           <Money
@@ -492,17 +478,16 @@ export default function CustomerPage() {
                   )}
                 </table>
               </div>
-              <ul className="space-y-2.5 p-3 md:hidden" aria-busy={ordersLoading}>
+              <ul className={PHONE_ROWS} aria-busy={ordersLoading}>
                 {ordersLoading
                   ? repeat(SECTION_SKELETON_ROWS, (i) => <PhoneCardSkeleton key={i} />)
                   : orderList.map((o) => (
                       <PhoneCard
                         key={o.id}
                         testId="customer-order-card"
-                        topRule={ORDER_TOP_RULE[o.status] ?? 'border-t-border'}
                         onClick={() => router.push(`/${locale}/sales?order=${o.id}`)}
                         topStart={
-                          <bdi dir="ltr" className="font-mono text-xs font-semibold text-primary">
+                          <bdi dir="ltr" className="text-sm font-bold text-foreground">
                             {o.orderNo}
                           </bdi>
                         }
@@ -543,7 +528,7 @@ export default function CustomerPage() {
 
       {/* Tab Content: Payments */}
       {activeTab === 'payments' && (
-        <div className="overflow-hidden rounded-xl border border-border bg-card print:hidden">
+        <div className={PANEL}>
           <ListCapNotice capped={paymentsCapped} count={paymentList.length} />
           {!paymentsLoading && paymentList.length === 0 ? (
             <EmptyState
@@ -555,7 +540,7 @@ export default function CustomerPage() {
             <>
               <div className="scrollbar-clean hidden overflow-x-auto md:block">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-border bg-muted/50 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <thead className={TABLE_HEAD}>
                     <tr>
                       <th className="whitespace-nowrap px-4 py-3 text-start first:ps-5">{tp('receivedOn')}</th>
                       <th className="whitespace-nowrap px-4 py-3 text-start">{tp('method')}</th>
@@ -632,7 +617,7 @@ export default function CustomerPage() {
                         })}
                   </tbody>
                   {!paymentsLoading && paymentList.length > 0 && (
-                    <tfoot className="border-t border-border bg-muted/35 font-semibold text-foreground">
+                    <tfoot className={TABLE_FOOT}>
                       <tr>
                         <td colSpan={3} className="px-4 py-3 text-xs text-muted-foreground first:ps-5">
                           {tp('title')} ({recordedPayments.length})
@@ -652,7 +637,7 @@ export default function CustomerPage() {
                   )}
                 </table>
               </div>
-              <ul className="space-y-2.5 p-3 md:hidden" aria-busy={paymentsLoading}>
+              <ul className={PHONE_ROWS} aria-busy={paymentsLoading}>
                 {paymentsLoading
                   ? repeat(SECTION_SKELETON_ROWS, (i) => <PhoneCardSkeleton key={i} />)
                   : paymentList.map((p) => {
@@ -661,7 +646,6 @@ export default function CustomerPage() {
                         <PhoneCard
                           key={p.id}
                           testId="customer-payment-card"
-                          topRule={p.status === 'REVERSED' ? 'border-t-chip-warning' : 'border-t-chip-success'}
                           topStart={
                             <span className="text-sm font-semibold text-foreground">
                               {codeLabel('paymentMethod', p.method)}
@@ -746,51 +730,12 @@ export default function CustomerPage() {
 
 // ─── Components & Skeletons ───────────────────────────────────────────
 
-function StatTile({
-  label,
-  value,
-  sub,
-  icon: Icon,
-  tone,
-  testId,
-}: {
-  label: string;
-  value: React.ReactNode;
-  sub?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  tone: 'info' | 'success' | 'stock';
-  testId?: string;
-}) {
-  const styles = {
-    info: { rule: 'border-t-chip-info', iconBg: 'bg-info/12 text-info', valueText: 'text-info' },
-    success: { rule: 'border-t-chip-success', iconBg: 'bg-success/12 text-success', valueText: 'text-success' },
-    stock: { rule: 'border-t-chip-stock', iconBg: 'bg-stock/12 text-stock', valueText: 'text-foreground' },
-  }[tone];
-
-  return (
-    <div
-      data-testid={testId}
-      className={`relative min-w-0 rounded-xl border border-t-[3px] border-border bg-card p-4 ${styles.rule}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`absolute end-3 top-3 inline-flex size-9 items-center justify-center rounded-full ${styles.iconBg}`}
-      >
-        <Icon className="h-4.5 w-4.5" />
-      </span>
-      <p className="truncate pe-11 text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <div className={`mt-2 truncate text-2xl font-extrabold tracking-tight ${styles.valueText}`}>{value}</div>
-      {sub && <p className="mt-1 truncate text-xs text-muted-foreground">{sub}</p>}
-    </div>
-  );
-}
-
 function CustomerHeaderSkeleton() {
   return (
-    <SkeletonGroup className="rounded-xl border border-border bg-card p-5 print:hidden">
+    <SkeletonGroup className="rounded-xl border border-border bg-card p-4 sm:p-5 print:hidden">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <Skeleton className="size-12 shrink-0 rounded-xl" />
+          <Skeleton className="size-11 shrink-0 rounded-lg" />
           <div className="space-y-1.5">
             <SkeletonText size="base" lineClassName="sm:h-7" className="w-56" />
             <SkeletonText className="w-44" />
@@ -801,27 +746,10 @@ function CustomerHeaderSkeleton() {
           <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {repeat(3, (i) => (
-          <div key={i} className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-4">
-            <SkeletonText size="xs" className="w-24" />
-            <Skeleton className="mt-2 h-8 w-32 rounded" />
-            {i === 1 && <SkeletonText size="xs" className="w-24" lineClassName="mt-1" />}
-          </div>
-        ))}
-      </div>
+      <Skeleton className="mt-4 h-36 rounded-xl sm:h-[4.5rem]" />
+      <Skeleton className="mt-3 h-3 rounded-full" />
+      <SkeletonText size="xs" className="w-52" lineClassName="mt-2" />
     </SkeletonGroup>
-  );
-}
-
-function TileSkeleton({ label }: { label: string }) {
-  return (
-    <div className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <SkeletonGroup>
-        <Skeleton className="mt-2 h-7 w-32 rounded" />
-      </SkeletonGroup>
-    </div>
   );
 }
 
@@ -849,7 +777,7 @@ function BranchSwitcher({
       onClick={() => onSelect(value)}
       className={`min-h-9 cursor-pointer rounded-md px-3 py-1 text-xs transition-colors sm:min-h-0 ${
         selected === value
-          ? 'bg-muted font-semibold text-foreground'
+          ? 'bg-primary/10 font-semibold text-primary'
           : 'text-muted-foreground hover:text-foreground'
       }`}
     >
@@ -867,7 +795,6 @@ function BranchSwitcher({
 
 function PhoneCard({
   testId,
-  topRule = 'border-t-border',
   onClick,
   topStart,
   topEnd,
@@ -877,7 +804,6 @@ function PhoneCard({
   bottom,
 }: {
   testId: string;
-  topRule?: string;
   onClick?: () => void;
   topStart: React.ReactNode;
   topEnd: React.ReactNode;
@@ -890,9 +816,7 @@ function PhoneCard({
     <li
       data-testid={testId}
       onClick={onClick}
-      className={`rounded-xl border border-t-[3px] border-border bg-card p-3.5 ${topRule} ${
-        onClick ? 'cursor-pointer hover:border-primary/45' : ''
-      }`}
+      className={cn('py-3.5', onClick && 'cursor-pointer')}
     >
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate">{topStart}</span>
@@ -903,7 +827,7 @@ function PhoneCard({
         <span className="shrink-0 whitespace-nowrap tabular-nums">{midEnd}</span>
       </div>
       {bottomLabel && (
-        <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-border pt-2">
+        <div className="mt-1.5 flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">{bottomLabel}</span>
           <span className="whitespace-nowrap tabular-nums">{bottom}</span>
         </div>
@@ -914,7 +838,7 @@ function PhoneCard({
 
 function PhoneCardSkeleton() {
   return (
-    <li data-testid="skeleton-row" className="rounded-xl border border-t-[3px] border-border border-t-border bg-card p-3.5">
+    <li data-testid="skeleton-row" className="py-3.5">
       <SkeletonGroup>
         <div className="flex justify-between">
           <SkeletonText size="base" className="w-28" />
@@ -924,7 +848,7 @@ function PhoneCardSkeleton() {
           <SkeletonText size="base" className="w-20" />
           <SkeletonText size="base" className="w-24" />
         </div>
-        <div className="mt-2.5 flex justify-between border-t border-border pt-2">
+        <div className="mt-1.5 flex justify-between">
           <SkeletonText size="base" className="w-16" />
           <SkeletonText size="base" className="w-24" />
         </div>

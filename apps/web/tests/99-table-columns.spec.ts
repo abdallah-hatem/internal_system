@@ -614,6 +614,8 @@ const DETAILS: {
   },
   {
     name: "a shop's statement",
+    // A story on screen (owner 2026-12-27); its table is the paper's, TC-COL-05.
+    cards: 'statement-row',
     open: async (page, locale) => {
       await openCustomer(page, SHOP, locale);
       await page.getByTestId('customer-tab-statement').click();
@@ -659,11 +661,12 @@ const DETAILS: {
   },
   {
     name: "a settlement's participants",
+    cards: 'payout-card',
     open: async (page, locale) => {
       await openView(page, 'settlements', locale);
       await page.locator(`[data-testid="settlement-choice"][data-cycle="${settledCode}"]`).first().click();
       const card = page.locator(`[data-testid="settlement-card"][data-cycle="${settledCode}"]`);
-      await expect(card.locator('table')).toBeVisible();
+      await expect(card.getByTestId('payout-card').first()).toBeVisible();
     },
   },
   {
@@ -779,8 +782,7 @@ for (const locale of ['en', 'ar'] as const) {
         while (getComputedStyle(box).overflowX === 'visible' && box.parentElement) box = box.parentElement;
         const off = [...t.querySelectorAll('thead th')].filter((th) => getComputedStyle(th).display === 'none');
         return {
-          // A screen-only column (the statement's Profit, owner 2026-10-23) is
-          // meant to stay off paper; every other one prints.
+          // A screen-only column is meant to stay off paper; every other one prints.
           hidden: off.filter((th) => !th.className.includes('print:hidden')).length,
           screenOnly: off.map((th) => th.textContent?.trim()),
           width: Math.round(t.getBoundingClientRect().width),
@@ -790,8 +792,9 @@ for (const locale of ['en', 'ar'] as const) {
       });
       expect(fit.hidden, 'every column printed').toBe(0);
       if (doc.table === 'statement-table') {
-        // The shop may get the paper: its Profit never prints.
-        expect(fit.screenOnly).toEqual([messages(locale).customers.statement.profit]);
+        // The shop may get the paper: it has no Profit column to hide.
+        expect(fit.screenOnly).toEqual([]);
+        await expect(page.getByTestId(doc.table)).not.toContainText(messages(locale).customers.statement.profit);
       }
       expect(fit.scroll, `table ${fit.width}px on ${fit.room}px of paper`).toBeLessThanOrEqual(fit.room + 1);
       expect(await cellProblems(page), 'TC-COL-03 on paper').toEqual([]);

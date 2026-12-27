@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/api';
@@ -11,9 +11,11 @@ import { useCodeLabel } from '@/lib/labels';
 import { useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
 import { Money } from '@/components/ui/money';
+import { statLabelFace } from '@/components/ui/stat-head';
 import { ExchangeAccountLine, ExchangeAmount } from '@/components/lenders/exchange-result';
 import { Dialog } from '@/components/ui/dialog';
 import { SkeletonRegion, SkeletonText, Skeleton, repeat } from '@/components/ui/skeleton';
+import { splitPound, type SharePart } from './pnl-share';
 
 /**
  * What made one bar of the profit and loss chart (owner 2026-10-28: "clicking
@@ -25,6 +27,11 @@ import { SkeletonRegion, SkeletonText, Skeleton, repeat } from '@/components/ui/
  * each came from — so the totals here are the bar's, and nothing is added up
  * in the browser (CLAUDE.md §11). Each list is paged by the API; "Show more"
  * asks for its next page and its totals stay those of every row.
+ *
+ * Drawn as "Where each pound went" (owner's pick 2026-12-27): sales, gross and
+ * net across the top, one bar of what the money became, then the orders beside
+ * the expenses. The bar's widths are the only thing worked out here
+ * (`pnl-share.ts`).
  */
 
 type Ref = { id: string; code: string } | null;
@@ -145,7 +152,7 @@ export function PnlBreakdown({ from, to, label, onClose }: { from: string; to: s
 
   return (
     <Dialog
-      size="lg"
+      size="wide"
       title={label}
       description={t('breakdown.note')}
       onClose={onClose}
@@ -168,60 +175,171 @@ export function PnlBreakdown({ from, to, label, onClose }: { from: string; to: s
   );
 }
 
+/** A figure as it moves profit: "+2,508.00 EGP" green, "-2,150.56 EGP" red. Zero has no sign. */
+function Signed({ value, className, testId }: { value: number; className?: string; testId?: string }) {
+  return (
+    <span data-testid={testId} dir="ltr" style={{ unicodeBidi: 'isolate' }} className={cn('whitespace-nowrap tabular-nums', tone(value), className)}>
+      {value > 0 ? '+' : ''}
+      {/* `|| 0`: a cost of nothing, turned round, would read "-0.00". */}
+      <Money value={value || 0} />
+    </span>
+  );
+}
+
 function Body({ data, from, to }: { data: PnlBreakdownData; from: string; to: string }) {
   const t = useTranslations('analytics.pnl');
-  const { totals } = data;
-  const lines: { key: string; label: string; value: number; sign: string; strong?: boolean; hideZero?: boolean }[] = [
-    { key: 'sales', label: t('sales'), value: totals.salesEgp, sign: '' },
-    { key: 'cogs', label: t('cogs'), value: totals.cogsEgp, sign: '−' },
-    { key: 'gross', label: t('grossProfit'), value: totals.grossProfitEgp, sign: '=', strong: true },
-    { key: 'expenses', label: t('expenses'), value: totals.expensesEgp, sign: '−' },
-    { key: 'recovered', label: t('recovered'), value: totals.recoveredEgp, sign: '+', hideZero: true },
-    { key: 'deliveryFees', label: t('deliveryFees'), value: totals.deliveryFeesEgp, sign: '+', hideZero: true },
-    { key: 'otherIncome', label: t('otherIncome'), value: totals.otherIncomeEgp, sign: '+', hideZero: true },
-    // Drawn by ExchangeAccountLine: a loss or a gain, never "difference" (owner 2026-11-06).
-    { key: 'exchange', label: '', value: totals.exchangeDifferenceEgp, sign: '', hideZero: true },
-    { key: 'net', label: t('netProfit'), value: totals.netProfitEgp, sign: '=', strong: true },
-  ];
+  const { orders, expenses, exchange, other } = data.sections;
+  const has = (s: { total: number } | undefined) => !!s && s.total > 0;
+  const beside = has(orders) && (has(expenses) || has(exchange) || has(other));
   return (
     <div className="space-y-6">
-      <dl data-testid="pnl-breakdown-totals" className="max-w-md text-sm">
-        {lines
-          .filter((l) => !(l.hideZero && l.value === 0))
-          .map((l) => l.key === 'exchange' ? (
-            <ExchangeAccountLine key={l.key} diffEgp={l.value} />
-          ) : (
-            <div
-              key={l.key}
-              data-line={l.key}
-              className={cn('flex items-baseline justify-between gap-3 py-1', l.strong ? 'border-t border-border font-semibold' : '')}
-            >
-              <dt className="flex min-w-0 items-baseline gap-2 text-foreground">
-                <span aria-hidden="true" className="w-3 shrink-0 text-center text-muted-foreground">
-                  {l.sign}
-                </span>
-                <span className="min-w-0">{l.label}</span>
-              </dt>
-              <dd className={cn('whitespace-nowrap tabular-nums', l.strong ? tone(l.value) : 'text-foreground')}>
-                <Money value={l.value} />
-              </dd>
-            </div>
-          ))}
-      </dl>
-
-      <Paged section="orders" first={data.sections.orders} from={from} to={to} title={t('breakdown.ordersTitle')}>
-        {(rows: OrderRow[]) => rows.map((r) => <OrderLine key={r.orderId} row={r} />)}
-      </Paged>
-      <Paged section="expenses" first={data.sections.expenses} from={from} to={to} title={t('breakdown.expensesTitle')}>
-        {(rows: ExpenseRow[]) => rows.map((r) => <ExpenseLine key={`${r.kind}-${r.id}`} row={r} />)}
-      </Paged>
-      <Paged section="exchange" first={data.sections.exchange} from={from} to={to} title={t('breakdown.exchangeTitle')}>
-        {(rows: ExchangeRow[]) => rows.map((r) => <ExchangeLine key={r.id} row={r} />)}
-      </Paged>
-      <Paged section="other" first={data.sections.other} from={from} to={to} title={t('breakdown.otherTitle')}>
-        {(rows: OtherRow[]) => rows.map((r) => <OtherLine key={r.id} row={r} />)}
-      </Paged>
+      <Totals totals={data.totals} />
+      <div className={cn('grid grid-cols-1 gap-x-8 gap-y-6', beside && 'md:grid-cols-2')}>
+        {has(orders) && (
+          <Paged section="orders" first={orders} from={from} to={to} title={t('breakdown.ordersTitle')}>
+            {(rows: OrderRow[]) => rows.map((r) => <OrderLine key={r.orderId} row={r} />)}
+          </Paged>
+        )}
+        <div className="min-w-0 space-y-6 empty:hidden">
+          <Paged section="expenses" first={expenses} from={from} to={to} title={t('breakdown.expensesTitle')}>
+            {(rows: ExpenseRow[]) => rows.map((r) => <ExpenseLine key={`${r.kind}-${r.id}`} row={r} />)}
+          </Paged>
+          <Paged section="exchange" first={exchange} from={from} to={to} title={t('breakdown.exchangeTitle')}>
+            {(rows: ExchangeRow[]) => rows.map((r) => <ExchangeLine key={r.id} row={r} />)}
+          </Paged>
+          <Paged section="other" first={other} from={from} to={to} title={t('breakdown.otherTitle')}>
+            {(rows: OtherRow[]) => rows.map((r) => <OtherLine key={r.id} row={r} />)}
+          </Paged>
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** The bar's colours: a part and its pill's dot read the same one. `text-card` on them is legible in both themes. */
+const PART_FILL: Record<SharePart['key'], string> = {
+  cogs: 'bg-muted-foreground',
+  expenses: 'bg-destructive',
+  exchange: 'bg-warning',
+  kept: 'bg-success',
+};
+
+/** The period's account: three figures, where each pound went, and the lines between them. */
+function Totals({ totals }: { totals: PnlBreakdownData['totals'] }) {
+  const t = useTranslations('analytics.pnl');
+  const label = cn(statLabelFace(useLocale() === 'ar'), 'truncate text-muted-foreground');
+  const figures = [
+    { key: 'sales', label: t('sales'), value: totals.salesEgp, tone: 'text-foreground' },
+    { key: 'gross', label: t('grossProfit'), value: totals.grossProfitEgp, tone: totals.grossProfitEgp < 0 ? 'text-destructive' : 'text-foreground' },
+    { key: 'net', label: t('netProfit'), value: totals.netProfitEgp, tone: tone(totals.netProfitEgp) },
+  ];
+  const pills: { key: string; label: string; value: number; dot: string; sign?: string }[] = [
+    { key: 'cogs', label: t('breakdown.cogs'), value: totals.cogsEgp, dot: PART_FILL.cogs },
+    { key: 'expenses', label: t('expenses'), value: totals.expensesEgp, dot: PART_FILL.expenses },
+    // Money in beside sales: no part of the bar, so a plus and the money-in blue.
+    ...[
+      { key: 'recovered', label: t('recovered'), value: totals.recoveredEgp },
+      { key: 'deliveryFees', label: t('deliveryFees'), value: totals.deliveryFeesEgp },
+      { key: 'otherIncome', label: t('otherIncome'), value: totals.otherIncomeEgp },
+    ]
+      .filter((l) => l.value !== 0)
+      .map((l) => ({ ...l, dot: 'bg-info', sign: l.value > 0 ? '+' : '' })),
+  ];
+  return (
+    <div data-testid="pnl-breakdown-totals" className="space-y-3">
+      <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-card">
+        {figures.map((f) => (
+          <div key={f.key} data-line={f.key} className="min-w-0 px-2 py-3 sm:px-4">
+            <dt className={label} title={f.label}>
+              {f.label}
+            </dt>
+            <dd
+              className={cn(
+                'font-display leading-tight font-extrabold tabular-nums [overflow-wrap:anywhere] sm:text-3xl',
+                // Millions with a minus still fit a third of a phone.
+                Math.abs(f.value) >= 1_000_000 ? 'text-[13px]' : 'text-[clamp(0.875rem,4.4vw,1.25rem)]',
+                f.tone,
+              )}
+            >
+              <Money value={f.value} currencyClassName="font-sans text-xs font-medium text-muted-foreground max-sm:hidden" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <PoundBar totals={totals} />
+      <dl className="flex flex-wrap gap-2 text-[13px]">
+        {pills.map((p) => (
+          <div key={p.key} data-line={p.key} className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1">
+            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', p.dot)} />
+            <dt className="text-foreground">{p.label}</dt>
+            <dd dir="ltr" className="whitespace-nowrap font-semibold tabular-nums text-foreground">
+              {p.sign}
+              <Money value={p.value} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {/* A loss or a gain, never "difference" (owner 2026-11-06), with why under it. */}
+      {totals.exchangeDifferenceEgp !== 0 && (
+        <div className="flex items-start gap-2 rounded-lg bg-muted px-2.5 py-1 text-sm">
+          <span aria-hidden="true" className={cn('mt-2.5 size-2 shrink-0 rounded-full', totals.exchangeDifferenceEgp > 0 ? PART_FILL.exchange : 'bg-info')} />
+          <dl className="min-w-0 flex-1">
+            <ExchangeAccountLine diffEgp={totals.exchangeDifferenceEgp} operatorColumn={false} />
+          </dl>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What the money that came in became. A loss, or a figure that went backwards, is said instead of drawn. */
+function PoundBar({ totals }: { totals: PnlBreakdownData['totals'] }) {
+  const t = useTranslations('analytics.pnl.breakdown');
+  const { formatNumber } = useNumberFormat();
+  const split = splitPound(totals);
+  if (!split) return null;
+  if (split.kind === 'loss') {
+    return (
+      <p data-testid="pnl-breakdown-loss" className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <span className="font-semibold">
+          {t.rich('lossTitle', { amount: () => <Money value={Math.abs(totals.netProfitEgp)} /> })}
+        </span>{' '}
+        {t(`lossWhy.${split.why}`)}
+      </p>
+    );
+  }
+  if (split.kind === 'backwards') {
+    return (
+      <p data-testid="pnl-breakdown-no-bar" className="text-xs text-muted-foreground">
+        {t('noBar')}
+      </p>
+    );
+  }
+  const pct = (v: number) => (v < 1 ? '<1%' : `${formatNumber(v, { maximumFractionDigits: 0 })}%`);
+  return (
+    <figure data-testid="pnl-breakdown-bar" data-of={split.of}>
+      <ul className="flex h-11 gap-0.5 overflow-hidden rounded-lg">
+        {split.parts.map((p) => {
+          const name = t(`part.${p.key}`);
+          return (
+            <li
+              key={p.key}
+              data-part={p.key}
+              title={`${name} ${pct(p.pct)}`}
+              style={{ width: `${p.pct}%` }}
+              className={cn('flex min-w-0 items-center overflow-hidden text-sm font-bold whitespace-nowrap text-card', PART_FILL[p.key], p.pct >= 10 && 'px-2')}
+            >
+              {/* A narrow part keeps its share, then only its colour; a screen reader hears them all. */}
+              <span className={p.pct >= 32 ? undefined : p.pct >= 18 ? 'max-sm:sr-only' : 'sr-only'}>{name}&nbsp;</span>
+              <bdi dir="ltr" className={p.pct >= 14 ? undefined : 'sr-only'}>
+                {pct(p.pct)}
+              </bdi>
+            </li>
+          );
+        })}
+      </ul>
+      <figcaption className="mt-1.5 text-xs text-muted-foreground">{t(split.of === 'sales' ? 'ofSales' : 'ofAll')}</figcaption>
+    </figure>
   );
 }
 
@@ -271,12 +389,12 @@ function Paged<R, T>({
   };
 
   return (
-    <section data-testid={`pnl-breakdown-${section}`} data-count={first.total}>
-      <h3 className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-foreground">
+    <section data-testid={`pnl-breakdown-${section}`} data-count={first.total} className="min-w-0">
+      <h3 className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-foreground">
         <span>{title}</span>
         <SectionTotal section={section} totals={first.totals} />
       </h3>
-      <ul className="divide-y divide-border/70 rounded-lg border border-border">{children(rows)}</ul>
+      <ul className="divide-y divide-border border-b border-border">{children(rows)}</ul>
       {failed !== null && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           {apiError(failed, t('breakdown.loadFailed'))}
@@ -289,7 +407,7 @@ function Paged<R, T>({
           disabled={loading}
           aria-busy={loading || undefined}
           onClick={() => void showMore()}
-          className="mt-2 rounded-md text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+          className="mt-3 min-h-11 w-full cursor-pointer rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10"
         >
           {t('breakdown.showMore', { count: Math.min(left, first.pageSize) })}
         </button>
@@ -314,63 +432,80 @@ function SectionTotal({ section, totals }: { section: Section; totals: unknown }
   );
 }
 
-/** A figure with its name above it, for the row's right-hand side. */
 /**
- * One of an order's three figures. A phone has a line each — the label at the
- * start, the figure at the end — and sm and up a column each, the label over
- * its figure (UI audit M12, 2026-11-06: three columns side by side ran past
- * the row's padding at 375, "Gross profit" against the card's border).
+ * One order: whose it is and what it left, its number and day, and how its
+ * money split. The bar is drawn only where the split has honest widths: a loss
+ * or a return says its figures and draws nothing.
  */
-function Figure({ label, value, strong, testId }: { label: string; value: number; strong?: boolean; testId?: string }) {
-  return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block sm:text-end">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd data-testid={testId} className={cn('whitespace-nowrap tabular-nums', strong ? cn('font-semibold', tone(value)) : 'text-foreground')}>
-        <Money value={value} />
-      </dd>
-    </div>
-  );
-}
-
 function OrderLine({ row }: { row: OrderRow }) {
   const t = useTranslations('analytics.pnl');
   const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
   const o = row.order;
+  const splits = row.revenueEgp > 0 && row.cogsEgp >= 0 && row.grossProfitEgp >= 0;
+  const kept = row.revenueEgp > 0 && row.grossProfitEgp >= 0 ? (row.grossProfitEgp / row.revenueEgp) * 100 : null;
   return (
-    <li data-order={row.orderId} data-loss={row.grossProfitEgp < 0 || undefined} className="px-3 py-2.5 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
+    <li data-order={row.orderId} data-loss={row.grossProfitEgp < 0 || undefined} className="space-y-1 py-3 text-sm">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 [overflow-wrap:anywhere] font-semibold text-foreground">
+          <bdi>{o?.customer ?? '—'}</bdi>
+          {o?.branch && (
+            <span className="font-normal text-muted-foreground">
+              {' · '}
+              <bdi>{o.branch}</bdi>
+            </span>
+          )}
+        </p>
+        <span className="shrink-0">
+          <span className="sr-only">{t('breakdown.gross')} </span>
+          <Signed value={row.grossProfitEgp} className="font-semibold" testId="pnl-bd-gross" />
+        </span>
+      </div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
+        <span>
           <Link href={`/sales?order=${row.orderId}`} className={cn(linkClass, 'font-mono')}>
             {o?.orderNo ?? row.orderId.slice(0, 8)}
           </Link>
-          {o && (
-            <p className="truncate text-muted-foreground">
-              <bdi>{o.customer}</bdi>
-              {o.branch && (
-                <>
-                  {' · '}
-                  <bdi>{o.branch}</bdi>
-                </>
-              )}
-            </p>
-          )}
-          <ul className="mt-0.5 space-y-0.5 text-xs text-muted-foreground">
-            {row.saleEgp !== 0 && <li>{t('breakdown.soldOn', { day: formatDate(row.order?.soldOn ?? row.day) })}</li>}
-            {row.events.map((e) => (
-              <li key={e.id} data-event={e.kind}>
-                {t(e.kind === 'return' ? 'breakdown.returnOn' : 'breakdown.priceCutOn', { day: formatDate(e.day) })}
-                {' · '}
-                <Money value={e.revenueEgp} className="text-destructive" />
-              </li>
-            ))}
-          </ul>
-        </div>
-        <dl data-testid="pnl-bd-figures" className="grid w-full grid-cols-1 gap-y-0.5 sm:w-auto sm:grid-cols-3 sm:gap-x-4">
-          <Figure label={t('breakdown.revenue')} value={row.revenueEgp} testId="pnl-bd-revenue" />
-          <Figure label={t('breakdown.cogs')} value={row.cogsEgp} testId="pnl-bd-cogs" />
-          <Figure label={t('breakdown.gross')} value={row.grossProfitEgp} strong testId="pnl-bd-gross" />
-        </dl>
+          {row.saleEgp !== 0 && <> · {t('breakdown.soldOn', { day: formatDate(o?.soldOn ?? row.day) })}</>}
+        </span>
+        {kept !== null && (
+          <span data-testid="pnl-bd-kept">
+            {t.rich('breakdown.keptOf', {
+              pct: () => <bdi dir="ltr">{formatNumber(kept, { maximumFractionDigits: 0 })}%</bdi>,
+            })}
+          </span>
+        )}
       </div>
+      {row.events.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-muted-foreground">
+          {row.events.map((e) => (
+            <li key={e.id} data-event={e.kind}>
+              {t(e.kind === 'return' ? 'breakdown.returnOn' : 'breakdown.priceCutOn', { day: formatDate(e.day) })}
+              {' · '}
+              <Money value={e.revenueEgp} className="text-destructive" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {splits && (
+        <div aria-hidden="true" data-testid="pnl-bd-split" className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+          <span className={PART_FILL.cogs} style={{ width: `${(row.cogsEgp / row.revenueEgp) * 100}%` }} />
+          <span className={PART_FILL.kept} style={{ width: `${kept}%` }} />
+        </div>
+      )}
+      <dl data-testid="pnl-bd-figures" className="flex flex-wrap justify-between gap-x-3 text-xs">
+        {[
+          { key: 'cogs', label: t('breakdown.cogs'), value: row.cogsEgp },
+          { key: 'revenue', label: t('breakdown.revenue'), value: row.revenueEgp },
+        ].map((f) => (
+          <div key={f.key} className="flex items-baseline gap-1.5">
+            <dt className="text-muted-foreground">{f.label}</dt>
+            <dd data-testid={`pnl-bd-${f.key}`} className="whitespace-nowrap font-medium tabular-nums text-foreground">
+              <Money value={f.value} />
+            </dd>
+          </div>
+        ))}
+      </dl>
     </li>
   );
 }
@@ -451,13 +586,13 @@ function ExpenseLine({ row }: { row: ExpenseRow }) {
     );
   }
   return (
-    <li data-expense={row.id} data-kind={row.kind} className="flex items-start justify-between gap-4 px-3 py-2.5 text-sm">
+    <li data-expense={row.id} data-kind={row.kind} className="flex items-start justify-between gap-4 py-3 text-sm">
       <div className="min-w-0">
-        <div className="text-foreground">{name}</div>
+        <div className="[overflow-wrap:anywhere] font-semibold text-foreground">{name}</div>
         {meta}
         <p className="text-xs text-muted-foreground">{formatDate(row.day)}</p>
       </div>
-      <Money value={row.amountEgp} className="whitespace-nowrap tabular-nums text-foreground" />
+      <Signed value={-row.amountEgp} className="font-semibold" />
     </li>
   );
 }
@@ -468,7 +603,7 @@ function ExchangeLine({ row }: { row: ExchangeRow }) {
   const { formatAmount, formatNumber } = useNumberFormat();
   const r = row.repayment;
   return (
-    <li data-repayment={row.id} className="flex items-start justify-between gap-4 px-3 py-2.5 text-sm">
+    <li data-repayment={row.id} className="flex items-start justify-between gap-4 py-3 text-sm">
       <div className="min-w-0">
         <p className="text-foreground">
           {r
@@ -491,7 +626,7 @@ function OtherLine({ row }: { row: OtherRow }) {
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   return (
-    <li data-other={row.id} className="flex items-start justify-between gap-4 px-3 py-2.5 text-sm">
+    <li data-other={row.id} className="flex items-start justify-between gap-4 py-3 text-sm">
       <div className="min-w-0">
         <Link href={`/ledger?entry=${row.id}`} className={linkClass}>
           {t(`breakdown.${row.line}`)}
@@ -505,27 +640,38 @@ function OtherLine({ row }: { row: OtherRow }) {
         <EntryMeta entry={row.entry} />
         <p className="text-xs text-muted-foreground">{formatDate(row.day)}</p>
       </div>
-      <Money value={row.amountEgp} className="whitespace-nowrap tabular-nums text-foreground" />
+      <Signed value={row.amountEgp} className="font-semibold" />
     </li>
   );
 }
 
-/** The popup's shape while it loads: the totals, then a list of rows. */
+/** The popup's shape while it loads: three figures, the bar, then two lists. */
 function BreakdownSkeleton() {
   return (
     <SkeletonRegion testId="pnl-breakdown-skeleton" className="space-y-6">
-      <div className="max-w-md space-y-2">
-        {repeat(5, (i) => (
-          <div key={i} className="flex justify-between gap-3">
-            <SkeletonText className="w-28" />
-            <SkeletonText className="w-20" />
-          </div>
-        ))}
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border">
+          {repeat(3, (i) => (
+            <div key={i} className="space-y-2 px-2 py-3 sm:px-4">
+              <SkeletonText size="xs" className="w-14" />
+              <Skeleton className="h-6 w-4/5 rounded" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-11 w-full rounded-lg" />
+        <div className="flex gap-2">
+          <Skeleton className="h-7 w-36 rounded-full" />
+          <Skeleton className="h-7 w-28 rounded-full" />
+        </div>
       </div>
-      <div className="space-y-2">
-        <SkeletonText className="w-48" />
-        {repeat(4, (i) => (
-          <Skeleton key={i} className="h-14 w-full rounded-lg" />
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
+        {repeat(2, (i) => (
+          <div key={i} className="space-y-3">
+            <SkeletonText className="w-32" />
+            {repeat(3, (j) => (
+              <Skeleton key={j} className="h-14 w-full rounded-lg" />
+            ))}
+          </div>
         ))}
       </div>
     </SkeletonRegion>

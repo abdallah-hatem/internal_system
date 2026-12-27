@@ -301,7 +301,8 @@ test.describe('Record money in or out (L6)', () => {
 
     await row.getByRole('button').click();
     await page.getByTestId('ledger-inspector').filter({ visible: true }).getByRole('button', { name: en.common.view, exact: true }).click();
-    const detail = page.locator('.fixed.inset-0').filter({ hasText: en.ledger.relatedTo });
+    const detail = page.getByTestId('ledger-entry-view');
+    await detail.getByTestId('ledger-view-details').click();
     await expect(detail.getByText(en.ledger.cycle, { exact: true })).toBeVisible();
     await expect(detail.getByText('Account', { exact: true })).toHaveCount(0);
   });

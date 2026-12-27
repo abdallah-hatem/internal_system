@@ -34,6 +34,8 @@ Guesses, open until confirmed (2026-10-11):
   day a shop is sold to in USD).
 - The walk-in record has no statement (`WALK_IN_NO_STATEMENT`): it has no account.
 - With no dates chosen the statement covers everything, opening at zero.
+- On screen the newest entry is on top; on paper the oldest is, and a customer with branches has the branch under the
+  description instead of in a column of its own (2026-12-27).
 
 **FIXED 2026-10-11 (I3 run) — a payment is reversed once.** Reversing a payment
 puts what it paid back on the orders it was allocated to. A second reversal of

@@ -88,6 +88,7 @@ test.describe('Keep the rest open, settle the main part, spend on the remainder'
     await page.getByRole('button', { name: en.settlementsPage.calculate, exact: true }).click();
     const card = page.locator(`[data-testid="settlement-card"][data-cycle="${a.code}"]`);
     await expect(card).toBeVisible({ timeout: 15000 });
+    await card.getByTestId('settlement-how').click();
     // Before it is paid, what paying would leave in the remainder: "If paid today".
     const leftIn = card.locator('[data-testid^="breakdown-remainder-"]');
     await expect(leftIn).toContainText(en.settlementsPage.leftInRemainder.replace('{code}', `${a.code} · R`));

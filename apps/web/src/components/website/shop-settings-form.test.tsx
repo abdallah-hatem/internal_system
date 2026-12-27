@@ -8,12 +8,14 @@ import ar from '@/i18n/locales/ar.json';
 import { ToastBridge, ToastProvider } from '@/components/ui/toast';
 import { EGYPT_GOVERNORATES, type ShopSettings } from '@/shared-contract/shop';
 import type { ShopSettingsDraft } from '@/lib/shop-settings-form';
-import { ShopSettingsForm } from './shop-settings-form';
+import { SHOP_SECTIONS, ShopSettingsForm } from './shop-settings-form';
 
 const put = vi.fn();
 let answer: (body: ShopSettings) => Promise<unknown> = (body) => Promise.resolve({ data: { data: body } });
 vi.mock('@/lib/api', () => ({
   api: {
+    defaults: {},
+    get: () => Promise.resolve({ data: { data: [] } }),
     put: (url: string, body: ShopSettings) => {
       put(url, body);
       return answer(body);
@@ -64,12 +66,13 @@ const SAVED: ShopSettings = {
 function Page() {
   const [draft, setDraft] = useState<ShopSettingsDraft | null>(null);
   const [shown, setShown] = useState(true);
+  const [section, setSection] = useState<string | undefined>();
   return (
     <>
       <button type="button" onClick={() => setShown((s) => !s)}>
         toggle-tab
       </button>
-      {shown && <ShopSettingsForm saved={SAVED} draft={draft} onDraft={setDraft} />}
+      {shown && <ShopSettingsForm saved={SAVED} draft={draft} onDraft={setDraft} section={section} onSection={setSection} />}
     </>
   );
 }
@@ -94,7 +97,12 @@ const field = (label: string) => screen.getByLabelText(label) as HTMLInputElemen
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 const save = () => fireEvent.click(screen.getByRole('button', { name: en.shopSettings.save }));
 const feeRow = (code: string) => screen.getAllByTestId('fee-row').find((r) => r.getAttribute('data-governorate') === code)!;
-const feeInput = (code: string) => within(feeRow(code)).getByRole('textbox') as HTMLInputElement;
+const feeInput = (code: string) => within(feeRow(code)).getByRole('textbox', { hidden: true }) as HTMLInputElement;
+/** The section on screen, and what the list says about each. */
+const shown = () => SHOP_SECTIONS.filter((k) => !screen.getByTestId(`section-${k}`).hidden);
+const go = (k: (typeof SHOP_SECTIONS)[number]) => fireEvent.click(screen.getByTestId(`tab-${k}`));
+const marked = (word: string) => SHOP_SECTIONS.filter((k) => screen.getByTestId(`tab-${k}`).textContent?.includes(word));
+const { edited: UNSAVED, fix: FIX } = en.website.sections;
 const errorOf = (label: string) => {
   const input = field(label);
   const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
@@ -106,8 +114,8 @@ describe('the shop settings form', () => {
     renderForm();
     expect(screen.getAllByTestId('fee-row')).toHaveLength(27);
     expect(feeInput('CAI').value).toBe('50');
-    expect((within(feeRow('CAI')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
-    expect((within(feeRow('ASN')).getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(within(feeRow('CAI')).getByRole('switch', { hidden: true }).getAttribute('aria-checked')).toBe('true');
+    expect(within(feeRow('ASN')).getByRole('switch', { hidden: true }).getAttribute('aria-checked')).toBe('false');
     expect(screen.getByTestId('served-count').textContent).toBe('2 of 27 governorates served');
   });
 
@@ -118,7 +126,7 @@ describe('the shop settings form', () => {
 
   it('a governorate delivered to needs a fee; nothing is sent until it has one', async () => {
     renderForm();
-    fireEvent.click(within(feeRow('ALX')).getByRole('checkbox'));
+    fireEvent.click(within(feeRow('ALX')).getByRole('switch', { hidden: true }));
     save();
     await flush();
     expect(put).not.toHaveBeenCalled();
@@ -201,12 +209,12 @@ describe('the shop settings form', () => {
   it('leaving for another tab and coming back finds the edits where they were', () => {
     renderForm();
     type(field(en.shopSettings.instapayAccountName), 'S&F MOTO TRADING');
-    fireEvent.click(within(feeRow('ASN')).getByRole('checkbox'));
+    fireEvent.click(within(feeRow('ASN')).getByRole('switch', { hidden: true }));
     fireEvent.click(screen.getByRole('button', { name: 'toggle-tab' }));
     expect(screen.queryByTestId('shop-settings-form')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'toggle-tab' }));
     expect(field(en.shopSettings.instapayAccountName).value).toBe('S&F MOTO TRADING');
-    expect((within(feeRow('ASN')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    expect(within(feeRow('ASN')).getByRole('switch', { hidden: true }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText(en.shopSettings.unsaved)).toBeTruthy();
   });
 
@@ -224,5 +232,90 @@ describe('the shop settings form', () => {
     renderForm('ar');
     expect(within(feeRow('CAI')).getByText('القاهرة')).toBeTruthy();
     expect(screen.getByRole('button', { name: ar.shopSettings.save })).toBeTruthy();
+  });
+});
+
+describe('its sections, one at a time', () => {
+  it('opens on the first, moves by the list, and an edit survives every move and is marked', () => {
+    renderForm();
+    expect(shown()).toEqual(['orders']);
+    go('instapay');
+    type(field(en.shopSettings.instapayAddress), 'half-typed');
+    for (const k of SHOP_SECTIONS) {
+      go(k);
+      expect(shown()).toEqual([k]);
+    }
+    go('instapay');
+    expect(field(en.shopSettings.instapayAddress).value).toBe('half-typed');
+    expect(marked(UNSAVED)).toEqual(['instapay']);
+    // Typed back to what is saved: nothing is unsaved.
+    type(field(en.shopSettings.instapayAddress), SAVED.instapayAddress);
+    expect(marked(UNSAVED)).toEqual([]);
+  });
+
+  it('a save from one section sends the edits of all of them, and clears the marks', async () => {
+    renderForm();
+    type(feeInput('CAI'), '80');
+    type(field(en.shopSettings.pageEn.replace('{page}', en.shopSettings.page.about)), 'Who we are');
+    go('orders');
+    expect(marked(UNSAVED)).toEqual(['delivery', 'pages']);
+    save();
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const sent = put.mock.calls[0][1] as ShopSettings;
+    expect(sent.deliveryFees.find((f) => f.governorate === 'CAI')?.feeEgp).toBe('80');
+    expect(sent.pages.aboutEn).toBe('Who we are');
+    expect(sent.instapayAddress).toBe(SAVED.instapayAddress);
+    await waitFor(() => expect(marked(UNSAVED)).toEqual([]));
+  });
+
+  it('an error in a hidden section brings it forward, marks it and takes the cursor there', async () => {
+    renderForm();
+    go('delivery');
+    fireEvent.click(within(feeRow('ALX')).getByRole('switch'));
+    go('pages');
+    save();
+    await flush();
+    expect(put).not.toHaveBeenCalled();
+    expect(shown()).toEqual(['delivery']);
+    expect(marked(FIX)).toEqual(['delivery']);
+    expect(document.activeElement).toBe(feeInput('ALX'));
+  });
+
+  it('with two sections at fault it stays on the open one, and marks both', async () => {
+    renderForm();
+    type(field(en.shopSettings.instapayLink), 'nope');
+    fireEvent.click(within(feeRow('ALX')).getByRole('switch', { hidden: true }));
+    go('delivery');
+    save();
+    await flush();
+    expect(shown()).toEqual(['delivery']);
+    expect(marked(FIX)).toEqual(['instapay', 'delivery']);
+  });
+
+  it('a banner with no picture opens Banners', async () => {
+    renderForm();
+    go('banners');
+    fireEvent.click(screen.getByRole('button', { name: /Add banner/ }));
+    go('orders');
+    save();
+    await flush();
+    expect(put).not.toHaveBeenCalled();
+    expect(shown()).toEqual(['banners']);
+    expect(screen.getByText(en.bannerEditor.missing)).toBeTruthy();
+  });
+
+  it('what the API refuses about a fee opens Delivery too; Discard clears edits, mark and message', async () => {
+    answer = () => Promise.reject({ response: { data: { error: { code: 'DELIVERY_FEE_TWICE', message: 'x', params: { governorate: 'CAI' } } } } });
+    renderForm();
+    go('instapay');
+    type(field(en.shopSettings.instapayPhone), '01000000001');
+    save();
+    await screen.findByTestId('shop-settings-error');
+    expect(shown()).toEqual(['delivery']);
+    expect(marked(FIX)).toEqual(['delivery']);
+    fireEvent.click(screen.getByRole('button', { name: en.shopSettings.discard }));
+    expect(marked(FIX)).toEqual([]);
+    expect(marked(UNSAVED)).toEqual([]);
+    expect(field(en.shopSettings.instapayPhone).value).toBe(SAVED.instapayPhone);
   });
 });

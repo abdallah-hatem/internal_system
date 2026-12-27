@@ -7,9 +7,13 @@ import ar from '@/i18n/locales/ar.json';
 import { CustomerStatement, type Statement } from './customer-statement';
 
 /**
- * The statement's Profit column (owner 2026-10-23): the server's figure per
- * row, green made and red lost, "—" for cash moving, the period's profit on
- * the closing row — and on screen only: a printed statement, its PDF and its
+ * The statement as a story (owner 2026-12-27): the newest first, its opening
+ * balance last, what each movement did and the balance after it. Paper keeps
+ * the table from the oldest down.
+ *
+ * Its profit (owner 2026-10-23): the server's figure per row, green made and
+ * red lost, none for cash moving, the period's beside the closing balance —
+ * and on screen only: a printed statement, its PDF and its
  * CSV may go to the shop, so none of them carry it.
  */
 
@@ -64,18 +68,84 @@ function show(locale: 'en' | 'ar' = 'en') {
   );
 }
 
-describe('the Profit column', () => {
-  it('each row the server’s profit: green made, red lost, "—" for a payment; the period’s profit on the closing row', async () => {
+describe('the statement as a story', () => {
+  it('the newest first, the opening balance last, each with what it did and the balance after it', async () => {
+    answer.statement = statement();
+    show();
+    const story = await screen.findByTestId('statement-cards');
+    const rows = within(story).getAllByTestId('statement-row');
+    expect(rows.map((r) => r.dataset.kind)).toEqual(['ADJUSTMENT', 'RETURN', 'PAYMENT', 'SALE']);
+    expect(rows[3].textContent).toContain('+12,500.00 EGP');
+    expect(rows[3].textContent).toContain('Owes 12,500.00 EGP');
+    expect(rows[2].textContent).toContain('-5,000.00 EGP');
+    expect(story.querySelector('ol')!.lastElementChild!.getAttribute('data-testid')).toBe('statement-opening');
+    expect(within(story).getByTestId('statement-closing-balance').textContent).toBe('4,200.00 EGP');
+  });
+
+  it('a customer in credit is said to be owed, never "Owes -500"; a refund in cash changes nothing', async () => {
+    answer.statement = statement({
+      rows: [row('PAYMENT', '-500.00', '-500.00', null, 'PAY-9'), row('RETURN', '0.00', '-500.00', '-10.00')] as Statement['rows'],
+      closingBalance: '-500.00',
+    });
+    show();
+    const [cashReturn, paid] = await screen.findAllByTestId('statement-row');
+    expect(paid.textContent).toContain('We owe them 500.00 EGP');
+    expect(paid.textContent).not.toContain('Owes');
+    expect(cashReturn.textContent).toContain('—');
+    expect(screen.getByTestId('statement-closing-balance').textContent).toBe('-500.00 EGP');
+  });
+
+  it('nothing in these dates: it says so, and still opens and closes', async () => {
+    answer.statement = statement({ rows: [], openingBalance: '300.00', closingBalance: '300.00', debits: '0.00', credits: '0.00' });
+    show();
+    const story = await screen.findByTestId('statement-cards');
+    expect(story.textContent).toContain(en.customers.statement.empty);
+    expect(within(story).getByTestId('statement-opening').textContent).toContain('300.00');
+    expect(within(story).getByTestId('statement-closing-balance').textContent).toContain('300.00');
+  });
+
+  it('paper keeps the table, the oldest first, and only paper; the story never prints', async () => {
     answer.statement = statement();
     show();
     const table = await screen.findByTestId('statement-table');
-    expect(within(table).getByRole('columnheader', { name: en.customers.statement.profit })).toBeTruthy();
-    const cells = within(table).getAllByTestId('statement-profit');
-    expect(cells.map((c) => c.textContent)).toEqual(['3,300.00 EGP', '—', '-600.00 EGP', '-800.00 EGP']);
-    expect(cells[0].querySelector('.text-success')).toBeTruthy();
-    expect(cells[2].querySelector('.text-destructive')).toBeTruthy();
-    expect(cells[1].querySelector('.text-success, .text-destructive')).toBeNull();
-    const closing = within(table).getByTestId('statement-closing-profit');
+    expect(within(table).getAllByTestId('statement-paper-row').map((r) => r.dataset.kind)).toEqual(['SALE', 'PAYMENT', 'RETURN', 'ADJUSTMENT']);
+    expect(table.closest('.print\\:block')!.className).toContain('hidden');
+    expect(within(table).getByTestId('statement-paper-closing-balance').textContent).toBe('4,200.00 EGP');
+    expect(screen.getByTestId('statement-cards').className).toContain('print:hidden');
+  });
+});
+
+describe('a shop with branches', () => {
+  it('each row names its branch, on screen and on paper, with no paper column of its own', async () => {
+    const rows = statement().rows.map((r, i) => ({ ...r, branches: i === 0 ? ['Mokattam', 'LS2'] : [] })) as Statement['rows'];
+    answer.statement = statement({ rows });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <NextIntlClientProvider locale="en" messages={en} timeZone="Africa/Cairo">
+          <CustomerStatement customerId="c1" customerName="Koshary" showBranches />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    const branches = await screen.findAllByTestId('statement-branch');
+    expect(branches[3].textContent).toContain('Mokattam, LS2');
+    expect(branches[0].textContent).toContain(en.branches.noBranch);
+    expect(screen.getAllByTestId('statement-paper-branch')[0].textContent).toContain('Mokattam, LS2');
+    expect(within(screen.getByTestId('statement-table')).getAllByRole('columnheader')).toHaveLength(5);
+  });
+});
+
+describe('its profit', () => {
+  it('the server’s figure on each sale, return and cut, green made, red lost; none on a payment; the period’s beside the closing balance', async () => {
+    answer.statement = statement();
+    show();
+    const [cut, returned, paid, sale] = await screen.findAllByTestId('statement-row');
+    expect(within(sale).getByTestId('statement-profit').textContent).toBe('3,300.00 EGP');
+    expect(sale.querySelector('[data-testid="statement-profit"] .text-success')).toBeTruthy();
+    expect(within(returned).getByTestId('statement-profit').querySelector('.text-destructive')).toBeTruthy();
+    expect(within(cut).getByTestId('statement-profit').textContent).toBe('-800.00 EGP');
+    expect(within(paid).queryByTestId('statement-profit')).toBeNull();
+    const closing = screen.getByTestId('statement-closing-profit');
     expect(closing.textContent).toBe('1,900.00 EGP');
     expect(closing.querySelector('.text-success')).toBeTruthy();
   });
@@ -87,22 +157,12 @@ describe('the Profit column', () => {
     expect(closing.querySelector('.text-destructive')).toBeTruthy();
   });
 
-  it('never on paper or in a PDF: the header, every cell and its column carry print:hidden and sheet:hidden', async () => {
+  it('never on paper: the table has no Profit column and none of its figures', async () => {
     answer.statement = statement();
-    const { container } = show();
+    show();
     const table = await screen.findByTestId('statement-table');
-    const header = within(table).getByRole('columnheader', { name: en.customers.statement.profit });
-    const paperOnly = (el: Element) => el.className.includes('print:hidden') && el.className.includes('sheet:hidden');
-    expect(paperOnly(header)).toBe(true);
-    for (const cell of within(table).getAllByTestId('statement-profit')) expect(paperOnly(cell)).toBe(true);
-    expect(paperOnly(within(table).getByTestId('statement-closing-profit'))).toBe(true);
-    // The opening row's empty cell too, so paper's rows stay five cells wide.
-    expect(paperOnly(within(table).getByTestId('statement-opening').lastElementChild!)).toBe(true);
-    const cols = [...table.querySelectorAll('col')];
-    expect(cols.filter(paperOnly)).toHaveLength(1);
-    // The other columns still print.
-    expect(paperOnly(within(table).getByRole('columnheader', { name: en.customers.statement.balance }))).toBe(false);
-    expect(container.querySelector('[data-testid="statement-cards"]')!.className).toContain('print:hidden');
+    expect(within(table).queryByRole('columnheader', { name: en.customers.statement.profit })).toBeNull();
+    for (const figure of ['3,300.00', '1,900.00', '-600.00']) expect(table.textContent).not.toContain(figure);
   });
 
   it('the CSV the office exports carries no profit', async () => {
@@ -114,32 +174,23 @@ describe('the Profit column', () => {
     expect(csv.columns.map((c) => c.header)).not.toContain(en.customers.statement.profit);
   });
 
-  it('on a phone each sale, return and cut shows its profit; a payment shows none', async () => {
-    answer.statement = statement();
-    show();
-    const cards = await screen.findByTestId('statement-cards');
-    const lines = within(cards).getAllByTestId('statement-card-profit');
-    expect(lines).toHaveLength(3);
-    expect(within(cards).getByTestId('statement-card-closing-profit').textContent).toContain('1,900.00 EGP');
-  });
-
-  it('an older API that sends no profit: no column at all, the statement as before', async () => {
+  it('an older API that sends no profit: no word of it, the statement as before', async () => {
     const old = statement();
     delete (old as Partial<Statement>).profit;
     old.rows = old.rows.map(({ profit: _p, ...r }) => r) as Statement['rows'];
     answer.statement = old;
     show();
-    const table = await screen.findByTestId('statement-table');
-    expect(within(table).queryByRole('columnheader', { name: en.customers.statement.profit })).toBeNull();
-    expect(within(table).queryByTestId('statement-closing-profit')).toBeNull();
+    const story = await screen.findByTestId('statement-cards');
+    expect(within(story).getAllByTestId('statement-row')).toHaveLength(4);
+    expect(story.textContent).not.toContain(en.customers.statement.profit);
   });
 
-  it('in Arabic: the header translated, Latin digits', async () => {
+  it('in Arabic: the word translated, Latin digits', async () => {
     answer.statement = statement();
     show('ar');
-    const table = await screen.findByTestId('statement-table');
-    expect(within(table).getByRole('columnheader', { name: ar.customers.statement.profit })).toBeTruthy();
-    expect(within(table).getByTestId('statement-closing-profit').textContent).toMatch(/1,900\.00/);
-    expect(table.textContent).not.toMatch(/[٠-٩]/);
+    const story = await screen.findByTestId('statement-cards');
+    expect(within(story).getAllByTestId('statement-row')[3].textContent).toContain(ar.customers.statement.profit);
+    expect(within(story).getByTestId('statement-closing-profit').textContent).toMatch(/1,900\.00/);
+    expect(story.textContent).not.toMatch(/[٠-٩]/);
   });
 });

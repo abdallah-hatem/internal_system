@@ -61,6 +61,13 @@
   the page keeps its filters.
 - **The toast is "Race stripes":** a dark plate with stripes in its tone, driving in from the inline end.
 
+- **Money and goods pages** (owner 2026-12-27, picked from mockups): the headline figures in one strip
+  ([FigureStrip](../apps/web/src/components/ui/figure-strip.tsx)), one bar showing how they divide, then a card per
+  person or thing; long explanations sit under a small "how" line. Used by the profit window, one ledger entry, where
+  the goods are, a cycle's Money tab, one customer and one settlement.
+- **Settings and Website CMS** are sections: a list at the side on a computer, a dropdown on a phone. A section with
+  unsaved or refused fields is marked in the list.
+
 ## Which layout each page has
 
 The owner picked these from mockups, since deleted. This list is the record.

@@ -3,7 +3,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import ar from '@/i18n/locales/ar.json';
 import en from '@/i18n/locales/en.json';
-import { participantRows, SettlementParticipants, type SettlementLine } from './settlement-participants';
+import { participantRows, payoutOf, SettlementParticipants, type SettlementLine } from './settlement-participants';
+import type { ParticipantPayout } from './payout-breakdown';
 
 afterEach(cleanup);
 
@@ -36,13 +37,31 @@ const LINES: SettlementLine[] = [
   line('7', 'p3', 'PROFIT_SHARE', 0, {}),
 ];
 
-function renderIn(locale: 'en' | 'ar', lines = LINES) {
+/** What the API works out for p1, with its running costs before he is paid. */
+const payout = (extra: Partial<ParticipantPayout> = {}): ParticipantPayout =>
+  ({
+    participantId: 'p1',
+    sharePct: '33.33',
+    capitalBackEgp: '100000.00',
+    profitShareEgp: '45000.00',
+    investorFeeEgp: '0.00',
+    feeReceivedEgp: '2500.00',
+    runningCostsEgp: '-10000.00',
+    runningCostsStatus: 'projected',
+    paidEgp: '137500.00',
+    ...extra,
+  }) as ParticipantPayout;
+
+function renderIn(locale: 'en' | 'ar', lines = LINES, status = 'PAID', breakdown?: ParticipantPayout[]) {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : ar} timeZone="Africa/Cairo">
-      <SettlementParticipants lines={lines} cycleCode="CYC-2026-0001" />
+      <SettlementParticipants lines={lines} status={status} breakdown={breakdown} />
     </NextIntlClientProvider>,
   );
 }
+const cardsOf = () => screen.getAllByTestId('payout-card');
+const lineOf = (card: HTMLElement, key: string) => card.querySelector<HTMLElement>(`[data-payout-line="${key}"]`);
+const amount = (el: Element | null) => Number(el!.textContent!.replace(/[^\d.-]/g, ''));
 
 describe('participantRows', () => {
   it('a fee already taken from the profit share is not taken from the payout again', () => {
@@ -61,16 +80,6 @@ describe('participantRows', () => {
     expect(p1.payout).toBe(100000 + 45000 + 2500 - 10000);
     expect(p2.runningCosts).toBe(0);
     expect(p2.payout).toBe(50000 + 20000);
-  });
-
-  it('before it is paid, what paying today would take comes off the payout shown — the table agrees with the breakdown', () => {
-    const [p1, p2] = participantRows(LINES, { p1: -10000 });
-    expect(p1.runningCosts).toBe(-10000);
-    expect(p1.payout).toBe(100000 + 45000 + 2500 - 10000);
-    expect(p2.payout).toBe(50000 + 20000);
-    // Once paid, the settlement's own line wins over any projection.
-    const [paid] = participantRows([...LINES, line('9', 'p1', 'RUNNING_COSTS', -4000, partner)], { p1: -10000 });
-    expect(paid.runningCosts).toBe(-4000);
   });
 
   it('profit he took before settlement comes off his payout (§8, 2026-11-08), and only his', () => {
@@ -131,100 +140,95 @@ describe('participantRows', () => {
     expect(p.payout).toBe(-5000);
   });
 
-  it('capital taken back: its own column and card line only when someone took some', () => {
-    const { container } = renderIn('en', [...LINES, line('9', 'p2', 'CAPITAL_TAKEN_EARLY', -14000, investor)]);
-    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toContain(en.settlementsPage.capitalTakenBack);
-    cleanup();
-    const plain = renderIn('en');
-    expect(plain.container.textContent).not.toContain(en.settlementsPage.capitalTakenBack);
-  });
-
   it('a participant with no name or email has none, and no lines means no rows', () => {
     expect(participantRows(LINES)[2].name).toBeNull();
     expect(participantRows([])).toEqual([]);
   });
 });
 
-describe('SettlementParticipants on a phone (UI audit 2026-10-10 #1)', () => {
-  it('gives each participant a card with every amount labelled, Fee included — no running-costs line on a settlement without one', () => {
+describe('the payout cards', () => {
+  it('one card each: the payout large, its lines under it, and they add up to it', () => {
     renderIn('ar');
-    const cards = within(screen.getByTestId('settlement-participants-cards')).getAllByRole('listitem');
+    const cards = cardsOf();
     expect(cards).toHaveLength(3);
-    const labels = [...cards[1].querySelectorAll('dt')].map((d) => d.textContent);
-    expect(labels).toEqual([
-      ar.settlementsPage.capital,
-      ar.settlementsPage.netProfit,
-      ar.settlementsPage.fee,
-      ar.settlementsPage.payout,
-    ]);
-    // Amount and currency stay on one line.
-    for (const dd of cards[1].querySelectorAll('dd')) {
-      expect(dd.className).toContain('whitespace-nowrap');
+    for (const card of cards) {
+      const sum = [...card.querySelectorAll('[data-payout-line] dd')].reduce((n, dd) => n + amount(dd), 0);
+      expect(amount(within(card).getByTestId('payout-amount'))).toBeCloseTo(sum, 2);
+      for (const dd of card.querySelectorAll('dd')) expect(dd.className).toContain('whitespace-nowrap');
     }
+    // The investor's profit is shown before the fee, the fee under it with what is left.
+    expect(amount(lineOf(cards[1], 'share')!.querySelector('dd'))).toBe(22500);
+    expect(amount(lineOf(cards[1], 'fee')!.querySelector('dd'))).toBe(-2500);
+    expect(lineOf(cards[1], 'fee')!.querySelector('dt')!.textContent).toContain('20,000.00');
   });
 
-  it('says "unknown" and the fee tooltip in the reader\'s language', () => {
+  it('says "unknown" in the reader\'s language, and a line that is nothing is left out', () => {
     renderIn('ar');
-    const cards = within(screen.getByTestId('settlement-participants-cards')).getAllByRole('listitem');
-    expect(cards[2].textContent).toContain(ar.settlementsPage.unknownParticipant);
-    expect(cards[1].querySelector('[title]')!.getAttribute('title')).toBe(ar.settlementsPage.feeAlreadyDeducted);
-    expect(cards[2].textContent).not.toMatch(/Unknown|Already deducted/);
+    const [, , nobody] = cardsOf();
+    expect(nobody.textContent).toContain(ar.settlementsPage.unknownParticipant);
+    expect(nobody.textContent).not.toContain('Unknown');
+    expect([...nobody.querySelectorAll('[data-payout-line]')].map((l) => l.getAttribute('data-payout-line'))).toEqual(['capital', 'share']);
   });
 
-  it('a zero fee reads as a dash, not 0.00 EGP', () => {
-    renderIn('en');
-    const cards = within(screen.getByTestId('settlement-participants-cards')).getAllByRole('listitem');
-    expect(cards[2].querySelectorAll('dd')[2].textContent).toBe('—');
+  it('running costs, profit taken and capital taken back show only for whoever had them', () => {
+    renderIn('en', [
+      ...LINES,
+      line('8', 'p1', 'RUNNING_COSTS', -10000, partner),
+      line('9', 'p1', 'PROFIT_DRAWN', -40000, partner),
+      line('10', 'p2', 'CAPITAL_TAKEN_EARLY', -14000, investor),
+    ]);
+    const [p1, p2] = cardsOf();
+    expect(lineOf(p1, 'running')!.textContent).toContain('-10,000.00');
+    expect(lineOf(p1, 'drawn')!.textContent).toContain('-40,000.00');
+    expect(lineOf(p1, 'capitalEarly')).toBeNull();
+    expect(lineOf(p2, 'capitalEarly')!.textContent).toContain('-14,000.00');
+    expect(lineOf(p2, 'running')).toBeNull();
   });
 
-  it('running costs taken: a column and card line, a dash for whoever had none', () => {
-    const { container } = renderIn('ar', [...LINES, line('8', 'p1', 'RUNNING_COSTS', -10000, partner)]);
-    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toContain(ar.settlementsPage.runningCosts);
-    const cards = within(screen.getByTestId('settlement-participants-cards')).getAllByRole('listitem');
-    const labels = [...cards[0].querySelectorAll('dt')].map((d) => d.textContent);
-    expect(labels).toContain(ar.settlementsPage.runningCosts);
-    expect(cards[0].querySelectorAll('dd')[3].textContent).toContain('10,000.00');
-    expect(cards[1].querySelectorAll('dd')[3].textContent).toBe('—');
+  it('before it is paid: the API\'s figure, what paying today takes, and it says so', () => {
+    renderIn('en', LINES, 'APPROVED', [payout()]);
+    const [p1, p2] = cardsOf();
+    expect(within(p1).getByTestId('payout-amount').textContent).toContain('137,500.00');
+    expect(p1.textContent).toContain(en.settlementsPage.wouldBePaid);
+    expect(lineOf(p1, 'running')!.textContent).toContain(en.settlementsPage.runningCostsProjected);
+    // Someone the breakdown leaves out still shows, from his own lines.
+    expect(within(p2).getByTestId('payout-amount').textContent).toContain('70,000.00');
   });
 
-  it('no running costs taken: no running-costs column', () => {
-    const { container } = renderIn('en');
-    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).not.toContain(en.settlementsPage.runningCosts);
+  it('a reversed payout is not said to be paid', () => {
+    renderIn('en', LINES, 'REVERSED');
+    const [p1] = cardsOf();
+    expect(p1.textContent).not.toContain(en.settlementsPage.paidOut);
+    expect(p1.textContent).not.toContain(en.settlementsPage.wouldBePaid);
+    cleanup();
+    renderIn('en', LINES, 'PAID');
+    expect(cardsOf()[0].textContent).toContain(en.settlementsPage.paidOut);
   });
 
-  it('no profit taken: no "Profit taken" column or label, so existing settlements read as before', () => {
-    const { container } = renderIn('en');
-    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).not.toContain(en.settlementsPage.profitTaken);
-    expect(container.textContent).not.toContain(en.settlementsPage.profitTaken);
-  });
-
-  it('profit taken: its own column and card line, and an owed payout shows 0 with what he owes (Arabic)', () => {
-    const { container } = renderIn('ar', [
+  it('took more than his payout: it reads 0 with what he owes (Arabic); a loss beyond that stays negative and red', () => {
+    renderIn('ar', [
       line('1', 'p1', 'PROFIT_SHARE', 10000, partner),
       line('2', 'p1', 'PROFIT_DRAWN', -25000, partner),
-      line('3', 'p2', 'PROFIT_SHARE', 5000, {}),
+      line('3', 'p2', 'PROFIT_SHARE', -5000, {}),
     ]);
-    expect([...container.querySelectorAll('th')].map((th) => th.textContent)).toContain(ar.settlementsPage.profitTaken);
-    const cards = within(screen.getByTestId('settlement-participants-cards')).getAllByRole('listitem');
-    const labels = [...cards[0].querySelectorAll('dt')].map((d) => d.textContent);
-    expect(labels).toContain(ar.settlementsPage.profitTaken);
-    const owed = within(cards[0]).getByTestId('payout-owed');
-    expect(owed.textContent).toContain('15,000.00');
-    expect(owed.textContent).toContain('يُخصم من توزيعه القادم');
-    // The payout itself reads 0, not -15,000.
-    const payout = cards[0].querySelectorAll('dd')[cards[0].querySelectorAll('dd').length - 1];
-    expect(payout.querySelector('[data-slot="money"]')!.textContent).toMatch(/^0\.00/);
-    // The other participant took nothing: a dash, and no owed note.
-    expect(within(cards[1]).queryByTestId('payout-owed')).toBeNull();
+    const [p1, p2] = cardsOf();
+    expect(within(p1).getByTestId('payout-amount').textContent).toMatch(/^0\.00/);
+    expect(within(p1).getByTestId('payout-owed').textContent).toContain('15,000.00');
+    expect(within(p1).getByTestId('payout-owed').textContent).toContain('يُخصم من توزيعه القادم');
+    expect(within(p2).queryByTestId('payout-owed')).toBeNull();
+    expect(within(p2).getByTestId('payout-amount').className).toContain('text-destructive');
+    expect(within(p2).getByTestId('payout-amount').textContent).toContain('-5,000.00');
   });
 
-  it('keeps the table, hidden below md, for wider screens', () => {
-    const { container } = renderIn('en');
-    const table = container.querySelector('table')!;
-    // The shared table's frame (components/ui/data-table.tsx) around its scroller.
-    const frame = table.parentElement!.parentElement!;
-    expect(frame.className).toContain('hidden');
-    expect(frame.className).toContain('md:block');
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
+  it('a capital share he never put in is a line, so the card still adds up', () => {
+    const [p1] = participantRows(LINES);
+    const made = payoutOf(p1, payout({ remainderOwedEgp: '-500.00', paidEgp: '137000.00' }));
+    expect(made.paid).toBe(137000);
+    expect(made.lines.reduce((n, l) => n + l.amount, 0)).toBe(137000);
+  });
+
+  it('nobody on it: no cards, no crash', () => {
+    renderIn('en', []);
+    expect(screen.queryAllByTestId('payout-card')).toHaveLength(0);
   });
 });

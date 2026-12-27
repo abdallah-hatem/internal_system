@@ -8,6 +8,7 @@ import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
 import { branchesKey, type CustomerBranch, type CustomerBranches } from '@/lib/customer-branches';
 import { Money } from '@/components/ui/money';
+import { STAT_CURRENCY } from '@/components/ui/stat-head';
 import { LatinText } from '@/components/ui/latin-text';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
@@ -17,6 +18,8 @@ import { InputField } from '@/components/ui/fields';
 import { useToast } from '@/components/ui/toast';
 import { Plus, Store } from '@/components/ui/icons';
 import { SkeletonGroup, SkeletonText } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/ui/empty-state';
+import { cn } from '@/lib/utils';
 
 /** What the orders and the statement are narrowed to: a branch id, `none`, or all. */
 export type BranchFilter = string | null;
@@ -42,23 +45,18 @@ export function BranchesCardSkeleton() {
   const t = useTranslations('branches');
   const canEdit = useCan('customer.editBranches');
   return (
-    <div data-testid="customer-branches-loading" className="rounded-xl border border-border bg-card p-5 print:hidden">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Store className="h-4 w-4 text-muted-foreground" />
-          {t('title')}
-        </h2>
+    <div data-testid="customer-branches-loading" className="rounded-xl border border-border bg-card p-4 sm:p-5 print:hidden">
+      <div className="flex min-h-11 items-center justify-between gap-2 sm:min-h-10">
+        <h2 className="text-sm font-bold text-foreground">{t('title')}</h2>
         {canEdit && (
-          <span aria-hidden="true" className="inline-flex min-h-11 items-center sm:min-h-0">
+          <span aria-hidden="true">
             <SkeletonText size="xs" className="w-12" />
           </span>
         )}
       </div>
-      <SkeletonGroup className="py-2">
+      <SkeletonGroup className="flex flex-col items-center gap-2 py-12">
         <SkeletonText size="sm" className="w-40" />
-        <SkeletonText size="xs" className="w-72 max-w-full" lineClassName="mt-0.5" />
-        {/* The note wraps to a second line on a phone. */}
-        <SkeletonText size="xs" className="w-40" lineClassName="sm:hidden" />
+        <SkeletonText size="xs" className="w-72 max-w-full" />
       </SkeletonGroup>
     </div>
   );
@@ -107,156 +105,131 @@ export function BranchesCard({
   });
 
   const hasNoBranchOrders = Number(data.noBranchOwed) !== 0 || data.branches.length === 0;
+  const pick = (filter: string) => onSelect(selected === filter ? null : filter);
   const rowClass = (filter: BranchFilter) =>
-    `cursor-pointer transition-colors ${selected === filter ? 'bg-primary/6' : 'hover:bg-muted/50'}`;
+    cn('cursor-pointer px-4 py-3.5 sm:px-5', selected === filter ? 'bg-primary/6' : 'hover:bg-muted/50');
+  const nameClass = 'min-w-0 cursor-pointer text-start text-sm font-bold text-foreground [overflow-wrap:anywhere]';
+  const owedClass = 'shrink-0 font-display text-xl leading-6 font-extrabold whitespace-nowrap tabular-nums';
+  const actionClass =
+    'min-h-11 cursor-pointer text-[13px] font-semibold text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8';
 
   return (
-    <div data-testid="customer-branches" className="rounded-xl border border-border bg-card p-5 print:hidden">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Store className="h-4 w-4 text-muted-foreground" />
-          {t('title')}
-        </h2>
+    <div data-testid="customer-branches" className="rounded-xl border border-border bg-card print:hidden">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 sm:px-5">
+        <h2 className="text-sm font-bold text-foreground">{t('title')}</h2>
         {canEdit && (
           <button
             type="button"
             data-testid="branch-add"
             onClick={() => setEditing('new')}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted sm:min-h-0"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted sm:min-h-10"
           >
-            <Plus className="h-3.5 w-3.5" /> {t('add')}
+            <Plus className="h-4 w-4" /> {t('add')}
           </button>
         )}
       </div>
 
       {data.branches.length === 0 ? (
-        <div className="py-2 text-sm">
-          <p className="font-medium text-foreground">{t('emptyTitle')}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t('emptyHint')}</p>
-        </div>
+        <EmptyState icon={Store} title={t('emptyTitle')} description={t('emptyHint')} className="border-t border-border" />
       ) : (
         <>
-          <div className="scrollbar-clean overflow-x-auto rounded-lg border border-border">
-            <table className="w-full min-w-[34rem] text-sm">
-              <thead className="bg-muted/50">
-                <tr className="border-b border-border text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <th className="py-2.5 pe-2 ps-3 text-start">{t('column')}</th>
-                  <th className="px-2 py-2.5 text-start">
-                    {t('address')} · {t('phone')}
-                  </th>
-                  <th className="px-2 py-2.5 text-end">{t('orders')}</th>
-                  <th className="px-2 py-2.5 text-end">{t('owes')}</th>
-                  {canEdit && <th className="py-2.5 pe-3 ps-2" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.branches.map((b) => (
-                  <tr
-                    key={b.id}
-                    data-testid="branch-row"
-                    className={rowClass(b.id)}
-                    onClick={() => onSelect(selected === b.id ? null : b.id)}
-                  >
-                    <td className="py-3 pe-2 ps-3 font-medium text-foreground">
+          <ul className="divide-y divide-border border-t border-border">
+            {data.branches.map((b) => (
+              <li key={b.id} data-testid="branch-row" className={rowClass(b.id)} onClick={() => pick(b.id)}>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    {/* The row takes the click; the name takes the keyboard. */}
+                    <button type="button" aria-pressed={selected === b.id} className={nameClass}>
                       <LatinText>{b.name}</LatinText>
-                      {b.isDefault && (
-                        <span
-                          data-testid="branch-default"
-                          className="ms-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                        >
-                          {t('defaultTag')}
-                        </span>
-                      )}
-                      {b.archivedAt && (
-                        <span className="ms-1.5 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">
-                          {t('archivedTag')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-3 text-xs text-muted-foreground">
-                      {b.address || '—'} · {b.phone ? <LatinText dir="ltr">{b.phone}</LatinText> : '—'}
-                    </td>
-                    <td className="px-2 py-3 text-end tabular-nums text-foreground">{b.orderCount}</td>
-                    <td
-                      data-testid="branch-owed"
-                      className={`px-2 py-3 text-end font-semibold tabular-nums ${Number(b.owed) > 0 ? 'text-info' : 'text-success'}`}
-                    >
-                      <Money value={b.owed} />
-                    </td>
-                    {canEdit && (
-                      <td className="py-3 pe-3 ps-2 text-end" onClick={(e) => e.stopPropagation()}>
-                        <span className="inline-flex flex-wrap justify-end gap-x-3 gap-y-1 text-xs">
-                          {!b.isDefault && !b.archivedAt && (
-                            <button
-                              type="button"
-                              data-testid="branch-make-default"
-                              disabled={action.isPending}
-                              onClick={() => action.mutate({ branch: b, verb: 'default' })}
-                              className="cursor-pointer font-semibold text-primary hover:underline disabled:opacity-50"
-                            >
-                              {t('makeDefault')}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setEditing(b)}
-                            className="cursor-pointer text-muted-foreground hover:text-foreground"
-                          >
-                            {tc('edit')}
-                          </button>
-                          {b.archivedAt ? (
-                            <button
-                              type="button"
-                              disabled={action.isPending}
-                              onClick={() => action.mutate({ branch: b, verb: 'restore' })}
-                              className="cursor-pointer text-muted-foreground hover:text-foreground disabled:opacity-50"
-                            >
-                              {t('restore')}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setArchiving(b)}
-                              className="cursor-pointer text-muted-foreground hover:text-foreground"
-                            >
-                              {t('archive')}
-                            </button>
-                          )}
-                        </span>
-                      </td>
+                    </button>
+                    {b.isDefault && (
+                      <span
+                        data-testid="branch-default"
+                        className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+                      >
+                        {t('defaultTag')}
+                      </span>
                     )}
-                  </tr>
-                ))}
-                {hasNoBranchOrders && (
-                  <tr
-                    data-testid="branch-row-none"
-                    className={rowClass(NO_BRANCH)}
-                    onClick={() => onSelect(selected === NO_BRANCH ? null : NO_BRANCH)}
-                  >
-                    <td className="py-3 pe-2 ps-3 font-medium text-muted-foreground">{t('noBranch')}</td>
-                    <td className="px-2 py-3 text-xs text-muted-foreground">{t('noBranchHint')}</td>
-                    <td className="px-2 py-3" />
-                    <td className="px-2 py-3 text-end font-semibold tabular-nums text-foreground">
-                      <Money value={data.noBranchOwed} />
-                    </td>
-                    {canEdit && <td />}
-                  </tr>
+                    {b.archivedAt && (
+                      <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning">
+                        {t('archivedTag')}
+                      </span>
+                    )}
+                  </span>
+                  <span data-testid="branch-owed" className={cn(owedClass, Number(b.owed) > 0 ? 'text-info' : 'text-success')}>
+                    <Money value={b.owed} currencyClassName={STAT_CURRENCY} />
+                  </span>
+                </div>
+                <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-[13px] text-muted-foreground">
+                  {b.address && (
+                    <span className="after:ms-1.5 after:content-['·']">
+                      <bdi className="[overflow-wrap:anywhere]">{b.address}</bdi>
+                    </span>
+                  )}
+                  {b.phone && (
+                    <span className="after:ms-1.5 after:content-['·']">
+                      <LatinText dir="ltr">{b.phone}</LatinText>
+                    </span>
+                  )}
+                  <span>
+                    {t('orders')} <bdi dir="ltr">{b.orderCount}</bdi>
+                  </span>
+                </p>
+                {canEdit && (
+                  <div className="mt-1 flex w-fit flex-wrap gap-x-4" onClick={(e) => e.stopPropagation()}>
+                    {!b.isDefault && !b.archivedAt && (
+                      <button
+                        type="button"
+                        data-testid="branch-make-default"
+                        disabled={action.isPending}
+                        onClick={() => action.mutate({ branch: b, verb: 'default' })}
+                        className={cn(actionClass, 'text-primary hover:text-primary')}
+                      >
+                        {t('makeDefault')}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setEditing(b)} className={actionClass}>
+                      {tc('edit')}
+                    </button>
+                    {b.archivedAt ? (
+                      <button
+                        type="button"
+                        disabled={action.isPending}
+                        onClick={() => action.mutate({ branch: b, verb: 'restore' })}
+                        className={actionClass}
+                      >
+                        {t('restore')}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => setArchiving(b)} className={actionClass}>
+                        {t('archive')}
+                      </button>
+                    )}
+                  </div>
                 )}
-              </tbody>
-              <tfoot className="bg-muted/40">
-                <tr className="border-t border-border font-semibold text-foreground">
-                  <td className="py-2.5 pe-2 ps-3" colSpan={3}>
-                    {t('total')}
-                  </td>
-                  <td data-testid="branches-total" className="px-2 py-2.5 text-end font-bold tabular-nums text-info">
-                    <Money value={data.totalOwed} />
-                  </td>
-                  {canEdit && <td />}
-                </tr>
-              </tfoot>
-            </table>
+              </li>
+            ))}
+            {hasNoBranchOrders && (
+              <li data-testid="branch-row-none" className={rowClass(NO_BRANCH)} onClick={() => pick(NO_BRANCH)}>
+                <div className="flex items-start justify-between gap-3">
+                  <button type="button" aria-pressed={selected === NO_BRANCH} className={cn(nameClass, 'text-muted-foreground')}>
+                    {t('noBranch')}
+                  </button>
+                  <span className={cn(owedClass, Number(data.noBranchOwed) > 0 ? 'text-info' : 'text-success')}>
+                    <Money value={data.noBranchOwed} currencyClassName={STAT_CURRENCY} />
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{t('noBranchHint')}</p>
+              </li>
+            )}
+          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 border-t-2 border-foreground px-4 py-3.5 text-sm font-bold text-foreground sm:px-5">
+            {t('total')}
+            <span data-testid="branches-total" className={cn(owedClass, 'ms-auto text-info')}>
+              <Money value={data.totalOwed} currencyClassName={STAT_CURRENCY} />
+            </span>
           </div>
-          <p className="mt-2.5 text-xs text-muted-foreground">{t('hint')}</p>
+          <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-5">{t('hint')}</p>
         </>
       )}
 

@@ -88,46 +88,40 @@ test.describe('Settlements', () => {
 
     const card = page.locator('div').filter({ hasText: /CYC-DEMO-001/ }).first();
     await expect(page.getByText('Revenue').first()).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('COGS').first()).toBeVisible();
+    await expect(page.getByTestId('settlement-bar')).toBeVisible();
+    await expect(page.locator('[data-cost="goods"]')).toBeVisible();
     await expect(page.getByText(/Profit/).first()).toBeVisible();
     expect(await card.count()).toBeGreaterThan(0);
   });
 
-  test('TC-SET-04: Capital and profit are shown as separate columns', async ({ page }) => {
+  test('TC-SET-04: Capital and profit are separate lines of each payout', async ({ page }) => {
     await login(page);
     await page.goto(`${BASE}/en/settlements`);
-    await expect(page.getByRole('columnheader', { name: /capital/i }).first()).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('columnheader', { name: /profit/i }).first()).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: /payout/i }).first()).toBeVisible();
+    const card = page.getByTestId('payout-card').first();
+    await expect(card.locator('[data-payout-line="capital"]')).toBeVisible({ timeout: 10000 });
+    await expect(card.locator('[data-payout-line="share"]')).toBeVisible();
+    await expect(card.getByTestId('payout-amount')).toBeVisible();
   });
 
-  test('TC-SET-05: Payout equals capital plus net profit plus fee received, less his share of running costs', async ({ page }) => {
+  test('TC-SET-05: Each payout is exactly the lines under it: capital, profit, fee, less his share of running costs', async ({ page }) => {
     await login(page);
     await page.goto(`${BASE}/en/settlements`);
     await pickCycle(page, 'CYC-DEMO-001');
     await page.getByRole('button', { name: /calculate/i }).click();
     await page.waitForTimeout(1500);
 
-    const rows = page.locator('table tbody tr');
-    const n = await rows.count();
+    const cards = page.getByTestId('payout-card');
+    const n = await cards.count();
     expect(n).toBeGreaterThan(0);
 
     for (let i = 0; i < n; i++) {
-      const cells = rows.nth(i).locator('td');
-      if ((await cells.count()) < 6) continue;
-      const capital = money(await cells.nth(1).textContent());
-      const profit = money(await cells.nth(2).textContent());
-      const feeText = (await cells.nth(3).textContent()) ?? '';
-      const fee = feeText.includes('—') ? 0 : money(feeText);
-      // L7: a core partner's share of the running costs comes off his payout.
-      const runningText = (await cells.nth(4).textContent()) ?? '';
-      const running = runningText.includes('—') ? 0 : money(runningText);
-      const payout = money(await cells.nth(5).textContent());
-
-      // A negative fee is the investor's own deduction, already inside the
-      // net profit; only a received fee adds to the payout.
-      const expected = capital + profit + (fee > 0 ? fee : 0) + running;
-      expect(Math.abs(payout - expected)).toBeLessThan(0.02);
+      const lines = await cards.nth(i).locator('[data-payout-line] dd').allTextContents();
+      expect(lines.length).toBeGreaterThanOrEqual(2);
+      // What he drew beyond the payout is owed, and the payout itself shows 0.
+      const owedNote = cards.nth(i).getByTestId('payout-owed').locator('[data-slot="money"]');
+      const owed = (await owedNote.count()) ? money(await owedNote.textContent()) : 0;
+      const expected = lines.reduce((sum, text) => sum + money(text), 0) + owed;
+      expect(Math.abs(money(await cards.nth(i).getByTestId('payout-amount').textContent()) - expected)).toBeLessThan(0.02);
     }
   });
 

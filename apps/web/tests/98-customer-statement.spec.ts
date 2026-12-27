@@ -32,7 +32,7 @@ async function shopWithHistory(request: APIRequestContext, label: string) {
 }
 
 test.describe('Customer statement (§7b, 2026-10-11)', () => {
-  test('TC-ST-01: every sale and payment in order, a running balance, and a closing balance equal to the balance on the page', async ({ page, request }) => {
+  test('TC-ST-01: every sale and payment, the newest first, a running balance, and a closing balance equal to the balance on the page', async ({ page, request }) => {
     const { shop, first, second } = await shopWithHistory(request, 'ST01');
     await login(page);
     await openCustomer(page, shop.displayName);
@@ -41,11 +41,11 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const st = page.getByTestId('customer-statement');
     await expect(st.getByTestId('statement-row')).toHaveCount(3);
     const rows = st.getByTestId('statement-row');
-    await expect(rows.nth(0)).toContainText(first.orderNo);
-    await expect(rows.nth(0)).toContainText('3,000.00');
+    await expect(rows.nth(2)).toContainText(first.orderNo);
+    await expect(rows.nth(2)).toContainText('3,000.00');
     await expect(rows.nth(1)).toContainText(second.orderNo);
     await expect(rows.nth(1)).toContainText('7,000.00');
-    await expect(rows.nth(2)).toContainText('Cash');
+    await expect(rows.nth(0)).toContainText('Cash');
     await expect(st.getByTestId('statement-opening')).toContainText('0.00');
     await expect(st.getByTestId('statement-closing-balance')).toHaveText('3,500.00 EGP');
     await expect(page.getByTestId('customer-balance')).toContainText('3,500.00');
@@ -129,7 +129,12 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     const st = page.getByTestId('customer-statement');
     await expect(st.getByRole('heading', { name: en.customers.statement.heading })).toBeVisible();
     await expect(st.getByText(shop.displayName)).toBeVisible();
+    // Paper keeps the table, the oldest first; the story on screen does not print.
     await expect(st.getByTestId('statement-table')).toBeVisible();
+    await expect(st.getByTestId('statement-paper-row')).toHaveCount(3);
+    await expect(st.getByTestId('statement-paper-row').first()).toContainText('3,000.00');
+    await expect(st.getByTestId('statement-paper-closing-balance')).toHaveText('3,500.00 EGP');
+    await expect(st.getByTestId('statement-cards')).toBeHidden();
   });
 
   test('TC-ST-06: the second time — a payment recorded on the page shows in the statement at once, and it still closes at the balance', async ({ page, request }) => {
@@ -160,7 +165,7 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     expect(await st.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
     await expect(st.getByTestId('statement-closing-balance')).toHaveText('3,500.00 EGP');
   });
-  test('TC-ST-08: the Profit column — the server’s profit on each sale, "—" on a payment, the period’s total on the closing row; never on paper (owner 2026-10-23)', async ({ page, request }) => {
+  test('TC-ST-08: the profit — the server’s on each sale, none on a payment, the period’s total by the closing balance; never on paper (owner 2026-10-23)', async ({ page, request }) => {
     const { shop, headers } = await shopWithHistory(request, 'ST08');
     const res = await request.get(`${API}/customers/${shop.id}/statement`, { headers });
     const statement = (await res.json()).data;
@@ -177,16 +182,19 @@ test.describe('Customer statement (§7b, 2026-10-11)', () => {
     await expect(st.getByTestId('statement-row')).toHaveCount(3);
     const money = (v: string) => `${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v))} EGP`;
     const cells = st.getByTestId('statement-profit');
-    await expect(cells.nth(0)).toHaveText(money(statement.rows[0].profit));
-    await expect(cells.nth(1)).toHaveText(money(statement.rows[1].profit));
-    await expect(cells.nth(2)).toHaveText('—');
+    // The newest first: the payment, with no profit, then the two sales.
+    await expect(cells).toHaveCount(2);
+    await expect(st.getByTestId('statement-row').first().getByTestId('statement-profit')).toHaveCount(0);
+    await expect(cells.nth(0)).toHaveText(money(statement.rows[1].profit));
+    await expect(cells.nth(1)).toHaveText(money(statement.rows[0].profit));
     await expect(st.getByTestId('statement-closing-profit')).toHaveText(money(statement.profit));
 
     // On paper the shop may get it: no Profit header, no profit cell, the rest printed.
     await page.emulateMedia({ media: 'print' });
-    await expect(st.getByRole('columnheader', { name: en.customers.statement.profit })).toBeHidden();
+    await expect(st.getByRole('columnheader', { name: en.customers.statement.profit })).toHaveCount(0);
     await expect(cells.first()).toBeHidden();
     await expect(st.getByTestId('statement-closing-profit')).toBeHidden();
-    await expect(st.getByTestId('statement-closing-balance')).toBeVisible();
+    await expect(st.getByTestId('statement-table')).not.toContainText(money(statement.profit));
+    await expect(st.getByTestId('statement-paper-closing-balance')).toBeVisible();
   });
 });

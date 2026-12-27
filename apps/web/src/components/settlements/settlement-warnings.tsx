@@ -43,10 +43,10 @@ export function SettlementWarnings({ warnings }: { warnings: SettlementWarning[]
   if (warnings.length === 0) return null;
 
   return (
-    <div role="status" className="rounded-xl border border-accent-200 bg-accent-50 p-4 space-y-1">
+    <div role="status" className="rounded-xl border border-warning/40 bg-warning/10 p-4 space-y-1">
       {warnings.map((w, i) => (
-        <p key={i} className="text-sm text-accent-800 flex items-start gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+        <p key={i} className="text-sm text-foreground flex items-start gap-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           {t.has(w.code) ? t(w.code, formatParams(w.params, formatNumber)) : t('unknown')}
         </p>
       ))}

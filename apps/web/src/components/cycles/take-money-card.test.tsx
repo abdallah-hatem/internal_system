@@ -8,11 +8,14 @@ import ar from '@/i18n/locales/ar.json';
 import { ToastProvider } from '@/components/ui/toast';
 import { businessToday } from '@/lib/dates';
 import * as server from '../../../../api/src/common/take-money';
-import { TakeMoneyCard, splitTake, type TakeMoneyView } from './take-money-card';
+import { FundingCard, type CardParticipant } from './funding-card';
+import { accountFundingFixture } from './funding-card.fixture';
+import { splitTake, type TakeMoneyView } from './take-money-card';
 
 /**
- * "Take money from this cycle" (BUSINESS_LOGIC §8, owner 2026-11-10): one card
- * for profit taken and capital taken back. The server owns every figure and
+ * Taking money from a cycle (BUSINESS_LOGIC §8, owner 2026-11-10): profit and
+ * capital in one take. Since 2026-12-27 what each person can take is on their
+ * own card in the Money tab, beside what they put in (`FundingCard`). The server owns every figure and
  * rule; these pin what the card says, that the dialog shows the cut — profit
  * first, then capital — before Take is pressed, that a value the reader typed
  * is never overwritten, that the limit is said before asking, that the
@@ -24,6 +27,9 @@ type Refusal = { code: string; message: string; params?: Record<string, unknown>
 const state = vi.hoisted(() => ({
   view: null as unknown as TakeMoneyView,
   userId: 'u-a',
+  role: 'CORE_PARTNER',
+  /** The funding read fails: the people come from the take alone. */
+  fundingFails: false,
   reads: 0,
   posts: [] as Array<{ url: string; body: unknown }>,
   /** A coded refusal the next POST answers with. */
@@ -38,7 +44,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth-context', () => ({
-  useAuth: () => ({ user: { id: state.userId, email: 'abdallah@motoparts.com', role: 'CORE_PARTNER' }, isLoading: false }),
+  useAuth: () => ({ user: { id: state.userId, email: 'abdallah@motoparts.com', role: state.role }, isLoading: false }),
 }));
 vi.mock('@/lib/api', () => ({
   api: {
@@ -46,6 +52,10 @@ vi.mock('@/lib/api', () => ({
       if (url === '/cycles/c-1/take') {
         state.reads += 1;
         return Promise.resolve({ data: { data: state.view } });
+      }
+      if (url === '/cycles/c-1/account-funding') {
+        if (state.fundingFails) return Promise.reject(new Error('network'));
+        return Promise.resolve({ data: { data: fundingFor(state.view) } });
       }
       if (/\/participants\/[^/]+\/exit$/.test(url)) {
         state.exitReads.push(url);
@@ -162,6 +172,8 @@ function fixture(over: Partial<TakeMoneyView> = {}): TakeMoneyView {
 beforeEach(() => {
   state.view = fixture();
   state.userId = 'u-a';
+  state.role = 'CORE_PARTNER';
+  state.fundingFails = false;
   state.reads = 0;
   state.posts = [];
   state.refusal = null;
@@ -172,13 +184,43 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The cycle's participants, as the people the take names. */
+const onCycle = (view: TakeMoneyView): CardParticipant[] =>
+  (view.people ?? []).map((p) => {
+    const user = { email: `${p.userId}@x.test`, partner: { displayName: p.name } };
+    const core = p.participantType === 'CORE_PARTNER';
+    return {
+      id: `p-${p.userId.slice(2)}`,
+      participantType: p.participantType,
+      contributionAmount: p.capital.contributionEgp,
+      customProfitPct: null,
+      partner: core ? user : null,
+      investor: core ? null : user,
+    };
+  });
+
+/** What the funding answers for the same people: a user id on what was put in, a participant id on their row. */
+function fundingFor(view: TakeMoneyView) {
+  const f = accountFundingFixture({ participants: onCycle(view) });
+  const user = (id: string) => id.replace('u-p-', 'u-');
+  f.putIn.byPartner = f.putIn.byPartner.map((p) => ({ ...p, partnerUserId: user(p.partnerUserId) }));
+  f.partners = f.partners.map((p) => ({ ...p, partnerUserId: user(p.partnerUserId) }));
+  return f;
+}
+
 function wrap(locale: 'en' | 'ar' = 'en') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
       <QueryClientProvider client={client}>
         <ToastProvider>
-          <TakeMoneyCard cycleId="c-1" />
+          <FundingCard
+            cycle={{ id: 'c-1', code: 'CYC-2026-0001', status: 'SELLING', currency: 'EGP', fundingLock: null, participants: onCycle(state.view) }}
+            totals={{ profitBasis: 'CONTRIBUTIONS', cycleCostEgp: '0', landedEgp: '0', transferredInEgp: '0', toFundEgp: '0', lenderFinancedEgp: '0' }}
+            lenderNames={[]}
+            canFinance
+            onPaidByLender={() => {}}
+          />
         </ToastProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
@@ -197,8 +239,16 @@ function typeInto(input: HTMLInputElement, value: string) {
   fireEvent.blur(input);
 }
 const submitTake = (label = en.takeMoney.take) => fireEvent.click(within(dialog()).getByRole('button', { name: label }));
-async function openTake() {
-  fireEvent.click(await screen.findByTestId('take-money'));
+/** The Money tab once both reads are in. */
+async function loaded() {
+  await screen.findByTestId('take-money-card');
+  return screen.getByTestId('funding-card');
+}
+/** The whole card of one person: what they put in, what they can take, the buttons. */
+const personCard = (id: string) => screen.getAllByTestId('paid-row').find((r) => r.dataset.person === `u-${id}`)!;
+async function openTake(id = 'a') {
+  await screen.findByTestId('take-money-card');
+  fireEvent.click(within(personCard(id)).getByTestId('take-money'));
   return screen.findByTestId('take-money-dialog');
 }
 
@@ -227,7 +277,7 @@ describe('the card reads the server’s figures', () => {
     expect(text(within(a).getByTestId('take-owes'))).toBe('Owes 1,500.00 EGP from an earlier payout');
     expect(within(a).queryByTestId('take-running-costs')).toBeNull();
     const m = rowOf('m');
-    expect(m.textContent).toContain(en.takeMoney.investor);
+    expect(text(within(personCard('m')).getByTestId('money-investor'))).toBe(en.takeMoney.investor);
     expect(text(m)).not.toContain(en.takeMoney.noProfitShare);
     expect(text(within(m).getByTestId('take-profit-room'))).toBe('9,000.00 EGP');
     expect(text(within(m).getByTestId('take-fee'))).toBe('Profit after their fee of 2,250.00 EGP');
@@ -256,10 +306,10 @@ describe('the card reads the server’s figures', () => {
 
   it('Arabic: no English left, amounts left-to-right', async () => {
     wrap('ar');
-    const card = await screen.findByTestId('take-money-card');
-    expect(card.textContent).toContain(ar.takeMoney.title);
+    const card = await loaded();
+    expect(card.textContent).toContain(ar.takeMoney.colTotal);
     expect(card.textContent).toContain(ar.takeMoney.kindCAPITAL);
-    for (const word of [en.takeMoney.title, en.takeMoney.colTotal, en.takeMoney.take, 'Investor', 'Undone', 'Profit', 'Capital']) {
+    for (const word of [en.takeMoney.historyHeading, en.takeMoney.colTotal, en.takeMoney.takeMoney, 'Investor', 'Undone', 'Profit', 'Capital']) {
       expect(card.textContent).not.toContain(word);
     }
     for (const m of card.querySelectorAll('[data-slot="money"]')) expect(m.getAttribute('dir')).toBe('ltr');
@@ -271,7 +321,7 @@ describe('the card reads the server’s figures', () => {
     const card = await screen.findByTestId('take-money-card');
     expect(card.textContent).toContain(en.takeMoney.noPeople);
     expect(card.textContent).toContain(en.takeMoney.noneYet);
-    expect(within(card).queryByTestId('take-money')).toBeNull();
+    expect(screen.queryByTestId('take-money')).toBeNull();
   });
 });
 
@@ -280,9 +330,13 @@ describe('locked or not yet possible', () => {
     state.view = fixture({ locked: 'SETTLEMENT_APPROVED' });
     wrap();
     const card = await screen.findByTestId('take-money-card');
-    expect(within(card).queryByTestId('take-money')).toBeNull();
+    expect(screen.queryByTestId('take-money')).toBeNull();
     expect(within(card).queryAllByTestId('undo-taken')).toHaveLength(0);
-    expect(text(within(card).getByTestId('take-money-locked'))).toBe(
+    // What was reckoned before it was settled is no longer theirs to take: no figure under "Can take now".
+    expect(text(within(rowOf('a')).getByTestId('take-total'))).toBe(en.takeMoney.nothingNow);
+    expect(text(rowOf('a'))).not.toContain('60,000.00');
+    expect(text(within(rowOf('a')).getByTestId('take-taken'))).toContain('1,000.00 EGP');
+    expect(text(screen.getByTestId('take-money-locked'))).toBe(
       en.takeMoney.locked.replace('{reason}', en.codes.profitDrawLock.SETTLEMENT_APPROVED),
     );
   });
@@ -309,11 +363,70 @@ describe('locked or not yet possible', () => {
     state.view = { data: [] } as unknown as TakeMoneyView;
     wrap();
     expect(await screen.findByTestId('take-money-error')).toBeTruthy();
+    // The funding beside it is still there.
+    expect(screen.getByTestId('funding-paid')).toBeTruthy();
+    expect(screen.queryByTestId('take-money')).toBeNull();
+  });
+});
+
+describe('one card per person: what they put in beside what they can take (owner 2026-12-27)', () => {
+  it('each person once, partner and investor alike, joined across the two answers', async () => {
+    wrap();
+    const card = await loaded();
+    expect(within(card).getAllByTestId('paid-row').map((r) => text(within(r).getByTestId('money-person-name')))).toEqual(['Abdallah', 'Setta']);
+    expect(text(within(personCard('a')).getByTestId('paid-amount'))).toBe('55,000.00 EGP');
+    expect(text(within(personCard('m')).getByTestId('paid-amount'))).toBe('20,000.00 EGP');
+    // An investor has no account to look into.
+    expect(within(personCard('a')).getByTestId('paid-details')).toBeTruthy();
+    expect(within(personCard('m')).queryByTestId('paid-details')).toBeNull();
+  });
+
+  it('two investors with the same name keep their own money', async () => {
+    const v = fixture();
+    const twin = { ...v.people[1], userId: 'u-n', capital: { ...v.people[1].capital, contributionEgp: '7000.00' }, availableEgp: '1.00' };
+    state.view = { ...v, people: [...v.people, twin].map((p) => ({ ...p, participantId: `p-${p.userId.slice(2)}` })) };
+    wrap();
+    const card = await loaded();
+    expect(within(card).getAllByTestId('paid-row')).toHaveLength(3);
+    expect(text(within(personCard('m')).getByTestId('paid-amount'))).toBe('20,000.00 EGP');
+    expect(text(within(personCard('n')).getByTestId('paid-amount'))).toBe('7,000.00 EGP');
+    expect(text(within(personCard('n')).getByTestId('take-total'))).toBe('1.00 EGP');
+  });
+
+  it('put in nothing and nothing to take: said so; Take still opens and says why, but is not the red button', async () => {
+    const v = fixture();
+    const zero = { ...v.people[0], capital: { ...v.people[0].capital, contributionEgp: '0.00', availableEgp: '0.00' }, profit: { ...v.people[0].profit!, availableEgp: '0.00' }, availableEgp: '0.00' };
+    state.view = { ...v, people: [zero, v.people[1]] };
+    wrap();
+    await loaded();
+    expect(text(within(personCard('a')).getByTestId('share-put-in'))).toBe(en.fundingCard.card.nothingIn);
+    expect(text(within(rowOf('a')).getByTestId('take-total'))).toBe('0.00 EGP');
+    expect(within(rowOf('a')).getByTestId('take-total').className).not.toContain('text-success');
+    expect(within(personCard('a')).getByTestId('take-money').className).not.toContain('bg-primary');
+    expect(within(personCard('m')).getByTestId('take-money').className).toContain('bg-primary');
+  });
+
+  it('the funding cannot be read: the people and what they can take are still there', async () => {
+    state.fundingFails = true;
+    wrap();
+    await screen.findByTestId('take-money-card');
+    expect(screen.getByTestId('funding-card-error')).toBeTruthy();
+    expect(text(within(rowOf('a')).getByTestId('take-total'))).toBe('60,000.00 EGP');
+    expect(await openTake('m')).toBeTruthy();
+  });
+
+  it('a role with no right to either reads neither', async () => {
+    state.role = 'TEMP_INVESTOR';
+    const { container } = wrap();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(state.reads).toBe(0);
+    expect(container.querySelector('[data-testid="paid-row"]')).toBeNull();
+    expect(screen.queryByTestId('take-money')).toBeNull();
   });
 });
 
 describe('Take', () => {
-  it('defaults to the signed-in partner, with his rooms and his total as the max', async () => {
+  it('opens on the person whose card it was pressed on, with their rooms and their total as the max', async () => {
     wrap();
     const d = await openTake();
     expect(d.querySelector<HTMLInputElement>('input[name="person"]')!.value).toBe('u-a');
@@ -322,12 +435,17 @@ describe('Take', () => {
     expect(within(d).queryByTestId('take-split')).toBeNull();
   });
 
-  it('someone not on this cycle gets no default — he picks', async () => {
+  it('each card’s button names its person and opens on them, whoever is signed in — the second time too', async () => {
     state.userId = 'u-other';
     wrap();
-    const d = await openTake();
-    expect(d.querySelector<HTMLInputElement>('input[name="person"]')!.value).toBe('');
-    expect(within(d).queryByTestId('take-money-max')).toBeNull();
+    let d = await openTake('m');
+    expect(within(personCard('m')).getByTestId('take-money').getAttribute('aria-label')).toBe('Take money: Setta');
+    expect(d.querySelector<HTMLInputElement>('input[name="person"]')!.value).toBe('u-m');
+    expect(text(within(d).getByTestId('take-money-max'))).toBe('Can take now23,000.00 EGP');
+    fireEvent.click(within(d).getByRole('button', { name: en.common.cancel }));
+    await waitFor(() => expect(screen.queryByTestId('take-money-dialog')).toBeNull());
+    d = await openTake('a');
+    expect(d.querySelector<HTMLInputElement>('input[name="person"]')!.value).toBe('u-a');
   });
 
   it('60,000 shows “20,000 profit + 40,000 capital” before Take, and sends one take of 60,000', async () => {
@@ -353,9 +471,8 @@ describe('Take', () => {
   });
 
   it('an investor’s take is his profit first, then capital (2026-11-16)', async () => {
-    state.userId = 'u-m';
     wrap();
-    await openTake();
+    await openTake('m');
     expect(text(within(dialog()).getByTestId('take-rooms'))).toBe('Profit 9,000.00 EGP · Capital 14,000.00 EGP');
     typeInto(amountInput(), '5000');
     expect(text(within(dialog()).getByTestId('take-split'))).toBe('This take is5,000.00 EGP profit');
@@ -404,9 +521,8 @@ describe('Take', () => {
         },
       ],
     });
-    state.userId = 'u-m';
     wrap();
-    await openTake();
+    await openTake('m');
     expect(within(dialog()).queryByTestId('take-all')).toBeNull();
     typeInto(amountInput(), '1');
     submitTake();
@@ -634,7 +750,8 @@ describe('an investor paid out and removed (§8, owner 2026-11-27)', () => {
   };
   const exitDialog = () => screen.getByTestId('exit-investor-dialog');
   async function openExit() {
-    fireEvent.click(within(await screen.findByTestId('take-money-card')).getByTestId('exit-investor'));
+    await screen.findByTestId('take-money-card');
+    fireEvent.click(within(personCard('m')).getByTestId('exit-investor'));
     return screen.findByTestId('exit-investor-dialog');
   }
 
@@ -642,8 +759,8 @@ describe('an investor paid out and removed (§8, owner 2026-11-27)', () => {
     state.view = withIds(fixture());
     wrap();
     await screen.findByTestId('take-money-card');
-    expect(within(rowOf('m')).getByTestId('exit-investor').textContent).toContain(en.takeMoney.exit.button);
-    expect(within(rowOf('a')).queryByTestId('exit-investor')).toBeNull();
+    expect(within(personCard('m')).getByTestId('exit-investor').textContent).toContain(en.takeMoney.exit.button);
+    expect(within(personCard('a')).queryByTestId('exit-investor')).toBeNull();
     cleanup();
     state.view = { ...withIds(fixture()), locked: 'SETTLEMENT_APPROVED' };
     wrap();
@@ -712,8 +829,9 @@ describe('an investor paid out and removed (§8, owner 2026-11-27)', () => {
   it('after: greyed, “Exited … · paid 32,207.15”, no rooms, no buttons, not in the Take list; his exit rows cannot be undone', async () => {
     state.view = exited();
     wrap();
-    const card = await screen.findByTestId('take-money-card');
+    const card = await loaded();
     const row = within(card).getByTestId('take-person-exited');
+    expect(within(personCard('m')).queryByRole('button')).toBeNull();
     expect(text(within(row).getByTestId('take-exited-line'))).toMatch(/^Exited .*2026 · paid 32,207\.15 EGP$/);
     expect(text(row)).toContain('Capital 27,500.00 EGP · profit 4,707.15 EGP');
     expect(within(row).queryByRole('button')).toBeNull();
@@ -733,7 +851,7 @@ describe('an investor paid out and removed (§8, owner 2026-11-27)', () => {
   it('Arabic: the exited row and the dialog have no English left', async () => {
     state.view = exited();
     wrap('ar');
-    const card = await screen.findByTestId('take-money-card');
+    const card = await loaded();
     const row = within(card).getByTestId('take-person-exited');
     expect(row.textContent).toContain(ar.takeMoney.exit.exitedBadge);
     for (const word of ['Exited', 'paid', 'Capital', 'profit', 'After the exits']) {

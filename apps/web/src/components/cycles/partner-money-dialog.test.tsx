@@ -106,12 +106,12 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-function wrap(locale: 'en' | 'ar' = 'en', onClose = () => {}) {
+function wrap(locale: 'en' | 'ar' = 'en', onClose = () => {}, shareEgp?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
       <QueryClientProvider client={client}>
-        <PartnerMoneyDialog cycleId="c-2" cycleCode="CYC-2026-0002" partnerUserId="u-a" name="Abdallah" onClose={onClose} />
+        <PartnerMoneyDialog cycleId="c-2" cycleCode="CYC-2026-0002" partnerUserId="u-a" name="Abdallah" shareEgp={shareEgp} onClose={onClose} />
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
@@ -130,8 +130,7 @@ describe('production’s Abdallah on cycle 2 (owner 2026-11-14)', () => {
   it('reads 50,775 + 5,225 for this cycle, 10,000 untied, 66,000 available, −65,862.26 into capital, 137.74 left', async () => {
     wrap();
     const dialog = await screen.findByTestId('partner-money-dialog');
-    expect(text(dialog)).toContain("Abdallah's money in CYC-2026-0002");
-    expect(text(dialog)).toContain('What they paid, and what went into the cycle');
+    expect(text(dialog)).toContain("Abdallah's moneyIn cycle CYC-2026-0002");
     const forCycle = await screen.findByTestId('money-for-cycle');
     expect(text(forCycle.querySelector('h3'))).toBe('Paid for this cycle56,000.00 EGP');
     const rows = within(forCycle).getAllByTestId('money-movement');
@@ -150,9 +149,11 @@ describe('production’s Abdallah on cycle 2 (owner 2026-11-14)', () => {
     expect(amountOf('money-available')).toBe('66,000.00 EGP');
     expect(amountOf('money-into-capital')).toBe('-65,862.26 EGP');
     expect(amountOf('money-left')).toBe('137.74 EGP');
-    // Nothing entered by hand: no Entered directly, no Put in line.
+    // Nothing entered by hand: no Entered directly. What went in leads.
     expect(screen.queryByTestId('money-entered')).toBeNull();
-    expect(screen.queryByTestId('money-put-in')).toBeNull();
+    expect(text(screen.getByTestId('money-put-in'))).toBe('65,862.26 EGP');
+    // No equal share handed over: no bar, no percentage made up.
+    expect(screen.queryByTestId('money-of-share')).toBeNull();
     // All of what is left is untied: no split line.
     expect(screen.queryByTestId('money-left-split')).toBeNull();
   });
@@ -161,8 +162,7 @@ describe('production’s Abdallah on cycle 2 (owner 2026-11-14)', () => {
     wrap('ar');
     const dialog = await screen.findByTestId('partner-money-dialog');
     await screen.findByTestId('money-for-cycle');
-    expect(text(dialog)).toContain('أموال Abdallah في CYC-2026-0002');
-    expect(text(dialog)).toContain(ar.fundingCard.details.subtitle);
+    expect(text(dialog)).toContain('أموال Abdallahفي الدورة CYC-2026-0002');
     expect(text(screen.getByTestId('money-for-cycle').querySelector('h3'))).toBe(`${ar.fundingCard.details.forCycle}56,000.00 EGP`);
     expect(text(screen.getByTestId('money-untied').querySelector('h3'))).toContain(ar.fundingCard.details.untied);
     expect(text(screen.getAllByTestId('money-movement')[0])).toContain(ar.accounts.kind.ADVANCE);
@@ -176,6 +176,27 @@ describe('production’s Abdallah on cycle 2 (owner 2026-11-14)', () => {
       .replace(/Paid 65,000 for CYC-2026-0001; his share there is 55,000|Paid to Ahmad for the second order|CYC-2026-0002|Abdallah|EGP/g, '');
     expect(labels).not.toMatch(/[A-Za-z]/);
     expect(labels).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe('against an equal share (owner 2026-12-27)', () => {
+  it.each([
+    ['79346.69', '83% of an equal share, 79,346.69 EGP', 'bar-missing'],
+    // A piastre short never reads 100%.
+    ['65862.27', '99.9% of an equal share, 65,862.27 EGP', 'bar-missing'],
+    ['65862.26', '100% of an equal share, 65,862.26 EGP', null],
+    ['60000.00', '109.7% of an equal share, 60,000.00 EGP', 'bar-over'],
+  ])('a share of %s reads “%s”', async (share, says, part) => {
+    wrap('en', () => {}, share);
+    const box = await screen.findByTestId('money-of-share');
+    expect(text(box)).toBe(says);
+    for (const id of ['bar-missing', 'bar-over']) expect(within(box).queryByTestId(id) !== null, id).toBe(id === part);
+  });
+
+  it('a share of zero: no bar and no percentage', async () => {
+    wrap('en', () => {}, '0.00');
+    await screen.findByTestId('money-totals');
+    expect(screen.queryByTestId('money-of-share')).toBeNull();
   });
 });
 
@@ -224,7 +245,7 @@ describe('the edges', () => {
     expect(text(screen.getByTestId('money-entered'))).toBe(
       'Entered directlyContributed without drawing on their account2,000.00 EGP',
     );
-    expect(text(screen.getByTestId('money-put-in'))).toBe('Put in so far3,000.00 EGP');
+    expect(text(screen.getByTestId('money-put-in'))).toBe('3,000.00 EGP');
   });
 
   it('left split in two when both this cycle’s advances and untied money remain; other cycles’ draws shown', async () => {

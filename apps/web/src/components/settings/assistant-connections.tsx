@@ -9,10 +9,10 @@ import { api, MCP_SERVER_URL } from '../../lib/api';
 import { useApiError } from '../../lib/api-error';
 import { useDateFormat } from '../../lib/dates';
 import { Button } from '../ui/button';
-import { EmptyState } from '../ui/empty-state';
 import { useToast } from '../ui/toast';
-import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '../ui/skeleton';
+import { Skeleton, SkeletonRegion, SkeletonText } from '../ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ROW_BUTTON, ROW_PANEL, SettingRow } from './setting-row';
 
 /** One Claude app the partner has signed in, as the API lists it. */
 interface Connection {
@@ -26,28 +26,15 @@ interface Connection {
 const CONNECTIONS_KEY = ['assistant-connections'];
 
 /**
- * One connection line, traced: the app's name over when it connected, and the
- * 44px Disconnect button at the end that sets the row's height.
- */
-function ConnectionRowSkeleton() {
-  return (
-    <div data-testid="skeleton-row" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <SkeletonText className="w-32" />
-        <SkeletonText size="xs" className="w-72 max-w-full" />
-      </div>
-      <Skeleton className="h-11 w-32 rounded-lg" />
-    </div>
-  );
-}
-
-/**
  * Settings → Claude connections (BUSINESS_LOGIC §16).
  *
  * Each Claude app a partner signs in — the phone, a laptop — is its own
  * connection, so each can be ended alone: a lost phone is disconnected without
  * touching the laptop and without a password change. Disconnect all asks first,
  * because it ends every app at once and each then has to be signed in again.
+ *
+ * One row of Settings (owner 2026-12-27): how many apps are connected, and a
+ * button that opens the list, or how to connect the first one.
  *
  * Core partners only — the API refuses anyone else — so the page renders this
  * for them alone rather than showing a section that can only fail.
@@ -63,6 +50,7 @@ export function AssistantConnections() {
   const apiError = useApiError();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [confirmingAll, setConfirmingAll] = useState(false);
 
   const { data: connections, isLoading, isError } = useQuery({
@@ -95,95 +83,106 @@ export function AssistantConnections() {
   const busy = disconnectOne.isPending;
 
   return (
-    <section
-      className="bg-card rounded-xl border border-border p-6"
-      data-testid="claude-connections"
-      aria-labelledby="claude-connections-title"
-    >
-      <div className="mb-1 flex items-center justify-between gap-3">
-        <h2
-          id="claude-connections-title"
-          className="text-lg font-semibold text-foreground flex items-center gap-2"
-        >
-          <Bot className="h-5 w-5 text-muted-foreground" aria-hidden />
-          {t('title')}
-        </h2>
-        {list.length > 0 && (
-          <Button
+    <section data-testid="claude-connections" aria-labelledby="claude-connections-title">
+      <SettingRow
+        icon={Bot}
+        title={t('title')}
+        titleId="claude-connections-title"
+        hint={
+          isLoading ? (
+            <SkeletonRegion>
+              <SkeletonText size="xs" className="w-40" data-testid="skeleton-row" />
+            </SkeletonRegion>
+          ) : isError ? (
+            <p role="alert" className="text-destructive">{t('loadFailed')}</p>
+          ) : (
+            <p>{list.length === 0 ? t('empty') : t('count', { count: list.length })}</p>
+          )
+        }
+      >
+        {isLoading ? (
+          <Skeleton className="h-11 w-24 rounded-lg sm:h-9" />
+        ) : isError ? null : (
+          <button
             type="button"
-            variant="ghost"
-            onClick={() => setConfirmingAll(true)}
-            disabled={busy}
-            className="min-h-11 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+            data-testid="claude-toggle"
+            aria-expanded={open}
+            aria-controls="claude-details"
+            onClick={() => setOpen((now) => !now)}
+            className={ROW_BUTTON}
           >
-            {t('disconnectAll')}
-          </Button>
+            {open ? tc('close') : list.length === 0 ? t('connect') : t('manage')}
+          </button>
         )}
-      </div>
-      <p className="text-sm text-muted-foreground mb-4">{t('intro')}</p>
+      </SettingRow>
 
-      {isLoading ? (
-        <SkeletonRegion className="divide-y divide-border rounded-lg border border-border">
-          {repeat(2, (i) => <ConnectionRowSkeleton key={i} />)}
-        </SkeletonRegion>
-      ) : isError ? (
-        <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-          {t('loadFailed')}
-        </p>
-      ) : list.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-4 space-y-3">
-          <EmptyState size="compact" icon={Bot} title={t('empty')} description={t('howTo')} className="py-2" />
-          <div>
-            <p className="text-xs font-medium text-muted-foreground mb-1">{t('serverUrl')}</p>
-            {/* A URL reads left to right in both languages. */}
-            <code
-              dir="ltr"
-              className="block rounded-lg bg-muted border border-border px-3 py-2 text-sm text-foreground break-all select-all text-start"
-            >
-              {MCP_SERVER_URL}
-            </code>
-          </div>
-        </div>
-      ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          {list.map((c) => {
-            const ending = disconnectOne.isPending && disconnectOne.variables?.id === c.id;
-            return (
-              <li
-                key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+      {open && !isLoading && !isError && (
+        <div id="claude-details" className={`space-y-3 ${ROW_PANEL}`}>
+          <p className="max-w-prose text-sm text-muted-foreground">{list.length === 0 ? t('howTo') : t('intro')}</p>
+          {list.length === 0 ? (
+            <div>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t('serverUrl')}</p>
+              {/* A URL reads left to right in both languages. */}
+              <code
+                dir="ltr"
+                className="block rounded-lg border border-border bg-muted px-3 py-2 text-start text-sm break-all text-foreground select-all"
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground break-words">{nameOf(c)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {t('connected', { date: formatDate(c.connectedAt, { includeTime: true }) })}
-                    {' · '}
-                    {c.lastRefreshedAt
-                      ? t('lastRefreshed', {
-                          date: formatDate(c.lastRefreshedAt, { includeTime: true }),
-                        })
-                      : t('neverRefreshed')}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => disconnectOne.mutate(c)}
-                  disabled={busy}
-                  aria-label={t('disconnectOne', { name: nameOf(c) })}
-                  className="min-h-11 rounded-lg"
-                >
-                  {ending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  ) : (
-                    <Unplug className="h-4 w-4" aria-hidden />
-                  )}
-                  {t('disconnect')}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+                {MCP_SERVER_URL}
+              </code>
+            </div>
+          ) : (
+            <>
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {list.map((c) => {
+                  const ending = disconnectOne.isPending && disconnectOne.variables?.id === c.id;
+                  return (
+                    <li
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground break-words">{nameOf(c)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t('connected', { date: formatDate(c.connectedAt, { includeTime: true }) })}
+                          {' · '}
+                          {c.lastRefreshedAt
+                            ? t('lastRefreshed', {
+                                date: formatDate(c.lastRefreshedAt, { includeTime: true }),
+                              })
+                            : t('neverRefreshed')}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => disconnectOne.mutate(c)}
+                        disabled={busy}
+                        aria-label={t('disconnectOne', { name: nameOf(c) })}
+                        className="min-h-11 rounded-lg"
+                      >
+                        {ending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : (
+                          <Unplug className="h-4 w-4" aria-hidden />
+                        )}
+                        {t('disconnect')}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setConfirmingAll(true)}
+                disabled={busy}
+                className="min-h-11 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                {t('disconnectAll')}
+              </Button>
+            </>
+          )}
+        </div>
       )}
 
       {confirmingAll && (

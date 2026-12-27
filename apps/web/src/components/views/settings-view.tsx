@@ -5,14 +5,15 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { api, REFRESH_KEY } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/components/ui/toast';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import {
-  ShieldCheck, Globe, Loader2, Check, Moon, type IconComponent,
+  ShieldCheck, Globe, Loader2, Check, Moon,
 } from '@/components/ui/icons';
 import { Segmented } from '@/components/ui/segmented';
 import { LatinText } from '@/components/ui/latin-text';
 import { initials } from '@/lib/initials';
 import { useTheme } from '@/lib/theme-context';
+import { ROW_BUTTON, ROW_PANEL, SettingRow } from '@/components/settings/setting-row';
 import { PushAlerts } from '@/components/settings/push-alerts';
 import { AssistantConnections } from '@/components/settings/assistant-connections';
 import { useCodeLabel } from '@/lib/labels';
@@ -196,13 +197,13 @@ export default function SettingsPage() {
               aria-expanded={passwordOpen}
               aria-controls="password-form"
               onClick={() => setPasswordOpen((open) => !open)}
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted sm:min-h-9"
+              className={ROW_BUTTON}
             >
               {passwordOpen ? tc('close') : t('changePassword')}
             </button>
           </SettingRow>
           {passwordOpen && (
-            <div id="password-form" className="max-w-xl px-4 pb-5 sm:px-6">
+            <div id="password-form" className={`max-w-xl ${ROW_PANEL}`}>
               <ValidatedForm onSubmit={handlePasswordChange} className="space-y-4">
                 <PasswordInput
                   id="currentPassword"
@@ -264,40 +265,19 @@ export default function SettingsPage() {
             </div>
           )}
         </div>
+
+        {/* Alerts on this device */}
+        <PushAlerts />
+
+        {/* Claude connections — only a core partner can connect Claude */}
+        {profileData?.role === 'CORE_PARTNER' && <AssistantConnections />}
       </div>
-
-      {/* Alerts on this device */}
-      <PushAlerts />
-
-      {/* Claude connections — only a core partner can connect Claude */}
-      {profileData?.role === 'CORE_PARTNER' && <AssistantConnections />}
     </div>
   );
 }
 
 /** The two switches: a card's surface, and a thumb's height on a phone. */
 const SWITCH = 'bg-card text-sm [&>button]:min-h-11 [&>button]:px-4 sm:[&>button]:min-h-9';
-
-/** One setting: its icon, its name over a line saying what it changes, and its control at the end. */
-function SettingRow({
-  icon: Icon, title, hint, children,
-}: {
-  icon: IconComponent;
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
-      <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1 basis-40">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 /**
  * One password field: label, input, the rule under it, and its own error.

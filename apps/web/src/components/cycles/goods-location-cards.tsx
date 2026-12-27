@@ -8,33 +8,33 @@ import { Link } from '@/i18n/navigation';
 import type { Shipment } from '@/components/shipment/shipment-model';
 import { LatinText } from '@/components/ui/latin-text';
 import { useNumberFormat } from '@/lib/numbers';
+import { cn } from '@/lib/utils';
 import { Skeleton, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { locateGoods, type GoodsBuckets, type LocationBatch, type LocationTransfer, type ProductLocation } from './goods-location';
 
 type Place = 'inChina' | 'toUae' | 'inUae' | 'toEgypt' | 'inEgypt' | 'atShops' | 'sold' | 'lost' | 'moved';
 
 /**
- * Each stage's colour (globals.css, `--stage-*`): the tile's top edge and the
- * chip's dot. Both legs on the road share one colour — they are the same kind
- * of stage, and the label says which.
+ * Each stage's colour (globals.css, `--stage-*`): its part of the bar and its
+ * dot, and the words that read on it. Both legs on the road share one colour —
+ * they are the same kind of stage, and the label says which.
  */
-const STAGE: Record<Place, { edge: string; dot: string }> = {
-  inChina: { edge: 'border-t-stage-china', dot: 'bg-stage-china' },
-  toUae: { edge: 'border-t-stage-road', dot: 'bg-stage-road' },
-  inUae: { edge: 'border-t-stage-uae', dot: 'bg-stage-uae' },
-  toEgypt: { edge: 'border-t-stage-road', dot: 'bg-stage-road' },
-  inEgypt: { edge: 'border-t-stage-egypt', dot: 'bg-stage-egypt' },
-  atShops: { edge: 'border-t-stage-samples', dot: 'bg-stage-samples' },
-  sold: { edge: 'border-t-stage-sold', dot: 'bg-stage-sold' },
-  lost: { edge: 'border-t-stage-lost', dot: 'bg-stage-lost' },
-  moved: { edge: 'border-t-stage-moved', dot: 'bg-stage-moved' },
+const ON_STAGE = 'text-banner-dark';
+const STAGE: Record<Place, { fill: string; ink: string }> = {
+  inChina: { fill: 'bg-stage-china', ink: ON_STAGE },
+  toUae: { fill: 'bg-stage-road', ink: ON_STAGE },
+  inUae: { fill: 'bg-stage-uae', ink: ON_STAGE },
+  toEgypt: { fill: 'bg-stage-road', ink: ON_STAGE },
+  inEgypt: { fill: 'bg-stage-egypt', ink: ON_STAGE },
+  atShops: { fill: 'bg-stage-samples', ink: ON_STAGE },
+  sold: { fill: 'bg-stage-sold', ink: ON_STAGE },
+  // Dark enough in the light theme that only white reads on them.
+  lost: { fill: 'bg-stage-lost', ink: 'text-white dark:text-banner-dark' },
+  moved: { fill: 'bg-stage-moved', ink: 'text-white dark:text-banner-dark' },
 };
 
 /** How many product lines a phone shows before "See more" (owner 2026-10-23). */
 const PHONE_FIRST_PRODUCTS = 3;
-
-/** The tiles' grid: as many as fit at 7rem each, wrapping on a narrow screen. */
-const TILE_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2';
 
 /**
  * The stages a cycle of this route shows, in the order the goods travel
@@ -98,12 +98,39 @@ export function chipsFor(
   return chips;
 }
 
+/** A bar cut by stage, each part as wide as its units. The words under it say the figures, so it is hidden from a screen reader. */
+function StageBar({ parts, className }: { parts: { place: Place; units: number; label?: string }[]; className: string }) {
+  return (
+    <div data-testid="stage-bar" aria-hidden="true" className={cn('flex gap-0.5 overflow-hidden bg-muted', className)}>
+      {parts.map(({ place, units, label }) => (
+        <span
+          key={place}
+          data-testid="stage-bar-part"
+          data-place={place}
+          // A few units among a thousand still show as a sliver.
+          className={cn('flex h-full min-w-1 basis-0 flex-wrap overflow-hidden', STAGE[place].fill, STAGE[place].ink)}
+          style={{ flexGrow: units }}
+        >
+          {label && (
+            <>
+              {/* A label wider than its part drops to a second line, which the bar cuts off: shown whole or not at all. */}
+              <span className="h-full w-px" />
+              <span className="flex h-full items-center px-2.5 text-sm font-bold whitespace-nowrap">{label}</span>
+            </>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Where the cycle's goods are, at the top of its page — option C, "Stage
- * totals, then products" (owner 2026-12-01; it replaced the per-product table
- * he found "looks too bad"): a tile per stage with the cycle's total, then a
- * line per product with a chip for each stage it has units in. Samples out at
- * shops are their own stage ("yes show samples as their own stage").
+ * Where the cycle's goods are, at the top of its page — "One bar, no empty
+ * boxes" (owner 2026-12-27, from a mockup; it replaced a tile per stage, most
+ * of them zero): the cycle's units as one bar cut by stage, a label for each
+ * stage that holds any, then every product with its own bar and figures.
+ * Samples out at shops are their own stage ("yes show samples as their own
+ * stage", 2026-12-01).
  *
  * Every figure is `locateGoods` over the shipment the page already holds and
  * the cycle's own batches: nothing is entered, nothing is fetched.
@@ -145,86 +172,104 @@ export function GoodsLocationCards({
   const allKeptOpen = standingOut.length > 0 && standingOut.every((x) => x.keptOpen);
   const placeLabel = (place: Place) => (place === 'moved' && allKeptOpen ? t('keptOpen') : t(place));
 
+  // Only what holds units — and To Egypt when a handover with no count put an unknown number there.
+  const shown = places.filter((place) => valueOf(place) > 0 || (place === 'toEgypt' && located.withForwarderUnknown > 0));
+
   return (
-    <section data-testid="goods-location" aria-label={t('title')} className="space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
+    <section data-testid="goods-location" aria-label={t('title')} className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="apex-heading text-xl leading-tight font-extrabold text-foreground">{t('title')}</h2>
+        {located.products.length > 0 && (
+          <span data-testid="location-ordered" className="text-sm text-muted-foreground tabular-nums">
+            {t('orderedCount', { count: fmt(totals.ordered) })}
+          </span>
+        )}
+      </div>
       {located.products.length > 0 && (
         <>
-          <div data-testid="location-cards" className={TILE_GRID}>
-            {places.map((place) => {
-              const empty = !(valueOf(place) > 0);
-              return (
-                <div
-                  key={place}
-                  data-testid="location-card"
-                  data-place={place}
-                  data-empty={empty || undefined}
-                  className={`min-w-0 rounded-xl border border-t-[3px] border-border ${STAGE[place].edge} bg-card px-3 py-2.5 ${empty ? 'opacity-50' : ''}`}
-                >
-                  <p className="text-xs font-medium text-muted-foreground">{placeLabel(place)}</p>
-                  <p data-testid="location-value" className="mt-0.5 text-xl font-semibold tabular-nums text-card-foreground">
-                    <bdi dir="ltr">{fmt(valueOf(place))}</bdi>
-                  </p>
-                  {place === 'atShops' && movedInAtShops > 0 && (
-                    <p data-testid="location-at-shops-moved-in" className="text-xs text-muted-foreground">
-                      {t('atShopsMovedIn', { count: fmt(movedInAtShops) })}
-                    </p>
-                  )}
-                  {place === 'inEgypt' && totals.notCheckedIn > 0 && (
-                    <p data-testid="location-not-checked-in" className="mt-0.5 text-xs text-muted-foreground">
-                      {t('notCheckedIn', { count: fmt(totals.notCheckedIn) })}
-                    </p>
-                  )}
-                  {place === 'lost' && totals.damaged > 0 && (
-                    <p data-testid="location-damaged" className="mt-0.5 text-xs text-muted-foreground">
-                      {t('damagedInStorage', { count: fmt(totals.damaged) })}
-                    </p>
-                  )}
-                  {place === 'toEgypt' && located.withForwarderUnknown > 0 && (
-                    <p data-testid="location-forwarder-unknown" className="mt-0.5 text-xs text-muted-foreground">
-                      {t('toEgyptPlusUnknown')}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* A line per product: its name and what was ordered, then a chip per stage it has units in. */}
-          <ul data-testid="location-products" className="divide-y divide-border rounded-xl border border-border bg-card px-3">
-            {located.products.map((p, i) => {
-              const folded = !allProducts && i >= PHONE_FIRST_PRODUCTS;
-              return (
-                <li
-                  key={p.productId}
-                  data-testid="location-row"
-                  data-product={p.productName}
-                  className={`${folded ? 'hidden sm:flex' : 'flex'} flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5`}
-                >
-                  <p className="min-w-0 break-words text-sm font-medium text-foreground">
-                    <LatinText>{localName({ name: p.productName, nameAr: p.productNameAr }, locale)}</LatinText>
-                    <span data-place="ordered" className="ms-1.5 whitespace-nowrap text-xs font-normal text-muted-foreground">
-                      · {t('orderedCount', { count: fmt(p.ordered) })}
-                    </span>
-                  </p>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {chipsFor(p, places, t, fmt, forwarder, allKeptOpen).map((c) => (
-                      <li
-                        key={`${c.place}-${c.reason ?? ''}`}
-                        data-testid="location-chip"
-                        data-place={c.place}
-                        data-reason={c.reason}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-xs tabular-nums text-foreground"
-                      >
-                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STAGE[c.place].dot}`} />
-                        {c.label}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
+          <StageBar
+            className="h-11.5 rounded-lg"
+            parts={shown
+              .filter((place) => valueOf(place) > 0)
+              .map((place) => ({ place, units: valueOf(place), label: `${placeLabel(place)} ${fmt(valueOf(place))}` }))}
+          />
+          <ul data-testid="location-cards" className="flex flex-wrap gap-2">
+            {shown.map((place) => (
+              <li
+                key={place}
+                data-testid="location-card"
+                data-place={place}
+                className="flex min-w-0 flex-wrap items-center gap-x-1.5 rounded-2xl bg-muted px-3 py-1 text-sm text-foreground"
+              >
+                <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', STAGE[place].fill)} />
+                <span className="font-medium">{placeLabel(place)}</span>
+                <bdi dir="ltr" data-testid="location-value" className="font-bold tabular-nums">
+                  {fmt(valueOf(place))}
+                </bdi>
+                {place === 'atShops' && movedInAtShops > 0 && (
+                  <span data-testid="location-at-shops-moved-in" className="text-xs text-muted-foreground">
+                    {t('atShopsMovedIn', { count: fmt(movedInAtShops) })}
+                  </span>
+                )}
+                {place === 'inEgypt' && totals.notCheckedIn > 0 && (
+                  <span data-testid="location-not-checked-in" className="text-xs text-muted-foreground">
+                    {t('notCheckedIn', { count: fmt(totals.notCheckedIn) })}
+                  </span>
+                )}
+                {place === 'lost' && totals.damaged > 0 && (
+                  <span data-testid="location-damaged" className="text-xs text-muted-foreground">
+                    {t('damagedInStorage', { count: fmt(totals.damaged) })}
+                  </span>
+                )}
+                {place === 'toEgypt' && located.withForwarderUnknown > 0 && (
+                  <span data-testid="location-forwarder-unknown" className="text-xs text-muted-foreground">
+                    {t('toEgyptPlusUnknown')}
+                  </span>
+                )}
+              </li>
+            ))}
           </ul>
+
+          {/* Each product: how much of it is sold, its own bar, and its units per stage. */}
+          <div className="@container">
+            <ul data-testid="location-products" className="grid grid-cols-1 gap-x-8 gap-y-4 @2xl:grid-cols-2">
+              {located.products.map((p, i) => {
+                const folded = !allProducts && i >= PHONE_FIRST_PRODUCTS;
+                return (
+                  <li
+                    key={p.productId}
+                    data-testid="location-row"
+                    data-product={p.productName}
+                    className={cn('min-w-0 space-y-1.5', folded && 'hidden sm:block')}
+                  >
+                    <p className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
+                        <LatinText>{localName({ name: p.productName, nameAr: p.productNameAr }, locale)}</LatinText>
+                      </span>
+                      <span data-place="ordered" className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {t('soldOf', { sold: fmt(p.sold), ordered: fmt(p.ordered) })}
+                      </span>
+                    </p>
+                    <StageBar className="h-3 rounded-md" parts={places.filter((place) => p[place] > 0).map((place) => ({ place, units: p[place] }))} />
+                    <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
+                      {chipsFor(p, places, t, fmt, forwarder, allKeptOpen).map((c) => (
+                        <li
+                          key={`${c.place}-${c.reason ?? ''}`}
+                          data-testid="location-chip"
+                          data-place={c.place}
+                          data-reason={c.reason}
+                          className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+                        >
+                          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', STAGE[c.place].fill)} />
+                          {c.label}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
           {forwarder && (
             <p data-testid="location-forwarder-note" className="text-xs text-muted-foreground">
               {located.withForwarder > 0
@@ -238,7 +283,7 @@ export function GoodsLocationCards({
               data-testid="location-products-toggle"
               aria-expanded={allProducts}
               onClick={() => setAllProducts((v) => !v)}
-              className="mt-2 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-card text-sm font-medium text-primary hover:bg-muted sm:hidden"
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card text-sm font-semibold text-foreground hover:bg-muted sm:hidden"
             >
               {allProducts ? t('seeLess') : t('seeMore', { count: located.products.length - PHONE_FIRST_PRODUCTS })}
               <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${allProducts ? 'rotate-180' : ''}`} />
@@ -255,7 +300,7 @@ export function GoodsLocationCards({
               key={f.cycleId}
               data-testid="location-from-cycle"
               data-cycle={f.cycleCode}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-3.5 py-2.5 text-sm"
             >
               <ArrowRightLeft className="h-4 w-4 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />
               <span className="font-medium text-foreground">
@@ -290,42 +335,35 @@ export function GoodsLocationCards({
   );
 }
 
-/**
- * The section above, traced, for the cycle page while the cycle loads: the
- * heading, a tile per stage (eight on a China route, six on a UAE one — the
- * caller says which, from the cycle list it came from; China when it cannot)
- * with its real label, and a line per product with a name and two chips. Only
- * the figures and names wait.
- */
-export function GoodsLocationSkeleton({ direct = false, products = 2 }: { direct?: boolean; products?: number }) {
+/** The card above while the cycle loads: its real title, the bar, a few stages and a bar per product. */
+export function GoodsLocationSkeleton({ products = 4 }: { products?: number }) {
   const t = useTranslations('goodsLocation');
-  const places = placesFor(direct, { moved: 0 });
   return (
-    <section aria-hidden="true" className="space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">{t('title')}</h2>
-      <div className={TILE_GRID}>
-        {places.map((place) => (
-          <div
-            key={place}
-            data-testid="skeleton-row"
-            className={`min-w-0 rounded-xl border border-t-[3px] border-border ${STAGE[place].edge} bg-card px-3 py-2.5`}
-          >
-            <p className="text-xs font-medium text-muted-foreground">{t(place)}</p>
-            <SkeletonText size="xl" className="w-10" lineClassName="mt-0.5" />
-          </div>
+    <section aria-hidden="true" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="apex-heading text-xl leading-tight font-extrabold text-foreground">{t('title')}</h2>
+        <SkeletonText className="w-20" />
+      </div>
+      <Skeleton className="h-11.5 w-full rounded-lg" />
+      <div className="flex flex-wrap gap-2">
+        {repeat(3, (i) => (
+          <Skeleton key={i} className="h-7 w-28 rounded-full" />
         ))}
       </div>
-      <ul className="divide-y divide-border rounded-xl border border-border bg-card px-3">
-        {repeat(products, (i) => (
-          <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
-            <SkeletonText className="w-40" />
-            <div className="flex gap-1.5">
-              <Skeleton className="h-5 w-16 rounded-full" />
-              <Skeleton className="h-5 w-20 rounded-full" />
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-4 @2xl:grid-cols-2">
+          {repeat(products, (i) => (
+            <div key={i} data-testid="skeleton-row" className="space-y-1.5">
+              <div className="flex justify-between gap-3">
+                <SkeletonText className="w-40" />
+                <SkeletonText size="xs" className="w-20" />
+              </div>
+              <Skeleton className="h-3 w-full rounded-md" />
+              <SkeletonText size="xs" className="w-32" />
             </div>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

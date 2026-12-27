@@ -168,7 +168,6 @@ export function ContractsList({ customerId }: { customerId?: string }) {
 
   const empty = (
     <EmptyState
-      size={scoped ? 'compact' : 'default'}
       icon={FileSignature}
       title={scoped ? t('noneForShop') : t('none')}
       description={t('emptyHint')}
@@ -181,14 +180,14 @@ export function ContractsList({ customerId }: { customerId?: string }) {
       <ListCapNotice capped={capped} count={items.length} />
 
       {!isLoading && rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card" data-testid="contracts-empty">
+        <div className={cn('rounded-xl border border-border bg-card', !scoped && 'border-dashed')} data-testid="contracts-empty">
           {empty}
         </div>
       ) : scoped ? (
         isLoading ? (
-          <SkeletonRegion className="space-y-3">
+          <SkeletonRegion className={SHOP_LIST}>
             {repeat(SKELETON_ROWS, (i) => (
-              <div key={i} data-testid="skeleton-row" className="rounded-xl border border-s-[3px] border-border border-s-border bg-card p-4">
+              <div key={i} data-testid="skeleton-row" className="p-4 sm:px-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="space-y-1.5">
                     <SkeletonText className="w-32" />
@@ -204,27 +203,17 @@ export function ContractsList({ customerId }: { customerId?: string }) {
             ))}
           </SkeletonRegion>
         ) : (
-          <ul className="space-y-3">
+          <ul className={SHOP_LIST}>
             {rows.map((p) => {
               const standing = contractStanding(p);
-              const total = Number(p.totalEgp);
-              const paidVal = Number(p.paidEgp);
-              const pct = total > 0 ? Math.min(100, Math.max(0, Math.round((paidVal / total) * 100))) : 0;
-              const sideRule =
-                standing === 'overdue'
-                  ? 'border-s-chip-destructive'
-                  : standing === 'paid'
-                    ? 'border-s-chip-success'
-                    : 'border-s-chip-info';
+              const pct = paidPercent(p);
               return (
                 <li
                   key={p.id}
                   data-testid="contract-card"
                   data-standing={standing}
                   onClick={() => open(p)}
-                  className={`rounded-xl border border-s-[3px] border-border bg-card p-4 transition-all ${sideRule} ${
-                    p.saleOrder ? 'cursor-pointer hover:border-primary/45 hover:shadow-sm' : ''
-                  }`}
+                  className={cn('p-4 sm:px-5', p.saleOrder && 'cursor-pointer hover:bg-muted/50')}
                 >
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0 space-y-1">
@@ -359,6 +348,9 @@ function CancelPlanDialog({
     />
   );
 }
+
+/** One shop's contracts, on its page: rows of one card, as the page's other tabs. */
+const SHOP_LIST = 'divide-y divide-border overflow-hidden rounded-xl border border-border bg-card';
 
 const GRID = 'grid gap-4 md:grid-cols-2';
 

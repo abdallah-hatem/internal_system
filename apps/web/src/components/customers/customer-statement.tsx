@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Download, FileText, Printer } from '@/components/ui/icons';
+import { Download, Printer } from '@/components/ui/icons';
 
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
@@ -16,7 +16,9 @@ import { LatinText } from '@/components/ui/latin-text';
 import { DateRangeFilter, type DayRange } from '@/components/ui/date-range-filter';
 import { isolateCodes } from '@/components/layout/isolate-codes';
 import { LoadingStatus, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
-import { DataTable, DataTableSkeletonRow, PAPER_FIT, SCREEN_ONLY, cellPadding, type Column } from '@/components/ui/data-table';
+import { DataTable, PAPER_FIT, cellPadding, type Column } from '@/components/ui/data-table';
+import { STAT_CURRENCY } from '@/components/ui/stat-head';
+import { cn } from '@/lib/utils';
 
 /** One row of `GET /customers/:id/statement` (api common/customer-statement.ts). */
 export interface StatementRow {
@@ -51,44 +53,28 @@ export interface Statement {
 /** A calendar day at noon UTC, so no browser timezone can move it a day. */
 const noon = (day: string) => `${day}T12:00:00Z`;
 
-const KIND_ACCENT: Record<StatementRow['kind'], { dot: string; rule: string }> = {
-  SALE: { dot: 'bg-chip-info', rule: 'border-s-chip-info' },
-  PAYMENT: { dot: 'bg-chip-success', rule: 'border-s-chip-success' },
-  RETURN: { dot: 'bg-chip-stock', rule: 'border-s-chip-stock' },
-  REVERSAL: { dot: 'bg-chip-warning', rule: 'border-s-chip-warning' },
-  ADJUSTMENT: { dot: 'bg-chip-primary', rule: 'border-s-chip-primary' },
+const KIND_DOT: Record<StatementRow['kind'], string> = {
+  SALE: 'bg-chip-info',
+  PAYMENT: 'bg-chip-success',
+  RETURN: 'bg-chip-stock',
+  REVERSAL: 'bg-chip-warning',
+  ADJUSTMENT: 'bg-chip-primary',
 };
 
 /** Movements a statement's skeleton shows before the real ones arrive. */
 const SKELETON_ROWS = 4;
 
-// ─── Skeletons ────────────────────────────────────────────────────────
-// The table's skeleton rows are drawn by DataTable from each column's
-// `skeleton`, the opening and closing lines with them; the phone's cards
-// below are traced by hand. Change the real ones, change these.
+const TOOL =
+  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10';
 
-function StatementCardSkeleton() {
+/** One moment of the story: its dot, and the line down to the one before it. */
+function Moment({ dot, testId, kind, children }: { dot: string; testId: string; kind?: string; children: ReactNode }) {
   return (
-    <div data-testid="skeleton-row" className="rounded-lg border border-border px-3 py-2">
-      <div className="flex items-start justify-between gap-3">
-        <SkeletonText className="w-40" />
-        <SkeletonText className="w-20" />
-      </div>
-      <div className="mt-1 flex items-center justify-between">
-        <SkeletonText size="xs" className="w-20" />
-        <SkeletonText size="xs" className="w-28" />
-      </div>
-    </div>
-  );
-}
-
-/** The opening and closing bars of the phone's list. */
-function StatementTotalSkeleton() {
-  return (
-    <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2">
-      <SkeletonText className="w-24 bg-background" />
-      <SkeletonText className="w-24 bg-background" />
-    </div>
+    <li data-testid={testId} data-kind={kind} className="group relative ps-6 pb-4 last:pb-0">
+      <span aria-hidden="true" className="absolute start-[5px] top-5 bottom-0 w-0.5 bg-border group-last:hidden" />
+      <span aria-hidden="true" className={cn('absolute start-0 top-1.5 size-3 rounded-full', dot)} />
+      {children}
+    </li>
   );
 }
 
@@ -96,8 +82,9 @@ function StatementTotalSkeleton() {
  * A shop's statement of account (BUSINESS_LOGIC §7b, I2 2026-10-11): pick the
  * days, read the opening balance, every sale, payment, return and reversal
  * with the balance after it, and the closing balance — which for a range
- * running to today is the balance tile above it. Printed on A4 through the
- * app's print stylesheet, or taken out as a CSV.
+ * running to today is the balance tile above it. On screen it is a story, the
+ * newest first (owner 2026-12-27); on A4, through the app's print stylesheet,
+ * a table from the oldest down. Or taken out as a CSV.
  *
  * The figures are the server's. Nothing here adds them up: a running balance
  * worked out twice is two answers to one question (CLAUDE.md §11).
@@ -161,24 +148,27 @@ export function CustomerStatement({
     return t('allDates');
   })();
 
-  /** What a row says, in the reader's words. */
+  /** What a row is, and the rest of what is known about it, in the reader's words. */
+  const words = (row: StatementRow): { title: string; details: string[] } => {
+    const details: string[] = [];
+    let title: string;
+    if (row.kind === 'SALE') title = t('kind.SALE', { order: row.reference ?? '' });
+    else if (row.kind === 'RETURN') {
+      title = t('kind.RETURN', { reference: row.reference ?? '' });
+      details.push(row.method === 'CASH' ? t('refundCash') : t('refundCredit'));
+      // A price lowered after the sale (§4, 2026-10-22): on the order it lowered.
+    } else if (row.kind === 'ADJUSTMENT') title = t('kind.ADJUSTMENT');
+    else {
+      title = [t(`kind.${row.kind}`), row.method && codeLabel('paymentMethod', row.method)].filter(Boolean).join(' · ');
+      if (row.reference) details.push(row.reference);
+    }
+    if (row.kind !== 'SALE' && row.orders.length) details.push(t('onOrders', { orders: row.orders.join(', ') }));
+    if (row.unapplied) details.push(t('unapplied', { amount: formatAmount(row.unapplied) }));
+    return { title, details };
+  };
   const describe = (row: StatementRow): string => {
-    const parts: string[] = [];
-    if (row.kind === 'SALE') parts.push(t('kind.SALE', { order: row.reference ?? '' }));
-    if (row.kind === 'RETURN') {
-      parts.push(t('kind.RETURN', { reference: row.reference ?? '' }));
-      parts.push(row.method === 'CASH' ? t('refundCash') : t('refundCredit'));
-    }
-    // A price lowered after the sale (§4, 2026-10-22): on the order it lowered.
-    if (row.kind === 'ADJUSTMENT') parts.push(t('kind.ADJUSTMENT'));
-    if (row.kind === 'PAYMENT' || row.kind === 'REVERSAL') {
-      parts.push(t(`kind.${row.kind}`));
-      if (row.method) parts.push(codeLabel('paymentMethod', row.method));
-      if (row.reference) parts.push(row.reference);
-    }
-    if (row.kind !== 'SALE' && row.orders.length) parts.push(t('onOrders', { orders: row.orders.join(', ') }));
-    if (row.unapplied) parts.push(t('unapplied', { amount: formatAmount(row.unapplied) }));
-    return parts.join(' · ');
+    const { title, details } = words(row);
+    return [title, ...details].join(' · ');
   };
 
   const debit = (row: StatementRow) => (Number(row.effect) > 0 ? row.effect : null);
@@ -212,77 +202,63 @@ export function CustomerStatement({
   const amountCell = (value: string | null) =>
     value === null ? <span className="text-muted-foreground">—</span> : <Money value={value} currency="EGP" />;
 
-  // Profit (owner 2026-10-23): green made, red lost, "—" for cash moving. The
-  // server's figure, never summed here; on screen only — a printed statement
-  // may go to the shop, so paper, the PDF and the CSV never carry it (GUESS).
+  // Profit (owner 2026-10-23): green made, red lost. The server's figure,
+  // never summed here; on screen only — a printed statement may go to the
+  // shop, so paper and the CSV never carry it (GUESS).
   const profitTone = (value: string) => (Number(value) < 0 ? 'text-destructive' : Number(value) > 0 ? 'text-success' : '');
-  const profitCell = (value: string | null | undefined) =>
-    value == null ? (
-      <span className="text-muted-foreground">—</span>
-    ) : (
-      <Money value={value} currency="EGP" className={profitTone(value)} />
-    );
-  const hasProfit = data?.profit !== undefined;
+  const profitOf = (value: string, testId: string) => (
+    <span data-testid={testId}>
+      <Money value={value} currency="EGP" className={cn('font-semibold tabular-nums', profitTone(value))} />
+    </span>
+  );
 
-  // One table for the statement and its skeleton (components/ui/data-table.tsx):
-  // date, description, debit, credit, balance. The amounts fit
+  /** "Owes 9,440.00 EGP", or "We owe them …" for a customer in credit. */
+  const owes = (balance: string) =>
+    t.rich(Number(balance) < 0 ? 'weOweAfter' : 'owesAfter', {
+      amount: () => <Money value={Math.abs(Number(balance))} currency="EGP" className="tabular-nums" />,
+    });
+
+  // The paper's table (components/ui/data-table.tsx): date, description,
+  // debit, credit, balance. The amounts fit
   // "123,456.00 EGP" and never cut; the description takes what is left and,
   // on a statement that may be printed, wraps in full rather than being cut.
   // On A4 (186mm) the four fixed columns leave the description about 200px.
   const columns: Column<StatementRow>[] = [
     {
       key: 'date', header: t('date'), width: '7rem', kind: 'value', className: 'text-xs text-muted-foreground',
-      skeleton: { kind: 'text', size: 'xs', share: 'w-3/4' }, cell: (row) => formatDate(noon(row.date)),
+      cell: (row) => formatDate(noon(row.date)),
     },
-    // The branch on every row (§7, 2026-10-25): one for a sale, several for a
-    // payment spread across branches, a dash for an order on the owner.
-    ...(showBranches
-      ? [
-          {
-            key: 'branch', header: tb('column'), width: '7rem', kind: 'label',
-            className: 'text-xs text-foreground',
-            cellProps: () => ({ 'data-testid': 'statement-branch' }),
-            cell: (row: StatementRow) => (row.branches?.length ? <LatinText>{row.branches.join(', ')}</LatinText> : '—'),
-          } satisfies Column<StatementRow>,
-        ]
-      : []),
     {
       // A record code stays whole and moves to the next line, unless it is
       // longer than the column (a bank reference on A4): then it breaks inside
       // rather than running over the debit beside it.
       key: 'description', header: t('description'), width: 'auto',
       className: 'break-words text-foreground [&_bdi]:inline-block [&_bdi]:max-w-full [&_bdi]:whitespace-normal [&_bdi]:[overflow-wrap:anywhere]',
+      // The branch on every row (§7, 2026-10-25) sits under it: a column of its
+      // own left the description one letter wide on A4.
       cell: (row) => (
-        <span className="inline-flex items-start gap-2">
-          <span
-            aria-hidden="true"
-            className={`mt-1.5 size-2 shrink-0 rounded-full print:hidden ${KIND_ACCENT[row.kind]?.dot ?? 'bg-muted-foreground'}`}
-          />
-          <span className="min-w-0">{isolateCodes(describe(row))}</span>
-        </span>
+        <>
+          {isolateCodes(describe(row))}
+          {showBranches && (
+            <span data-testid="statement-paper-branch" className="block text-xs text-muted-foreground">
+              {tb('column')}: {row.branches?.length ? <LatinText>{row.branches.join(', ')}</LatinText> : '—'}
+            </span>
+          )}
+        </>
       ),
     },
     {
       key: 'debit', header: t('debit'), width: '8rem', kind: 'value', align: 'end',
-      skeleton: { kind: 'text', share: 'w-2/3' }, cell: (row) => amountCell(debit(row)),
+      cell: (row) => amountCell(debit(row)),
     },
     {
       key: 'credit', header: t('credit'), width: '8rem', kind: 'value', align: 'end', className: 'text-foreground',
-      skeleton: { kind: 'text', share: 'w-2/3' }, cell: (row) => amountCell(credit(row)),
+      cell: (row) => amountCell(credit(row)),
     },
     {
       key: 'balance', header: t('balance'), width: '8.5rem', kind: 'value', align: 'end', className: 'font-medium',
-      skeleton: { kind: 'text', share: 'w-3/4' }, cell: (row) => <Money value={row.balance} />,
+      cell: (row) => <Money value={row.balance} />,
     },
-    ...(hasProfit || isLoading
-      ? [
-          {
-            key: 'profit', header: t('profit'), width: '8.5rem', kind: 'value', align: 'end', screenOnly: true,
-            cellProps: () => ({ 'data-testid': 'statement-profit' }),
-            skeleton: { kind: 'text', share: 'w-2/3' }, cell: (row: StatementRow) => profitCell(row.profit),
-          } satisfies Column<StatementRow>,
-        ]
-      : []),
   ];
   const pad = cellPadding('compact');
   const money = `${pad} whitespace-nowrap text-end tabular-nums`;
@@ -311,45 +287,26 @@ export function CustomerStatement({
         <p className="text-xs text-muted-foreground">{t('printedOn', { date: formatDate(new Date().toISOString()) })}</p>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3 print:hidden">
-        <div className="min-w-0">
-          <h2 id="statement-heading" className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <FileText className="h-4 w-4 text-muted-foreground" />
-            {t('title')}
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t('hint')}</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            data-testid="statement-print"
-            onClick={() => window.print()}
-            disabled={!data}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
-          >
+      <h2 id="statement-heading" className="sr-only print:hidden">
+        {t('title')}
+      </h2>
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        <DateRangeFilter idPrefix="statement" value={range} onChange={setRange} busy={reloading} />
+        {branchName && (
+          <span className="inline-flex max-w-full items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            <LatinText>{branchName}</LatinText>
+          </span>
+        )}
+        <div className="ms-auto flex gap-2">
+          <button type="button" data-testid="statement-print" onClick={() => window.print()} disabled={!data} className={TOOL}>
             <Printer className="h-4 w-4" />
             {tc('print')}
           </button>
-          <button
-            type="button"
-            data-testid="statement-export"
-            onClick={exportCsv}
-            disabled={!data}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 sm:min-h-0"
-          >
+          <button type="button" data-testid="statement-export" onClick={exportCsv} disabled={!data} className={TOOL}>
             <Download className="h-4 w-4" />
             {tc('export')}
           </button>
         </div>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
-        <DateRangeFilter idPrefix="statement" value={range} onChange={setRange} busy={reloading} />
-        {branchName && (
-          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-            <LatinText>{branchName}</LatinText>
-          </span>
-        )}
       </div>
 
       {error && (
@@ -359,66 +316,131 @@ export function CustomerStatement({
       )}
 
       {isLoading ? (
-        <div>
+        <div className="print:hidden">
           <LoadingStatus />
-          {/* The table's own header over skeleton rows; cards on a phone. */}
-          <DataTable
-            className="hidden sm:block"
-            frame="none"
-            density="compact"
-            isLoading
-            skeletonRows={SKELETON_ROWS}
-            rows={[]}
-            rowKey={() => ''}
-            columns={columns}
-            beforeRows={<DataTableSkeletonRow testId="skeleton-total" className="bg-muted/60" columns={columns} density="compact" />}
-            afterRows={<DataTableSkeletonRow testId="skeleton-total" className="border-t-2 border-border" columns={columns} density="compact" />}
-          />
-          <SkeletonGroup className="space-y-2 sm:hidden">
-            <StatementTotalSkeleton />
-            {repeat(SKELETON_ROWS, (i) => <StatementCardSkeleton key={i} />)}
-            <StatementTotalSkeleton />
+          <SkeletonGroup className="space-y-5">
+            <div data-testid="skeleton-total" className="rounded-lg bg-muted px-4 py-3">
+              <SkeletonText className="w-32 bg-background" />
+              <SkeletonText size="xs" className="w-56 max-w-full bg-background" lineClassName="mt-1" />
+            </div>
+            {repeat(SKELETON_ROWS, (i) => (
+              <div key={i} data-testid="skeleton-row" className="ps-6">
+                <div className="flex justify-between gap-3">
+                  <SkeletonText className="w-40" />
+                  <SkeletonText className="w-24" />
+                </div>
+                <div className="mt-0.5 flex justify-between gap-3">
+                  <SkeletonText size="xs" className="w-20" />
+                  <SkeletonText size="xs" className="w-28" />
+                </div>
+              </div>
+            ))}
           </SkeletonGroup>
         </div>
       ) : data ? (
         <div aria-busy={reloading}>
-          {/* S&F Apex KPI summary strip (screen only) */}
-          <div className={`mb-4 grid grid-cols-2 gap-3 print:hidden ${hasProfit ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4'}`}>
-            <div className="rounded-xl border border-border bg-background/50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('opening')}</p>
-              <div className="mt-1 text-sm font-bold text-foreground">
-                <Money value={data.openingBalance} currency="EGP" />
+          <div className={cn('print:hidden', reloading && 'opacity-60')} data-testid="statement-cards">
+            {/* Where it ends: the balance, and what the dates came to. */}
+            <div data-testid="statement-closing" className="mb-4 rounded-lg bg-muted px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <p className="text-sm font-bold text-foreground">{t('closing')}</p>
+                <p
+                  data-testid="statement-closing-balance"
+                  className={cn(
+                    'ms-auto font-display text-2xl font-extrabold whitespace-nowrap tabular-nums',
+                    Number(data.closingBalance) > 0 ? 'text-info' : 'text-success',
+                  )}
+                >
+                  <Money value={data.closingBalance} currency="EGP" currencyClassName={STAT_CURRENCY} />
+                </p>
               </div>
+              <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+                {[
+                  { key: 'debits', label: t('debit'), value: <Money value={data.debits} currency="EGP" className="font-semibold tabular-nums" /> },
+                  { key: 'credits', label: t('credit'), value: <Money value={data.credits} currency="EGP" className="font-semibold tabular-nums" /> },
+                  ...(data.profit !== undefined
+                    ? [{ key: 'profit', label: t('profitTotal'), value: profitOf(data.profit, 'statement-closing-profit') }]
+                    : []),
+                ].map((f) => (
+                  <div key={f.key} className="flex flex-wrap gap-x-1.5">
+                    <dt className="text-muted-foreground">{f.label}</dt>
+                    <dd className="text-foreground">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-            <div className="rounded-xl border border-border bg-background/50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('debit')}</p>
-              <div className="mt-1 text-sm font-bold text-foreground">
-                <Money value={data.debits} currency="EGP" />
-              </div>
-            </div>
-            <div className="rounded-xl border border-border bg-background/50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('credit')}</p>
-              <div className="mt-1 text-sm font-bold text-success">
-                <Money value={data.credits} currency="EGP" />
-              </div>
-            </div>
-            <div className="rounded-xl border border-border bg-background/50 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('closing')}</p>
-              <div className={`mt-1 text-sm font-bold ${Number(data.closingBalance) > 0 ? 'text-info' : 'text-success'}`}>
-                <Money value={data.closingBalance} currency="EGP" />
-              </div>
-            </div>
-            {hasProfit && (
-              <div className="col-span-2 rounded-xl border border-border bg-background/50 p-3 sm:col-span-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('profit')}</p>
-                <div className="mt-1 text-sm font-bold">{profitCell(data.profit)}</div>
-              </div>
-            )}
+
+            {data.rows.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t('empty')}</p>}
+
+            <ol>
+              {/* The newest first. The order the API gave decides between two on one day. */}
+              {data.rows
+                .map((row, i) => {
+                  const { title, details } = words(row);
+                  const effect = Number(row.effect);
+                  return (
+                    <Moment
+                      key={`${row.kind}-${row.reference}-${i}`}
+                      testId="statement-row"
+                      kind={row.kind}
+                      dot={KIND_DOT[row.kind] ?? 'bg-muted-foreground'}
+                    >
+                      <div className="flex items-baseline justify-between gap-3 text-sm font-bold">
+                        <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{isolateCodes(title)}</span>
+                        <span
+                          className={cn(
+                            'shrink-0 whitespace-nowrap tabular-nums',
+                            effect > 0 ? 'text-info' : effect < 0 ? 'text-success' : 'text-muted-foreground',
+                          )}
+                        >
+                          {effect === 0 ? (
+                            '—'
+                          ) : (
+                            <bdi dir="ltr">
+                              {effect > 0 && '+'}
+                              <Money value={row.effect} currency="EGP" />
+                            </bdi>
+                          )}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-muted-foreground">
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {formatDate(noon(row.date))}
+                          {showBranches && (
+                            <span data-testid="statement-branch">
+                              {' · '}
+                              {row.branches?.length ? <LatinText>{row.branches.join(', ')}</LatinText> : tb('noBranch')}
+                            </span>
+                          )}
+                          {details.length > 0 && <> · {isolateCodes(details.join(' · '))}</>}
+                        </span>
+                        <span className="ms-auto flex flex-wrap justify-end gap-x-3">
+                          {row.profit != null && (
+                            <span className="whitespace-nowrap">
+                              {t('profit')} {profitOf(row.profit, 'statement-profit')}
+                            </span>
+                          )}
+                          <span className="whitespace-nowrap">{owes(row.balance)}</span>
+                        </span>
+                      </div>
+                    </Moment>
+                  );
+                })
+                .reverse()}
+              <Moment testId="statement-opening" dot="border-2 border-muted-foreground bg-card">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-bold text-foreground">{t('opening')}</span>
+                  <Money value={data.openingBalance} currency="EGP" className="shrink-0 font-semibold whitespace-nowrap tabular-nums" />
+                </div>
+                {data.from && <p className="mt-0.5 text-[13px] text-muted-foreground">{formatDate(noon(data.from))}</p>}
+              </Moment>
+            </ol>
+            <p className="mt-4 text-xs text-muted-foreground">{t('hint')}</p>
           </div>
 
-          {/* From sm up, and always on paper: one table, money end-aligned. */}
+          {/* On paper: one table from the oldest down, money end-aligned. */}
           <DataTable
-            className="hidden sm:block print:block"
+            className="hidden print:block"
             frame="none"
             density="compact"
             autoMin="10rem"
@@ -427,91 +449,30 @@ export function CustomerStatement({
             tableTestId="statement-table"
             rows={data.rows}
             rowKey={(row, i) => `${row.kind}-${row.reference}-${i}`}
-            rowProps={(row) => ({ 'data-testid': 'statement-row', 'data-kind': row.kind })}
+            rowProps={(row) => ({ 'data-testid': 'statement-paper-row', 'data-kind': row.kind })}
             empty={<p className="py-4 text-center text-sm text-muted-foreground">{t('empty')}</p>}
             beforeRows={
-              <tr data-testid="statement-opening" className="bg-muted/50 font-medium">
+              <tr className="bg-muted/50 font-medium">
                 <td className={`${pad} whitespace-nowrap text-xs text-muted-foreground`}>{data.from ? formatDate(noon(data.from)) : '—'}</td>
-                {showBranches && <td className={pad} />}
                 <td className={pad}>{t('opening')}</td>
                 <td className={pad} />
                 <td className={pad} />
                 <td className={money}><Money value={data.openingBalance} /></td>
-                {hasProfit && <td className={`${pad} ${SCREEN_ONLY}`} />}
               </tr>
             }
             afterRows={
-              <tr data-testid="statement-closing" className="border-t-2 border-border bg-muted/40 font-bold">
+              <tr className="border-t-2 border-border bg-muted/40 font-bold">
                 <td className={`${pad} whitespace-nowrap text-xs text-muted-foreground`}>{data.to ? formatDate(noon(data.to)) : '—'}</td>
-                {showBranches && <td className={pad} />}
                 <td className={pad}>{t('closing')}</td>
                 <td className={money}><Money value={data.debits} /></td>
                 <td className={`${money} text-foreground`}><Money value={data.credits} /></td>
-                <td data-testid="statement-closing-balance" className={money}>
+                <td data-testid="statement-paper-closing-balance" className={money}>
                   <Money value={data.closingBalance} />
                 </td>
-                {hasProfit && (
-                  <td data-testid="statement-closing-profit" className={`${money} ${SCREEN_ONLY}`} title={t('profitTotal')}>
-                    {profitCell(data.profit)}
-                  </td>
-                )}
               </tr>
             }
             columns={columns}
           />
-
-          {/* A phone: one card per row, the balance on its own line. */}
-          <div className="space-y-2 sm:hidden print:hidden" data-testid="statement-cards">
-            <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm font-medium">
-              <span>{t('opening')}</span>
-              <Money value={data.openingBalance} />
-            </div>
-            {data.rows.map((row, i) => (
-              <div
-                key={`${row.kind}-${row.reference}-${i}`}
-                className={`rounded-lg border border-s-[3px] border-border bg-card px-3 py-2 text-sm ${KIND_ACCENT[row.kind]?.rule ?? 'border-s-border'}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 text-foreground">{isolateCodes(describe(row))}</span>
-                  <span className={`shrink-0 whitespace-nowrap tabular-nums ${Number(row.effect) < 0 ? 'text-foreground' : ''}`}>
-                    {Number(row.effect) === 0 ? '—' : <Money value={row.effect} />}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>
-                    {formatDate(noon(row.date))}
-                    {showBranches && row.branches?.length ? (
-                      <>
-                        {' · '}
-                        <LatinText>{row.branches.join(', ')}</LatinText>
-                      </>
-                    ) : null}
-                  </span>
-                  <span>
-                    {t('balance')}: <Money value={row.balance} className="font-medium text-foreground" />
-                  </span>
-                </div>
-                {hasProfit && row.profit != null && (
-                  <div data-testid="statement-card-profit" className="mt-0.5 flex justify-end text-xs text-muted-foreground">
-                    <span>
-                      {t('profit')}: {profitCell(row.profit)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            ))}
-            {data.rows.length === 0 && <p className="py-3 text-center text-sm text-muted-foreground">{t('empty')}</p>}
-            <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm font-semibold">
-              <span>{t('closing')}</span>
-              <Money value={data.closingBalance} />
-            </div>
-            {hasProfit && (
-              <div data-testid="statement-card-closing-profit" className="flex items-center justify-between px-3 text-sm">
-                <span className="text-muted-foreground">{t('profitTotal')}</span>
-                {profitCell(data.profit)}
-              </div>
-            )}
-          </div>
         </div>
       ) : null}
     </section>

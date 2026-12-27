@@ -39,7 +39,6 @@ import { GoodsLocationCards, GoodsLocationSkeleton } from '@/components/cycles/g
 import { KeepOpenButton } from '@/components/cycles/keep-open-dialog';
 import { ProfitCard, ProfitCardSkeleton, type CycleProfit } from '@/components/cycles/profit-card';
 import { RemainderPanel, RemainderPanelSkeleton } from '@/components/cycles/remainder-panel';
-import { TakeMoneyCard, TakeMoneyCardSkeleton } from '@/components/cycles/take-money-card';
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
 import { PaidByFriend } from '@/components/lenders/paid-by-friend';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
@@ -288,19 +287,19 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
       {/* Tab Content */}
       <div role="tabpanel" aria-labelledby={`cycle-tab-${tab}`}>
         {tab === 'overview' && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-            <div className="space-y-6">
-              <GoodsLocationCards
-                originType={cycle.originType}
-                shipment={shipment}
-                batches={batches}
-                transfers={transfers}
-              />
+          <div className="space-y-6">
+            <GoodsLocationCards
+              originType={cycle.originType}
+              shipment={shipment}
+              batches={batches}
+              transfers={transfers}
+            />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
               <ProfitCard figure={profitFigure} />
-            </div>
-            <div className="space-y-6">
-              <TimelineCard cycleId={cycle.id} compact onViewAll={() => setTab('timeline')} />
-              <CycleTransfersSection cycleId={cycle.id} />
+              <div className="space-y-6">
+                <TimelineCard cycleId={cycle.id} compact onViewAll={() => setTab('timeline')} />
+                <CycleTransfersSection cycleId={cycle.id} />
+              </div>
             </div>
           </div>
         )}
@@ -320,7 +319,6 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
                 scrollTo(financingRef.current);
               }}
             />
-            <TakeMoneyCard cycleId={cycle.id} />
             {orders.length > 0 && (
               <div ref={financingRef} className="scroll-mt-4 overflow-hidden rounded-xl border border-t-[3px] border-border border-t-chip-warning bg-card p-5">
                 <PaidByFriend
@@ -433,14 +431,14 @@ function CycleDetailSkeleton({
 
       {/* Tab-matching skeleton body */}
       {tab === 'overview' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-          <div className="space-y-6">
-            <GoodsLocationSkeleton direct={direct} />
+        <div className="space-y-6">
+          <GoodsLocationSkeleton />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
             <ProfitCardSkeleton />
-          </div>
-          <div className="space-y-6">
-            <TimelineCardSkeleton compact />
-            <CycleTransfersSkeleton />
+            <div className="space-y-6">
+              <TimelineCardSkeleton compact />
+              <CycleTransfersSkeleton />
+            </div>
           </div>
         </div>
       )}
@@ -448,7 +446,6 @@ function CycleDetailSkeleton({
       {tab === 'money' && (
         <div className="space-y-6">
           <FundingCardSkeleton />
-          <TakeMoneyCardSkeleton />
           <div className="flex items-center justify-between rounded-xl border border-t-[3px] border-border border-t-chip-warning bg-card p-5">
             <SkeletonText className="w-32" /><Skeleton className="h-8 w-24 rounded-lg" />
           </div>

@@ -1,12 +1,13 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { Money } from '@/components/ui/money';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { EXCHANGE_TONE, ExchangeAmount, exchangeResult } from '@/components/lenders/exchange-result';
-import { EffectPanel, EffectRow } from '@/components/ui/form-parts';
+import { QtyList } from '@/components/ui/form-parts';
 import { cn } from '@/lib/utils';
 
 /**
@@ -16,6 +17,9 @@ import { cn } from '@/lib/utils';
  * repayments the card's figure sums, so the rows add up to it exactly; this
  * only lays them out: per friend's payment, one sentence of how it works,
  * then each repayment with its rate against his.
+ *
+ * The net leads, large, then the rate borrowed at beside the rate repaid at
+ * ("Figures on top", owner 2026-12-27).
  */
 export interface ExchangeBreakdown {
   financingId: string;
@@ -57,84 +61,106 @@ export function ExchangeBreakdownDialog({
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
   // A rate as entered, at least two places: 15.2 reads 15.20, 15.0443 stays.
-  const rate = (v: string) => <bdi dir="ltr">{formatNumber(num(v), { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</bdi>;
+  const rate = (v: string | number) => <bdi dir="ltr">{formatNumber(num(v), { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</bdi>;
+
+  const net = exchangeResult(totalEgp);
 
   return (
     <Dialog
-      size="xl"
       data-testid="exchange-breakdown"
-      title={t('title', { friends })}
+      title={t('title')}
+      subtitle={t('subtitle', { friends })}
       onClose={onClose}
       footer={<DialogCancel onClick={onClose} label={tc('close')} />}
     >
       <div className="space-y-5 py-1">
-        {breakdown.map((f) => (
-          <section key={f.financingId} data-testid="exchange-financing" className="space-y-3">
-            <p data-testid="exchange-explain" className="text-sm text-muted-foreground">
-              {t.rich('explain', {
-                lender: () => <bdi className="font-medium text-foreground">{f.lender}</bdi>,
-                foreign: () => <Money value={f.amount} currency={f.currency} className="text-foreground" />,
-                rate: () => rate(f.fxRateToEgp),
-                cost: () => <Money value={f.amountEgp} className="text-foreground" />,
-                pounds: () => <Money value={f.repaidEgp} className="text-foreground" />,
-                currency: f.currency,
-              })}
-            </p>
-            <div className="divide-y divide-border rounded-xl border border-border text-sm">
-              <div
-                aria-hidden="true"
-                className="hidden grid-cols-[6.5rem_minmax(0,1fr)_5rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-3 px-3.5 py-2 text-xs text-muted-foreground sm:grid"
-              >
-                <span>{t('colDate')}</span>
-                <span className="text-end">{t('colPaid')}</span>
-                <span className="text-end">{t('colRate')}</span>
-                <span className="text-end">{t('colCleared')}</span>
-                <span className="text-end">{t('colDiff')}</span>
+        <div data-testid="exchange-total">
+          <p className="text-sm font-semibold text-muted-foreground">{t(net === 'loss' ? 'lost' : net === 'gain' ? 'gained' : 'noDifference')}</p>
+          <p className="font-display text-4xl leading-tight font-extrabold sm:text-[2.75rem]">
+            <ExchangeAmount diffEgp={totalEgp} />
+          </p>
+        </div>
+        {breakdown.map((f) => {
+          const rates = f.repayments.map((r) => num(r.rateToEgp));
+          const low = Math.min(...rates);
+          const high = Math.max(...rates);
+          return (
+            <section key={f.financingId} data-testid="exchange-financing" className="space-y-3">
+              {/* One friend is named in the title; with more, each says whose loan it is. */}
+              {breakdown.length > 1 && (
+                <h3 className="text-sm font-bold text-foreground [overflow-wrap:anywhere]">
+                  <bdi>{f.lender}</bdi>
+                </h3>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <RateBox testId="exchange-borrowed" label={t('borrowedAt')}>
+                  {rate(f.fxRateToEgp)}
+                </RateBox>
+                {rates.length > 0 && (
+                  <RateBox testId="exchange-repaid" label={t('repaidAt')}>
+                    {/* Repaid on several days: from the lowest rate to the highest. */}
+                    <bdi dir="ltr">
+                      {rate(low)}
+                      {high > low && <> – {rate(high)}</>}
+                    </bdi>
+                  </RateBox>
+                )}
               </div>
-              {f.repayments.map((r) => {
-                const diff = num(r.exchangeDifferenceEgp);
-                const values = {
-                  // Unsigned: the words say gained or lost; the colour is the card's.
-                  amount: () => (
-                    <Money value={Math.abs(diff)} className={cn('font-medium', EXCHANGE_TONE[exchangeResult(diff)])} />
-                  ),
-                  rate: () => rate(r.rateToEgp),
-                  his: () => rate(f.fxRateToEgp),
-                };
-                return (
-                  <div
-                    key={r.id}
-                    data-testid="exchange-row"
-                    data-result={diff < 0 ? 'gain' : diff > 0 ? 'loss' : 'none'}
-                    className="grid grid-cols-2 gap-x-3 gap-y-0.5 px-3.5 py-3 sm:grid-cols-[6.5rem_minmax(0,1fr)_5rem_minmax(0,1fr)_minmax(0,1.6fr)] sm:items-baseline"
-                  >
-                    <span className="text-xs text-muted-foreground tabular-nums sm:text-sm">{formatDate(r.paidOn)}</span>
-                    <Money value={r.amountEgp} className="text-end font-semibold tabular-nums text-foreground" />
-                    <span className="text-xs text-muted-foreground tabular-nums sm:text-end sm:text-sm sm:text-foreground">
-                      <span className="sm:hidden">{t('colRate')} </span>
-                      {rate(r.rateToEgp)}
-                    </span>
-                    <span className="text-end text-xs text-muted-foreground tabular-nums sm:text-sm sm:text-foreground">
-                      <span className="sm:hidden">{t('colCleared')} </span>
-                      <Money value={r.cleared} currency={f.currency} />
-                    </span>
-                    <span data-testid="exchange-row-diff" className="col-span-2 text-xs text-muted-foreground sm:col-span-1 sm:text-end">
-                      {t.rich(diff < 0 ? 'gain' : diff > 0 ? 'loss' : 'none', values)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-        <EffectPanel className="sm:min-h-0">
-          <EffectRow
-            testId="exchange-total"
-            label={<span className="font-semibold text-foreground">{t('total')}</span>}
-            value={<ExchangeAmount diffEgp={totalEgp} />}
-          />
-        </EffectPanel>
+              <p data-testid="exchange-explain" className="text-xs text-muted-foreground">
+                {t.rich('explain', {
+                  lender: () => <bdi className="font-medium text-foreground">{f.lender}</bdi>,
+                  foreign: () => <Money value={f.amount} currency={f.currency} className="text-foreground" />,
+                  rate: () => rate(f.fxRateToEgp),
+                  cost: () => <Money value={f.amountEgp} className="text-foreground" />,
+                  pounds: () => <Money value={f.repaidEgp} className="text-foreground" />,
+                  currency: f.currency,
+                })}
+              </p>
+              <QtyList>
+                {f.repayments.map((r) => {
+                  const diff = num(r.exchangeDifferenceEgp);
+                  const result = exchangeResult(diff);
+                  return (
+                    <li
+                      key={r.id}
+                      data-testid="exchange-row"
+                      data-result={result}
+                      className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3.5 py-3 text-sm"
+                    >
+                      <div className="min-w-0 flex-1 basis-44">
+                        <p className="font-semibold text-foreground">
+                          {t.rich('clearedAmount', { amount: () => <Money value={r.cleared} currency={f.currency} /> })}
+                        </p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {t.rich('paidOn', { day: formatDate(r.paidOn), amount: () => <Money value={r.amountEgp} /> })}
+                        </p>
+                        <p data-testid="exchange-row-diff" className="text-xs text-muted-foreground tabular-nums">
+                          {t.rich(result, {
+                            // Unsigned: the words say gained or lost; the colour is the card's.
+                            amount: () => <Money value={Math.abs(diff)} className={cn('font-medium', EXCHANGE_TONE[result])} />,
+                            rate: () => rate(r.rateToEgp),
+                            his: () => rate(f.fxRateToEgp),
+                          })}
+                        </p>
+                      </div>
+                      <ExchangeAmount diffEgp={diff} className="ms-auto font-semibold" />
+                    </li>
+                  );
+                })}
+              </QtyList>
+            </section>
+          );
+        })}
       </div>
     </Dialog>
+  );
+}
+
+function RateBox({ label, testId, children }: { label: ReactNode; testId: string; children: ReactNode }) {
+  return (
+    <div data-testid={testId} className="min-w-0 rounded-xl bg-muted p-3.5">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="font-display text-[1.75rem] leading-tight font-extrabold tabular-nums text-foreground">{children}</p>
+    </div>
   );
 }

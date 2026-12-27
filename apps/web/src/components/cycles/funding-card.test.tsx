@@ -373,20 +373,22 @@ describe('one Funding card, three sections in order', () => {
 });
 
 describe('production’s cycle 2 (2026-10-26)', () => {
-  it('reads 60,775 put in of a 120,000 target, with the bar, and each partner’s payments — Fares with a dash', async () => {
+  it('reads 60,775 put in of a 120,000 target, with the bar, and each partner’s payments — Fares with nothing yet', async () => {
     wrap();
-    expect(text(await screen.findByTestId('paid-of-target'))).toBe('60,775.00 EGP put in so far · 59,225.00 EGP to go');
-    expect(screen.getByTestId('funding-progress').getAttribute('aria-valuenow')).toBe('50');
+    expect(text(await screen.findByTestId('paid-of-target'))).toBe('60,775.00 EGP');
+    // Rounded down to a tenth: 50.65% of it.
+    expect(screen.getByTestId('funding-progress').getAttribute('aria-valuenow')).toBe('50.6');
+    expect(text(screen.getByTestId('funding-needed'))).toBe('50.6% of the target, 120,000.00 EGP. 59,225.00 EGP to go.');
     expect(text(screen.getByTestId('funding-target'))).toContain('Target 120,000.00 EGP');
     const rows = rowsOf('paid-row');
     expect(rows).toHaveLength(3);
     expect(text(rows[0])).toContain('Abdallah');
-    // Put in is what went into capital (owner 2026-12-02): nothing yet — a dash — and the
+    // Put in is what went into capital (owner 2026-12-02): nothing yet, and the
     // advance not drawn yet is the leftover line under his name, tied to this cycle.
-    expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('—');
+    expect(text(within(rows[0]).getByTestId('share-put-in'))).toBe('Nothing put in yet');
     expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in their account · for this cycle');
     expect(text(within(rows[1]).getByTestId('paid-leftover'))).toBe('10,000.00 EGP left in their account · for this cycle');
-    expect(text(within(rows[2]).getByTestId('paid-amount'))).toBe('—');
+    expect(text(within(rows[2]).getByTestId('share-put-in'))).toBe('Nothing put in yet');
     expect(within(rows[2]).queryByTestId('paid-leftover')).toBeNull();
     // The header still counts the undrawn money; the line under it says how it splits.
     expect(text(screen.getByTestId('paid-breakdown'))).toBe('Into capital 0.00 EGP · 60,775.00 EGP more left in partners’ accounts for this cycle');
@@ -405,37 +407,21 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     expect(pills.map((p) => p.getAttribute('data-short'))).toEqual(['false', 'true', 'true']);
   });
 
-  // UI audit M11 (2026-11-06): at 320 the pill took half the row and, never
-  // wrapping, ran back over "Contributed". On a phone it has the row's whole
-  // width on a line of its own; from md it is the Status column again.
-  it('money tied to no cycle is named under the amount: 50,775 paid for this cycle · 10,000 in his account; none without it', async () => {
+  // Owner 2026-11-14: "0.00 EGP paid for this cycle ·" said nothing — only
+  // the money that is there is named.
+  it.each(['en', 'ar'] as const)('money tied to no cycle is named on a line of its own, only for who has any (%s)', async (locale) => {
     const f = cycleTwo();
     f.partners[0] = { ...f.partners[0], availableEgp: '60775.00', ownAdvancesEgp: '50775.00', untiedEgp: '10000.00' };
     state.funding = f;
-    wrap();
-    const contributions = await screen.findByTestId('funding-contributions');
-    const rows = within(contributions).getAllByTestId('share-row');
-    expect(text(within(rows[0]).getByTestId('available-split'))).toBe('50,775.00 EGP paid for this cycle · 10,000.00 EGP in their account');
-    expect(within(rows[0]).getByTestId('available-split').getAttribute('title')).toBe(en.fundingCard.untiedTitle);
-    expect(within(rows[1]).queryByTestId('available-split')).toBeNull();
-    expect(within(rows[2]).queryByTestId('available-split')).toBeNull();
-    expect(screen.getAllByText(en.fundingCard.colFromAdvances).length).toBeGreaterThan(0);
-  });
-
-  // Owner 2026-11-14: "0.00 EGP paid for this cycle ·" said nothing — only
-  // the money in his account is named when nothing was paid for this cycle.
-  it.each(['en', 'ar'] as const)('with nothing paid for this cycle the split names only his untied money (%s)', async (locale) => {
-    const f = cycleTwo();
-    f.partners[0] = { ...f.partners[0], availableEgp: '137.74', ownAdvancesEgp: '0.00', untiedEgp: '137.74' };
-    state.funding = f;
     wrap(locale);
-    const contributions = await screen.findByTestId('funding-contributions');
-    const row = within(contributions).getAllByTestId('share-row')[0];
-    const want = locale === 'en' ? '137.74 EGP in their account' : '137.74 EGP في حسابه';
-    expect(text(within(row).getByTestId('available-split'))).toBe(want);
-    // The phone's line says the same, never the 0.00 part.
-    expect(text(row)).not.toContain(locale === 'en' ? 'paid for this cycle' : 'مدفوعة لهذه الدورة');
-    expect(text(row)).toContain(want);
+    const rows = await screen.findAllByTestId('paid-row');
+    const free = within(rows[0]).getByTestId('paid-leftover-free');
+    expect(text(free)).toContain('10,000.00 EGP');
+    const m = locale === 'ar' ? ar : en;
+    expect(free.getAttribute('title')).toBe(m.fundingCard.untiedTitle);
+    expect(text(within(rows[0]).getByTestId('paid-leftover-tied'))).toContain('50,775.00 EGP');
+    for (const r of rows.slice(1)) expect(within(r).queryByTestId('paid-leftover-free')).toBeNull();
+    expect(text(rows[0])).toContain(m.fundingCard.colFromAdvances);
   });
 
   it('every partner row has a Details link that opens his money in this cycle; closing and opening another asks for that one', async () => {
@@ -452,12 +438,12 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('50,775.00 EGP left in their account · for this cycle');
     fireEvent.click(links[0]);
     const dialog = await screen.findByTestId('partner-money-dialog');
-    expect(text(dialog)).toContain("Abdallah's money in CYC-2026-0002");
+    expect(text(dialog)).toContain("Abdallah's moneyIn cycle CYC-2026-0002");
     expect(state.moneyReads).toEqual(['/cycles/c-2/partner-money/u-a']);
     fireEvent.click(document.querySelector('[data-dialog-footer] button')!);
     await waitFor(() => expect(screen.queryByTestId('partner-money-dialog')).toBeNull());
     fireEvent.click(links[1]);
-    expect(text(await screen.findByTestId('partner-money-dialog'))).toContain("Shady's money in CYC-2026-0002");
+    expect(text(await screen.findByTestId('partner-money-dialog'))).toContain("Shady's moneyIn cycle CYC-2026-0002");
     expect(state.moneyReads).toEqual(['/cycles/c-2/partner-money/u-a', '/cycles/c-2/partner-money/u-s']);
   });
 
@@ -475,17 +461,6 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     expect(within(rows[0]).queryByTestId('paid-details')).not.toBeNull();
   });
 
-  it('on a phone the status pill has a line of its own, never half the row beside the name', async () => {
-    wrap();
-    const contributions = await screen.findByTestId('funding-contributions');
-    for (const row of within(contributions).getAllByTestId('share-row')) {
-      const cell = within(row).getByTestId('share-status-cell');
-      const cls = cell.className.split(' ');
-      expect(cls).toEqual(expect.arrayContaining(['col-span-2', 'md:col-span-1', 'justify-self-start']));
-      expect(cls).not.toContain('justify-self-end');
-    }
-  });
-
   it('into capital: his contribution; part drawn from his account and part still an advance reads as both, counted once', async () => {
     state.funding.putIn.byPartner[0] = putInRow('a', 'Abdallah', {
       total: '50775.00',
@@ -499,8 +474,8 @@ describe('production’s cycle 2 (2026-10-26)', () => {
     expect(text(within(rows[0]).getByTestId('paid-amount'))).toBe('10,000.00 EGP');
     expect(text(within(rows[0]).getByTestId('paid-how'))).toBe('from their account');
     expect(text(within(rows[0]).getByTestId('paid-leftover'))).toBe('40,775.00 EGP left in their account · for this cycle');
-    // Paid, none of it drawn yet: a dash, not a zero that looks like a figure.
-    expect(text(within(rows[1]).getByTestId('paid-amount'))).toBe('—');
+    // Paid, none of it drawn yet: said so, not a zero that looks like a figure.
+    expect(text(within(rows[1]).getByTestId('share-put-in'))).toBe('Nothing put in yet');
   });
 
   it('nothing contributed yet: the split says settling is refused, and names who is on the cycle', async () => {
@@ -518,13 +493,13 @@ describe('production’s cycle 2 (2026-10-26)', () => {
 });
 
 describe('no target, a friend paid, an investor', () => {
-  it('no target: no bar — the paid line alone — and the shares are of the cost to fund', async () => {
+  it('no target: the bar is against the cost to fund, and so are the shares', async () => {
     state.funding.target = null;
     state.funding.paidSoFar.inTargetCurrency = null;
     state.funding.shares = { basis: 'COST_TO_FUND', ofEgp: '95000.00', partnersEgp: '95000.00', stillEgp: '95000.00' };
     wrap();
-    expect(text(await screen.findByTestId('paid-so-far'))).toBe('60,775.00 EGP put in so far');
-    expect(screen.queryByTestId('funding-progress')).toBeNull();
+    expect(text(await screen.findByTestId('paid-so-far'))).toBe('60,775.00 EGP');
+    expect(text(screen.getByTestId('funding-needed'))).toBe('63.9% of the 95,000.00 EGP this cycle needs. 34,225.00 EGP to go.');
     expect(screen.queryByTestId('paid-of-target')).toBeNull();
     expect(text(screen.getByTestId('funding-target'))).toContain(en.accounts.noTarget);
     expect(text(screen.getByTestId('funding-contributions').querySelector('h3'))).toBe(
@@ -565,7 +540,7 @@ describe('no target, a friend paid, an investor', () => {
       participantId: 'p-i', participantType: 'TEMP_INVESTOR', name: 'Karim', contributionEgp: '20000.00', customProfitPct: null, investorFeePct: '15.00', profitPct: null,
     });
     wrap();
-    const row = await screen.findByTestId('investor-row');
+    const row = (await screen.findByTestId('investor-row')).closest<HTMLElement>('[data-testid="paid-row"]')!;
     expect(text(row)).toContain('Karim');
     expect(text(row)).toContain('20,000.00 EGP');
     expect(text(row)).toContain('fee 15%');
@@ -577,7 +552,7 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
   it('reads 201,168.99 put in, 67,056.33 by each, as repaying Ahmad Eraiby — not zero', async () => {
     asCycleOne();
     wrap('en', { lenders: ['Ahmad Eraiby'] });
-    expect(text(await screen.findByTestId('paid-so-far'))).toBe('201,168.99 EGP put in so far');
+    expect(text(await screen.findByTestId('paid-so-far'))).toBe('201,168.99 EGP');
     const rows = rowsOf('paid-row');
     expect(rows.map((r) => text(within(r).getByTestId('paid-amount')))).toEqual(['67,056.33 EGP', '67,056.33 EGP', '67,056.33 EGP']);
     expect(rows.map((r) => text(within(r).getByTestId('paid-how')))).toEqual([
@@ -671,7 +646,7 @@ describe('production’s cycle 1: a friend paid, the partners repaid him (owner 
     fireEvent.click(how);
     const dialog = await screen.findByTestId('exchange-breakdown');
     expect(screen.getAllByTestId('exchange-row')).toHaveLength(2);
-    expect(text(within(dialog).getByTestId('exchange-total'))).toBe('On net+304.71 EGP');
+    expect(text(within(dialog).getByTestId('exchange-total'))).toBe('Gained on the rate+304.71 EGP');
   });
 
   it('no line before he is repaid, none at an unchanged rate, and none where no friend paid', async () => {
@@ -774,7 +749,7 @@ describe('production’s cycle 1 as corrected: investors in the funding (owner 2
   it('reads 201,168.99 put in, not 121,168.99: the partners first, repaying him, then the investors, “invested”', async () => {
     asCycleOneCorrected();
     wrap('en', { lenders: ['Ahmad Eraiby'] });
-    expect(text(await screen.findByTestId('paid-so-far'))).toBe('201,168.99 EGP put in so far');
+    expect(text(await screen.findByTestId('paid-so-far'))).toBe('201,168.99 EGP');
     const rows = rowsOf('paid-row');
     expect(rows.map((r) => text(r.querySelector('bdi')))).toEqual(['Abdallah', 'Shady', 'Fares', 'Ahmad Eraiby', 'Mohammed Setta']);
     expect(rows.map((r) => text(within(r).getByTestId('paid-amount')))).toEqual([
@@ -851,7 +826,7 @@ describe('production’s cycle 1 as corrected: investors in the funding (owner 2
     state.funding = cycleOneCorrected();
     await client.invalidateQueries({ queryKey: ['account-funding'] });
     await waitFor(() => expect(screen.getAllByTestId('paid-row')).toHaveLength(5));
-    expect(text(screen.getByTestId('paid-so-far'))).toBe('201,168.99 EGP put in so far');
+    expect(text(screen.getByTestId('paid-so-far'))).toBe('201,168.99 EGP');
     expect(text(screen.getAllByTestId('paid-how')[4])).toBe('invested');
   });
 
@@ -876,7 +851,7 @@ describe('“Contribute equal thirds” only when there is something for it to d
     for (const id of ['enter-amounts', 'split-equally']) {
       const b = screen.getByTestId(id) as HTMLButtonElement;
       expect(b.disabled).toBe(false);
-      expect(b.className).not.toContain('bg-primary-600');
+      expect(b.className).not.toContain('bg-primary');
     }
   });
 
@@ -891,7 +866,7 @@ describe('“Contribute equal thirds” only when there is something for it to d
   it('still shown where it has work: shares still to give, and nothing to share yet (advances can be drawn in)', async () => {
     // Cycle 2: 120,000 still to give.
     wrap();
-    expect((await screen.findByTestId('contribute-thirds')).className).toContain('bg-primary-600');
+    expect(await screen.findByTestId('contribute-thirds')).toBeTruthy();
     cleanup();
     state.funding.shares = { basis: 'COST_TO_FUND', ofEgp: '0.00', partnersEgp: '0.00', stillEgp: '0.00', agreed: false };
     wrap();
@@ -906,24 +881,6 @@ describe('“Contribute equal thirds” only when there is something for it to d
     state.funding = cycleOneCorrected();
     await client.invalidateQueries({ queryKey: ['account-funding'] });
     await waitFor(() => expect(screen.queryByTestId('contribute-thirds')).toBeNull());
-  });
-});
-
-describe('a neutral first column where investors are listed (owner 2026-10-27)', () => {
-  it('both lists head their first column “Name”, not “Partner”, in English and Arabic', async () => {
-    asCycleOneCorrected();
-    wrap('en', { lenders: ['Ahmad Eraiby'] });
-    const firstHeads = async () =>
-      ['funding-paid', 'funding-contributions'].map((id) => {
-        const heads = screen.getByTestId(id).querySelector('[aria-hidden="true"].hidden');
-        return text(heads?.firstElementChild);
-      });
-    await screen.findByTestId('funding-card');
-    expect(await firstHeads()).toEqual(['Name', 'Name']);
-    cleanup();
-    wrap('ar', { lenders: ['Ahmad Eraiby'] });
-    await screen.findByTestId('funding-card');
-    expect(await firstHeads()).toEqual(['الاسم', 'الاسم']);
   });
 });
 
@@ -1292,12 +1249,12 @@ describe('a new investor from the + beside the person picker', () => {
 });
 
 describe('while it loads, if it cannot, and in Arabic', () => {
-  it('a skeleton in the card’s shape: its three sections’ rows, no figures', async () => {
+  it('a skeleton in the card’s shape: the people’s cards, no figures', async () => {
     state.get = 'never';
     wrap();
     const skeleton = await screen.findByTestId('funding-card-skeleton');
     expect(screen.getByTestId('funding-card-loading')).toBeTruthy();
-    expect(within(skeleton).getAllByTestId('skeleton-row')).toHaveLength(6);
+    expect(within(skeleton).getAllByTestId('skeleton-row')).toHaveLength(3);
     expect(screen.queryByTestId('funding-card')).toBeNull();
   });
 
@@ -1306,7 +1263,7 @@ describe('while it loads, if it cannot, and in Arabic', () => {
     wrap();
     expect(text(await screen.findByTestId('funding-card-error'))).toContain(en.accounts.fundingLoadFailed);
     state.get = 'ok';
-    fireEvent.click(screen.getByRole('button', { name: en.accounts.retry }));
+    fireEvent.click(within(screen.getByTestId('funding-card-error')).getByRole('button', { name: en.accounts.retry }));
     expect(await screen.findByTestId('funding-card')).toBeTruthy();
   });
 
@@ -1492,13 +1449,15 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(text(within(section).getByTestId('equal-basis'))).toBe('4 shares of 64,196.69 EGP · cost to fund 256,786.78 EGP');
     const rows = within(section).getAllByTestId('equal-row');
     expect(rows.map((r) => [r.dataset.state, text(within(r).getByTestId('equal-put-in')), text(within(r).getByTestId('equal-pill'))])).toEqual([
-      ['OVER', 'put in 65,862.26 EGP', '1,665.57 EGP over'],
-      ['OVER', 'put in 65,862.26 EGP', '1,665.57 EGP over'],
-      ['OVER', 'put in 65,862.26 EGP', '1,665.57 EGP over'],
-      ['SHORT', 'put in 59,200.00 EGP', '4,996.71 EGP short'],
+      ['OVER', 'Put in 65,862.26 EGP', '1,665.57 EGP over'],
+      ['OVER', 'Put in 65,862.26 EGP', '1,665.57 EGP over'],
+      ['OVER', 'Put in 65,862.26 EGP', '1,665.57 EGP over'],
+      ['SHORT', 'Put in 59,200.00 EGP', '4,996.71 EGP short'],
     ]);
+    const investorOf = (r: HTMLElement) => within(r.closest<HTMLElement>('[data-testid="paid-row"]')!).queryByTestId('equal-investor');
     // "Temporary investor" only under the one who is: never under a core partner.
-    expect(rows.map((r) => within(r).queryByTestId('equal-investor') !== null)).toEqual([false, false, false, true]);
+    expect(rows.map((r) => investorOf(r) !== null)).toEqual([false, false, false, true]);
+    fireEvent.click(within(section).getByTestId('shares-how'));
     expect(text(within(section).getByTestId('equal-legend'))).toBe(en.fundingCard.equal.legend);
     // The old rows are gone: no "not a share" line for him, no second set of partner shares.
     const contributions = screen.getByTestId('funding-contributions');
@@ -1508,7 +1467,7 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(text(contributions)).toContain(en.fundingCard.equal.hint.slice(0, 40));
   });
 
-  it('the bars: blue to what he put in, dashed up to the share when short, purple past it when over, the line at the share — on one scale, the largest figure', async () => {
+  it('the bars: red to what he put in, dashed up to the share when short, purple past it when over, the line at the share — on one scale, the largest figure', async () => {
     state.funding = cycleTwoEqual();
     wrap();
     const rows = within(await screen.findByTestId('equal-shares')).getAllByTestId('equal-row');
@@ -1519,19 +1478,19 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(cssVar(within(over).getByTestId('bar-over'), '--w')).toBe('2.53%');
     expect(cssVar(within(over).getByTestId('bar-share'), '--at')).toBe('97.47%');
     expect(within(over).queryByTestId('bar-missing')).toBeNull();
-    // Youssef short: blue to 59,200 (89.88%), dashed 4,996.71 (7.59%) up to his line at 64,196.71 (97.47%).
+    // Youssef short: red to 59,200 (89.88%), dashed 4,996.71 (7.59%) up to his line at 64,196.71 (97.47%).
     const short = rows[3];
     expect(cssVar(within(short).getByTestId('bar-put-in'), '--w')).toBe('89.88%');
     expect(cssVar(within(short).getByTestId('bar-missing'), '--at')).toBe('89.88%');
     expect(cssVar(within(short).getByTestId('bar-missing'), '--w')).toBe('7.59%');
     expect(cssVar(within(short).getByTestId('bar-share'), '--at')).toBe('97.47%');
     expect(within(short).queryByTestId('bar-over')).toBeNull();
-    // The marker is where the blue would end for someone even: missing ends exactly on it.
+    // The marker is where the red would end for someone even: missing ends exactly on it.
     const end = Number(cssVar(within(short).getByTestId('bar-missing'), '--at').slice(0, -1)) + Number(cssVar(within(short).getByTestId('bar-missing'), '--w').slice(0, -1));
     expect(end).toBeCloseTo(97.47, 1);
   });
 
-  it('even: blue to the line, nothing dashed or purple, the "even" pill — and the all-even line instead of payment cards', async () => {
+  it('even: red to the line, nothing dashed or purple, the "even" pill — and the all-even line instead of payment cards', async () => {
     const even = cycleTwoEqual();
     even.equalShares!.lines = even.equalShares!.lines.map((l) => ({ ...l, contributedEgp: l.shareEgp, differenceEgp: '0.00', state: 'EVEN' as const }));
     even.equalShares!.settleUp = [];
@@ -1708,6 +1667,7 @@ describe('everyone shares equally: bars to the line, then each person’s paymen
     expect(text(pills[0])).toContain('زيادة');
     expect(text(pills[3])).toContain('ينقصه');
     expect(text(within(section).getByTestId('equal-investor'))).toBe(ar.fundingCard.equal.investor);
+    fireEvent.click(within(section).getByTestId('shares-how'));
     expect(text(within(section).getByTestId('equal-legend'))).toBe(ar.fundingCard.equal.legend);
     expect(pills[3].querySelector('[data-slot="money"]')?.getAttribute('dir')).toBe('ltr');
     cleanup();
@@ -1752,7 +1712,7 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
   it('all three show 65,862.26 put in, each with a line for what is left in his account — tied or free', async () => {
     state.funding = cycleTwoLeftovers();
     wrap();
-    const rows = await screen.findAllByTestId('paid-row');
+    const rows = (await screen.findAllByTestId('paid-row')).slice(0, 3);
     expect(rows.map((r) => text(within(r).getByTestId('paid-amount')))).toEqual(['65,862.26 EGP', '65,862.26 EGP', '65,862.26 EGP']);
     expect(rows.map((r) => text(within(r).getByTestId('paid-leftover')))).toEqual([
       '137.74 EGP left in their account · free for any cycle',
@@ -1766,7 +1726,7 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
   it('the header and rows agree: the total is the capital plus the tied money, and the line says so', async () => {
     state.funding = cycleTwoLeftovers();
     wrap();
-    expect(text(await screen.findByTestId('paid-so-far'))).toBe('197,869.26 EGP put in so far');
+    expect(text(await screen.findByTestId('paid-so-far'))).toBe('197,869.26 EGP');
     // 197,586.78 (three rows) + 137.74 + 144.74 = 197,869.26; the free 137.74 is not in the total.
     expect(text(screen.getByTestId('paid-breakdown'))).toBe(
       'Into capital 197,586.78 EGP · 282.48 EGP more left in partners’ accounts for this cycle',
@@ -1798,7 +1758,7 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
   it('in Arabic: the same three rows and lines, translated, figures left-to-right', async () => {
     state.funding = cycleTwoLeftovers();
     wrap('ar');
-    const rows = await screen.findAllByTestId('paid-row');
+    const rows = (await screen.findAllByTestId('paid-row')).slice(0, 3);
     for (const r of rows) expect(text(within(r).getByTestId('paid-amount'))).toContain('65,862.26');
     const lines = rows.map((r) => within(r).getByTestId('paid-leftover'));
     expect(text(lines[0])).toContain('متاح لأي دورة');

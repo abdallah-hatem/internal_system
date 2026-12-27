@@ -135,14 +135,14 @@ const cards = async () => {
 };
 
 describe('where the goods are, at the top of cycle details', () => {
-  it('a China cycle shows a tile per stage in travel order with the cycle totals — At shops and Lost too, at 0', async () => {
+  it('a China cycle names each stage that holds units, in travel order, with the cycle totals — an empty one is left out', async () => {
     wrap();
     expect(await cards()).toEqual({
-      inChina: '0', toUae: '20', inUae: '0', toEgypt: '10', inEgypt: '14', atShops: '0', sold: '6', lost: '0',
+      toUae: '20', toEgypt: '10', inEgypt: '14', sold: '6',
     });
     const section = screen.getByTestId('goods-location');
     expect(within(section).getAllByTestId('location-card').map((c) => c.dataset.place)).toEqual([
-      'inChina', 'toUae', 'inUae', 'toEgypt', 'inEgypt', 'atShops', 'sold', 'lost',
+      'toUae', 'toEgypt', 'inEgypt', 'sold',
     ]);
     // The goods waiting to be checked in are named under In Egypt.
     expect(within(section).getByTestId('location-not-checked-in').textContent).toBe('5 not checked in yet');
@@ -151,20 +151,17 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(section.compareDocumentPosition(profit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('a stage with nothing in it fades but stays, so the journey reads start to end (owner 2026-12-01, option C)', async () => {
+  it('one bar: a part per stage that holds units, each as wide as its units, the figures left to the words under it (owner 2026-12-27)', async () => {
     wrap();
     const section = await screen.findByTestId('goods-location');
-    const faded = within(section).getAllByTestId('location-card').filter((c) => c.dataset.empty === 'true').map((c) => c.dataset.place);
-    expect(faded).toEqual(['inChina', 'inUae', 'atShops', 'lost']);
-    for (const c of within(section).getAllByTestId('location-card')) {
-      expect(c.className.includes('opacity-50'), c.dataset.place).toBe(c.dataset.empty === 'true');
-    }
-  });
-
-  it('the tiles never sit in a fixed column count: they wrap to the width (auto-fit)', async () => {
-    wrap();
-    const grid = await screen.findByTestId('location-cards');
-    expect(grid.className).toContain('auto-fit');
+    const [bar, ...productBars] = within(section).getAllByTestId('stage-bar');
+    const parts = (el: Element) => [...el.querySelectorAll<HTMLElement>('[data-testid="stage-bar-part"]')].map((p) => [p.dataset.place, p.style.flexGrow]);
+    expect(parts(bar)).toEqual([['toUae', '20'], ['toEgypt', '10'], ['inEgypt', '14'], ['sold', '6']]);
+    expect(bar.getAttribute('aria-hidden')).toBe('true');
+    expect(bar.textContent).toContain('In Egypt 14');
+    // One for each product, its own units.
+    expect(productBars.map(parts)).toEqual([[['toUae', '10'], ['toEgypt', '10'], ['inEgypt', '14'], ['sold', '6']], [['toUae', '10']]]);
+    expect(within(section).getByTestId('location-ordered').textContent).toBe('50 ordered');
   });
 
   it('a Lost tile counts what was lost', async () => {
@@ -186,21 +183,21 @@ describe('where the goods are, at the top of cycle details', () => {
     };
     state.batches = [];
     wrap();
-    expect(await cards()).toEqual({ inUae: '50', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    expect(await cards()).toEqual({ inUae: '50' });
   });
 
-  it('a line per product: its name, what was ordered, and a chip only for each stage it has units in', async () => {
+  it('a line per product: its name, how many of those ordered are sold, and a chip only for each stage it has units in', async () => {
     wrap();
     const section = await screen.findByTestId('goods-location');
     expect(within(section).queryByRole('table')).toBeNull();
     expect(chipsOf('Brake pad')).toEqual({ toUae: '10 to UAE', toEgypt: '10 to Egypt', inEgypt: '14 in Egypt · 5 not checked in yet', sold: '6 sold' });
     expect(chipsOf('Chain kit')).toEqual({ toUae: '10 to UAE' });
-    expect(row('Brake pad').querySelector('[data-place="ordered"]')!.textContent).toContain('40 ordered');
-    // Each chip carries its stage's colour dot — the same token as the tile's edge.
+    expect(row('Brake pad').querySelector('[data-place="ordered"]')!.textContent).toBe('6 of 40 sold');
+    // Each chip carries its stage's colour dot — the same token as the stage's label.
     const sold = within(row('Brake pad')).getAllByTestId('location-chip').find((c) => c.dataset.place === 'sold')!;
     expect(sold.querySelector('[aria-hidden="true"]')!.className).toContain('bg-stage-sold');
     const soldTile = within(section).getAllByTestId('location-card').find((c) => c.dataset.place === 'sold')!;
-    expect(soldTile.className).toContain('border-t-stage-sold');
+    expect(soldTile.querySelector('[aria-hidden="true"]')!.className).toContain('bg-stage-sold');
   });
 
   it('samples out at shops leave Sold and show as their own stage (owner 2026-12-01)', async () => {
@@ -212,13 +209,14 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(chipsOf('Brake pad')).toMatchObject({ atShops: '2 at shops', sold: '4 sold' });
     const tile = within(screen.getByTestId('goods-location')).getAllByTestId('location-card').find((t) => t.dataset.place === 'atShops')!;
     expect(tile.textContent).toContain(en.goodsLocation.atShops);
-    expect(tile.dataset.empty).toBeUndefined();
   });
 
-  it('every unit off the shelf is at shops: Sold reads 0 and has no chip', async () => {
+  it('every unit off the shelf is at shops: Sold is left out, with no chip', async () => {
     state.batches = [{ id: 'b-1', productId: 'p-pad', receivedQty: '15', remainingQty: '9', atShopsQty: '6', product: { name: 'Brake pad' } }];
     wrap();
-    expect(await cards()).toMatchObject({ atShops: '6', sold: '0' });
+    const c = await cards();
+    expect(c.atShops).toBe('6');
+    expect(c.sold).toBeUndefined();
     expect(chipsOf('Brake pad').sold).toBeUndefined();
   });
 
@@ -236,7 +234,7 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(screen.getByTestId('location-damaged').textContent).toBe('1 damaged in storage');
   });
 
-  it('a cycle with everything in the UAE (cycle 2): one stage lit, the rest faded; each product one chip', async () => {
+  it('a cycle with everything in the UAE (cycle 2): one stage, the whole bar; each product one chip', async () => {
     state.batches = [];
     state.shipment = {
       cycleId: 'c-1', code: 'CYC-1', status: 'IN_TRANSIT', accounted: false, totals, lines,
@@ -252,11 +250,7 @@ describe('where the goods are, at the top of cycle details', () => {
       ],
     };
     wrap();
-    expect(await cards()).toEqual({
-      inChina: '0', toUae: '0', inUae: '50', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0',
-    });
-    const lit = within(screen.getByTestId('goods-location')).getAllByTestId('location-card').filter((c) => !c.dataset.empty);
-    expect(lit.map((c) => c.dataset.place)).toEqual(['inUae']);
+    expect(await cards()).toEqual({ inUae: '50' });
     expect(chipsOf('Brake pad')).toEqual({ inUae: '40 in UAE' });
     expect(chipsOf('Chain kit')).toEqual({ inUae: '10 in UAE' });
   });
@@ -293,7 +287,7 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(shown()).toEqual(names.slice(0, 3));
     // A wider screen always lists every product.
     expect(within(section).getAllByTestId('location-row')).toHaveLength(5);
-    for (const r of within(section).getAllByTestId('location-row').slice(3)) expect(r.className).toContain('sm:flex');
+    for (const r of within(section).getAllByTestId('location-row').slice(3)) expect(r.className).toContain('sm:block');
   });
 
   it('three products or fewer: every card shows and there is no toggle', async () => {
@@ -362,7 +356,7 @@ describe('where the goods are, at the top of cycle details', () => {
     state.batches = [];
     state.shipment = handoverShipment({ withForwarder: 50, withForwarderUnknown: 0, notLeft: 0 });
     wrap();
-    expect(await cards()).toMatchObject({ inChina: '0', toUae: '0', inUae: '0', toEgypt: '50', inEgypt: '0' });
+    expect(await cards()).toEqual({ toEgypt: '50' });
     // Per product nobody knows which are with the forwarder: the chip says so, and a note explains (Overview tab).
     const section = screen.getByTestId('goods-location');
     expect(chipsOf('Brake pad')).toEqual({ inUae: en.goodsLocation.chip.inUaeOrForwarder.replace('{count}', '40') });
@@ -423,7 +417,7 @@ describe('where the goods are, at the top of cycle details', () => {
     state.batches = [];
     state.shipment = handoverShipment({ withForwarder: 50, withForwarderUnknown: 0, notLeft: 0 });
     wrap('ar');
-    expect(await cards()).toMatchObject({ inUae: '0', toEgypt: '50' });
+    expect(await cards()).toEqual({ toEgypt: '50' });
     const section = screen.getByTestId('goods-location');
     expect(chipsOf('Brake pad').inUae).toContain('مع الشاحن');
     expect(within(section).getByTestId('location-forwarder-note').textContent).toContain('مع الشاحن');

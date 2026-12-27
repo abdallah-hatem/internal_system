@@ -279,13 +279,13 @@ describe('the funding note shows while settling would be refused', () => {
     const shown = await screen.findByTestId('funding-note');
     expect(shown.textContent).toContain(en.cycles.fundingNoteTitle);
     expect(within(shown).getByTestId('funding-note-lender').textContent).toContain(en.cycles.fundingPaidByLender);
-    // Inside the card, above the contributions it asks about, whose section holds Split equally and Enter amounts.
+    // Inside the card, above the contributions it asks about, beside Split equally and Enter amounts.
     const card = screen.getByTestId('funding-card');
     expect(card.contains(shown)).toBe(true);
     const contributions = within(card).getByTestId('funding-contributions');
     expect(shown.compareDocumentPosition(contributions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(contributions).getByTestId('split-equally').textContent).toContain(en.cycles.splitEqually);
-    expect(within(contributions).getByTestId('enter-amounts').textContent).toContain(en.cycles.fundingEnterAmounts);
+    expect(within(within(card).getByTestId('funding-paid')).getByTestId('split-equally').textContent).toContain(en.cycles.splitEqually);
+    expect(within(within(card).getByTestId('funding-paid')).getByTestId('enter-amounts').textContent).toContain(en.cycles.fundingEnterAmounts);
     // Every button inside the card says what it is (CLAUDE.md §13).
     for (const b of within(card).getAllByRole('button')) expect(b.getAttribute('type')).toBe('button');
   });

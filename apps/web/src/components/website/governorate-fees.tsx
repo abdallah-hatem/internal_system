@@ -3,12 +3,11 @@
 import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { EGYPT_GOVERNORATES } from '@/shared-contract/shop';
-import { Checkbox } from '@/components/ui/checkbox';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useNumberFormat } from '@/lib/numbers';
 import type { FeeRow, FieldError } from '@/lib/shop-settings-form';
 import { cn } from '@/lib/utils';
-import { CMS_INPUT } from './cms-field';
+import { CMS_INPUT, SwitchTrack } from './cms-field';
 
 /**
  * The delivery fee for each of Egypt's 27 governorates, each switched on or
@@ -56,7 +55,7 @@ export function GovernorateFees({
           data-testid="set-all-fees"
           disabled={allFee.trim() === ''}
           onClick={() => onSetAll(allFee)}
-          className="main-button inline-flex items-center justify-center cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 cursor-pointer rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
         >
           {t('setAllApply')}
         </button>
@@ -80,7 +79,7 @@ export function GovernorateFees({
         {t('servedCount', { count: formatNumber(served), total: formatNumber(fees.length) })}
       </p>
 
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
         {fees.map((row) => {
           const name = names.get(row.governorate) ?? row.governorate;
           const error = errors[`fees.${row.governorate}`];
@@ -90,18 +89,14 @@ export function GovernorateFees({
               data-testid="fee-row"
               data-governorate={row.governorate}
               className={cn(
-                'flex items-center gap-3 rounded-lg border px-3 py-2',
-                row.enabled ? 'border-border bg-card' : 'border-dashed border-border bg-muted/30',
+                'flex items-center gap-3 rounded-lg border px-3 py-1',
+                row.enabled ? 'border-border bg-muted/40' : 'border-dashed border-border',
                 error && 'border-destructive',
               )}
             >
-              <Checkbox
-                label={<span className={cn('truncate', !row.enabled && 'text-muted-foreground')}>{name}</span>}
-                aria-label={t('deliverTo', { name })}
-                checked={row.enabled}
-                onChange={(e) => onChange({ ...row, enabled: e.target.checked })}
-                className="min-w-0 flex-1 font-medium"
-              />
+              <span title={name} className={cn('min-w-0 flex-1 truncate text-sm font-medium', !row.enabled && 'text-muted-foreground')}>
+                {name}
+              </span>
               <div className="w-24 shrink-0">
                 <MoneyInput
                   value={row.feeEgp}
@@ -112,6 +107,16 @@ export function GovernorateFees({
                   className={cn(CMS_INPUT, 'py-1.5 tabular-nums')}
                 />
               </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={row.enabled}
+                aria-label={t('deliverTo', { name })}
+                onClick={() => onChange({ ...row, enabled: !row.enabled })}
+                className="-me-1 flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg px-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <SwitchTrack on={row.enabled} />
+              </button>
             </li>
           );
         })}

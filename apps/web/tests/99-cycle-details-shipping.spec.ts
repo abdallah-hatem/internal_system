@@ -139,7 +139,7 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
     await openCycle(page, cycle.code, cycle.id);
 
     await page.locator('#cycle-tab-overview').click();
-    expect(await cards(page)).toEqual({ inChina: '50', toUae: '0', inUae: '0', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    expect(await cards(page)).toEqual({ inChina: '50' });
     await page.locator('#cycle-tab-shipment').click();
     // One place for the legs: each listed once, in the Shipment panel, and no
     // second Shipping card repeating them with its own Record delivery.
@@ -164,7 +164,7 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
     await expect(page.getByTestId('record-delivery')).toHaveCount(1);
     await expect(leg(page, legs[0].id).getByTestId('record-delivery')).toHaveCount(1);
     await page.locator('#cycle-tab-overview').click();
-    await expect.poll(() => cards(page)).toEqual({ inChina: '0', toUae: '50', inUae: '0', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    await expect.poll(() => cards(page)).toEqual({ toUae: '50' });
 
     await page.locator('#cycle-tab-shipment').click();
     await leg(page, legs[0].id).getByTestId('record-delivery').click();
@@ -179,7 +179,7 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
 
     await expect(leg(page, legs[0].id).getByTestId('leg-status')).toHaveText(en.codes.legStatus.PARTLY_ARRIVED);
     await page.locator('#cycle-tab-overview').click();
-    await expect.poll(() => cards(page)).toEqual({ inChina: '0', toUae: '35', inUae: '15', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    await expect.poll(() => cards(page)).toEqual({ toUae: '35', inUae: '15' });
     // Per product, too.
     const padRow = page.getByTestId('location-row').filter({ hasText: 'Brake pad' });
     await expect(padRow.locator('[data-place="inUae"]')).toHaveText('15 in UAE');
@@ -289,7 +289,7 @@ test.describe('Change status offers the fix for the leg it names', () => {
     expect(await statusOf(request, headers, cycle.id)).toBe('ARRIVED_UAE');
     // All of it reached Dubai; leg 2 has not left.
     await page.locator('#cycle-tab-overview').click();
-    await expect.poll(() => cards(page)).toEqual({ inChina: '0', toUae: '0', inUae: '50', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    await expect.poll(() => cards(page)).toEqual({ inUae: '50' });
     expect(legs).toHaveLength(2);
   });
 
@@ -328,7 +328,7 @@ test.describe('Where the goods are', () => {
     await login(page);
     await openCycle(page, cycle.code, cycle.id);
     await page.locator('#cycle-tab-overview').click();
-    expect(await cards(page)).toEqual({ inUae: '50', toEgypt: '0', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    expect(await cards(page)).toEqual({ inUae: '50' });
     await page.locator('#cycle-tab-shipment').click();
     await expect(leg(page, legs[0].id).getByTestId('record-departure')).toHaveCount(0);
     await leg(page, legs[0].id).getByTestId('hand-over').click();
@@ -339,7 +339,7 @@ test.describe('Where the goods are', () => {
     await h.getByRole('button', { name: en.common.save, exact: true }).click();
     await expect(h).toHaveCount(0);
     await page.locator('#cycle-tab-overview').click();
-    await expect.poll(() => cards(page)).toEqual({ inUae: '0', toEgypt: '50', inEgypt: '0', atShops: '0', sold: '0', lost: '0' });
+    await expect.poll(() => cards(page)).toEqual({ toEgypt: '50' });
   });
 
   test('TC-I3-10: delivered to Egypt, partly checked in, partly sold, some lost — Lost counts it with its reason, In Egypt names what waits, every product adds up', async ({ page, request }) => {
@@ -368,11 +368,11 @@ test.describe('Where the goods are', () => {
     await openCycle(page, cycle.code, cycle.id);
     // Pads: 40 = 6 on the way + 4 lost + 30 delivered (25 in: 6 sold, 19 left; 5 waiting). Chains: 10 in.
     await page.locator('#cycle-tab-overview').click();
-    expect(await cards(page)).toEqual({ inUae: '0', toEgypt: '6', inEgypt: '34', atShops: '0', sold: '6', lost: '4' });
+    expect(await cards(page)).toEqual({ toEgypt: '6', inEgypt: '34', sold: '6', lost: '4' });
     await expect(page.getByTestId('location-not-checked-in')).toHaveText('5 not checked in yet');
     const padRow = page.getByTestId('location-row').filter({ hasText: 'Brake pad' });
     // A chip only for the stages the pads are in; lost keeps its reason.
-    await expect(padRow.locator('[data-place="ordered"]')).toContainText('40 ordered');
+    await expect(padRow.locator('[data-place="ordered"]')).toHaveText('6 of 40 sold');
     await expect(padRow.getByTestId('location-chip')).toHaveText([
       '6 to Egypt', '24 in Egypt · 5 not checked in yet', '6 sold', '4 lost · on the way',
     ]);
@@ -402,43 +402,27 @@ test.describe('Where the goods are', () => {
   });
 });
 
-test.describe('The stage tiles on a phone (owner 2026-10-20; option C 2026-12-01)', () => {
+test.describe('The goods bar on a phone (owner 2026-10-20; one bar 2026-12-27)', () => {
   for (const locale of ['en', 'ar'] as const) {
-    test(`TC-I3-12 (${locale}): the tiles wrap to the width, and in each row the labels and numbers sit level`, async ({ page, request }) => {
+    test(`TC-I3-12 (${locale}): only the stages that hold goods are named, and the bar and names stay inside the card`, async ({ page, request }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       const { cycle } = await cycleWithLegs(request, 'CHINA', { departed: [1] });
       await login(page, locale);
       // A layout check, not a cache one: the page is opened by its address
       // (the menu's way there is TC-I3-11's).
       await page.goto(`${WEB}/${locale}/cycles/${cycle.id}/details`);
-      const tiles = page.getByTestId('goods-location').getByTestId('location-card');
-      await expect(tiles.first()).toBeVisible();
-      // A China cycle: every stage, faded or not — In China to Lost.
-      await expect(tiles).toHaveCount(8);
-      const boxes = [];
-      for (const c of await tiles.all()) {
-        const [card, label, value] = await Promise.all([
-          c.boundingBox(),
-          c.locator('p').first().boundingBox(),
-          c.getByTestId('location-value').boundingBox(),
-        ]);
-        boxes.push({ card: card!, label: label!, value: value! });
-      }
-      // They wrap: more than one row on a phone, and none wider than the screen.
-      const rows = new Map<number, typeof boxes>();
-      for (const b of boxes) {
-        const y = Math.round(b.card.y);
-        const key = [...rows.keys()].find((k) => Math.abs(k - y) <= 1) ?? y;
-        rows.set(key, [...(rows.get(key) ?? []), b]);
-      }
-      expect(rows.size).toBeGreaterThan(1);
-      for (const [y, row] of rows) {
-        for (const part of ['label', 'value'] as const) {
-          const ys = row.map((b) => b[part].y);
-          expect(Math.max(...ys) - Math.min(...ys), `row ${y} ${part}`).toBeLessThanOrEqual(1);
-        }
-        const hs = row.map((b) => b.card.height);
-        expect(Math.max(...hs) - Math.min(...hs), `row ${y} height`).toBeLessThanOrEqual(1);
+      const section = page.getByTestId('goods-location');
+      const stages = section.getByTestId('location-card');
+      await expect(stages.first()).toBeVisible();
+      // Everything left China: one stage, never a row of zeros.
+      expect(await cards(page)).toEqual({ toUae: '50' });
+      const bar = section.getByTestId('stage-bar').first();
+      await expect(bar.getByTestId('stage-bar-part')).toHaveCount(1);
+      const frame = (await section.boundingBox())!;
+      for (const el of [bar, ...(await stages.all())]) {
+        const b = (await el.boundingBox())!;
+        expect(b.x).toBeGreaterThanOrEqual(frame.x);
+        expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width);
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);

@@ -33,7 +33,7 @@ vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string) =>
       Promise.resolve({
-        data: { data: url === '/customers/cust-1' ? { id: 'cust-1', displayName: 'Koshary', type: 'B2B', currency: 'EGP' } : [] },
+        data: { meta: { noBranchOwed: '0.00', totalOwed: '0.00' }, data: url === '/customers/cust-1' ? { id: 'cust-1', displayName: 'Koshary', type: 'B2B', currency: 'EGP' } : [] },
       }),
   },
 }));
@@ -159,5 +159,26 @@ describe('in Arabic', () => {
     const card = await screen.findByTestId('customer-order-card');
     expect(card.textContent).toContain(ar.sales.outstanding);
     expect(card.textContent).toContain(ar.codes.orderStatus.CONFIRMED);
+  });
+});
+
+describe('the header', () => {
+  it('says what share is paid, and nothing at all when nothing was bought', async () => {
+    lists.orders = [{ ...ORDER, total: '1000', outstanding: '250' }];
+    renderPage();
+    expect((await screen.findByTestId('customer-paid-share')).textContent).toContain('75%');
+    cleanup();
+    lists.orders = [{ ...ORDER, status: 'DRAFT' }];
+    renderPage();
+    await screen.findByTestId('customer-order-card');
+    expect(screen.queryByTestId('customer-paid-share')).toBeNull();
+  });
+
+  it('still loading: no share made of half the orders', async () => {
+    lists.loading = true;
+    lists.orders = [{ ...ORDER, total: '1000', outstanding: '250' }];
+    renderPage();
+    await screen.findByTestId('customer-tab-orders');
+    expect(screen.queryByTestId('customer-paid-share')).toBeNull();
   });
 });

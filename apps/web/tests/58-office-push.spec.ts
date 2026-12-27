@@ -103,8 +103,15 @@ test.describe('Office push', () => {
       test.skip(true, 'VAPID keys are not configured on this API: nothing to offer, as checked');
     }
     await expect(section).toBeVisible({ timeout: 15000 });
-    // The scope is the thing people get wrong about push, so it is on screen.
+    // The scope is the thing people get wrong about push, so it is one press away.
+    // It opens with the row's own button; a headless browser blocks alerts, so
+    // there that button is "How to turn on" and the switch is not offered.
+    await section.getByTestId('push-more').click();
     await expect(section).toContainText(/one browser on one device/i);
-    await expect(section.getByRole('button', { name: /turn on alerts|turn off alerts/i })).toBeVisible();
+    await expect(
+      section
+        .getByRole('switch', { name: 'Alerts on this device' })
+        .or(section.getByRole('button', { name: 'Turn on alerts' })),
+    ).toBeVisible();
   });
 });

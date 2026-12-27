@@ -1,10 +1,10 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { Money } from '@/components/ui/money';
 import { useDateFormat } from '@/lib/dates';
-import { SkeletonText, repeat } from '@/components/ui/skeleton';
 import { ExchangeAccountLine } from '@/components/lenders/exchange-result';
+import { cn } from '@/lib/utils';
 import { useCostLineLabel, type CostLineLike } from './cost-label';
 
 /**
@@ -152,14 +152,23 @@ function Total({ label, amount, tone }: { label: string; amount: number; tone?: 
  * he still owes into it. Below the payout's own total, which they start from:
  * paid − left in = handed over.
  */
-function RemainderLines({ p, code }: { p: ParticipantPayout; code: string | null }) {
+export function RemainderLines({
+  p,
+  code,
+  testId = `breakdown-remainder-${p.participantId}`,
+}: {
+  p: ParticipantPayout;
+  code: string | null;
+  /** Its own on a payout card, which shows the same lines over the breakdown. */
+  testId?: string;
+}) {
   const t = useTranslations('settlementsPage');
   const leftIn = num(p.leftInRemainderEgp ?? 0);
   const stillOwed = num(p.stillOwedIntoRemainderEgp ?? 0);
   if (!p.leftInRemainderStatus || p.leftInRemainderStatus === 'none' || (leftIn === 0 && stillOwed <= 0)) return null;
   const projected = p.leftInRemainderStatus === 'projected';
   return (
-    <dl data-testid={`breakdown-remainder-${p.participantId}`} data-status={p.leftInRemainderStatus} className="mt-2 border-t border-dashed border-border pt-1">
+    <dl data-testid={testId} data-status={p.leftInRemainderStatus} className="mt-2 border-t border-dashed border-border pt-1">
       {leftIn !== 0 && (
         <>
           <div data-remainder-line="left-in" data-amount={leftIn} className="flex items-baseline justify-between gap-3 py-1">
@@ -195,52 +204,20 @@ function RemainderLines({ p, code }: { p: ParticipantPayout; code: string | null
   );
 }
 
-/** `Line` and `Total` before their figures arrive: the same paddings, a text-sm line each. */
-function LineSkeleton({ total = false, wrapsOnPhone = false }: { total?: boolean; wrapsOnPhone?: boolean }) {
+/** Paid out and taken off the cycle before it settled: when, and what he was handed. */
+export function ExitedLine({ p, className, testId }: { p: ParticipantPayout; className?: string; testId?: string }) {
+  const t = useTranslations('settlementsPage');
+  const { formatDate } = useDateFormat();
+  if (!p.exitedOn) return null;
   return (
-    <div className={total ? 'mt-1 flex justify-between gap-3 border-t border-border pt-2' : 'flex justify-between gap-3 py-1'}>
-      <div>
-        <SkeletonText className="w-32" />
-        {/* "Share of the cycle profit (33.33%)" takes two lines beside its figure on a phone. */}
-        {wrapsOnPhone && <SkeletonText className="w-16" lineClassName="sm:hidden" />}
-      </div>
-      <SkeletonText className="w-20" />
-    </div>
-  );
-}
-
-/**
- * The breakdown below, traced, for a settlement card's skeleton: the heading,
- * the cycle's box (revenue, cost of goods, the no-other-costs note, profit) and
- * one box per participant (share, capital back, to be paid) — three, as a cycle
- * of the three partners has.
- */
-export function PayoutBreakdownSkeleton({ participants = 3 }: { participants?: number }) {
-  // Arabic labels are shorter: the share line does not wrap on a phone.
-  const english = useLocale() !== 'ar';
-  return (
-    <div className="space-y-4 px-4 py-4 sm:px-5">
-      <SkeletonText size="xs" className="w-40" />
-      <div className="rounded-lg border border-border p-3">
-        <SkeletonText size="xs" className="w-20" lineClassName="mb-1" />
-        <LineSkeleton />
-        <LineSkeleton />
-        <div className="py-1">
-          <SkeletonText size="xs" className="w-40" />
-        </div>
-        <LineSkeleton total />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {repeat(participants, (i) => (
-          <div key={i} className="rounded-lg border border-border p-3">
-            <SkeletonText className="w-24" lineClassName="mb-1" />
-            <LineSkeleton wrapsOnPhone={english} />
-            <LineSkeleton />
-            <LineSkeleton total />
-          </div>
-        ))}
-      </div>
-    </div>
+    <p data-testid={testId} className={cn('text-xs text-muted-foreground', className)}>
+      {t.rich('exitedLine', {
+        day: wholeDate(formatDate(p.exitedOn)),
+        capital: () => <Money value={p.capitalBackEgp} />,
+        profit: () => <Money value={p.profitShareEgp} />,
+        paid: () => <Money value={p.exitPaidEgp ?? '0'} />,
+      })}
+    </p>
   );
 }
 
@@ -249,12 +226,15 @@ export function PayoutBreakdownView({
   status,
   names,
   showCycle = true,
+  heading = true,
 }: {
   breakdown: PayoutBreakdown;
   status: string;
   /** participantId → the name to head his lines with. */
   names: Record<string, string>;
   showCycle?: boolean;
+  /** False where what opens it already carries the heading. */
+  heading?: boolean;
 }) {
   const t = useTranslations('settlementsPage');
   const { formatDate } = useDateFormat();
@@ -265,9 +245,7 @@ export function PayoutBreakdownView({
 
   return (
     <section data-testid="payout-breakdown" className="space-y-4 px-4 py-4 text-sm sm:px-5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {t('howWorkedOut')}
-      </h3>
+      {heading && <h3 className="text-sm font-bold text-foreground">{t('howWorkedOut')}</h3>}
 
       {showCycle && (
         <div className="rounded-lg border border-border p-3">
@@ -322,16 +300,7 @@ export function PayoutBreakdownView({
               <h4 className="mb-1 font-medium text-foreground">
                 <bdi>{names[p.participantId] ?? t('unknownParticipant')}</bdi>
               </h4>
-              {p.exitedOn && (
-                <p data-testid={`breakdown-exited-${p.participantId}`} className="mb-1 text-xs text-muted-foreground">
-                  {t.rich('exitedLine', {
-                    day: day(p.exitedOn),
-                    capital: () => <Money value={p.capitalBackEgp} />,
-                    profit: () => <Money value={p.profitShareEgp} />,
-                    paid: () => <Money value={p.exitPaidEgp ?? '0'} />,
-                  })}
-                </p>
-              )}
+              <ExitedLine p={p} testId={`breakdown-exited-${p.participantId}`} className="mb-1" />
               <dl data-testid={`breakdown-${p.participantId}`}>
                 <Line
                   label={pct === null ? t('shareOfProfit') : t('shareOfProfitPct', { pct })}
