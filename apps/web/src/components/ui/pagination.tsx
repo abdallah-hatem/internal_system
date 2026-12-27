@@ -9,7 +9,7 @@ export const PAGE_SIZE = 10;
 /** One square of the strip: a finger's width, and on a phone an equal share of the row. The ring is inside, or the strip cuts it. */
 const CELL =
   'flex h-[46px] min-w-0 flex-1 items-center justify-center px-1 sm:min-w-[46px] sm:flex-none sm:px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
-const PRESSABLE = 'cursor-pointer transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
+const PRESSABLE = 'cursor-pointer hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 const DOTS = 'flex h-[46px] min-w-0 flex-1 items-center justify-center text-sm text-muted-foreground sm:w-[46px] sm:flex-none';
 
 interface PaginationProps {
