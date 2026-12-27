@@ -28,3 +28,11 @@ test('nothing else opens for it, and the page does not open for anyone else', as
   assert.equal(await ask('/en/confirm/SF-1234567', { 'user-agent': 'Mozilla/5.0 WhatsApp/2.24' }), 403);
   assert.equal(await ask('/en/confirm/SF-1234567'), 403);
 });
+
+test('a visit is counted with no pass, since the store sends it without cookies; nothing beside it opens', async () => {
+  const visits = '/api/v1/public/shop/visits';
+  assert.equal(await ask(visits, {}, 'POST'), 200);
+  assert.equal(await ask(visits), 403);
+  for (const path of [visits + '/x', '/api/v1/public/shop/orders', visits + '/../orders']) assert.equal(await ask(path, {}, 'POST'), 403, path);
+  assert.equal(await ask(visits, { host: OFFICE }, 'POST'), 403);
+});
