@@ -61,11 +61,12 @@ export function KeepBack({ name, kept, onShelf, canSell, pending, onSave }: {
               disabled={pending}
               value={draft}
               inputMode="numeric"
+              placeholder="0"
               dir="ltr"
               onChange={(e) => setDraft(e.target.value)}
               aria-label={t('field', { name })}
               aria-invalid={!valid || undefined}
-              className={cn(CMS_INPUT, 'py-1.5 text-start text-sm rtl:text-end')}
+              className={cn(CMS_INPUT, 'py-1.5 text-sm')}
             />
             <p className={cn('mt-1 text-xs', valid ? 'text-muted-foreground' : 'text-destructive')}>{valid ? t('hint') : t('invalid', { max: formatNumber(MOST) })}</p>
           </div>
