@@ -140,7 +140,10 @@ describe('pages', () => {
     for (const p of ['/ar/confirm/SF-1234567', '/ar/account', '/en/some/thing-else', '/ar/c/helmets']) stats.openedPage(p, 'featured');
     await later();
     expect(of('page').map((e) => [e.page, e.slug])).toEqual([['/order', undefined], ['/confirm', undefined], ['/account', undefined], ['other', undefined], ['/c', 'helmets']]);
-    expect(JSON.stringify(calls)).not.toMatch(/1234567|0101|thing-else/);
+    // The random ids are left out: one of them can hold "0101" by chance.
+    const sent = JSON.stringify(calls).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, 'id');
+    expect(sent).toContain('"page":"/order"');
+    expect(sent).not.toMatch(/1234567|0101|thing-else/);
   });
 
   it('drawn twice, or in the other language, is one opening', async () => {

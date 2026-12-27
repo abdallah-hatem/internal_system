@@ -12,6 +12,8 @@ export async function advancePhone(page: Page, from: 0 | 1) {
 /** On a phone the cart is one line, and the optional e-mail another, until they are opened. */
 export async function openCart(page: Page) {
   const line = page.locator('.checkout-cart > button');
+  // The cart is read from this browser, so it is drawn a moment after the page: asked too soon, nothing was opened.
+  await line.waitFor({ state: 'attached' });
   if (await line.isVisible() && (await line.getAttribute('aria-expanded')) === 'false') await line.click();
 }
 export async function openEmail(page: Page) {
