@@ -44,7 +44,7 @@ export default async function HomePage({ params }: Props) {
   const [config, categories, best] = await Promise.all([
     api.config({ revalidate: 60 }),
     api.categories(opts).catch(() => []),
-    api.products({ sort: 'featured', pageSize: 6 }, opts).catch(() => null),
+    api.products({ sort: 'best_sellers', pageSize: 6 }, opts).catch(() => null),
   ]);
   const banners = config.banners ?? [];
   const board: ShopProduct[] = best?.data ?? [];

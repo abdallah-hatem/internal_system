@@ -194,11 +194,14 @@ export type ShopProductDraft = Pick<ShopProduct,
 export const shopProductSortSchema = z.enum(['featured', 'newest', 'price_asc', 'price_desc']);
 export type ShopProductSort = z.infer<typeof shopProductSortSchema>;
 
+/** The home page's Best sellers: the starred first, then what sold most (owner 2026-12-27). Not a sort the buyer is offered. */
+export const SHOP_BEST_SELLERS = 'best_sellers';
+
 export const shopProductQuerySchema = z.object({
   category: z.string().optional(),
   search: z.string().trim().max(80).optional(),
   featured: z.coerce.boolean().optional(),
-  sort: shopProductSortSchema.default('featured'),
+  sort: z.enum([...shopProductSortSchema.options, SHOP_BEST_SELLERS]).default('featured'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(48).default(24),
 });

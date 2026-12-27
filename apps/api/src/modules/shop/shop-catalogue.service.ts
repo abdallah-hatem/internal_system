@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { notFound } from '../../common/api-error';
 import { availableByProduct } from '../../common/available-stock';
 import { listPricesFor } from '../../common/default-price';
+import { netUnitsSold, SOLD_LINE_WHERE } from '../../common/units-sold';
 import { resolveStockBand } from '../website/website.service';
 import {
   productContentSchema,
@@ -180,6 +181,24 @@ export class ShopCatalogueService {
     );
   }
 
+  /** Units sold less what came back, to shops and riders alike: the count Analytics ranks by (`units-sold.ts`). Never sent out. */
+  private async unitsSold(rows: { id: string }[]) {
+    const lines = await this.prisma.saleItem.findMany({
+      where: { productId: { in: rows.map((r) => r.id) }, ...SOLD_LINE_WHERE },
+      select: {
+        productId: true,
+        quantity: true,
+        returnItems: { select: { qty: true } },
+      },
+    });
+    const sold = new Map<string, number>();
+    for (const line of lines) {
+      const before = sold.get(line.productId) ?? 0;
+      sold.set(line.productId, before + netUnitsSold([line]).toNumber());
+    }
+    return sold;
+  }
+
   /** Read from the smallest copy of the photo, once. A photo that cannot be read is shown framed, never a failed page. */
   private async cutOut(photo?: { objectKey: string }): Promise<CutOut | null> {
     if (!photo) return null;
@@ -235,9 +254,16 @@ export class ShopCatalogueService {
     // What can be bought comes before what is sold out (owner 2026-12-24), in
     // the shop's own order only: a chosen sort is what it says.
     const soldOut =
-      q.sort === 'featured' ? await this.soldOut(rows) : new Set<string>();
+      q.sort === 'featured' || q.sort === 'best_sellers'
+        ? await this.soldOut(rows)
+        : new Set<string>();
+    const sold =
+      q.sort === 'best_sellers'
+        ? await this.unitsSold(rows)
+        : new Map<string, number>();
     const sorters: Record<typeof q.sort, (a: Row, b: Row) => number> = {
       featured: shopOrder(soldOut),
+      best_sellers: bestSellers(soldOut, sold),
       newest: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
       price_asc: (a, b) => price(a) - price(b),
       price_desc: (a, b) => price(b) - price(a),
@@ -314,6 +340,17 @@ function bandOf(
     Number(available.get(r.id) ?? 0),
     r.minStock ? Number(r.minStock) : null,
   );
+}
+
+/** The home page's Best sellers (owner 2026-12-27, "make it follow stars first"): the starred, in stock or not, then what can be bought, each by units sold. */
+function bestSellers(soldOut: Set<string>, sold: Map<string, number>) {
+  const rest = shopOrder(soldOut);
+  const units = (id: string) => sold.get(id) ?? 0;
+  return (a: Row, b: Row) =>
+    Number(b.websiteFeatured) - Number(a.websiteFeatured) ||
+    Number(soldOut.has(a.id)) - Number(soldOut.has(b.id)) ||
+    units(b.id) - units(a.id) ||
+    rest(a, b);
 }
 
 /** The shop's own order: what can be bought, then the starred, then the partner's order, then the oldest. */

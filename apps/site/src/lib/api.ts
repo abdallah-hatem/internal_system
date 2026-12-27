@@ -98,7 +98,7 @@ export interface ProductListQuery {
   category?: string;
   search?: string;
   featured?: boolean;
-  sort?: ShopProductSort;
+  sort?: ShopProductSort | 'best_sellers';
   page?: number;
   pageSize?: number;
 }

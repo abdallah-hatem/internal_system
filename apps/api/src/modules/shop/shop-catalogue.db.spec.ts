@@ -167,4 +167,126 @@ suite('the order products are listed in (Postgres)', () => {
     ]);
     expect((await names({ sort: 'newest' }))[0]).toBe('all held');
   });
+
+  describe('Best sellers', () => {
+    let customerId: string;
+    const best = randomUUID().slice(0, 8);
+    const listed = async () => {
+      const page = await shop.list(
+        { search: best, sort: 'best_sellers' },
+        'http://x',
+      );
+      // The count stays with us: a product says no more here than in the plain list.
+      const plain = await shop.list({ search: best }, 'http://x');
+      expect(Object.keys(page.data[0])).toEqual(Object.keys(plain.data[0]));
+      return page.data.map((p) => p.name.slice(tag.length + best.length + 2));
+    };
+    async function sell(
+      productId: string,
+      qty: number,
+      o: { status?: 'DRAFT' | 'CONFIRMED' | 'CANCELLED'; back?: number } = {},
+    ) {
+      const order = await prisma.saleOrder.create({
+        data: {
+          orderNo: `CAT-${randomUUID().slice(0, 12)}`,
+          customerId,
+          channel: 'B2B',
+          status: o.status ?? 'CONFIRMED',
+          currency: 'EGP',
+          subtotal: qty * 10,
+          total: qty * 10,
+          outstanding: qty * 10,
+          items: {
+            create: {
+              productId,
+              quantity: qty,
+              unitPrice: 10,
+              lineTotal: qty * 10,
+            },
+          },
+        },
+        include: { items: true },
+      });
+      if (o.back) {
+        const batch = await prisma.inventoryBatch.findFirstOrThrow({
+          where: { productId },
+        });
+        await prisma.saleReturn.create({
+          data: {
+            saleOrderId: order.id,
+            reference: `CAT-${randomUUID().slice(0, 12)}`,
+            returnedOn: new Date(),
+            reason: 'test',
+            refundEgp: o.back * 10,
+            cogsReversedEgp: 0,
+            items: {
+              create: {
+                saleItemId: order.items[0].id,
+                inventoryBatchId: batch.id,
+                qty: o.back,
+                unitPrice: 10,
+                refundEgp: o.back * 10,
+                unitCostEgp: 40,
+                cogsReversedEgp: 0,
+              },
+            },
+          },
+        });
+      }
+    }
+
+    beforeAll(async () => {
+      customerId = (
+        await prisma.customer.create({
+          data: { type: 'B2B', displayName: `Best ${best}` },
+        })
+      ).id;
+      const at = (n: string) => `${best} ${n}`;
+      await product(at('never sold'), { price: 100, qty: 5 });
+      const few = await product(at('sold 3'), { price: 100, qty: 5 });
+      const back = await product(at('sold 20, 19 back'), {
+        price: 100,
+        qty: 5,
+      });
+      const most = await product(at('sold 9'), { price: 100, qty: 5 });
+      const gone = await product(at('sold 50, sold out'), {
+        price: 100,
+        qty: 0,
+      });
+      const draft = await product(at('draft and cancelled'), {
+        price: 100,
+        qty: 5,
+      });
+      await product(at('star, sold out'), {
+        featured: true,
+        price: 100,
+        qty: 0,
+      });
+      await product(at('star, in stock'), {
+        featured: true,
+        price: 100,
+        qty: 5,
+      });
+      await sell(few, 3);
+      await sell(back, 20, { back: 19 });
+      await sell(most, 4);
+      await sell(most, 5);
+      await sell(gone, 50);
+      await sell(draft, 99, { status: 'DRAFT' });
+      await sell(draft, 99, { status: 'CANCELLED' });
+    });
+
+    it('the starred first, then what sold most and can be bought; drafts, cancelled orders and returns do not count', async () => {
+      expect(await listed()).toEqual([
+        'star, in stock',
+        'star, sold out',
+        'sold 9',
+        'sold 3',
+        'sold 20, 19 back',
+        'never sold',
+        'draft and cancelled',
+        'sold 50, sold out',
+      ]);
+    });
+  });
 });

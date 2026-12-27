@@ -274,6 +274,7 @@ export function createMockApi() {
         if (q.sort === 'price_asc') return piastres(a.priceEgp) - piastres(b.priceEgp);
         if (q.sort === 'price_desc') return piastres(b.priceEgp) - piastres(a.priceEgp);
         if (q.sort === 'newest') return b.createdAt.localeCompare(a.createdAt);
+        if (q.sort === 'best_sellers') return Number(b.featured) - Number(a.featured) || shopOrder(a, b);
         return shopOrder(a, b);
       });
       const total = items.length;

@@ -20,6 +20,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
 
 - **DECIDED 2026-12-24** (owner, on the audit's list: "do them"): in the shop's own order (featured), what can be bought
   comes before what is sold out, even before a starred product. A sort the buyer picks (price, newest) is left alone.
+- **DECIDED 2026-12-27** (owner: "make it follow stars first"): the home page's **Best sellers** shows six: the starred
+  products first, then what sold most. Sold means units on confirmed sales, to shops and to riders, less what came back,
+  as in Analytics (§3). GUESS: a starred product stays at the front while sold out (take the star off to move it); among the
+  rest, what can be bought comes before what is sold out. The count is never sent to the store.
 - **DECIDED 2026-12-24** ("Similar products on the product page: need"): under a product, up to four others that can be
   ordered now, its own category first, then the rest of the shop. Never a sold-out one; none to show, no heading.
 - The chosen category is scrolled into view when its page opens, and the list fades only at an edge that hides
