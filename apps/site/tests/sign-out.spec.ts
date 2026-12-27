@@ -34,11 +34,13 @@ test.beforeAll(async ({}, info) => {
   });
   // next dev starts the page's code only once its own socket is open.
   gateway.on('upgrade', (req, socket) => {
-    pass(req).on('error', () => socket.destroy()).on('upgrade', (r, up) => {
+    pass(req).on('error', () => socket.destroy()).on('upgrade', (r, up, first) => {
       socket.on('error', () => up.destroy());
       up.on('error', () => socket.destroy());
       const lines = Object.entries(r.headers).map(([k, v]) => `${k}: ${String(v)}`);
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join('\r\n')}\r\n\r\n`);
+      // What came in the same packet as the answer: next dev's first message, without which the page's code never starts.
+      if (first.length) socket.write(first);
       up.pipe(socket).pipe(up);
     }).end();
   });

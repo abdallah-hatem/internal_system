@@ -32,7 +32,8 @@ export async function openNav(page: Page, name: string) {
   const link = () => page.getByRole('link', { name, exact: true }).or(counted).filter({ visible: true }).first();
   // A phone's closed menu is below the screen, which still counts as visible.
   const box = (await link().count()) ? await link().boundingBox() : null;
-  if (!box || (page.viewportSize()!.width < 768 && box.y >= page.viewportSize()!.height)) {
+  const open = await page.getByTestId('drawer-scrim').isVisible();
+  if (!open && (!box || (page.viewportSize()!.width < 768 && box.y >= page.viewportSize()!.height))) {
     await page.getByTestId('open-menu').filter({ visible: true }).first().click();
   }
   const href = await link().getAttribute('href');
