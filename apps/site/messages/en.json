@@ -8,7 +8,15 @@
     "confirm": "Confirm pin",
     "confirmed": "Pin confirmed",
     "remove": "Remove pin",
-    "error": "Location unavailable. Tap the map instead.",
+    "location": {
+      "blocked": "Your location is turned off for this site.",
+      "slow": "We could not find you in time.",
+      "none": "Your phone did not give a location.",
+      "iphone": "To turn it on: Settings → Privacy & Security → Location Services → turn it on, then Safari Websites → While Using the App. Come back and tap the button again.",
+      "android": "To turn it on: tap the icon beside the site's address → Permissions → Location → Allow. Then tap the button again.",
+      "computer": "To turn it on: click the icon beside the site's address → Location → Allow. Then press the button again.",
+      "instead": "Or tap your place on the map."
+    },
     "offline": "Map unavailable. You can use your written address.",
     "pending": "Confirm or remove the pin to continue.",
     "loading": "Loading map…",
@@ -184,6 +192,10 @@
     "instagram": "S&F on Instagram",
     "tiktok": "S&F on TikTok",
     "youtube": "S&F on YouTube"
+  },
+  "offer": {
+    "was": "Old price",
+    "save": "Save {amount}"
   },
   "common": {
     "add": "Add",

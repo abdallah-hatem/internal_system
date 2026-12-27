@@ -6,6 +6,8 @@
 .delivery-map .btn { margin-top: 8px; width: 100%; }
 .delivery-map .pin-map { height: clamp(245px,34vh,355px); border-radius: 10px; margin-block: 10px; isolation: isolate; }
 .delivery-map .delivery-marker::before { content: ""; display: block; width: 32px; height: 32px; background: radial-gradient(circle,white 25%,#de1125 26%); border: 3px solid white; border-radius: 50% 50% 50% 0; box-shadow: 0 3px 9px #0005; transform: rotate(-45deg); }
+.delivery-map .location-help { display: block; margin-top: 8px; line-height: 1.5; }
+.delivery-map .location-help p { margin-top: 6px; }
 .delivery-map .place-search { margin-top: 12px; }
 .delivery-map .place-search label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
 .delivery-map .place-search input { text-overflow: ellipsis; }

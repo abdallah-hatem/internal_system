@@ -54,6 +54,13 @@ describe('the product file', () => {
     expect(p!.one('description')!.length).toBeGreaterThan(20);
   });
 
+  it('on offer: the old price is the price, and what is paid is the sale price', async () => {
+    shop([{ ...plain, priceEgp: '1200.00', oldPriceEgp: '1500.00' }, { ...plain, id: 'b', sku: 'B', oldPriceEgp: '1500.00' }]);
+    const [on, off] = await items();
+    expect([on!.one('price'), on!.one('sale_price')]).toEqual(['1500.00 EGP', '1200.00 EGP']);
+    expect([off!.one('price'), off!.all('sale_price')]).toEqual(['1500.00 EGP', []]);
+  });
+
   it('lists every product of every page, once, and leaves out only one without a photo', async () => {
     const many = PRODUCTS.map((p, i) => ({ ...p, images: i === 2 ? [] : [photo(i)] }));
     shop(many);

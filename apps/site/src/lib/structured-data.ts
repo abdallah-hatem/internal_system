@@ -1,3 +1,4 @@
+import { offerOf } from './offer';
 import { EGYPT_GOVERNORATES, shopDeliveryDays, type ShopCategory, type ShopConfig, type ShopProduct } from '@sf/shared';
 import type { Guide } from '@/content/guides';
 import type { Locale } from '@/i18n/routing';
@@ -123,6 +124,7 @@ export function product(locale: Locale, p: ShopProduct, config: Fees): Thing {
   const maker = makerOf(p);
   const description = pick(locale, p.description ?? '', p.descriptionAr).replace(/\s+/g, ' ').trim();
   const specs = productSpecs(p.content, locale);
+  const offer = offerOf(p);
   return {
     '@type': 'Product',
     '@id': `${url}#product`,
@@ -139,6 +141,7 @@ export function product(locale: Locale, p: ShopProduct, config: Fees): Thing {
       url,
       priceCurrency: 'EGP',
       price: p.priceEgp,
+      ...(offer && { priceSpecification: { '@type': 'UnitPriceSpecification', priceType: `${SCHEMA}/StrikethroughPrice`, price: offer.old, priceCurrency: 'EGP' } }),
       availability: `${SCHEMA}/${AVAILABILITY[p.stockBand]}`,
       itemCondition: `${SCHEMA}/NewCondition`,
       seller: theShop(),

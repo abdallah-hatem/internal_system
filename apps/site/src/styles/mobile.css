@@ -48,7 +48,9 @@
   .pc-info .stock { grid-row: 2; font-size: 12px; white-space: normal; }
   .pc .lamps i:not(:first-child) { display: none; }
   .pc-buy { display: contents; }
-  .pc-buy .money { grid-area: price; font-size: 22px; align-self: start; }
+  .pc-buy .money { font-size: 22px; }
+  .pc-buy > :is(.price, .money) { grid-area: price; align-self: start; }
+  .buy-action .was { font-size: 14px; }
   .pc-buy .add { grid-area: action; min-width: 44px; padding: 0; }
   .pc-buy .add span { position: absolute; clip-path: inset(50%); }
   .pc-buy .add:disabled { font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -139,7 +141,7 @@
   /* Full height from the first picture on, so the row of small ones never moves (owner 2026-12-24, point 9). */
   .performance-product .pdp-gal:has(.photo) .stage { aspect-ratio: 1; max-height: none; }
   .pdp-first:has(.photo) .perf-panel { padding-block: 15px; }
-  .pdp-first:has(.photo) .product-facts { margin-top: 12px; padding-top: 12px; }
+  .pdp-first:has(.photo) .product-facts { margin-top: 10px; padding-top: 4px; }
   .performance-product .stage .tag { inset-inline-start: 14px; }
   .performance-product .stage .view { inset-inline-end: 14px; }
   .performance-product .pdp-gal:not(:has(.photo)) .tag { display: none; }

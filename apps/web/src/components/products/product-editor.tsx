@@ -16,6 +16,7 @@ type RecordData = {
   id: string;
   slug?: string | null;
   websiteBadgeEn?: string | null;
+  websiteOldPrice?: string | null;
   websiteBadgeAr?: string | null;
   websiteGalleryUrls?: unknown;
   category?: ShopProductDraft['category'];
@@ -125,6 +126,7 @@ export function ProductEditor({ record, preview = false }: { record?: RecordData
     descriptionAr: basic.descriptionAr ?? null,
     content,
     category,
+    oldPriceEgp: record?.websiteOldPrice ? Number(record.websiteOldPrice).toFixed(2) : null,
     badgeEn: record?.websiteBadgeEn ?? null,
     badgeAr: record?.websiteBadgeAr ?? null,
     images: [...images, ...external].slice(0, 4),

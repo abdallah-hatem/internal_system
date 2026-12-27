@@ -7,20 +7,23 @@ import { useRouter } from '@/i18n/navigation';
 import { useCart } from '@/lib/cart';
 import { useNotice } from '@/lib/notice';
 import { fromPiastres, toPiastres } from '@/lib/money';
+import { offerOf } from '@/lib/offer';
 import { Money } from './money';
+import { OldPrice } from './offer';
 import { AddToCartButton } from './add-to-cart';
 import { QtyStepper } from './qty-stepper';
 
 /** Quantity, Add to cart, Buy now. Sold out: only the disabled "Sold out" button — nothing that offers to buy. */
-export function BuyBox({ product, soldOut, price, preview = false }: { preview?: boolean; price?: string; product: { id: string; slug: string }; soldOut: boolean }) {
+export function BuyBox({ product, soldOut, price, oldPrice, preview = false }: { preview?: boolean; price?: string; oldPrice?: string | null; product: { id: string; slug: string }; soldOut: boolean }) {
   const t = useTranslations();
   const [qty, setQty] = useState(1);
   const add = useCart((s) => s.add);
   const show = useNotice((s) => s.show);
   const router = useRouter();
+  const offer = offerOf({ priceEgp: price, oldPriceEgp: oldPrice });
   const action = (
     <div className="buy-action">
-      {price && <div className="only-ph"><small>{t('performance.subtotal')}</small><Money amount={fromPiastres(toPiastres(price) * qty)} /></div>}
+      {price && <div className="only-ph"><small>{t('performance.subtotal')}{offer && <> <OldPrice amount={fromPiastres(toPiastres(offer.old) * qty)} /></>}</small><Money amount={fromPiastres(toPiastres(price) * qty)} /></div>}
       <AddToCartButton preview={preview} product={product} soldOut={soldOut} variant="page" qty={qty} />
     </div>
   );

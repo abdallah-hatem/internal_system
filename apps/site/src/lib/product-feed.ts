@@ -1,3 +1,4 @@
+import { offerOf } from './offer';
 import type { ShopConfig, ShopProduct } from '@sf/shared';
 import type { Locale } from '@/i18n/routing';
 import { pick, siteUrl } from './localise';
@@ -32,6 +33,7 @@ function item(t: SearchWords, locale: Locale, config: Said, p: ShopProduct): str
   const maker = makerOf(p);
   const delivery = deliveryForAll(config);
   const free = delivery?.freeFromEgp && toPiastres(p.priceEgp) >= toPiastres(delivery.freeFromEgp);
+  const offer = offerOf(p);
   const tag = (name: string, value: string) => `<g:${name}>${xmlText(value)}</g:${name}>`;
   return [
     '<item>',
@@ -42,7 +44,9 @@ function item(t: SearchWords, locale: Locale, config: Said, p: ShopProduct): str
     tag('image_link', photo!),
     ...more.slice(0, MOST.morePhotos).map((src) => tag('additional_image_link', src)),
     tag('availability', AVAILABILITY[p.stockBand]),
-    tag('price', `${p.priceEgp} EGP`),
+    // On offer, Google wants the old price as the price and what is paid as the sale price.
+    tag('price', `${offer?.old ?? p.priceEgp} EGP`),
+    ...(offer ? [tag('sale_price', `${p.priceEgp} EGP`)] : []),
     tag('condition', 'new'),
     ...(p.category ? [tag('product_type', cut(pick(locale, p.category.name, p.category.nameAr), MOST.productType))] : []),
     // With a maker, whether it has a barcode is for the maker to say; without one, the shop says that it has none.

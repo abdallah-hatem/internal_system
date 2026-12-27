@@ -30,7 +30,11 @@ describe('WebsiteService helpers', () => {
 
 describe('WebsiteService validation & abuse cases', () => {
   const prisma = {
-    inventoryBatch: { groupBy: jest.fn().mockResolvedValue([]) },
+    inventoryBatch: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    productPrice: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryReservation: { findMany: jest.fn().mockResolvedValue([]) },
     siteSettings: {
       findUnique: jest.fn(),

@@ -4,7 +4,7 @@ import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { pick, productName } from '@/lib/localise';
 import { AddToCartButton } from './add-to-cart';
-import { Money } from './money';
+import { OfferTag, Price } from './offer';
 import { ProductVisual } from './product-visual';
 import { StockBand } from './stock-band';
 
@@ -22,6 +22,7 @@ export function ProductCard({ product, position }: { product: ShopProduct; posit
           {`P${position}`}
         </span>
       ) : null}
+      <OfferTag product={product} />
       <div className="pc-art">
         <ProductVisual src={product.images[0]} label={name} />
       </div>
@@ -33,7 +34,7 @@ export function ProductCard({ product, position }: { product: ShopProduct; posit
         <StockBand band={product.stockBand} />
       </div>
       <div className="pc-buy">
-        <Money amount={product.priceEgp} />
+        <Price product={product} />
         <AddToCartButton product={product} soldOut={out} />
       </div>
     </article>

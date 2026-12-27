@@ -99,6 +99,18 @@ export class WebsiteController {
     return this.website.updateProductWebsite(id, body, user.id);
   }
 
+  @Put('products/:id/offer')
+  @ApiOperation({
+    summary: "Set or end a product's offer: price and old price",
+  })
+  setOffer(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.website.setOffer(id, body, user.id);
+  }
+
   @Get('categories')
   @ApiOperation({ summary: 'Categories, and whether the shop offers each' })
   async listCategories() {

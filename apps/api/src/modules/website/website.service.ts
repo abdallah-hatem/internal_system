@@ -8,7 +8,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { availableByProduct, shopStock } from '../../common/available-stock';
 import { isUuid } from '../../common/uuid';
-import { among, shopPrices } from '../shop/shop-catalogue.service';
+import { changePrice, listPricesFor, scaled } from '../../common/default-price';
+import { among, offerFrom, shopPrices } from '../shop/shop-catalogue.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 
 const PRICE_VISIBILITIES = new Set(['INHERIT', 'SHOW', 'HIDE']);
@@ -36,6 +37,20 @@ export function resolvePublicPrice(
 
 /** The most units kept from the store; the column's CHECK says the same. */
 const KEEP_BACK_MAX = 100_000;
+
+/** An amount a partner typed: above zero, at most two decimals. */
+const OFFER_PRICE_RE = /^\d{1,8}(\.\d{1,2})?$/;
+
+/** Two decimals, as the price columns hold them. */
+function cleanOfferPrice(v: unknown): string {
+  if (typeof v !== 'string' || !OFFER_PRICE_RE.test(v) || Number(v) <= 0) {
+    throw badRequest(
+      'OFFER_PRICE_INVALID',
+      'A price must be above zero, with at most two decimals.',
+    );
+  }
+  return Number(v).toFixed(2);
+}
 
 export function resolveStockBand(
   availableUnits: number,
@@ -291,10 +306,22 @@ export class WebsiteService {
     ]);
     // The store's own count, so this page and the store never disagree.
     const ids = products.map((p) => p.id);
-    const [canSell, onShelf] = await Promise.all([
+    const [canSell, onShelf, open] = await Promise.all([
       shopStock(this.prisma, ids),
       availableByProduct(this.prisma, ids),
+      this.prisma.productPrice.findMany({
+        where: { productId: { in: ids }, channel: 'B2C', effectiveTo: null },
+        orderBy: { effectiveFrom: 'desc' },
+      }),
     ]);
+    // The store's price, for the ones not published yet too.
+    const storePrices = await listPricesFor(
+      this.prisma,
+      ids.map((id) => ({
+        id,
+        prices: open.filter((row) => row.productId === id),
+      })),
+    );
 
     const showGlobally = settingsRes.data.showPricesGlobally;
     const rows = products.map((p) => {
@@ -318,6 +345,12 @@ export class WebsiteService {
         websiteFeatured: p.websiteFeatured,
         websiteSortOrder: p.websiteSortOrder,
         websiteKeepBack: p.websiteKeepBack,
+        storePriceEgp: storePrices.get(p.id)?.B2C?.amount ?? null,
+        oldPriceEgp: p.websiteOldPrice?.toFixed(2) ?? null,
+        // An old price the price has caught up with is not an offer any more.
+        onOffer:
+          offerFrom(p.websiteOldPrice, storePrices.get(p.id)?.B2C?.amount) !==
+          null,
         onShelf: Number(onShelf.get(p.id) ?? 0),
         storeCanSell: available,
         websiteBadgeEn: p.websiteBadgeEn,
@@ -523,6 +556,88 @@ export class WebsiteService {
     });
 
     return { data: updated };
+  }
+
+  /**
+   * An offer (§24, owner 2026-12-27): the price now and the one before it, saved
+   * together so the store never shows half of it. No old price ends the offer;
+   * the price stays at what was sent.
+   */
+  async setOffer(
+    productId: string,
+    body: Record<string, unknown>,
+    actorId: string,
+  ) {
+    if (!isUuid(productId)) throw notFound('product');
+    const price = cleanOfferPrice(body?.priceEgp);
+    const old =
+      body.oldPriceEgp === null ? null : cleanOfferPrice(body.oldPriceEgp);
+    if (old && scaled(old, 2) <= scaled(price, 2)) {
+      throw badRequest(
+        'OFFER_NOT_LOWER',
+        'The old price must be higher than the new one.',
+      );
+    }
+    const data = await this.prisma.$transaction(async (tx) => {
+      // Locks the product: two partners saving at once never leave two open prices.
+      const [before] = await tx.$queryRaw<
+        { website_old_price: Prisma.Decimal | null }[]
+      >`SELECT website_old_price FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+      if (!before) throw notFound('product');
+      const current = await tx.productPrice.findFirst({
+        where: { productId, channel: 'B2C', effectiveTo: null },
+        orderBy: { effectiveFrom: 'desc' },
+      });
+      const listed = (
+        await listPricesFor(tx, [
+          { id: productId, prices: current ? [current] : [] },
+        ])
+      ).get(productId)?.B2C;
+      const same = listed?.amount === price;
+      // A default price moves with the cost: under an offer it is set, so the offer stays as it was written.
+      if (!same || (old && listed?.source === 'DEFAULT')) {
+        const row = await changePrice(tx, {
+          productId,
+          channel: 'B2C',
+          currency: 'EGP',
+          amount: price,
+          createdBy: actorId,
+        });
+        await this.audit.log(
+          {
+            actorUserId: actorId,
+            action: 'PRICE_CHANGE',
+            entityType: 'Product',
+            entityId: productId,
+            afterJson: row,
+          },
+          tx,
+        );
+      }
+      await tx.product.update({
+        where: { id: productId },
+        data: { websiteOldPrice: old },
+      });
+      const saved = {
+        oldPriceEgp: old,
+        priceEgp: price,
+      };
+      await this.audit.log(
+        {
+          actorUserId: actorId,
+          action: 'UPDATE',
+          entityType: 'Product',
+          entityId: productId,
+          beforeJson: {
+            websiteOldPrice: before.website_old_price?.toFixed(2) ?? null,
+          },
+          afterJson: { websiteOldPrice: saved.oldPriceEgp },
+        },
+        tx,
+      );
+      return { id: productId, ...saved };
+    });
+    return { data };
   }
 
   async listPublicCategories() {

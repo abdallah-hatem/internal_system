@@ -29,6 +29,12 @@ describe('a product', () => {
     expect(p.offers.availability).toBe(`https://schema.org/${said}`);
     expect(JSON.stringify(p)).not.toMatch(/inventoryLevel|quantity/i);
   });
+  it('on offer, is sold at the new price and says the old one is crossed out', () => {
+    const { offers } = y({ priceEgp: '1200.00', oldPriceEgp: '1500.00' });
+    expect(offers.price).toBe('1200.00');
+    expect(offers.priceSpecification).toMatchObject({ priceType: 'https://schema.org/StrikethroughPrice', price: '1500.00', priceCurrency: 'EGP' });
+    expect(y({ oldPriceEgp: '1500.00' }).offers).not.toHaveProperty('priceSpecification');
+  });
   it('claims no reviews, no ratings and no return policy', () => {
     expect(JSON.stringify([y(), ...shopAndSite(config), ...deliveryPolicy(delivering())])).not.toMatch(/review|rating|return/i);
   });

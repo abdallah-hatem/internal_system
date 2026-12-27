@@ -109,6 +109,8 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   asks the buyer to tap their building, and removes a pin set elsewhere, so nobody confirms the middle of a district. When
   the search does not answer, the map works without it. What is typed goes to a free public search over OpenStreetMap,
   from the buyer's own browser, without their name or phone.
+- **"Use my location" always answers (2026-12-27, owner: "there must be some sort of feedback").** A location that is blocked, late or
+  missing is said right under the button; a blocked one with the steps for that phone, since a browser asks only once.
 - **No "Save my order on WhatsApp" (REMOVED 2026-12-25, owner: "sends to our number its not logical, remove it sense we
   already send a message to his whatsapp").** It was built on 2026-12-24 for a guest with no email on another phone. What
   is left for them: the phone they ordered from keeps its orders, and the messages we send them carry the number.
@@ -304,7 +306,16 @@ From the phone audit (2026-12-24); the details are GUESS.
     20 minutes ended, or taking a late payment, may use the kept units: a person decides those.
 - GUESS: at most 10 of one product and 20 lines per order (`SHOP_MAX_QTY_PER_LINE`, `SHOP_MAX_LINES`); two lines of
   the same product count together (`SHOP_QTY_LIMIT`).
-- **DECIDED:** no discounts and no coupons in the first version. Quantity is a whole number ≥ 1; an order totals more
+- **DECIDED 2026-12-27** (owner: "i can enter the old price and new price in admin (optional of course) , and in store it shows
+  as offer"; design A, the tag off the phone's picture): **offers**. Website CMS → Products has an old price and a new price
+  on each product. The new one is the store's price, what the buyer pays (and a walk-in in the office); the old one is only
+  shown, crossed out, with "−19%" and what is saved.
+  - The old price must be higher than the new one (`OFFER_NOT_LOWER`). If the price is raised later to the old one or past
+    it, the offer goes off the store by itself, and the CMS says so. Clearing the old price ends it; the price stays.
+  - GUESS: a sold-out product shows no offer. The percentage is rounded down. There is no end date.
+  - GUESS: a product on its default price has that price written down when it goes on offer, so it stops following the cost.
+  - Google is told the old price as the price and the new one as the sale price. It should be a price it was really sold at.
+- **DECIDED:** no coupons in the first version. Quantity is a whole number ≥ 1; an order totals more
   than zero (database checks: line = price × qty, total = goods + fee, goods > 0).
 - **Addresses (slugs).** Products and categories have a unique URL slug made from the English name when they are
   created (a database trigger, so every way a product is made gets one), backfilled for existing ones, editable on

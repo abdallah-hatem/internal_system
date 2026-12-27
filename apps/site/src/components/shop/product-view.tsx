@@ -3,7 +3,7 @@ import { productSpecs } from '@/lib/product-specs';
 import type { ShopConfig, ShopProductDraft, ShopStockBand } from '@sf/shared';
 import { BuyBox } from '@/components/shop/buy-box';
 import { Gallery } from '@/components/shop/gallery';
-import { Money } from '@/components/shop/money';
+import { Price } from '@/components/shop/offer';
 import { StockBand } from '@/components/shop/stock-band';
 import { Forward, Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
@@ -66,12 +66,12 @@ export function ProductView({ product: p, config, preview = false }: {
           <div className="p-price">
             <div>
               <small className="only-ph">{t('performance.unit')}</small>
-              {p.priceEgp && <Money amount={p.priceEgp} />}
+              {p.priceEgp && <Price full product={{ priceEgp: p.priceEgp, oldPriceEgp: p.oldPriceEgp }} />}
               <p className="p-note">{t('product.priceNote')}</p>
             </div>
             {p.stockBand && <StockBand band={p.stockBand} />}
           </div>
-          {p.priceEgp && p.stockBand && <BuyBox preview={preview} key={p.id} price={p.priceEgp} product={{ id: p.id, slug: p.slug }} soldOut={soldOut} />}
+          {p.priceEgp && p.stockBand && <BuyBox preview={preview} key={p.id} price={p.priceEgp} oldPrice={p.oldPriceEgp} product={{ id: p.id, slug: p.slug }} soldOut={soldOut} />}
           <ul className="promises">
             {config.codEnabled && <li><Icon name="cash" />{t('product.promiseCash')}</li>}
             <li><Icon name="shield" /><Link href="/delivery-returns">{t('product.promiseWarranty')}</Link></li>

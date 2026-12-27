@@ -20,7 +20,7 @@ import { skuKey } from '../assistant/receipt/name-matching';
 import { seesEveryCycle, type ScopeViewer } from '../../common/investor-scope';
 import { assertUuid, isUuid } from '../../common/uuid';
 import { stockOnHand } from '../../common/low-stock';
-import { listPricesFor } from '../../common/default-price';
+import { changePrice, listPricesFor } from '../../common/default-price';
 import {
   lineUnitsSold,
   netUnitsSold,
@@ -786,21 +786,12 @@ export class ProductsService {
     });
     if (!product) throw notFound('product');
 
-    // Close previous price for this product+channel
-    await this.prisma.productPrice.updateMany({
-      where: { productId, channel: data.channel, effectiveTo: null },
-      data: { effectiveTo: new Date() },
-    });
-
-    const price = await this.prisma.productPrice.create({
-      data: {
-        productId,
-        channel: data.channel,
-        currency: data.currency,
-        amount: data.amount,
-        effectiveFrom: new Date(),
-        createdBy: actorId,
-      },
+    const price = await changePrice(this.prisma, {
+      productId,
+      channel: data.channel,
+      currency: data.currency,
+      amount: data.amount,
+      createdBy: actorId,
     });
 
     await this.audit.log({

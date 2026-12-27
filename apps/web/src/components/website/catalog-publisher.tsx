@@ -20,6 +20,7 @@ import { localName } from '@/lib/localized-name';
 import { cn } from '@/lib/utils';
 import { CMS_INPUT, SwitchTrack } from './cms-field';
 import { KeepBack } from './keep-back';
+import { Offer, type OfferPrices } from './offer';
 
 export interface CmsProduct {
   id: string;
@@ -37,6 +38,10 @@ export interface CmsProduct {
   websiteSortOrder: number;
   /** Units the store never sells, kept for merchants (§24). */
   websiteKeepBack: number;
+  /** The store's price, and the one before an offer (§24); `onOffer`: the store shows it crossed out. */
+  storePriceEgp: string | null;
+  oldPriceEgp: string | null;
+  onOffer: boolean;
   /** What a sale can draw now, and how much of it the store may sell. */
   onShelf: number;
   storeCanSell: number;
@@ -314,7 +319,16 @@ function Listing({ p }: { p: CmsProduct }) {
     onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
   });
 
-  const pending = update.isPending;
+  const offer = useMutation({
+    mutationFn: async (prices: OfferPrices) => (await api.put(`/website/products/${p.id}/offer`, prices)).data.data,
+    onSuccess: async () => {
+      // Its price changed, everywhere the office shows one.
+      await Promise.all(['website', 'products', 'product'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
+      toast.success(t('catalog.saved'));
+    },
+    onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
+  });
+  const pending = update.isPending || offer.isPending;
   const change = (fields: Change) => update.mutate({ p, change: fields });
   return (
     <article data-testid="cms-product-card" className={CARD} aria-busy={pending}>
@@ -342,6 +356,11 @@ function Listing({ p }: { p: CmsProduct }) {
       </Link>
       <div className="mx-4 mb-4 space-y-2">
         <SlugEditor key={p.slug ?? ''} product={p} pending={pending} onSave={(slug) => change({ slug })} />
+        <Offer
+          key={`${p.oldPriceEgp}/${p.storePriceEgp}`}
+          name={name} price={p.storePriceEgp} old={p.oldPriceEgp} live={p.onOffer}
+          pending={pending} onSave={(prices) => offer.mutate(prices)}
+        />
         <KeepBack
           key={p.websiteKeepBack}
           name={name} kept={p.websiteKeepBack} onShelf={p.onShelf} canSell={p.storeCanSell}

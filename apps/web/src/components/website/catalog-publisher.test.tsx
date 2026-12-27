@@ -27,6 +27,9 @@ const product = (over: Partial<CmsProduct> = {}): CmsProduct => ({
   inShop: true,
   websiteFeatured: false,
   websiteSortOrder: 0,
+  storePriceEgp: '967.00',
+  oldPriceEgp: null,
+  onOffer: false,
   websiteKeepBack: 0,
   onShelf: 100,
   storeCanSell: 100,
@@ -230,5 +233,53 @@ describe('units kept for merchants', () => {
     fireEvent.click(await screen.findByRole('switch'));
     await waitFor(() => expect(put).toHaveBeenCalled());
     expect(put.mock.calls[0][1]).not.toHaveProperty('websiteKeepBack');
+  });
+});
+
+describe('an offer', () => {
+  const w = en.website.catalog.offer;
+  const open = async () => fireEvent.click(await screen.findByRole('button', { name: 'Offer on Q58 Max Headset: change' }));
+  const url = `/website/products/${product().id}/offer`;
+  const type = (label: string, value: string) => fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: w.save });
+
+  it('starts from the price it has now, and saves both prices together', async () => {
+    show();
+    await open();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: w.new }).value).toBe('967');
+    expect(save().disabled).toBe(true);
+    type(w.old, '1,200');
+    fireEvent.click(save());
+    await waitFor(() => expect(put).toHaveBeenCalledWith(url, { oldPriceEgp: '1200', priceEgp: '967' }));
+  });
+
+  it('refuses an old price that is not higher, and no price at all', async () => {
+    show();
+    await open();
+    for (const [old, now, said] of [['967', '967', w.notLower], ['900', '967', w.notLower], ['1200', '', w.needsPrice], ['1200', '0', w.needsPrice]]) {
+      type(w.old, old);
+      type(w.new, now);
+      expect(screen.getByText(said), `${old} / ${now}`).toBeTruthy();
+      expect(save().disabled).toBe(true);
+      fireEvent.submit(save().closest('form')!);
+    }
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('ends by clearing the old price', async () => {
+    get.mockResolvedValue({ data: { data: [product({ oldPriceEgp: '1200.00', onOffer: true })] } });
+    show();
+    expect(await screen.findByText('Offer: 967 EGP instead of 1,200')).toBeTruthy();
+    await open();
+    type(w.old, '');
+    fireEvent.click(save());
+    await waitFor(() => expect(put).toHaveBeenCalledWith(url, { oldPriceEgp: null, priceEgp: '967' }));
+  });
+
+  it('says so when the price has caught up with the old one', async () => {
+    get.mockResolvedValue({ data: { data: [product({ oldPriceEgp: '900.00' })] } });
+    show();
+    expect((await screen.findByTestId('cms-offer-over')).textContent).toContain('900 EGP');
+    expect(screen.getByText(w.none)).toBeTruthy();
   });
 });

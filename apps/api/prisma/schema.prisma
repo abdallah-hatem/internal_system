@@ -168,6 +168,8 @@ model Product {
   websiteSortOrder       Int      @default(0) @map("website_sort_order")
   /// Units the online store never sells, kept for merchants (§24). A CHECK keeps it from 0 to 100000.
   websiteKeepBack        Int      @default(0) @map("website_keep_back")
+  /// The price before an offer, shown crossed out on the store while it is above the price (§24). Null: no offer.
+  websiteOldPrice        Decimal? @map("website_old_price") @db.Decimal(18, 2)
   websiteBadgeEn         String?  @map("website_badge_en")
   websiteBadgeAr         String?  @map("website_badge_ar")
   websitePriceVisibility String   @default("INHERIT") @map("website_price_visibility")

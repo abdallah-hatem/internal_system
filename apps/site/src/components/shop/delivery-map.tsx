@@ -14,6 +14,13 @@ import './delivery-map.css';
 
 export type { PinChoice };
 
+/** A browser asks once and then keeps the answer: only the phone's own settings change it, and they differ. */
+const settingsOf = (n: Navigator) =>
+  /iphone|ipad|ipod/i.test(n.userAgent) || (/macintosh/i.test(n.userAgent) && n.maxTouchPoints > 1) ? 'iphone' : /android/i.test(n.userAgent) ? 'android' : 'computer';
+
+/** Longer than the browser's own limit, which does not count while its question is open or was closed unanswered. */
+const GIVE_UP_MS = 15_000;
+
 export function DeliveryMap({
   value,
   onChange,
@@ -26,7 +33,11 @@ export function DeliveryMap({
 }) {
   const t = useTranslations('deliveryMap');
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'error' | 'offline' | 'moved'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'busy' | 'offline' | 'moved'>('loading');
+  /** Why the location did not come, said under the button that asked for it. */
+  const [why, setWhy] = useState<'blocked' | 'slow' | 'none' | null>(null);
+  const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const trouble = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   const card = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -68,6 +79,7 @@ export function DeliveryMap({
         });
         function choose(location: LatLng) {
           request.current++;
+          setWhy(null);
           const pos = location.wrap();
           onChange({ point: { lat: +pos.lat.toFixed(6), lng: +pos.lng.toFixed(6) }, confirmed: false });
           setState('ready');
@@ -120,6 +132,7 @@ export function DeliveryMap({
   function goTo(place: Place) {
     const view = map.current;
     request.current++;
+    setWhy(null);
     setPicks((n) => n + 1);
     onChange(place.exact ? { point: place.point, confirmed: false } : null);
     waiting.current = view || place.exact ? null : place;
@@ -136,22 +149,41 @@ export function DeliveryMap({
     for (const part of parts) part?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   }, [picks]);
 
+  useEffect(() => () => clearTimeout(giveUp.current), []);
+  // It opens under the button, which on a phone is often the last thing above the bar.
+  useEffect(() => {
+    if (why) trouble.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+  }, [why]);
+
   function locate() {
     const view = map.current;
-    if (!navigator.geolocation || !view) return setState('error');
+    clearTimeout(giveUp.current);
+    setWhy(null);
+    if (!view) return;
+    if (!navigator.geolocation) return setWhy('none');
     const id = ++request.current;
     setState('busy');
+    const stop = (reason: 'blocked' | 'slow' | 'none') => {
+      if (view !== map.current || request.current !== id) return;
+      setState('ready');
+      setWhy(reason);
+    };
+    // The request stays open: allowed after all, its answer is still used.
+    giveUp.current = setTimeout(() => stop('slow'), GIVE_UP_MS);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (view !== map.current || request.current !== id) return;
+        clearTimeout(giveUp.current);
+        setWhy(null);
         setState('ready');
         onChange({
           point: { lat: +coords.latitude.toFixed(6), lng: +coords.longitude.toFixed(6) },
           confirmed: false,
         });
       },
-      () => {
-        if (view === map.current && request.current === id) setState('error');
+      (refusal) => {
+        clearTimeout(giveUp.current);
+        stop(refusal.code === 1 ? 'blocked' : refusal.code === 3 ? 'slow' : 'none');
       },
       { timeout: 10000, enableHighAccuracy: true },
     );
@@ -168,6 +200,7 @@ export function DeliveryMap({
           aria-expanded={open}
           onClick={() => {
             setState('loading');
+            setWhy(null);
             setOpen(!open);
           }}
         >
@@ -180,8 +213,17 @@ export function DeliveryMap({
           <p ref={says} role="status" data-testid="map-says">{t(state === 'ready' ? 'hint' : state)}</p>
           <div dir="ltr" className="pin-map" ref={host} />
           <button type="button" data-stat="use_location" disabled={!ready || state === 'busy' || state === 'offline'} onClick={locate}>
-            {t('gps')}
+            {state === 'busy' ? t('busy') : t('gps')}
           </button>
+          <div role="alert" ref={trouble}>
+            {why && (
+              <div className="notice warn location-help" data-testid="location-help">
+                <strong><Icon name="warning" /> {t(`location.${why}`)}</strong>
+                {why === 'blocked' && <p>{t(`location.${settingsOf(navigator)}`)}</p>}
+                <p>{t('location.instead')}</p>
+              </div>
+            )}
+          </div>
         </>
       )}
       {value && (

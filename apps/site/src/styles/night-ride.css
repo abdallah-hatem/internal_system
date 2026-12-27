@@ -245,6 +245,13 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
 .add .ic { font-size: 18px; }
 .add:disabled { background: var(--sold); color: var(--mut); box-shadow: none; }
 .pc.is-out .money { opacity: 0.55; }
+/* On offer (owner 2026-12-27, design A): the new price in red, the old one crossed out, what it takes off on a tag. */
+.price { display: flex; align-items: baseline; gap: 4px 9px; flex-wrap: wrap; }
+.on-offer .money .num { color: var(--redtx); }
+.was { font: 600 17px/1 var(--fig); color: var(--mut); text-decoration: line-through; text-decoration-thickness: 2px; }
+.save { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font: 700 14px/1.3 var(--ui); color: var(--redtx); }
+.offer-tag { background: var(--red-fill); color: var(--on-red); font: 800 14px/1 var(--fig); padding: 4px 7px; border-radius: 6px; }
+.pc > .offer-tag { position: absolute; z-index: 1; top: 0; inset-inline-end: 0; padding: 5px 9px; border-radius: 0; border-start-end-radius: 13px; border-end-start-radius: 10px; pointer-events: none; }
 @media (min-width: 900px) {
   .board { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
   .pc, .pc.has-pos { grid-template-columns: 1fr; grid-template-areas: "art" "info" "buy"; padding: 18px; row-gap: 14px; align-content: start; }
@@ -255,6 +262,8 @@ html[lang="ar"] .tach .x1000 { font: 700 11px var(--ui); letter-spacing: 0; }
   .pc-info h3 { font-size: 20px; }
   .pc-buy { flex-direction: column; align-items: stretch; }
   .pc-buy .money { font-size: 32px; }
+  .pc > .offer-tag { top: 18px; inset-inline-end: 18px; font-size: 17px; padding: 7px 11px; border-start-end-radius: 12px; }
+  .pc-buy .was, .p-price .was { font-size: 22px; }
   .add { min-height: 50px; min-width: 120px; font-size: 16px; }
 }
 
@@ -669,11 +678,12 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 .provider:enabled:hover { box-shadow: 0 0 0 3px var(--glow-soft); }
 
 /* Product facts and details share one reading order in both languages. */
-.product-facts { display:flex; margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
-.product-facts > div { flex:1; min-width:0; display:flex; flex-direction:column-reverse; justify-content:end; padding-inline:10px; text-align:center; overflow-wrap:anywhere; }
-.product-facts > div + div { border-inline-start:1px solid var(--line); }
-.product-facts dt { font-size:13px; color:var(--mut); }
-.product-facts dd { font:800 20px/1.35 var(--ui); }
+/* A list, not columns: a value like "2 riders, up to 300 m in the open" broke over three lines in a third of a phone (owner 2026-12-27). */
+.product-facts { margin-top:18px; padding-top:8px; border-top:1px solid var(--line); }
+.product-facts > div { display:flex; align-items:baseline; justify-content:space-between; gap:16px; padding-block:8px; }
+.product-facts > div + div { border-top:1px solid var(--line); }
+.product-facts dt { flex:none; max-width:45%; font-size:14px; color:var(--mut); overflow-wrap:anywhere; }
+.product-facts dd { min-width:0; font:800 16px/1.4 var(--ui); text-align:end; text-wrap:balance; overflow-wrap:anywhere; }
 .product-details { min-width:0; padding-bottom:40px; }
 .product-details .info-tabs { display:flex; border-bottom:1px solid var(--line); overflow-x:auto; gap:clamp(14px,3vw,40px); }
 .product-details .info-tabs button { flex:none; min-height:48px; color:var(--mut); font-weight:750; white-space:nowrap; border-block-end:3px solid transparent; }
@@ -689,9 +699,6 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 .product-details dt,.product-details .part-code { color:var(--mut); }
 .product-details .part-code { font-size:13px; margin-top:18px; }
 @media(max-width:899.98px) {
-  .product-facts dd { font-size:17px; }
-  .product-facts > div { padding-inline:4px; }
-  .product-facts dt { font-size:12px; }
   .product-details .info-tabs { flex-wrap:wrap; row-gap:0; }
 }
 

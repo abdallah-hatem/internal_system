@@ -168,4 +168,81 @@ describe('searching for a place', () => {
     await screen.findAllByRole('option');
     expect(vi.mocked(findPlaces).mock.calls[0]![1]).toEqual(near);
   });
+
+  /** Owner 2026-12-27: "i click it nothing happens … there must be some sort of feedback". */
+  describe('use my location', () => {
+    type Ask = Parameters<Geolocation['getCurrentPosition']>;
+    const ask = vi.fn<(...a: Ask) => void>();
+    const agent = (userAgent: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    const here = { coords: { latitude: 30.0123456, longitude: 31.2 } } as GeolocationPosition;
+    const refuse = (code: number) => ask.mockImplementation((_ok, no) => no!({ code } as GeolocationPositionError));
+    const gps = () => fireEvent.click(screen.getByRole('button', { name: en.gps }));
+
+    beforeEach(() => {
+      ask.mockReset();
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: ask } });
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'geolocation');
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)', en.location.iphone],
+      ['Mozilla/5.0 (Linux; Android 16; SM-S931B)', en.location.android],
+      ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', en.location.computer],
+    ])('blocked: says so under the button, with the steps for %s', async (ua, steps) => {
+      agent(ua);
+      refuse(1);
+      await open();
+      gps();
+      const help = screen.getByRole('alert');
+      expect(help).toHaveTextContent(en.location.blocked);
+      expect(help).toHaveTextContent(steps);
+      expect(screen.getByRole('button', { name: en.gps }).compareDocumentPosition(help)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(pin).toBeNull();
+    });
+
+    it.each([[2, en.location.none], [3, en.location.slow]])('refusal %i is not called blocked, and no settings are sent for', async (code, said) => {
+      refuse(code);
+      await open();
+      gps();
+      expect(screen.getByRole('alert')).toHaveTextContent(said);
+      expect(screen.getByRole('alert')).not.toHaveTextContent(en.location.computer);
+    });
+
+    it('a browser with no location at all says something too', async () => {
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined });
+      await open();
+      gps();
+      expect(screen.getByRole('alert')).toHaveTextContent(en.location.none);
+    });
+
+    it('allowed on the second try: the words go and the pin comes', async () => {
+      refuse(1);
+      await open();
+      gps();
+      ask.mockImplementation((ok) => ok(here));
+      gps();
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+      expect(pin).toEqual({ point: { lat: 30.012346, lng: 31.2 }, confirmed: false });
+    });
+
+    it("a question closed without an answer does not leave it locating for ever, and a late yes still counts", async () => {
+      await open();
+      vi.useFakeTimers();
+      try {
+        gps();
+        expect(screen.getByRole('button', { name: en.busy })).toBeDisabled();
+        act(() => { vi.advanceTimersByTime(15_000); });
+        expect(screen.getByRole('alert')).toHaveTextContent(en.location.slow);
+        expect(screen.getByRole('button', { name: en.gps })).toBeEnabled();
+        act(() => ask.mock.calls[0]![0](here));
+        expect(pin?.point.lng).toBe(31.2);
+        expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

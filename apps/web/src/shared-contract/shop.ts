@@ -179,6 +179,8 @@ export const shopProductSchema = z.object({
   stockBand: shopStockBandSchema,
   /** The current B2C (retail) price. A product without one is never listed. */
   priceEgp: moneyStringSchema,
+  /** On offer: the price before it, always above `priceEgp`. Null or missing: no offer. */
+  oldPriceEgp: moneyStringSchema.nullable().optional(),
   /** Main photo first. May be empty: the site draws a placeholder. */
   images: z.array(z.string().url()),
   createdAt: z.string(),
@@ -188,7 +190,7 @@ export type ShopProduct = z.infer<typeof shopProductSchema>;
 // Explicit allowlist for the browser-only listing preview. Never send the office record.
 export type ShopProductDraft = Pick<ShopProduct,
   'id' | 'slug' | 'sku' | 'name' | 'nameAr' | 'description' | 'descriptionAr' |
-  'content' | 'category' | 'badgeEn' | 'badgeAr' | 'images'
+  'content' | 'category' | 'badgeEn' | 'badgeAr' | 'images' | 'oldPriceEgp'
 > & { priceEgp?: string };
 
 export const shopProductSortSchema = z.enum(['featured', 'newest', 'price_asc', 'price_desc']);

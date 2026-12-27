@@ -5,7 +5,7 @@ import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api } from '@/lib/api';
 import { productName } from '@/lib/localise';
-import { Money } from '@/components/shop/money';
+import { Price } from '@/components/shop/offer';
 import { ProductVisual } from '@/components/shop/product-visual';
 
 export function ProductSuggestions({ term }: { term: string }) {
@@ -42,7 +42,7 @@ export function ProductSuggestions({ term }: { term: string }) {
             </span>
             <span className="match-copy">
               <bdi>{name}</bdi>
-              <Money amount={product.priceEgp} />
+              <Price product={product} />
             </span>
           </Link>
         );

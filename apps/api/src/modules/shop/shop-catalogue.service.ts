@@ -64,6 +64,20 @@ export async function shopPrices(
   return listed;
 }
 
+/**
+ * The price before the offer, as the store shows it (§24, owner 2026-12-27), or
+ * null. Only while it is above the price: a price raised since to it or past it
+ * ends the offer by itself, so the store never claims a saving there is not.
+ */
+export function offerFrom(
+  oldPrice: Prisma.Decimal | null | undefined,
+  priceEgp: string | null | undefined,
+): string | null {
+  return oldPrice && priceEgp && oldPrice.gt(priceEgp)
+    ? oldPrice.toFixed(2)
+    : null;
+}
+
 /** The listed products, as a filter. */
 export const among = (prices: Map<string, unknown>) => ({
   id: { in: [...prices.keys()] },
@@ -306,6 +320,11 @@ export class ShopCatalogueService {
     );
     return rows.map((r): ShopProduct => ({
       id: r.id,
+      // Nothing to buy, nothing on offer (GUESS, §24).
+      oldPriceEgp:
+        bandOf(r, available) === 'OUT_OF_STOCK'
+          ? null
+          : offerFrom(r.websiteOldPrice, prices.get(r.id)),
       slug: r.slug!,
       sku: r.sku,
       name: r.name,

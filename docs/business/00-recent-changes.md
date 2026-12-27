@@ -13,6 +13,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Offers in the store** — 2026-12-27, owner. A product can have an old price, crossed out beside the new one with what it takes
+off (§24). The three facts under a product's name are a list, one line each, not three narrow columns.
+"Use my location" at checkout says why it could not and how to turn it on.
+
 **Delivery is not other income** — 2026-12-27, owner. The delivery fee of an online order has its own line on profit and
 loss, Delivery fees, and what a courier charges has its own expense, Courier. Net profit does not change (§9, §24).
 

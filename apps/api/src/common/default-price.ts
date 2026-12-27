@@ -90,6 +90,29 @@ function money(v: Numeric): string {
   return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, '0')}`;
 }
 
+/** Closes the open price on a channel and opens the new one: a price is never overwritten, its history stays. */
+export async function changePrice(
+  db: Pick<Prisma.TransactionClient, 'productPrice'>,
+  price: {
+    productId: string;
+    channel: string;
+    currency: string;
+    amount: number | string;
+    createdBy: string;
+  },
+) {
+  const now = new Date();
+  await db.productPrice.updateMany({
+    where: {
+      productId: price.productId,
+      channel: price.channel,
+      effectiveTo: null,
+    },
+    data: { effectiveTo: now },
+  });
+  return db.productPrice.create({ data: { ...price, effectiveFrom: now } });
+}
+
 /** The open (current) price row on a channel, or undefined. */
 export function setPriceOn(
   prices: readonly PriceRow[] | null | undefined,

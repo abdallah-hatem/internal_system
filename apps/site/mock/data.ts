@@ -39,7 +39,7 @@ export const PRODUCTS: ShopProduct[] = [
   {
     id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e04', slug: 'su8-headset', sku: 'HS-SU8', name: 'SU8 headset', nameAr: 'سماعة SU8',
     description: 'Stereo sound, noise-cancelling mic.', descriptionAr: 'صوت ستيريو، وميكروفون بعزل الضوضاء.',
-    category: cat('headsets'), featured: false, badgeEn: null, badgeAr: null, stockBand: 'IN_STOCK', priceEgp: '2350.00', images: [], createdAt: '2026-11-10T10:00:00.000Z',
+    category: cat('headsets'), featured: false, badgeEn: null, badgeAr: null, stockBand: 'IN_STOCK', priceEgp: '2350.00', oldPriceEgp: '2900.00', images: [], createdAt: '2026-11-10T10:00:00.000Z',
   },
   {
     id: '3f6a1e40-1b2c-4d3e-8f40-5a6b7c8d9e05', slug: 'universal-screws-177', sku: 'TL-SCR-177', name: 'Universal motorcycle screws 177 pcs', nameAr: 'طقم مسامير للدراجات النارية 177 قطعة',
