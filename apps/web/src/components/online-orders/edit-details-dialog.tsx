@@ -97,7 +97,6 @@ export function EditDetailsDialog({
       value: typed[name],
       disabled: pending,
       required: name !== 'notes',
-      placeholder: t(`ph.${name}`),
       'aria-invalid': bad ? true : undefined,
       'aria-describedby': bad || extra.hint ? `${id}-${name}-note` : undefined,
     };
@@ -110,16 +109,18 @@ export function EditDetailsDialog({
         {name === 'phone' ? (
           <input
             {...shared}
+            placeholder={t(`ph.${name}`)}
             type="tel"
             inputMode="numeric"
             autoComplete="off"
             dir="ltr"
             onChange={(e) => set(name, e.target.value)}
-            className={cn(popupInputClass, 'font-mono rtl:text-end', bad && 'border-destructive')}
+            className={cn(popupInputClass, 'font-mono', bad && 'border-destructive')}
           />
         ) : extra.rows ? (
           <textarea
             {...shared}
+            placeholder={t(`ph.${name}`)}
             rows={extra.rows}
             maxLength={max}
             dir={typed[name] ? 'auto' : undefined}
@@ -129,6 +130,7 @@ export function EditDetailsDialog({
         ) : (
           <input
             {...shared}
+            placeholder={t(`ph.${name}`)}
             type="text"
             autoComplete="off"
             maxLength={max}
