@@ -5,9 +5,12 @@ import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, PackageCheck, PackageX, Plus, Send, Trash2, Undo2, HandCoins, Truck, MapPin, Edit } from '@/components/ui/icons';
+import { PackageX, Plus, Send, Trash2, Undo2, HandCoins, Truck, Edit } from '@/components/ui/icons';
 import { legCostStart, legLeavesFrom, nextLegToAdd } from '@/components/cycles/leg-plan';
-import { HandoverLegCost, HandoverSection, handoverLegStatus } from './Handovers';
+import { MAIN_BUTTON, QUIET_BUTTON } from '@/components/cycles/money-person-card';
+import { HandoverSection, handoverLegStatus } from './Handovers';
+import { CardFold, LEG_BOX, LEG_CARD, LEG_TITLE, SplitBar, SplitLabels, StatusPill, type BarPart, type PillTone } from './leg-parts';
+import { ShipmentSummary, ShipmentSummarySkeleton, WaitingToCount, deliveriesToCount } from './shipment-summary';
 import { LegCreateForm, LegEditForm, type LegRow } from './LegForm';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
@@ -19,7 +22,7 @@ import { Money } from '@/components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
 import { LegRoute } from './LegRoute';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonRegion, SkeletonText } from '@/components/ui/skeleton';
 import { DataTable, type Column } from '@/components/ui/data-table';
 import { useToast } from '@/components/ui/toast';
 import { statusesToWalk } from '@/components/cycles/wizard-walk';
@@ -34,10 +37,8 @@ import { UndoRefundDialog } from './UndoRefundDialog';
 import {
   FROZEN_STATUSES,
   RECEIVING_STATUSES,
-  anyWithForwarder,
   hasWaitingToLeave,
   inHandovers,
-  isWaiting,
   legCounts,
   legLineProgress,
   legNeedsAttention,
@@ -45,7 +46,6 @@ import {
   lossRecovery,
   num,
   refundStands,
-  shipmentProgress,
   type FreightPayer,
   type LegCount,
   type Shipment,
@@ -126,9 +126,6 @@ export function useShipment(cycleId: string | undefined) {
   });
 }
 
-/** How many product lines the placeholder leg shows. */
-const SKELETON_LINES = 2;
-
 type LegLine = ShipmentLeg['lines'][number];
 
 /**
@@ -183,9 +180,8 @@ function useLegColumns(
 }
 
 /**
- * The panel before the shipment arrives, traced from the panel and one
- * `LegBlock`: the title and totals, the leg heading over its status badge,
- * the product table (cards on a phone), and the departures heading.
+ * The panel before the shipment arrives, traced: the summary card, then one
+ * leg's card with its bar, dates, cost and fold.
  */
 function PlainFrame({ className, children }: { className?: string; children: React.ReactNode }) {
   return <div className={className}>{children}</div>;
@@ -194,53 +190,25 @@ function PlainFrame({ className, children }: { className?: string; children: Rea
 export function ShipmentPanelSkeleton({ inside = false }: { inside?: boolean }) {
   // Inside another skeleton (the cycle page's), that one already says "Loading".
   const Frame = inside ? PlainFrame : SkeletonRegion;
-  // The table's real titles: they need no data.
-  const columns = useLegColumns({}, new Map());
   return (
-    <Frame className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <SkeletonText className="w-24" />
-        <SkeletonText size="xs" className="w-64 max-w-full" />
-      </div>
-      <div className="space-y-3">
-        <div className="min-w-0">
-          <SkeletonText className="w-40" />
-          <div className="mt-0.5 flex items-center gap-2">
-            <Skeleton className="h-5 w-20 rounded-full" />
-            <SkeletonText size="xs" className="w-24" />
+    <Frame className="space-y-4">
+      <ShipmentSummarySkeleton />
+      <div data-testid="skeleton-row" className={cn(LEG_CARD, 'space-y-3')}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <SkeletonText size="xs" className="w-12" />
+            <Skeleton className="mt-1 h-6 w-44" />
           </div>
+          <Skeleton className="h-6 w-20 rounded-full" />
         </div>
-        <DataTable
-          className="hidden md:block"
-          frame="none"
-          density="compact"
-          autoMin="10rem"
-          isLoading
-          skeletonRows={SKELETON_LINES}
-          rows={[]}
-          rowKey={(l) => l.purchaseOrderItemId}
-          columns={columns}
-        />
-        <div className="space-y-2 md:hidden">
-          {repeat(SKELETON_LINES, (i) => (
-            <div key={i} data-testid="skeleton-row" className="rounded-lg border border-border p-3">
-              <SkeletonText className="w-40" />
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {repeat(7, (j) => (
-                  <div key={j}>
-                    <SkeletonText size="xs" className="w-14" />
-                    <SkeletonText size="xs" className="w-6" />
-                  </div>
-                ))}
-              </div>
-              <Skeleton className="mt-2 h-1.5 w-full rounded-full" />
-            </div>
-          ))}
+        <Skeleton className="h-3 w-full rounded-md" />
+        <div className="flex justify-between gap-3">
+          <SkeletonText size="xs" className="w-24" />
+          <SkeletonText size="xs" className="w-24" />
         </div>
-        <div>
-          <SkeletonText size="xs" lineClassName="mb-1" className="w-20" />
-          <SkeletonText className="w-36" />
-        </div>
+        <Skeleton className="h-[4.25rem] w-full rounded-xl" />
+        <Skeleton className="h-10 w-24 rounded-lg" />
+        <SkeletonText className="w-40" />
       </div>
     </Frame>
   );
@@ -249,7 +217,8 @@ export function ShipmentPanelSkeleton({ inside = false }: { inside?: boolean }) 
 /**
  * The cycle page's Shipment panel (BUSINESS_LOGIC §1, §2, §3, §6 — 2026-10-10).
  *
- * One block per leg. In each, a row per product: ordered, delivered,
+ * The whole shipment on one card, what waits to be counted on the next, then
+ * a card per leg (owner 2026-12-27, from a mockup). Under each leg, a row per product: ordered, delivered,
  * received and waiting (on the last leg), lost, on the way, with a bar for how
  * much of what entered the leg is accounted for. Then the leg's deliveries and
  * losses, each with what can be done to it. Every number is the server's
@@ -293,9 +262,8 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
   const canAddLeg = may.createLeg && !frozen && !!nextLeg;
   const canReceive = RECEIVING_STATUSES.includes(status);
   const legs = shipment.legs ?? [];
-  // What has not been handed to anyone; an older server sends no `handedOver`.
-  const handed = shipment.handedOver;
-  const notLeft = handed ? handed.notLeft : (shipment.totals.atOrigin ?? 0);
+  // Every leg of the route is there and in: the total is what shipping cost, not what it has cost so far.
+  const allArrived = !nextLeg && legs.every((l) => l.status === 'ARRIVED');
   const legById = (id: string) => legs.find((l) => l.legId === id);
 
   // A last-leg delivery the cycle has not caught up with yet: receiving opens at
@@ -344,87 +312,38 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
   };
 
   return (
-    <section data-testid="shipment-panel" className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="mb-4 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Truck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          {t('title')}
-        </h2>
-        <div className="flex flex-wrap items-center gap-3">
-        {legs.length > 0 && (
-          <p data-testid="shipping-total" className="text-xs text-muted-foreground">
-            {t('shippingTotal')}{' '}
-            <span className="font-semibold text-foreground">
-              <Money value={(cycle.shippingLegs ?? []).reduce((sum, l) => sum + num(l.amountEgp), 0)} />
-            </span>
-          </p>
-        )}
-        {canAddLeg && legs.length > 0 && (
-          <button
-            type="button"
-            data-testid="add-next-leg"
-            onClick={() => setOpen({ kind: 'addLeg' })}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" /> {t('addLeg', { leg: nextLeg!.sequence })}
-          </button>
-        )}
-        </div>
-      </div>
-      {/* One bar and one line for the whole order: how much is in stock, and
-          only the counts that are not settled — the old line listed six. */}
-      {shipment.totals.ordered > 0 && (
-        <>
-          <Progress className="h-2" value={shipmentProgress(shipment.totals)} label={t('progressLabel')} />
-          <p data-testid="shipment-totals" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>
-              {t.rich('inStock', {
-                received: shipment.totals.received,
-                ordered: shipment.totals.ordered,
-                b: (chunks) => <span className="font-semibold text-foreground">{chunks}</span>,
-              })}
-            </span>
-            {/* Handed to the forwarder is not "not left yet" (§1, 2026-11-20): the
-                server's `handedOver` says how many, as the leg card does. */}
-            {notLeft > 0 && <span data-testid="totals-not-left">{t('notLeftCount', { count: notLeft })}</span>}
-            {handed && anyWithForwarder(handed) && (
-              <span data-testid="totals-with-forwarder">
-                {handed.withForwarderUnknown > 0
-                  ? handed.withForwarder > 0
-                    ? t('withForwarderCountPlus', { count: handed.withForwarder })
-                    : t('withForwarderNotKnown')
-                  : t('withForwarderCount', { count: handed.withForwarder })}
-              </span>
+    <section data-testid="shipment-panel" className="space-y-4">
+      <ShipmentSummary
+        originType={cycle.originType}
+        shipment={shipment}
+        total={
+          <>
+            {legs.length > 0 && (
+              <p data-testid="shipping-total" className="text-sm text-muted-foreground">
+                {t(shipment.freightEstimate ? 'shippingEstimate' : allArrived ? 'shippingTotal' : 'shippingSoFar')}{' '}
+                <b className="font-bold text-foreground">
+                  <Money value={(cycle.shippingLegs ?? []).reduce((sum, l) => sum + num(l.amountEgp), 0)} />
+                </b>
+              </p>
             )}
-            {/* Nothing known on the way beside goods with the forwarder: their line says it. */}
-            {(shipment.totals.onTheWay > 0 || !anyWithForwarder(handed)) && (
-              <span>{t('onTheWayCount', { count: shipment.totals.onTheWay })}</span>
+            {canAddLeg && legs.length > 0 && (
+              <button type="button" data-testid="add-next-leg" onClick={() => setOpen({ kind: 'addLeg' })} className={QUIET_BUTTON}>
+                <Plus className="size-4" aria-hidden="true" /> {t('addLeg', { leg: nextLeg!.sequence })}
+              </button>
             )}
-            {shipment.totals.waiting > 0 && <span>{t('toReceiveCount', { count: shipment.totals.waiting })}</span>}
-            <span>{t('lostCount', { count: shipment.totals.lost })}</span>
-          </p>
-        </>
-      )}
-      </div>
+          </>
+        }
+      />
 
-      {canWalkToEgypt && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2 text-sm">
-          <span className="text-foreground">{t('arrivedEgyptPrompt')}</span>
-          <button
-            type="button"
-            data-testid="walk-to-egypt"
-            onClick={() => void walkToEgypt()}
-            disabled={walking}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
-          >
-            <MapPin className="h-4 w-4" aria-hidden="true" />
-            {t('arrivedEgypt')}
-          </button>
-        </div>
-      )}
+      <WaitingToCount
+        rows={frozen ? [] : deliveriesToCount(shipment, cycle.originType, canReceive)}
+        productNames={productNames}
+        onReceive={may.receive && canReceive ? (legId, deliveryId) => setOpen({ kind: 'receive', legId, deliveryId }) : undefined}
+        walk={canWalkToEgypt ? { pending: walking, onWalk: () => void walkToEgypt() } : undefined}
+      />
 
       {legs.length === 0 ? (
+        <div className={LEG_CARD}>
         <EmptyState
           title={t('noLegs')}
           description={t('noLegsHint')}
@@ -432,10 +351,13 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
           // Added here, with the same form as the Shipments page (§13).
           action={canAddLeg ? { label: t('addLeg', { leg: nextLeg!.sequence }), onClick: () => setOpen({ kind: 'addLeg' }) } : undefined}
         />
+        </div>
       ) : shipment.lines.length === 0 ? (
-        <EmptyState title={t('nothingOrdered')} icon={Truck} />
+        <div className={LEG_CARD}>
+          <EmptyState title={t('nothingOrdered')} icon={Truck} />
+        </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {legs.map((leg) => (
             <LegBlock
               key={leg.legId}
@@ -445,7 +367,6 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
               productNames={productNames}
               ordered={ordered}
               frozen={frozen}
-              canReceive={canReceive}
               may={may}
               onOpen={setOpen}
               payers={shipment.freightPayers ?? []}
@@ -592,7 +513,6 @@ function LegBlock({
   productNames,
   ordered,
   frozen,
-  canReceive,
   may,
   onOpen,
   payers,
@@ -606,7 +526,6 @@ function LegBlock({
   productNames: Record<string, string>;
   ordered: Map<string, number>;
   frozen: boolean;
-  canReceive: boolean;
   may: ShipmentPermissions;
   onOpen: (open: Open) => void;
 }) {
@@ -620,140 +539,60 @@ function LegBlock({
   const shows = (c: LegCount) => counts.includes(c);
   const handover = inHandovers(leg);
   const columns = useLegColumns(productNames, ordered, counts, handover);
-  // A leg still asking for something opens; a finished one is one line until asked.
-  const [expanded, setExpanded] = useState(() => legNeedsAttention(leg));
-  const detailsId = `leg-details-${leg.legId}`;
   const amountEgp = num(meta?.amountEgp);
   const ownCurrency = meta?.currency && meta.currency !== 'EGP' && meta.amount != null ? meta.currency : null;
   // A UAE leg in handovers (§1, 2026-11-20): its goods go and come through
   // its handovers, so the plain departure and delivery are not offered.
   const shownStatus = handover ? handoverLegStatus(leg) : leg.status;
 
-  return (
-    <div
-      data-testid="shipment-leg"
-      data-leg-id={leg.legId}
-      data-leg-sequence={leg.sequence}
-      data-expanded={expanded}
-      className="rounded-lg border border-border"
+  const heading = (
+    // The leg number and the route are separate, so a Latin route cannot run
+    // into the number in Arabic (UI audit #11).
+    <h3 className="min-w-0">
+      <span className="block text-[13px] leading-5 font-semibold text-muted-foreground">
+        {t(handover ? 'legInHandovers' : 'legHeading', { leg: leg.sequence })}
+      </span>
+      <LegRoute origin={leg.origin} destination={leg.destination} className={cn(LEG_TITLE, '[&_svg]:size-4')} />
+    </h3>
+  );
+  const pills = (
+    <div className="flex flex-wrap gap-2">
+      <LegStatusPill testId="leg-status" status={shownStatus} label={codeLabel('legStatus', shownStatus)} />
+      {/* Partly arrived and partly departed at once: the status says the
+          furthest thing that happened, this says the rest (L8). A handover
+          leg's goods leave and arrive together: one status. */}
+      {!handover && leg.status === 'PARTLY_ARRIVED' && hasWaitingToLeave(leg) && (
+        <LegStatusPill testId="leg-partly-departed" status="PARTLY_DEPARTED" label={t('partlyDeparted')} />
+      )}
+    </div>
+  );
+  const editLeg = !frozen && may.editLeg && (
+    <button type="button" data-testid="edit-leg" onClick={() => onOpen({ kind: 'editLeg', legId: leg.legId })} className={QUIET_BUTTON}>
+      <Edit className="size-4" aria-hidden="true" /> {t('editLeg')}
+    </button>
+  );
+  const parts: BarPart[] = [
+    { key: 'arrived', tone: 'good', units: leg.delivered, label: t('partArrived') },
+    { key: 'onTheWay', tone: 'moving', units: leg.onTheWay, label: t('onTheWay') },
+    { key: 'atOrigin', tone: 'waiting', units: num(leg.atOrigin), label: t('atOriginCol') },
+    { key: 'lost', tone: 'bad', units: leg.lost, label: t('lost') },
+  ];
+  const departs = !frozen && may.recordDeparture && hasWaitingToLeave(leg);
+  const delivers = !frozen && may.recordDelivery && leg.onTheWay > 0;
+  const loses = !frozen && may.markLost && losable;
+
+  // A leg still asking for something opens; a finished one is folded until
+  // asked. A handover leg asks on its handovers' own cards, so its table opens
+  // only for a loss not paid back, which is listed nowhere else.
+  const lossOpen = losses.some((loss) => lossRecovery(loss).unrecovered > 0);
+  const details = (
+    <CardFold
+      label={t(handover ? 'legEveryProduct' : 'legProducts')}
+      startOpen={handover ? lossOpen : legNeedsAttention(leg)}
+      testId="leg-details"
+      toggleTestId="leg-toggle"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 p-3">
-        <div className="min-w-0">
-          {/* The leg number and the route are separate flex items, so a Latin
-              route cannot run into the number in Arabic (UI audit #11). */}
-          {/* The status sits on the title's line as a coloured dot and word
-              (owner 2026-10-17: a grey pill under the title read oddly). */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-foreground">
-              <span className="whitespace-nowrap">{t('legHeading', { leg: leg.sequence })}</span>
-              <LegRoute origin={leg.origin} destination={leg.destination} className="font-normal text-muted-foreground" />
-            </h3>
-            <LegStatusMark testId="leg-status" status={shownStatus} label={codeLabel('legStatus', shownStatus)} />
-            {/* Partly arrived and partly departed at once: the status says
-                the furthest thing that happened, this says the rest (L8). A
-                handover leg's goods leave and arrive together: one status. */}
-            {!handover && leg.status === 'PARTLY_ARRIVED' && hasWaitingToLeave(leg) && (
-              <LegStatusMark testId="leg-partly-departed" status="PARTLY_DEPARTED" label={t('partlyDeparted')} />
-            )}
-          </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {/* A leg that has not left is said once, by the badge — the date
-                slot only appears with a date in it. */}
-            {leg.departedOn && !handover && (
-              <span data-testid="leg-departure">{t('departedOn', { date: formatDate(leg.departedOn) })}</span>
-            )}
-            {leg.arrivedOn && <span>{t('arrivedOn', { date: formatDate(leg.arrivedOn) })}</span>}
-            {/* Who carries it — the old Shipping card's column (I3). */}
-            {meta?.provider && (
-              <span data-testid="leg-provider">
-                <LatinText>{meta.provider}</LatinText>
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-        {/* What it cost, where the eye lands: a cost of nothing on a leg
-            that carried goods is a bill still to come, and says so. */}
-        {handover ? (
-          <HandoverLegCost leg={leg} />
-        ) : meta && (
-          <div data-testid="leg-cost" className="text-end">
-            {amountEgp === 0 ? (
-              <p data-testid="leg-no-cost" className="text-sm font-semibold text-accent-600">{t('noCostYet')}</p>
-            ) : ownCurrency ? (
-              <p className="text-sm font-semibold text-foreground"><Money value={num(meta.amount)} currency={ownCurrency} /></p>
-            ) : null}
-            <p className={cn(amountEgp === 0 || ownCurrency ? 'text-xs text-muted-foreground' : 'text-sm font-semibold text-foreground')}>
-              <Money value={amountEgp} />
-            </p>
-          </div>
-        )}
-        {!frozen && (
-          <div className="flex flex-wrap gap-2">
-            {/* While anything waits at the leg's origin, another departure
-                (L8); while anything is on the way, a delivery. Both at once
-                when goods left in parts. */}
-            {may.recordDeparture && !handover && hasWaitingToLeave(leg) && (
-              <button
-                type="button"
-                data-testid="record-departure"
-                onClick={() => onOpen({ kind: 'departure', legId: leg.legId })}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:min-h-0"
-              >
-                <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('recordDeparture')}
-              </button>
-            )}
-            {may.recordDelivery && !handover && leg.onTheWay > 0 && (
-              <button
-                type="button"
-                data-testid="record-delivery"
-                onClick={() => onOpen({ kind: 'delivery', legId: leg.legId })}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:min-h-0"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" /> {t('recordDelivery')}
-              </button>
-            )}
-            {may.editLeg && (
-              <button
-                type="button"
-                data-testid="edit-leg"
-                onClick={() => onOpen({ kind: 'editLeg', legId: leg.legId })}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
-              >
-                <Edit className="h-4 w-4" aria-hidden="true" /> {t('editLeg')}
-              </button>
-            )}
-            {may.markLost && losable && !handover && (
-              <button
-                type="button"
-                data-testid="mark-lost"
-                onClick={() => onOpen({ kind: 'lost', legId: leg.legId })}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0"
-              >
-                <PackageX className="h-4 w-4" aria-hidden="true" /> {t('markLost')}
-              </button>
-            )}
-          </div>
-        )}
-        <button
-          type="button"
-          data-testid="leg-toggle"
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          aria-label={expanded ? t('hideDetails') : t('showDetails')}
-          title={expanded ? t('hideDetails') : t('showDetails')}
-          onClick={() => setExpanded((v) => !v)}
-          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-9 sm:min-w-9"
-        >
-          <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
-        </button>
-        </div>
-      </div>
-
-      {handover && <HandoverSection cycleId={cycleId} leg={leg} productNames={productNames} frozen={frozen} payers={payers} />}
-
-      {expanded && (
-      <div id={detailsId} data-testid="leg-details" className="space-y-3 border-t border-border p-3">
+      <div className="space-y-4">
       {/* Desktop: a table. Phone: a card per product. */}
       <DataTable
         className="hidden md:block"
@@ -794,7 +633,7 @@ function LegBlock({
           A leg in handovers lists its lots above instead. */}
       {!handover && (
       <div>
-        <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('departures')}</h4>
+        <h4 className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('departures')}</h4>
         {(leg.departures ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noDepartures')}</p>
         ) : (
@@ -840,13 +679,12 @@ function LegBlock({
 
       {/* Deliveries */}
       <div>
-        <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('deliveries')}</h4>
+        <h4 className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('deliveries')}</h4>
         {leg.deliveries.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noDeliveries')}</p>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {leg.deliveries.map((d) => {
-              const waiting = isWaiting(d, leg);
               return (
                 <li key={d.id} data-testid="shipment-delivery" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                   <div className="min-w-0">
@@ -873,16 +711,6 @@ function LegBlock({
                     </ul>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {may.receive && waiting && canReceive && (
-                      <button
-                        type="button"
-                        data-testid="receive-delivery"
-                        onClick={() => onOpen({ kind: 'receive', legId: leg.legId, deliveryId: d.id })}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:min-h-0"
-                      >
-                        <PackageCheck className="h-4 w-4" aria-hidden="true" /> {t('receiveIntoStock')}
-                      </button>
-                    )}
                     {may.deleteDelivery && !frozen && !handover && (
                       <button
                         type="button"
@@ -915,7 +743,7 @@ function LegBlock({
       {/* Losses */}
       {losses.length > 0 && (
         <div>
-          <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('losses')}</h4>
+          <h4 className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('losses')}</h4>
           <ul className="divide-y divide-border rounded-lg border border-border">
             {losses.map((loss) => {
               const { cost, refunded, unrecovered, hasRefunds } = lossRecovery(loss);
@@ -1006,27 +834,114 @@ function LegBlock({
         </div>
       )}
       </div>
+    </CardFold>
+  );
+
+  return (
+    <div data-testid="shipment-leg" data-leg-id={leg.legId} data-leg-sequence={leg.sequence}>
+      {handover ? (
+        <HandoverSection
+          cycleId={cycleId}
+          leg={leg}
+          productNames={productNames}
+          frozen={frozen}
+          payers={payers}
+          heading={
+            <div className="min-w-0 space-y-1.5">
+              {heading}
+              {pills}
+            </div>
+          }
+          actions={editLeg}
+          details={details}
+        />
+      ) : (
+        <div className={cn(LEG_CARD, 'space-y-3')}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            {heading}
+            {pills}
+          </div>
+          <SplitBar parts={parts} />
+          {/* All in one place, the status says it; in parts, each part is named. */}
+          {parts.filter((p) => p.units > 0).length > 1 && <SplitLabels testId="leg-parts" parts={parts} />}
+          {(leg.departedOn || leg.arrivedOn) && (
+            <p className="flex flex-wrap justify-between gap-x-3 text-[13px] text-muted-foreground">
+              {/* A leg that has not left is said once, by its status: the date only appears with a date in it. */}
+              {leg.departedOn && <span data-testid="leg-departure">{t('departedOn', { date: formatDate(leg.departedOn) })}</span>}
+              {leg.arrivedOn && <span>{t('arrivedOn', { date: formatDate(leg.arrivedOn) })}</span>}
+            </p>
+          )}
+          {meta && (
+            <div className={cn(LEG_BOX, 'space-y-0.5')}>
+              <p data-testid={meta.provider ? 'leg-provider' : undefined} className="text-[13px] font-semibold text-muted-foreground [overflow-wrap:anywhere]">
+                {meta.provider ? <LatinText>{meta.provider}</LatinText> : t('legFreight')}
+              </p>
+              {/* A cost of nothing on a leg that carried goods is a bill still to come, and says so. */}
+              <div data-testid="leg-cost" className="flex flex-wrap items-baseline justify-between gap-x-3">
+                {amountEgp === 0 ? (
+                  <p data-testid="leg-no-cost" className="font-bold text-warning">{t('noCostYet')}</p>
+                ) : ownCurrency ? (
+                  <p className="font-bold text-foreground"><Money value={num(meta.amount)} currency={ownCurrency} /></p>
+                ) : null}
+                <p className={cn(amountEgp === 0 || ownCurrency ? 'text-[13px] text-muted-foreground' : 'font-bold text-foreground')}>
+                  <Money value={amountEgp} />
+                </p>
+              </div>
+            </div>
+          )}
+          {(departs || delivers || loses || editLeg) && (
+            <div className="flex flex-wrap gap-2">
+              {/* While anything waits at the leg's origin, another departure
+                  (L8); while anything is on the way, a delivery. Both at once
+                  when goods left in parts. */}
+              {delivers && (
+                <button type="button" data-testid="record-delivery" onClick={() => onOpen({ kind: 'delivery', legId: leg.legId })} className={MAIN_BUTTON}>
+                  <Plus className="size-4" aria-hidden="true" /> {t('recordDelivery')}
+                </button>
+              )}
+              {departs && (
+                <button
+                  type="button"
+                  data-testid="record-departure"
+                  onClick={() => onOpen({ kind: 'departure', legId: leg.legId })}
+                  className={delivers ? QUIET_BUTTON : MAIN_BUTTON}
+                >
+                  <Send className="size-4 rtl:-scale-x-100" aria-hidden="true" /> {t('recordDeparture')}
+                </button>
+              )}
+              {editLeg}
+              {loses && (
+                <button
+                  type="button"
+                  data-testid="mark-lost"
+                  onClick={() => onOpen({ kind: 'lost', legId: leg.legId })}
+                  className={cn(QUIET_BUTTON, 'text-destructive')}
+                >
+                  <PackageX className="size-4" aria-hidden="true" /> {t('markLost')}
+                </button>
+              )}
+            </div>
+          )}
+          {details}
+        </div>
       )}
     </div>
   );
 }
 
-/** A leg's status: what happened, by colour — arrived green, moving blue, half-way orange, not left grey. */
-const STATUS_TONE: Record<string, { dot: string; text: string }> = {
-  ARRIVED: { dot: 'bg-success', text: 'text-success' },
-  IN_TRANSIT: { dot: 'bg-primary', text: 'text-primary' },
-  PARTLY_ARRIVED: { dot: 'bg-accent-600', text: 'text-accent-600' },
-  PARTLY_DEPARTED: { dot: 'bg-accent-600', text: 'text-accent-600' },
-  PENDING: { dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
+/** A leg's status, by colour: arrived green, moving blue, half-way amber, not left grey. */
+const STATUS_TONE: Record<string, PillTone> = {
+  ARRIVED: 'good',
+  IN_TRANSIT: 'moving',
+  PARTLY_ARRIVED: 'waiting',
+  PARTLY_DEPARTED: 'waiting',
 };
 
-function LegStatusMark({ status, label, testId }: { status: string; label: string; testId: string }) {
-  const tone = STATUS_TONE[status] ?? STATUS_TONE.PENDING;
+function LegStatusPill({ status, label, testId }: { status: string; label: string; testId: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold', tone.text)}>
-      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone.dot)} />
-      <span data-testid={testId} data-status={status}>{label}</span>
-    </span>
+    <StatusPill data-testid={testId} data-status={status} tone={STATUS_TONE[status] ?? 'plain'}>
+      {label}
+    </StatusPill>
   );
 }
 
@@ -1052,7 +967,7 @@ function Progress({ value, label, className }: { value: number; label: string; c
       aria-valuenow={value}
       className={cn('h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
     >
-      <div className="h-full rounded-full bg-primary" style={{ width: `${value}%` }} />
+      <div className="h-full rounded-full bg-success" style={{ width: `${value}%` }} />
     </div>
   );
 }

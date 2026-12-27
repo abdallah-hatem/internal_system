@@ -209,21 +209,22 @@ describe('the handover card', () => {
     expect(pill.textContent).toMatch(/estimate/);
     expect(pill.dataset.final).toBe('false');
     const [one, two] = screen.getAllByTestId('handover');
-    expect(within(one).getByTestId('handover-facts').textContent).toMatch(/150 pieces.*6,000\.00.*Gulf Freight/);
+    expect(within(one).getByTestId('handover-facts').textContent).toMatch(/^Nov 18, 2026 · Gulf Freight$/);
+    expect(within(one).getByTestId('handover-freight-amount').textContent).toMatch(/6,000\.00/);
     expect(within(one).getByTestId('freight-payment-who').textContent).toMatch(/^Paid .* · by Shady$/);
     expect(within(two).getByTestId('freight-payment-who').textContent).toMatch(/by the business$/);
     expect(within(one).getByTestId('handover-progress').textContent).toBe('110 of 150 arrived');
     expect(within(one).getByRole('progressbar')).toBeTruthy();
     expect(within(one).getAllByTestId('handover-arrival')).toHaveLength(2);
     expect(within(one).getByTestId('handover-owed').textContent).toMatch(/Owed to Shady: .*6,000\.00/);
-    expect(within(two).getByTestId('handover-facts').textContent).toMatch(/pieces not known/);
+    expect(within(two).getByTestId('handover-rest').textContent).toBe(en.handovers.piecesUnknown);
     expect(within(two).getByTestId('handover-progress').textContent).toBe('40 arrived so far');
     // No count, no bar: there is nothing to measure progress against.
     expect(within(two).queryByRole('progressbar')).toBeNull();
     // A lot with arrivals cannot be undone; only its arrivals can.
     expect(within(one).queryByTestId('undo-handover')).toBeNull();
     expect(screen.getByTestId('handovers-footer').textContent).toBe(
-      'Still in the UAE 210with the forwarder 40 + not knownarrived 150',
+      'Arrived 150With the forwarder 40 + not knownStill in the UAE 210',
     );
     expect(screen.getByTestId('hand-over')).toBeTruthy();
   });
@@ -231,7 +232,13 @@ describe('the handover card', () => {
   it('a closed lot says All arrived, offers Undo All arrived and no more arrivals; a final freight says final', () => {
     const closed = { ...SUMMARY, final: true, handovers: [handover({ open: false, allArrivedOn: '2026-12-05', toCome: 0 })] };
     wrap(<HandoverSection cycleId="c-1" leg={leg({ handovers: closed })} productNames={NAMES} frozen={false} />);
-    expect(screen.getByTestId('handover-progress').textContent).toBe('All arrived');
+    expect(screen.getByTestId('handover-status').textContent).toBe('All arrived');
+    // Finished and paid: its history is folded, and one press away.
+    expect(screen.queryByTestId('handover-arrival')).toBeNull();
+    fireEvent.click(screen.getByTestId('handover-history-toggle'));
+    expect(screen.getAllByTestId('handover-arrival')).toHaveLength(2);
+    expect(screen.queryByTestId('undo-arrival')).toBeNull();
+    expect(screen.getByTestId('undo-payment')).toBeTruthy();
     expect(screen.queryByTestId('record-arrival')).toBeNull();
     expect(screen.getByTestId('undo-all-arrived')).toBeTruthy();
     expect(screen.getByTestId('freight-pill').textContent).toMatch(/final/);
@@ -247,7 +254,7 @@ describe('the handover card', () => {
   it('in Arabic: the words are Arabic, a handover is إرسالية (never دفعة), and the Latin names stay isolated', () => {
     wrap(<HandoverSection cycleId="c-1" leg={leg()} productNames={NAMES} frozen={false} />, 'ar');
     const card = screen.getByTestId('handovers');
-    expect(card.textContent).toContain(ar.handovers.title);
+    expect(within(card).getByRole('list', { name: ar.handovers.title })).toBeTruthy();
     expect(card.textContent).toContain('الإرسالية 1');
     expect(card.textContent).toContain('وصل 110 من 150');
     expect(card.textContent).not.toMatch(/دفعة/);
@@ -266,6 +273,44 @@ describe('the handover card', () => {
     );
     expect(screen.getByTestId('handovers-empty').textContent).toMatch(/400 pieces waiting/);
     expect(screen.queryByTestId('freight-pill')).toBeNull();
+  });
+});
+
+describe('awkward handovers', () => {
+  const show = (h: Partial<Handover>, over: Partial<ShipmentLeg> = {}) =>
+    wrap(
+      <HandoverSection cycleId="c-1" leg={leg({ handovers: { ...SUMMARY, handovers: [handover(h)] }, ...over })} productNames={NAMES} frozen={false} payers={PAYERS} />,
+    );
+
+  it('all arrived with freight still to pay: Record payment stays, and the history opens by itself', () => {
+    show({ open: false, toCome: 0, arrived: 145, lost: 5, freightPaid: '2000.00', freightToPay: '4000.00', freightToPayEgp: '60000.00' });
+    expect(screen.getByTestId('record-payment')).toBeTruthy();
+    expect(screen.getByTestId('undo-all-arrived')).toBeTruthy();
+    expect(screen.getByTestId('freight-to-pay-pill').textContent).toMatch(/4,000\.00.*AED to pay/);
+    expect(screen.getAllByTestId('handover-arrival')).toHaveLength(2);
+    expect(screen.getByTestId('handover-rest').textContent).toBe('5 lost');
+  });
+
+  it('a free lot with nothing back yet: 0.00, neither paid nor to pay, no history, and it can be undone', () => {
+    show({ freightAmount: '0.00', freightPaid: '0.00', payments: [], arrivals: [], arrived: 0, toCome: 150 });
+    expect(screen.getByTestId('handover-freight-amount').textContent).toMatch(/0\.00/);
+    expect(screen.queryByTestId('freight-paid-pill')).toBeNull();
+    expect(screen.queryByTestId('freight-to-pay-pill')).toBeNull();
+    expect(screen.queryByTestId('handover-history-toggle')).toBeNull();
+    expect(screen.getByTestId('undo-handover')).toBeTruthy();
+  });
+
+  it('closed with no count: says what arrived, not "so far"', () => {
+    show({ open: false, pieces: null, toCome: null, arrived: 40 });
+    expect(screen.getByTestId('handover-progress').textContent).toBe('40 arrived');
+  });
+
+  it("the freight a piece is the leg's own figure on every card, marked estimate or final", () => {
+    show({});
+    expect(screen.getByTestId('handover-per-piece').textContent).toMatch(/^About 53\.68.*AED a piece on this leg, estimate$/);
+    cleanup();
+    wrap(<HandoverSection cycleId="c-1" leg={leg({ handovers: { ...SUMMARY, final: true } })} productNames={NAMES} frozen={false} />);
+    expect(screen.getAllByTestId('handover-per-piece')[0].textContent).toMatch(/^53\.68.*AED a piece on this leg, final$/);
   });
 });
 
@@ -513,7 +558,7 @@ describe('freight paid in parts on the card', () => {
     // The page's rate is 15.2 too: the row says it is today's.
     await waitFor(() => expect(rest.textContent).toMatch(/\(today\)/));
     expect(rest.textContent).toMatch(/≈ .*60,800\.00/);
-    expect(within(rest).getByTestId('record-payment')).toBeTruthy();
+    expect(screen.getByTestId('record-payment')).toBeTruthy();
     expect(screen.queryByTestId('freight-paid-pill')).toBeNull();
     // An investor's payment is his contribution: nothing is owed to him.
     expect(screen.queryByTestId('handover-owed')).toBeNull();
@@ -547,10 +592,11 @@ describe('freight paid in parts on the card', () => {
         payers={PAYERS}
       />,
     );
-    expect(screen.getByTestId('freight-paid-pill').textContent).toMatch(/Freight paid · .*8,000\.00/);
+    expect(screen.getByTestId('freight-paid-pill').textContent).toBe(en.handovers.paidPill);
+    expect(screen.getByTestId('handover-freight-amount').textContent).toMatch(/8,000\.00/);
     const rows = screen.getAllByTestId('freight-payment');
     expect(rows).toHaveLength(2);
-    expect(rows[1].textContent).toMatch(/by the business.*4,000\.00.*AED × 15\.50.*62,000\.00/);
+    expect(rows[1].textContent).toMatch(/4,000\.00.*AED × 15\.50.*by the business.*62,000\.00/);
     expect(screen.queryByTestId('freight-to-pay')).toBeNull();
     expect(screen.queryByTestId('record-payment')).toBeNull();
   });

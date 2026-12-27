@@ -344,12 +344,20 @@ describe('where the goods are, at the top of cycle details', () => {
   /** The handover leg's product table, in the Shipment card. */
   const legHeaders = () => {
     const leg2 = screen.getAllByTestId('shipment-leg').find((l) => l.dataset.legSequence === '2')!;
+    // Folded: its handovers' cards come first.
+    fireEvent.click(within(leg2).getByTestId('leg-toggle'));
     return within(leg2).getAllByRole('columnheader').map((h) => h.textContent);
   };
 
   const totalsLine = async () => {
     fireEvent.click(screen.getByTestId('tab-shipment'));
-    return (await screen.findByTestId('shipment-totals')).textContent;
+    const totals = await screen.findByTestId('shipment-totals');
+    return Object.fromEntries(
+      Array.from(totals.children).map((el) => [
+        (el as HTMLElement).dataset.testid!.replace('tile-', ''),
+        `${el.querySelector('dt')!.textContent}: ${within(el as HTMLElement).getByTestId('tile-units').textContent}`,
+      ]),
+    );
   };
 
   it('everything handed over with a count: the cards put it on the way to Egypt, not in the UAE, and the totals line says "with the forwarder", not "not left yet"', async () => {
@@ -366,12 +374,11 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(within(section).queryByTestId('location-forwarder-unknown')).toBeNull();
     // Shipment tab totals and leg table
     const line = await totalsLine();
-    expect(line).toContain('50 with the forwarder');
-    expect(line).not.toContain('not left yet');
-    expect(line).not.toContain('on the way');
+    expect(line).toMatchObject({ toEgypt: 'With the forwarder: 50', inUae: 'Still in the UAE: 0' });
     expect(screen.getByTestId('handovers-footer').textContent).toContain(`${en.handovers.withForwarder} 50`);
-    expect(legHeaders()).toContain(en.shipment.atOriginOrForwarderCol);
-    expect(legHeaders()).not.toContain(en.shipment.atOriginCol);
+    const headers = legHeaders();
+    expect(headers).toContain(en.shipment.atOriginOrForwarderCol);
+    expect(headers).not.toContain(en.shipment.atOriginCol);
   });
 
   it('a handover with no count: nothing moves to Egypt, the card and the totals line say "not known", the rest is still not left', async () => {
@@ -383,8 +390,8 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(within(section).getByTestId('location-forwarder-unknown').textContent).toBe(en.goodsLocation.toEgyptPlusUnknown);
     expect(within(section).getByTestId('location-forwarder-note').textContent).toBe(en.goodsLocation.forwarderNoteUnknown);
     const line = await totalsLine();
-    expect(line).toContain('50 not left yet');
-    expect(line).toContain(en.shipment.withForwarderNotKnown);
+    expect(line).toMatchObject({ inUae: 'Still in the UAE: 50', toEgypt: 'With the forwarder: —' });
+    expect(screen.getByTestId('tile-toEgypt').textContent).toContain(en.shipment.tileSub.uncounted);
   });
 
   it('part handed over: 20 with the forwarder, 30 not left — the cards and the totals line agree', async () => {
@@ -393,8 +400,7 @@ describe('where the goods are, at the top of cycle details', () => {
     wrap();
     expect(await cards()).toMatchObject({ inUae: '30', toEgypt: '20' });
     const line = await totalsLine();
-    expect(line).toContain('30 not left yet');
-    expect(line).toContain('20 with the forwarder');
+    expect(line).toMatchObject({ inUae: 'Still in the UAE: 30', toEgypt: 'With the forwarder: 20' });
   });
 
   it('no handover leg: the chips and the totals line are as they were', async () => {
@@ -422,7 +428,7 @@ describe('where the goods are, at the top of cycle details', () => {
     expect(chipsOf('Brake pad').inUae).toContain('مع الشاحن');
     expect(within(section).getByTestId('location-forwarder-note').textContent).toContain('مع الشاحن');
     const line = await totalsLine();
-    expect(line).toContain('مع الشاحن');
+    expect(line.toEgypt).toContain('مع الشاحن');
     expect(line).not.toContain('لم تغادر بعد');
     expect(legHeaders()).toContain(ar.shipment.atOriginOrForwarderCol);
   });

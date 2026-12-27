@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, CheckCheck, CheckCircle2, Clock, PackageOpen, Plus, Trash2, Undo2, Building2 } from '@/components/ui/icons';
+import { Banknote, CheckCheck, Clock, PackageOpen, Plus, Trash2, Undo2, Building2 } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
@@ -21,6 +21,9 @@ import { CurrentRateHint } from '@/components/ui/currency-rate-fields';
 import { Dialog, DialogAlert, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
 import { FieldMark } from '@/components/ui/fields';
 import { BigAmountField, FooterTotal } from '@/components/ui/form-parts';
+import { STAT_CURRENCY } from '@/components/ui/stat-head';
+import { MAIN_BUTTON, QUIET_BUTTON } from '@/components/cycles/money-person-card';
+import { CardFold, LEG_BOX, LEG_CARD, LEG_TITLE, SplitBar, SplitLabels, StatusPill, type BarPart } from './leg-parts';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { ProductCounts } from './ProductCounts';
 import { qtyInputClass, useRefreshShipment } from './ShipmentDialog';
@@ -37,8 +40,8 @@ import {
 
 /**
  * A UAE leg in handovers (BUSINESS_LOGIC §1, §2, §18 — owner 2026-11-20,
- * mockup A approved): one box per lot handed to the forwarder, with its
- * arrivals under it, and the dialogs that record them. Every figure is the
+ * redrawn 2026-12-27 from a mockup): the leg's card, one card per lot handed to
+ * the forwarder with its arrivals under it, and the dialogs that record them. Every figure is the
  * server's (`legHandovers`): the freight a piece, whether it is final, what
  * each lot still has to bring, what of its freight is paid and what is still
  * to pay (§2, 2026-11-20, mockup approved). Nothing is worked out here.
@@ -56,10 +59,8 @@ type Open =
   | { kind: 'undoPayment'; paymentId: string }
   | null;
 
-const btn =
-  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted sm:min-h-0';
 const quiet =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-8 sm:min-w-8';
+  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-10 sm:min-w-10';
 
 export function HandoverSection({
   cycleId,
@@ -67,6 +68,9 @@ export function HandoverSection({
   productNames,
   frozen,
   payers = [],
+  heading,
+  actions,
+  details,
 }: {
   cycleId: string;
   leg: ShipmentLeg;
@@ -74,12 +78,17 @@ export function HandoverSection({
   frozen: boolean;
   /** Who a freight payment can name besides the business — the server's `freightPayers`. */
   payers?: FreightPayer[];
+  /** The leg's number, route and status. */
+  heading?: ReactNode;
+  /** Edit leg, beside Hand over goods. */
+  actions?: ReactNode;
+  /** Every product on the leg, folded under its card. */
+  details?: ReactNode;
 }) {
   const t = useTranslations('handovers');
-  const { formatDate } = useDateFormat();
+  const ts = useTranslations('shipment');
   const { formatNumber } = useNumberFormat();
   const may = useCan('shipment.handover') && !frozen;
-  const locale = useLocale();
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const s = leg.handovers;
@@ -87,189 +96,71 @@ export function HandoverSection({
   const waiting = s ? s.stillInUae : (leg.atOrigin ?? 0);
   const n = (v: number) => formatNumber(v, { maximumFractionDigits: 3 });
   const byId = (id: string) => handovers.find((h) => h.id === id);
+  const unknown = (s?.withForwarderUnknown ?? 0) > 0;
+  const parts: BarPart[] = [
+    { key: 'arrived', tone: 'good', units: s?.arrived ?? 0, label: t('arrived') },
+    {
+      key: 'withForwarder',
+      tone: 'moving',
+      units: s?.withForwarder ?? 0,
+      label: t('withForwarder'),
+      said: unknown ? (s!.withForwarder > 0 ? t('plusUnknown', { count: n(s!.withForwarder) }) : t('unknown')) : undefined,
+    },
+    { key: 'stillInUae', tone: 'waiting', units: waiting, label: t('stillInUae') },
+    { key: 'lost', tone: 'bad', units: leg.lost, label: ts('lost') },
+  ];
 
   return (
-    <div data-testid="handovers" className="space-y-3 border-t border-border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('title')}</h4>
-        {handovers.length > 0 && <FreightPill leg={leg} />}
-      </div>
-      {may && <PageRateMoved leg={leg} />}
-
-      {handovers.length === 0 ? (
-        <p data-testid="handovers-empty" className="text-sm text-muted-foreground">
-          {t('none', { count: waiting })}
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {handovers.map((h) => (
-            <li key={h.id} data-testid="handover" data-number={h.number} className="rounded-lg border border-border p-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="min-w-0 text-sm">
-                  <span className="font-semibold text-foreground">{t('handoverN', { n: h.number })}</span>
-                  <span data-testid="handover-facts" className="text-muted-foreground">
-                    {' · '}
-                    {formatDate(h.handedOverOn)}
-                    {' · '}
-                    {h.pieces === null ? t('piecesUnknown') : t('pieces', { count: h.pieces })}
-                    {' · '}
-                    <Money value={h.freightAmount} currency={h.freightCurrency} />
-                    {h.provider && (
-                      <>
-                        {' · '}
-                        <LatinText>{h.provider}</LatinText>
-                      </>
-                    )}
-                  </span>
-                </p>
-                <ProgressPill h={h} />
-              </div>
-              {h.pieces !== null && (
-                <div
-                  role="progressbar"
-                  aria-label={t('progressLabel')}
-                  aria-valuemin={0}
-                  aria-valuemax={h.pieces}
-                  aria-valuenow={h.arrived}
-                  className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                >
-                  <div
-                    className={cn('h-full rounded-full', h.open ? 'bg-primary' : 'bg-success')}
-                    style={{ width: `${Math.min(100, Math.round(((h.arrived + h.lost) / h.pieces) * 100))}%` }}
-                  />
-                </div>
+    <div data-testid="handovers" className="space-y-4">
+      <div className={cn(LEG_CARD, 'space-y-3')}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          {heading}
+          {(actions || (may && waiting > 0)) && (
+            <div className="flex flex-wrap gap-2">
+              {may && waiting > 0 && (
+                <button type="button" data-testid="hand-over" onClick={() => setOpen({ kind: 'handOver' })} className={MAIN_BUTTON}>
+                  <Plus className="size-4" aria-hidden="true" /> {t('handOver')}
+                </button>
               )}
-              <FreightLines
-                h={h}
-                may={may}
-                onPay={() => setOpen({ kind: 'payment', handoverId: h.id })}
-                onUndo={(paymentId) => setOpen({ kind: 'undoPayment', paymentId })}
-              />
-              {h.arrivals.length > 0 && (
-                <ul className="mt-2">
-                  {h.arrivals.map((a) => (
-                    <li
-                      key={a.id}
-                      data-testid="handover-arrival"
-                      className="flex items-center justify-between gap-3 border-t border-dashed border-border py-1.5 ps-3 text-sm text-foreground/80"
-                    >
-                      {/* The day on its own line, the products under it, the count at the end:
-                          on a phone the list wraps under the date instead of squeezing the count. */}
-                      <span className="min-w-0">
-                        <span data-testid="arrival-day" className="block">{t('arrivedOn', { date: formatDate(a.arrivedOn) })}</span>
-                        <span data-testid="arrival-products" className="block text-xs text-muted-foreground">
-                        {a.lines.map((l, i) => (
-                          <span key={l.purchaseOrderItemId}>
-                            {i > 0 && t('listSeparator')}
-                            {/* Name and count isolated from each other and from the list,
-                                so "SU8" and "×30" never run together in Arabic. */}
-                            {/* Its direction is the reader's: an isolate holding only
-                                isolates has no letters of its own to take one from. */}
-                            <bdi dir={locale === 'ar' ? 'rtl' : 'ltr'}>
-                              <LatinText>{productNames[l.purchaseOrderItemId] ?? '—'}</LatinText>{' '}
-                              <bdi dir="ltr">×{n(l.qty)}</bdi>
-                            </bdi>
-                          </span>
-                        ))}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1">
-                        <b className="font-medium tabular-nums">{n(a.total)}</b>
-                        {may && h.open && (
-                          <button
-                            type="button"
-                            data-testid="undo-arrival"
-                            aria-label={t('undoArrival')}
-                            title={t('undoArrival')}
-                            onClick={() => setOpen({ kind: 'undoArrival', arrivalId: a.id })}
-                            className={quiet}
-                          >
-                            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {may && (
-                <div className="mt-2 flex flex-wrap justify-end gap-2">
-                  {h.open ? (
-                    <>
-                      {h.arrivals.length === 0 && (
-                        <button
-                          type="button"
-                          data-testid="undo-handover"
-                          onClick={() => setOpen({ kind: 'undoHandover', handoverId: h.id })}
-                          className={quiet}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('undoHandover')}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        data-testid="record-arrival"
-                        onClick={() => setOpen({ kind: 'arrival', handoverId: h.id })}
-                        className={btn}
-                      >
-                        <PackageOpen className="h-4 w-4" aria-hidden="true" /> {t('recordArrival')}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="all-arrived"
-                        onClick={() => setOpen({ kind: 'allArrived', handoverId: h.id })}
-                        className={btn}
-                      >
-                        <CheckCheck className="h-4 w-4" aria-hidden="true" /> {t('allArrived')}
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="undo-all-arrived"
-                      onClick={() => setOpen({ kind: 'undoAllArrived', handoverId: h.id })}
-                      className={quiet}
-                    >
-                      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('undoAllArrived')}
-                    </button>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-        <p data-testid="handovers-footer" className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span>
-            {t('stillInUae')} <b className="font-semibold text-foreground tabular-nums">{n(waiting)}</b>
-          </span>
-          <span>
-            {t('withForwarder')}{' '}
-            <b className="font-semibold text-foreground tabular-nums">
-              {s && s.withForwarderUnknown > 0
-                ? s.withForwarder > 0
-                  ? t('plusUnknown', { count: n(s.withForwarder) })
-                  : t('unknown')
-                : n(s?.withForwarder ?? 0)}
-            </b>
-          </span>
-          <span>
-            {t('arrived')} <b className="font-semibold text-foreground tabular-nums">{n(s?.arrived ?? 0)}</b>
-          </span>
-        </p>
-        {may && waiting > 0 && (
-          <button
-            type="button"
-            data-testid="hand-over"
-            onClick={() => setOpen({ kind: 'handOver' })}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:min-h-0"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" /> {t('handOver')}
-          </button>
+              {actions}
+            </div>
+          )}
+        </div>
+        <SplitBar parts={parts} />
+        <SplitLabels testId="handovers-footer" parts={parts} />
+        <div className={cn(LEG_BOX, 'space-y-1')}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold text-muted-foreground">{t('freightAll')}</p>
+            {handovers.length > 0 && <FreightPill leg={leg} />}
+          </div>
+          <HandoverLegCost leg={leg} />
+        </div>
+        {may && <PageRateMoved leg={leg} />}
+        {handovers.length === 0 && (
+          <p data-testid="handovers-empty" className="text-sm text-muted-foreground">
+            {t('none', { count: waiting })}
+          </p>
         )}
+        {details}
       </div>
+
+      {handovers.length > 0 && (
+        <div className="@container">
+          <ul
+            aria-label={t('title')}
+            className={cn(
+              'grid grid-cols-1 items-start gap-4',
+              handovers.length > 1 && '@2xl:grid-cols-2',
+              // Three, five or more: three to a row, where there is room. Four go two by two.
+              handovers.length > 2 && handovers.length !== 4 && '@4xl:grid-cols-3',
+            )}
+          >
+            {handovers.map((h) => (
+              <HandoverCard key={h.id} h={h} leg={leg} may={may} productNames={productNames} onOpen={setOpen} />
+            ))}
+          </ul>
+        </div>
+      )}
 
       {open?.kind === 'handOver' && <HandOverDialog leg={leg} cycleId={cycleId} payers={payers} onClose={close} />}
       {open?.kind === 'payment' && byId(open.handoverId) && (
@@ -349,56 +240,221 @@ export function HandoverSection({
   );
 }
 
-/** "Freight 53.68 AED a piece · estimate" — or final, or not known yet. */
+/**
+ * One handover on its own card (owner 2026-12-27, from a mockup): how much of
+ * it arrived, its freight and what is still to pay, what can be done now, and
+ * every arrival and payment under a fold, each with its Undo.
+ */
+function HandoverCard({
+  h,
+  leg,
+  may,
+  productNames,
+  onOpen,
+}: {
+  h: Handover;
+  leg: ShipmentLeg;
+  may: boolean;
+  productNames: Record<string, string>;
+  onOpen: (open: Open) => void;
+}) {
+  const t = useTranslations('handovers');
+  const { formatDate } = useDateFormat();
+  const { formatNumber } = useNumberFormat();
+  const n = (v: number) => formatNumber(v, { maximumFractionDigits: 3 });
+  const toPay = Number(h.freightToPay) > 0;
+  const figure = (chunks: ReactNode) => <b className="font-display text-[1.75rem] leading-9 font-extrabold text-foreground">{chunks}</b>;
+
+  return (
+    <li
+      data-testid="handover"
+      data-number={h.number}
+      className={cn(LEG_CARD, 'min-w-0 space-y-3 border-t-[3px]', h.open ? 'border-t-chip-info' : 'border-t-chip-success')}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className={LEG_TITLE}>{t('handoverN', { n: h.number })}</h4>
+          <p data-testid="handover-facts" className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
+            {formatDate(h.handedOverOn)}
+            {h.provider && (
+              <>
+                {' · '}
+                <LatinText>{h.provider}</LatinText>
+              </>
+            )}
+          </p>
+        </div>
+        <span className="shrink-0">
+          <StatusPill data-testid="handover-status" tone={h.open ? 'moving' : 'good'}>
+            {h.open ? t('onTheWay') : t('allArrivedPill')}
+          </StatusPill>
+        </span>
+      </div>
+
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <p data-testid="handover-progress" className="text-[13px] text-muted-foreground tabular-nums">
+            {h.pieces !== null
+              ? t.rich('arrivedOf', { arrived: n(h.arrived), pieces: n(h.pieces), b: figure })
+              : t.rich(h.open ? 'arrivedSoFarFigure' : 'arrivedFigure', { arrived: n(h.arrived), b: figure })}
+          </p>
+          <p data-testid="handover-rest" className="text-[13px] text-muted-foreground tabular-nums">
+            {h.pieces === null && t('piecesUnknown')}
+            {h.open && h.toCome !== null && h.toCome > 0 && t('toCome', { count: h.toCome })}
+            {h.lost > 0 && <span className="ms-2 text-destructive">{t('lostCount', { count: n(h.lost) })}</span>}
+          </p>
+        </div>
+        {/* No count, no bar: there is nothing to measure it against. */}
+        {h.pieces !== null && (
+          <div role="progressbar" aria-label={t('progressLabel')} aria-valuemin={0} aria-valuemax={h.pieces} aria-valuenow={h.arrived} className="mt-1">
+            <SplitBar
+              parts={[
+                { key: 'arrived', tone: 'good', units: h.arrived },
+                { key: 'lost', tone: 'bad', units: h.lost },
+              ]}
+              rest={Math.max(0, h.pieces - h.arrived - h.lost)}
+            />
+          </div>
+        )}
+      </div>
+
+      <FreightBox h={h} leg={leg} />
+
+      {may && (
+        <div className="flex flex-wrap gap-2">
+          {h.open && (
+            <button type="button" data-testid="record-arrival" onClick={() => onOpen({ kind: 'arrival', handoverId: h.id })} className={MAIN_BUTTON}>
+              <PackageOpen className="size-4" aria-hidden="true" /> {t('recordArrival')}
+            </button>
+          )}
+          {toPay && (
+            <button type="button" data-testid="record-payment" onClick={() => onOpen({ kind: 'payment', handoverId: h.id })} className={QUIET_BUTTON}>
+              <Banknote className="size-4" aria-hidden="true" /> {t('recordPayment')}
+            </button>
+          )}
+          {h.open ? (
+            <>
+              <button type="button" data-testid="all-arrived" onClick={() => onOpen({ kind: 'allArrived', handoverId: h.id })} className={QUIET_BUTTON}>
+                <CheckCheck className="size-4" aria-hidden="true" /> {t('allArrived')}
+              </button>
+              {h.arrivals.length === 0 && (
+                <button type="button" data-testid="undo-handover" onClick={() => onOpen({ kind: 'undoHandover', handoverId: h.id })} className={quiet}>
+                  <Trash2 className="size-4" aria-hidden="true" /> {t('undoHandover')}
+                </button>
+              )}
+            </>
+          ) : (
+            <button type="button" data-testid="undo-all-arrived" onClick={() => onOpen({ kind: 'undoAllArrived', handoverId: h.id })} className={QUIET_BUTTON}>
+              <Undo2 className="size-4" aria-hidden="true" /> {t('undoAllArrived')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {h.arrivals.length + h.payments.length > 0 && (
+        <CardFold label={t('history')} startOpen={h.open || toPay} testId="handover-history" toggleTestId="handover-history-toggle">
+          <ul className="divide-y divide-border">
+            {h.arrivals.map((a) => (
+              <li key={a.id} data-testid="handover-arrival" className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <span data-testid="arrival-day" className="block font-semibold text-foreground">
+                    {t('arrivedOn', { date: formatDate(a.arrivedOn) })}
+                  </span>
+                  <ProductList lines={a.lines} productNames={productNames} />
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <bdi dir="ltr" className="font-semibold text-success tabular-nums">
+                    +{n(a.total)}
+                  </bdi>
+                  {may && h.open && (
+                    <UndoButton testId="undo-arrival" label={t('undoArrival')} onClick={() => onOpen({ kind: 'undoArrival', arrivalId: a.id })} />
+                  )}
+                </span>
+              </li>
+            ))}
+            {h.payments.map((p) => (
+              <li key={p.id} data-testid="freight-payment" className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <span className="block font-semibold text-foreground">
+                    <AmountTimesRate amount={p.amount} currency={h.freightCurrency} rate={p.rateToEgp} />
+                  </span>
+                  <span data-testid="freight-payment-who" className="block text-[13px] text-muted-foreground">
+                    {t.rich('paidRow', {
+                      date: formatDate(p.paidOn),
+                      who: () => (p.paidBy ? <LatinText>{p.paidBy.name}</LatinText> : t('theBusiness')),
+                    })}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <b className="font-semibold text-foreground tabular-nums">
+                    <Money value={p.amountEgp} />
+                  </b>
+                  {may && (
+                    <UndoButton testId="undo-payment" label={t('undoPayment')} onClick={() => onOpen({ kind: 'undoPayment', paymentId: p.id })} />
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardFold>
+      )}
+    </li>
+  );
+}
+
+function UndoButton({ testId, label, onClick }: { testId: string; label: string; onClick: () => void }) {
+  return (
+    <button type="button" data-testid={testId} aria-label={label} title={label} onClick={onClick} className={quiet}>
+      <Undo2 className="size-4" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** "SU8 headset ×30, Y50 headset ×30". */
+function ProductList({ lines, productNames }: { lines: Handover['arrivals'][number]['lines']; productNames: Record<string, string> }) {
+  const t = useTranslations('handovers');
+  const locale = useLocale();
+  const { formatNumber } = useNumberFormat();
+  return (
+    <span data-testid="arrival-products" className="block text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
+      {lines.map((l, i) => (
+        <span key={l.purchaseOrderItemId}>
+          {i > 0 && t('listSeparator')}
+          {/* Name and count isolated from each other and from the list, so "SU8"
+              and "×30" never run together in Arabic. The isolate's direction is
+              the reader's: one holding only isolates has no letters to take it from. */}
+          <bdi dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+            <LatinText>{productNames[l.purchaseOrderItemId] ?? '—'}</LatinText>{' '}
+            <bdi dir="ltr">×{formatNumber(l.qty, { maximumFractionDigits: 3 })}</bdi>
+          </bdi>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** "Freight 53.68 AED a piece · estimate" — or final, or not known yet. The leg's one figure: every handover shares it. */
 export function FreightPill({ leg }: { leg: ShipmentLeg }) {
   const t = useTranslations('handovers');
   const s = leg.handovers;
   if (!s) return null;
-  const amount = s.perPiece
-    ? () => <Money value={s.perPiece!.amount} currency={s.perPiece!.currency} />
-    : s.perPieceEgp
-      ? () => <Money value={s.perPieceEgp} />
-      : null;
+  const per = perPieceOf(s);
   return (
-    <span
-      data-testid="freight-pill"
-      data-final={s.final}
-      className={cn(
-        'inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
-        s.final ? 'bg-success/10 text-success' : 'bg-accent-50 text-accent-800',
-      )}
-    >
-      {amount
-        ? t.rich(s.final ? 'perPieceFinal' : 'perPieceEstimate', { amount })
+    <StatusPill data-testid="freight-pill" data-final={s.final} tone={s.final ? 'good' : 'waiting'}>
+      {per
+        ? t.rich(s.final ? 'perPieceFinal' : 'perPieceEstimate', { amount: () => <Money value={per.amount} currency={per.currency} /> })
         : t('perPieceUnknown')}
-    </span>
+    </StatusPill>
   );
 }
 
-function ProgressPill({ h }: { h: Handover }) {
-  const t = useTranslations('handovers');
-  const label = !h.open
-    ? t('allArrivedPill')
-    : h.pieces !== null
-      ? t('arrivedOf', { arrived: h.arrived, pieces: h.pieces })
-      : t('arrivedSoFar', { arrived: h.arrived });
-  return (
-    <span
-      data-testid="handover-progress"
-      className={cn(
-        'whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
-        h.open ? 'bg-primary/10 text-primary' : 'bg-success/10 text-success',
-      )}
-    >
-      {label}
-    </span>
-  );
+/** The server's freight a piece, in its currency when it has one; null while it is not known. */
+function perPieceOf(s: NonNullable<ShipmentLeg['handovers']>) {
+  if (s.perPiece) return s.perPiece;
+  return s.perPieceEgp ? { amount: s.perPieceEgp, currency: 'EGP' } : null;
 }
 
 // ─── Freight paid in parts (§2, owner 2026-11-20, mockup approved) ─────────
-
-const payBtn =
-  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90 sm:min-h-0';
 
 /** A rate as typed on a payment: 14.80, 15.2345. */
 function useRate() {
@@ -410,119 +466,91 @@ function useRate() {
 function AmountTimesRate({ amount, currency, rate }: { amount: string; currency: string; rate: string }) {
   const fmt = useRate();
   return (
-    <bdi dir="ltr" className="tabular-nums">
+    <bdi dir="ltr" className="whitespace-nowrap tabular-nums">
       <Money value={amount} currency={currency} /> × {fmt(rate)}
     </bdi>
   );
 }
 
 /**
- * A handover's freight: a green row per payment ("Paid Nov 20 · by Mohammed
- * Youssef · 4,000.00 AED × 14.80 · 59,200.00 EGP"), an amber row for what is
- * still to pay at the rate it is counted at, with Record payment, and the
- * pill "Freight paid · 8,000.00 AED" once nothing is left.
+ * A handover's freight: what the lot costs, how much of it is paid, what is
+ * still to pay at the rate it is counted at, and which partner is owed for
+ * paying it. Each payment is listed under the card's fold.
  */
-export function FreightLines({
-  h,
-  may,
-  onPay,
-  onUndo,
-}: {
-  h: Handover;
-  may: boolean;
-  onPay: () => void;
-  onUndo: (paymentId: string) => void;
-}) {
+function FreightBox({ h, leg }: { h: Handover; leg: ShipmentLeg }) {
   const t = useTranslations('handovers');
-  const { formatDate } = useDateFormat();
   const rates = useCurrencyRates();
-  if (Number(h.freightAmount) === 0 && h.payments.length === 0) return null;
+  const freight = Number(h.freightAmount);
+  // A free lot: its 0.00 is said, with nothing paid or to pay beside it.
+  const free = freight === 0 && h.payments.length === 0;
   const toPay = Number(h.freightToPay) > 0;
   const page = rates[h.freightCurrency];
   // "(today)" only when the rest is counted at the page's rate as it is now.
   const atPage = h.freightCurrency === 'EGP' || (page != null && Number(page) === Number(h.freightRateToEgp));
-  const row =
-    'grid grid-cols-1 gap-1 border-t border-border px-3 py-2 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-3';
-  const owed = (p: FreightPayment) => p.owed && Number(p.owed.owed) > 0;
+  const s = leg.handovers;
+  const perPiece = s && perPieceOf(s);
+  const owed = h.payments.filter((p: FreightPayment) => p.owed && Number(p.owed.owed) > 0);
 
   return (
-    <div data-testid="handover-freight" className="mt-2">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{t('freight')}</span>
-        {!toPay && (
-          <span
-            data-testid="freight-paid-pill"
-            className="whitespace-nowrap rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-medium text-success"
-          >
-            {t.rich('freightPaidPill', { amount: () => <Money value={h.freightAmount} currency={h.freightCurrency} /> })}
-          </span>
+    <div data-testid="handover-freight" className={cn(LEG_BOX, 'space-y-1.5')}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[13px] font-semibold text-muted-foreground">{t('freight')}</span>
+        {free ? null : toPay ? (
+          <StatusPill data-testid="freight-to-pay-pill" tone="waiting">
+            {t.rich('toPayPill', { amount: () => <Money value={h.freightToPay} currency={h.freightCurrency} /> })}
+          </StatusPill>
+        ) : (
+          <StatusPill data-testid="freight-paid-pill" tone="good">
+            {t('paidPill')}
+          </StatusPill>
         )}
       </div>
-      <ul className="overflow-hidden rounded-lg border border-border text-sm">
-        {h.payments.map((p) => (
-          <li key={p.id} data-testid="freight-payment" className={row}>
-            <span className="flex min-w-0 items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-              <span data-testid="freight-payment-who" className="min-w-0">
-                {t.rich('paidRow', {
-                  date: formatDate(p.paidOn),
-                  who: () => (p.paidBy ? <LatinText>{p.paidBy.name}</LatinText> : t('theBusiness')),
-                })}
-              </span>
-            </span>
-            <span className="text-foreground/80">
-              <AmountTimesRate amount={p.amount} currency={h.freightCurrency} rate={p.rateToEgp} />
-            </span>
-            <span className="flex items-center gap-1 sm:justify-end">
-              <b className="font-semibold tabular-nums">
-                <Money value={p.amountEgp} />
-              </b>
-              {may && (
-                <button
-                  type="button"
-                  data-testid="undo-payment"
-                  aria-label={t('undoPayment')}
-                  title={t('undoPayment')}
-                  onClick={() => onUndo(p.id)}
-                  className={quiet}
-                >
-                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </span>
-          </li>
-        ))}
+      <p data-testid="handover-freight-amount" className="font-display text-[1.375rem] leading-7 font-extrabold text-foreground tabular-nums">
+        <Money value={h.freightAmount} currency={h.freightCurrency} currencyClassName={STAT_CURRENCY} />
+      </p>
+      {!free && (
+        <SplitBar
+          className="h-1.5 rounded-full bg-border"
+          parts={[{ key: 'paid', tone: 'good', units: Number(h.freightPaid) }]}
+          rest={Math.max(0, Number(h.freightToPay))}
+        />
+      )}
+      <div className="space-y-0.5 text-[13px] text-muted-foreground">
         {toPay && (
-          <li data-testid="freight-to-pay" className={cn(row, 'bg-accent-50')}>
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Clock className="h-4 w-4 shrink-0 text-accent-700" aria-hidden="true" />
-              <span>{t('toPayRow')}</span>
+          <p data-testid="freight-to-pay">
+            {h.freightCurrency === 'EGP' ? (
+              t('toPay')
+            ) : (
+              <>
+                {t('toPayRow')}
+                {' · '}
+                <AmountTimesRate amount={h.freightToPay} currency={h.freightCurrency} rate={h.freightRateToEgp} />
+                {atPage && ` ${t('today')}`}
+              </>
+            )}{' '}
+            <span className="whitespace-nowrap">
+              ≈ <Money value={h.freightToPayEgp} />
             </span>
-            <span className="text-muted-foreground">
-              <AmountTimesRate amount={h.freightToPay} currency={h.freightCurrency} rate={h.freightRateToEgp} />
-              {atPage && <span className="ms-1 text-xs">{t('today')}</span>}
-            </span>
-            <span className="flex flex-wrap items-center gap-2 sm:justify-end">
-              <span className="text-muted-foreground">
-                ≈ <Money value={h.freightToPayEgp} />
-              </span>
-              {may && (
-                <button type="button" data-testid="record-payment" onClick={onPay} className={payBtn}>
-                  <Banknote className="h-3.5 w-3.5" aria-hidden="true" /> {t('recordPayment')}
-                </button>
-              )}
-            </span>
-          </li>
+          </p>
         )}
-      </ul>
-      {h.payments.filter(owed).map((p) => (
-        <p key={p.id} data-testid="handover-owed" className="mt-1 text-xs text-muted-foreground">
-          {t.rich('owedTo', {
-            name: p.paidBy?.name ?? '—',
-            amount: () => <Money value={p.owed!.owed} currency={p.owed!.currency} className="font-semibold text-foreground" />,
-          })}
-        </p>
-      ))}
+        {s && (
+          <p data-testid="handover-per-piece">
+            {perPiece
+              ? t.rich(s.final ? 'perPieceLegFinal' : 'perPieceLegEstimate', {
+                  amount: () => <Money value={perPiece.amount} currency={perPiece.currency} />,
+                })
+              : t('perPieceUnknown')}
+          </p>
+        )}
+        {owed.map((p) => (
+          <p key={p.id} data-testid="handover-owed" className="font-medium text-warning">
+            {t.rich('owedTo', {
+              name: p.paidBy?.name ?? '—',
+              amount: () => <Money value={p.owed!.owed} currency={p.owed!.currency} className="font-semibold" />,
+            })}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -560,7 +588,7 @@ export function PageRateMoved({ leg }: { leg: ShipmentLeg }) {
   return (
     <div
       data-testid="page-rate-moved"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-xs text-accent-800"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning px-3.5 py-3 text-sm text-foreground"
     >
       <p className="min-w-0">
         {moved.map((c) => (
@@ -569,7 +597,7 @@ export function PageRateMoved({ leg }: { leg: ShipmentLeg }) {
           </span>
         ))}
       </p>
-      <button type="button" data-testid="recount" disabled={pending} onClick={() => void recount()} className={btn}>
+      <button type="button" data-testid="recount" disabled={pending} onClick={() => void recount()} className={QUIET_BUTTON}>
         {t('recount')}
       </button>
     </div>
@@ -892,7 +920,7 @@ export function HandOverDialog({
         )}
         {amount !== '' && Number.isFinite(rest) && rest > 0 && (
           <p data-testid="left-to-pay" className="flex items-start gap-1.5 text-xs text-muted-foreground">
-            <Clock className="mt-px h-3.5 w-3.5 shrink-0 text-accent-700" aria-hidden="true" />
+            <Clock className="mt-px h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
             <span>{t.rich('leftToPay', { amount: () => <Money value={rest.toFixed(2)} currency={currency} /> })}</span>
           </p>
         )}
@@ -1330,15 +1358,15 @@ function LegFreightToPay({ s }: { s: NonNullable<ShipmentLeg['handovers']> }) {
     </>
   );
   return (
-    <div data-testid="leg-cost" className="text-end">
-      <p data-testid="leg-freight-paid" className="text-sm text-muted-foreground">
+    <div data-testid="leg-cost">
+      <p data-testid="leg-freight-paid" className="text-base text-foreground">
         {t.rich('paidAndToPay', {
-          b: (chunks) => <b className="font-semibold text-foreground">{chunks}</b>,
+          b: (chunks) => <b className="font-bold">{chunks}</b>,
           paid: () => (s.paidByCurrency.length > 0 ? list(s.paidByCurrency) : <Money value="0" currency={s.toPayByCurrency[0].currency} />),
-          toPay: () => list(s.toPayByCurrency),
+          toPay: () => <b className="font-bold">{list(s.toPayByCurrency)}</b>,
         })}
       </p>
-      <p data-testid="leg-cost-so-far" className="text-xs text-muted-foreground">
+      <p data-testid="leg-cost-so-far" className="text-[13px] text-muted-foreground">
         {t.rich('soFar', {
           amount: () => <Money value={s.freightEgp} />,
           rate: s.toPayByCurrency.map((c) => fmt(c.rateToEgp)).join(', '),
@@ -1361,7 +1389,7 @@ export function HandoverLegCost({ leg }: { leg: ShipmentLeg }) {
   const s = leg.handovers;
   if (!s || s.handovers.length === 0) {
     return (
-      <p data-testid="leg-cost" className="text-sm font-semibold text-accent-600">
+      <p data-testid="leg-cost" className="text-base font-bold text-warning">
         {t('nothingPaidYet')}
       </p>
     );
@@ -1369,8 +1397,8 @@ export function HandoverLegCost({ leg }: { leg: ShipmentLeg }) {
   if (s.toPayByCurrency.length > 0) return <LegFreightToPay s={s} />;
   const foreign = s.freightByCurrency.filter((c) => c.currency !== 'EGP');
   return (
-    <div data-testid="leg-cost" className="text-end">
-      <p data-testid="leg-freight-paid" className="text-sm font-semibold text-foreground">
+    <div data-testid="leg-cost">
+      <p data-testid="leg-freight-paid" className="text-base font-bold text-foreground">
         {foreign.length > 0 ? (
           <>
             {t.rich('paid', {
@@ -1385,7 +1413,7 @@ export function HandoverLegCost({ leg }: { leg: ShipmentLeg }) {
                 </>
               ),
             })}
-            <span className="font-normal text-muted-foreground">
+            <span className="text-sm font-normal text-muted-foreground">
               {' · '}
               <Money value={s.freightEgp} />
             </span>
@@ -1395,7 +1423,7 @@ export function HandoverLegCost({ leg }: { leg: ShipmentLeg }) {
         )}
       </p>
       {!s.final && s.perPiece && s.covered < s.pieces && (
-        <p data-testid="leg-cost-estimate" className="text-xs text-muted-foreground">
+        <p data-testid="leg-cost-estimate" className="text-[13px] text-muted-foreground">
           {t.rich('wholeLegAtEstimate', {
             // From the freight itself, not the rounded per-piece figure: 10,200 × 400 ÷ 190.
             amount: () => (

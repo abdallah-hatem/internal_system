@@ -101,8 +101,8 @@ describe('a finished leg is one line', () => {
     expect(within(el).queryByTestId('shipment-line')).toBeNull();
     expect(within(el).queryByTestId('shipment-delivery')).toBeNull();
     expect(toggle(el).getAttribute('aria-expanded')).toBe('false');
-    expect(toggle(el).getAttribute('aria-label')).toBe(en.shipment.showDetails);
-    // The line itself still carries the route, the status and the cost.
+    expect(toggle(el).textContent).toBe(en.shipment.legProducts);
+    // The card itself still carries the route, the status and the cost.
     expect(within(el).getByTestId('leg-route').textContent).toContain('Cairo, Egypt');
     expect(within(el).getByTestId('leg-status').textContent).toBe(en.codes.legStatus.ARRIVED);
     expect(within(el).getByTestId('leg-cost').textContent).toContain('23,000.00');
@@ -163,29 +163,94 @@ describe('the cost is where the eye lands', () => {
   });
 });
 
-describe('one summary line, only what is not settled', () => {
-  it('says how much is in stock and leaves out counts nobody has', async () => {
-    state.shipment = shipment([leg()]);
-    wrap(<ShipmentPanel cycle={cycle([{ id: 'leg-2', amountEgp: '1' }])} />);
-    const totals = await screen.findByTestId('shipment-totals');
-    expect(totals.textContent).toContain('70 of 70 in stock');
-    expect(totals.textContent).not.toContain('not left');
-    expect(totals.textContent).not.toContain('waiting to be received');
+describe('one summary card: the road and a tile per place that holds goods', () => {
+  const tile = (k: string) => within(screen.getByTestId(`tile-${k}`)).getByTestId('tile-units').textContent;
+  const stops = () => within(screen.getByTestId('shipment-road')).getAllByTestId('stop-units').map((e) => e.textContent);
+  const roads = () => screen.getAllByTestId('road-done').map((e) => e.style.width);
+  const leg1 = (over: Partial<ShipmentLeg> = {}) =>
+    leg({ legId: 'leg-1', sequence: 1, isLast: false, origin: 'Guangzhou, CN', destination: 'Dubai, UAE', deliveries: [], received: null, waiting: null, ...over });
+  const show = (s: Shipment, over: Partial<PanelCycle> = {}, locale: 'ar' | 'en' = 'en') => {
+    state.shipment = s;
+    wrap(<ShipmentPanel cycle={{ ...cycle([{ id: 'leg-1', amountEgp: '5' }, { id: 'leg-2', amountEgp: '1' }]), ...over }} />, locale);
+    return screen.findByTestId('shipment-totals');
+  };
+
+  it('everything in: all in stock, the road done, and "Shipping total"', async () => {
+    await show(shipment([leg1(), leg()]));
+    expect(tile('inStock')).toBe('70');
+    expect(screen.getByTestId('tile-inStock').textContent).toContain(en.shipment.tileSub.everything);
+    expect(tile('lost')).toBe('0');
+    expect(screen.queryByTestId('tile-inChina')).toBeNull();
+    expect(stops()).toEqual(['0', '0', '70']);
+    expect(roads()).toEqual(['100%', '100%']);
+    expect(screen.getByTestId('shipping-total').textContent).toContain(en.shipment.shippingTotal);
+    expect(screen.queryByTestId('waiting-to-count')).toBeNull();
   });
 
-  it('names goods waiting to be received and goods not left when there are some', async () => {
-    state.shipment = shipment([leg({ waiting: 20, lines: [line({ waiting: 20 })] })], { received: 50, waiting: 20, atOrigin: 3 });
-    wrap(<ShipmentPanel cycle={cycle([{ id: 'leg-2', amountEgp: '1' }])} />);
-    const totals = await screen.findByTestId('shipment-totals');
-    expect(totals.textContent).toContain('20 waiting to be received');
-    expect(totals.textContent).toContain('3 not left yet');
+  it('goods in four places are four tiles, and the places add up to what was ordered', async () => {
+    await show(
+      shipment(
+        [
+          leg1({ status: 'PARTLY_ARRIVED', lines: [line({ atOrigin: 5, onTheWay: 10, delivered: 55, received: null, waiting: null })] }),
+          leg({ status: 'PARTLY_ARRIVED', lines: [line({ entered: 55, atOrigin: 15, delivered: 40, received: 40 })] }),
+        ],
+        { received: 40, atOrigin: 20, onTheWay: 10 },
+      ),
+    );
+    expect(['inChina', 'toUae', 'inUae', 'inStock'].map(tile)).toEqual(['5', '10', '15', '40']);
+    expect(screen.queryByTestId('tile-lost')).toBeNull();
+    expect(screen.getByTestId('shipping-total').textContent).toContain(en.shipment.shippingSoFar);
+  });
+
+  it('a UAE-direct cycle has no China stop; a town that is not Dubai is named', async () => {
+    await show(shipment([leg({ sequence: 1, origin: 'Ajman, UAE' })]), { originType: 'UAE_DIRECT' });
+    expect(screen.getByTestId('shipment-road').textContent).toBe('Ajman0Cairo70');
+    expect(roads()).toHaveLength(1);
+  });
+
+  it('nothing ordered: the title and no figures', async () => {
+    state.shipment = { ...shipment([], { ordered: 0, received: 0 }), lines: [] };
+    wrap(<ShipmentPanel cycle={cycle([])} />);
+    await screen.findByTestId('shipment-summary');
+    expect(screen.queryByTestId('shipment-totals')).toBeNull();
+    expect(screen.queryByTestId('shipping-total')).toBeNull();
   });
 
   it('reads in Arabic', async () => {
-    state.shipment = shipment([leg()]);
-    wrap(<ShipmentPanel cycle={cycle([{ id: 'leg-2', amountEgp: '0' }])} />, 'ar');
-    expect((await screen.findByTestId('shipment-totals')).textContent).toContain('من 70 في المخزون');
+    await show(shipment([leg1(), leg()]), { shippingLegs: [{ id: 'leg-2', amountEgp: '0' }] }, 'ar');
+    expect(screen.getByTestId('tile-inStock').textContent).toContain(ar.shipment.tile.inStock);
+    expect(screen.getByTestId('shipment-road').textContent).toBe('الصين0دبي0القاهرة70');
     expect(screen.getByTestId('leg-no-cost').textContent).toBe('لا تكلفة بعد');
+  });
+});
+
+describe('what waits to be counted is on its own card', () => {
+  const two = () =>
+    leg({
+      waiting: 30,
+      lines: [line({ received: 40, waiting: 30 })],
+      deliveries: [
+        { id: 'd-1', arrivedOn: '2026-09-09', lines: [{ id: 'dl-1', purchaseOrderItemId: 'poi-1', qty: 50, received: 40 }] },
+        { id: 'd-2', arrivedOn: '2026-09-12', lines: [{ id: 'dl-2', purchaseOrderItemId: 'poi-1', qty: 20, received: 0 }] },
+      ],
+    });
+  const open = async (status = 'SELLING') => {
+    state.shipment = { ...shipment([two()], { received: 40, waiting: 30 }), status };
+    wrap(<ShipmentPanel cycle={{ ...cycle([{ id: 'leg-2', amountEgp: '1' }]), status }} />);
+    await screen.findByTestId('shipment-panel');
+  };
+
+  it('a line per delivery with what is left of it, and Receive only there', async () => {
+    await open();
+    const rows = screen.getAllByTestId('waiting-to-count-row');
+    expect(rows.map((r) => r.querySelector('p')!.textContent)).toEqual(['10 units are waiting to be counted', '20 units are waiting to be counted']);
+    expect(rows[1].textContent).toContain('Y30 Headset: 20');
+    expect(screen.getAllByTestId('receive-delivery')).toHaveLength(2);
+  });
+
+  it('a settled cycle asks for nothing', async () => {
+    await open('CLOSED');
+    expect(screen.queryByTestId('waiting-to-count')).toBeNull();
   });
 });
 
@@ -239,22 +304,19 @@ describe('the rules, on their own', () => {
   });
 });
 
-describe('the status sits on the title line, coloured by what happened (owner 2026-10-17)', () => {
+describe('the status sits on the title line, a pill coloured by what happened (owner 2026-12-27)', () => {
   it.each([
     ['ARRIVED', 'text-success'],
-    ['IN_TRANSIT', 'text-primary'],
-    ['PARTLY_ARRIVED', 'text-accent-600'],
+    ['IN_TRANSIT', 'text-info'],
+    ['PARTLY_ARRIVED', 'text-warning'],
     ['PENDING', 'text-muted-foreground'],
-  ])('%s → %s, as a dot and a word, no pill', async (status, tone) => {
+  ])('%s → %s', async (status, tone) => {
     state.shipment = shipment([leg({ status })]);
     wrap(<ShipmentPanel cycle={cycle([{ id: 'leg-2', amountEgp: '1' }])} />);
     const el = await block();
     const mark = within(el).getByTestId('leg-status');
     expect(mark.textContent).toBe(en.codes.legStatus[status as keyof typeof en.codes.legStatus]);
-    const wrapper = mark.parentElement!;
-    expect(wrapper.className).toContain(tone);
-    expect(wrapper.className).not.toMatch(/rounded-full|bg-muted/);
-    expect(wrapper.querySelector('[aria-hidden="true"]')?.className).toContain('rounded-full');
+    expect(mark.className).toContain(tone);
   });
 
   it('beside the heading, not in the dates line under it', async () => {
@@ -263,6 +325,7 @@ describe('the status sits on the title line, coloured by what happened (owner 20
     const el = await block();
     const heading = within(el).getByRole('heading', { level: 3 });
     const mark = within(el).getByTestId('leg-status');
+    expect(heading.contains(mark)).toBe(false);
     expect(heading.parentElement!.contains(mark)).toBe(true);
     expect(mark.closest('p')).toBeNull();
   });
