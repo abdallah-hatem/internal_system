@@ -61,7 +61,7 @@ export function KeepBack({ name, kept, onShelf, canSell, pending, onSave }: {
               disabled={pending}
               value={draft}
               inputMode="numeric"
-              placeholder="0"
+              placeholder={t('placeholder')}
               dir="ltr"
               onChange={(e) => setDraft(e.target.value)}
               aria-label={t('field', { name })}

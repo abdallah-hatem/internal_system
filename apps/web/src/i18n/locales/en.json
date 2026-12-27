@@ -5193,6 +5193,7 @@
       "publish": "Published",
       "feature": "Featured",
       "keepBack": {
+        "placeholder": "60",
         "kept": "Kept for merchants: {n}",
         "none": "Keep some for merchants",
         "edit": "Units of {name} kept for merchants: change",
