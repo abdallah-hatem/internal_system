@@ -235,11 +235,13 @@ export class WebsiteService {
   }
 
   async listProductsForCms(
-    query: { search?: string; published?: string } = {},
+    query: { search?: string; published?: string; featured?: string } = {},
   ) {
     const where: Prisma.ProductWhereInput = { status: 'ACTIVE' };
     if (query.published === 'true') where.publishedOnWebsite = true;
     if (query.published === 'false') where.publishedOnWebsite = false;
+    if (query.featured === 'true') where.websiteFeatured = true;
+    if (query.featured === 'false') where.websiteFeatured = false;
     const term = query.search?.trim();
     if (term) {
       where.OR = [

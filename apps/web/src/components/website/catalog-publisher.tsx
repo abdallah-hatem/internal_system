@@ -150,6 +150,7 @@ export function CatalogPublisher() {
   const t = useTranslations('website');
   const [search, setSearch] = useState('');
   const [published, setPublished] = useState<'all' | 'true' | 'false'>('all');
+  const [featured, setFeatured] = useState<'all' | 'true' | 'false'>('all');
 
   const [term, setTerm] = useState('');
   useEffect(() => {
@@ -158,24 +159,30 @@ export function CatalogPublisher() {
   }, [search]);
 
   const products = useQuery({
-    queryKey: ['website', 'products', term, published],
+    queryKey: ['website', 'products', term, published, featured],
     queryFn: async () => {
       const params: Record<string, string> = {};
       if (term) params.search = term;
       if (published !== 'all') params.published = published;
+      if (featured !== 'all') params.featured = featured;
       return (await api.get('/website/products', { params })).data.data as CmsProduct[];
     },
   });
 
   const rows = products.data ?? [];
+  const activeFilters = [published, featured].filter((f) => f !== 'all').length;
+  const clearFilters = () => {
+    setPublished('all');
+    setFeatured('all');
+  };
   const clear = () => {
     setSearch('');
-    setPublished('all');
+    clearFilters();
   };
   const empty =
-    search.trim() || published !== 'all' ? (
+    search.trim() || activeFilters ? (
       <NoMatch
-        filtered={published !== 'all'}
+        filtered={activeFilters > 0}
         onClear={clear}
       />
     ) : (
@@ -187,23 +194,38 @@ export function CatalogPublisher() {
         search={{ value: search, onChange: setSearch, placeholder: t('catalog.search') }}
         total={products.data?.length}
         busy={products.isFetching && !products.data}
-        activeFilters={published === 'all' ? 0 : 1}
-        onClear={search.trim() || published !== 'all' ? clear : undefined}
-        onClearFilters={published !== 'all' ? () => setPublished('all') : undefined}
+        activeFilters={activeFilters}
+        onClear={search.trim() || activeFilters ? clear : undefined}
+        onClearFilters={activeFilters ? clearFilters : undefined}
         filters={
-          <FilterGroup label={t('catalog.filter')}>
-            <FilterChoices
-              label={t('catalog.filter')}
-              testId="cms-published-filter"
-              value={published}
-              onChange={setPublished}
-              options={[
-                { value: 'all', label: t('catalog.all') },
-                { value: 'true', label: t('catalog.published') },
-                { value: 'false', label: t('catalog.hidden') },
-              ]}
-            />
-          </FilterGroup>
+          <>
+            <FilterGroup label={t('catalog.filter')}>
+              <FilterChoices
+                label={t('catalog.filter')}
+                testId="cms-published-filter"
+                value={published}
+                onChange={setPublished}
+                options={[
+                  { value: 'all', label: t('catalog.all') },
+                  { value: 'true', label: t('catalog.published') },
+                  { value: 'false', label: t('catalog.hidden') },
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={t('catalog.feature')}>
+              <FilterChoices
+                label={t('catalog.feature')}
+                testId="cms-featured-filter"
+                value={featured}
+                onChange={setFeatured}
+                options={[
+                  { value: 'all', label: t('catalog.all') },
+                  { value: 'true', label: t('catalog.feature') },
+                  { value: 'false', label: t('catalog.notFeatured') },
+                ]}
+              />
+            </FilterGroup>
+          </>
         }
       />
 

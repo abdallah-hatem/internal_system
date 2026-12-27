@@ -80,7 +80,9 @@ export class WebsiteController {
   @ApiOperation({
     summary: 'List active products with website publishing state',
   })
-  listProducts(@Query() query: { search?: string; published?: string }) {
+  listProducts(
+    @Query() query: { search?: string; published?: string; featured?: string },
+  ) {
     return this.website.listProductsForCms(query);
   }
 

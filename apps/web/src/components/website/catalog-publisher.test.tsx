@@ -147,3 +147,37 @@ describe('the published filter', () => {
     expect(all.getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+describe('the featured filter', () => {
+  const choose = (group: string, name: string) => fireEvent.click(within(screen.getByTestId(group)).getByRole('button', { name }));
+
+  it('sends its own filter, together with the published one, and Clear all resets both', async () => {
+    show();
+    await screen.findByTestId('cms-product-card');
+    openFilters();
+    choose('cms-featured-filter', en.website.catalog.feature);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { featured: 'true' } }));
+    choose('cms-published-filter', en.website.catalog.hidden);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { published: 'false', featured: 'true' } }));
+    choose('cms-featured-filter', en.website.catalog.notFeatured);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { published: 'false', featured: 'false' } }));
+    fireEvent.click(screen.getAllByRole('button', { name: en.common.clearAll })[0]);
+    await waitFor(() => expect(within(screen.getByTestId('cms-featured-filter')).getByRole('button', { name: en.website.catalog.all }).getAttribute('aria-pressed')).toBe('true'));
+    expect(within(screen.getByTestId('cms-published-filter')).getByRole('button', { name: en.website.catalog.all }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a product whose star is taken off leaves the Featured list, and the empty list says it is the filter', async () => {
+    let starred = true;
+    get.mockImplementation((_url: string, cfg: { params: { featured?: string } }) =>
+      Promise.resolve({ data: { data: cfg.params.featured === 'true' && !starred ? [] : [product({ websiteFeatured: starred })] } }));
+    put.mockImplementation(() => { starred = false; return Promise.resolve({ data: { data: product() } }); });
+    show();
+    await screen.findByTestId('cms-product-card');
+    openFilters();
+    choose('cms-featured-filter', en.website.catalog.feature);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { featured: 'true' } }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Feature Q58 Max Headset' }));
+    await waitFor(() => expect(screen.queryByTestId('cms-product-card')).toBeNull());
+    expect(screen.queryByText(en.website.catalog.noProducts)).toBeNull();
+  });
+});

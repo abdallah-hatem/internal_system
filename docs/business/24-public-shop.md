@@ -634,6 +634,7 @@ told to the owner; they are counted from when the order got its status, and corr
 ### Office catalog and order filters (2026-12-21)
 
 - The Website CMS Products tab lets core partners change publication, featured placement and the shop address independently. Its cover uses the primary upload's card image, then the original, with the first gallery photo as a fallback when there is no upload. Missing images show the empty state. Publishing a product does not open the store or checkout.
+- Its Filters hold two choices that work together: shown on the site (published or hidden) and, since 2026-12-27 (owner: "i want to filter by featured as well"), Featured or not. A product whose star is taken off leaves the Featured list at once.
 - `GET /shop/orders` applies search, payment method (`COD` or `INSTAPAY`) and the date the order was placed. The periods `today`, `yesterday` and `week` use Cairo calendar days. Last 7 days includes today and the six preceding days.
 - The five counts in `meta.counts` cover all matching orders across pages before applying status. Payments to check counts submitted proofs, Orders to confirm counts cash orders awaiting confirmation, To ship combines paid and confirmed orders, and Shipped counts what is out with the courier now (its own card since 2026-12-26, owner). Status narrows the rows, pagination total and needs-action count. Clearing one filter preserves the others. Changing filters returns to page one.
 - Today's online sales is a separate shop-wide figure and stays unchanged when the list is filtered.

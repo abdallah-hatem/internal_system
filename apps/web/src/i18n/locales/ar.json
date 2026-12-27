@@ -5191,6 +5191,7 @@
       "stock": "المخزون",
       "publish": "منشور",
       "feature": "مميز",
+      "notFeatured": "غير مميز",
       "publishOne": "نشر {name}",
       "featureOne": "تمييز {name}",
       "slug": "العنوان في المتجر",

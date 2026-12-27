@@ -5191,6 +5191,7 @@
       "stock": "Stock",
       "publish": "Published",
       "feature": "Featured",
+      "notFeatured": "Not featured",
       "publishOne": "Publish {name}",
       "featureOne": "Feature {name}",
       "slug": "Shop address",

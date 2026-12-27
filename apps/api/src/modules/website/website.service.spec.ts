@@ -80,6 +80,26 @@ describe('WebsiteService validation & abuse cases', () => {
     ]);
   });
 
+  it.each([
+    [{ featured: 'true' }, { websiteFeatured: true }],
+    [{ featured: 'false' }, { websiteFeatured: false }],
+    [
+      { featured: 'true', published: 'false' },
+      { websiteFeatured: true, publishedOnWebsite: false },
+    ],
+    [{ featured: 'maybe' }, {}],
+    [{}, {}],
+  ])('lists CMS products by star: %j', async (query, where) => {
+    prisma.siteSettings.findUnique.mockResolvedValueOnce({
+      showPricesGlobally: false,
+    });
+    prisma.product.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await svc.listProductsForCms(query);
+    expect(prisma.product.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'ACTIVE', ...where } }),
+    );
+  });
+
   it('refuses settings update with missing titles or short WhatsApp number', async () => {
     await expect(
       svc.updateSettings(
