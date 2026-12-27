@@ -3,6 +3,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { availableQty } from '../../common/available-stock';
 import type { AuditService } from '../audit/audit.service';
 import type { NotificationsService } from '../notifications/notifications.service';
+import { seedShopSettings } from '../../../prisma/seeds/shop-settings';
 import { WebsiteService } from '../website/website.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
 import {
@@ -30,7 +31,11 @@ dbSuite('units kept for merchants (Postgres)', () => {
   );
   const made: string[] = [];
 
-  beforeAll(() => w.open());
+  beforeAll(async () => {
+    await w.open();
+    // An empty database delivers nowhere: the settings every seed level leaves.
+    await seedShopSettings(w.prisma);
+  });
   afterAll(async () => {
     await w.prisma.product.updateMany({
       where: { id: { in: made } },
