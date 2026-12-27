@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { alive } from './alive';
 import { advancePhone } from './checkout-steps';
 
 /**
@@ -38,6 +39,7 @@ test('from the first page to the order: every step in one visit, and nothing of 
   page.on('request', (r) => r.url().endsWith('/public/shop/visits') && r.method() === 'POST' && bodies.push(r.postData() ?? ''));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/en?utm_source=facebook&utm_campaign=winter');
+  await alive(page);
   await page.getByRole('link', { name: 'Y30 Headset', exact: true }).first().click();
   await expect(page).toHaveURL(/\/en\/p\/y30-headset$/);
   await page.locator('.p-buy [data-stat=add_to_cart]').click();
@@ -63,11 +65,14 @@ test('from the first page to the order: every step in one visit, and nothing of 
 test('back, forward and a search count; the words only once they are left alone', async ({ page, request }) => {
   await asPerson(page);
   await page.goto('/en/products');
+  await alive(page);
   await page.locator('input[type=search]:visible').first().pressSequentially('no-such-item', { delay: 60 });
   await expect(page).toHaveURL(/search=no-such-item/);
   await page.waitForTimeout(2500);
   await page.goto('/en/about');
+  await alive(page);
   await page.goBack();
+  await alive(page);
   await leave(page);
   await expect.poll(() => names(request)).toEqual(expect.arrayContaining(['search /products', 'page /about']));
   const all = (await counted(request)).flatMap((c) => c.events);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { alive } from './alive';
 
 test('home search suggests products without moving the hero or navigating', async ({ page }) => {
   await page.goto('/en');
@@ -41,6 +42,9 @@ test('home search suggests products without moving the hero or navigating', asyn
 
 test('Arabic search preserves category and sort, resets paging and stays compact', async ({ page }) => {
   await page.goto('/ar/c/headsets?sort=newest&page=2');
+  // There is one page: the address leads back to it first.
+  await expect(page).toHaveURL(/\/ar\/c\/headsets\?sort=newest$/);
+  await alive(page);
   const input = page.locator('input[type=search]:visible');
   await input.fill('سماعة Y30');
   await expect(page.locator('.pc h3')).toHaveText(['سماعة Y30']);

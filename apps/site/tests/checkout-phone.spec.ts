@@ -79,7 +79,7 @@ for (const [width, height] of [[390, 664], [320, 568]] as const) {
     expect(button.y - (reason.y + reason.height)).toBeLessThan(24);
     // The end of the page can still be read above the taller bar.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await seen(page.locator('footer a').last(), page);
+    await expect.poll(() => page.evaluate(() => document.querySelector('form.co')!.lastElementChild!.closest('main')!.getBoundingClientRect().bottom - document.querySelector('.checkout-action')!.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
   });
 }
 

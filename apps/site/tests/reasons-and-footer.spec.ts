@@ -64,11 +64,11 @@ const footerFaults = (page: Page) =>
 const FULL = { contactEmail: 'the.very.long.name.of.the.orders.and.returns.department@motorcycle-accessories.example.com', social: ['facebook', 'instagram', 'tiktok', 'youtube'].map((n) => ({ network: n, url: `https://www.${n}.com/@example` })) };
 const NOTHING = { whatsappNumber: '', phoneNumber: '', contactEmail: '', social: [], addressEn: '', addressAr: '', instapay: null, codEnabled: false };
 const CASES = [
-  { name: 'as the shop is', settings: {}, links: 11, tiles: 4 },
-  { name: 'a long email and every social page', settings: FULL, links: 13, tiles: 4 },
-  { name: 'the phone alone, and cash alone', settings: { ...NOTHING, phoneNumber: '+20 100 000 0000', codEnabled: true }, links: 7, tiles: 4 },
-  { name: 'nothing filled in', settings: NOTHING, links: 6, tiles: 2 },
-  { name: 'three tiles', settings: { instapay: null, codEnabled: false }, links: 11, tiles: 3 },
+  { name: 'as the shop is', settings: {}, links: 12, tiles: 4 },
+  { name: 'a long email and every social page', settings: FULL, links: 14, tiles: 4 },
+  { name: 'the phone alone, and cash alone', settings: { ...NOTHING, phoneNumber: '+20 100 000 0000', codEnabled: true }, links: 8, tiles: 4 },
+  { name: 'nothing filled in', settings: NOTHING, links: 7, tiles: 2 },
+  { name: 'three tiles', settings: { instapay: null, codEnabled: false }, links: 12, tiles: 3 },
 ];
 
 for (const { name, settings, links, tiles } of CASES) {

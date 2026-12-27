@@ -154,14 +154,15 @@ test.describe('The dashboard adds up', () => {
     expect(num(d.totalOtherIncomeEgp)).toBeGreaterThan(0);
 
     // Net profit (§6, §9, §18): revenue less cost of goods less expenses, plus
-    // refunds recovered and other income, less the exchange difference on
+    // refunds recovered, other income and delivery fees, less the exchange difference on
     // repaying friends.
     expect(num(d.netProfit)).toBeCloseTo(
       num(d.totalRevenue) -
         num(d.totalCogs) -
         num(d.totalExpenses) +
         num(d.totalRecoveredEgp) +
-        num(d.totalOtherIncomeEgp) -
+        num(d.totalOtherIncomeEgp) +
+        num(d.totalDeliveryFeesEgp) -
         num(d.exchangeDifferenceEgp),
       2,
     );

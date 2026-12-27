@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
 import { EncryptJWT } from 'jose';
 import { SHOP_SESSION_SECRET } from '../playwright.config';
+import { alive } from './alive';
 
 /**
  * Owner 2026-12-24: "when i tried to signout it showed me session expires". The gateway in front of the live shop tells the
@@ -62,7 +63,7 @@ for (const from of ['/en', '/en/account']) {
     if (from !== '/en/account') {
       const account = page.locator('a[href="/en/account"]:visible').first();
       // Before React has the link, a tap loads the page whole, which always worked.
-      await expect.poll(() => account.evaluate((a) => Object.keys(a).some((k) => k.startsWith('__reactProps')))).toBe(true);
+      await alive(page, 'a[href="/en/account"]:visible');
       await page.evaluate(() => { document.documentElement.dataset.first = 'yes'; });
       await account.click();
       await expect(page).toHaveURL(/\/en\/account$/);

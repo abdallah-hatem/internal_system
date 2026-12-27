@@ -27,8 +27,12 @@ export async function login(page: Page, locale: Locale = 'en') {
 
 /** Through the navigation — the sidebar, or behind the menu on a phone. */
 export async function openNav(page: Page, name: string) {
-  const link = () => page.getByRole('link', { name, exact: true }).filter({ visible: true }).first();
-  if ((await link().count()) === 0) {
+  // A count waiting beside the name (Online orders) is part of the link's name.
+  const counted = page.getByRole('link').filter({ has: page.getByTestId(/^nav-badge-/) }).filter({ hasText: name });
+  const link = () => page.getByRole('link', { name, exact: true }).or(counted).filter({ visible: true }).first();
+  // A phone's closed menu is below the screen, which still counts as visible.
+  const box = (await link().count()) ? await link().boundingBox() : null;
+  if (!box || (page.viewportSize()!.width < 768 && box.y >= page.viewportSize()!.height)) {
     await page.getByTestId('open-menu').filter({ visible: true }).first().click();
   }
   const href = await link().getAttribute('href');
