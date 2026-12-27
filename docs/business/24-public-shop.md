@@ -400,9 +400,9 @@ From the phone audit (2026-12-24); the details are GUESS.
     until when.
     When those days end with the page open, the form goes and the page says to write to us (2026-12-24).
   - A cancelled order takes no picture, and neither does a cash order.
-- **The delivery fee (GUESS):** the sale is the goods. The fee is recorded beside it as **other income**
-  (`other_income`, §9) — it raises net profit, is not Revenue — and the courier's bill is an expense
-  (`transport_delivery`) when paid. Payment received therefore records exactly the order total: the sale's payment for
+- **The delivery fee (DECIDED 2026-12-27, owner: "delivery should not be other income"):** the sale is the goods. The fee
+  is recorded beside it as **delivery fees** (`delivery_fee`, §9), a line of its own: it raises net profit and is neither
+  Revenue nor other income. The courier's bill is an expense (`courier`) when paid. Payment received therefore records exactly the order total: the sale's payment for
   the goods plus one ledger row for the fee (none when delivery was free).
 
 ### Cash on delivery
@@ -448,7 +448,7 @@ From the phone audit (2026-12-24); the details are GUESS.
   - The link's key is made from the order and how many times its phone was corrected (2026-12-27). Correct the phone and
     every link sent before is "not found" at once; links of orders whose phone was never corrected keep working.
 - **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
-  other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
+  delivery fees, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
   cash; when the courier pays S&F is not tracked in the first version.
 - **The buyer keeps only part (2026-12-24; "Delivered" and "Refused at the door" were both refused for ever):** the
   office records the return of the rest on the sale, as any return, then presses Delivered.
@@ -470,7 +470,7 @@ From the phone audit (2026-12-24); the details are GUESS.
     they would not pay. No answer is refused (`SHOP_FEE_ANSWER_REQUIRED`). The answer stays in the order's history. With a
     free delivery there is no fee to ask about; since 2026-12-27 the partner can tick "It was faulty, or our mistake", so
     that it is not held against the buyer (GUESS).
-  - The fee is recorded only when the courier took it: the whole fee, once, in cash, as other income, as on Delivered. When
+  - The fee is recorded only when the courier took it: the whole fee, once, in cash, as delivery fees, as on Delivered. When
     they would not pay, nothing is recorded: no debt is kept against them (GUESS).
   - It is asked even when every unit was already returned by hand (GUESS).
   - The buyer is told before ordering: at checkout with cash chosen, with the amount, and on Delivery & returns. Afterwards
@@ -640,7 +640,7 @@ told to the owner; they are counted from when the order got its status, and corr
   shop orders that **became a sale today** — payment received (`PAID`) or cash confirmed (`CONFIRMED`), the day read
   in Cairo — and are still a sale: not cancelled, not refused at the door (`RETURNED`), and their sale not cancelled or
   wholly returned since (with Return as by hand, 2026-12-27). The figure is the **goods only** (the order's subtotal): the card says "sales", the sale is the
-  goods, and the delivery fee is other income booked beside it, not revenue. A partial return after delivery does not
+  goods, and the delivery fee is a line of its own booked beside it, not revenue. A partial return after delivery does not
   lower it.
 
 ### What the public API never says

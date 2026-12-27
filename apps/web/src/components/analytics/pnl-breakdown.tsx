@@ -88,7 +88,7 @@ export interface ExchangeRow {
 }
 
 export interface OtherRow {
-  line: 'recovered' | 'otherIncome';
+  line: 'recovered' | 'otherIncome' | 'deliveryFees';
   id: string;
   day: string;
   category: string | null;
@@ -116,6 +116,7 @@ export interface PnlBreakdownData {
     expensesEgp: number;
     recoveredEgp: number;
     otherIncomeEgp: number;
+    deliveryFeesEgp: number;
     exchangeDifferenceEgp: number;
     netProfitEgp: number;
   };
@@ -123,7 +124,7 @@ export interface PnlBreakdownData {
     orders?: Page<OrderRow, { saleEgp: number; returnsEgp: number; priceCutsEgp: number; revenueEgp: number; cogsEgp: number; grossProfitEgp: number }>;
     expenses?: Page<ExpenseRow, { amountEgp: number }>;
     exchange?: Page<ExchangeRow, { amountEgp: number }>;
-    other?: Page<OtherRow, { recoveredEgp: number; otherIncomeEgp: number }>;
+    other?: Page<OtherRow, { recoveredEgp: number; otherIncomeEgp: number; deliveryFeesEgp: number }>;
   };
 }
 
@@ -176,6 +177,7 @@ function Body({ data, from, to }: { data: PnlBreakdownData; from: string; to: st
     { key: 'gross', label: t('grossProfit'), value: totals.grossProfitEgp, sign: '=', strong: true },
     { key: 'expenses', label: t('expenses'), value: totals.expensesEgp, sign: '−' },
     { key: 'recovered', label: t('recovered'), value: totals.recoveredEgp, sign: '+', hideZero: true },
+    { key: 'deliveryFees', label: t('deliveryFees'), value: totals.deliveryFeesEgp, sign: '+', hideZero: true },
     { key: 'otherIncome', label: t('otherIncome'), value: totals.otherIncomeEgp, sign: '+', hideZero: true },
     // Drawn by ExchangeAccountLine: a loss or a gain, never "difference" (owner 2026-11-06).
     { key: 'exchange', label: '', value: totals.exchangeDifferenceEgp, sign: '', hideZero: true },
@@ -303,7 +305,7 @@ function SectionTotal({ section, totals }: { section: Section; totals: unknown }
     section === 'orders'
       ? v.grossProfitEgp
       : section === 'other'
-        ? (v.recoveredEgp ?? 0) + (v.otherIncomeEgp ?? 0)
+        ? (v.recoveredEgp ?? 0) + (v.otherIncomeEgp ?? 0) + (v.deliveryFeesEgp ?? 0)
         : v.amountEgp;
   return (
     <span data-testid={`pnl-breakdown-${section}-total`} className="text-xs font-normal text-muted-foreground">
@@ -492,9 +494,9 @@ function OtherLine({ row }: { row: OtherRow }) {
     <li data-other={row.id} className="flex items-start justify-between gap-4 px-3 py-2.5 text-sm">
       <div className="min-w-0">
         <Link href={`/ledger?entry=${row.id}`} className={linkClass}>
-          {t(row.line === 'recovered' ? 'breakdown.recovered' : 'breakdown.otherIncome')}
+          {t(`breakdown.${row.line}`)}
         </Link>
-        {row.category && (
+        {row.category && row.line !== 'deliveryFees' && (
           <span className="text-muted-foreground">
             {' · '}
             <bdi>{codeLabel('ledgerCategory', row.category)}</bdi>

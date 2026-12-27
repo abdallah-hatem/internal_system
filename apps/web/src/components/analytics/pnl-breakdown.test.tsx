@@ -84,7 +84,7 @@ const PNL: ProfitAndLoss = {
   grossProfitPctOfSales: 40,
   expensesEgp: 1_000,
   recoveredEgp: 0,
-  otherIncomeEgp: 0,
+  otherIncomeEgp: 0, deliveryFeesEgp: 0,
   exchangeDifferenceEgp: 0,
   netProfitEgp: 7_000,
   netProfitPctOfSales: 35,
@@ -114,7 +114,7 @@ const LOSS_DAY: PnlBreakdownData = {
     grossProfitEgp: -30,
     expensesEgp: 500,
     recoveredEgp: 0,
-    otherIncomeEgp: 0,
+    otherIncomeEgp: 0, deliveryFeesEgp: 0,
     exchangeDifferenceEgp: 0,
     netProfitEgp: -530,
   },
@@ -193,7 +193,7 @@ const LOSS_DAY: PnlBreakdownData = {
         },
       ],
     },
-    other: { page: 1, pageSize: 2, total: 0, totalPages: 0, totals: { recoveredEgp: 0, otherIncomeEgp: 0 }, rows: [] },
+    other: { page: 1, pageSize: 2, total: 0, totalPages: 0, totals: { recoveredEgp: 0, otherIncomeEgp: 0, deliveryFeesEgp: 0 }, rows: [] },
   },
 };
 
@@ -226,7 +226,7 @@ const EMPTY: PnlBreakdownData = {
   from: '2026-10-11',
   to: '2026-10-11',
   empty: true,
-  totals: { salesEgp: 0, cogsEgp: 0, grossProfitEgp: 0, expensesEgp: 0, recoveredEgp: 0, otherIncomeEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: 0 },
+  totals: { salesEgp: 0, cogsEgp: 0, grossProfitEgp: 0, expensesEgp: 0, recoveredEgp: 0, otherIncomeEgp: 0, deliveryFeesEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: 0 },
   sections: {},
 };
 

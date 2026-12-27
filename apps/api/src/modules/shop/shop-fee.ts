@@ -1,21 +1,22 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type; the rows are read through the caller's client
 import { Prisma } from '@prisma/client';
 import { businessToday } from '../../common/dates';
+import { DELIVERY_FEE_CATEGORY } from '../../common/ledger-categories';
 
 /**
  * The delivery fee of a shop order in the books (BUSINESS_LOGIC §24).
  *
- * GUESS 2026-12-17: the delivery fee the buyer pays is other income (§9), not a
- * sale — the courier's bill is an expense (`transport_delivery`) when it is
- * paid. The goods are the sale and the sale's payment; the fee is one ledger
+ * The delivery fee the buyer pays is its own line of income, neither a sale nor
+ * other income (owner 2026-12-27) — the courier's bill is an expense
+ * (`courier`) when it is paid. The goods are the sale and the sale's payment; the fee is one ledger
  * row beside it, so the money recorded is exactly the order's total. Given
  * back, that row is undone by one that points at it, once.
  *
  * One definition: whether the fee is with us is asked here, by the page that
  * offers to give it back and by the press that does.
  */
-const FEE_TYPE = 'OTHER_INCOME';
-const FEE_CATEGORY = 'other_income';
+const FEE_TYPE = 'DELIVERY_FEE';
+const FEE_CATEGORY = DELIVERY_FEE_CATEGORY;
 
 type Db = Pick<Prisma.TransactionClient, 'financialTransaction'>;
 interface FeeOrder {

@@ -374,7 +374,11 @@ suite('what made a profit and loss bar (Postgres)', () => {
     expect(expensesOf(d).totals.amountEgp).toBe(t.expensesEgp);
     expect(exchangeOf(d).totals.amountEgp).toBe(t.exchangeDifferenceEgp);
     const other = d.sections.other as {
-      totals: { recoveredEgp: number; otherIncomeEgp: number };
+      totals: {
+        recoveredEgp: number;
+        otherIncomeEgp: number;
+        deliveryFeesEgp: number;
+      };
     };
     expect(other.totals.recoveredEgp).toBe(t.recoveredEgp);
     expect(other.totals.otherIncomeEgp).toBe(t.otherIncomeEgp);
@@ -383,7 +387,8 @@ suite('what made a profit and loss bar (Postgres)', () => {
         (t.grossProfitEgp -
           t.expensesEgp +
           t.recoveredEgp +
-          t.otherIncomeEgp -
+          t.otherIncomeEgp +
+          t.deliveryFeesEgp -
           t.exchangeDifferenceEgp) *
           100,
       ) / 100;

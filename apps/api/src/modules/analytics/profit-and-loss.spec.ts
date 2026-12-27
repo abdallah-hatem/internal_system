@@ -436,6 +436,7 @@ describe('profit and loss — one computation with the dashboard', () => {
       expenses: p.expensesEgp,
       recovered: p.recoveredEgp,
       otherIncome: p.otherIncomeEgp,
+      deliveryFees: p.deliveryFeesEgp,
       exchange: p.exchangeDifferenceEgp,
       net: p.netProfitEgp,
     }).toEqual({
@@ -444,6 +445,7 @@ describe('profit and loss — one computation with the dashboard', () => {
       expenses: dash.totalExpenses,
       recovered: dash.totalRecoveredEgp,
       otherIncome: dash.totalOtherIncomeEgp,
+      deliveryFees: dash.totalDeliveryFeesEgp,
       exchange: dash.exchangeDifferenceEgp,
       net: dash.netProfit,
     });
@@ -465,6 +467,7 @@ describe('profit and loss — one computation with the dashboard', () => {
           .sub(p.expensesEgp)
           .add(p.recoveredEgp)
           .add(p.otherIncomeEgp)
+          .add(p.deliveryFeesEgp)
           .sub(p.exchangeDifferenceEgp),
       ),
     ).toBe(p.netProfitEgp);
@@ -959,7 +962,7 @@ describe('profit and loss — the chart’s buckets', () => {
     expect(p.to).toBe('2026-10-18');
   });
 
-  it('the query count does not grow with the buckets: eighteen for a 31-day month, a week view or all time (fifteen readings — goods damaged in storage the fourteenth, 2026-11-28, units gone with a return the fifteenth, 2026-12-27 — the undone entries once, cash paid out’s two; 2026-10-26)', async () => {
+  it('the query count does not grow with the buckets: twenty for a 31-day month, a week view or all time (seventeen readings — goods damaged in storage the fourteenth, 2026-11-28, units gone with a return the fifteenth and delivery fees the last two, 2026-12-27 — the undone entries once, cash paid out’s two; 2026-10-26)', async () => {
     const w = spread();
     const now = cairo('2026-10-18', 15);
     const count = async (from?: string, to?: string) => {
@@ -967,13 +970,13 @@ describe('profit and loss — the chart’s buckets', () => {
       await service(w).getProfitAndLoss(from, to, now);
       return calls.n;
     };
-    expect(await count('2026-08-01', '2026-08-31')).toBe(18);
-    expect(await count('2026-07-04', '2026-09-20')).toBe(18);
-    expect(await count(undefined, undefined)).toBe(18);
-    // And the dashboard's reading: fifteen readings and the undone entries.
+    expect(await count('2026-08-01', '2026-08-31')).toBe(20);
+    expect(await count('2026-07-04', '2026-09-20')).toBe(20);
+    expect(await count(undefined, undefined)).toBe(20);
+    // And the dashboard's reading: seventeen readings and the undone entries.
     calls.n = 0;
     await service(w).profitFigures();
-    expect(calls.n).toBe(16);
+    expect(calls.n).toBe(18);
   });
 });
 

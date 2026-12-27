@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Delivery is not other income** — 2026-12-27, owner. The delivery fee of an online order has its own line on profit and
+loss, Delivery fees, and what a courier charges has its own expense, Courier. Net profit does not change (§9, §24).
+
 **A damaged or lost unit stays a cost when the whole order comes back** — 2026-12-27, found trying Return on the practice shop.
 A fully returned order was left out of every profit figure, and the cost of its damaged and lost units with it (§5).
 

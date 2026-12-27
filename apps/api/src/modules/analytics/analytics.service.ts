@@ -15,7 +15,9 @@ import { Prisma, type CycleStatus } from '@prisma/client';
 import {
   COST_RECOVERY_CATEGORIES,
   NOT_OPERATING_EXPENSE,
+  DELIVERY_FEE_CATEGORY,
   OTHER_INCOME_CATEGORIES,
+  deliveryFeeEgp,
   isCostRecoveryCategory,
   isLenderCategory,
   netOperatingExpenseEgp,
@@ -127,6 +129,8 @@ export interface ProfitFigures {
   damagedInStorage: Prisma.Decimal;
   recovered: Prisma.Decimal;
   otherIncome: Prisma.Decimal;
+  /** What buyers paid for delivery, less what was given back (§24). */
+  deliveryFees: Prisma.Decimal;
   exchangeDiff: Prisma.Decimal;
   netProfit: Prisma.Decimal;
 }
@@ -141,6 +145,7 @@ export type ProfitLine =
   | 'damaged'
   | 'recovered'
   | 'otherIncome'
+  | 'deliveryFees'
   | 'exchangeDiff';
 
 /**
@@ -185,7 +190,7 @@ const dateColumnDay = (d: Date) => d.toISOString().slice(0, 10);
 /**
  * Profit from its parts — the one formula (§9): revenue less cost of goods,
  * less expenses (goods lost and samples written off included), plus money
- * recovered and other income, less the exchange difference. Every step is a
+ * recovered, other income and delivery fees, less the exchange difference. Every step is a
  * sum, so the figures of a period's buckets add up to the period's.
  */
 export function figuresOf(parts: readonly ProfitPart[]): ProfitFigures {
@@ -199,6 +204,7 @@ export function figuresOf(parts: readonly ProfitPart[]): ProfitFigures {
     damaged: zero(),
     recovered: zero(),
     otherIncome: zero(),
+    deliveryFees: zero(),
     exchangeDiff: zero(),
   };
   for (const p of parts) sum[p.line] = sum[p.line].add(p.amount);
@@ -215,12 +221,14 @@ export function figuresOf(parts: readonly ProfitPart[]): ProfitFigures {
     damagedInStorage: sum.damaged,
     recovered: sum.recovered,
     otherIncome: sum.otherIncome,
+    deliveryFees: sum.deliveryFees,
     exchangeDiff: sum.exchangeDiff,
     netProfit: sum.revenue
       .sub(sum.cogs)
       .sub(operatingExpenses)
       .add(sum.recovered)
       .add(sum.otherIncome)
+      .add(sum.deliveryFees)
       .sub(sum.exchangeDiff),
   };
 }
@@ -586,6 +594,21 @@ export class AnalyticsService {
       );
     }
 
+    // The public shop's delivery fees (§24, owner 2026-12-27): raise net profit
+    // on a line of their own, net of the ones given back.
+    for (const direction of ['INFLOW', 'OUTFLOW'] as const) {
+      await ledger(
+        'deliveryFees',
+        {
+          direction,
+          category: { in: [DELIVERY_FEE_CATEGORY] },
+          ...ledgerDayWhere(period),
+        },
+        deliveryFeeEgp,
+        { direction, category: DELIVERY_FEE_CATEGORY },
+      );
+    }
+
     // Money recovered (supplier and loss refunds) raises net profit, as it
     // does in settlement and the cycle profitability (§6, rule 11). Shown on
     // its own rather than netted into Expenses, which would read negative on
@@ -814,6 +837,7 @@ export class AnalyticsService {
         expensesEgp: money(figures.operatingExpenses),
         recoveredEgp: money(figures.recovered),
         otherIncomeEgp: money(figures.otherIncome),
+        deliveryFeesEgp: money(figures.deliveryFees),
         exchangeDifferenceEgp: money(figures.exchangeDiff),
         netProfitEgp: money(figures.netProfit),
         /** Net profit as a share of sales; null when nothing was sold. */
@@ -1160,6 +1184,7 @@ export class AnalyticsService {
         totals: {
           recoveredEgp: money(sums.other.recoveredEgp),
           otherIncomeEgp: money(sums.other.otherIncomeEgp),
+          deliveryFeesEgp: money(sums.other.deliveryFeesEgp),
         },
         rows: other.rows.map((r) => ({
           line: r.line,
@@ -1186,6 +1211,7 @@ export class AnalyticsService {
           expensesEgp: money(f.operatingExpenses),
           recoveredEgp: money(f.recovered),
           otherIncomeEgp: money(f.otherIncome),
+          deliveryFeesEgp: money(f.deliveryFees),
           exchangeDifferenceEgp: money(f.exchangeDiff),
           netProfitEgp: money(f.netProfit),
         },
@@ -1217,6 +1243,7 @@ export class AnalyticsService {
       operatingExpenses,
       recovered,
       otherIncome,
+      deliveryFees,
       exchangeDiff,
       netProfit,
     } = await this.profitFigures();
@@ -1323,6 +1350,8 @@ export class AnalyticsService {
         totalRecoveredEgp: money(recovered),
         /** Other income recorded by hand, added in netProfit; not Revenue (§9, L6). */
         totalOtherIncomeEgp: money(otherIncome),
+        /** Delivery paid by online buyers, added in netProfit; not Revenue (§24). */
+        totalDeliveryFeesEgp: money(deliveryFees),
         /** Repaying friends at a moved rate, taken off netProfit (§18). */
         exchangeDifferenceEgp: money(exchangeDiff),
         /** What friends are still owed, per currency and in pounds today (§18). */

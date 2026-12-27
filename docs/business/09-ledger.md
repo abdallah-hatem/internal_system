@@ -76,12 +76,16 @@ profit or a settlement. Now "Record money in or out":
   which the API validates against and the web form and the ledger's category
   filter offer (the web holds a copy only because Next cannot import across apps;
   a test fails if they differ).
-  - Expense: rent, salaries, utilities, transport and delivery, fuel, packaging,
+  - Expense: rent, salaries, utilities, transport and delivery, fuel, courier, packaging,
     marketing, bank fees, customs and clearance, extra freight (for a cycle), server, other.
   - **Fuel** is a regular expense. Core partners record it under New Entry → Expense → Fuel.
     The separate Fuel shortcut was removed on 2026-12-19. With no cycle selected, fuel is a running
     cost shared like rent (§8). Choosing a cycle charges that cycle. Each amount is entered manually.
   - Other income: other income, interest, other.
+  - **Delivery fees are not other income — DECIDED 2026-12-27** (owner: "delivery should not be other income"). What a
+    buyer of the public shop pays for delivery is written by the order (`delivery_fee`), never by hand, and has its own
+    line on profit and loss. It raises net profit and is not Revenue. What a courier charges for taking an online order is
+    recorded by hand as an expense, **courier**; transport and delivery stays for everything else moved (§24).
 - **Refused by the server**, each with a code in both languages: any other
   category (`LEDGER_CATEGORY_NOT_MANUAL` — every system category, free text,
   wrong case), a category of the other kind (`LEDGER_CATEGORY_WRONG_KIND`), a

@@ -59,7 +59,7 @@ async function available(o: Office, productId: string) {
 }
 
 const feeRows = async (o: Office, number: string) =>
-  (await o.get<{ amount: string; reason: string; direction: string }[]>('/ledger?category=other_income&limit=100'))
+  (await o.get<{ amount: string; reason: string; direction: string }[]>('/ledger?category=delivery_fee&limit=100'))
     .filter((r) => r.reason.includes(number))
     .map((r) => `${r.direction} ${Number(r.amount)}`)
     .sort();

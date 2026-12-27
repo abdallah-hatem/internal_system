@@ -30,6 +30,8 @@ export const MANUAL_EXPENSE_CATEGORIES = [
   'salaries',
   'utilities',
   'transport_delivery',
+  // What a courier charges to take an online order to its buyer (§24, 2026-12-27).
+  'courier',
   'fuel',
   'packaging',
   'marketing',

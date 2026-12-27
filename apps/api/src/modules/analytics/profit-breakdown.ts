@@ -78,9 +78,9 @@ export interface ExchangeRow {
   amountEgp: Prisma.Decimal;
 }
 
-/** Money recovered or other income: raises net profit. */
+/** Money recovered, other income or a delivery fee: raises net profit. */
 export interface OtherRow {
-  line: 'recovered' | 'otherIncome';
+  line: 'recovered' | 'otherIncome' | 'deliveryFees';
   id: string;
   day: string;
   category: string | null;
@@ -206,7 +206,9 @@ export function breakdownOf(parts: readonly ProfitPart[]): Breakdown {
     } else if (p.line === 'exchangeDiff' && s.kind === 'repayment') {
       exchange.push({ id: s.id, day, amountEgp: p.amount });
     } else if (
-      (p.line === 'recovered' || p.line === 'otherIncome') &&
+      (p.line === 'recovered' ||
+        p.line === 'otherIncome' ||
+        p.line === 'deliveryFees') &&
       s.kind === 'ledger'
     ) {
       other.push({
@@ -266,6 +268,10 @@ export function sectionTotals(b: Breakdown) {
       ),
       otherIncomeEgp: sum(
         b.other.filter((r) => r.line === 'otherIncome'),
+        (r) => r.amountEgp,
+      ),
+      deliveryFeesEgp: sum(
+        b.other.filter((r) => r.line === 'deliveryFees'),
         (r) => r.amountEgp,
       ),
     },

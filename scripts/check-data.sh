@@ -582,12 +582,12 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
   -- A manual entry (§9, L6 2026-10-11): the kind fixes the direction, the
   -- amount is above zero and the day has arrived. Rows from before L6 have no
   -- occurred_on and were free text, so they are left alone.
-  UNION ALL SELECT 21, 'manual ledger entry with the wrong direction, no amount or a future date',
+  UNION ALL SELECT 21, 'manual ledger entry or delivery fee with the wrong direction, no amount or a future date',
          count(*) FROM financial_transactions t
    WHERE t.occurred_on IS NOT NULL AND t.reversal_of_id IS NULL
-     AND t.type IN ('EXPENSE', 'OTHER_INCOME')
+     AND t.type IN ('EXPENSE', 'OTHER_INCOME', 'DELIVERY_FEE')
      AND ((t.type = 'EXPENSE' AND t.direction <> 'OUTFLOW')
-       OR (t.type = 'OTHER_INCOME' AND t.direction <> 'INFLOW')
+       OR (t.type IN ('OTHER_INCOME', 'DELIVERY_FEE') AND t.direction <> 'INFLOW')
        OR t.amount <= 0
        OR t.occurred_on > (now() AT TIME ZONE 'Africa/Cairo')::date)
   -- Running costs taken from payouts (§8, L7 2026-10-12). A cost is charged
@@ -921,7 +921,7 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
                   coalesce(sum(f.amount) FILTER (WHERE f.direction = 'INFLOW'), 0) AS taken_egp,
                   coalesce(sum(f.amount) FILTER (WHERE f.direction = 'OUTFLOW'), 0) AS back_egp
              FROM financial_transactions f
-            WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id AND f.category = 'other_income') fee
+            WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id AND f.category = 'delivery_fee') fee
    WHERE fee.taken > 1 OR fee.back > fee.taken OR fee.back_egp > fee.taken_egp
       OR (fee.back > 0 AND o.status <> 'CANCELLED'
           AND NOT EXISTS (SELECT 1 FROM sale_returns r WHERE r.sale_order_id = o.sale_order_id))
@@ -951,7 +951,7 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
           OR o.delivery_fee <> (SELECT coalesce(sum(f.amount), 0)
                                   FROM financial_transactions f
                                  WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id
-                                   AND f.category = 'other_income' AND f.direction = 'INFLOW'))
+                                   AND f.category = 'delivery_fee' AND f.direction = 'INFLOW'))
   -- Refused at the door: no payment, and the fee either taken whole or not at
   -- all (2026-12-26). Returned after it was delivered: kept, or given back whole.
   UNION ALL SELECT 40.5, 'cash-on-delivery shop order refused at the door with money on it other than its delivery fee',
@@ -960,7 +960,7 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
      AND (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)
             FROM financial_transactions f
            WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id
-             AND f.category = 'other_income') NOT IN (0, o.delivery_fee)
+             AND f.category = 'delivery_fee') NOT IN (0, o.delivery_fee)
 SQL
 )
 

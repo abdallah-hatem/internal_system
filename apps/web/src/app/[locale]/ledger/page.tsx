@@ -100,6 +100,7 @@ const TYPE_KEYS: Record<string, string> = {
   REFUND_PAID: 'refundPaid',
   EXPENSE: 'expense',
   OTHER_INCOME: 'otherIncome',
+  DELIVERY_FEE: 'deliveryFee',
   CAPITAL_CONTRIBUTION: 'capitalContribution',
   LENDER_FINANCING: 'lenderFinancing',
   LENDER_REPAYMENT: 'lenderRepayment',

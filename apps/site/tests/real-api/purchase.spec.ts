@@ -101,7 +101,7 @@ test('InstaPay: a rider orders, sends the transfer screenshot, and the office ta
   expect(sale.status).toBe('PAID');
   expect(sale.paymentAllocations.map((a) => [a.payment.method, Number(a.amount)])).toEqual([['INSTAPAY', 1500]]);
   // The fee is other income beside the sale: goods + fee = what the buyer sent.
-  const fee = await o.get<{ amount: string; reason: string; direction: string }[]>(`/ledger?category=other_income&limit=100`);
+  const fee = await o.get<{ amount: string; reason: string; direction: string }[]>(`/ledger?category=delivery_fee&limit=100`);
   expect(fee.filter((r) => r.reason.includes(number)).map((r) => [r.direction, Number(r.amount)])).toEqual([['INFLOW', 75]]);
   expect(await o.stock(y30.id)).toBe(shelfBefore - 1);
 
@@ -189,7 +189,7 @@ test('Cash on delivery: placed, confirmed by phone, shipped, delivered — cash 
   expect(sale.status).toBe('PAID');
   expect(Number(sale.outstanding)).toBe(0);
   expect(sale.paymentAllocations.map((a) => [a.payment.method, Number(a.amount)])).toEqual([['CASH', 1500]]);
-  const fee = await o.get<{ amount: string; reason: string; direction: string }[]>(`/ledger?category=other_income&limit=100`);
+  const fee = await o.get<{ amount: string; reason: string; direction: string }[]>(`/ledger?category=delivery_fee&limit=100`);
   expect(fee.filter((r) => r.reason.includes(number)).map((r) => [r.direction, Number(r.amount)])).toEqual([['INFLOW', 75]]);
 
   // Delivering twice records nothing more.

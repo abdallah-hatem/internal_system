@@ -640,8 +640,8 @@ dbSuite('Return on a finished shop order (Postgres)', () => {
           0,
         );
     // Cash: 375 came in, 175 went back. Other income: the fee is back to nothing.
-    expect(net(['PAYMENT_RECEIVED', 'REFUND_PAID', 'OTHER_INCOME'])).toBe(200);
-    expect(net(['OTHER_INCOME'])).toBe(0);
+    expect(net(['PAYMENT_RECEIVED', 'REFUND_PAID', 'DELIVERY_FEE'])).toBe(200);
+    expect(net(['DELIVERY_FEE'])).toBe(0);
     expect(Number(sale.outstanding)).toBe(0);
   });
 

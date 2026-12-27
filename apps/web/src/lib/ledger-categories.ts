@@ -12,6 +12,7 @@ export const MANUAL_EXPENSE_CATEGORIES = [
   'salaries',
   'utilities',
   'transport_delivery',
+  'courier',
   'fuel',
   'packaging',
   'marketing',

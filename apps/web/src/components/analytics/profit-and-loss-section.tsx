@@ -60,6 +60,7 @@ export interface ProfitAndLoss {
   expensesEgp: number;
   recoveredEgp: number;
   otherIncomeEgp: number;
+  deliveryFeesEgp: number;
   exchangeDifferenceEgp: number;
   netProfitEgp: number;
   netProfitPctOfSales: number | null;
@@ -178,6 +179,7 @@ export function isQuietPeriod(d: ProfitAndLoss): boolean {
     d.expensesEgp,
     d.recoveredEgp,
     d.otherIncomeEgp,
+    d.deliveryFeesEgp,
     d.exchangeDifferenceEgp,
     d.netProfitEgp,
   ];
@@ -188,7 +190,7 @@ export function isQuietPeriod(d: ProfitAndLoss): boolean {
   );
 }
 
-export type WaterfallKey = 'sales' | 'cogs' | 'gross' | 'expenses' | 'recovered' | 'otherIncome' | 'exchange' | 'net';
+export type WaterfallKey = 'sales' | 'cogs' | 'gross' | 'expenses' | 'recovered' | 'deliveryFees' | 'otherIncome' | 'exchange' | 'net';
 
 export interface WaterfallRow {
   key: WaterfallKey;
@@ -211,7 +213,7 @@ export interface WaterfallRow {
  * Only the bars' geometry is worked out here. Every amount is the API's, as
  * sent; the running level is reset to the API's gross profit, never summed.
  *
- * Recovered and other income appear only when not zero; the exchange line
+ * Recovered, delivery fees and other income appear only when not zero; the exchange line
  * likewise, a loss when the API's figure is above zero (more pounds paid than
  * the debt was worth, `exchangeResult`) and a gain below.
  */
@@ -229,6 +231,7 @@ export function waterfallRows(d: ProfitAndLoss): { rows: WaterfallRow[]; zero: n
   };
   step('expenses', -d.expensesEgp, 'minus');
   if (d.recoveredEgp !== 0) step('recovered', d.recoveredEgp, 'plus');
+  if (d.deliveryFeesEgp !== 0) step('deliveryFees', d.deliveryFeesEgp, 'plus');
   if (d.otherIncomeEgp !== 0) step('otherIncome', d.otherIncomeEgp, 'plus');
   if (d.exchangeDifferenceEgp !== 0) {
     step('exchange', -d.exchangeDifferenceEgp, d.exchangeDifferenceEgp > 0 ? 'minus' : 'plus');
@@ -534,6 +537,7 @@ const BAR_TONE: Record<WaterfallKey, (amount: number) => string> = {
   gross: (v) => (v < 0 ? 'bg-destructive/55' : 'bg-success/55'),
   expenses: () => 'bg-accent-400',
   recovered: () => 'bg-success/40',
+  deliveryFees: () => 'bg-success/40',
   otherIncome: () => 'bg-success/40',
   exchange: (v) => (v < 0 ? 'bg-destructive/70' : 'bg-success/40'),
   net: (v) => (v < 0 ? 'bg-destructive' : 'bg-success'),
@@ -559,6 +563,7 @@ function Waterfall({ data, onOpen }: { data: ProfitAndLoss; onOpen?: () => void 
     gross: t('pnl.grossProfit'),
     expenses: t('pnl.expenses'),
     recovered: t('pnl.recovered'),
+    deliveryFees: t('pnl.deliveryFees'),
     otherIncome: t('pnl.otherIncome'),
     exchange: exchange.label,
     net: data.netProfitEgp < 0 ? t('pnl.netLoss') : t('pnl.netProfit'),

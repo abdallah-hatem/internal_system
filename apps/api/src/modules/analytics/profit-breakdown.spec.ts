@@ -95,6 +95,13 @@ const PARTS: ProfitPart[] = [
     source: { kind: 'ledger', id: 'x2' },
   }),
   part({
+    line: 'deliveryFees',
+    day: '2026-10-07',
+    amount: 5,
+    category: 'delivery_fee',
+    source: { kind: 'ledger', id: 'x3' },
+  }),
+  part({
     line: 'exchangeDiff',
     day: '2026-10-07',
     amount: 33.33,
@@ -156,6 +163,7 @@ describe('breakdownOf — grouping a bar’s parts by the record each came from'
     expect(b.other.map((r) => [r.line, r.id])).toEqual([
       ['recovered', 'x1'],
       ['otherIncome', 'x2'],
+      ['deliveryFees', 'x3'],
     ]);
   });
 
@@ -170,10 +178,13 @@ describe('breakdownOf — grouping a bar’s parts by the record each came from'
     expect(s.exchange.amountEgp.toFixed(2)).toBe(f.exchangeDiff.toFixed(2));
     expect(s.other.recoveredEgp.toFixed(2)).toBe(f.recovered.toFixed(2));
     expect(s.other.otherIncomeEgp.toFixed(2)).toBe(f.otherIncome.toFixed(2));
+    expect(s.other.deliveryFeesEgp.toFixed(2)).toBe('5.00');
+    expect(f.deliveryFees.toFixed(2)).toBe('5.00');
     const net = s.orders.grossEgp
       .sub(s.expenses.amountEgp)
       .add(s.other.recoveredEgp)
       .add(s.other.otherIncomeEgp)
+      .add(s.other.deliveryFeesEgp)
       .sub(s.exchange.amountEgp);
     expect(net.toFixed(2)).toBe(f.netProfit.toFixed(2));
   });

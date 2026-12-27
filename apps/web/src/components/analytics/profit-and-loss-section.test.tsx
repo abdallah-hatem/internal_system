@@ -59,7 +59,7 @@ beforeAll(() => {
 
 const EMPTY_BREAKDOWN = {
   empty: true,
-  totals: { salesEgp: 0, cogsEgp: 0, grossProfitEgp: 0, expensesEgp: 0, recoveredEgp: 0, otherIncomeEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: 0 },
+  totals: { salesEgp: 0, cogsEgp: 0, grossProfitEgp: 0, expensesEgp: 0, recoveredEgp: 0, otherIncomeEgp: 0, deliveryFeesEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: 0 },
   sections: {},
 };
 
@@ -95,7 +95,7 @@ const PNL: ProfitAndLoss = {
   grossProfitPctOfSales: 38,
   expensesEgp: 385_712.4,
   recoveredEgp: 400,
-  otherIncomeEgp: 0,
+  otherIncomeEgp: 0, deliveryFeesEgp: 0,
   exchangeDifferenceEgp: 210,
   netProfitEgp: 125_045.49,
   netProfitPctOfSales: 9.3,
@@ -120,7 +120,7 @@ const QUIET: ProfitAndLoss = {
   grossProfitPctOfSales: null,
   expensesEgp: 0,
   recoveredEgp: 0,
-  otherIncomeEgp: 0,
+  otherIncomeEgp: 0, deliveryFeesEgp: 0,
   exchangeDifferenceEgp: 0,
   netProfitEgp: 0,
   netProfitPctOfSales: null,
@@ -364,11 +364,14 @@ describe('the waterfall', () => {
   });
 
   it('other income shows only when it is not zero, as a plus', async () => {
-    reply = () => Promise.resolve({ ...PNL, otherIncomeEgp: 150.4, recoveredEgp: 0 });
+    reply = () => Promise.resolve({ ...PNL, deliveryFeesEgp: 75, otherIncomeEgp: 150.4, recoveredEgp: 0 });
     renderIn();
     await screen.findByTestId('pnl-waterfall');
     expect(line('recovered')).toBeNull();
     expect(amountOf('otherIncome').textContent).toBe('+150');
+    // Delivery paid by online buyers has its own line (owner 2026-12-27).
+    expect(amountOf('deliveryFees').textContent).toBe('+75');
+    expect(line('deliveryFees')!.textContent).toContain('Delivery fees');
     expect(line('otherIncome')!.getAttribute('data-kind')).toBe('plus');
   });
 
@@ -781,11 +784,11 @@ describe('the section in its place', () => {
     }
     expect(document.querySelector('[data-zero]')).toBeNull();
     cleanup();
-    reply = () => Promise.resolve({ ...PNL, salesEgp: 100, cogsEgp: 60, grossProfitEgp: 40, expensesEgp: 140, recoveredEgp: 0, otherIncomeEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -100 });
+    reply = () => Promise.resolve({ ...PNL, salesEgp: 100, cogsEgp: 60, grossProfitEgp: 40, expensesEgp: 140, recoveredEgp: 0, otherIncomeEgp: 0, deliveryFeesEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -100 });
     renderIn();
     await screen.findByTestId('pnl-waterfall');
     expect(barOf('net').className).toContain('bg-destructive');
-    expect(document.querySelectorAll('[data-zero]')).toHaveLength(waterfallRows({ ...PNL, salesEgp: 100, cogsEgp: 60, grossProfitEgp: 40, expensesEgp: 140, recoveredEgp: 0, otherIncomeEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -100 }).rows.length);
+    expect(document.querySelectorAll('[data-zero]')).toHaveLength(waterfallRows({ ...PNL, salesEgp: 100, cogsEgp: 60, grossProfitEgp: 40, expensesEgp: 140, recoveredEgp: 0, otherIncomeEgp: 0, deliveryFeesEgp: 0, exchangeDifferenceEgp: 0, netProfitEgp: -100 }).rows.length);
   });
 
   it('while it loads: a skeleton in the new shape — the chart beside the figures, the waterfall rows — and no spinner', async () => {

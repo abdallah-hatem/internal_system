@@ -222,15 +222,25 @@ export function netRecoveredEgp(
 export const SALE_CATEGORIES = ['revenue', 'refund'] as const;
 
 /**
+ * The delivery fee a buyer of the public shop pays (§24, owner 2026-12-27:
+ * "delivery should not be other income"). Written by the order, never by hand.
+ * It raises net profit, is neither Revenue nor other income, and has its own
+ * line. What the courier charges is an expense (`courier`).
+ */
+export const DELIVERY_FEE_CATEGORY = 'delivery_fee';
+
+/**
  * Categories that are not operating expenses: capitalised, recoveries (whose
  * reversals are netted against them through `recoveredEgp`), other income
- * (netted through `otherIncomeEgp` — undoing income is not an expense), and
+ * (netted through `otherIncomeEgp` — undoing income is not an expense),
+ * delivery fees (the same, through `deliveryFeeEgp`), and
  * sales (read from the orders and returns, `SALE_CATEGORIES`).
  */
 export const NOT_OPERATING_EXPENSE = [
   ...CAPITALISED_CATEGORIES,
   ...COST_RECOVERY_CATEGORIES,
   ...OTHER_INCOME_CATEGORIES,
+  DELIVERY_FEE_CATEGORY,
   ...SALE_CATEGORIES,
 ] as const;
 
@@ -277,6 +287,13 @@ export function netOperatingExpenseEgp(rows: LedgerRow[]): Prisma.Decimal {
  */
 export function otherIncomeEgp(t: LedgerRow): Prisma.Decimal {
   if (!isOtherIncomeCategory(t.category)) return new Prisma.Decimal(0);
+  const amount = new Prisma.Decimal(t.amount);
+  return t.direction === 'INFLOW' ? amount : amount.neg();
+}
+
+/** What a ledger row adds to delivery fees, signed: a fee given back takes it away. */
+export function deliveryFeeEgp(t: LedgerRow): Prisma.Decimal {
+  if (t.category !== DELIVERY_FEE_CATEGORY) return new Prisma.Decimal(0);
   const amount = new Prisma.Decimal(t.amount);
   return t.direction === 'INFLOW' ? amount : amount.neg();
 }
