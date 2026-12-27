@@ -1,12 +1,12 @@
 import { defineRouting } from 'next-intl/routing';
 
-/** Arabic first: riders are mostly on a phone, mostly in Arabic. `/` always goes to `/ar`. */
+/** English first (owner 2026-12-28; Arabic until then). `/` goes to `/en` whatever the browser asks for. */
 export const LOCALES = ['ar', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const routing = defineRouting({
   locales: LOCALES,
-  defaultLocale: 'ar',
+  defaultLocale: 'en',
   localePrefix: 'always',
   localeDetection: false,
   // The pages name their other language themselves (lib/seo.ts). The header it would add names another address for readers

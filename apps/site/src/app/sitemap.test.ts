@@ -33,7 +33,7 @@ describe('the site map', () => {
     expect(new Set(paths).size).toBe(paths.length);
     for (const r of rows) {
       const path = r.url.slice(base.length).replace(/^\/(ar|en)/, '');
-      expect(r.alternates!.languages).toEqual({ ar: `${base}/ar${path}`, en: `${base}/en${path}`, 'x-default': `${base}/ar${path}` });
+      expect(r.alternates!.languages).toEqual({ ar: `${base}/ar${path}`, en: `${base}/en${path}`, 'x-default': `${base}/en${path}` });
     }
   });
 

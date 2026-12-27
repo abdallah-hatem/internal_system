@@ -119,7 +119,7 @@ test('every page of the site map, in both languages, is one a search engine can 
       expect(said.languages).toEqual(languages);
       expect(said.languages[locale]).toBe(url);
       expect(urls).toContain(said.languages[locale === 'ar' ? 'en' : 'ar']);
-      expect(said.languages['x-default']).toBe(said.languages.ar);
+      expect(said.languages['x-default']).toBe(said.languages.en);
 
       expect(said.og).toMatchObject({ title, description, url, locale: locale === 'ar' ? 'ar_EG' : 'en_US' });
       expect(said.og['image:alt']).toBeTruthy();
@@ -197,7 +197,7 @@ test('the pages of a list: a sort is the same page, one after the last leads to 
 });
 
 test('an address has one spelling, and what is not there says so in its language', async ({ page }) => {
-  for (const [from, to] of [['/', '/ar'], ['/products', '/ar/products'], ['/ar/', '/ar'], ['/EN/P/Y30-Headset', '/en/p/y30-headset']] as const) {
+  for (const [from, to] of [['/', '/en'], ['/products', '/en/products'], ['/ar/', '/ar'], ['/EN/P/Y30-Headset', '/en/p/y30-headset']] as const) {
     const res = await get(page.request, from);
     expect(res.status(), from).toBe(308);
     expect(res.headers().location!.replace(/^https?:\/\/[^/]+/, ''), from).toBe(to);

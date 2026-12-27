@@ -25,7 +25,7 @@ test.beforeEach(async ({ request }) => {
 test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, info) => {
   const p = info.project.name;
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/ar');
   await expect(page).toHaveURL(/\/ar$/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('جهّز دراجتك النارية');

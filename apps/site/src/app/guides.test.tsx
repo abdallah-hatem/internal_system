@@ -106,7 +106,7 @@ describe.each(['ar', 'en'] as const)('a guide (%s)', (locale) => {
   });
   it('names itself and its other language, with its own picture', async () => {
     const m = await one.generateMetadata({ params: Promise.resolve({ locale, slug: bag.slug }) });
-    expect(m.alternates).toEqual({ canonical: `/${locale}/guides/${bag.slug}`, languages: { ar: `/ar/guides/${bag.slug}`, en: `/en/guides/${bag.slug}`, 'x-default': `/ar/guides/${bag.slug}` } });
+    expect(m.alternates).toEqual({ canonical: `/${locale}/guides/${bag.slug}`, languages: { ar: `/ar/guides/${bag.slug}`, en: `/en/guides/${bag.slug}`, 'x-default': `/en/guides/${bag.slug}` } });
     expect(m.openGraph!.images).toEqual([{ url: `/images/share/guide-${bag.slug}-${locale}.jpg`, width: 1200, height: 630, alt: bag.title[locale] }]);
   });
   it('the list has every guide once, under one heading', async () => {

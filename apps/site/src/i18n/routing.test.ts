@@ -7,8 +7,8 @@ type Tree = { [k: string]: string | Tree };
 const keys = (t: Tree, p = ''): string[] => Object.entries(t).flatMap(([k, v]) => (typeof v === 'string' ? [`${p}${k}`] : keys(v, `${p}${k}.`)));
 
 describe('locales', () => {
-  it('Arabic is the default and reads right to left; English left to right', () => {
-    expect(routing.defaultLocale).toBe('ar');
+  it('English is the default and reads left to right; Arabic right to left', () => {
+    expect(routing.defaultLocale).toBe('en');
     expect(htmlAttrs('ar')).toEqual({ lang: 'ar', dir: 'rtl' });
     expect(htmlAttrs('en')).toEqual({ lang: 'en', dir: 'ltr' });
     expect(dirFor('ar')).toBe('rtl');

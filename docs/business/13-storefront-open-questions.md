@@ -2,7 +2,15 @@
 
 ## 13. Open questions — the storefront
 
-### Which language a shop owner gets  — DECIDED 2026-08-31
+### Which language the store opens in  — DECIDED 2026-12-28: English
+
+Owner: "default language for store should be english". The store (`apps/site`) opens in English for everyone: an address
+without a language (`/`, `/products`) goes to `/en`, whatever the browser asks for. Arabic is one tap away on the switch,
+and a link to an Arabic page still opens in Arabic. Search engines are told the English page is the one for readers of
+neither language; an Arabic search still finds the Arabic page. The choice is not remembered for the bare address.
+`defaultLocale` in `apps/site/src/i18n/routing.ts`. What follows is the earlier rule, for the old storefront, replaced.
+
+### Which language a shop owner gets  — DECIDED 2026-08-31, replaced 2026-12-28
 
 **The store opens in Arabic for everyone. English is a choice the reader
 makes, not one their phone makes for them.**

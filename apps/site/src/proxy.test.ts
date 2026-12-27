@@ -17,15 +17,21 @@ const ask = (path: string) => {
 /** One page, one address: every other way to write it leads there, for good (§24, "Being found on Google"). */
 describe('addresses', () => {
   it.each([
-    ['/', '/ar'],
-    ['/products', '/ar/products'],
-    ['/products?page=2&sort=newest', '/ar/products?page=2&sort=newest'],
+    ['/', '/en'],
+    ['/products', '/en/products'],
+    ['/products?page=2&sort=newest', '/en/products?page=2&sort=newest'],
     ['/AR', '/ar'],
     ['/En/Products', '/en/products'],
     ['/ar/p/Y30-Headset', '/ar/p/y30-headset'],
     ['/en/C/Headsets?Search=Y30', '/en/c/headsets?Search=Y30'],
   ])('%s goes to %s for good', (from, to) => {
     expect(ask(from)).toMatchObject({ status: 308, to });
+  });
+  it("the bare address is English whatever the browser asks for, and whatever was read last", () => {
+    for (const asks of ['ar-EG,ar;q=0.9', 'fr-FR', 'en-US']) {
+      const res = proxy(new NextRequest('http://localhost:3002/', { headers: { 'accept-language': asks, cookie: 'NEXT_LOCALE=ar' } }));
+      expect(res.headers.get('location'), asks).toBe('http://localhost:3002/en');
+    }
   });
   it.each(['/ar', '/en/products?search=Y30', '/ar/order/SF-1234567', '/en/confirm/SF-1234567', '/ar/p/%D8%A7%D9%84'])('%s stays where it is', (path) => {
     expect(ask(path)).toMatchObject({ status: 200, to: null });
@@ -46,7 +52,7 @@ describe('addresses', () => {
       }
     }
   });
-  it.each([['/ar/p/%E0%A4%A', '/ar/not-found'], ['/EN/c/%', '/en/not-found'], ['/%FF', '/ar/not-found']])('%s, which nobody can read, is a page that is not there', (path, shown) => {
+  it.each([['/ar/p/%E0%A4%A', '/ar/not-found'], ['/EN/c/%', '/en/not-found'], ['/%FF', '/en/not-found']])('%s, which nobody can read, is a page that is not there', (path, shown) => {
     const res = proxy(new NextRequest(`http://localhost:3002${path}`));
     expect(res.headers.get('x-middleware-rewrite')).toBe(`http://localhost:3002${shown}`);
     expect(res.headers.get('x-middleware-request-x-next-intl-locale')).toBe(shown.slice(1, 3));

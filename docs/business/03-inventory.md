@@ -162,8 +162,8 @@ a reader on Arabic sees them. Migration `20261014150000_arabic_names` (additive,
 **DECIDED (owner's brief):**
 - A category has an optional Arabic name; a product an optional Arabic name and Arabic description.
 - **Fallback:** wherever the reader's language is Arabic, the Arabic value is shown when there is one, the English
-  one otherwise — never a blank. The office follows its URL locale (`/ar`, `/en`); the storefront opens in Arabic
-  for everyone (§13), so a shop sees the Arabic unless it switches to English.
+  one otherwise — never a blank. The office follows its URL locale (`/ar`, `/en`); the storefront opens in English
+  for everyone (§13, since 2026-12-28), so a reader sees the Arabic after switching to it.
 - **Search in both languages:** a search matches the English name, the Arabic name and the SKU — the office's
   product and category lists and every product or category picker, the storefront catalogue (plus the barcode, as
   before), and the assistant (`find_products`, receipt matching, `record_sale`).

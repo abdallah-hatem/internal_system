@@ -56,7 +56,7 @@ beforeEach(() => {
 const at = <P extends object>(params: P) => ({ params: Promise.resolve(params) });
 const asked = (query: Record<string, string> = {}) => ({ searchParams: Promise.resolve(query) });
 const named = (m: Metadata) => ({ canonical: m.alternates?.canonical, languages: m.alternates?.languages });
-const itself = (locale: L, path: string) => ({ canonical: `/${locale}${path}`, languages: { ar: `/ar${path}`, en: `/en${path}`, 'x-default': `/ar${path}` } });
+const itself = (locale: L, path: string) => ({ canonical: `/${locale}${path}`, languages: { ar: `/ar${path}`, en: `/en${path}`, 'x-default': `/en${path}` } });
 
 const PUBLIC: [string, (locale: L) => Promise<Metadata>][] = [
   ['', (locale) => home.generateMetadata(at({ locale }))],

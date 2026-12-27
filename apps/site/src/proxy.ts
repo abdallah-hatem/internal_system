@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
-import { routing } from './i18n/routing';
+import { isLocale, routing } from './i18n/routing';
 
 const inLanguage = createMiddleware(routing);
 /** Where next-intl's own middleware puts the language for the page to read. */
@@ -41,7 +41,8 @@ function unreadable(pathname: string): boolean {
 
 export default function proxy(req: NextRequest) {
   if (unreadable(req.nextUrl.pathname)) {
-    const locale = /^\/en(\/|$)/i.test(req.nextUrl.pathname) ? 'en' : routing.defaultLocale;
+    const asked = req.nextUrl.pathname.split('/')[1]?.toLowerCase();
+    const locale = isLocale(asked) ? asked : routing.defaultLocale;
     const nowhere = req.nextUrl.clone();
     nowhere.pathname = `/${locale}/not-found`;
     const headers = new Headers(req.headers);

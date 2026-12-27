@@ -19,7 +19,7 @@ async function shot(page: Page, name: string, project: string) {
 /** Home → Y30 → add → cart → checkout, filled in for `phone`. Leaves the page on checkout. */
 async function toCheckout(page: Page, phone: string, project: string, prefix: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/ar');
   await expect(page).toHaveURL(/\/ar$/);
   await shot(page, `${prefix}-1-home`, project);
   await page.getByRole('link', { name: 'سماعة Y30', exact: true }).first().click();

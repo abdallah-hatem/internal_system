@@ -211,7 +211,7 @@ own pages (Search Central and the Merchant Center product data specification), r
   email or on WhatsApp stays «دراجة نارية». `msa-words.test.ts` lets just these two spellings through in just that part of the
   messages. GUESS: «موتوسيكل» in titles, «موتسيكل» in the descriptions of the home page and the categories, never both in one
   text.
-- **Addresses.** Each page names itself, its other language, and the Arabic one for everybody else. A later page of a list is a
+- **Addresses.** Each page names itself, its other language, and the English one for everybody else (Arabic until 2026-12-28). A later page of a list is a
   page of its own; a sort is the same page in another order; a search is kept out (`noindex, follow`); a page after the last
   goes to the last. A category with nothing in it is kept out until its first product.
   One page has one address: without a language, in capitals or with a last slash it leads to the right one for good (308); an
