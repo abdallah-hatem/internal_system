@@ -346,7 +346,7 @@ export function GoodsLocationSkeleton({ products = 4 }: { products?: number }) {
       </div>
       <Skeleton className="h-11.5 w-full rounded-lg" />
       <div className="flex flex-wrap gap-2">
-        {repeat(3, (i) => (
+        {repeat(2, (i) => (
           <Skeleton key={i} className="h-7 w-28 rounded-full" />
         ))}
       </div>

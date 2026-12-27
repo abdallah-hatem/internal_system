@@ -746,9 +746,10 @@ function CustomerHeaderSkeleton() {
           <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
         </div>
       </div>
-      <Skeleton className="mt-4 h-36 rounded-xl sm:h-[4.5rem]" />
+      {/* The figure strip's own height: two lines of figures on a phone, one from sm up. */}
+      <Skeleton className="mt-4 h-[163px] rounded-xl sm:h-[82px]" />
       <Skeleton className="mt-3 h-3 rounded-full" />
-      <SkeletonText size="xs" className="w-52" lineClassName="mt-2" />
+      <SkeletonText className="w-52" lineClassName="mt-2" />
     </SkeletonGroup>
   );
 }

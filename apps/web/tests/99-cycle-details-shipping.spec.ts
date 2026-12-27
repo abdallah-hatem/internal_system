@@ -182,8 +182,8 @@ test.describe('A leg leaves and arrives from the cycle page', () => {
     await expect.poll(() => cards(page)).toEqual({ toUae: '35', inUae: '15' });
     // Per product, too.
     const padRow = page.getByTestId('location-row').filter({ hasText: 'Brake pad' });
-    await expect(padRow.locator('[data-place="inUae"]')).toHaveText('15 in UAE');
-    await expect(padRow.locator('[data-place="toUae"]')).toHaveText('25 to UAE');
+    await expect(padRow.locator('[data-testid="location-chip"][data-place="inUae"]')).toHaveText('15 in UAE');
+    await expect(padRow.locator('[data-testid="location-chip"][data-place="toUae"]')).toHaveText('25 to UAE');
 
     // The server agrees: one departure, one delivery of 15.
     const s = await (await request.get(`${API}/cycles/${cycle.id}/shipment`, { headers })).json();

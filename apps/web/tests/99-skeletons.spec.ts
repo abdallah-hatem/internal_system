@@ -47,12 +47,12 @@ const CARD_PAGE_SIZE = 9;
  *   (dashboard/page.tsx, components/dashboard/*) — recent activity's ten rows
  *   went with the panel (owner, 2026-10-17);
  * - a customer opens on Orders, with four rows;
- * - a direct cycle opens on Overview, with six stock stages and five timeline rows.
+ * - a cycle opens on Overview, with four products and five timeline rows.
  */
 // Counted from the dashboard's own lists (CLAUDE.md §11), so a regrouping cannot leave it stale.
 const DASHBOARD_ROWS = FIGURE_SKELETON_ROWS + 5 + 5;
 const CUSTOMER_ROWS = 4;
-const CYCLE_ROWS = 6 + 5;
+const CYCLE_ROWS = 4 + 5;
 const stamp = Date.now().toString(36).toUpperCase();
 // Short enough to sit on one line in Sales' customer column whatever the stamp:
 // "Skeleton Shop <stamp>" was within a few pixels of the column's width, so it

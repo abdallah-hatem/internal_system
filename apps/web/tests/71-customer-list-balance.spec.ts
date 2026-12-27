@@ -65,7 +65,7 @@ async function listBalance(page: Page, name: string) {
 
 /** The "Owes us" tile on the customer's own page. */
 function pageBalance(page: Page) {
-  return page.locator('div.rounded-xl').filter({ has: page.getByText('Owes us', { exact: true }) }).first();
+  return page.getByTestId('customer-balance');
 }
 
 test.describe('Customers list balance', () => {
