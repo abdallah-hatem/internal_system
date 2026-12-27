@@ -19,6 +19,13 @@ batch.
 **Damaged goods are refunded but not restocked.** Their cost stays spent as a
 write-off rather than returning to inventory.
 
+**The same when the whole order comes back** — fixed 2026-12-27. A fully returned order
+counts in no report, because its sale and its return cancel. With a damaged or lost unit
+they do not, and that unit's cost vanished with the rest: two units gone, and the order
+ended at a profit of nothing. Its cost now counts on the day the order came back, on the
+dashboard, the P&L, the cycle and the settlement (`common/gone-with-returns.ts`). No real
+return had a damaged unit until then, so no figure already shown changes.
+
 **Credit note by default**, because most returns are from shops with a running
 balance and no cash needs to move. A cash refund is available and reaches the
 ledger as an outflow.

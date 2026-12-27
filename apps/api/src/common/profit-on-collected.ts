@@ -20,6 +20,9 @@ import { REALISED_SALE_STATUSES } from './units-sold';
  *   profit    = value − cost                       (negative is a loss, kept)
  *   collected = profit × paid / value              (0 when value is 0)
  *
+ * An order that came back whole has no value left; the cost of what was damaged
+ * or lost out of it is a loss, taken off both.
+ *
  *   profitOnCollectedEgp = Σ collected
  *   profitToCollectEgp   = Σ profit − Σ collected
  *
@@ -88,8 +91,8 @@ export function splitProfit(orders: readonly ProfitOrder[]): ProfitOnCollected {
   let total = D(0);
   let collected = D(0);
   for (const o of orders) {
-    if (!REALISED.includes(o.status) || !D(o.total).gt(0)) continue;
-    const { paid, value } = paidAndValueOf(o);
+    const back = o.status === 'RETURNED';
+    if (!(back || REALISED.includes(o.status)) || !D(o.total).gt(0)) continue;
     const cost = o.items.reduce(
       (s, i) =>
         i.returnItems.reduce(
@@ -98,6 +101,14 @@ export function splitProfit(orders: readonly ProfitOrder[]): ProfitOnCollected {
         ),
       D(0),
     );
+    if (back) {
+      // Came back whole: nothing is left to collect, and what was damaged or
+      // lost out of it is spent already (§5, `gone-with-returns.ts`).
+      total = total.sub(cost);
+      collected = collected.sub(cost);
+      continue;
+    }
+    const { paid, value } = paidAndValueOf(o);
     const profit = value.sub(cost);
     total = total.add(profit);
     if (!value.isZero()) collected = collected.add(profit.mul(paid).div(value));
@@ -131,7 +142,7 @@ export async function profitOnCollected(db: {
 }): Promise<ProfitOnCollected> {
   const orders = await db.saleOrder.findMany({
     where: {
-      status: { in: [...REALISED_SALE_STATUSES] },
+      status: { in: [...REALISED_SALE_STATUSES, 'RETURNED'] },
       total: { gt: 0 },
     },
     select: PROFIT_ORDER_SELECT,

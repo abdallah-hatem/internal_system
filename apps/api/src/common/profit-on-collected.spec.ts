@@ -165,7 +165,6 @@ describe('profit on collected (owner 2026-11-06)', () => {
     'SAMPLES_WRITTEN_OFF',
     'DRAFT',
     'CANCELLED',
-    'RETURNED',
   ])('a %s order is not a sale and adds nothing', (status) => {
     const real = order({ outstanding: 0, paid: [1000], cogs: [600] });
     expect(
@@ -225,6 +224,21 @@ describe('profit on collected (owner 2026-11-06)', () => {
     });
   });
 
+  it('an order that came back whole: the cost of what was damaged or lost out of it is a loss, and nothing is left to collect', () => {
+    const back = (cogs: number[], reversedCogs: number[]) =>
+      order({ status: 'RETURNED', outstanding: 0, cogs, reversedCogs });
+    expect(split([back([600], [600])])).toEqual({
+      total: '0.00',
+      collected: '0.00',
+      toCome: '0.00',
+    });
+    expect(split([back([600], [200])])).toEqual({
+      total: '-400.00',
+      collected: '-400.00',
+      toCome: '0.00',
+    });
+  });
+
   it('no orders: zero', () => {
     expect(split([])).toEqual({
       total: '0.00',
@@ -253,7 +267,7 @@ describe('profit on collected (owner 2026-11-06)', () => {
     );
   });
 
-  it('the loader asks only for realised orders with a total, and applies the same split', async () => {
+  it('the loader asks only for realised orders and those that came back whole, with a total, and applies the same split', async () => {
     const findMany = jest
       .fn<Promise<ProfitOrder[]>, [{ where: unknown }]>()
       .mockResolvedValue([
@@ -268,7 +282,7 @@ describe('profit on collected (owner 2026-11-06)', () => {
       ]);
     const r = await profitOnCollected({ saleOrder: { findMany } } as never);
     expect(findMany.mock.calls[0][0].where).toEqual({
-      status: { in: ['CONFIRMED', 'PARTIALLY_PAID', 'PAID'] },
+      status: { in: ['CONFIRMED', 'PARTIALLY_PAID', 'PAID', 'RETURNED'] },
       total: { gt: 0 },
     });
     expect(r.profitOnCollectedEgp.toFixed(2)).toBe('120.00');

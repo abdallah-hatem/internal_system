@@ -3,6 +3,7 @@ import {
   carriedInEgp,
   carriedNetEgp,
 } from '../../common/carried-costs';
+import { GONE_WITH_RETURN, goneCostEgp } from '../../common/gone-with-returns';
 import { cycleFreightIsEstimate } from '../../common/leg-handovers';
 import { Injectable } from '@nestjs/common';
 import { sharedRunningCosts } from '../../common/running-cost-allocation';
@@ -408,6 +409,33 @@ export class AnalyticsService {
       });
       add('revenue', null, D(_sum.refundEgp).neg());
       add('cogs', null, D(_sum.cogsReversedEgp).neg());
+    }
+
+    // Damaged or lost out of an order that came back whole: spent on the day it
+    // came back (§5). The order itself is in none of the sums here.
+    for (const g of await this.prisma.saleReturnItem.findMany({
+      where: {
+        ...GONE_WITH_RETURN,
+        ...(days ? { saleReturn: { returnedOn: days } } : {}),
+      },
+      select: {
+        qty: true,
+        unitCostEgp: true,
+        saleReturn: {
+          select: { id: true, saleOrderId: true, returnedOn: true },
+        },
+      },
+    })) {
+      const { id, saleOrderId, returnedOn } = g.saleReturn;
+      if (itemised) {
+        add('cogs', dateColumnDay(returnedOn), goneCostEgp(g), undefined, {
+          kind: 'return',
+          orderId: saleOrderId,
+          id,
+        });
+      } else {
+        add('cogs', null, goneCostEgp(g));
+      }
     }
 
     // Less prices lowered after the sale (§4, 2026-10-22), on the day they
@@ -1883,9 +1911,29 @@ export class AnalyticsService {
       exchangeByCycle.set(c.id, await exchangeDifferenceEgp(this.prisma, c.id));
     }
 
+    // Damaged or lost out of orders that came back whole (§5): in no list above.
+    const goneByCycle = new Map<string, Prisma.Decimal>();
+    for (const g of await this.prisma.saleReturnItem.findMany({
+      where: {
+        ...GONE_WITH_RETURN,
+        inventoryBatch: { cycleId: { in: withStock.map((c) => c.id) } },
+      },
+      select: {
+        qty: true,
+        unitCostEgp: true,
+        inventoryBatch: { select: { cycleId: true } },
+      },
+    })) {
+      const { cycleId } = g.inventoryBatch;
+      goneByCycle.set(
+        cycleId,
+        (goneByCycle.get(cycleId) ?? D(0)).add(goneCostEgp(g)),
+      );
+    }
+
     const result = withStock.map((cycle) => {
       let revenue = D(0);
-      let cogs = D(0);
+      let cogs = goneByCycle.get(cycle.id) ?? D(0);
       let unitsSold = D(0);
       let unsoldValue = D(0);
       let unitsRemaining = D(0);

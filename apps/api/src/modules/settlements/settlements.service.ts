@@ -18,6 +18,7 @@ import {
   summarizeCyclePnl,
   ParticipantInput,
 } from './settlement-math';
+import { GONE_WITH_RETURN, goneCostEgp } from '../../common/gone-with-returns';
 import { formatMoney, formatQty } from '../../common/money';
 
 import { badRequest, notFound } from '../../common/api-error';
@@ -403,6 +404,20 @@ export class SettlementsService {
         qty: new Prisma.Decimal(r.qty).neg(),
         unitPrice: new Prisma.Decimal(r.unitPrice),
         cogs: new Prisma.Decimal(r.cogsReversedEgp).neg(),
+      });
+    }
+
+    // Units damaged or lost out of an order that came back whole: the order is
+    // out of both lists above, and what they cost is spent all the same (§5).
+    const gone = await db.saleReturnItem.findMany({
+      where: { ...GONE_WITH_RETURN, inventoryBatch: { cycleId } },
+      select: { qty: true, unitCostEgp: true },
+    });
+    for (const g of gone) {
+      allocationInputs.push({
+        qty: new Prisma.Decimal(0),
+        unitPrice: new Prisma.Decimal(0),
+        cogs: goneCostEgp(g),
       });
     }
 

@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A damaged or lost unit stays a cost when the whole order comes back** — 2026-12-27, found trying Return on the practice shop.
+A fully returned order was left out of every profit figure, and the cost of its damaged and lost units with it (§5).
+
 **Being found on Google** — 2026-12-27, owner: "do we have amazing seo with all best practices and conventions … and tests as
 well?", then "Fix all, I need all best things for SEO". The site map lists every product from the first request after a release,
 and fails instead of showing a shop without products when the API is down. Every public page has its own title and description

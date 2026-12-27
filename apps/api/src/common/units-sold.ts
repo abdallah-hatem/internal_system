@@ -9,7 +9,8 @@ import { Prisma } from '@prisma/client';
  * has reserved nothing, and including them inflates every figure. Samples
  * still at a shop (SAMPLES) are not sold either; "They're buying" turns the
  * order CONFIRMED in place, and from then on it counts. A fully returned order
- * (RETURNED) nets to nothing, so leaving it out changes no total.
+ * (RETURNED) nets to nothing, so leaving it out changes no total, but for the
+ * cost of units damaged or lost out of it (`gone-with-returns.ts`).
  */
 export const REALISED_SALE_STATUSES = [
   'CONFIRMED',

@@ -6,6 +6,8 @@ import type {
   ShopReturnCondition,
   ShopReturnLine,
 } from '../../shared-contract/shop';
+import { AnalyticsService } from '../analytics/analytics.service';
+import { SettlementsService } from '../settlements/settlements.service';
 import { codeOf, dbSuite, shopWorld } from './shop-world.for-spec';
 
 /**
@@ -712,4 +714,72 @@ dbSuite('Return on a finished shop order (Postgres)', () => {
       data: { refundEgp: refund.refundEgp },
     });
   });
+
+  // ── Profit (§5: what was damaged or lost, its cost stays spent) ──────
+
+  /** One question, every page that answers it. Units cost 40. */
+  const profitEverywhere = async () => {
+    const db = prisma as never;
+    const analytics = new AnalyticsService(db);
+    const { data: kpis } = await analytics.getDashboardKPIs();
+    const { data: pl } = await analytics.getProfitAndLoss();
+    const { data: cycles } = await analytics.getCycleProfitability();
+    const cycle = cycles.find((c) => c.cycleId === w.ids.cycle)!;
+    const settled = await new SettlementsService(db, null as never).project(
+      w.ids.cycle,
+    );
+    return {
+      dashboard: Number(kpis.netProfit),
+      collected: Number(kpis.profitOnCollectedEgp),
+      profitAndLoss: Number(pl.netProfitEgp),
+      cycle: Number(cycle.totalCost),
+      settlement: Number(settled!.pnl.cogs),
+    };
+  };
+
+  it.each([
+    ['all at once', [{ GOOD: 1, DAMAGED: 1, LOST: 1 }]],
+    ['in two goes', [{ GOOD: 1, DAMAGED: 1 }, { LOST: 1 }]],
+  ] as [string, Units[]][])(
+    'an order that all came back, %s: the damaged and the lost one stay a cost on every page',
+    async (_when, goes) => {
+      await prisma.cycleParticipant.upsert({
+        where: {
+          cycleId_partnerUserId: {
+            cycleId: w.ids.cycle,
+            partnerUserId: w.ids.partner,
+          },
+        },
+        update: {},
+        create: {
+          cycleId: w.ids.cycle,
+          partnerUserId: w.ids.partner,
+          participantType: 'CORE_PARTNER',
+          contributionAmount: 1000,
+        },
+      });
+      const before = await profitEverywhere();
+      // No delivery fee: only the goods move the profit.
+      const id = await w.orderAt('COD', 'DELIVERED', {
+        fee: 0,
+        lines: [{ qty: 3 }],
+      });
+      for (const units of goes) await giveBack(id, [units]);
+      expect((await w.saleOf(id)).status).toBe('RETURNED');
+      const after = await profitEverywhere();
+      const moved = Object.fromEntries(
+        Object.entries(after).map(([k, v]) => [
+          k,
+          Math.round((v - before[k as keyof typeof before]) * 100) / 100,
+        ]),
+      );
+      expect(moved).toEqual({
+        dashboard: -80,
+        collected: -80,
+        profitAndLoss: -80,
+        cycle: 80,
+        settlement: 80,
+      });
+    },
+  );
 });
