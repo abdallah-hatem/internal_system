@@ -1,9 +1,16 @@
 'use client';
 
+import { Fragment } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight } from '@/components/ui/icons';
 
 export const PAGE_SIZE = 10;
+
+/** One square of the strip: a finger's width, and on a phone an equal share of the row. The ring is inside, or the strip cuts it. */
+const CELL =
+  'flex h-[46px] min-w-0 flex-1 items-center justify-center px-1 sm:min-w-[46px] sm:flex-none sm:px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+const PRESSABLE = 'cursor-pointer transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
+const DOTS = 'flex h-[46px] min-w-0 flex-1 items-center justify-center text-sm text-muted-foreground sm:w-[46px] sm:flex-none';
 
 interface PaginationProps {
   /** Current 1-based page number */
@@ -87,9 +94,13 @@ export function Pagination({ page, totalPages, onPageChange, totalItems, pageSiz
     }
   }
 
+  // Five numbers fit a phone. Past that the pages beside this one are left out there, and dots stand where they were.
+  const crowded = pages.length > 5;
+  const beside = (p: number | '...') => crowded && p !== '...' && p !== page && p !== 1 && p !== totalPages;
+
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4">
-      <p className="text-sm text-gray-500">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4">
+      <p className="text-center text-sm text-gray-500">
         {t.rich('showing', {
           start: String(start),
           end: String(end),
@@ -98,50 +109,51 @@ export function Pagination({ page, totalPages, onPageChange, totalItems, pageSiz
         })}
       </p>
 
-      <div className="flex items-center gap-1">
-        {/* Previous */}
+      <div
+        data-testid="pagination-strip"
+        className="flex overflow-hidden rounded-xl border border-border bg-card divide-x divide-border rtl:divide-x-reverse"
+      >
         <button
           type="button"
           onClick={(event) => changePage(page - 1, event.currentTarget)}
           disabled={page <= 1}
           aria-label={t('previous')}
-          className="cursor-pointer p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className={`${CELL} ${PRESSABLE} text-muted-foreground`}
         >
-          <ChevronLeft data-testid="pagination-prev-icon" className="h-4 w-4 rtl:rotate-180" />
+          <ChevronLeft data-testid="pagination-prev-icon" className="h-5 w-5 rtl:rotate-180" />
         </button>
 
-        {/* Page numbers */}
-        {pages.map((p, i) =>
-          p === '...' ? (
-            <span key={`dots-${i}`} className="px-2 text-gray-400 text-sm">
-              &hellip;
-            </span>
-          ) : (
-            <button
-              type="button"
-              key={p}
-              onClick={(event) => changePage(p, event.currentTarget)}
-              aria-current={p === page ? 'page' : undefined}
-              className={`cursor-pointer min-w-[32px] tabular-nums h-8 px-2 rounded-lg text-sm font-medium ${
-                p === page
-                  ? 'bg-primary-600 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {p}
-            </button>
-          )
-        )}
+        {pages.map((p, i) => {
+          if (p === '...') {
+            return <span key={`dots-${i}`} aria-hidden="true" className={DOTS}>&hellip;</span>;
+          }
+          const hidden = beside(p);
+          const dotted = hidden && pages[i - 1] !== '...' && pages[i + 1] !== '...';
+          return (
+            <Fragment key={p}>
+              {dotted && <span aria-hidden="true" className={`${DOTS} sm:hidden`}>&hellip;</span>}
+              <button
+                type="button"
+                onClick={(event) => changePage(p, event.currentTarget)}
+                aria-current={p === page ? 'page' : undefined}
+                className={`${CELL} ${hidden ? 'max-sm:hidden' : ''} text-[15px] font-semibold tabular-nums ${
+                  p === page ? 'bg-primary text-primary-foreground' : `${PRESSABLE} text-foreground`
+                }`}
+              >
+                {p}
+              </button>
+            </Fragment>
+          );
+        })}
 
-        {/* Next */}
         <button
           type="button"
           onClick={(event) => changePage(page + 1, event.currentTarget)}
           disabled={page >= totalPages}
           aria-label={t('next')}
-          className="cursor-pointer p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className={`${CELL} ${PRESSABLE} text-muted-foreground`}
         >
-          <ChevronRight data-testid="pagination-next-icon" className="h-4 w-4 rtl:rotate-180" />
+          <ChevronRight data-testid="pagination-next-icon" className="h-5 w-5 rtl:rotate-180" />
         </button>
       </div>
     </div>

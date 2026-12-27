@@ -98,6 +98,7 @@ The owner picked these from mockups, since deleted. This list is the record.
 ## Pagination
 
 - Use Previous, numbered pages and Next. Mirror the arrows in Arabic. Disable unavailable directions and mark the current page with `aria-current="page"`. Selecting the current page leaves the view in place.
+- The office draws them as one joined strip (owner 2026-12-27, "go A"): 46 px squares on the card colour, the current page solid red. On a phone the strip fills the width and holds five numbers at most; the pages beside the current one give way to dots.
 - On a page change, show the list’s own card or table skeleton immediately. Start the server request and scroll together. Preserve the scroll range so a short last page cannot pull the viewport down again. Reveal the requested rows once the response and scroll are complete.
 - Scroll the storefront window or the office main panel to the top. Embedded lists such as remainder expenses scroll to their section heading. Respect reduced motion by scrolling instantly.
 - Keep the toolbar and filters available. Preserve search and sort parameters when paging. Search, filter changes and background refreshes must not trigger the pagination scroll.

@@ -62,6 +62,36 @@ describe('Pagination (UI audit 2026-10-10 #7, #8)', () => {
   });
 });
 
+describe('one joined strip (owner 2026-12-27, design A)', () => {
+  /** What a phone shows, in order: jsdom has no widths, so the class that hides there is read. */
+  const onPhone = () => [...screen.getByTestId('pagination-strip').children]
+    .filter(c => !c.className.includes('max-sm:hidden')).slice(1, -1).map(c => c.textContent);
+  const onComputer = () => [...screen.getByTestId('pagination-strip').children]
+    .filter(c => !/(^| )sm:hidden/.test(c.className)).slice(1, -1).map(c => c.textContent);
+
+  it.each([
+    [1, 17, ['1', '…', '17'], ['1', '2', '…', '17']],
+    [2, 17, ['1', '2', '…', '17'], ['1', '2', '3', '…', '17']],
+    [3, 17, ['1', '…', '3', '…', '17'], ['1', '2', '3', '4', '…', '17']],
+    [9, 17, ['1', '…', '9', '…', '17'], ['1', '…', '8', '9', '10', '…', '17']],
+    [17, 17, ['1', '…', '17'], ['1', '…', '16', '17']],
+    [3, 5, ['1', '2', '3', '4', '5'], ['1', '2', '3', '4', '5']],
+  ])('page %i of %i: five numbers at most on a phone, and dots wherever one is left out', (page, totalPages, phone, computer) => {
+    renderIn('en', { page, totalPages, totalItems: totalPages * 10 });
+    // With five squares or fewer nothing has to be left out.
+    expect(onPhone()).toEqual(computer.length <= 5 ? computer : phone);
+    expect(onComputer()).toEqual(computer);
+    expect(onPhone().length).toBeLessThanOrEqual(5);
+  });
+
+  it('marks one page as the current one, and dots cannot be pressed', () => {
+    renderIn('ar', { page: 9, totalPages: 17, totalItems: 170 });
+    const current = screen.getAllByRole('button').filter(b => b.getAttribute('aria-current') === 'page');
+    expect(current.map(b => b.textContent)).toEqual(['9']);
+    expect(screen.queryByRole('button', { name: '…' })).toBeNull();
+  });
+});
+
 describe('pagination scroll', () => {
   afterEach(() => vi.unstubAllGlobals());
 
