@@ -9,6 +9,12 @@ production. The server's database holds the real books since 2026-12-23.
 | Office | `apps/web` | `sf-office` | `admin.sfmotostore.com` |
 | Shop for riders | `apps/site` | `sf-shop` | `sfmotostore.com` (Coming Soon, behind a preview key) |
 
+**Cloudflare stands in front of the store only** (since 2026-12-28): `sfmotostore.com` and `www` are "Proxied" in its DNS; the
+office, the API and the practice shop go straight to the server. `www` is sent to `sfmotostore.com` by a redirect rule there.
+The gateway takes the visitor's address from `CF-Connecting-IP`, only when one of Cloudflare's own addresses brings it. Scripts
+that open the store must send a User-Agent of their own: Cloudflare refuses Python's (error 1010). To take Cloudflare away,
+switch the `sfmotostore.com` record to "DNS only". Encryption mode there is Full; "Flexible" would loop.
+
 Product and banner pictures are served from `media.sfmotostore.com`, a public Cloudflare R2 bucket. A small gateway,
 `sf-gate` ([gate.mjs](../deploy/contabo/gate.mjs)), stands in front of all three apps. PostgreSQL 18 runs beside them in
 `sf-review-db`. The name is left over from the review stage: it is the real database. Never reset, seed or replace it.

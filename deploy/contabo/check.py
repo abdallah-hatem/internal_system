@@ -25,6 +25,8 @@ opener = urllib.request.build_opener(NoRedirect)
 
 def check(host, path, expected, key=None, page=False, kept=False):
     req = urllib.request.Request('https://' + host + path)
+    # Cloudflare, in front of the store, turns away Python's own name (error 1010).
+    req.add_header('User-Agent', 'sf-check')
     if page:
         req.add_header('Accept', 'text/html')
     if key:
