@@ -111,7 +111,7 @@ export function Pagination({ page, totalPages, onPageChange, totalItems, pageSiz
 
       <div
         data-testid="pagination-strip"
-        className="flex overflow-hidden rounded-xl border border-border bg-card divide-x divide-border rtl:divide-x-reverse"
+        className="flex overflow-hidden rounded-xl border border-border bg-card divide-x divide-border"
       >
         <button
           type="button"
