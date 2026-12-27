@@ -32,6 +32,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { CarriedCostsTable } from './carried-costs-table';
 import { ProfitCard, ProfitCardSkeleton, type CycleProfit } from './profit-card';
 import { refreshAfterMove } from './movable-lines';
+import { CycleDamagesSection, MarkDamagedButton, damageableOf, useCycleDamages, type DamageBatch } from './cycle-damages';
 
 /**
  * The linked remainder cycle page (§8, owner 2026-12-01, spec 12): the
@@ -47,12 +48,9 @@ import { refreshAfterMove } from './movable-lines';
  * per-cycle sales list in the office, so its sales show in its profit only.
  */
 
-interface RemainderBatch {
-  id: string;
-  productId: string;
+interface RemainderBatch extends DamageBatch {
   product?: { name: string; nameAr?: string | null } | null;
   receivedQty: string | number;
-  remainingQty: string | number;
   atShopsQty?: string | number;
   damagedQty?: string | number;
   /** Samples written off: off the shelf, never sold (§4). */
@@ -149,6 +147,7 @@ export function RemainderPanel({
     queryFn: () => api.get(`/cycles/${r!.id}`).then((res) => res.data.data ?? res.data),
     enabled: !!r?.id,
   });
+  const { data: damages } = useCycleDamages(r?.id);
   const { data: profitability = [] } = useQuery<CycleProfit[]>({
     queryKey: ['analytics', 'cycle-profitability'],
     queryFn: () => api.get('/analytics/cycle-profitability').then((res) => res.data.data ?? res.data),
@@ -344,49 +343,67 @@ export function RemainderPanel({
           </div>
         )}
         {tab === 'stock' && (
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <h2 className="p-5 text-sm font-semibold">{t('whereTitle')}</h2>
-            <div className="scrollbar-clean overflow-x-auto">
-              <table data-testid="remainder-products" className="w-full text-start text-sm">
-                <thead className="bg-muted text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-3 text-start">{t('product')}</th>
-                    {places.map((place) => (
-                      <th key={place} className="px-4 py-3 text-end">
-                        {t(`place.${place}`)}
-                      </th>
+          <>
+            <section className="overflow-hidden rounded-xl border border-border bg-card">
+              <h2 className="p-5 text-sm font-semibold">{t('whereTitle')}</h2>
+              <div className="scrollbar-clean overflow-x-auto">
+                <table data-testid="remainder-products" className="w-full text-start text-sm">
+                  <thead className="bg-muted text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-5 py-3 text-start">{t('product')}</th>
+                      {places.map((place) => (
+                        <th key={place} className="px-4 py-3 text-end">
+                          {t(`place.${place}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {goods.products.map((p) => (
+                      <tr key={p.productId} data-testid="remainder-product" data-product={p.name}>
+                        <th scope="row" className="min-w-40 px-5 py-3 text-start font-medium">
+                          <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                            <LatinText>{p.name}</LatinText>
+                            {/* One product can lie in two batches, each at its own cost: the first with units, then the next. */}
+                            {(rCycle?.inventoryBatches ?? [])
+                              .filter((b) => b.productId === p.productId && damageableOf(damages, b.id) > 0)
+                              .slice(0, 1)
+                              .map((b) => (
+                                <MarkDamagedButton
+                                  key={b.id}
+                                  batch={b}
+                                  cycleCode={r.code}
+                                  locked={!damages || !!damages.locked}
+                                  damageable={damageableOf(damages, b.id)}
+                                />
+                              ))}
+                          </div>
+                        </th>
+                        {places.map((place) => (
+                          <td key={place} className="px-4 py-3 text-end tabular-nums">
+                            {fmt(p[place])}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {goods.products.map((p) => (
-                    <tr key={p.productId} data-testid="remainder-product" data-product={p.name}>
-                      <th scope="row" className="min-w-40 px-5 py-3 text-start font-medium">
-                        <LatinText>{p.name}</LatinText>
+                  </tbody>
+                  <tfoot className="border-t border-border bg-muted/50 font-semibold">
+                    <tr>
+                      <th scope="row" className="px-5 py-3 text-start">
+                        {t('total')}
                       </th>
                       {places.map((place) => (
                         <td key={place} className="px-4 py-3 text-end tabular-nums">
-                          {fmt(p[place])}
+                          {rCycle ? fmt(goods.totals[place]) : '—'}
                         </td>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot className="border-t border-border bg-muted/50 font-semibold">
-                  <tr>
-                    <th scope="row" className="px-5 py-3 text-start">
-                      {t('total')}
-                    </th>
-                    {places.map((place) => (
-                      <td key={place} className="px-4 py-3 text-end tabular-nums">
-                        {rCycle ? fmt(goods.totals[place]) : '—'}
-                      </td>
-                    ))}
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </section>
+                  </tfoot>
+                </table>
+              </div>
+            </section>
+            <CycleDamagesSection cycleId={r.id} />
+          </>
         )}
         {tab === 'money' && (
           <>

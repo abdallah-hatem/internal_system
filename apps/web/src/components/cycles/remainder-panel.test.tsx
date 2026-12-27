@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   ledgerParams: [] as Array<Record<string, unknown>>,
   expenses: [] as unknown[],
   posts: [] as Array<{ url: string; body: unknown }>,
+  damages: { locked: null, damageable: {}, damages: [] } as unknown,
   refusal: null as null | { code: string; message: string; params?: Record<string, string | number> },
 }));
 
@@ -42,10 +43,10 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 const BATCHES = [
-  { id: 'b1', productId: 'p-h', product: { name: 'Phone holder H' }, receivedQty: '2', remainingQty: '2', atShopsQty: '0', damagedQty: '0' },
-  { id: 'b2', productId: 'p-pad', product: { name: 'Brake pad' }, receivedQty: '18', remainingQty: '18', atShopsQty: '0', damagedQty: '0' },
-  { id: 'b3', productId: 'p-y30', product: { name: 'Y30' }, receivedQty: '2', remainingQty: '0', atShopsQty: '2', damagedQty: '0' },
-  { id: 'b4', productId: 'p-mirror', product: { name: 'Mirror' }, receivedQty: '2', remainingQty: '0', atShopsQty: '2', damagedQty: '0' },
+  { id: 'b1', productId: 'p-h', product: { name: 'Phone holder H' }, receivedQty: '2', remainingQty: '2', atShopsQty: '0', damagedQty: '0', landedUnitCostEgp: '100' },
+  { id: 'b2', productId: 'p-pad', product: { name: 'Brake pad' }, receivedQty: '18', remainingQty: '18', atShopsQty: '0', damagedQty: '0', landedUnitCostEgp: '100' },
+  { id: 'b3', productId: 'p-y30', product: { name: 'Y30' }, receivedQty: '2', remainingQty: '0', atShopsQty: '2', damagedQty: '0', landedUnitCostEgp: '100' },
+  { id: 'b4', productId: 'p-mirror', product: { name: 'Mirror' }, receivedQty: '2', remainingQty: '0', atShopsQty: '2', damagedQty: '0', landedUnitCostEgp: '100' },
 ];
 
 const participant = (id: string, name: string, pct: string, share: string) => ({
@@ -98,6 +99,7 @@ vi.mock('@/lib/api', () => ({
     get: (url: string, config?: { params?: Record<string, unknown> }) => {
       if (url === '/cycles/c-1/remainder') return Promise.resolve({ data: { data: state.remainder } });
       if (url === '/cycles/r-1') return Promise.resolve({ data: { data: { id: 'r-1', inventoryBatches: BATCHES } } });
+      if (url === '/cycles/r-1/damages') return Promise.resolve({ data: { data: state.damages } });
       if (url === '/analytics/cycle-profitability') {
         return Promise.resolve({
           data: {
@@ -139,6 +141,7 @@ beforeEach(() => {
   state.expenses = [];
   state.posts = [];
   state.refusal = null;
+  state.damages = { locked: null, damageable: { b1: '2', b2: '18', b3: '0', b4: '0' }, damages: [] };
 });
 afterEach(() => cleanup());
 
@@ -210,6 +213,37 @@ describe('the remainder page (spec 12)', () => {
     expect(within(y30).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['0','2','0','0']);
   });
 
+  it('marks a unit damaged from its Stock tab, as on any other cycle, on the batch it lies in', async () => {
+    state.search = 'tab=stock';
+    wrap(<RemainderPanel parentId="c-1" onUndone={() => {}} />);
+    const row = (name: string) => screen.getAllByTestId('remainder-product').find((r) => r.dataset.product === name)!;
+    const button = await waitFor(() => within(row('Brake pad')).getByTestId('mark-damaged'));
+    // Nothing on the shelf, only at shops: nothing to mark here.
+    expect(within(row('Y30')).queryByTestId('mark-damaged')).toBeNull();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('CYC-2026-0001 · R');
+    fireEvent.change(within(dialog).getByTestId('damage-qty'), { target: { value: '1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: en.damages.save }));
+    await waitFor(() => expect(state.posts.map((x) => x.url)).toEqual(['/inventory/batches/b2/damages']));
+  });
+
+  it('no damage button for an investor, nor while the remainder is being settled', async () => {
+    state.search = 'tab=stock';
+    state.role = 'TEMP_INVESTOR';
+    wrap(<RemainderPanel parentId="c-1" onUndone={() => {}} />);
+    await screen.findByText('Brake pad');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('mark-damaged')).toBeNull();
+    cleanup();
+    state.role = 'CORE_PARTNER';
+    state.damages = { locked: { code: 'X', params: {} }, damageable: { b1: '2', b2: '18' }, damages: [] };
+    wrap(<RemainderPanel parentId="c-1" onUndone={() => {}} />);
+    await screen.findByText('Brake pad');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('mark-damaged')).toBeNull();
+  });
+
   it('opens the money tab for a legacy paged expense link and clears paging on tab change', async () => {
     state.search = 'page=2';
     await panel();
@@ -220,7 +254,7 @@ describe('the remainder page (spec 12)', () => {
 
   it('a written-off sample is lost, not sold: 24 kept = 19 on the shelf + 3 sold + 1 written off + 1 damaged', () => {
     const g = remainderGoods(
-      [{ id: 'b', productId: 'p', product: { name: 'Pad' }, receivedQty: '24', remainingQty: '19', atShopsQty: '0', damagedQty: '1', writtenOffQty: '1' }],
+      [{ id: 'b', productId: 'p', product: { name: 'Pad' }, receivedQty: '24', remainingQty: '19', atShopsQty: '0', damagedQty: '1', writtenOffQty: '1', landedUnitCostEgp: '100' }],
       'en',
     );
     expect(g.totals).toEqual({ shelf: 19, atShops: 0, sold: 3, lost: 2 });

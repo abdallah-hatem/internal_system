@@ -74,6 +74,7 @@ export const DAMAGE_QUERY_KEYS = [
   'cycle',
   'cycles',
   'cycle-damages',
+  'cycle-remainder',
   'settlements',
   'landedCost',
   'analytics',
