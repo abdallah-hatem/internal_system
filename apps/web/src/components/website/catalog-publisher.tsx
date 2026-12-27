@@ -17,6 +17,7 @@ import { LatinText } from '@/components/ui/latin-text';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { localName } from '@/lib/localized-name';
+import { formatNumber } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
 import { CMS_INPUT, SwitchTrack } from './cms-field';
 import { KeepBack } from './keep-back';
@@ -63,7 +64,7 @@ type Change = Partial<Pick<CmsProduct, 'publishedOnWebsite' | 'websiteFeatured' 
 const STOCK_TONE: Record<CmsProduct['stockBand'], string> = {
   IN_STOCK: 'bg-success/15 text-success',
   LOW_STOCK: 'bg-warning/15 text-warning',
-  OUT_OF_STOCK: 'bg-muted text-muted-foreground',
+  OUT_OF_STOCK: 'bg-destructive/12 text-destructive',
 };
 
 function StockPill({ band }: { band: CmsProduct['stockBand'] }) {
@@ -351,6 +352,10 @@ function Listing({ p }: { p: CmsProduct }) {
           <h3 title={name} className="mt-1 line-clamp-2 min-h-10 text-base font-bold leading-5 text-card-foreground group-hover:text-primary [overflow-wrap:anywhere]">{name}</h3>
           <div className="mt-2 flex items-center gap-2">
             <StockPill band={p.stockBand} />
+            {/* What is on the shelf, units kept for merchants too: the box below says how many the store may sell. */}
+            <bdi data-testid="cms-units" className="shrink-0 text-xs font-bold tabular-nums text-foreground">
+              {t('catalog.units', { n: formatNumber(p.onShelf) })}
+            </bdi>
             {category && <span className="truncate text-xs text-muted-foreground" title={category}>{category}</span>}
           </div>
         </div>

@@ -5297,6 +5297,7 @@
       "retry": "Try again"
     },
     "catalog": {
+      "units": "{n} pcs",
       "needsPrice": "Published, but not in the store yet: it has no price. Set a retail price, or receive it into stock and it takes landed cost + 20%.",
       "search": "Search by name or SKU",
       "filter": "Shown on the site",

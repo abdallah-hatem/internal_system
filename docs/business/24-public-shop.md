@@ -300,6 +300,8 @@ From the phone audit (2026-12-24); the details are GUESS.
   want"): **units kept for merchants**. Website CMS → Products has a number on each product, 0 until a partner sets it. The
   store sells only what is above it: at or below it the product shows out of stock and checkout refuses it. The office is
   not limited by it: those units are for a merchant's sale. The buyer is never told.
+  - DECIDED 2026-12-27 (owner: "product cards should show me how much in stock"): each card there says how many are on the
+    shelf, kept units included. Only partners see it; the store still never shows a count.
   - GUESS: the number stays as set. It does not go down when the merchant takes the units, so set it back to 0 then, or
     the next shipment is kept as well. It is not tied to one merchant: any office sale can use the units.
   - GUESS: an order already placed is not undone when the number goes up, and a partner confirming a cash order whose

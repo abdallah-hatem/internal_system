@@ -227,6 +227,26 @@ describe('units kept for merchants', () => {
     expect(screen.getAllByText('Kept for merchants: 60')).toHaveLength(2);
   });
 
+  it('every card says how many are on the shelf, none and units kept for merchants included', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product({ onShelf: 1250, storeCanSell: 1250, stockBand: 'IN_STOCK' }),
+      product({ id: 'b', websiteKeepBack: 60, onShelf: 60, storeCanSell: 0, stockBand: 'OUT_OF_STOCK' }),
+      product({ id: 'c', onShelf: 0, storeCanSell: 0, stockBand: 'OUT_OF_STOCK' }),
+    ] } });
+    show();
+    await screen.findAllByTestId('cms-product-card');
+    expect(screen.getAllByTestId('cms-units').map((e) => e.textContent)).toEqual(['1,250 pcs', '60 pcs', '0 pcs']);
+  });
+
+  it('only out of stock is red', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product({ stockBand: 'IN_STOCK' }), product({ id: 'b', stockBand: 'LOW_STOCK' }), product({ id: 'c', stockBand: 'OUT_OF_STOCK' }),
+    ] } });
+    show();
+    const red = (await screen.findAllByText(/^(In stock|Low stock|Out of stock)$/)).filter((e) => e.className.includes('text-destructive'));
+    expect(red.map((e) => e.textContent)).toEqual(['Out of stock']);
+  });
+
   it('a change of another thing never touches the number', async () => {
     get.mockResolvedValue({ data: { data: [product({ websiteKeepBack: 60, storeCanSell: 40 })] } });
     show();
