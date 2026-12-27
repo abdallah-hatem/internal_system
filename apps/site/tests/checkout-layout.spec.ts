@@ -46,6 +46,7 @@ test('the first field is on the first screen, and nothing but the checkout is in
   await open(page);
   await expect(page.locator('.app-tabs')).toBeHidden();
   await expect(page.locator('.hd')).toBeHidden();
+  await expect(page.locator('.ft')).toBeHidden();
   await expect(page.locator('.checkout-top')).toContainText('Delivery details');
   await expect(page.locator('.checkout-top')).toContainText('Step 1 of 3');
   expect((await page.locator('#co-name').boundingBox())!.y).toBeLessThan(240);

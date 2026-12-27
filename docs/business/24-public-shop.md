@@ -121,7 +121,7 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   - When nobody can order (the shop is closed, or has no way to pay or no delivery fees), the page says so first and the
     form is left out, on a computer too. The cart stays, with the way back to the products and WhatsApp.
 - **The phone's checkout layout (DECIDED 2026-12-24, owner: "A for all go"; the details are GUESS).** Below 900 px only.
-  - The shop's header and tabs give way to one line at the top: back (one step, and from the first step to the cart), the
+  - The shop's header, tabs and (since 2026-12-27) footer give way to one line at the top: back (one step, and from the first step to the cart), the
     step and "Step 1 of 3", and the logo. Language and theme are not offered there. An empty cart or a closed shop keeps
     the header and the tabs.
   - The cart is one line with the subtotal. It opens to the products, quantities and totals, and by itself when something
