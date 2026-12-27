@@ -906,9 +906,37 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
    WHERE o.payment_method = 'INSTAPAY' AND o.status IN ('PAID', 'SHIPPED', 'DELIVERED')
      AND NOT EXISTS (SELECT 1 FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
                       WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
+  -- Return (2026-12-27). Returned means every unit is back or written off; part
+  -- of an order back leaves it delivered.
+  UNION ALL SELECT 40.31, 'returned shop order with units of its sale still out',
+         count(*) FROM shop_orders o JOIN sale_orders s ON s.id = o.sale_order_id
+   WHERE o.status = 'RETURNED' AND s.status NOT IN ('RETURNED', 'CANCELLED')
+  -- The delivery fee is taken once and given back at most once, and only when
+  -- the order was cancelled or something of it came back.
+  UNION ALL SELECT 40.32, 'shop order whose delivery fee was taken twice, given back twice, or given back with nothing returned',
+         count(*) FROM shop_orders o
+         CROSS JOIN LATERAL (
+           SELECT count(*) FILTER (WHERE f.direction = 'INFLOW') AS taken,
+                  count(*) FILTER (WHERE f.direction = 'OUTFLOW') AS back,
+                  coalesce(sum(f.amount) FILTER (WHERE f.direction = 'INFLOW'), 0) AS taken_egp,
+                  coalesce(sum(f.amount) FILTER (WHERE f.direction = 'OUTFLOW'), 0) AS back_egp
+             FROM financial_transactions f
+            WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id AND f.category = 'other_income') fee
+   WHERE fee.taken > 1 OR fee.back > fee.taken OR fee.back_egp > fee.taken_egp
+      OR (fee.back > 0 AND o.status <> 'CANCELLED'
+          AND NOT EXISTS (SELECT 1 FROM sale_returns r WHERE r.sale_order_id = o.sale_order_id))
+  -- The Return button sends back only money that came in.
+  UNION ALL SELECT 40.33, 'shop order whose returns sent back more than its sale was paid',
+         count(*) FROM shop_orders o
+   WHERE (SELECT coalesce(sum(r.refund_egp), 0) FROM sale_returns r
+           WHERE r.sale_order_id = o.sale_order_id AND r.refund_method = 'CASH'
+             AND EXISTS (SELECT 1 FROM shop_order_events e WHERE e.sale_return_id = r.id))
+       > (SELECT coalesce(sum(a.amount), 0) FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
+           WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
   -- Delivered, cash received: the goods the buyer kept as a cash payment on the
   -- sale (what was sold less credit notes and price cuts, 2026-12-24), and the
-  -- fee as other income beside it, once.
+  -- fee as other income beside it, once. Given back with a return (2026-12-27)
+  -- it was still taken: 40.32 looks at what went back.
   UNION ALL SELECT 40.4, 'delivered cash-on-delivery shop order whose payments are not its goods, or fee income not its fee',
          count(*) FROM shop_orders o
    WHERE o.payment_method = 'COD' AND o.status = 'DELIVERED'
@@ -920,12 +948,12 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
           <> (SELECT coalesce(sum(a.amount), 0) FROM payment_allocations a
                            JOIN payments p ON p.id = a.payment_id
                           WHERE a.sale_order_id = o.sale_order_id AND p.status = 'RECORDED')
-          OR o.delivery_fee <> (SELECT coalesce(sum(CASE WHEN f.direction = 'INFLOW' THEN f.amount ELSE -f.amount END), 0)
+          OR o.delivery_fee <> (SELECT coalesce(sum(f.amount), 0)
                                   FROM financial_transactions f
                                  WHERE f.related_type = 'SHOP_ORDER' AND f.related_id = o.id
-                                   AND f.category = 'other_income'))
+                                   AND f.category = 'other_income' AND f.direction = 'INFLOW'))
   -- Refused at the door: no payment, and the fee either taken whole or not at
-  -- all (2026-12-26).
+  -- all (2026-12-26). Returned after it was delivered: kept, or given back whole.
   UNION ALL SELECT 40.5, 'cash-on-delivery shop order refused at the door with money on it other than its delivery fee',
          count(*) FROM shop_orders o
    WHERE o.payment_method = 'COD' AND o.status = 'RETURNED'

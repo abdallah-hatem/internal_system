@@ -61,5 +61,19 @@ export function makeOrder(over: Partial<OfficeShopOrder> = {}): OfficeShopOrder 
   };
 }
 
+export const HELMET = '44444444-4444-4444-8444-444444444444';
+export const GLOVES = '55555555-5555-4555-8555-555555555555';
+
+/** What Return and Refused at the door ask about: two helmets and a pair of gloves still out, the fee with us. */
+export const stillOut = (over: Partial<NonNullable<OfficeShopOrder['returnable']>> = {}): NonNullable<OfficeShopOrder['returnable']> => ({
+  whole: false,
+  lines: [
+    { saleItemId: HELMET, name: 'LS2 FF353 helmet', nameAr: 'خوذة LS2 FF353', out: 2 },
+    { saleItemId: GLOVES, name: 'Gloves', nameAr: 'قفازات', out: 1 },
+  ],
+  feeEgp: '25.00',
+  ...over,
+});
+
 export const refusal = (code: string, params: Record<string, string> = {}) =>
   Promise.reject({ response: { status: 400, data: { error: { code, message: 'English fallback', params } } } });

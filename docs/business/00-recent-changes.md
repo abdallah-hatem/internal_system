@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-27 (§24: being found on Google, and a guest's details kept on the device, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-27 (§24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -25,6 +25,23 @@ section, five to begin with, linked from the footer and from the category each i
 **A guest's details are remembered on their device, and one cart for every tab** — 2026-12-27, owner: "why dont we save the
 address and info as well". The next checkout opens filled in, with "Forget them" beside it, and a guest's last orders open
 without asking for the phone. A cart changed in one tab is no longer overwritten by another (§24).
+
+**What a phone did before** — 2026-12-27, owner: "yes build them all". An online order shows how the same phone's other orders
+ended, amber from one real refusal at the door. At most 3 orders of a phone may wait at a time, and after 2 real refusals in 12
+months it is not offered cash. Faulty, our mistake or lost never counts. The numbers are guesses (§24).
+
+**Reminders for online orders nobody acts on** — 2026-12-27, owner: "yes we need reminders". A payment to check after an hour, a cash
+order to confirm or a ready one to ship after a day, a shipped one still open after a week; then once a day, never at night. A
+cash order nobody confirms for 7 days is cancelled by itself and its buyer is told. The times are guesses (§24).
+
+**The phone and address of an online order can be corrected before it ships** — 2026-12-27, owner: "yes build them all". Not the
+governorate, whose delivery costs another amount. After a corrected phone the old number, and any link sent to it, open nothing (§24).
+
+**Return, on a finished online order** — 2026-12-27, owner: "refund is an extra step return that can happen to any finished
+order". What came back and its condition (good, damaged, lost), whether the delivery fee goes back too, and the exact amount to
+send. Part of an order can come back. "Refused at the door" asks the condition as well, and the buyer reads "Returned" after a
+delivery (§24).
+
 
 **A Shipped card on Online orders** — 2026-12-26, owner: "in online orders tab i think we need another card for shipped orders". It
 counts what is out with the courier now, and pressing it lists them (§24).

@@ -381,6 +381,55 @@ it.each(['en', 'ar'] as const)('refused at the door (%s): says the delivery is a
   expect(statusCard()).not.toHaveTextContent('75.00');
 });
 
+/** Owner 2026-12-27: a finished order can come back, all of it or part. */
+describe.each(['en', 'ar'] as const)('what came back (%s)', (locale) => {
+  const m = messages[locale];
+  const delivered = order('COD', 'DELIVERED', ['AWAITING_CONFIRMATION', 'CONFIRMED', 'SHIPPED']);
+  const line = { name: 'Y30 Headset', nameAr: 'سماعة Y30', qty: 1 };
+  const plain = (words: string) => words.replace('<amount></amount>', '').split('  ')[0]!.trim();
+  const said = () => screen.getByTestId('came-back').textContent!;
+
+  it('part of it: still delivered, with what came back and what was sent back', async () => {
+    await open({ ...delivered, cameBack: { lines: [line], sentBackEgp: '500.00', feeSentBack: false } }, locale);
+    expect(statusCard()).toHaveTextContent(m.status.DELIVEREDBody);
+    expect(said()).toContain(locale === 'en' ? 'Y30 Headset' : 'سماعة Y30');
+    expect(said()).toContain('×1');
+    expect(said()).toContain('500.00');
+    expect(said()).not.toContain(m.order.sentBackWithFee.split('</amount>')[1]);
+  });
+
+  it('all of it: "Returned", never "refused" or "nothing was charged", and the fee sent back is said', async () => {
+    await open({ ...delivered, status: 'RETURNED', returnedAs: 'RETURNED', cameBack: { lines: [line], sentBackEgp: '1575.00', feeSentBack: true } }, locale);
+    expect(statusCard()).toHaveTextContent(m.status.RETURNED);
+    expect(statusCard()).toHaveTextContent(m.status.RETURNEDBodyAfter);
+    expect(statusCard()).not.toHaveTextContent(m.status.RETURNEDBody);
+    expect(said()).toContain('1,575.00');
+    expect(said()).toContain(plain(m.order.sentBackWithFee.split('</amount>')[1]!));
+  });
+
+  it('lost by the courier: says so, and "nothing to pay" only to a buyer who paid nothing', async () => {
+    const lost = { ...order('COD', 'RETURNED', ['SHIPPED']), returnedAs: 'LOST' as const };
+    await open({ ...lost, cameBack: { lines: [line], sentBackEgp: '0.00', feeSentBack: false } }, locale);
+    expect(statusCard()).toHaveTextContent(m.status.LOST);
+    expect(statusCard()).toHaveTextContent(m.status.LOSTBody);
+    expect(screen.queryByTestId('came-back')).toBeNull();
+    cleanup();
+    await open({ ...lost, paymentMethod: 'INSTAPAY', cameBack: { lines: [line], sentBackEgp: '1575.00', feeSentBack: true } }, locale);
+    expect(statusCard()).toHaveTextContent(m.status.LOSTBodyPaid);
+    expect(statusCard()).not.toHaveTextContent(m.status.LOSTBody);
+    expect(said()).toContain('1,575.00');
+  });
+
+  it('refused at the door, or nothing came back: no list', async () => {
+    await open({ ...order('COD', 'RETURNED', ['SHIPPED']), returnedAs: 'REFUSED', cameBack: { lines: [line], sentBackEgp: '0.00', feeSentBack: false } }, locale);
+    expect(screen.queryByTestId('came-back')).toBeNull();
+    expect(statusCard()).toHaveTextContent(m.status.RETURNEDBody);
+    cleanup();
+    await open({ ...delivered, cameBack: null }, locale);
+    expect(screen.queryByTestId('came-back')).toBeNull();
+  });
+});
+
 describe('reaching the shop from an order', () => {
   const at = () => screen.getByTestId('order-contact');
 

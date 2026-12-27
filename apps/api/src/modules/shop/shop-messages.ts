@@ -1,6 +1,7 @@
 import { BUSINESS_TIMEZONE } from '../../common/dates';
 import {
   EGYPT_GOVERNORATES,
+  SHOP_CONFIRM_DAYS,
   type PublicShopOrder,
   type ShopOrderStatus,
   type ShopPaymentMethod,
@@ -33,6 +34,10 @@ export interface MessageOrder {
   cancelMoney?: PublicShopOrder['cancelMoney'];
   /** While RETURNED: the fee, when the courier took it at the door. */
   refusedFeeEgp?: string | null;
+  /** While RETURNED: refused at the door, lost by the courier, or brought back. */
+  returnedAs?: PublicShopOrder['returnedAs'];
+  /** What this step brought back, and the money sent back for it. On a DELIVERED order: part of it. */
+  cameBack?: PublicShopOrder['cameBack'];
 }
 
 export interface MessageContext {
@@ -41,6 +46,12 @@ export interface MessageContext {
   brandEn: string;
   brandAr: string;
 }
+
+/** Why the clock cancelled a cash order, as the buyer reads it. The office reads the same words. */
+export const notConfirmedReason = (locale: string): string =>
+  locale === 'en'
+    ? `It was not confirmed within ${SHOP_CONFIRM_DAYS} days.`
+    : `لم يتم تأكيده خلال ${SHOP_CONFIRM_DAYS} أيام.`;
 
 const localeOf = (o: { locale: string }): ShopLocale =>
   o.locale === 'en' ? 'en' : 'ar';
@@ -67,6 +78,37 @@ function cairoTime(at: Date, locale: ShopLocale): string {
       minute: '2-digit',
     },
   ).format(at);
+}
+
+/** What came back, and what was sent back for it (§24, 2026-12-27): the same words for part of an order and for all of it. */
+function cameBackText(order: MessageOrder, l: ShopLocale): string {
+  const n = order.number;
+  const back = order.cameBack;
+  const paid = !!back && Number(back.sentBackEgp) > 0;
+  const lost = order.returnedAs === 'LOST';
+  const items = (back?.lines ?? [])
+    .map((i) => `${(l === 'ar' && i.nameAr) || i.name} × ${i.qty}`)
+    .join(l === 'ar' ? '، ' : ', ');
+  if (l === 'ar') {
+    const what = lost
+      ? `فقدت شركة الشحن طلبك ${n}، ولن يصل إليك.`
+      : items
+        ? `عاد إلينا من طلبك ${n}: ${items}.`
+        : `عاد إلينا طلبك ${n}.`;
+    if (paid) {
+      return `${what} أعدنا إليك ${money(back.sentBackEgp, l)}${back.feeSentBack ? '، شاملةً رسوم التوصيل' : ''}.`;
+    }
+    return lost ? `${what} لا يلزمك دفع أي مبلغ.` : what;
+  }
+  const what = lost
+    ? `The courier lost your order ${n}, so it will not reach you.`
+    : items
+      ? `Returned from your order ${n}: ${items}.`
+      : `Your order ${n} has come back to us.`;
+  if (paid) {
+    return `${what} We sent ${money(back.sentBackEgp, l)} back to you${back.feeSentBack ? ', the delivery fee included' : ''}.`;
+  }
+  return lost ? `${what} You have nothing to pay.` : what;
 }
 
 /** Every order status must have a buyer notification. */
@@ -168,6 +210,14 @@ export function buyerMessage(
           ? [`تم شحن طلبك ${n}`, `طلبك ${n} في الطريق إليك.`]
           : [`Your order ${n} has shipped`, `Your order ${n} is on its way.`];
       case 'DELIVERED':
+        if (order.cameBack) {
+          return [
+            l === 'ar'
+              ? `عاد إلينا جزء من طلبك ${n}`
+              : `Part of your order ${n} came back`,
+            cameBackText(order, l),
+          ];
+        }
         return l === 'ar'
           ? [
               `تم توصيل طلبك ${n}`,
@@ -178,6 +228,19 @@ export function buyerMessage(
               `Your order ${n} was delivered. Thank you for buying from ${brand}.`,
             ];
       case 'RETURNED': {
+        if (order.returnedAs === 'LOST' || order.returnedAs === 'RETURNED') {
+          const lost = order.returnedAs === 'LOST';
+          return [
+            l === 'ar'
+              ? lost
+                ? `فُقد طلبك ${n} أثناء الشحن`
+                : `عاد إلينا طلبك ${n}`
+              : lost
+                ? `Your order ${n} was lost on the way`
+                : `Your order ${n} came back`,
+            cameBackText(order, l),
+          ];
+        }
         const fee = order.refusedFeeEgp ? money(order.refusedFeeEgp, l) : null;
         return l === 'ar'
           ? [

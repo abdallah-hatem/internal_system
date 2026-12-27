@@ -632,6 +632,6 @@ suite('a cash order confirmed on WhatsApp (Postgres)', () => {
 
   /** The key once the message is no longer offered: the one the buyer still has. */
   function keyAfter(o: Placed): string {
-    return (confirm as unknown as { keyOf(id: string): string }).keyOf(o.id);
+    return (confirm as unknown as { keyOf(o: Placed): string }).keyOf(o);
   }
 });

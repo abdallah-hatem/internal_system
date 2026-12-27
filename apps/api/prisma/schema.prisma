@@ -707,6 +707,8 @@ model SaleReturn {
   saleOrder SaleOrder        @relation(fields: [saleOrderId], references: [id])
   creator   User?            @relation("CreatedSaleReturnUser", fields: [createdBy], references: [id])
   items     SaleReturnItem[]
+  /// The step of a shop order's history that recorded it (§24).
+  shopOrderEvents ShopOrderEvent[]
 
   @@map("sale_returns")
 }
@@ -729,6 +731,11 @@ model SaleReturnItem {
    * False when goods come back damaged and are written off instead.
    */
   restocked        Boolean @default(true)
+  /**
+   * Not restocked because it was lost, not damaged (§24, 2026-12-27). Never
+   * true on restocked units: a CHECK in the migration, which Prisma cannot express.
+   */
+  lost             Boolean @default(false)
 
   saleReturn     SaleReturn     @relation(fields: [saleReturnId], references: [id])
   saleItem       SaleItem       @relation(fields: [saleItemId], references: [id])
@@ -2366,6 +2373,11 @@ model ShopOrder {
   /// Cash on delivery: when a partner last sent the WhatsApp message asking the buyer to confirm, and who.
   confirmAskedAt   DateTime?       @map("confirm_asked_at") @db.Timestamptz()
   confirmAskedById String?         @map("confirm_asked_by") @db.Uuid
+  /// How many times the office corrected the phone (§24, 2026-12-27). It is in the key of the private confirm link, so a
+  /// link sent to the number before stops working; 0 keeps the key of every link sent before this existed.
+  phoneChanges     Int             @default(0) @map("phone_changes")
+  /// When the partners were last reminded that it waits for them (§24, 2026-12-27). Older than its status: not yet about this one.
+  remindedAt       DateTime?       @map("reminded_at") @db.Timestamptz()
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
   version        Int               @default(1)
@@ -2408,12 +2420,20 @@ model ShopOrderEvent {
   note        String?
   /// The partner who moved it; null for the buyer and for the clock.
   byUserId    String?         @map("by_user_id") @db.Uuid
+  /// The clock cancelled it (§24, 2026-12-27), and not the buyer, who could have. EXPIRED is always the clock and says no more.
+  byClock     Boolean         @default(false) @map("by_clock")
   at          DateTime        @default(now()) @db.Timestamptz()
+  /// The sale return this step recorded (§24, 2026-12-27). On a DELIVERED step: part of the order came back.
+  saleReturnId String?        @map("sale_return_id") @db.Uuid
+  /// A partner corrected the buyer's details here (§24, 2026-12-27): what each of them was before. The status stayed.
+  changedFrom  Json?          @map("changed_from")
 
-  shopOrder ShopOrder @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
-  by        User?     @relation("ShopOrderEventUser", fields: [byUserId], references: [id])
+  shopOrder  ShopOrder   @relation(fields: [shopOrderId], references: [id], onDelete: Cascade)
+  by         User?       @relation("ShopOrderEventUser", fields: [byUserId], references: [id])
+  saleReturn SaleReturn? @relation(fields: [saleReturnId], references: [id], onDelete: SetNull)
 
   @@index([shopOrderId, at])
+  @@index([saleReturnId])
   @@map("shop_order_events")
 }
 

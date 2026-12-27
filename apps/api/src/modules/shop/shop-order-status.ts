@@ -1,5 +1,6 @@
 import { badRequest, conflict } from '../../common/api-error';
 import {
+  SHOP_DETAILS_OPEN,
   SHOP_LATE_PROOF_DAYS,
   type ShopOrderStatus,
   type ShopPaymentMethod,
@@ -12,9 +13,12 @@ import {
  *             PAYMENT_SUBMITTED → AWAITING_PAYMENT (the office did not find the money)
  *   COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED | RETURNED
  *   Either:   CANCELLED by the office before it ships
+ *             DELIVERED → RETURNED, or DELIVERED again while part of it is still out (2026-12-27, `return`);
+ *             InstaPay SHIPPED → RETURNED the same way: refused at the door or lost, and its money is with us
  *   InstaPay: EXPIRED when the hold runs out with no proof sent. A cash order
  *             is not expired by the clock (GUESS 2026-12-17): its hold lapses,
- *             its units go back, and it waits for the call.
+ *             its units go back, and it waits for a yes, a week at most
+ *             (GUESS 2026-12-27, SHOP_CONFIRM_DAYS), then it is CANCELLED.
  *             EXPIRED → PAYMENT_SUBMITTED when the buyer's picture arrives late
  *             (2026-12-24, `takesProof`); not found, it is EXPIRED again.
  *
@@ -28,6 +32,7 @@ export type ShopAction =
   | 'ship'
   | 'deliver'
   | 'returned'
+  | 'return'
   | 'cancel';
 
 interface Move {
@@ -62,9 +67,17 @@ export const SHOP_MOVES: Record<ShopAction, Move> = {
   },
   // Refused at the door: only a cash order is handed over unpaid.
   returned: { from: { INSTAPAY: [], COD: ['SHIPPED'] }, to: 'RETURNED' },
+  // Owner 2026-12-27: "it should be delivered normally then refund is an extra
+  // step return that can happen to any finished order". An InstaPay parcel the
+  // courier brings back or loses is returned from SHIPPED, or its buyer would
+  // be told "delivered". While part of a delivered order is still out it stays
+  // DELIVERED (`ShopOfficeService.return`).
+  return: {
+    from: { INSTAPAY: ['SHIPPED', 'DELIVERED'], COD: ['DELIVERED'] },
+    to: 'RETURNED',
+  },
   // GUESS 2026-12-17: an order is cancelled only before it ships. Once the
-  // goods are with the courier it ends delivered or (COD) refused; a return
-  // after delivery is the existing sale return.
+  // goods are with the courier it ends delivered, refused (COD) or returned.
   cancel: {
     from: {
       INSTAPAY: ['AWAITING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAID'],
@@ -85,7 +98,8 @@ export const HOLD_ON_A_CLOCK: readonly ShopOrderStatus[] = [
  * proof in 20 minutes expires. A cash order does not (GUESS 2026-12-17): a
  * 20-minute expiry would cancel every order placed while nobody can call — at
  * night, say — so its hold lapses and the units go back, but the order waits
- * for the office, and confirming takes the stock again (`holdLapsed`).
+ * for the office, and confirming takes the stock again (`holdLapsed`). After
+ * SHOP_CONFIRM_DAYS it is cancelled, not expired (`cancelUnanswered`).
  */
 export const EXPIRES_ON_A_CLOCK: readonly ShopOrderStatus[] = [
   'AWAITING_PAYMENT',
@@ -135,6 +149,22 @@ export function paidLate(
     events.slice(expired).some((e) => e.status === 'PAYMENT_SUBMITTED')
   );
 }
+
+/** Part of it came back: a step of its own in the history, on an order that stays delivered. */
+export const isPartReturn = (e: {
+  status: ShopOrderStatus;
+  saleReturnId: string | null;
+}) => e.status === 'DELIVERED' && e.saleReturnId !== null;
+
+/**
+ * The step moved the order. Part of it coming back, and its buyer's details
+ * being corrected, are written in the history too, under the status it kept.
+ */
+export const isMove = (e: {
+  status: ShopOrderStatus;
+  saleReturnId: string | null;
+  changedFrom: unknown;
+}) => e.changedFrom === null && !isPartReturn(e);
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -212,6 +242,51 @@ export function nextStatus(
   version: number,
   now = new Date(),
 ): ShopOrderStatus {
+  stillGoing(order, version, now);
+  const move = SHOP_MOVES[action];
+  if (!move.from[order.paymentMethod].includes(order.status)) {
+    throw wrongStatus(order, action);
+  }
+  return (order.paidLate && move.toWhenLate) || move.to;
+}
+
+/** Refuses unless the buyer's details can still be corrected: from placing until the parcel leaves. */
+export function detailsOpen(
+  order: OpenOrder,
+  version: number,
+  now = new Date(),
+): void {
+  stillGoing(order, version, now);
+  if (!SHOP_DETAILS_OPEN.includes(order.status)) {
+    throw wrongStatus(order, 'details');
+  }
+}
+
+/** The pin marks the address it was dropped for: another city or street, and it goes. */
+export const pinAfter = (
+  was: { city: string; addressLine: string },
+  to: { city: string; line: string },
+) =>
+  to.city === was.city && to.line === was.addressLine
+    ? {}
+    : { deliveryLatitude: null, deliveryLongitude: null };
+
+interface OpenOrder {
+  number: string;
+  status: ShopOrderStatus;
+  holdExpiresAt: Date | null;
+  version: number;
+}
+
+const wrongStatus = (order: OpenOrder, action: string) =>
+  badRequest(
+    'SHOP_ORDER_WRONG_STATUS',
+    `Order ${order.number} is ${order.status}, so "${action}" cannot be done on it.`,
+    { order: order.number, status: order.status, action },
+  );
+
+/** The order on the screen is the one stored, and its time did not run out. */
+function stillGoing(order: OpenOrder, version: number, now: Date): void {
   if (order.version !== version) {
     throw conflict(
       'STALE_VERSION',
@@ -226,13 +301,4 @@ export function nextStatus(
       { order: order.number },
     );
   }
-  const move = SHOP_MOVES[action];
-  if (!move.from[order.paymentMethod].includes(order.status)) {
-    throw badRequest(
-      'SHOP_ORDER_WRONG_STATUS',
-      `Order ${order.number} is ${order.status}, so "${action}" cannot be done on it.`,
-      { order: order.number, status: order.status, action },
-    );
-  }
-  return (order.paidLate && move.toWhenLate) || move.to;
 }

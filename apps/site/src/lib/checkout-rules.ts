@@ -4,21 +4,24 @@ import { toPiastres } from './money';
 
 export type MethodState =
   | { method: ShopPaymentMethod; available: true }
-  | { method: ShopPaymentMethod; available: false; reason: 'COD_LIMIT' };
+  | { method: ShopPaymentMethod; available: false; reason: 'COD_LIMIT' | 'COD_NOT_FOR_THIS_ORDER' };
 
 /**
  * Which payment methods checkout offers (plan §5).
  * - InstaPay only when the office has set an InstaPay address (config.instapay).
  * - Cash on delivery only when it is switched on, and then refused above the
  *   cap; shown, but disabled, so the buyer knows why.
+ * - `noCash`: the API refused cash for this very order (COD_NOT_FOR_THIS_ORDER);
+ *   it stays in sight, and InstaPay is picked.
  * A method the office has not set up is not shown at all.
  */
-export function paymentMethods(config: Pick<ShopConfig, 'instapay' | 'codEnabled' | 'codMaxTotalEgp'>, totalPiastres: number): MethodState[] {
+export function paymentMethods(config: Pick<ShopConfig, 'instapay' | 'codEnabled' | 'codMaxTotalEgp'>, totalPiastres: number, noCash = false): MethodState[] {
   const out: MethodState[] = [];
   if (config.instapay) out.push({ method: 'INSTAPAY', available: true });
   if (config.codEnabled) {
     const over = config.codMaxTotalEgp !== null && totalPiastres > toPiastres(config.codMaxTotalEgp);
-    out.push(over ? { method: 'COD', available: false, reason: 'COD_LIMIT' } : { method: 'COD', available: true });
+    const reason = noCash ? 'COD_NOT_FOR_THIS_ORDER' : over ? 'COD_LIMIT' : null;
+    out.push(reason ? { method: 'COD', available: false, reason } : { method: 'COD', available: true });
   }
   return out;
 }

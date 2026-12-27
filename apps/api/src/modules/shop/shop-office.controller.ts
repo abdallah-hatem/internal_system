@@ -20,6 +20,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles, RolesGuard } from '../../common/guards/roles.guard';
 import { apiBase } from './api-base';
 import { ShopConfirmService } from './shop-confirm.service';
+import { ShopDetailsService } from './shop-details.service';
 import { ShopOfficeService } from './shop-office.service';
 import { ShopOrdersService } from './shop-orders.service';
 
@@ -38,6 +39,7 @@ export class ShopOfficeController {
     private office: ShopOfficeService,
     private orders: ShopOrdersService,
     private asking: ShopConfirmService,
+    private details: ShopDetailsService,
   ) {}
 
   @Get()
@@ -132,6 +134,27 @@ export class ShopOfficeController {
     };
   }
 
+  @Post(':id/details')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "The buyer's name, phone and address corrected before it ships",
+  })
+  async editDetails(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: { id: string },
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.details.edit(
+        id,
+        body,
+        user.id,
+        apiBase(this.config, req),
+      ),
+    };
+  }
+
   @Post(':id/confirm')
   @HttpCode(200)
   @ApiOperation({
@@ -207,6 +230,38 @@ export class ShopOfficeController {
   ) {
     return {
       data: await this.office.returned(
+        id,
+        body,
+        user.id,
+        apiBase(this.config, req),
+      ),
+    };
+  }
+
+  /** Answers what to send back for these units; writes nothing. A POST because the units are its body. */
+  @Post(':id/return-quote')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'The money to send back for the units that came back',
+  })
+  async returnQuote(@Param('id') id: string, @Body() body: unknown) {
+    return { data: await this.office.returnQuote(id, body) };
+  }
+
+  @Post(':id/return')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Goods of a delivered order came back, or an InstaPay parcel did: the return, its refund, and the delivery fee if given back',
+  })
+  async return(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @CurrentUser() user: { id: string },
+    @Req() req: Request,
+  ) {
+    return {
+      data: await this.office.return(
         id,
         body,
         user.id,

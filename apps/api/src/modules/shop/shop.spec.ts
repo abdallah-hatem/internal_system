@@ -136,7 +136,7 @@ describe('shop order status (§24)', () => {
       'SHIPPED',
     ] as const) {
       for (const a of actions.filter(
-        (x) => x !== 'deliver' && x !== 'returned',
+        (x) => x !== 'deliver' && x !== 'returned' && x !== 'return',
       )) {
         expect(
           codeOf(() =>
@@ -152,6 +152,8 @@ describe('shop order status (§24)', () => {
       'EXPIRED',
     ] as const) {
       for (const a of actions) {
+        // Owner 2026-12-27: a return "can happen to any finished order".
+        if (s === 'DELIVERED' && a === 'return') continue;
         expect(
           codeOf(() =>
             nextStatus(order(s, 'COD', { holdExpiresAt: null }), a, 3),
@@ -159,6 +161,28 @@ describe('shop order status (§24)', () => {
         ).toBeDefined();
       }
     }
+  });
+
+  it('Return: a delivered order either way, and an InstaPay one still with the courier; nothing else', () => {
+    const can = (['INSTAPAY', 'COD'] as const).flatMap((method) =>
+      shopOrderStatusSchema.options
+        .filter(
+          (s) =>
+            codeOf(() =>
+              nextStatus(
+                order(s, method, { holdExpiresAt: null }),
+                'return',
+                3,
+              ),
+            ) === undefined,
+        )
+        .map((s) => `${method} ${s}`),
+    );
+    expect(can).toEqual([
+      'INSTAPAY SHIPPED',
+      'INSTAPAY DELIVERED',
+      'COD DELIVERED',
+    ]);
   });
 
   it('refuses a stale version before anything else', () => {

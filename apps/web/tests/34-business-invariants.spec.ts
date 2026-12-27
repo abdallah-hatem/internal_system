@@ -3392,6 +3392,120 @@ test.describe('The public shop cannot be made to say something untrue (§24)', (
     expect((await act(request, headers, insta.id, 'returned', { version: insta.version, reason: 'x y' })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
   });
 
+  test('TC-INV-108b: a delivered order comes back in part, then the rest — the amount shown is the amount recorded, and the fee goes back once', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopReturn ${Date.now()}`, 3, 250);
+    const { order } = await codConfirmed(request, headers, product.id, 3);
+    const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
+    const done = await act(request, headers, order.id, 'deliver', { version: shipped.data.order.version });
+    const saleItemId = done.data.order.returnable.lines[0].saleItemId;
+    const one = [{ saleItemId, qty: 1, condition: 'DAMAGED' }];
+    const quote = await act(request, headers, order.id, 'return-quote', { lines: one, giveFeeBack: true });
+    const fee = Number(order.deliveryFeeEgp);
+    expect(Number(quote.data.totalEgp)).toBe(250 + fee);
+
+    const body = { version: done.data.order.version, reason: 'Cracked', lines: one, giveFeeBack: true, refunded: true, refundEgp: quote.data.totalEgp };
+    expect((await act(request, headers, order.id, 'return', { ...body, refundEgp: '1.00' })).error.code).toBe('SHOP_REFUND_CHANGED');
+    expect((await act(request, headers, order.id, 'return', { ...body, refunded: false })).error.code).toBe('SHOP_RETURN_SEND_MONEY');
+    expect((await act(request, headers, order.id, 'return', { ...body, lines: [{ ...one[0], qty: 4 }] })).error.code).toBe('RETURN_EXCEEDS_RETURNABLE');
+    const part = await act(request, headers, order.id, 'return', body);
+    expect(part.status, JSON.stringify(part.error)).toBe(200);
+    expect(part.data.order.status).toBe('DELIVERED');
+    expect(moneyRows(order.id, order.saleOrderId).fee).toBe(0);
+    expect(psqlQuery(`SELECT refund_method || ' ' || refund_egp FROM sale_returns WHERE sale_order_id = '${order.saleOrderId}'`)).toBe('CASH 250.00');
+    // Damaged: not one unit of it can be ordered again.
+    expect(await canStillOrder(request, product.id, 1)).toBeNull();
+
+    const rest = { lines: [{ saleItemId, qty: 2, condition: 'GOOD' }], version: part.data.order.version, reason: 'Changed their mind', refunded: true, refundEgp: '500.00' };
+    expect((await act(request, headers, order.id, 'return', { ...rest, giveFeeBack: true, refundEgp: (500 + fee).toFixed(2) })).error.code).toBe('SHOP_FEE_NOT_WITH_US');
+    const all = await act(request, headers, order.id, 'return', { ...rest, giveFeeBack: false });
+    expect([all.data.order.status, all.data.order.returnedAs]).toEqual(['RETURNED', 'RETURNED']);
+    expect((await act(request, headers, order.id, 'return', { ...rest, giveFeeBack: false, version: all.data.order.version })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
+    expect(await canStillOrder(request, product.id, 2)).not.toBeNull();
+  });
+
+  test('TC-INV-108c: refused because it was faulty — its condition has to be said, and damaged units are not sold again', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopFaulty ${Date.now()}`, 1, 250);
+    const { order } = await codConfirmed(request, headers, product.id, 1);
+    const shipped = await act(request, headers, order.id, 'ship', { version: order.version });
+    const body = { version: shipped.data.order.version, reason: 'Broken', fee: 'NOT_OWED' };
+    expect((await act(request, headers, order.id, 'returned', body)).error.code).toBe('SHOP_CONDITION_REQUIRED');
+    const { saleItemId } = shipped.data.order.returnable.lines[0];
+    const back = await act(request, headers, order.id, 'returned', { ...body, lines: [{ saleItemId, qty: 1, condition: 'DAMAGED' }] });
+    expect(back.status, JSON.stringify(back.error)).toBe(200);
+    expect(back.data.order.returnedAs).toBe('REFUSED');
+    expect(await canStillOrder(request, product.id, 1)).toBeNull();
+  });
+
+  test('TC-INV-108d: a corrected phone closes the order to the old number, moves no money, and stops at shipping', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopDetails ${Date.now()}`, 1, 250);
+    const { order } = await codConfirmed(request, headers, product.id, 1);
+    const old = order.buyerPhone;
+    const phone = `011${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const body = { version: order.version, name: order.buyerName, phone, city: 'Maadi', line: '9 Street 200' };
+    expect((await act(request, headers, order.id, 'details', { ...body, phone: '0223456789' })).error.code).toBe('PHONE_INVALID');
+    const books = moneyRows(order.id, order.saleOrderId);
+    const done = await act(request, headers, order.id, 'details', { ...body, governorate: 'ASN', totalEgp: '1.00' });
+    expect(done.status, JSON.stringify(done.error)).toBe(200);
+    expect([done.data.order.governorate, done.data.order.totalEgp]).toEqual([order.governorate, order.totalEgp]);
+    expect(moneyRows(order.id, order.saleOrderId)).toEqual(books);
+    const opens = async (p: string) => (await request.get(`${API}/public/shop/orders/${order.number}?phone=${p}`)).status();
+    expect([await opens(old), await opens(phone)]).toEqual([404, 200]);
+    expect((await act(request, headers, order.id, 'details', body)).error.code).toBe('STALE_VERSION');
+    const shipped = await act(request, headers, order.id, 'ship', { version: done.data.order.version });
+    expect((await act(request, headers, order.id, 'details', { ...body, version: shipped.data.order.version, city: 'Giza' })).error.code).toBe('SHOP_ORDER_WRONG_STATUS');
+  });
+
+  test('TC-INV-108e: three orders of one phone may wait at a time — sent together or one by one, and the third asked for again is still theirs', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopWaiting ${Date.now()}`, 20, 250);
+    const buyer = { name: 'Rider Test', phone: riderPhone() };
+    const bodies = Array.from({ length: 6 }, (_, i) => checkout(product.id, { buyer, paymentMethod: i % 2 ? 'COD' : 'INSTAPAY' }));
+    const all = await Promise.all(bodies.map((b) => placeOrder(request, b)));
+    expect(all.filter((r) => r.status === 201)).toHaveLength(3);
+    expect(all.filter((r) => r.status !== 201).map((r) => [r.status, r.error.code])).toEqual(Array(3).fill([400, 'SHOP_TOO_MANY_WAITING']));
+    expect(psqlQuery(`SELECT count(*) FROM shop_orders WHERE buyer_phone = '${buyer.phone}'`)).toBe('3');
+    // Their own checkout asked for again: the same order, not a refusal.
+    const i = all.findIndex((r) => r.status === 201);
+    const again = await placeOrder(request, bodies[i]);
+    expect([again.status, again.order?.number]).toEqual([200, all[i]!.order.number]);
+    // The same number typed another way is the same phone; somebody else's is not.
+    expect((await placeOrder(request, checkout(product.id, { buyer: { ...buyer, phone: `+2${buyer.phone}` } }))).error.code).toBe('SHOP_TOO_MANY_WAITING');
+    expect((await placeOrder(request, checkout(product.id))).status).toBe(201);
+    // One of them over: there is room for one, and only one.
+    const o = await officeOrder(request, headers, all[i]!.order.number);
+    expect((await act(request, headers, o.id, 'cancel', { version: o.version, reason: 'Changed their mind' })).status).toBe(200);
+    expect((await placeOrder(request, checkout(product.id, { buyer }))).status).toBe(201);
+    expect((await placeOrder(request, checkout(product.id, { buyer }))).error.code).toBe('SHOP_TOO_MANY_WAITING');
+  });
+
+  test('TC-INV-108f: a phone that refused two parcels cannot choose cash, is not told why, and can still pay by InstaPay; our mistake is never counted', async ({ request }) => {
+    const { headers, product } = await shopProduct(request, `ShopNoCash ${Date.now()}`, 20, 250);
+    const buyer = { name: 'Rider Test', phone: riderPhone() };
+    const cash = () => checkout(product.id, { buyer, paymentMethod: 'COD' });
+    const refusedAtDoor = async (extra: (lines: { saleItemId: string }[]) => Record<string, unknown>) => {
+      const placed = await placeOrder(request, cash());
+      expect(placed.status, JSON.stringify(placed.error)).toBe(201);
+      let o = await officeOrder(request, headers, placed.order.number);
+      for (const step of ['confirm', 'ship']) o = (await act(request, headers, o.id, step, { version: o.version })).data.order;
+      const back = await act(request, headers, o.id, 'returned', { version: o.version, reason: 'Not at home', ...extra(o.returnable.lines) });
+      expect(back.status, JSON.stringify(back.error)).toBe(200);
+      return back.data.order;
+    };
+    await refusedAtDoor(() => ({ fee: 'NOT_PAID' }));
+    // Ours: faulty. Not held against them, so one real refusal is still one.
+    await refusedAtDoor(([l]) => ({ fee: 'NOT_OWED', lines: [{ saleItemId: l!.saleItemId, qty: 1, condition: 'DAMAGED' }] }));
+    const last = await refusedAtDoor(() => ({ fee: 'PAID' }));
+
+    const refused = await placeOrder(request, cash());
+    expect([refused.status, refused.error.code]).toEqual([400, 'COD_NOT_FOR_THIS_ORDER']);
+    expect(JSON.stringify(refused.error)).not.toMatch(/refus|return|before|\b2\b/i);
+    const paid = await placeOrder(request, { ...cash(), paymentMethod: 'INSTAPAY' });
+    expect(paid.status, JSON.stringify(paid.error)).toBe(201);
+    expect(paid.order).not.toHaveProperty('phonePast');
+
+    const seen = await officeOrder(request, headers, last.number);
+    expect(seen.phonePast).toEqual({ delivered: 0, refused: 1, excused: 1, returned: 0, cancelled: 0, expired: 0, open: 1, noCash: true });
+  });
+
   test('TC-INV-109: things that do not exist are a 400 or 404, never a 500', async ({ request }) => {
     const { headers } = await apiCtx(request);
     for (const id of [uuid(), 'not-a-uuid']) {

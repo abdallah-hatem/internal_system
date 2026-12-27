@@ -23,13 +23,14 @@ import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
 import { useServerList } from '@/lib/server-list';
-import { SHOP_ORDERS_KEY, isPaidLate, needsAction } from '@/lib/shop-orders';
+import { SHOP_ORDERS_KEY, governorateName, isPaidLate, needsAction, partReturned } from '@/lib/shop-orders';
 import { cn } from '@/lib/utils';
 import { AskedPill } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
-import { OnlineOrderDetail, governorateName } from './online-order-detail';
+import { OnlineOrderDetail } from './online-order-detail';
+import { PhonePastMark } from './phone-past';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
-import { PaidLatePill, ShopStatusPill } from './shop-status-pill';
+import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
 import { STATUS_FILTERS, STATUS_FILTER_KEYS, isStatusFilter, type StatusFilter } from './status-filters';
 
 /**
@@ -47,6 +48,7 @@ export function OnlineOrdersList() {
   const tc = useTranslations('common');
   const locale = useLocale();
   const codeLabel = useCodeLabel();
+  const statusLabel = useShopStatusLabel();
   const apiError = useApiError();
   const { formatDate } = useDateFormat();
   const searchParams = useSearchParams();
@@ -76,6 +78,11 @@ export function OnlineOrdersList() {
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     }
     setOpenId(id);
+  };
+  /** Every order of one phone, whatever the list was narrowed to before. */
+  const showPhone = (phone: string) => {
+    setOpenId(null);
+    list.setMany({ q: phone, status: null, payment: null, period: null, sort: null, order: null });
   };
   const openRow = list.rows.find((o) => o.id === openId);
   const hydrated = useSyncExternalStore(
@@ -230,9 +237,11 @@ export function OnlineOrdersList() {
                     )}
                   >
                     <span id={`order-summary-${o.id}`} className="sr-only">
-                      {o.buyerName} · {codeLabel('shopOrderStatus', o.status)} ·{' '}
+                      {o.buyerName} · {statusLabel(o)} ·{' '}
+                      {partReturned(o) && `${t('partReturned')} · `}
                       {isPaidLate(o) && `${t('paidLate')} · `}
                       <Money value={o.totalEgp} />
+                      {!!o.phonePast?.refused && ` · ${t('phonePast.markRefused', { count: o.phonePast.refused })}`}
                     </span>
                     <span className="flex min-w-0 items-center gap-3">
                       <span
@@ -257,6 +266,7 @@ export function OnlineOrdersList() {
                       <LatinText dir="ltr" className="block w-fit text-xs tabular-nums text-muted-foreground">
                         {o.buyerPhone}
                       </LatinText>
+                      <PhonePastMark past={o.phonePast} />
                     </span>
                     <span className="col-span-2 flex min-w-0 items-center gap-1 border-t border-border pt-2 text-xs text-muted-foreground @min-[55rem]:col-auto @min-[55rem]:block @min-[55rem]:border-0 @min-[55rem]:pt-0">
                       <MapPin className="size-4 shrink-0 @min-[55rem]:hidden" />
@@ -273,7 +283,8 @@ export function OnlineOrdersList() {
                       )}
                     </span>
                     <span className="col-start-2 row-start-1 flex min-w-0 flex-col items-end gap-1 text-xs @min-[55rem]:col-auto @min-[55rem]:row-auto @min-[55rem]:max-w-none @min-[55rem]:items-start">
-                      <ShopStatusPill status={o.status} className="whitespace-normal text-start" />
+                      <ShopStatusPill status={o.status} returnedAs={o.returnedAs} className="whitespace-normal text-start" />
+                      {partReturned(o) && <PartReturnedPill />}
                       <PaidLatePill order={o} />
                       <AskedPill order={o} />
                       <HoldLeft order={o} compact withLabel />
@@ -310,7 +321,7 @@ export function OnlineOrdersList() {
       {/* Only once mounted: the server never draws a dialog, so opening one from
           ?order= on the first paint would not match what it sent (hydration). */}
       {openId && hydrated && (
-        <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} />
+        <OnlineOrderDetail key={openId} id={openId} placeholder={openRow} onClose={() => open(null)} onShowPhone={showPhone} />
       )}
       </PhoneSheet>
     </div>

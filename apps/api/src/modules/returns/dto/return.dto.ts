@@ -31,6 +31,11 @@ export class ReturnLineDto {
   @IsOptional()
   @IsBoolean()
   restock?: boolean;
+
+  /** Not coming back at all: lost, not damaged. Never restocked, whatever `restock` says. */
+  @IsOptional()
+  @IsBoolean()
+  lost?: boolean;
 }
 
 export class CreateReturnDto {

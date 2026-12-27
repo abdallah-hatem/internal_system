@@ -313,7 +313,9 @@ From the phone audit (2026-12-24); the details are GUESS.
 - Refused: a total that is not the one the buyer saw (`PRICE_CHANGED`, above); shop closed (`SHOP_CLOSED`); maintenance on (`MAINTENANCE`); cash on delivery switched off (`COD_DISABLED`); InstaPay
   with no address set (`INSTAPAY_UNAVAILABLE`); a governorate not delivered to (`GOVERNORATE_NOT_DELIVERED`); cash on
   delivery above the cap (`COD_LIMIT`, on the total with the fee); a phone that is not an Egyptian mobile
-  (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted).
+  (`PHONE_INVALID`: 010/011/012/015 + 8 digits, `+20`/`0020` and spaces accepted); a phone with three orders waiting
+  (`SHOP_TOO_MANY_WAITING`), or cash from one that refused two parcels (`COD_NOT_FOR_THIS_ORDER`), both in "What a phone did
+  before", below.
 - **English digits only (DECIDED 2026-12-24, owner: "no only english").** A phone or an order number is written in
   English digits (0-9). Arabic (٠-٩) and Persian (۰-۹) digits are never accepted or converted, by the page or the
   server. Typed or pasted, they leave the field as it was, and the field says at once to write the number in English
@@ -326,7 +328,8 @@ From the phone audit (2026-12-24); the details are GUESS.
   settings → Free delivery from, and say it again on the Delivery and returns page, whose sentence was removed.
 - **Order number:** `SF-` and seven random digits — readable, not a sequence. **DECIDED:** reading an order needs its
   number **and** the phone; either wrong is the same 404. One exception (2026-12-25): the private link in our WhatsApp
-  message, below, which reached that phone already.
+  message, below, which reached that phone already. When the office corrects the phone (2026-12-27, below), the number
+  before is a wrong one from that moment.
   GUESS 2026-12-24: the seven digits alone, or `SF3432333` without the dash, are read as `SF-3432333`; still only with the phone.
 - **Status:** InstaPay → *Awaiting payment*; cash → *Awaiting confirmation*.
 
@@ -433,11 +436,17 @@ From the phone audit (2026-12-24); the details are GUESS.
     confirmed meanwhile.
   - What the buyer typed goes into our message on one line, never as a link and never in bold.
   - The link works while the shop is down for maintenance, like the order's page, and has no end of its own: an order
-    nobody answers waits, as No reply, at the price it was placed at, until a partner cancels it. OPEN: a limit of days.
-  - After 3 hours without an answer the office shows **No reply**: call, send again or cancel. Nothing is cancelled alone.
+    nobody answers waits, as No reply, at the price it was placed at, for 7 days at most (below, 2026-12-27).
+  - After 3 hours without an answer the office shows **No reply**: call, send again or cancel.
+  - **Not confirmed for 7 days (GUESS 2026-12-27, told to the owner):** counted from placing, the order is then cancelled by
+    itself, called or not, asked or not. The history says it was automatic, and not the buyer. The buyer reads "It was not
+    confirmed within 7 days." on the page and in the email a cancel sends, and its confirm link says it is cancelled. An
+    order confirmed or corrected at that very moment stays: the clock cancels only the order it saw waiting.
   - Without `SHOP_TICKET_SECRET` or the shop's own address (`STORE_ORIGIN`) no link can be made: the office says so and
     offers the call.
   - The office's own **Confirm** and **Cancel** stay, for a number without WhatsApp and for an answer by phone.
+  - The link's key is made from the order and how many times its phone was corrected (2026-12-27). Correct the phone and
+    every link sent before is "not found" at once; links of orders whose phone was never corrected keep working.
 - **Delivered — cash received:** records a **cash** payment of what the sale still owes for its goods, plus the fee as
   other income, once. Nothing returned, that is exactly the order total. GUESS: "received" means the courier has the
   cash; when the courier pays S&F is not tracked in the first version.
@@ -458,14 +467,19 @@ From the phone audit (2026-12-24); the details are GUESS.
     **unless the item is faulty or the mistake is ours** (his rule for returns, 2026-12-24: "if faulty he dont pay
     delivery").
   - The office answers "Did the buyer pay the delivery fee?": the courier took it, not owed (faulty, or our mistake), or
-    they would not pay. No answer is refused (`SHOP_FEE_ANSWER_REQUIRED`); with a free delivery nothing is asked. The
-    answer stays in the order's history.
+    they would not pay. No answer is refused (`SHOP_FEE_ANSWER_REQUIRED`). The answer stays in the order's history. With a
+    free delivery there is no fee to ask about; since 2026-12-27 the partner can tick "It was faulty, or our mistake", so
+    that it is not held against the buyer (GUESS).
   - The fee is recorded only when the courier took it: the whole fee, once, in cash, as other income, as on Delivered. When
     they would not pay, nothing is recorded: no debt is kept against them (GUESS).
   - It is asked even when every unit was already returned by hand (GUESS).
   - The buyer is told before ordering: at checkout with cash chosen, with the amount, and on Delivery & returns. Afterwards
     the order's page and message say that the delivery is all they paid.
-  - OPEN: a parcel paid by InstaPay and refused at the door has no button yet, so its refund less the fee cannot be recorded.
+  - **What condition it came back in (2026-12-27; GUESS):** asked per unit as for Return, below. It starts at good, except when
+    the fee was not owed: then something was wrong with it, so the partner says it, and silence is refused
+    (`SHOP_CONDITION_REQUIRED`). Lost means the courier lost it: when all of it is lost the fee is not asked for and
+    cannot be recorded (`SHOP_LOST_FEE_PAID`), and the buyer reads "Lost on the way", never "refused".
+  - A parcel paid by InstaPay and refused at the door, or lost, goes through **Return** (below).
 - GUESS: the CMS can cap cash orders (`codMaxTotalEgp`, off until set).
 
 ### Shipping, delivery, cancelling
@@ -473,7 +487,7 @@ From the phone audit (2026-12-24); the details are GUESS.
 - **DECIDED:** nothing ships before it is ready: InstaPay only once *Paid*, cash only once *Confirmed*
   (`SHOP_ORDER_WRONG_STATUS`). Shipped → Delivered.
 - **Cancel** (with a reason) from any status before shipping. GUESS: a shipped order is not cancelled — it ends
-  Delivered or (cash) Returned; a return after delivery is the existing sale return. Before a sale exists the hold is
+  Delivered or Returned; a return after delivery is its own step, below. Before a sale exists the hold is
   released. A confirmed cash order's sale is cancelled (units back, it owes nothing); when part of it was already returned
   by hand, the rest is returned instead, and when all of it was, only the order is closed (2026-12-24).
 - **Cancel after payment is a refund (DECIDED):** the partner sends the money back by InstaPay, then cancels with
@@ -493,7 +507,78 @@ From the phone audit (2026-12-24); the details are GUESS.
   - Cash on delivery: nothing more is needed from you.
 - Every office action names the version it saw (`STALE_VERSION` otherwise), is core-partner only, and is audited
   (`SHOP_<ACTION>` on `ShopOrder`). Each status change is written into the order's history (who, when, why).
-- **Returns after delivery:** the rules are under "Reaching the shop, and its pages"; recorded as the existing sale return.
+
+### Editing the phone and the address before it ships (2026-12-27)
+
+- **DECIDED 2026-12-27** (owner: "yes build them all"): **Edit details** on the order's page, in every status before *Shipped*:
+  the buyer's name, phone, city or area, address and notes. The rules are checkout's own (an Egyptian mobile, English digits).
+  The details below are GUESS.
+- **Not the governorate:** its delivery costs another amount. The pop-up says to cancel and have the buyer order again.
+- What was there before stays in the order's history with who changed it, for the office only. The buyer is not messaged and
+  sees no step for it. It moves no status, no clock and no money, and an order corrected today is not a sale made today.
+- Another city or street drops the map pin, as the buyer's own correction does. A name, a phone or a note keeps it.
+- **A corrected phone changes who may see the order.** The number before no longer opens the page, cannot send the picture
+  of a transfer, and its confirm link stops working at once, also if the phone is later put back. "Asked on WhatsApp" is
+  cleared, so the partner is offered to ask the new number. A buyer who mistyped their number opens the order with the right one.
+- **When it is already a sale,** its customer is corrected with it only when they are nothing but this order (no other order,
+  payment, request, plan, branch or login) and no other B2C customer has the new number. Otherwise the customer is left as they are
+  and the partner is told which of the two it was. A sale never moves and customers are never merged.
+- Two partners at once: one is saved, the other is told the order changed (`STALE_VERSION`). A buyer who presses Confirm or
+  Cancel in their link while the address is being corrected is still heard, unless the phone was corrected too.
+- The change log says "Buyer's details corrected" (`SHOP_DETAILS_CHANGED`), with before and after.
+
+### What a phone did before (2026-12-27)
+
+**DECIDED 2026-12-27** (owner: "yes build them all", on the list that had a phone that keeps refusing, and too many open
+orders). The numbers and the details are GUESS: `SHOP_MAX_WAITING`, `SHOP_NO_CASH_REFUSALS`, `SHOP_NO_CASH_MONTHS`.
+
+- **In the office,** under the buyer's phone: how many of its other orders were delivered, refused at the door, returned,
+  cancelled, never paid, or are still open. Pressing it lists that phone's orders. The list has a small mark on the row. From
+  one real refusal it is an amber warning.
+- **A real refusal** is a cash order turned away at the door that was not our doing. Never held against the buyer: it was
+  faulty or our mistake, the courier lost any of it, or it is from before the office was asked why (2026-12-26). Those are
+  counted apart. One definition for the office and for checkout (`refusedOn`, `shop-phone-past.ts`).
+- **At most 3 orders waiting at a time per phone,** to be paid or to be confirmed. The next is refused
+  (`SHOP_TOO_MANY_WAITING`), at the ordering button and beside the phone, with the way to their orders and to our WhatsApp.
+  An order whose picture was sent, or that is confirmed, no longer counts.
+- **2 real refusals in the last 12 months: no cash on delivery** (`COD_NOT_FOR_THIS_ORDER`). The buyer reads only "Cash on
+  delivery is not available for this order. Please pay by InstaPay.", never why: whoever typed the number may not be the one
+  it belongs to. Cash is switched off at checkout and InstaPay is picked; nothing is ordered until they press again. The
+  office reads why on the order.
+- Asking again for an order already placed always gives that order back, whatever the phone did since.
+- It goes by the phone on the order, so correcting it in the office takes the order's past with it. The office's correction is
+  not held to the 3.
+- **Known limit:** anybody can type somebody else's number and fill its three places, the unpaid ones for 20 minutes and the
+  cash ones until a partner cancels them or 7 days pass. That buyer is pointed to WhatsApp.
+
+### Return, on a finished order (2026-12-27)
+
+- **DECIDED 2026-12-27** (owner: "it should be delivered normally then refund is an extra step return that can happen to any
+  finished order", "this can be recorded as cash", "yes build them all"): one **Return** button on the order's page. When a
+  buyer may return something is under "Reaching the shop, and its pages". The details below are GUESS.
+- On a *Delivered* order, whichever way it was paid, and on an InstaPay order still *Shipped* that the courier brings back or
+  lost: it was paid, so "Delivered" would tell its buyer something untrue.
+- **What came back,** per unit: *good* goes back on the shelf; *damaged* and *lost* never do, and their cost stays spent (the
+  sale return's `restock: false`, with which of the two kept in `sale_return_items.lost`). One line can come back in more than
+  one condition. Never more than is still out, counting what was returned by hand on the Sales page.
+- **The delivery fee** is given back when the item is faulty or the mistake is ours, otherwise kept: the partner answers, and
+  nothing is chosen for them. Asked only while a fee was really recorded and not undone, so it goes back once at most.
+- **The money** is what the sale return works out, never a figure from the page. The pop-up shows the exact amount, the partner
+  sends it and says so (`SHOP_RETURN_SEND_MONEY` otherwise). The press carries the amount shown: if the sale changed meanwhile it is
+  refused (`SHOP_REFUND_CHANGED`) and nothing is recorded. It is recorded as money sent back; how it was sent is not kept.
+- From *Shipped* all of it comes back at once (`SHOP_RETURN_WHOLE`): if the buyer kept part, press Delivered, then Return. From
+  *Delivered*, part or all. All back → *Returned*. Part back → it stays *Delivered*, reads "Part returned", and the rest can
+  come back later.
+- Everything was already returned by hand on a delivered order: Return only closes it, and can still give the fee back.
+- The sale still owes money (its payment was reversed on the Payments page): refused (`SHOP_SALE_STILL_OWES`). Money that is
+  not there is not sent back; that return is recorded on the Sales page.
+- **What it is called.** Only a cash order that never arrived is "Refused at the door". After a delivery, and for an InstaPay
+  order brought back by the courier, it is "Returned"; all of it lost on the way is "Lost by the courier".
+- **The buyer is told** on the order's page, in the email and in the WhatsApp text: what came back and how much was sent back,
+  the fee included or not. Never the condition we wrote down. A message tells that return; the page shows all of them.
+- A return recorded by hand on the Sales page shows on both order pages too, with its reference: both read the sale's returns.
+- One transaction: the order, the return, the refund, the fee and the history are written together or not at all. Two partners,
+  or a partner and a return by hand, at the same moment: no unit comes back twice and no money is sent twice.
 
 ### Telling the buyer and the office
 
@@ -523,6 +608,25 @@ From the phone audit (2026-12-24); the details are GUESS.
   - The order page always shows the live status (number + phone).
   - A cash order reads “Awaiting your confirmation” to its buyer and “To confirm” in the office (2026-12-25).
 
+### Reminders for orders nobody acts on (2026-12-27)
+
+**DECIDED (owner: "yes we need reminders").** Every active core partner, in the bell and on the phone. The times are GUESSES,
+told to the owner; they are counted from when the order got its status, and correcting its address does not restart them:
+
+| What waits | Reminded after | Event |
+|---|---|---|
+| InstaPay picture to check | 1 hour | `SHOP_PAYMENT_WAITING` |
+| Cash order to confirm | 24 hours | `SHOP_CONFIRM_WAITING` |
+| Paid or confirmed, not shipped | 24 hours | `SHOP_SHIP_WAITING` |
+| Shipped, not delivered or returned | 7 days | `SHOP_DELIVERY_WAITING` |
+
+- One alert per kind: how many wait too long, and the oldest one's number and buyer. One order: it opens it. More: the list,
+  filtered to them.
+- Again every 24 hours until somebody acts. Another order of the kind getting late is said at once, with all of them, and the
+  24 hours then start again for all of them.
+- None from 22:00 to 09:00 in Cairo; what got late at night is said at 09:00.
+- Sent by the shop's five-minute job. Two servers, a second run or a restart never send it twice.
+
 ### Office catalog and order filters (2026-12-21)
 
 - The Website CMS Products tab lets core partners change publication, featured placement and the shop address independently. Its cover uses the primary upload's card image, then the original, with the first gallery photo as a fallback when there is no upload. Missing images show the empty state. Publishing a product does not open the store or checkout.
@@ -535,14 +639,16 @@ From the phone audit (2026-12-24); the details are GUESS.
 - **GUESS 2026-12-17:** `GET /shop/orders/summary` (core partners) answers `todaySalesEgp` and `todaySalesCount`: the
   shop orders that **became a sale today** — payment received (`PAID`) or cash confirmed (`CONFIRMED`), the day read
   in Cairo — and are still a sale: not cancelled, not refused at the door (`RETURNED`), and their sale not cancelled or
-  wholly returned since. The figure is the **goods only** (the order's subtotal): the card says "sales", the sale is the
+  wholly returned since (with Return as by hand, 2026-12-27). The figure is the **goods only** (the order's subtotal): the card says "sales", the sale is the
   goods, and the delivery fee is other income booked beside it, not revenue. A partial return after delivery does not
   lower it.
 
 ### What the public API never says
 
 Cost, landed cost, batches, cycles, suppliers, a stock count, office notes beyond the reason given to the buyer, a
-proof file, or another buyer's order. A refusal about stock names the product, never how many are left.
+proof file, or another buyer's order. A refusal about stock names the product, never how many are left. What a phone did
+before is for the office alone: the buyer is never told that refusals are counted, or that they are why cash is not offered
+(2026-12-27).
 
 ### Spam
 
@@ -564,6 +670,7 @@ Tested on a throwaway database on every push (`apps/site/tests/real-api/races.sp
   goods are paid once, and what was paid and what came back never exceed what was sold.
 - A picture as the 20 minutes run out is kept, once, as a late payment (2026-12-24). The pieces go to it or to the next
   buyer, never to both. One sent in time keeps them until a partner decides.
+- Many orders from one phone at the same moment: they are taken one at a time, so never more than three wait (2026-12-27).
 - **OPEN:** the same transfer picture sent for two orders is not noticed. A partner still checks the money in the bank.
 
 ### Where it lives

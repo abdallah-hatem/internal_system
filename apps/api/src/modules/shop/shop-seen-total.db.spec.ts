@@ -10,6 +10,7 @@ import { seedShopSettings } from '../../../prisma/seeds/shop-settings';
 import type { ShopEmailService } from './shop-email.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { ShopSettingsService } from './shop-settings.service';
+import { newPhone } from './shop-world.for-spec';
 
 /**
  * The buyer pays the total they saw, or is asked again (BUSINESS_LOGIC §24,
@@ -23,7 +24,6 @@ const url = process.env.INTEGRATION_DATABASE_URL;
 const suite = url ? describe : describe.skip;
 
 const DAY = 86_400_000;
-const PHONE = '01012345678';
 
 suite('the total the buyer saw (Postgres)', () => {
   let prisma: PrismaClient;
@@ -151,7 +151,8 @@ suite('the total the buyer saw (Postgres)', () => {
   ) => ({
     idempotencyKey: randomUUID(),
     locale: 'en',
-    buyer: { name: 'Rider', phone: PHONE },
+    // Its own buyer each time: one phone may have three orders waiting (2026-12-27).
+    buyer: { name: 'Rider', phone: newPhone() },
     address: { governorate: 'CAI', city: 'Nasr City', line: '12 Long St' },
     paymentMethod: 'INSTAPAY',
     lines: [{ productId, qty: 1 }],
@@ -323,12 +324,14 @@ suite('the total the buyer saw (Postgres)', () => {
 
   it('is found by its seven digits, with or without the SF, and never without the phone', async () => {
     const p = await onSale(500);
-    const { number } = (await orders.place(checkout(p, '565.00'), '')).order;
+    const body = checkout(p, '565.00');
+    const { phone } = body.buyer;
+    const { number } = (await orders.place(body, '')).order;
     const digits = number.slice(3);
     for (const typed of [digits, `SF${digits}`, `sf ${digits}`, ` ${number} `])
-      expect((await orders.readPublic(typed, PHONE, '')).number).toBe(number);
+      expect((await orders.readPublic(typed, phone, '')).number).toBe(number);
     for (const typed of [digits.slice(1), `${digits}0`, `XX-${digits}`, ''])
-      expect((await refusal(orders.readPublic(typed, PHONE, ''))).code).toBe(
+      expect((await refusal(orders.readPublic(typed, phone, ''))).code).toBe(
         'NOT_FOUND',
       );
     expect(

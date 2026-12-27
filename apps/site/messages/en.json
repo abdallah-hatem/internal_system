@@ -373,7 +373,9 @@
     "changedProducts": "Products: {was} before, {now} now.",
     "changedDelivery": "Delivery: {was} before, {now} now.",
     "changedTotal": "Total: {was} before, {now} now.",
-    "placeAgreed": "Accept & order"
+    "placeAgreed": "Accept & order",
+    "waitingSee": "See my orders",
+    "waitingHelp": "Hello S&F, I have orders waiting and I want to place another one."
   },
   "field": {
     "required": "Fill this in.",
@@ -385,7 +387,8 @@
     "cityShort": "Write your city or area.",
     "addressShort": "Write the full address so the courier finds you (at least 5 letters).",
     "email": "That email does not look right.",
-    "method": "Choose how you will pay."
+    "method": "Choose how you will pay.",
+    "tooManyWaiting": "This number has too many orders waiting."
   },
   "order": {
     "lookupTitle": "Open your order",
@@ -456,7 +459,10 @@
     "whatNextTitle": "What happens next",
     "next4Title": "It reaches you",
     "next4Body": "Nothing to pay at the door: it is already paid.",
-    "helpTitleOrder": "Questions about your order?"
+    "helpTitleOrder": "Questions about your order?",
+    "cameBack": "Returned from this order",
+    "sentBack": "We sent <amount></amount> back to you.",
+    "sentBackWithFee": "We sent <amount></amount> back to you, the delivery fee included."
   },
   "confirm": {
     "title": "Confirm your order",
@@ -516,7 +522,11 @@
     "CONFIRMEDBody": "Confirmed. We’re preparing your order. Track shipping here or by email if you provided an address.",
     "PAIDBody": "Your payment arrived. We are preparing the order and will message you when it ships.",
     "SHIPPEDBodyCod": "On its way. Have {amount} ready in cash for the courier.",
-    "SHIPPEDBodyInstapay": "On its way. It is paid, so there is nothing to pay at the door."
+    "SHIPPEDBodyInstapay": "On its way. It is paid, so there is nothing to pay at the door.",
+    "LOST": "Lost on the way",
+    "LOSTBody": "The courier lost this order, so it will not reach you. You have nothing to pay.",
+    "LOSTBodyPaid": "The courier lost this order, so it will not reach you.",
+    "RETURNEDBodyAfter": "This order came back to us."
   },
   "trip": {
     "PLACED": "Placed",
@@ -591,7 +601,9 @@
     "SHOP_ORDER_EXPIRED": "The time to send a picture for this order has passed. If you already transferred, do not pay again: send us the order number on WhatsApp.",
     "thisProduct": "this product",
     "SHOP_CONFIRM_SOLD_OUT": "Sorry, {product} is no longer available. We will contact you about your order, or you can cancel it here.",
-    "SHOP_CONFIRM_FAILED": "Your order could not be confirmed just now. Try again, or write to us on WhatsApp."
+    "SHOP_CONFIRM_FAILED": "Your order could not be confirmed just now. Try again, or write to us on WhatsApp.",
+    "COD_NOT_FOR_THIS_ORDER": "Cash on delivery is not available for this order. Please pay by InstaPay.",
+    "SHOP_TOO_MANY_WAITING": "This phone number already has {max} orders waiting. Pay for one or confirm it first, then place this one."
   },
   "guides": {
     "title": "Guides",

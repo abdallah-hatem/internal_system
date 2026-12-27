@@ -177,6 +177,23 @@ export class NotificationsService {
   }
 
   /**
+   * The same, for news that must be written with something else or not at all:
+   * the rows go in the caller's transaction. The function it answers is the
+   * push, for the caller to run after the commit.
+   */
+  async createWithin(
+    tx: Pick<Prisma.TransactionClient, 'notification'>,
+    userIds: string[],
+    data: NotificationEvent,
+  ): Promise<() => Promise<void>> {
+    const row = rowFor(data);
+    await tx.notification.createMany({
+      data: userIds.map((userId) => ({ userId, ...row })),
+    });
+    return () => this.deliverPush(userIds, data);
+  }
+
+  /**
    * Put the notification on these people's phones, in the words the bell uses.
    *
    * Until 2026-10-18 nothing in the office was ever pushed: these two methods

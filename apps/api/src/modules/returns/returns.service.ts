@@ -24,6 +24,7 @@ import { heldUnitPrice } from '../../common/held-price';
 import { badRequest, notFound } from '../../common/api-error';
 import { lockBatches } from '../../common/batch-stock';
 import { isUuid } from '../../common/uuid';
+import { businessToday } from '../../common/dates';
 const D = (v: unknown) => new Prisma.Decimal((v ?? 0) as Prisma.Decimal.Value);
 const money = (v: Prisma.Decimal) =>
   v.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
@@ -153,8 +154,17 @@ export class ReturnsService {
       unitPrice: Prisma.Decimal;
       unitCost: Prisma.Decimal;
       restock: boolean;
+      lost: boolean;
     };
     const restocks: Restock[] = [];
+    /** Units of a sale line this return already takes: one line may come back part good and part damaged. */
+    const takenHere = (saleItemId: string, batchId?: string) =>
+      restocks
+        .filter(
+          (r) =>
+            r.saleItemId === saleItemId && (!batchId || r.batchId === batchId),
+        )
+        .reduce((s, r) => s.add(r.qty), D(0));
     let refundTotal = D(0);
     let cogsTotal = D(0);
 
@@ -171,7 +181,7 @@ export class ReturnsService {
       const sold = D(saleItem.quantity);
       const alreadyReturned = saleItem.returnItems.reduce(
         (s, r) => s.add(D(r.qty)),
-        D(0),
+        takenHere(saleItem.id),
       );
       const wanted = D(line.qty);
       const returnable = sold.sub(alreadyReturned);
@@ -207,13 +217,17 @@ export class ReturnsService {
 
         const takenBack = saleItem.returnItems
           .filter((r) => r.inventoryBatchId === alloc.inventoryBatchId)
-          .reduce((s, r) => s.add(D(r.qty)), D(0));
+          .reduce(
+            (s, r) => s.add(D(r.qty)),
+            takenHere(saleItem.id, alloc.inventoryBatchId),
+          );
         const availableFromBatch = D(alloc.qty).sub(takenBack);
         if (availableFromBatch.lte(0)) continue;
 
         const qty = Prisma.Decimal.min(outstanding, availableFromBatch);
         const unitCost = D(alloc.unitCostEgp);
-        const restock = line.restock ?? true;
+        const lost = line.lost ?? false;
+        const restock = !lost && (line.restock ?? true);
 
         restocks.push({
           saleItemId: saleItem.id,
@@ -222,10 +236,11 @@ export class ReturnsService {
           unitPrice,
           unitCost,
           restock,
+          lost,
         });
 
         refundTotal = refundTotal.add(unitPrice.mul(qty));
-        // Damaged goods are refunded but not restocked, so their cost stays
+        // Damaged or lost goods are refunded but not restocked, so their cost stays
         // spent — it becomes a write-off rather than returning to inventory.
         if (restock) cogsTotal = cogsTotal.add(unitCost.mul(qty));
 
@@ -291,149 +306,188 @@ export class ReturnsService {
    * inventory and misstate the profit of whichever cycle owns the batch.
    */
   async create(dto: CreateReturnDto, actorId?: string) {
-    const { created, order, refundEgp, cogsReversedEgp, refundMethod } =
-      await this.prisma.$transaction(async (tx) => {
-        // Two returns at once read the same highest RET- and took the same
-        // number (build-log/history/2026-10.md, known bugs): the series is locked as
-        // purchase orders' is (`references.ts`).
-        await lockReferenceSeries(tx, 'RET');
-        // The sale next, and only then what can come back is worked out: read
-        // before the lock, two returns of one unit at once were both let
-        // through, and a payment landing in between was written over
-        // (2026-12-24).
-        if (isUuid(dto.saleOrderId)) {
-          await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${dto.saleOrderId}::uuid FOR UPDATE`;
-        }
-        const plan = await this.plan(tx, dto);
-        const { order, restocks, refundEgp, cogsReversedEgp, refundMethod } =
-          plan;
-        // The batches the goods go back to, locked once in id order before any
-        // is written (§3, 2026-11-29), so a return and a sale meeting on them
-        // queue rather than deadlock.
-        await lockBatches(
-          tx,
-          restocks.filter((r) => r.restock).map((r) => r.batchId),
-        );
-        const year = new Date().getFullYear();
-        const last = await tx.saleReturn.findFirst({
-          where: { reference: { startsWith: `RET-${year}` } },
-          orderBy: { reference: 'desc' },
-          select: { reference: true },
-        });
-        const saleReturn = await tx.saleReturn.create({
-          data: {
-            saleOrderId: order.id,
-            reference: `RET-${year}-${pad(nextReferenceNumber(last?.reference, 5), 5)}`,
-            returnedOn: dto.returnedOn ? new Date(dto.returnedOn) : new Date(),
-            reason: dto.reason,
-            refundMethod,
-            refundEgp,
-            cogsReversedEgp,
-            createdBy: actorId,
-          },
-        });
+    const made = await this.prisma.$transaction((tx) =>
+      this.createWithin(tx, dto, actorId),
+    );
+    await this.announce(made, actorId);
+    return { data: made.created };
+  }
 
-        for (const r of restocks) {
-          await tx.saleReturnItem.create({
-            data: {
-              saleReturnId: saleReturn.id,
-              saleItemId: r.saleItemId,
-              inventoryBatchId: r.batchId,
-              qty: r.qty,
-              unitPrice: money(r.unitPrice),
-              refundEgp: money(r.unitPrice.mul(r.qty)),
-              unitCostEgp: r.unitCost,
-              cogsReversedEgp: r.restock ? money(r.unitCost.mul(r.qty)) : D(0),
-              restocked: r.restock,
-            },
-          });
+  /** The goods' refund for this return, as `create` would write it. Nothing is written. */
+  async quote(dto: CreateReturnDto) {
+    return (await this.plan(this.prisma, dto)).refundEgp;
+  }
 
-          if (r.restock) {
-            await tx.inventoryBatch.update({
-              where: { id: r.batchId },
-              data: {
-                remainingQty: { increment: r.qty },
-                saleableQty: { increment: r.qty },
-              },
-            });
-          }
+  /**
+   * What a return takes first, in the one order every return takes it: the
+   * RET- series (two at once read the same highest number and took it twice,
+   * build-log/history/2026-10.md), then the sale. A caller that reads what is
+   * still out of a sale takes these before it reads.
+   */
+  async lock(tx: Prisma.TransactionClient, saleOrderId: string) {
+    await lockReferenceSeries(tx, 'RET');
+    if (isUuid(saleOrderId)) {
+      await tx.$queryRaw`SELECT id FROM sale_orders WHERE id = ${saleOrderId}::uuid FOR UPDATE`;
+    }
+  }
 
-          await tx.inventoryMovement.create({
-            data: {
-              batchId: r.batchId,
-              movementType: r.restock ? 'RETURN' : 'WRITE_OFF',
-              qtyDelta: r.restock ? r.qty : D(0),
-              // The movement carries no free-text reason column; the link to
-              // the return, and the reason on it, is the reference pair.
-              referenceType: 'SALE_RETURN',
-              referenceId: saleReturn.id,
-              createdBy: actorId,
-            },
-          });
-        }
+  /**
+   * The return, inside a transaction the caller owns, so an order and its
+   * return are written together or not at all (§24, 2026-12-27). `announce`
+   * follows the commit.
+   */
+  async createWithin(
+    tx: Prisma.TransactionClient,
+    dto: CreateReturnDto,
+    actorId?: string,
+  ) {
+    // Only then is what can come back worked out: read before the lock, two
+    // returns of one unit at once were both let through, and a payment landing
+    // in between was written over (2026-12-24).
+    await this.lock(tx, dto.saleOrderId);
+    const plan = await this.plan(tx, dto);
+    const { order, restocks, refundEgp, cogsReversedEgp, refundMethod } = plan;
+    // The batches the goods go back to, locked once in id order before any
+    // is written (§3, 2026-11-29), so a return and a sale meeting on them
+    // queue rather than deadlock.
+    await lockBatches(
+      tx,
+      restocks.filter((r) => r.restock).map((r) => r.batchId),
+    );
+    const year = new Date().getFullYear();
+    const last = await tx.saleReturn.findFirst({
+      where: { reference: { startsWith: `RET-${year}` } },
+      orderBy: { reference: 'desc' },
+      select: { reference: true },
+    });
+    const saleReturn = await tx.saleReturn.create({
+      data: {
+        saleOrderId: order.id,
+        reference: `RET-${year}-${pad(nextReferenceNumber(last?.reference, 5), 5)}`,
+        // The day it is where the business is, not the UTC day (§7a).
+        returnedOn: new Date(dto.returnedOn || businessToday()),
+        reason: dto.reason,
+        refundMethod,
+        refundEgp,
+        cogsReversedEgp,
+        createdBy: actorId,
+      },
+    });
 
-        // The customer owes less. A credit note reduces the outstanding balance;
-        // cash actually leaves and is recorded as an outflow instead.
-        const outstanding = D(order.outstanding);
-        const newOutstanding =
-          refundMethod === RefundMethod.CREDIT_NOTE
-            ? outstanding.sub(refundEgp)
-            : outstanding;
-
-        const fullyReturned = await this.isFullyReturned(tx, order.id);
-
-        await tx.saleOrder.update({
-          where: { id: order.id },
-          data: {
-            outstanding: money(newOutstanding),
-            status: fullyReturned
-              ? 'RETURNED'
-              : newOutstanding.lte(0) && order.status !== 'CONFIRMED'
-                ? 'PAID'
-                : order.status,
-          },
-        });
-
-        // Revenue that is no longer earned, and the cost that comes back with it.
-        await tx.financialTransaction.create({
-          data: {
-            type: 'SALE_RETURN',
-            category: 'revenue',
-            direction: 'OUTFLOW',
-            amount: refundEgp,
-            currency: order.currency,
-            relatedType: 'SALE_RETURN',
-            relatedId: saleReturn.id,
-            reason: `Return ${saleReturn.reference} against ${order.orderNo}: ${dto.reason}`,
-            createdBy: actorId,
-          },
-        });
-
-        if (refundMethod === RefundMethod.CASH) {
-          await tx.financialTransaction.create({
-            data: {
-              type: 'REFUND_PAID',
-              category: 'refund',
-              direction: 'OUTFLOW',
-              amount: refundEgp,
-              currency: order.currency,
-              relatedType: 'SALE_RETURN',
-              relatedId: saleReturn.id,
-              reason: `Cash refunded for ${saleReturn.reference}`,
-              createdBy: actorId,
-            },
-          });
-        }
-
-        return {
-          ...plan,
-          created: await tx.saleReturn.findUnique({
-            where: { id: saleReturn.id },
-            include: RETURN_INCLUDE,
-          }),
-        };
+    for (const r of restocks) {
+      await tx.saleReturnItem.create({
+        data: {
+          saleReturnId: saleReturn.id,
+          saleItemId: r.saleItemId,
+          inventoryBatchId: r.batchId,
+          qty: r.qty,
+          unitPrice: money(r.unitPrice),
+          refundEgp: money(r.unitPrice.mul(r.qty)),
+          unitCostEgp: r.unitCost,
+          cogsReversedEgp: r.restock ? money(r.unitCost.mul(r.qty)) : D(0),
+          restocked: r.restock,
+          lost: r.lost,
+        },
       });
 
+      if (r.restock) {
+        await tx.inventoryBatch.update({
+          where: { id: r.batchId },
+          data: {
+            remainingQty: { increment: r.qty },
+            saleableQty: { increment: r.qty },
+          },
+        });
+      }
+
+      await tx.inventoryMovement.create({
+        data: {
+          batchId: r.batchId,
+          movementType: r.restock ? 'RETURN' : 'WRITE_OFF',
+          qtyDelta: r.restock ? r.qty : D(0),
+          // The movement carries no free-text reason column; the link to
+          // the return, and the reason on it, is the reference pair.
+          referenceType: 'SALE_RETURN',
+          referenceId: saleReturn.id,
+          createdBy: actorId,
+        },
+      });
+    }
+
+    // The customer owes less. A credit note reduces the outstanding balance;
+    // cash actually leaves and is recorded as an outflow instead.
+    const outstanding = D(order.outstanding);
+    const newOutstanding =
+      refundMethod === RefundMethod.CREDIT_NOTE
+        ? outstanding.sub(refundEgp)
+        : outstanding;
+
+    const fullyReturned = await this.isFullyReturned(tx, order.id);
+
+    await tx.saleOrder.update({
+      where: { id: order.id },
+      data: {
+        outstanding: money(newOutstanding),
+        status: fullyReturned
+          ? 'RETURNED'
+          : newOutstanding.lte(0) && order.status !== 'CONFIRMED'
+            ? 'PAID'
+            : order.status,
+      },
+    });
+
+    // Revenue that is no longer earned, and the cost that comes back with it.
+    await tx.financialTransaction.create({
+      data: {
+        type: 'SALE_RETURN',
+        category: 'revenue',
+        direction: 'OUTFLOW',
+        amount: refundEgp,
+        currency: order.currency,
+        relatedType: 'SALE_RETURN',
+        relatedId: saleReturn.id,
+        reason: `Return ${saleReturn.reference} against ${order.orderNo}: ${dto.reason}`,
+        createdBy: actorId,
+      },
+    });
+
+    if (refundMethod === RefundMethod.CASH) {
+      await tx.financialTransaction.create({
+        data: {
+          type: 'REFUND_PAID',
+          category: 'refund',
+          direction: 'OUTFLOW',
+          amount: refundEgp,
+          currency: order.currency,
+          relatedType: 'SALE_RETURN',
+          relatedId: saleReturn.id,
+          reason: `Cash refunded for ${saleReturn.reference}`,
+          createdBy: actorId,
+        },
+      });
+    }
+
+    return {
+      ...plan,
+      created: await tx.saleReturn.findUnique({
+        where: { id: saleReturn.id },
+        include: RETURN_INCLUDE,
+      }),
+    };
+  }
+
+  /** The audit row, and the news to the other partners. After the commit. */
+  async announce(
+    {
+      created,
+      order,
+      refundEgp,
+      cogsReversedEgp,
+      refundMethod,
+    }: Awaited<ReturnType<ReturnsService['createWithin']>>,
+    actorId?: string,
+  ) {
+    const { reason } = created!;
     await this.audit.log({
       actorUserId: actorId,
       action: 'CREATE',
@@ -445,7 +499,7 @@ export class ReturnsService {
         refundEgp: refundEgp.toFixed(2),
         cogsReversedEgp: cogsReversedEgp.toFixed(2),
         refundMethod,
-        reason: dto.reason,
+        reason,
       },
     });
     await tellOtherPartners(
@@ -457,7 +511,7 @@ export class ReturnsService {
         reference: created!.reference,
         refundEgp,
         refundMethod,
-        reason: dto.reason,
+        reason,
         orderId: order.id,
         orderNo: order.orderNo,
         shop: created!.saleOrder.customer.displayName,
@@ -467,8 +521,6 @@ export class ReturnsService {
         })),
       }),
     );
-
-    return { data: created };
   }
 
   /**

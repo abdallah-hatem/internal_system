@@ -771,3 +771,95 @@ describe('checkout: a guest who ordered here before', () => {
     expect(screen.getByRole('button', { name: 'Place order' })).toBeDisabled();
   });
 });
+
+/** §24, 2026-12-27: what this phone did before. The buyer is told what to do, never why. */
+describe('checkout: refused for the phone it is from', () => {
+  const filled = { name: 'أحمد مصطفى', phone: '01012345678', governorate: 'CAI', city: 'مدينة نصر', line: '12 شارع عباس العقاد' };
+  const open = async (locale: 'ar' | 'en' = 'ar') => {
+    renderIntl(<CheckoutForm config={config} initial={filled} />, locale);
+    await screen.findAllByRole('link', { name: locale === 'ar' ? 'سماعة Y30' : /Y30/ });
+  };
+  // By value: refused, cash names InstaPay too.
+  const pay = (m: 'COD' | 'INSTAPAY') => screen.getAllByRole('radio').find((r) => (r as HTMLInputElement).value === m)!;
+  // Its own alert, by the button: the phone's own error is another.
+  const notice = () => document.getElementById('co-api-error');
+  const sent = (n: number) => vi.mocked(api.placeOrder).mock.calls[n]![0];
+  const noCash = () => new ApiError('COD_NOT_FOR_THIS_ORDER', 'English from the API', 400, {});
+  const tooMany = () => new ApiError('SHOP_TOO_MANY_WAITING', 'English from the API', 400, { max: 3 });
+
+  it('no cash for this order: said beside the ways to pay, InstaPay is picked, and the next press orders with it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(noCash()).mockResolvedValueOnce(placed);
+    await open();
+    await user.click(pay('COD'));
+    await user.click(placeButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent(ar.errors.COD_NOT_FOR_THIS_ORDER);
+    expect(pay('COD')).toBeDisabled();
+    expect(pay('COD').closest('label')).toHaveTextContent(ar.errors.COD_NOT_FOR_THIS_ORDER);
+    expect(pay('INSTAPAY')).toBeChecked();
+    // Nothing ordered by itself.
+    expect(api.placeOrder).toHaveBeenCalledTimes(1);
+    await user.click(placeButton());
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/order/SF-10427'));
+    expect([sent(0).paymentMethod, sent(1).paymentMethod]).toEqual(['COD', 'INSTAPAY']);
+  });
+
+  it('it is about that order from that phone: a word in the address leaves it, another phone or basket may try', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(noCash());
+    await open();
+    await user.click(pay('COD'));
+    await user.click(placeButton());
+    await waitFor(() => expect(pay('COD')).toBeDisabled());
+    await user.type(screen.getByLabelText(ar.checkout.address, { exact: false }), ' الدور 3');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(pay('COD')).toBeDisabled();
+    await user.type(screen.getByLabelText(ar.checkout.phone, { exact: false }), '{Backspace}9');
+    expect(pay('COD')).toBeEnabled();
+    await user.type(screen.getByLabelText(ar.checkout.phone, { exact: false }), '{Backspace}8');
+    expect(pay('COD')).toBeDisabled();
+    await user.click(screen.getAllByRole('button', { name: ar.product.qtyMore })[0]!);
+    expect(pay('COD')).toBeEnabled();
+  });
+
+  it.each(['ar', 'en'] as const)('neither says why (%s)', (locale) => {
+    const words = messages[locale];
+    for (const said of [words.errors.COD_NOT_FOR_THIS_ORDER, words.errors.SHOP_TOO_MANY_WAITING, words.field.tooManyWaiting]) {
+      expect(said).not.toMatch(/refus|return|before|رفض|مرتجع|سابق|من قبل/i);
+    }
+  });
+
+  it('too many waiting: said beside the phone too, with the way to their orders and to us', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(tooMany()).mockResolvedValueOnce(placed);
+    await open('en');
+    const { en } = messages;
+    const place = () => screen.getByRole('button', { name: en.checkout.place });
+    await user.click(place());
+    await waitFor(() => expect(notice()).toHaveTextContent('This phone number already has 3 orders waiting.'));
+    const phone = screen.getByLabelText(en.checkout.phone, { exact: false });
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(en.field.tooManyWaiting)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: en.checkout.waitingSee })).toHaveAttribute('href', '/track');
+    expect(screen.getByRole('link', { name: en.footer.contact })).toHaveAttribute('href', expect.stringContaining('wa.me'));
+    // How they pay was not the trouble.
+    expect(pay('COD')).toBeEnabled();
+
+    // They paid for one meanwhile: the same press again, and the same checkout, not a second one.
+    await user.click(place());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(sent(1).idempotencyKey).toBe(sent(0).idempotencyKey);
+  });
+
+  it('too many waiting is taken back as soon as the number changes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockRejectedValueOnce(tooMany());
+    await open();
+    await user.click(placeButton());
+    await waitFor(() => expect(notice()).not.toBeNull());
+    const phone = screen.getByLabelText(ar.checkout.phone, { exact: false });
+    await user.type(phone, '{Backspace}9');
+    expect(phone).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

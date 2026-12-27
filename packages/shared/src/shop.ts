@@ -64,6 +64,33 @@ export const egMobileSchema = z
   .transform(normaliseEgMobile)
   .refine((v) => EG_MOBILE_RE.test(v), { message: 'PHONE_INVALID' });
 
+/** Arabic (٠-٩) or Persian (۰-۹) digits: refused with a word, never converted (owner 2026-12-24). */
+export function hasArabicDigits(raw: string): boolean {
+  return /[\u0660-\u0669\u06f0-\u06f9]/.test(raw);
+}
+
+/**
+ * What a phone field holds after a keystroke or a paste, at checkout and in the office.
+ *
+ * - A pasted "+20 101 234 5678" / "0020…" / "20…" becomes "01012345678".
+ * - Only digits are kept; a 12th digit is never entered — the change is
+ *   refused and the previous value stays (never trimmed, or the last digit
+ *   silently falls off).
+ * - A number that cannot become an Egyptian mobile (a prefix other than 01) is
+ *   refused as soon as its second digit is typed.
+ */
+export function nextPhoneValue(previous: string, raw: string): string {
+  let v = raw.trim().replace(/^(\+20|0020)/, '0').replace(/\D/g, '');
+  if (v.startsWith('20') && v.length === 12) v = `0${v.slice(2)}`;
+  // Beside the "+20" prefix people often type the number without its 0.
+  const full = v.startsWith('1') ? `0${v}` : v;
+  if (full.length > 11) return previous;
+  if (full.length >= 1 && full[0] !== '0') return previous;
+  if (full.length >= 2 && full[1] !== '1') return previous;
+  if (full.length >= 3 && !'0125'.includes(full[2]!)) return previous;
+  return full.length === 11 ? full : v;
+}
+
 /** An order number: `SF-` and seven digits. */
 export const SHOP_ORDER_NUMBER_RE = /^SF-\d{7}$/;
 /** People leave out the SF or the dash: "3432333" and "sf3432333" are SF-3432333. Anything else is only trimmed and upper-cased. */
@@ -295,9 +322,11 @@ export type ShopPaymentMethod = z.infer<typeof shopPaymentMethodSchema>;
  * INSTAPAY: AWAITING_PAYMENT → PAYMENT_SUBMITTED → PAID → SHIPPED → DELIVERED
  *           (PAYMENT_SUBMITTED → AWAITING_PAYMENT when the office does not find the money)
  * COD:      AWAITING_CONFIRMATION → CONFIRMED → SHIPPED → DELIVERED, or SHIPPED → RETURNED (refused at the door)
- * Either:   CANCELLED (by the office, with a reason)
- * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never expires on the clock: its hold lapses and it
- *           waits for the call.
+ * Either:   CANCELLED (by the office, with a reason; a cash order also by its buyer, or by the clock after SHOP_CONFIRM_DAYS)
+ *           DELIVERED → RETURNED once all of it came back; part of it back stays DELIVERED (2026-12-27). An InstaPay
+ *           order the courier brings back or loses goes SHIPPED → RETURNED the same way: its money is with us.
+ * InstaPay: EXPIRED (no proof before the hold ran out). A cash order never does: its hold lapses and it waits
+ *           for a yes.
  *           EXPIRED → PAYMENT_SUBMITTED when the picture arrives within SHOP_LATE_PROOF_DAYS (`paidLate`), and back to
  *           EXPIRED when the office does not find that money (2026-12-24).
  */
@@ -397,6 +426,24 @@ export const publicShopOrderSchema = z.object({
   cancelMoney: z.enum(['REFUNDED', 'SENT_BACK', 'IF_SENT']).nullable(),
   /** Refused at the door (RETURNED), and the courier took the delivery fee: the buyer is told that is all they paid. */
   refusedFeePaid: z.boolean().optional(),
+  /**
+   * While RETURNED, how it ended (2026-12-27). `REFUSED`: a cash order not accepted at the door. `LOST`: the courier lost
+   * all of it on the way. `RETURNED`: it was brought back, after it was delivered or (paid by InstaPay) at the door.
+   */
+  returnedAs: z.enum(['REFUSED', 'LOST', 'RETURNED']).nullable().optional(),
+  /**
+   * What came back of it so far and the money sent back for it, the delivery fee included when it was given back. Read
+   * from the sale's returns, so one recorded by hand on the Sales page counts too. Null while nothing came back, and on
+   * an order that ended before it shipped.
+   */
+  cameBack: z
+    .object({
+      lines: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.number() })),
+      sentBackEgp: moneyStringSchema,
+      feeSentBack: z.boolean(),
+    })
+    .nullable()
+    .optional(),
   proofsSent: z.number().int(),
   timeline: z.array(z.object({ status: shopOrderStatusSchema, at: z.string() })),
 });
@@ -416,6 +463,13 @@ export const shopPaymentProofFieldsSchema = z.object({
 export const SHOP_CONFIRM_KEY_RE = /^[A-Za-z0-9]{16}$/;
 /** With no answer this long after the message, the office reads "No reply" (GUESS 2026-12-25). */
 export const SHOP_CONFIRM_REPLY_HOURS = 3;
+/** A cash order nobody confirmed this long after it was placed is cancelled by the clock (GUESS 2026-12-27). */
+export const SHOP_CONFIRM_DAYS = 7;
+/** How many orders one phone may have waiting for its buyer at a time, to pay or to confirm (GUESS 2026-12-27). */
+export const SHOP_MAX_WAITING = 3;
+/** Parcels a phone turned away at the door within so many months, from which it may not choose cash (GUESS 2026-12-27). */
+export const SHOP_NO_CASH_REFUSALS = 2;
+export const SHOP_NO_CASH_MONTHS = 12;
 
 /** POST /public/shop/orders/:number/confirmation/open. Changes nothing: WhatsApp's own preview opens links. */
 export const shopConfirmOpenSchema = z.object({ key: z.string().regex(SHOP_CONFIRM_KEY_RE) });
@@ -436,6 +490,32 @@ export const shopConfirmViewSchema = z.object({
 export type ShopConfirmView = z.infer<typeof shopConfirmViewSchema>;
 
 // ─── Office ────────────────────────────────────────────────────────────────
+
+/** How a unit came back: to the shelf, damaged, or lost. The last two are never sold again and their cost stays spent. */
+export const shopReturnConditionSchema = z.enum(['GOOD', 'DAMAGED', 'LOST']);
+export type ShopReturnCondition = z.infer<typeof shopReturnConditionSchema>;
+
+/**
+ * The statuses whose phone and address the office may still correct (§24, owner 2026-12-27): all of them before the
+ * parcel leaves. The governorate is not among what is corrected, because its delivery costs another amount.
+ */
+export const SHOP_DETAILS_OPEN: readonly ShopOrderStatus[] = [
+  'AWAITING_PAYMENT',
+  'PAYMENT_SUBMITTED',
+  'PAID',
+  'AWAITING_CONFIRMATION',
+  'CONFIRMED',
+];
+/** What a correction replaced: only the details that changed. */
+export const shopChangedDetailsSchema = z.object({
+  name: z.string().optional(),
+  phone: z.string().optional(),
+  city: z.string().optional(),
+  line: z.string().optional(),
+  /** Null: there were none. */
+  notes: z.string().nullable().optional(),
+});
+export type ShopChangedDetails = z.infer<typeof shopChangedDetailsSchema>;
 
 export const officeShopOrderSchema = publicShopOrderSchema.extend({
   /**
@@ -464,6 +544,46 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
   cashDueEgp: moneyStringSchema.nullable(),
   /** The refusal "Delivered" would meet: every unit already came back, or money was recorded on the sale by hand. */
   cashRefusal: z.enum(['SHOP_SALE_RETURNED', 'SHOP_SALE_ALREADY_PAID']).nullable(),
+  /**
+   * What "Return" and "Refused at the door" ask about: every unit still out, counting returns recorded by hand, and the
+   * delivery fee while it is with us and can be given back. `whole`: it is still with the courier, so all of it comes
+   * back at once. Null when neither can be pressed.
+   */
+  returnable: z
+    .object({
+      whole: z.boolean(),
+      lines: z.array(
+        z.object({
+          saleItemId: z.string().uuid(),
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          out: z.number(),
+        }),
+      ),
+      feeEgp: moneyStringSchema.nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Every return on its sale, oldest first, whichever page recorded it. */
+  returns: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        reference: z.string(),
+        at: z.string(),
+        lines: z.array(
+          z.object({
+            name: z.string(),
+            nameAr: z.string().nullable(),
+            qty: z.number(),
+            condition: shopReturnConditionSchema,
+          }),
+        ),
+        /** Money sent back for the goods; "0.00" when it only lowered what the sale owed. */
+        sentBackEgp: moneyStringSchema,
+      }),
+    )
+    .optional(),
   /** Cash on delivery: when a partner last sent the message asking the buyer to confirm, and who. Null until one is sent. */
   confirmAskedAt: z.string().nullable(),
   confirmAskedBy: z.string().nullable(),
@@ -472,6 +592,24 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
    * WhatsApp address that opens it. Null in a list, and when the shop's own address is not set.
    */
   confirmAsk: z.object({ text: z.string(), url: z.string().url() }).nullable(),
+  /** What else was ordered with this phone, this order left out (§24, 2026-12-27). Never told to a buyer. */
+  phonePast: z
+    .object({
+      delivered: z.number().int(),
+      /** Turned away at the door, and it was not our doing. */
+      refused: z.number().int(),
+      /** Turned away because it was faulty or our mistake, or lost by the courier: never held against the buyer. */
+      excused: z.number().int(),
+      returned: z.number().int(),
+      cancelled: z.number().int(),
+      /** InstaPay, never paid. */
+      expired: z.number().int(),
+      /** Not over yet. */
+      open: z.number().int(),
+      /** Checkout refuses it cash on delivery now (SHOP_NO_CASH_REFUSALS). */
+      noCash: z.boolean(),
+    })
+    .optional(),
   proofs: z.array(
     z.object({ id: z.string().uuid(), url: z.string(), reference: z.string().nullable(), sentAt: z.string() }),
   ),
@@ -480,12 +618,20 @@ export const officeShopOrderSchema = publicShopOrderSchema.extend({
       status: shopOrderStatusSchema,
       at: z.string(),
       by: z.string().nullable(),
+      /** The clock did it, not the buyer: a cash order nobody confirmed for SHOP_CONFIRM_DAYS. */
+      byClock: z.boolean().optional(),
       note: z.string().nullable(),
       /**
        * What the partner answered about money. On a cancellation: whether the transfer being checked had arrived.
-       * Refused at the door: whether the buyer paid the delivery fee.
+       * Refused at the door: whether the buyer paid the delivery fee. On a return: that the fee was given back too.
        */
-      money: z.enum(['SENT_BACK', 'NOT_ARRIVED', 'FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID']).nullable(),
+      money: z
+        .enum(['SENT_BACK', 'NOT_ARRIVED', 'FEE_PAID', 'FEE_NOT_OWED', 'FEE_NOT_PAID', 'FEE_GIVEN_BACK'])
+        .nullable(),
+      /** The one of `returns` this step recorded. On a DELIVERED step it means part of the order came back. */
+      returnId: z.string().uuid().nullable().optional(),
+      /** Set when a partner corrected the buyer's details here: what each of them was before. The status did not move. */
+      changedFrom: shopChangedDetailsSchema.nullable().optional(),
     }),
   ),
 });
@@ -511,18 +657,64 @@ export type ShopTodaySummary = z.infer<typeof shopTodaySummarySchema>;
 export const shopReasonSchema = z.object({ version: z.number().int(), reason: z.string().trim().min(2).max(300) });
 export const shopVersionSchema = z.object({ version: z.number().int() });
 /**
+ * POST /shop/orders/:id/details: the buyer's name, phone and address, corrected before it ships, by checkout's own
+ * rules. Every detail is sent, changed or not.
+ */
+export const shopDetailsSchema = shopVersionSchema.extend({
+  name: createShopOrderSchema.shape.buyer.shape.name,
+  phone: createShopOrderSchema.shape.buyer.shape.phone,
+  city: createShopOrderSchema.shape.address.shape.city,
+  line: createShopOrderSchema.shape.address.shape.line,
+  notes: createShopOrderSchema.shape.address.shape.notes,
+});
+export type ShopDetails = Omit<z.infer<typeof shopDetailsSchema>, 'version'>;
+export const officeShopDetailsResultSchema = z.object({
+  order: officeShopOrderSchema,
+  /**
+   * What happened to the customer its sale is on, when they had the old name or phone: corrected with the order, or
+   * left as they are because they have more than this order (`HAS_MORE`) or another customer has the new number
+   * (`NUMBER_TAKEN`). The sale never moves. Null when there was nothing to correct.
+   */
+  customer: z
+    .object({
+      outcome: z.enum(['CORRECTED', 'HAS_MORE', 'NUMBER_TAKEN']),
+      id: z.string().uuid(),
+      name: z.string(),
+      phone: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type OfficeShopDetailsResult = z.infer<typeof officeShopDetailsResultSchema>;
+/**
  * POST /shop/orders/:id/deliver. For cash on delivery `cashEgp` is the amount the partner was shown (`cashDueEgp`). A
  * return recorded on the sale meanwhile changes it, and then the press is refused (SHOP_CASH_CHANGED) rather than
  * recording a figure nobody saw. Left out, it stands for the order's total.
  */
 export const shopDeliverSchema = shopVersionSchema.extend({ cashEgp: moneyStringSchema.optional() });
+/** Units that came back, by line and condition: a line of three may be two good and one damaged. */
+export const shopReturnLinesSchema = z
+  .array(
+    z.object({
+      saleItemId: z.string().uuid(),
+      qty: z.number().int().min(1).max(1_000_000),
+      condition: shopReturnConditionSchema,
+    }),
+  )
+  .max(200);
+export type ShopReturnLine = z.infer<typeof shopReturnLinesSchema>[number];
 /**
  * POST /shop/orders/:id/returned: refused at the door. The buyer owes the delivery fee unless the item was faulty or the
  * mistake was ours (§24, owner 2026-12-26), so `fee` says what happened at the door: the courier took it, it was not
- * owed, or they would not pay. Without it the press is refused (SHOP_FEE_ANSWER_REQUIRED), unless delivery was free.
+ * owed, or they would not pay. Without it the press is refused (SHOP_FEE_ANSWER_REQUIRED), unless delivery was free or
+ * the courier lost the parcel. With free delivery `NOT_OWED` is still kept: a refusal that was our doing is never held
+ * against the phone.
+ *
+ * `lines`: the condition of every unit still out. Left out they are good, except when the fee was not owed: something was
+ * wrong with it then, so the condition is asked for (SHOP_CONDITION_REQUIRED).
  */
 export const shopReturnedSchema = shopReasonSchema.extend({
   fee: z.enum(['PAID', 'NOT_OWED', 'NOT_PAID']).optional(),
+  lines: shopReturnLinesSchema.optional(),
 });
 export type ShopRefusedFee = NonNullable<z.infer<typeof shopReturnedSchema>['fee']>;
 /**
@@ -537,4 +729,30 @@ export type ShopRefusedFee = NonNullable<z.infer<typeof shopReturnedSchema>['fee
 export const shopCancelSchema = shopReasonSchema.extend({
   refunded: z.boolean().optional(),
   moneyArrived: z.boolean().optional(),
+});
+
+/**
+ * POST /shop/orders/:id/return-quote: the money to send back for these units, worked out by the API. The page shows it
+ * and never works it out itself.
+ */
+export const shopReturnQuoteSchema = z.object({
+  /** Empty only when nothing is out any more: then it closes an order whose units were all returned by hand. */
+  lines: shopReturnLinesSchema,
+  giveFeeBack: z.boolean(),
+});
+export const shopReturnQuoteResultSchema = z.object({
+  goodsEgp: moneyStringSchema,
+  feeEgp: moneyStringSchema,
+  totalEgp: moneyStringSchema,
+});
+export type ShopReturnQuote = z.infer<typeof shopReturnQuoteResultSchema>;
+/**
+ * POST /shop/orders/:id/return (2026-12-27): a delivered order, or an InstaPay one the courier brings back or lost. The
+ * partner sends `totalEgp` of the quote back first and says so with `refunded: true` (SHOP_RETURN_SEND_MONEY without it).
+ * If the amount changed meanwhile the press is refused (SHOP_REFUND_CHANGED) and nothing is recorded.
+ */
+export const shopReturnSchema = shopReasonSchema.extend({
+  ...shopReturnQuoteSchema.shape,
+  refunded: z.boolean().optional(),
+  refundEgp: moneyStringSchema,
 });

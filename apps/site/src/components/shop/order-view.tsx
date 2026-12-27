@@ -417,10 +417,54 @@ function useStatusBody(order: PublicShopOrder): string {
       // Their money first: sent back, or how to have it sent back. A cash order had none to send.
       return order.cancelMoney ? t(`status.CANCELLEDBody${order.cancelMoney}`, { amount }) : t('status.CANCELLEDBody');
     case 'RETURNED':
+      // Paid for, or handed over: "nothing was charged" is only true of a cash order refused at the door.
+      if (order.returnedAs === 'LOST') return t(Number(order.cameBack?.sentBackEgp ?? 0) > 0 ? 'status.LOSTBodyPaid' : 'status.LOSTBody');
+      if (order.returnedAs === 'RETURNED') return t('status.RETURNEDBodyAfter');
       return order.refusedFeePaid ? t('status.RETURNEDBodyFee', { fee: `${formatAmount(order.deliveryFeeEgp)} ${locale === 'ar' ? 'ج.م' : 'EGP'}` }) : t('status.RETURNEDBody');
     default:
       return t(`status.${order.status}Body`);
   }
+}
+
+/** The status in the buyer's words. A parcel the courier lost is not "returned" to anybody. */
+function useStatusName(order: PublicShopOrder) {
+  const t = useTranslations('status');
+  return (status: ShopOrderStatus) => t(status === 'RETURNED' && order.returnedAs === 'LOST' ? 'LOST' : status);
+}
+
+/**
+ * What came back of the order and what was sent back for it (2026-12-27), whether the shop pressed Return or recorded it
+ * on the sale. Not the list of a parcel nobody received: that is the whole order, already said above it.
+ */
+function CameBack({ order }: { order: PublicShopOrder }) {
+  const t = useTranslations('order');
+  const locale = useLocale() as Locale;
+  const back = order.cameBack;
+  if (!back) return null;
+  const never = order.returnedAs === 'REFUSED' || order.returnedAs === 'LOST';
+  const paid = Number(back.sentBackEgp) > 0;
+  if (never && !paid) return null;
+  return (
+    <div className="grid gap-2 text-sm" data-testid="came-back">
+      {!never && back.lines.length > 0 && (
+        <>
+          <b>{t('cameBack')}</b>
+          <ul className="grid gap-1">
+            {back.lines.map((l, i) => (
+              <li key={i}>
+                {productName(locale, l)} <bdi className="qx">{`×${l.qty}`}</bdi>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {paid && (
+        <p>
+          {t.rich(back.feeSentBack ? 'sentBackWithFee' : 'sentBack', { amount: () => <b><Money amount={back.sentBackEgp} /></b> })}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy }: { order: PublicShopOrder; phone: string; config: OrderConfig; skew: number; onSent: (o: PublicShopOrder) => void; onRefresh: () => void; busy: boolean }) {
@@ -432,6 +476,7 @@ function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy 
   const ended = ENDED.includes(order.status);
   const final = FINAL.includes(order.status);
   const body = useStatusBody(order);
+  const statusName = useStatusName(order);
   const late = order.status === 'EXPIRED' && !!order.lateProofUntil;
   return (
     <div className="pb-4 order-page">
@@ -442,7 +487,7 @@ function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy 
           <div className="only-ph"><CopyButton value={order.number} name={t('order.copyNumber')} /></div>
         </div>
         <div className="only-ph tracking-title disp" aria-live="polite">
-          {order.status === 'AWAITING_CONFIRMATION' ? t('performance.received') : t(`status.${order.status}`)}
+          {order.status === 'AWAITING_CONFIRMATION' ? t('performance.received') : statusName(order.status)}
           <Icon name={ended ? 'warning' : order.status === 'SHIPPED' ? 'truck' : order.status === 'DELIVERED' || order.status === 'AWAITING_CONFIRMATION' ? 'checkCircle' : 'box'} />
         </div>
         <div className="only-ph order-balance">
@@ -459,9 +504,10 @@ function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy 
           <div className="card grid gap-3 status-card" data-testid="order-status">
             <p className={`flex items-center gap-2 text-lg font-extrabold ${order.status === 'AWAITING_CONFIRMATION' ? 'status-heading' : 'only-desk'}`}>
               <Icon name={ended ? 'warning' : order.status === 'DELIVERED' ? 'checkCircle' : 'box'} className={ended ? 'text-amb' : 'text-ok'} />
-              {t(`status.${order.status}`)}
+              {statusName(order.status)}
             </p>
             <p className={ended ? 'notice warn' : 'notice good'}>{body}</p>
+            <CameBack order={order} />
             {order.reason && (
               <p className="text-sm text-fg-2">
                 <b>{t('order.reasonLabel')}</b>
@@ -495,7 +541,7 @@ function StatusView({ order: read, phone, config, skew, onSent, onRefresh, busy 
             <ol className="hist">
               {[...order.timeline].reverse().map((e, i) => (
                 <li key={`${e.status}-${e.at}-${i}`}>
-                  <span>{t(`status.${e.status}`)}</span>
+                  <span>{statusName(e.status)}</span>
                   <time dateTime={e.at}>{formatDateTime(e.at, locale)}</time>
                 </li>
               ))}

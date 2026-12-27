@@ -65,7 +65,9 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const phoneDigits = useEnglishDigits();
   const [errors, setErrors] = useState<Partial<Record<CheckoutField, string>>>({});
   /** Why the order was refused. It stands until the buyer changes something: the basket, a field, how they pay. */
-  const [refusal, setRefusal] = useState<{ basket: string; text: string } | null>(null);
+  const [refusal, setRefusal] = useState<{ basket: string; text: string; code: string | null } | null>(null);
+  /** The order the API would not take cash for: this basket, from this phone. */
+  const [noCash, setNoCash] = useState<string | null>(null);
   const [change, setChange] = useState<PriceChange | null>(null);
   const changeNotice = useRef<HTMLDivElement>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -78,11 +80,13 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   // The API's figures over our own estimate: a product read a moment ago may still carry the old price.
   const basket = `${lines.map((l) => `${l.productId}:${l.qty}`).join('|')}@${input.governorate}`;
   const changed = change?.basket === basket ? change : null;
-  const apiError = refusal?.basket === basket ? refusal.text : null;
+  const refused = refusal?.basket === basket ? refusal : null;
+  const apiError = refused?.text ?? null;
+  const thisOrder = `${basket} ${input.phone}`;
   const subtotal = changed ? changed.now.goods : estimate;
   const fee = changed ? { piastres: changed.now.delivery, free: changed.now.delivery === 0 && config.freeDeliveryFromEgp !== null } : deliveryFee(config, input.governorate || null, subtotal);
   const total = changed ? changed.now.total : subtotal + (fee?.piastres ?? 0);
-  const methods = useMemo(() => paymentMethods(config, total), [config, total]);
+  const methods = useMemo(() => paymentMethods(config, total, noCash === thisOrder), [config, total, noCash, thisOrder]);
   const method = settleMethod(methods, input.paymentMethod);
   const gap = freeDeliveryGap(config, subtotal);
   const govName = config.deliveryFees.find((f) => f.governorate === input.governorate);
@@ -115,7 +119,8 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const stopped = noOrders(config);
   const payable = methods.some((m) => m.available);
   const blocked = !!stopped || (!!input.governorate && !govName) || loading || failed || lines.length === 0 || soldOut.length > 0 || !payable;
-  const over = () => t('checkout.codOver', { max: `${formatAmount(config.codMaxTotalEgp ?? '0')} ${cur}` });
+  const whyNot = (reason: 'COD_LIMIT' | 'COD_NOT_FOR_THIS_ORDER' | undefined) =>
+    reason === 'COD_NOT_FOR_THIS_ORDER' ? t('errors.COD_NOT_FOR_THIS_ORDER') : t('checkout.codOver', { max: `${formatAmount(config.codMaxTotalEgp ?? '0')} ${cur}` });
 
   /** The order as it stands, or what is wrong with it said beside its field, and where to look. */
   function check() {
@@ -243,7 +248,13 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
             return hit ? productName(locale, hit.product) : null;
           },
         });
-        setRefusal({ basket, text });
+        const code = err instanceof ApiError ? err.code : null;
+        setRefusal({ basket, text, code });
+        if (code === 'COD_NOT_FOR_THIS_ORDER') {
+          setNoCash(thisOrder);
+          // On a phone the ways to pay are a step back: they choose again there, rather than find it chosen for them.
+          if (phone) steps.move(1);
+        }
         if (err instanceof ApiError && SETTINGS_CHANGED.has(err.code)) router.refresh();
       }
       refresh();
@@ -254,6 +265,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
 
   const err = (f: CheckoutField) => {
     if (f === 'phone' && phoneDigits.asked) return t('field.englishDigits');
+    if (f === 'phone' && refused?.code === 'SHOP_TOO_MANY_WAITING') return t('field.tooManyWaiting');
     return f === 'governorate' && input.governorate && !govName ? t('field.governorate') : errors[f];
   };
   // The phone's one line for the cart. It opens by itself when something in it needs the buyer.
@@ -340,7 +352,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   const comma = locale === 'ar' ? '، ' : ', ';
   // What stands in the way of the button, said right above it.
   const why = soldOut.length > 0 ? t('cart.outOfStockBlock') : null;
-  const whyPhone = why || loading || failed ? null : input.governorate && !govName ? t('field.governorate') : payable ? null : over();
+  const whyPhone = why || loading || failed ? null : input.governorate && !govName ? t('field.governorate') : payable ? null : whyNot(methods.find((m) => !m.available)?.reason);
 
   return (
     <form className="co performance-checkout" data-step={step} onSubmit={(e) => void submit(e)} noValidate aria-describedby={apiError ? 'co-api-error' : changed ? 'co-price-changed' : undefined}>
@@ -458,7 +470,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
                 icon={<Icon name={m.method === 'INSTAPAY' ? 'phone' : 'cash'} />}
                 title={t(`checkout.${m.method}`)}
                 body={t(`checkout.${m.method}Body`)}
-                note={m.available ? null : over()}
+                note={m.available ? null : whyNot(m.reason)}
               />
             ))}
           </div>
@@ -484,10 +496,13 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
           )}
           <div className="checkout-action">
             {apiError ? (
-              <p className="notice bad" id="co-api-error" role="alert">
+              <div className="notice bad" id="co-api-error" role="alert">
                 <Icon name="warning" />
-                {apiError}
-              </p>
+                <div>
+                  <p>{apiError}</p>
+                  {refused?.code === 'SHOP_TOO_MANY_WAITING' && <WaitingWays whatsapp={config.whatsappNumber} />}
+                </div>
+              </div>
             ) : (why || whyPhone) && (
               <p className={why ? 'notice warn' : 'notice warn only-ph'} role="alert">
                 <Icon name="warning" />
@@ -517,5 +532,17 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
         </div>
       </aside>
     </form>
+  );
+}
+
+/** Too many of their orders wait: where to finish one, and who to ask when they are not theirs. */
+function WaitingWays({ whatsapp }: { whatsapp: string }) {
+  const t = useTranslations();
+  const wa = whatsappLink(whatsapp, t('checkout.waitingHelp'));
+  return (
+    <p className="mt-1 flex flex-wrap gap-x-4 font-bold">
+      <Link href="/track" className="inline-flex min-h-11 items-center underline">{t('checkout.waitingSee')}</Link>
+      {wa && <a className="inline-flex min-h-11 items-center underline" href={wa} target="_blank" rel="noopener noreferrer">{t('footer.contact')}</a>}
+    </p>
   );
 }

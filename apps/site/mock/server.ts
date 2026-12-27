@@ -214,8 +214,15 @@ export function createMockApi() {
     if (method === 'POST' && (m = path.match(/^\/__mock\/orders\/([^/]+)\/status$/))) {
       const o = orders.get(decodeURIComponent(m[1]!));
       if (!o) return notFound('shopOrder', 'Shop order not found');
-      const { status, reason, daysAgo = 0, moneySentBack = false } = (await req.json()) as { status: ShopOrderStatus; reason?: string; daysAgo?: number; moneySentBack?: boolean };
+      const { status, reason, daysAgo = 0, moneySentBack = false, returnedAs = null, cameBack = null } = (await req.json()) as {
+        status: ShopOrderStatus;
+        reason?: string;
+        daysAgo?: number;
+        moneySentBack?: boolean;
+      } & Pick<PublicShopOrder, 'returnedAs' | 'cameBack'>;
       o.status = status;
+      o.returnedAs = status === 'RETURNED' ? (returnedAs ?? 'REFUSED') : null;
+      o.cameBack = cameBack;
       o.moneySentBack = moneySentBack;
       o.expiredAt = status === 'EXPIRED' ? Date.now() - daysAgo * 86_400_000 : null;
       o.reason = reason ?? null;

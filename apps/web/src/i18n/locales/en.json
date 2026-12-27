@@ -1631,7 +1631,11 @@
     "SHOP_ORDER_CONFIRMED_BY_BUYER": "{buyer} confirmed order {number}",
     "SHOP_ORDER_CANCELLED_BY_BUYER": "{buyer} cancelled order {number}",
     "SHOP_ORDER_CONFIRM_SOLD_OUT": "{buyer} tried to confirm {number}, but {product} sold out",
-    "SHOP_PAYMENT_PROOF_LATE": "Late payment: {buyer} sent InstaPay proof for {number} after the time to pay — check the money arrived"
+    "SHOP_PAYMENT_PROOF_LATE": "Late payment: {buyer} sent InstaPay proof for {number} after the time to pay — check the money arrived",
+    "SHOP_PAYMENT_WAITING": "InstaPay payments still to check: {count}. The oldest is {number} from {buyer}",
+    "SHOP_CONFIRM_WAITING": "Cash orders still not confirmed: {count}. The oldest is {number} from {buyer}",
+    "SHOP_SHIP_WAITING": "Orders ready and still not shipped: {count}. The oldest is {number} from {buyer}",
+    "SHOP_DELIVERY_WAITING": "Shipped orders still not closed: {count}. The oldest is {number} from {buyer}"
   },
   "notificationInbox": {
     "filters": "Show",
@@ -1809,7 +1813,8 @@
       "lender": "Lender",
       "saleOrder": "Sale order",
       "allocations": "Applied to orders",
-      "refundMethod": "Refund method"
+      "refundMethod": "Refund method",
+      "city": "City"
     },
     "everyone": "Everyone",
     "systemActor": "System",
@@ -1860,7 +1865,8 @@
       "ACCOUNT_WITHDRAWAL": "<who></who> recorded a withdrawal from a partner account <rec></rec>",
       "FUNDING_TARGET": "<who></who> changed the funding target of {noun} <rec></rec>",
       "UPDATE_PROFIT_SPLIT": "<who></who> changed the profit split of {noun} <rec></rec>",
-      "other": "<who></who>: {action}, {noun} <rec></rec>"
+      "other": "<who></who>: {action}, {noun} <rec></rec>",
+      "SHOP_DETAILS_CHANGED": "<who></who> corrected the buyer's details on <rec></rec>"
     },
     "nouns": {
       "ProfitDraw": "profit taken",
@@ -2768,7 +2774,17 @@
     "ORDER_NOT_AWAITING_PAYMENT": "Order {order} is not waiting for a payment, so a proof cannot be sent for it.",
     "PROOF_EMPTY": "No file was sent.",
     "SOCIAL_LINK_INVALID": "That is not a page on {network}. Open your page there, copy its address and paste it here.",
-    "CONTACT_EMAIL_INVALID": "The store email is not a complete address, like name@example.com."
+    "CONTACT_EMAIL_INVALID": "The store email is not a complete address, like name@example.com.",
+    "SHOP_LOST_FEE_PAID": "The courier lost all of {order}, so nobody at the door paid the delivery fee. Say it was not paid, or correct the condition.",
+    "SHOP_CONDITION_REQUIRED": "Say what condition {order} came back in: something was wrong with it, so it is not taken as good.",
+    "SHOP_REFUND_CHANGED": "The money to send back for {order} is now {total} EGP: its sale changed. Check the amount and press again.",
+    "SHOP_RETURN_SEND_MONEY": "Send {total} EGP back to the buyer of {order} first, then say it was sent.",
+    "SHOP_SALE_STILL_OWES": "The sale for {order} still owes {owes} EGP, so there may be no money to send back. Record this return on the Sales page.",
+    "SHOP_RETURN_NOTHING": "Say what came back of {order}, and in what condition.",
+    "SHOP_FEE_NOT_WITH_US": "Nobody paid the delivery fee of {order}, or it was already given back.",
+    "SHOP_RETURN_WHOLE": "All of {order} comes back from the courier: say the condition of every unit still out. If the buyer kept part of it, press Delivered first.",
+    "SHOP_TOO_MANY_WAITING": "This phone already has {max} orders waiting to be paid or confirmed.",
+    "COD_NOT_FOR_THIS_ORDER": "Cash on delivery is not available for this order. Please pay by InstaPay."
   },
   "requests": {
     "tabs": {
@@ -3056,7 +3072,8 @@
       "ARCHIVE": "Archived",
       "RESTORE": "Restored",
       "FUNDING_TARGET": "Funding target set",
-      "UPDATE_PROFIT_SPLIT": "Profit split changed"
+      "UPDATE_PROFIT_SPLIT": "Profit split changed",
+      "SHOP_DETAILS_CHANGED": "Buyer's details corrected"
     },
     "entityType": {
       "ProfitDraw": "Profit taken",
@@ -3214,7 +3231,7 @@
       "CONFIRMED": "Confirmed — preparing",
       "SHIPPED": "Shipped",
       "DELIVERED": "Delivered",
-      "RETURNED": "Refused at the door",
+      "RETURNED": "Returned",
       "CANCELLED": "Cancelled",
       "EXPIRED": "Expired"
     },
@@ -4638,7 +4655,12 @@
       "reason": "Reason: {reason}",
       "loadFailed": "This order could not be loaded.",
       "actions": "Next step",
-      "noActions": "Nothing more to do on this order."
+      "noActions": "Nothing more to do on this order.",
+      "sentBack": "Sent back",
+      "cameBack": "What came back",
+      "feeSentBackToo": "The delivery fee was given back too.",
+      "feeGivenBack": "The delivery fee was given back too.",
+      "byClock": "automatically, because nobody confirmed it"
     },
     "ask": {
       "title": "Ask the buyer to confirm",
@@ -4663,7 +4685,8 @@
       "deliver": "Mark delivered",
       "deliverCod": "Delivered — cash received",
       "returned": "Refused at the door",
-      "cancel": "Cancel order"
+      "cancel": "Cancel order",
+      "return": "Return"
     },
     "back": "Back",
     "effect": {
@@ -4677,7 +4700,7 @@
       "shipPaid": "No money moves. {total} was already received by InstaPay.",
       "deliverCod": "Records {total} received in cash and marks the sale paid.",
       "deliverPaid": "No money moves. {total} was already received by InstaPay.",
-      "returned": "What the buyer has not already given back is returned on the sale and goes back on the shelf.",
+      "returned": "What has not already come back is returned on the sale. Good units go back on the shelf; damaged and lost ones do not.",
       "returnedClosed": "Everything already came back, so nothing is returned again: this only closes the order.",
       "cancelHold": "No money moves. The held units are released.",
       "cancelChecking": "No money is recorded in the books. The units go back on sale, and {buyer} is told what happened to their money.",
@@ -4685,7 +4708,8 @@
       "cancelSaleClosed": "No money moves. Everything already came back, so this only closes the order.",
       "cancelRefund": "Records a refund of {total}, sent back by InstaPay. The sale is returned and its units go back on the shelf.",
       "feeSplit": "The sale takes {subtotal} for the goods; the {fee} delivery fee is booked as other income beside it.",
-      "cashLess": "Less than the {total} it was ordered for: part of it came back, or its price was lowered."
+      "cashLess": "Less than the {total} it was ordered for: part of it came back, or its price was lowered.",
+      "return": "Records what came back on the sale, and the money you sent back for it."
     },
     "reasonLabel": "Reason — the buyer is told",
     "reasonTooShort": "Write the reason in a few words.",
@@ -4699,7 +4723,9 @@
       "NOT_PAID": "No, they would not pay",
       "required": "Say whether the buyer paid the delivery fee.",
       "recorded": "Records the {fee} delivery fee received in cash.",
-      "nothing": "No money is recorded."
+      "nothing": "No money is recorded.",
+      "lost": "The courier lost it, so no delivery fee is taken.",
+      "notTheirs": "It was faulty, or our mistake"
     },
     "moneyArrived": {
       "question": "Did the money arrive?",
@@ -4720,7 +4746,105 @@
     "reasonPh": {
       "payment-not-found": "No transfer of this amount arrived today",
       "cancel": "Buyer called to cancel; ordered by mistake",
-      "returned": "Buyer refused at the door; wrong size"
+      "returned": "Buyer refused at the door; wrong size",
+      "return": "The visor was cracked; wrong size"
+    },
+    "returnedAs": {
+      "REFUSED": "Refused at the door",
+      "LOST": "Lost by the courier"
+    },
+    "partReturned": "Part returned",
+    "cameBack": {
+      "question": "What came back?",
+      "allGood": "All of it, good",
+      "stays": "With the buyer",
+      "condition": {
+        "GOOD": "Good",
+        "DAMAGED": "Damaged",
+        "LOST": "Lost"
+      },
+      "rule": "Good units go back on the shelf. Damaged and lost ones never do, and their cost stays spent.",
+      "required": "Say what condition every unit came back in.",
+      "tooMany": "Only {out} went out and have not come back.",
+      "sayMore": "{count, plural, one {Say the condition of # more unit.} other {Say the condition of # more units.}}",
+      "allSaid": "Every unit is answered for.",
+      "withBuyer": "{count, plural, =0 {None left with the buyer.} one {# stays with the buyer.} other {# stay with the buyer.}}"
+    },
+    "returning": {
+      "record": "Record the return",
+      "whole": "It was not delivered, so all of it comes back. If the buyer kept part of it, press Mark delivered first.",
+      "nothingBack": "Say what came back.",
+      "sayEach": "Say what condition every unit came back in.",
+      "feeQuestion": "Give the {fee} delivery fee back too?",
+      "feeKeep": "No, keep it",
+      "feeGive": "Yes: faulty, or our mistake",
+      "feeRule": "It is given back when the item is faulty or the mistake is ours. Otherwise it is kept.",
+      "feeRequired": "Say whether the delivery fee is given back.",
+      "goods": "Goods",
+      "send": "To send back",
+      "sent": "I have sent {total} back to the buyer",
+      "amountLater": "The amount to send back shows here once the questions above are answered.",
+      "waitAmount": "The amount is still being worked out. Try again in a moment.",
+      "noAmount": "The amount could not be worked out. Try again."
+    },
+    "editDetails": {
+      "title": "Edit details",
+      "name": "Buyer's name",
+      "phone": "Mobile number",
+      "governorate": "Governorate",
+      "city": "City or area",
+      "line": "Full address",
+      "notes": "Notes for the courier",
+      "ph": {
+        "name": "Ahmed Mostafa",
+        "phone": "01012345678",
+        "city": "Nasr City",
+        "line": "Street, building, floor, flat",
+        "notes": "Call before arriving"
+      },
+      "governorateStays": "It cannot be changed here, because delivery to another governorate costs another amount. If it is wrong, cancel this order and ask the buyer to order again.",
+      "newPhone": "{phone} will no longer open this order, and a link already sent to it stops working.",
+      "save": "Save details",
+      "saved": "Details saved.",
+      "dismiss": "Done",
+      "corrected": "Details corrected",
+      "none": "none",
+      "before": {
+        "name": "Name before:",
+        "phone": "Phone before:",
+        "city": "City before:",
+        "line": "Address before:",
+        "notes": "Notes before:"
+      },
+      "customer": {
+        "CORRECTED": "<who></who>, the customer on its sale, was corrected too.",
+        "HAS_MORE": "<who></who>, the customer on its sale, was left as it is because they have more than this order. If the correction is theirs too, make it on their page.",
+        "NUMBER_TAKEN": "<who></who>, the customer on its sale, was left as it is because another customer already has this number."
+      },
+      "wrong": {
+        "required": "Fill this in.",
+        "tooLong": "That is too long.",
+        "name": "Write at least 2 letters.",
+        "phone": "Enter an Egyptian mobile: 11 digits starting 010, 011, 012 or 015.",
+        "englishDigits": "Write the number in English digits (0-9).",
+        "city": "Write the city or area.",
+        "line": "Write the full address, at least 5 letters.",
+        "notes": "Check the notes."
+      }
+    },
+    "phonePast": {
+      "title": "This phone before",
+      "first": "First order from this phone.",
+      "delivered": "Delivered: {count}",
+      "refused": "Refused at the door: {count}",
+      "excused": "Faulty, our mistake, or lost: {count}",
+      "returned": "Returned: {count}",
+      "cancelled": "Cancelled: {count}",
+      "expired": "Never paid: {count}",
+      "open": "Still open: {count}",
+      "noCash": "Refused {shown} times or more in {months} months: the shop does not offer this phone cash on delivery.",
+      "markRefused": "Refused before: {count}",
+      "markOthers": "Other orders: {count}"
     }
   },
   "website": {
