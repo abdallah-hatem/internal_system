@@ -12,8 +12,6 @@ import { Prisma } from '@prisma/client';
 
 /** Why an open cycle is not counted. */
 export type LeftOutReason =
-  /** The open rest of a settled cycle: its capital was fixed when it was kept open. */
-  | 'REMAINDER'
   /** A partner of today is not on it (CYC-2026-0001 before Mohammed Youssef joined). */
   | 'NOT_ALL_PARTNERS'
   /** Its profit is not shared equally, so what each puts in was agreed otherwise. */
@@ -21,14 +19,13 @@ export type LeftOutReason =
 
 /** Whether a cycle counts, from who is on it and how it splits; null when it does. */
 export function leftOutOf(args: {
-  kind: string;
   /** Today's active core partners. */
   partnerIds: string[];
   /** The core partners on the cycle. */
   onCycle: string[];
+  /** Its agreed split; for a remainder, that of the cycle it is the rest of. */
   splitIsEqual: boolean;
 }): LeftOutReason | null {
-  if (args.kind === 'REMAINDER') return 'REMAINDER';
   if (args.partnerIds.some((id) => !args.onCycle.includes(id)))
     return 'NOT_ALL_PARTNERS';
   return args.splitIsEqual ? null : 'NOT_EQUAL_SPLIT';

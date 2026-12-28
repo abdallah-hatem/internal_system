@@ -141,6 +141,10 @@ export class PartnerAccountsService {
    * owner 2026-12-28). Each cycle's cost and contributions are its own Funding
    * card's (`cycleFunding`), only added up here. Capital taken back early is
    * no longer in. Records nothing.
+   *
+   * A remainder counts like the cycle it is the rest of. Its shares were fixed
+   * when it was kept open, so it asks nobody for more here; what counts is what
+   * has arrived, and nothing has until its cycle is paid, when that one drops out.
    */
   async equalAcross() {
     const people = await this.prisma.user.findMany({
@@ -158,6 +162,9 @@ export class PartnerAccountsService {
         id: true,
         code: true,
         kind: true,
+        parent: {
+          select: { participants: { select: { customProfitPct: true } } },
+        },
         participants: {
           select: {
             id: true,
@@ -173,13 +180,12 @@ export class PartnerAccountsService {
     const read = open.map((cycle) => ({
       cycle,
       reason: leftOutOf({
-        kind: cycle.kind,
         partnerIds,
         onCycle: cycle.participants
           .filter((p) => p.participantType === 'CORE_PARTNER')
           .map((p) => p.partnerUserId ?? ''),
         splitIsEqual: agreedSplitIsEqual(
-          cycle.participants.map((p) =>
+          (cycle.parent ?? cycle).participants.map((p) =>
             p.customProfitPct === null ? null : D(p.customProfitPct),
           ),
         ),
@@ -199,6 +205,13 @@ export class PartnerAccountsService {
     const cycles = await Promise.all(
       counted.map(async (cycle) => {
         const { data: f } = await this.cycleFunding(cycle.id);
+        const arrived =
+          cycle.kind === 'REMAINDER'
+            ? await putInByParticipant(
+                this.prisma,
+                cycle.participants.map((p) => p.id),
+              )
+            : null;
         const contributed = f.participants.reduce(
           (s, p) => s.add(p.contributionEgp),
           D(0),
@@ -211,8 +224,9 @@ export class PartnerAccountsService {
             (p) => p.partnerUserId === person.id,
           )!;
           const contribution = D(
-            f.participants.find((p) => p.participantId === on.id)!
-              .contributionEgp,
+            arrived?.get(on.id) ??
+              f.participants.find((p) => p.participantId === on.id)!
+                .contributionEgp,
           );
           const back = taken
             .filter(
@@ -221,7 +235,12 @@ export class PartnerAccountsService {
             .reduce((s, d) => s.add(d.amountEgp), D(0));
           return { on, contribution, in: contribution.sub(back) };
         });
-        return { cycle, closed: f.closed || !!f.fundingLock, still, rows };
+        return {
+          cycle,
+          closed: !!arrived || f.closed || !!f.fundingLock,
+          still,
+          rows,
+        };
       }),
     );
 

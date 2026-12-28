@@ -828,8 +828,9 @@ equal agreed split, and capital goes back at settlement to whoever put it in. No
 
 | Question | Rule | Mark |
 |---|---|---|
-| Which cycles count | Every cycle not closed or cancelled, with all of today's active core partners on it and an equal agreed split. Never a remainder. So CYC-2026-0001 and its remainder, from before Mohammed Youssef, do not. The page names each open cycle left out and why. | DECIDED for cycle 1; the general rule is a GUESS |
-| A settled cycle | Drops out when it closes: everyone has their capital back. | GUESS |
+| Which cycles count | Every cycle not closed or cancelled, with all of today's active core partners on it and an equal agreed split. So CYC-2026-0001 and its remainder, from before Mohammed Youssef, do not. The page names each open cycle left out and why. | DECIDED for cycle 1; the general rule is a GUESS |
+| A remainder | Counts when all of them are on it and the cycle it is the rest of splits equally (owner 2026-12-28: "maybe we 4 are on that reminder as well"). What counts is the capital that has arrived in it, so nothing twice: it arrives when its cycle is paid, and that one drops out then. Its shares were fixed when it was kept open, so Even up never asks for more on it. | DECIDED that it counts; the rest GUESS |
+| A settled cycle | Drops out when it closes: everyone has their capital back, but for what stays in its remainder. | GUESS |
 | What a partner has in | His contributions on the counted cycles, less capital he took back early. Money recorded as paid but not yet drawn into a cycle is in his account, not in this total. | GUESS |
 | Behind | How much less he has in than the partner with the most. | GUESS |
 | Who pays next | What the counted cycles still need goes first to whoever has in least, up to the next one, then to them together, to the piastre. Nobody is asked to take money out, so a small cost may not level everyone; the rest carries to the next cost. | GUESS |

@@ -63,7 +63,6 @@ describe('evenUp — the next cost levels the partners', () => {
 
 describe('leftOutOf — which cycles count', () => {
   const on = {
-    kind: 'MAIN',
     partnerIds: ['a', 'j'],
     onCycle: ['a', 'j'],
     splitIsEqual: true,
@@ -71,9 +70,8 @@ describe('leftOutOf — which cycles count', () => {
   it('counts an equal cycle with every partner on it', () => {
     expect(leftOutOf(on)).toBeNull();
   });
-  it('leaves out a cycle from before a partner joined, a remainder and an unequal split', () => {
+  it('leaves out a cycle from before a partner joined and an unequal split', () => {
     expect(leftOutOf({ ...on, onCycle: ['a'] })).toBe('NOT_ALL_PARTNERS');
-    expect(leftOutOf({ ...on, kind: 'REMAINDER' })).toBe('REMAINDER');
     expect(leftOutOf({ ...on, splitIsEqual: false })).toBe('NOT_EQUAL_SPLIT');
   });
   it('one who left since does not leave a cycle out', () => {

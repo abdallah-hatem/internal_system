@@ -30,7 +30,7 @@ export interface EqualAcross {
   }[];
   stillToPayEgp: string;
   cycles: EqualAcrossCycle[];
-  leftOut: { cycleId: string; code: string; reason: 'REMAINDER' | 'NOT_ALL_PARTNERS' | 'NOT_EQUAL_SPLIT' }[];
+  leftOut: { cycleId: string; code: string; reason: 'NOT_ALL_PARTNERS' | 'NOT_EQUAL_SPLIT' }[];
 }
 
 export interface EqualAcrossCycle {

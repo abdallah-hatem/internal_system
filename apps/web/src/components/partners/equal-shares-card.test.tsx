@@ -31,7 +31,7 @@ const across = (): EqualAcross => ({
     { cycleId: 'c2', code: 'CYC-2', stillToPayEgp: '45600.00', evenUp: [] },
     { cycleId: 'c3', code: 'CYC-3', stillToPayEgp: '0.00', evenUp: [] },
   ],
-  leftOut: [{ cycleId: 'r', code: 'CYC-1 · R', reason: 'REMAINDER' }],
+  leftOut: [{ cycleId: 'r', code: 'CYC-1 · R', reason: 'NOT_ALL_PARTNERS' }],
 });
 
 function show(locale: 'en' | 'ar' = 'en') {

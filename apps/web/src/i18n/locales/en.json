@@ -4174,7 +4174,6 @@
     "nothingToPay": "Nothing is left to pay now. Any difference evens up on the next cost.",
     "leftOut": {
       "NOT_ALL_PARTNERS": "<cycle></cycle> is not counted: not every partner is on it.",
-      "REMAINDER": "<cycle></cycle> is not counted: it is the open rest of a settled cycle.",
       "NOT_EQUAL_SPLIT": "<cycle></cycle> is not counted: its profit is not shared equally."
     },
     "loadFailed": "Could not load the equal shares.",

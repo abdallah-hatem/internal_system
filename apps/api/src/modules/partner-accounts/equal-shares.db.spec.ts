@@ -41,7 +41,7 @@ suite('equal across cycles (Postgres)', () => {
     cost: number,
     put: Record<string, number>,
     pct: number | null = 25,
-    more: { status?: string; kind?: string } = {},
+    more: { status?: string; restOf?: string } = {},
   ) => {
     const supplier = await prisma.supplier.create({
       data: { name: `Eq ${name} ${tag}`, country: 'AE' },
@@ -55,8 +55,8 @@ suite('equal across cycles (Postgres)', () => {
         originType: 'UAE_DIRECT',
         currency: 'EGP',
         status: (more.status ?? 'PREPARING') as never,
-        kind: (more.kind ?? 'MAIN') as never,
-        parentCycleId: more.kind === 'REMAINDER' ? cycles.one : null,
+        kind: (more.restOf ? 'REMAINDER' : 'MAIN') as never,
+        parentCycleId: more.restOf ? cycles[more.restOf] : null,
         startedOn: new Date(`2026-10-0${Object.keys(cycles).length + 1}`),
         participants: {
           create: Object.entries(put).map(([who, amount]) => ({
@@ -191,11 +191,11 @@ suite('equal across cycles (Postgres)', () => {
     expect(Math.max(...all) - Math.min(...all)).toBeLessThan(0.02);
   });
 
-  it('a cancelled, a remainder or an unequal cycle moves nobody', async () => {
+  it('a cancelled or an unequal cycle, or the rest of one before joe, moves nobody', async () => {
     const before = (await read()).data.partners.map((p) => p.totalEgp);
     const put = { abdallah: 9000, shady: 0, fares: 0, joe: 0 };
     await cycle('off', 9000, put, 25, { status: 'CANCELLED' });
-    await cycle('rest', 9000, put, 25, { kind: 'REMAINDER' });
+    await cycle('rest', 9000, { abdallah: 9000 }, null, { restOf: 'one' });
     await cycle('own', 9000, put, null);
     const { data } = await read();
     expect(data.partners.map((p) => p.totalEgp)).toEqual(before);
@@ -203,11 +203,51 @@ suite('equal across cycles (Postgres)', () => {
       0,
     );
     expect(data.leftOut.find((l) => l.cycleId === cycles.rest)?.reason).toBe(
-      'REMAINDER',
+      'NOT_ALL_PARTNERS',
     );
     expect(data.leftOut.find((l) => l.cycleId === cycles.own)?.reason).toBe(
       'NOT_EQUAL_SPLIT',
     );
+  });
+
+  it('the rest of a cycle all four share counts: what arrived in it, asking nobody for more', async () => {
+    const was = (await read()).data;
+    const each = { abdallah: 1000, shady: 1000, fares: 1000, joe: 1000 };
+    // Shares by contribution, as keeping a cycle open records them.
+    const rest = await cycle('rest2', 9000, each, null, { restOf: 'two' });
+    const due = (await read()).data;
+    // Nothing has arrived until its cycle is paid: not counted twice.
+    expect(due.partners.map((p) => p.totalEgp)).toEqual(
+      was.partners.map((p) => p.totalEgp),
+    );
+    expect(due.leftOut.some((l) => l.cycleId === rest)).toBe(false);
+    const seats = await prisma.cycleParticipant.findMany({
+      where: { cycleId: rest },
+    });
+    // Everyone's share arrives but joe's.
+    for (const s of seats.filter((x) => x.partnerUserId !== ids.joe))
+      await prisma.financialTransaction.create({
+        data: {
+          type: 'CONTRIBUTION',
+          category: 'contribution',
+          direction: 'INFLOW',
+          amount: 1000,
+          currency: 'EGP',
+          reason: 'left in',
+          cycleId: rest,
+          relatedType: 'CYCLE_PARTICIPANT',
+          relatedId: s.id,
+        },
+      });
+    const now = (await read()).data;
+    const moved = (id: string) =>
+      Number(now.partners.find((p) => p.partnerUserId === id)!.totalEgp) -
+      Number(was.partners.find((p) => p.partnerUserId === id)!.totalEgp);
+    expect(moved(ids.abdallah)).toBeCloseTo(1000, 2);
+    expect(moved(ids.joe)).toBeCloseTo(0, 2);
+    expect(now.stillToPayEgp).toBe(was.stillToPayEgp);
+    const c = now.cycles.find((x) => x.cycleId === rest)!;
+    expect(c.stillToPayEgp).toBe('0.00');
   });
 
   it('capital taken back early is no longer in', async () => {
