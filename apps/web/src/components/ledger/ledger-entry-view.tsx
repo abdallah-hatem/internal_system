@@ -90,6 +90,7 @@ export function LedgerEntryView({
 
   const facts: [label: string, value: ReactNode][] = [
     [t('entryNo'), <bdi key="id" className="font-mono">{e.id}</bdi>],
+    [t('addedOn'), formatDate(e.createdAt, { includeTime: true })],
     [t('type'), typeLabel],
     [t('category'), <bdi key="category">{categoryLabel}</bdi>],
     [t('cycle'), e.cycle ? <bdi key="cycle">{e.cycle.code}</bdi> : '—'],

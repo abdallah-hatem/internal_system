@@ -1327,6 +1327,8 @@
     "by": "بواسطة",
     "relatedTo": "مرتبط بـ",
     "reason": "السبب",
+    "added": "أُضيف {date}",
+    "addedOn": "أُضيف في",
     "createdBy": "أنشأه",
     "date": "التاريخ",
     "create": "قيد جديد",

@@ -43,12 +43,13 @@ const ENTRY = {
   cycle: { id: 'c', code: 'CYC-2026-0002' },
   paidBy: { id: 'u-shady', partner: { displayName: 'Shady' } },
 };
+const list = vi.hoisted(() => ({ rows: [] as unknown[] }));
 vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string, opts?: unknown) => {
       get(url, opts);
       if (url === '/ledger/e-fuel') return Promise.resolve({ data: { data: ENTRY } });
-      if (url === '/ledger') return Promise.resolve({ data: { data: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 } } });
+      if (url === '/ledger') return Promise.resolve({ data: { data: list.rows, meta: { page: 1, pageSize: 10, total: list.rows.length, totalPages: list.rows.length ? 1 : 0 } } });
       return Promise.resolve({ data: { data: [] } });
     },
     post: vi.fn(),
@@ -74,6 +75,7 @@ beforeEach(() => {
   nav.query = 'entry=e-fuel&page=2';
   nav.replace.mockReset();
   get.mockReset();
+  list.rows = [];
 });
 afterEach(cleanup);
 
@@ -107,5 +109,14 @@ describe('the ledger opens the entry a link names', () => {
     await screen.findAllByText(en.ledger.emptyTitle);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(get).not.toHaveBeenCalledWith('/ledger/e-fuel', undefined);
+  });
+
+  it('an entry recorded late says when it was added, under its own date; the others do not', async () => {
+    nav.query = '';
+    list.rows = [ENTRY, { ...ENTRY, id: 'e-late', occurredOn: '2026-09-20' }];
+    show();
+    const added = await screen.findAllByTestId('ledger-added');
+    expect(added.map((n) => n.textContent)).toEqual(['Added Oct 8, 2026']);
+    expect(added[0].parentElement!.textContent).toContain('Sep 20, 2026');
   });
 });

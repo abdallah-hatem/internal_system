@@ -14,7 +14,7 @@ import { useServerList } from '@/lib/server-list';
 import { useApiError } from '@/lib/api-error';
 import { fetchAll } from '@/lib/list-all';
 import { Plus, Eye, Edit, RotateCcw, ArrowUpRight, ArrowDownRight } from '@/components/ui/icons';
-import { useDateFormat } from '../../../lib/dates';
+import { businessToday, useDateFormat } from '../../../lib/dates';
 import { useToast } from '../../../components/ui/toast';
 import { LedgerEntryDialog } from '@/components/ledger/LedgerEntryDialog';
 import { LedgerEditDialog } from '@/components/ledger/LedgerEditDialog';
@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { DataTable, DataTableSkeletonRow, type Column } from '@/components/ui/data-table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { addedAnotherDay, entryDate } from '@/components/ledger/entry-dates';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 
 /** A choice with how many rows it would show, once that is known. */
@@ -65,7 +66,6 @@ interface LedgerEntry {
 }
 
 /** When it happened: the day a manual entry names, else when it was written. */
-const entryDate = (e: LedgerEntry) => e.occurredOn ?? e.createdAt;
 
 /**
  * Only a hand-written entry is reversed from here; a flow's row is undone
@@ -364,6 +364,7 @@ export default function LedgerPage() {
       <dl className="space-y-3 border-y border-dashed border-border py-4 text-sm">
         {[
           [t('date'), formatDate(entryDate(e))],
+          [t('addedOn'), formatDate(e.createdAt, { includeTime: true })],
           [t('category'), categoryLabel(e.category)],
           [t('type'), typeLabel(e.type)],
           [t('cycle'), e.cycle?.code ?? '—'],
@@ -419,7 +420,16 @@ export default function LedgerPage() {
       width: '8rem',
       kind: 'value',
       className: 'text-xs text-muted-foreground',
-      cell: (e) => formatDate(entryDate(e)),
+      cell: (e) => (
+        <>
+          {formatDate(entryDate(e))}
+          {addedAnotherDay(e) && (
+            <span data-testid="ledger-added" className="mt-0.5 block text-[0.6875rem]">
+              {t('added', { date: formatDate(e.createdAt) })}
+            </span>
+          )}
+        </>
+      ),
     },
     {
       key: 'entry',
@@ -478,6 +488,7 @@ export default function LedgerPage() {
                 .then(({ items: matching }) =>
                   downloadCsv(datedFilename('ledger'), matching, [
                     { header: tc('date'), value: (e) => entryDate(e)?.slice(0, 10) ?? '' },
+                    { header: t('addedOn'), value: (e) => businessToday(new Date(e.createdAt)) },
                     { header: t('direction'), value: (e) => e.direction },
                     { header: t('category'), value: (e) => categoryLabel(e.category) },
                     { header: tc('amount'), value: (e) => e.amount },
@@ -672,7 +683,10 @@ export default function LedgerPage() {
                           )}
                         >
                           <span className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                            <span>{formatDate(entryDate(e))}</span>
+                            <span>
+                              {formatDate(entryDate(e))}
+                              {addedAnotherDay(e) && <> · {t('added', { date: formatDate(e.createdAt) })}</>}
+                            </span>
                             <bdi>{e.cycle?.code}</bdi>
                           </span>
                           <span className="min-w-0 flex-1">{description(e)}</span>
