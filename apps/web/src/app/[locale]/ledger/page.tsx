@@ -417,7 +417,8 @@ export default function LedgerPage() {
       key: 'date',
       skeleton: { kind: 'text', size: 'xs', share: 'w-20' },
       header: t('addedOn'),
-      width: '8rem',
+      // Holds the second line in Arabic ("بتاريخ 10 أغسطس 2026"), the longest it says.
+      width: '10rem',
       kind: 'value',
       className: 'text-xs text-muted-foreground',
       cell: (e) => (

@@ -101,6 +101,8 @@ test.beforeAll(async ({ request }) => {
       FOR c IN
         SELECT table_name, column_name, data_type FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name <> '_prisma_migrations'
+          -- A generated column (the ledger's day) follows the ones it is made of.
+          AND is_generated = 'NEVER'
           AND data_type IN ('timestamp without time zone', 'timestamp with time zone', 'date')
       LOOP
         -- A day either side: the app writes a date column as Cairo's day, and
