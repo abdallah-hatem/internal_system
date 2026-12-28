@@ -42,16 +42,12 @@ const PAID_BY = {
 
 /** The Ledger list's orders; the first is the default. Each ends on `id`. */
 const LEDGER_SORTS = {
-  // By the day the row shows, not the day it was recorded (owner 2026-12-28).
-  newest: [{ day: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-  oldest: [{ day: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+  // The last one recorded on top (owner 2026-12-28); `day` is by the entry's own date.
+  newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
+  day: [{ day: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
   // `amount` is always pounds, whatever was paid (§9, L6).
-  largest: [
-    { amount: 'desc' },
-    { day: 'desc' },
-    { createdAt: 'desc' },
-    { id: 'desc' },
-  ],
+  largest: [{ amount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
 } satisfies Record<
   string,
   Prisma.FinancialTransactionOrderByWithRelationInput[]

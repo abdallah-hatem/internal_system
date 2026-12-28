@@ -7,8 +7,8 @@ import type { AuditService } from '../audit/audit.service';
 import { LedgerService } from './ledger.service';
 
 /**
- * The ledger is in the order of the dates it shows (BUSINESS_LOGIC §9, owner
- * 2026-12-28): an entry recorded today for a day last month sits in last month.
+ * The order of the ledger (BUSINESS_LOGIC §9, owner 2026-12-28): the last entry
+ * recorded on top, or, asked for, by the entries' own dates.
  * Runs only against a THROWAWAY database: see expense-paid-by.db.spec.ts.
  */
 // eslint-disable-next-line no-restricted-properties -- an opt-in switch for a suite that must never run by default
@@ -65,7 +65,15 @@ suite('the order of the ledger (Postgres)', () => {
 
   const names = (rows: { reason: string | null }[]) =>
     rows.map((r) => r.reason!.replace(`${tag} `, ''));
-  const NEWEST = [
+  const RECORDED = [
+    'late-recorded',
+    'undated',
+    'near-midnight',
+    'dated-second',
+    'dated-first',
+    'big-old',
+  ];
+  const BY_DAY = [
     'undated',
     'near-midnight',
     'dated-second',
@@ -74,30 +82,33 @@ suite('the order of the ledger (Postgres)', () => {
     'big-old',
   ];
 
-  it('newest first by the day an entry shows; the same day, the last recorded first', async () => {
+  it('the last recorded is on top unless asked otherwise, whatever day it is for', async () => {
     const { data } = await ledger.findAll({ search: tag });
-    expect(names(data)).toEqual(NEWEST);
+    expect(names(data)).toEqual(RECORDED);
   });
 
   it('oldest first is the same order, turned round', async () => {
     const { data } = await ledger.findAll({ search: tag, sort: 'oldest' });
-    expect(names(data)).toEqual([...NEWEST].reverse());
+    expect(names(data)).toEqual([...RECORDED].reverse());
   });
 
-  it('largest first; equal amounts by day', async () => {
-    const { data } = await ledger.findAll({ search: tag, sort: 'largest' });
-    expect(names(data)).toEqual(['big-old', ...NEWEST.slice(0, -1)]);
+  it('by its own date; the same day, the last recorded first', async () => {
+    const { data } = await ledger.findAll({ search: tag, sort: 'day' });
+    expect(names(data)).toEqual(BY_DAY);
   });
 
-  it('page by page shows every entry once, in the same order', async () => {
+  it('page by page by date shows every entry once, in the same order', async () => {
     const seen: string[] = [];
-    for (const page of [1, 2, 3])
-      seen.push(
-        ...names(
-          (await ledger.findAll({ search: tag, page, pageSize: 2 })).data,
-        ),
-      );
-    expect(seen).toEqual(NEWEST);
+    for (const page of [1, 2, 3]) {
+      const { data } = await ledger.findAll({
+        search: tag,
+        sort: 'day',
+        page,
+        pageSize: 2,
+      });
+      seen.push(...names(data));
+    }
+    expect(seen).toEqual(BY_DAY);
   });
 
   it('an entry moved to another day moves in the list', async () => {
@@ -108,7 +119,7 @@ suite('the order of the ledger (Postgres)', () => {
       where: { id: row.id },
       data: { occurredOn: new Date('2026-03-27') },
     });
-    const { data } = await ledger.findAll({ search: tag });
+    const { data } = await ledger.findAll({ search: tag, sort: 'day' });
     expect(names(data)[0]).toBe('dated-first');
   });
 });

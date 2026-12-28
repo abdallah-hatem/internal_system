@@ -1640,7 +1640,7 @@ model FinancialTransaction {
   /// written before it existed and on rows a flow writes, which read createdAt.
   occurredOn       DateTime?            @map("occurred_on") @db.Date
   /// The day the row shows, worked out by the database: `occurredOn`, or the Cairo
-  /// day it was recorded. Never written; the list is in this order.
+  /// day it was recorded. Never written; the list can be sorted by it.
   day              DateTime?            @default(dbgenerated()) @db.Date
   /// What was actually paid, when it was not pounds: `amount` is always the
   /// pounds figure the settlement and the dashboard sum (§9, L6).

@@ -416,16 +416,16 @@ export default function LedgerPage() {
     {
       key: 'date',
       skeleton: { kind: 'text', size: 'xs', share: 'w-20' },
-      header: t('date'),
+      header: t('addedOn'),
       width: '8rem',
       kind: 'value',
       className: 'text-xs text-muted-foreground',
       cell: (e) => (
         <>
-          {formatDate(entryDate(e))}
+          {formatDate(e.createdAt)}
           {addedAnotherDay(e) && (
-            <span data-testid="ledger-added" className="mt-0.5 block text-[0.6875rem]">
-              {t('added', { date: formatDate(e.createdAt) })}
+            <span data-testid="ledger-for-day" className="mt-0.5 block text-[0.6875rem]">
+              {t('forDay', { date: formatDate(entryDate(e)) })}
             </span>
           )}
         </>
@@ -606,6 +606,7 @@ export default function LedgerPage() {
         sort={listSort(list, {
           newest: tc('sorts.newest'),
           oldest: tc('sorts.oldest'),
+          day: t('sortByDay'),
           largest: tc('sorts.largest'),
         })}
         after={
@@ -684,8 +685,8 @@ export default function LedgerPage() {
                         >
                           <span className="flex w-full items-center justify-between text-xs text-muted-foreground">
                             <span>
-                              {formatDate(entryDate(e))}
-                              {addedAnotherDay(e) && <> · {t('added', { date: formatDate(e.createdAt) })}</>}
+                              {formatDate(e.createdAt)}
+                              {addedAnotherDay(e) && <> · {t('forDay', { date: formatDate(entryDate(e)) })}</>}
                             </span>
                             <bdi>{e.cycle?.code}</bdi>
                           </span>

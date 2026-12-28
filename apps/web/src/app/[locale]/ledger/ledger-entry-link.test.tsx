@@ -111,12 +111,12 @@ describe('the ledger opens the entry a link names', () => {
     expect(get).not.toHaveBeenCalledWith('/ledger/e-fuel', undefined);
   });
 
-  it('an entry recorded late says when it was added, under its own date; the others do not', async () => {
+  it('the list shows when each entry was added; one for another day says which', async () => {
     nav.query = '';
     list.rows = [ENTRY, { ...ENTRY, id: 'e-late', occurredOn: '2026-09-20' }];
     show();
-    const added = await screen.findAllByTestId('ledger-added');
-    expect(added.map((n) => n.textContent)).toEqual(['Added Oct 8, 2026']);
-    expect(added[0].parentElement!.textContent).toContain('Sep 20, 2026');
+    const other = await screen.findAllByTestId('ledger-for-day');
+    expect(other.map((n) => n.textContent)).toEqual(['For Sep 20, 2026']);
+    expect(other[0].parentElement!.textContent).toContain('Oct 8, 2026');
   });
 });
