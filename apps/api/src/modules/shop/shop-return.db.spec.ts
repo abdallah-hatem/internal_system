@@ -696,7 +696,7 @@ dbSuite('Return on a finished shop order (Postgres)', () => {
     const taken = await prisma.financialTransaction.findFirstOrThrow({
       where: { relatedType: 'SHOP_ORDER', relatedId: part, reversalOfId: null },
     });
-    const { id: _id, createdAt: _at, ...copy } = taken;
+    const { id: _id, createdAt: _at, day: _day, ...copy } = taken;
     const twice = await prisma.financialTransaction.create({
       data: { ...copy, direction: 'OUTFLOW', reversalOfId: taken.id },
     });

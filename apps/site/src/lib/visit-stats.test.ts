@@ -87,7 +87,8 @@ describe('what is sent', () => {
     expect(of('add')[0]!.ago).toBeGreaterThanOrEqual(5000);
     expect(of('checkout')[0]).toMatchObject({ lines: [{ product: A, qty: 2 }] });
     expect(new Set(calls.map((c) => c.visit)).size).toBe(1);
-    expect(JSON.stringify(calls)).not.toContain('2026');
+    // A date or an hour; the bare year turns up in a random id now and then.
+    expect(JSON.stringify(calls)).not.toMatch(/2026-\d\d-\d\d|\d\d:\d\d:\d\d/);
     expect(vi.mocked(fetch).mock.calls[0]).toMatchObject(['http://api.test/api/v1/public/shop/visits', { method: 'POST', keepalive: true, credentials: 'omit' }]);
   });
 
