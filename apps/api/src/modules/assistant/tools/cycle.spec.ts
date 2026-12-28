@@ -151,6 +151,8 @@ function fakePrisma() {
       aggregate: () => Promise.resolve({ _sum: { exchangeDiffEgp: null } }),
     },
     // No leftovers moved between cycles in these worlds (§8, L5).
+    // Nobody recorded paying for its goods (§9, 2026-12-28).
+    costPayment: { count: () => Promise.resolve(0) },
     stockTransfer: { count: () => Promise.resolve(0) },
     // No costs carried with leftovers (§8, 2026-12-01).
     stockTransferCarriedCost: { findMany: () => Promise.resolve([]) },
