@@ -28,6 +28,8 @@ import {
   recoveredEgp,
   TRANSFER_CATEGORY,
   CARRIED_COST_CATEGORY,
+  SHIPPING_PAYMENT_CATEGORY,
+  SUPPLIER_PAYMENT_CATEGORY,
   transferNetEgp,
 } from '../../common/ledger-categories';
 import { cashPosition } from '../../common/cash-position';
@@ -2028,7 +2030,11 @@ export class AnalyticsService {
             // out, not what the cycle cost; capital taken back early is his
             // own money handed back.
             t.category !== PROFIT_DRAW_CATEGORY &&
-            t.category !== CAPITAL_BACK_CATEGORY,
+            t.category !== CAPITAL_BACK_CATEGORY &&
+            // Paying for the goods and the freight (§9, 2026-12-28): what
+            // they cost is in `purchase` already.
+            t.category !== SUPPLIER_PAYMENT_CATEGORY &&
+            t.category !== SHIPPING_PAYMENT_CATEGORY,
         )
         .reduce((sum, t) => sum.add(D(t.amount)), D(0))
         // Stock taken on from another cycle is part of what this cycle cost;

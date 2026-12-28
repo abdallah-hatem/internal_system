@@ -30,6 +30,7 @@ import { PortalModule } from './modules/portal/portal.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { OAuthModule } from './modules/oauth/oauth.module';
 import { LendersModule } from './modules/lenders/lenders.module';
+import { CostPaymentsModule } from './modules/cost-payments/cost-payments.module';
 import { PartnerAccountsModule } from './modules/partner-accounts/partner-accounts.module';
 import { ProfitDrawsModule } from './modules/profit-draws/profit-draws.module';
 import { StockTransfersModule } from './modules/stock-transfers/stock-transfers.module';
@@ -69,6 +70,7 @@ import { ShopModule } from './modules/shop/shop.module';
     AssistantModule,
     OAuthModule,
     LendersModule,
+    CostPaymentsModule,
     PartnerAccountsModule,
     ProfitDrawsModule,
     StockTransfersModule,

@@ -76,6 +76,9 @@ export const ACTION_ROLES = {
   'lender.plan': PARTNERS, //             POST /lender-financings/:id/plan
   'lender.reverseRepayment': PARTNERS, // POST /lender-repayments/:id/reverse
   'lender.cancelPlan': PARTNERS, //       POST /lender-plans/:id/cancel
+  // What the business paid for goods and shipping (§9, 2026-12-28) — CostPaymentsController
+  'costPayment.read': BOOKS_READERS, //    GET  /cycles/:id/cost-payments
+  'costPayment.record': PARTNERS, //       POST /purchases/:id/payments, /shipping/legs/:id/payments, /cost-payments/:id/undo
   // Partners' running accounts (§8, 2026-10-25) — PartnerAccountsController, CycleAccountFundingController
   'partnerAccount.read': PARTNERS, //     GET  /partner-accounts, /cycles/:id/account-funding
   'partnerAccount.advance': PARTNERS, //  POST /partner-accounts/:id/advances

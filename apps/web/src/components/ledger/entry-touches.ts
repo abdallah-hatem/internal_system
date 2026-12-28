@@ -14,17 +14,19 @@ export interface TouchingEntry {
 /** A line under "What it touches": a key of `ledger.touch`, or `paidBy` for the partner's own hint. */
 export type TouchLine =
   | 'lowersCycle' | 'raisesCycle' | 'lowers' | 'raises' | 'runningCost' | 'goodsCost' | 'capital' | 'profitPaid'
-  | 'loan' | 'sales' | 'transfer' | 'costShare' | 'undo' | 'noCash' | 'paidBy' | 'paidByUndo';
+  | 'stockReceived' | 'costPaid' | 'friendPaid' | 'loan' | 'sales' | 'transfer' | 'costShare' | 'undo' | 'noCash' | 'paidBy' | 'paidByUndo';
 
 /** Categories that move money without being income or an expense (the API's `CAPITALISED_CATEGORIES`, `SALE_CATEGORIES`). */
 const NOT_PROFIT: Record<string, TouchLine> = {
-  purchase: 'goodsCost',
+  purchase: 'stockReceived',
+  supplier_payment: 'costPaid',
+  shipping_payment: 'costPaid',
   shipping: 'goodsCost',
   contribution: 'capital',
   capital_back_early: 'capital',
   settlement: 'profitPaid',
   profit_draw: 'profitPaid',
-  lender_financing: 'loan',
+  lender_financing: 'friendPaid',
   lender_repayment: 'loan',
   revenue: 'sales',
   refund: 'sales',
@@ -34,9 +36,10 @@ const NOT_PROFIT: Record<string, TouchLine> = {
 };
 /** Money in that raises net profit without being a hand-written income. */
 const RAISES = ['supplier_refund', 'loss_refund', 'delivery_fee'];
-const NO_CASH = ['cycle_transfer', 'cycle_carried_cost', 'running_cost_share'];
+/** The API's `NOT_CASH_CATEGORIES`. */
+export const NO_CASH = ['cycle_transfer', 'cycle_carried_cost', 'running_cost_share', 'purchase', 'lender_financing'];
 
-/** No business cash moved: a move between cycles, a return's sale undone, or a partner's own pocket. */
+/** No business cash moved: goods received, a friend paying our supplier, a move between cycles, a return's sale undone, or a partner's own pocket. */
 export const movesNoCash = (e: TouchingEntry) => NO_CASH.includes(e.category) || e.type === 'SALE_RETURN' || !!e.paidBy;
 
 /**

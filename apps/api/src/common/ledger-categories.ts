@@ -68,6 +68,9 @@ export * from './manual-ledger-categories';
  *   partners bearing the cost, not the business earning or spending, and the
  *   payout row already carries the cash actually handed over, so it is not
  *   cash either (NOT_CASH_CATEGORIES).
+ * - `supplier_payment` and `shipping_payment` (§9, owner 2026-12-28) are the
+ *   business paying for goods and freight, on the day it paid. The cost is
+ *   already in the goods (`purchase`), so these are cash and never a cost.
  */
 export const CAPITALISED_CATEGORIES = [
   'purchase',
@@ -85,7 +88,19 @@ export const CAPITALISED_CATEGORIES = [
   'profit_draw',
   // Capital a participant took back before settlement (§8, 2026-11-08).
   'capital_back_early',
+  // The business paying a supplier or a shipping company (§9, 2026-12-28).
+  'supplier_payment',
+  'shipping_payment',
 ] as const;
+
+/** Goods booked in when they are received, at what they cost landed (§9). */
+export const STOCK_RECEIVED_CATEGORY = 'purchase';
+
+/** The business paid a supplier (§9, owner 2026-12-28): cash, never a cost. */
+export const SUPPLIER_PAYMENT_CATEGORY = 'supplier_payment';
+
+/** The business paid a shipping company (§9, owner 2026-12-28): cash, never a cost. */
+export const SHIPPING_PAYMENT_CATEGORY = 'shipping_payment';
 
 /** A partner's share of running costs taken from his payout (§8, L7). */
 export const RUNNING_COST_SHARE_CATEGORY = 'running_cost_share';
@@ -98,8 +113,17 @@ export const CARRIED_COST_CATEGORY = 'cycle_carried_cost';
 
 /**
  * Ledger rows that record no money moving: the business's cash is the same
- * before and after. Only a transfer between cycles today — one cycle's
- * inventory became another's, and the pair nets to zero across the business.
+ * before and after.
+ *
+ * - A transfer between cycles, and the costs carried with it: one cycle's
+ *   inventory became another's, and the pair nets to zero.
+ * - Goods received (`purchase`, owner 2026-12-28): written the day they are
+ *   counted in, weeks after they were paid for. The payment is its own row
+ *   (`supplier_payment`, `shipping_payment`); counting the arrival said the
+ *   money left on a day it did not.
+ * - A friend paying our supplier (`lender_financing`): his money, straight to
+ *   the supplier. The business's cash leaves when he is repaid
+ *   (`lender_repayment`); counting both would show it leaving twice.
  *
  * The dashboard's cash in, cash out and cash on hand leave these out, through
  * `common/cash-position.ts` (rule 11). Counting them would inflate both totals
@@ -110,6 +134,8 @@ export const NOT_CASH_CATEGORIES = [
   TRANSFER_CATEGORY,
   CARRIED_COST_CATEGORY,
   RUNNING_COST_SHARE_CATEGORY,
+  STOCK_RECEIVED_CATEGORY,
+  'lender_financing',
 ] as const;
 
 /**

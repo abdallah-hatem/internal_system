@@ -104,6 +104,8 @@ const TYPE_KEYS: Record<string, string> = {
   CAPITAL_CONTRIBUTION: 'capitalContribution',
   LENDER_FINANCING: 'lenderFinancing',
   LENDER_REPAYMENT: 'lenderRepayment',
+  SUPPLIER_PAYMENT: 'supplierPayment',
+  SHIPPING_PAYMENT: 'shippingPayment',
   STOCK_TRANSFER: 'stockTransfer',
   STOCK_TRANSFER_REVERSAL: 'stockTransferReversal',
   PROFIT_DRAW: 'profitDraw',

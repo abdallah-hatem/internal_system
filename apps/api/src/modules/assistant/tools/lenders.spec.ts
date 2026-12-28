@@ -118,6 +118,11 @@ class FakeDb {
     findMany: () => Promise.resolve([]),
   };
 
+  /** Nor anything the business paid itself (§9, 2026-12-28). */
+  costPayment = {
+    findMany: () => Promise.resolve([]),
+  };
+
   constructor() {
     for (const t of TABLES) {
       (this as unknown as Record<string, unknown>)[t] = this.model(t);

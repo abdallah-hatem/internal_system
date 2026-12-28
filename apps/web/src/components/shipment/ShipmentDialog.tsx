@@ -20,6 +20,9 @@ export const SHIPMENT_QUERY_KEYS = [
   'inventoryBatches',
   'landedCost',
   'analytics',
+  // What is still to pay of a leg, and handover freight's cash (§9, 2026-12-28).
+  'costPayments',
+  'ledger',
   'shipments',
 ];
 

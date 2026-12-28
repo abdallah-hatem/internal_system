@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PackageX, Plus, Send, Trash2, Undo2, HandCoins, Truck, Edit } from '@/components/ui/icons';
 import { legCostStart, legLeavesFrom, nextLegToAdd } from '@/components/cycles/leg-plan';
 import { MAIN_BUTTON, QUIET_BUTTON } from '@/components/cycles/money-person-card';
+import { CostPayments } from '@/components/purchases/cost-payments';
 import { HandoverSection, handoverLegStatus } from './Handovers';
 import { CardFold, LEG_BOX, LEG_CARD, LEG_TITLE, SplitBar, SplitLabels, StatusPill, type BarPart, type PillTone } from './leg-parts';
 import { ShipmentSummary, ShipmentSummarySkeleton, WaitingToCount, deliveriesToCount } from './shipment-summary';
@@ -889,6 +890,7 @@ function LegBlock({
               </div>
             </div>
           )}
+          <CostPayments cycleId={cycleId} id={leg.legId} />
           {(departs || delivers || loses || editLeg) && (
             <div className="flex flex-wrap gap-2">
               {/* While anything waits at the leg's origin, another departure

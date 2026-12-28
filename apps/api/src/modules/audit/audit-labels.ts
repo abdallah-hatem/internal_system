@@ -55,6 +55,7 @@ type Db = Pick<
   | 'category'
   | 'lender'
   | 'lenderFinancing'
+  | 'costPayment'
   | 'lenderRepayment'
   | 'lenderPlan'
   | 'shippingLeg'
@@ -376,6 +377,27 @@ const RESOLVERS: Record<string, Resolver> = {
         label: f.lender.name,
         href: `/lenders/${f.lenderId}`,
         amount: money(f.amount, f.currency),
+      }),
+    ),
+  CostPayment: async (db, ids) =>
+    keyed(
+      await db.costPayment.findMany({
+        ...asIn(ids),
+        select: {
+          id: true,
+          amount: true,
+          currency: true,
+          cycleId: true,
+          purchaseOrder: { select: { reference: true } },
+          leg: { select: { origin: true, destination: true } },
+        },
+      }),
+      (p) => ({
+        label: p.leg
+          ? `${p.leg.origin} → ${p.leg.destination}`
+          : (p.purchaseOrder?.reference ?? ''),
+        href: `/cycles/${p.cycleId}/details`,
+        amount: money(p.amount, p.currency),
       }),
     ),
   LenderRepayment: async (db, ids) =>

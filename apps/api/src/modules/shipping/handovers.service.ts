@@ -34,6 +34,11 @@ import {
   recordPartnerFreightIn,
   removePartnerFreightIn,
 } from '../../common/handover-financing';
+import {
+  STANDING_COST_PAYMENT,
+  undoCostCash,
+  writeCostCash,
+} from '../../common/cost-payments';
 import { planRecost, recost, refuseCostChange } from '../costing/leg-recost';
 import {
   assertLossNotRefunded,
@@ -714,6 +719,18 @@ export class HandoversService {
       }
 
       if (!leg.usesHandovers) {
+        // Its freight is each handover's from now on; one paid on the leg
+        // itself would be paid again on them.
+        const paidOnLeg = await tx.costPayment.count({
+          where: { legId, ...STANDING_COST_PAYMENT },
+        });
+        if (paidOnLeg > 0) {
+          throw badRequest(
+            'LEG_HAS_COST_PAYMENTS',
+            `${where(leg)} has payments recorded on it; undo them before it goes in handovers.`,
+            { leg: where(leg) },
+          );
+        }
         await tx.shippingLeg.update({
           where: { id: legId },
           data: { usesHandovers: true },
@@ -932,7 +949,7 @@ export class HandoversService {
           // His debt is dated the day he paid: it moves with the payment.
           const row = before.freightPayments.find((x) => x.id === p.id)!;
           const payer = await this.payer(tx, cycleId, row.paidByUserId, D(1));
-          await removePartnerFreightIn(
+          await this.unpayFreight(
             tx,
             p.id,
             `Handover of ${mine.handedOverOn} moved to ${day}`,
@@ -953,6 +970,17 @@ export class HandoversService {
               rate: D(row.rateToEgp),
               amountEgp: D(row.amountEgp),
               day,
+              actorId,
+            });
+          } else {
+            await this.payFreightCash(tx, {
+              cycleId,
+              paymentId: p.id,
+              day,
+              amount: D(row.amount),
+              currency: freight.currency,
+              rate: D(row.rateToEgp),
+              amountEgp: D(row.amountEgp),
               actorId,
             });
           }
@@ -1018,7 +1046,7 @@ export class HandoversService {
       }
       const toPreparing = undoReturnsToPreparing(cycle, position, id);
       for (const p of mine.payments) {
-        await removePartnerFreightIn(
+        await this.unpayFreight(
           tx,
           p.id,
           `Handover of ${mine.handedOverOn} undone`,
@@ -1097,8 +1125,64 @@ export class HandoversService {
         day: input.day,
         actorId: input.actorId,
       });
+    } else {
+      await this.payFreightCash(tx, {
+        ...input,
+        paymentId: payment.id,
+        amountEgp,
+      });
     }
     return payment;
+  }
+
+  /**
+   * Freight the business paid is cash on the day it was paid (§9, owner
+   * 2026-12-28) — an investor's too: his money came in as his contribution.
+   * What a core partner paid himself is owed to him, and is cash when repaid.
+   */
+  private payFreightCash(
+    tx: Tx,
+    p: {
+      cycleId: string;
+      paymentId: string;
+      day: string;
+      amount: Prisma.Decimal;
+      currency: string;
+      rate: Prisma.Decimal;
+      amountEgp: Prisma.Decimal;
+      actorId: string;
+    },
+  ) {
+    return writeCostCash(tx, {
+      paidFor: 'SHIPPING',
+      cycleId: p.cycleId,
+      relatedType: 'HANDOVER_FREIGHT_PAYMENT',
+      relatedId: p.paymentId,
+      amount: p.amount,
+      currency: p.currency,
+      rate: p.rate,
+      amountEgp: p.amountEgp,
+      paidOn: asDate(p.day),
+      what: 'handover freight',
+      actorId: p.actorId,
+    });
+  }
+
+  /** Take a freight payment back off the books: what is owed to a partner for it, or its cash. */
+  private async unpayFreight(
+    tx: Tx,
+    paymentId: string,
+    reason: string,
+    actorId: string,
+  ) {
+    await removePartnerFreightIn(tx, paymentId, reason, actorId);
+    await undoCostCash(
+      tx,
+      'HANDOVER_FREIGHT_PAYMENT',
+      paymentId,
+      reason,
+      actorId,
+    );
   }
 
   /**
@@ -1224,7 +1308,7 @@ export class HandoversService {
         (payer?.id ?? null) !== was.paidByUserId;
       // Nothing moved (a note): what he is owed stays as it was.
       if (moved) {
-        await removePartnerFreightIn(
+        await this.unpayFreight(
           tx,
           id,
           `Freight payment of ${positionDay(was.paidOn)} corrected`,
@@ -1253,6 +1337,17 @@ export class HandoversService {
           rate,
           amountEgp,
           day,
+          actorId,
+        });
+      } else if (moved) {
+        await this.payFreightCash(tx, {
+          cycleId,
+          paymentId: id,
+          day,
+          amount,
+          currency: mine.freightCurrency,
+          rate,
+          amountEgp,
           actorId,
         });
       }
@@ -1289,7 +1384,7 @@ export class HandoversService {
       const { cycle } = await this.loaded(tx, cycleId);
       assertOpen(cycle);
       const { leg, payment } = this.paymentIn(cycle, id);
-      await removePartnerFreightIn(
+      await this.unpayFreight(
         tx,
         id,
         `Freight payment of ${positionDay(payment.paidOn)} undone`,

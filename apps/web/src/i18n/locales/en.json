@@ -1304,7 +1304,7 @@
     "moneyIn": "Money in",
     "moneyOut": "Money out",
     "cumulative": "Cumulative cash movement",
-    "cashHint": "Cash totals exclude reversed entries, internal transfers and expenses paid by partners.",
+    "cashHint": "Cash totals exclude reversed entries, internal transfers, stock received, a friend’s payment to a supplier and expenses paid by partners. Goods and shipping count on the day the business paid for them.",
     "noCash": "No cash movement",
     "summaryUnavailable": "Cash summary unavailable",
     "all": "All",
@@ -1345,7 +1345,7 @@
     "adjustment": "Adjustment",
     "investment": "Investment",
     "settlement": "Settlement",
-    "purchaseCost": "Purchase Cost",
+    "purchaseCost": "Stock received",
     "saleRevenue": "Sale Revenue",
     "paymentReceived": "Payment Received",
     "settlementPayout": "Settlement Payout",
@@ -1415,14 +1415,19 @@
       "costShare": "It is a partner’s share of running costs, taken from a payout. No money moved.",
       "undo": "This entry undoes another one. Together they come to zero.",
       "noCash": "No money moved.",
-      "paidByUndo": "No business cash came back: the credit was taken out of {partner}’s account."
+      "paidByUndo": "No business cash came back: the credit was taken out of {partner}’s account.",
+      "stockReceived": "Cost of goods that arrived, including shipping. Not a payment made on this day.",
+      "costPaid": "The business paid for goods or shipping on this day. Their cost is already in the stock, so profit does not change.",
+      "friendPaid": "A friend paid the supplier with their own money. No business cash moved; it leaves when they are repaid."
     },
     "paidByTag": "Paid by {partner}",
     "capitalBackEarly": "Capital taken back early",
     "capitalBackEarlyReversal": "Capital taken back undone",
     "reverseTitle": "Reverse this entry?",
     "reverseStops": "<amount></amount> no longer counts in any total.",
-    "reverseStays": "The entry and its undo, both in the ledger."
+    "reverseStays": "The entry and its undo, both in the ledger.",
+    "supplierPayment": "Supplier paid",
+    "shippingPayment": "Shipping paid"
   },
   "settlements": {
     "title": "Settlements",
@@ -1965,7 +1970,8 @@
       "SiteSettings": "the website settings",
       "WebsiteInquiry": "a website inquiry",
       "ShopOrder": "a shop order",
-      "ShopSettings": "the shop settings"
+      "ShopSettings": "the shop settings",
+      "CostPayment": "a payment for goods or shipping"
     }
   },
   "settings": {
@@ -2397,7 +2403,8 @@
       "stockDamage": "Damage",
       "remainder": "Remainder",
       "shopVisit": "Visit",
-      "shopOrder": "Shop order"
+      "shopOrder": "Shop order",
+      "costPayment": "Payment"
     },
     "generic": "Something went wrong. Please try again.",
     "ACCOUNT_INACTIVE": "This account is not active.",
@@ -2845,7 +2852,15 @@
     "SHOP_FEE_NOT_WITH_US": "Nobody paid the delivery fee of {order}, or it was already given back.",
     "SHOP_RETURN_WHOLE": "All of {order} comes back from the courier: say the condition of every unit still out. If the buyer kept part of it, press Delivered first.",
     "SHOP_TOO_MANY_WAITING": "This phone already has {max} orders waiting to be paid or confirmed.",
-    "COD_NOT_FOR_THIS_ORDER": "Cash on delivery is not available for this order. Please pay by InstaPay."
+    "COD_NOT_FOR_THIS_ORDER": "Cash on delivery is not available for this order. Please pay by InstaPay.",
+    "COST_PAYMENT_EXCEEDS_UNPAID": "Only {toPay} {currency} of {what} is still to pay, so {asked} cannot be paid on it.",
+    "COST_PAYMENT_CANCELLED": "{what} is cancelled; nothing is paid on it.",
+    "COST_PAYMENT_ALREADY_UNDONE": "This payment was already undone.",
+    "LEG_PAID_BY_HANDOVER": "{leg} goes in handovers; record the payment on the handover.",
+    "LEG_HAS_COST_PAYMENTS": "{leg} has payments recorded on it; undo them before it goes in handovers.",
+    "LEG_COST_BELOW_PAID": "{paid} {currency} was already paid of {leg}; its cost cannot be less, or in another currency. Undo the payment first.",
+    "CYCLE_HAS_COST_PAYMENTS": "Cycle {cycle} has payments to a supplier or a shipping company; undo them before cancelling it.",
+    "FINANCING_ALREADY_PAID": "The business already paid {paid} EGP of cycle {cycle}, so a friend can have paid {available} EGP at most, not {amount}."
   },
   "requests": {
     "tabs": {
@@ -3093,7 +3108,9 @@
       "LENDER_REPAYMENT": "Repayment to a friend",
       "STOCK_TRANSFER": "Leftovers moved between cycles",
       "SAMPLES_ORDER": "Samples order",
-      "STOCK_DAMAGE": "Damaged in storage"
+      "STOCK_DAMAGE": "Damaged in storage",
+      "COST_PAYMENT": "Payment to a supplier or shipping company",
+      "HANDOVER_FREIGHT_PAYMENT": "Handover freight payment"
     },
     "auditAction": {
       "PROFIT_DRAW": "Profit taken",
@@ -3185,7 +3202,8 @@
       "SiteSettings": "Website settings",
       "WebsiteInquiry": "Website inquiry",
       "ShopOrder": "Shop order",
-      "ShopSettings": "Shop settings"
+      "ShopSettings": "Shop settings",
+      "CostPayment": "Payment for goods or shipping"
     },
     "dateField": {
       "PROFIT_DRAWN": "The date profit was taken",
@@ -3210,7 +3228,8 @@
       "MONEY_TAKEN": "The date money was taken from a cycle",
       "FREIGHT_PAID": "The date freight was paid",
       "INVESTOR_EXITED": "The date an investor was paid out",
-      "STOCK_DAMAGED": "The date goods were found damaged"
+      "STOCK_DAMAGED": "The date goods were found damaged",
+      "COST_PAID": "The date a supplier or a shipping company was paid"
     },
     "country": {
       "CN": "China",
@@ -3246,7 +3265,7 @@
       "other_income": "Other income",
       "interest": "Interest",
       "income_other": "Other",
-      "purchase": "Purchase",
+      "purchase": "Stock received",
       "shipping": "Shipping",
       "settlement": "Settlement payout",
       "contribution": "Capital",
@@ -3259,7 +3278,9 @@
       "cycle_transfer": "Leftovers moved between cycles",
       "running_cost_share": "Partner’s share of running costs",
       "capital_back_early": "Capital taken back before settlement",
-      "cycle_carried_cost": "Costs carried with leftovers"
+      "cycle_carried_cost": "Costs carried with leftovers",
+      "supplier_payment": "Supplier paid",
+      "shipping_payment": "Shipping paid"
     },
     "ledgerKind": {
       "EXPENSE": "an expense",
@@ -5471,5 +5492,34 @@
       "tooLong": "At most {max} characters.",
       "fee": "A fee in EGP, up to two decimals."
     }
+  },
+  "costPayments": {
+    "titleOrder": "Paid to the supplier",
+    "titleLeg": "Paid for shipping",
+    "record": "Record payment",
+    "recordOrder": "Record supplier payment",
+    "recordLeg": "Record shipping payment",
+    "recordHint": "<name></name>: <amount></amount> still to pay",
+    "amount": "Amount paid",
+    "lessLeavesRest": "Less than {amount} leaves the rest to pay.",
+    "paidOn": "Day it was paid",
+    "rateFor": "Rate for 1 {currency}",
+    "rateLabel": "Rate you got",
+    "paidAll": "Paid in full",
+    "toPay": "<amount></amount> to pay",
+    "friendPaid": "A friend paid <amount></amount>. You repay them instead.",
+    "none": "No payment recorded yet.",
+    "atRate": "at {rate}",
+    "undo": "Undo",
+    "undoLabel": "Undo the payment of {date}",
+    "undoTitle": "Undo this payment?",
+    "undoStops": "It stops counting as money paid out on {date}.",
+    "undoStays": "The cost of the goods and every profit stay as they are.",
+    "recorded": "Payment recorded",
+    "undone": "Payment undone",
+    "recordFailed": "The payment was not recorded.",
+    "undoFailed": "The payment was not undone.",
+    "amountRequired": "Say how much was paid.",
+    "loadFailed": "Payments could not be loaded."
   }
 }

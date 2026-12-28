@@ -1247,6 +1247,12 @@ export function fakePrisma(db: Store) {
         });
       },
     },
+    /** Nobody recorded paying for anything in these worlds (§9, 2026-12-28). */
+    costPayment: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+      count: () => Promise.resolve(0),
+      findMany: () => Promise.resolve([]),
+    },
     supplierRefund: {
       create: ({ data }: Row) => {
         const row = {

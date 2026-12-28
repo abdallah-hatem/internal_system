@@ -103,7 +103,7 @@ export function useFinancingLabel() {
 export function useRefreshLenderData() {
   const qc = useQueryClient();
   return () => {
-    for (const key of [['lenders'], ['lender'], ['financing'], ['analytics'], ['landedCost'], ['ledger']]) {
+    for (const key of [['lenders'], ['lender'], ['financing'], ['analytics'], ['landedCost'], ['ledger'], ['costPayments']]) {
       void qc.invalidateQueries({ queryKey: key });
     }
   };

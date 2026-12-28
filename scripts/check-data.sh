@@ -998,6 +998,38 @@ SQL
 CHECKS="$CHECKS
   UNION ALL SELECT 40.5, 'shop payment proof whose file is not on disk', ${MISSING_PROOFS}::bigint"
 
+# Cash by the day it was paid (BUSINESS_LOGIC §9, 2026-12-28): each payment for
+# goods or freight has its ledger row, for its own amount, on its own day.
+CHECKS="$CHECKS
+  UNION ALL SELECT 41, 'payment for goods or freight without its own cash row', count(*)
+    FROM cost_payments p LEFT JOIN financial_transactions t ON t.id = p.ledger_transaction_id
+    WHERE t.id IS NULL OR t.amount <> p.amount_egp OR t.occurred_on <> p.paid_on OR t.direction <> 'OUTFLOW'
+      OR t.cycle_id IS DISTINCT FROM p.cycle_id
+  UNION ALL SELECT 41.1, 'undone payment for goods or freight still counted as cash', count(*)
+    FROM cost_payments p LEFT JOIN financial_transactions u ON u.id = p.undo_transaction_id
+    WHERE (p.undone_at IS NULL) <> (p.undo_transaction_id IS NULL)
+      OR (p.undone_at IS NOT NULL AND u.reversal_of_id IS DISTINCT FROM p.ledger_transaction_id)
+  UNION ALL SELECT 41.2, 'payment for goods or freight dated in the future', count(*)
+    FROM cost_payments WHERE paid_on > (now() AT TIME ZONE 'Africa/Cairo')::date
+  UNION ALL SELECT 41.3, 'payment for goods or freight whose pounds are not its amount at its rate', count(*)
+    FROM cost_payments WHERE amount_egp <> round(amount * rate_to_egp, 2)
+  UNION ALL SELECT 41.4, 'purchase order paid more than it costs', count(*) FROM (
+    SELECT o.id FROM purchase_orders o JOIN cost_payments p ON p.purchase_order_id = o.id AND p.undone_at IS NULL
+    GROUP BY o.id HAVING sum(p.amount) > round((SELECT coalesce(sum(i.line_total), 0) FROM purchase_order_items i WHERE i.purchase_order_id = o.id), 2)) x
+  UNION ALL SELECT 41.5, 'shipping leg paid more than it costs', count(*) FROM (
+    SELECT l.id FROM shipping_legs l JOIN cost_payments p ON p.leg_id = l.id AND p.undone_at IS NULL
+    GROUP BY l.id, l.amount HAVING sum(p.amount) > round(l.amount, 2)) x
+  UNION ALL SELECT 41.6, 'cash row of a payment that does not exist', count(*)
+    FROM financial_transactions t
+    WHERE (t.related_type = 'COST_PAYMENT' AND NOT EXISTS (SELECT 1 FROM cost_payments p WHERE p.id = t.related_id))
+  UNION ALL SELECT 41.7, 'handover freight the business paid without its cash row', count(*)
+    FROM handover_freight_payments p
+    WHERE NOT EXISTS (SELECT 1 FROM lender_financings f WHERE f.freight_payment_id = p.id AND f.removed_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM financial_transactions t
+        WHERE t.related_type = 'HANDOVER_FREIGHT_PAYMENT' AND t.related_id = p.id AND t.reversal_of_id IS NULL
+          AND t.amount = p.amount_egp AND t.occurred_on = p.paid_on
+          AND NOT EXISTS (SELECT 1 FROM financial_transactions u WHERE u.reversal_of_id = t.id))"
+
 docker exec -i "$CONTAINER" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 <<SQL
 \pset border 2
 SELECT check_name, count FROM ($CHECKS) checks ORDER BY ord;

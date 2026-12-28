@@ -90,6 +90,7 @@ export const DATE_FIELDS = {
   MONEY_TAKEN: 'The date money was taken from a cycle',
   INVESTOR_EXITED: 'The date an investor was paid out',
   FREIGHT_PAID: 'The date freight was paid',
+  COST_PAID: 'The date a supplier or a shipping company was paid',
   STOCK_DAMAGED: 'The date goods were found damaged',
 } as const;
 export type DateField = keyof typeof DATE_FIELDS;

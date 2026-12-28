@@ -137,28 +137,64 @@ describe('cash on hand and a sale return', () => {
   });
 });
 
+describe('cash by the day it was paid (§9, owner 2026-12-28)', () => {
+  const row = (
+    type: string,
+    category: string,
+    direction: Row['direction'],
+    amount: number,
+  ): Row => ({ type, category, direction, amount });
+
+  it('goods arriving are not money out; paying the supplier and the shipping company is', async () => {
+    const arrival = row('PURCHASE_COST', 'purchase', 'OUTFLOW', 700);
+    expect(await onHand([PAID_IN, arrival])).toEqual({
+      in: '1000.00',
+      out: '0.00',
+      onHand: '1000.00',
+    });
+    expect(
+      await onHand([
+        PAID_IN,
+        arrival,
+        row('SUPPLIER_PAYMENT', 'supplier_payment', 'OUTFLOW', 500),
+        row('SHIPPING_PAYMENT', 'shipping_payment', 'OUTFLOW', 150),
+      ]),
+    ).toEqual({ in: '1000.00', out: '650.00', onHand: '350.00' });
+  });
+
+  it('a friend paying our supplier is not our cash; repaying him is, once', async () => {
+    expect(
+      await onHand([
+        PAID_IN,
+        row('LENDER_FINANCING', 'lender_financing', 'INFLOW', 700),
+        row('LENDER_REPAYMENT', 'lender_repayment', 'OUTFLOW', 720),
+      ]),
+    ).toEqual({ in: '1000.00', out: '720.00', onHand: '280.00' });
+  });
+});
+
 describe('cash and an entry that was undone (owner, 2026-10-17)', () => {
-  // Production, 16 Oct: a lender's payment entered at 6,509.86 AED (90,161.56),
+  // Production, 16 Oct: a payment entered at 6,509.86 AED (90,161.56),
   // undone, and entered again at the full 8,302.60 AED (114,991.01).
   const first: Row = {
     id: 'f1',
-    type: 'LENDER_FINANCING',
-    category: 'lender_financing',
+    type: 'PAYMENT',
+    category: 'revenue',
     direction: 'INFLOW',
     amount: 90161.56,
   };
   const undo: Row = {
     id: 'u1',
-    type: 'LENDER_FINANCING',
-    category: 'lender_financing',
+    type: 'PAYMENT',
+    category: 'revenue',
     direction: 'OUTFLOW',
     amount: 90161.56,
     reversalOfId: 'f1',
   };
   const again: Row = {
     id: 'f2',
-    type: 'LENDER_FINANCING',
-    category: 'lender_financing',
+    type: 'PAYMENT',
+    category: 'revenue',
     direction: 'INFLOW',
     amount: 114991.01,
   };

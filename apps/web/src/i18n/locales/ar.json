@@ -1304,7 +1304,7 @@
     "moneyIn": "الوارد",
     "moneyOut": "الصادر",
     "cumulative": "صافي الحركة النقدية التراكمي",
-    "cashHint": "تستبعد الإجماليات النقدية القيود المعكوسة والتحويلات الداخلية والمصروفات التي دفعها الشركاء.",
+    "cashHint": "لا تشمل إجماليات النقد القيود المعكوسة والتحويلات الداخلية والبضاعة المستلمة وما دفعه صديق للمورد والمصروفات التي دفعها الشركاء. تُحسب البضاعة والشحن في اليوم الذي دفع فيه النشاط ثمنهما.",
     "noCash": "لا توجد حركة نقدية",
     "summaryUnavailable": "تعذر تحميل ملخص النقدية",
     "all": "الكل",
@@ -1345,7 +1345,7 @@
     "adjustment": "تعديل",
     "investment": "استثمار",
     "settlement": "تسوية",
-    "purchaseCost": "تكلفة الشراء",
+    "purchaseCost": "بضاعة مستلمة",
     "saleRevenue": "إيرادات المبيعات",
     "paymentReceived": "دفعة مستلمة",
     "settlementPayout": "صرف التسوية",
@@ -1415,14 +1415,19 @@
       "costShare": "هو حصة شريك من تكاليف التشغيل، خُصمت من توزيعه. لم يتحرك أي مال.",
       "undo": "هذا القيد يعكس قيدًا آخر، ومجموعهما صفر.",
       "noCash": "لم يتحرك أي مال.",
-      "paidByUndo": "لم يعد نقد إلى النشاط: خُصم المبلغ من حساب {partner}."
+      "paidByUndo": "لم يعد نقد إلى النشاط: خُصم المبلغ من حساب {partner}.",
+      "stockReceived": "تكلفة بضاعة وصلت، شاملة الشحن. وليست دفعة سُددت في هذا اليوم.",
+      "costPaid": "دفع النشاط ثمن بضاعة أو شحن في هذا اليوم. تكلفتها محسوبة في المخزون من قبل، فلا يتغير الربح.",
+      "friendPaid": "دفع صديق للمورد من ماله. لم يتحرك نقد من النشاط، ويخرج النقد عند السداد له."
     },
     "paidByTag": "دفعه {partner}",
     "capitalBackEarly": "استرداد رأس مال مبكر",
     "capitalBackEarlyReversal": "إلغاء استرداد رأس مال",
     "reverseTitle": "عكس هذا القيد؟",
     "reverseStops": "<amount></amount> لن يُحتسب في أي إجمالي.",
-    "reverseStays": "القيد وعكسه، كلاهما في الدفتر."
+    "reverseStays": "القيد وعكسه، كلاهما في الدفتر.",
+    "supplierPayment": "دفعة لمورد",
+    "shippingPayment": "دفعة شحن"
   },
   "settlements": {
     "title": "التسويات",
@@ -1965,7 +1970,8 @@
       "SiteSettings": "إعدادات الموقع",
       "WebsiteInquiry": "استفسار من الموقع",
       "ShopOrder": "طلب المتجر",
-      "ShopSettings": "إعدادات المتجر"
+      "ShopSettings": "إعدادات المتجر",
+      "CostPayment": "دفعة لبضاعة أو شحن"
     }
   },
   "settings": {
@@ -2397,7 +2403,8 @@
       "stockDamage": "التلف",
       "remainder": "البقية",
       "shopVisit": "الزيارة",
-      "shopOrder": "طلب المتجر"
+      "shopOrder": "طلب المتجر",
+      "costPayment": "الدفعة"
     },
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
     "ACCOUNT_INACTIVE": "هذا الحساب غير مُفعّل.",
@@ -2845,7 +2852,15 @@
     "SHOP_FEE_NOT_WITH_US": "لم تُدفع رسوم توصيل {order} أصلًا، أو أُعيدت من قبل.",
     "SHOP_RETURN_WHOLE": "يعود {order} كله من المندوب: حدّد حالة كل قطعة لم تعد بعد. إذا احتفظ المشتري بجزء منه، فاضغط «تم التسليم» أولًا.",
     "SHOP_TOO_MANY_WAITING": "لدى هذا الرقم {max} طلبات تنتظر الدفع أو التأكيد.",
-    "COD_NOT_FOR_THIS_ORDER": "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى الدفع عبر إنستاباي."
+    "COD_NOT_FOR_THIS_ORDER": "الدفع عند الاستلام غير متاح لهذا الطلب. يُرجى الدفع عبر إنستاباي.",
+    "COST_PAYMENT_EXCEEDS_UNPAID": "المتبقي للدفع من {what} هو {toPay} {currency} فقط، فلا يمكن دفع {asked}.",
+    "COST_PAYMENT_CANCELLED": "{what} ملغى، فلا يُدفع عليه شيء.",
+    "COST_PAYMENT_ALREADY_UNDONE": "أُلغيت هذه الدفعة من قبل.",
+    "LEG_PAID_BY_HANDOVER": "تُشحن {leg} على تسليمات؛ سجّل الدفعة على التسليم.",
+    "LEG_HAS_COST_PAYMENTS": "على {leg} دفعات مسجلة؛ ألغها قبل تحويلها إلى تسليمات.",
+    "LEG_COST_BELOW_PAID": "دُفع من {leg} مبلغ {paid} {currency}؛ لا يمكن أن تقل تكلفتها عنه أو تكون بعملة أخرى. ألغِ الدفعة أولًا.",
+    "CYCLE_HAS_COST_PAYMENTS": "في الدورة {cycle} دفعات لمورد أو شركة شحن؛ ألغها قبل إلغاء الدورة.",
+    "FINANCING_ALREADY_PAID": "دفع النشاط {paid} جنيه من الدورة {cycle}، فأقصى ما يكون صديق قد دفعه {available} جنيه، لا {amount}."
   },
   "requests": {
     "tabs": {
@@ -3093,7 +3108,9 @@
       "LENDER_REPAYMENT": "سداد لصديق",
       "STOCK_TRANSFER": "نقل بضاعة متبقية بين الدورات",
       "SAMPLES_ORDER": "طلب عينات",
-      "STOCK_DAMAGE": "تلف في المخزن"
+      "STOCK_DAMAGE": "تلف في المخزن",
+      "COST_PAYMENT": "دفعة لمورد أو شركة شحن",
+      "HANDOVER_FREIGHT_PAYMENT": "دفعة شحن تسليم"
     },
     "auditAction": {
       "PROFIT_DRAW": "سحب أرباح",
@@ -3185,7 +3202,8 @@
       "SiteSettings": "إعدادات الموقع",
       "WebsiteInquiry": "استفسار من الموقع",
       "ShopOrder": "طلب المتجر",
-      "ShopSettings": "إعدادات المتجر"
+      "ShopSettings": "إعدادات المتجر",
+      "CostPayment": "دفعة لبضاعة أو شحن"
     },
     "dateField": {
       "PROFIT_DRAWN": "تاريخ سحب الأرباح",
@@ -3210,7 +3228,8 @@
       "MONEY_TAKEN": "تاريخ سحب الأموال من الدورة",
       "FREIGHT_PAID": "تاريخ سداد الشحن",
       "INVESTOR_EXITED": "تاريخ صرف مستحقات المستثمر",
-      "STOCK_DAMAGED": "تاريخ اكتشاف تلف البضاعة"
+      "STOCK_DAMAGED": "تاريخ اكتشاف تلف البضاعة",
+      "COST_PAID": "تاريخ الدفع لمورد أو شركة شحن"
     },
     "country": {
       "CN": "الصين",
@@ -3246,7 +3265,7 @@
       "other_income": "دخل آخر",
       "interest": "فوائد",
       "income_other": "أخرى",
-      "purchase": "شراء",
+      "purchase": "بضاعة مستلمة",
       "shipping": "شحن",
       "settlement": "صرف التسوية",
       "contribution": "رأس مال",
@@ -3259,7 +3278,9 @@
       "cycle_transfer": "بضاعة متبقية نُقلت بين الدورات",
       "running_cost_share": "حصة الشريك من المصروفات العامة",
       "capital_back_early": "رأس مال استُرد قبل التسوية",
-      "cycle_carried_cost": "تكاليف نُقلت مع البضاعة المتبقية"
+      "cycle_carried_cost": "تكاليف نُقلت مع البضاعة المتبقية",
+      "supplier_payment": "دفعة لمورد",
+      "shipping_payment": "دفعة شحن"
     },
     "ledgerKind": {
       "EXPENSE": "مصروفًا",
@@ -5471,5 +5492,34 @@
       "tooLong": "بحد أقصى {max} حرفًا.",
       "fee": "رسوم بالجنيه، حتى رقمين عشريين."
     }
+  },
+  "costPayments": {
+    "titleOrder": "المدفوع للمورد",
+    "titleLeg": "المدفوع للشحن",
+    "record": "تسجيل دفعة",
+    "recordOrder": "تسجيل دفعة للمورد",
+    "recordLeg": "تسجيل دفعة شحن",
+    "recordHint": "<name></name>: متبقٍ للدفع <amount></amount>",
+    "amount": "المبلغ المدفوع",
+    "lessLeavesRest": "أقل من {amount} يُبقي الباقي للدفع.",
+    "paidOn": "يوم الدفع",
+    "rateFor": "سعر 1 {currency}",
+    "rateLabel": "السعر الذي حصلت عليه",
+    "paidAll": "مدفوع بالكامل",
+    "toPay": "متبقٍ للدفع <amount></amount>",
+    "friendPaid": "دفع صديق <amount></amount>، وتسددها له بدلًا من ذلك.",
+    "none": "لم تُسجَّل أي دفعة بعد.",
+    "atRate": "بسعر {rate}",
+    "undo": "إلغاء الدفعة",
+    "undoLabel": "إلغاء دفعة {date}",
+    "undoTitle": "إلغاء هذه الدفعة؟",
+    "undoStops": "لن تُحسب مالًا مدفوعًا في {date}.",
+    "undoStays": "تبقى تكلفة البضاعة وكل الأرباح كما هي.",
+    "recorded": "سُجّلت الدفعة",
+    "undone": "أُلغيت الدفعة",
+    "recordFailed": "لم تُسجَّل الدفعة.",
+    "undoFailed": "لم تُلغَ الدفعة.",
+    "amountRequired": "اكتب المبلغ المدفوع.",
+    "loadFailed": "تعذر تحميل الدفعات."
   }
 }

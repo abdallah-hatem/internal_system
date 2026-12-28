@@ -292,9 +292,9 @@ test('an address the shop does not have answers 404, not 200, in both languages'
     expect(res?.status(), path).toBe(404);
     await expect(page.locator('.center-page .big'), path).toHaveText('404');
   }
-  // Outside a language: sent to /ar first, then the same 404.
+  // Outside a language: sent to /en first (the default since 2026-12-28), then the same 404.
   const res = await page.goto('/no-such-page-here');
-  expect(page.url()).toMatch(/\/ar\/no-such-page-here$/);
+  expect(page.url()).toMatch(/\/en\/no-such-page-here$/);
   expect(res?.status()).toBe(404);
   expect(scriptErrors).toEqual([]);
 });

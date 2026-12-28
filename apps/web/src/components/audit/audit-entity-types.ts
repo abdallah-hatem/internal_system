@@ -17,7 +17,7 @@ export const AUDIT_ENTITY_TYPES = [
   // Stock
   'InventoryBatch', 'StockTransfer', 'StockDamage', 'CycleRemainder',
   // Money
-  'FinancialTransaction', 'Settlement', 'Lender', 'LenderFinancing', 'LenderRepayment', 'LenderPlan',
+  'FinancialTransaction', 'Settlement', 'Lender', 'LenderFinancing', 'LenderRepayment', 'LenderPlan', 'CostPayment',
   'CurrencyRate', 'PartnerAccountMovement', 'ProfitDraw',
   // Catalogue and contacts
   'Product', 'Category', 'Supplier', 'Provider',

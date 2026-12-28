@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CostingService } from '../costing/costing.service';
 import { assertFundingOpen } from '../../common/funding-lock';
+import { businessPaidAtCostEgp } from '../../common/cost-payments';
 import { badRequest, notFound } from '../../common/api-error';
 import { formatMoney } from '../../common/money';
 import { isUuid } from '../../common/uuid';
@@ -108,6 +109,8 @@ export class LendersService {
   private async cycleRoom(cycleId: string) {
     const cost = await this.costing.cycleCost(cycleId);
     const financedEgp = await cycleFinancedEgp(this.prisma, cycleId);
+    // What the business paid itself a friend did not pay too (§9, 2026-12-28).
+    const paidEgp = await businessPaidAtCostEgp(this.prisma, cycleId);
     return {
       cycleGoodsEgp: m2(cost.goodsEgp),
       cycleShippingEgp: m2(cost.shippingEgp),
@@ -115,7 +118,9 @@ export class LendersService {
       cycleCostEgp: m2(cost.totalEgp),
       cycleFinancedEgp: m2(financedEgp),
       /** What a friend's payment on any of the cycle's orders may still be. */
-      availableEgp: m2(availableToFinanceEgp(cost.totalEgp, financedEgp)),
+      availableEgp: m2(
+        availableToFinanceEgp(cost.totalEgp, financedEgp.add(paidEgp)),
+      ),
     };
   }
 
@@ -660,6 +665,23 @@ export class LendersService {
             cost: formatMoney(costEgp),
             financed: formatMoney(financedEgp),
             available: formatMoney(availableEgp),
+          },
+        );
+      }
+
+      // What the business already paid itself (§9, 2026-12-28), a friend did
+      // not pay as well. A piastre is allowed for the rates' rounding.
+      const paidEgp = await businessPaidAtCostEgp(tx, order.cycleId);
+      const leftEgp = availableToFinanceEgp(availableEgp, paidEgp);
+      if (paidEgp.gt(0) && amountEgp.gt(leftEgp.add('0.01'))) {
+        throw badRequest(
+          'FINANCING_ALREADY_PAID',
+          `The business already paid ${formatMoney(paidEgp)} EGP of cycle ${order.cycle.code}, so a friend can have paid ${formatMoney(leftEgp)} EGP at most, not ${formatMoney(amountEgp)}.`,
+          {
+            paid: formatMoney(paidEgp),
+            cycle: order.cycle.code,
+            available: formatMoney(leftEgp),
+            amount: formatMoney(amountEgp),
           },
         );
       }

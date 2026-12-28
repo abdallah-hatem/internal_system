@@ -643,7 +643,7 @@ function PayerHint({ payer, currency }: { payer: FreightPayer | undefined; curre
 }
 
 /** The rate field and the line under it: "4000 AED × 14.8 = 59,200.00 EGP · Exchange rates page: …". */
-function RateField({
+export function RateField({
   id,
   name,
   label,

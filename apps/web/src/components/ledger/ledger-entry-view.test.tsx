@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import ar from '@/i18n/locales/ar.json';
+import { movesNoCash, NO_CASH } from './entry-touches';
 import en from '@/i18n/locales/en.json';
 import { entryTouches } from './entry-touches';
 import { LedgerEntryView, type ViewedEntry } from './ledger-entry-view';
@@ -73,6 +76,28 @@ describe('one ledger entry', () => {
     expect(touches(view)).toContain(en.ledger.touch.transfer);
     expect(touches(view)).not.toContain('profit');
     expect(touches(view)).toContain(en.codes.referenceType.STOCK_TRANSFER);
+  });
+
+  it('goods received: a cost of goods, said not to be a payment on that day (owner 2026-12-28)', () => {
+    const view = show({ type: 'PURCHASE_COST', category: 'purchase', cycle: CYCLE });
+    expect(touches(view)).toContain('Cost of goods that arrived, including shipping. Not a payment made on this day.');
+    expect(movesNoCash({ type: 'PURCHASE_COST', category: 'purchase', direction: 'OUTFLOW' })).toBe(true);
+    expect(en.ledger.purchaseCost).toBe('Stock received');
+    expect(en.codes.ledgerCategory.purchase).toBe('Stock received');
+  });
+
+  it('the supplier paid: money out that day, and not a second cost', () => {
+    const view = show({ type: 'SUPPLIER_PAYMENT', category: 'supplier_payment', cycle: CYCLE });
+    expect(touches(view)).toContain(en.ledger.touch.costPaid);
+    expect(movesNoCash({ type: 'SUPPLIER_PAYMENT', category: 'supplier_payment', direction: 'OUTFLOW' })).toBe(false);
+  });
+
+  it('the office and the API agree on what is not cash', () => {
+    const src = readFileSync(resolve(process.cwd(), '../api/src/common/ledger-categories.ts'), 'utf8');
+    const list = src.split('export const NOT_CASH_CATEGORIES = [')[1].split(']')[0];
+    const values = list.split(',').map((v) => v.trim()).filter(Boolean).map((v) =>
+      v.startsWith("'") ? v.slice(1, -1) : src.match(new RegExp(`${v} = '([a-z_]+)'`))![1]);
+    expect(new Set(NO_CASH)).toEqual(new Set(values));
   });
 
   it('paid by a partner: no business money went out, and he is named', () => {

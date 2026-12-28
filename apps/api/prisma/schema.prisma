@@ -364,6 +364,7 @@ model ImportCycle {
   financialTransactions  FinancialTransaction[]
   settlements            Settlement[]
   lenderFinancings       LenderFinancing[]
+  costPayments           CostPayment[]
   /// Leftover stock moved out of this cycle, and into it (§8, L5).
   transfersOut           StockTransfer[]          @relation("TransferFromCycle")
   transfersIn            StockTransfer[]          @relation("TransferToCycle")
@@ -610,6 +611,7 @@ model PurchaseOrder {
   supplierRefunds  SupplierRefund[]
   /// Friends who paid the supplier for all or part of this order (§18).
   lenderFinancings LenderFinancing[]
+  costPayments     CostPayment[]
 
   @@unique([supplierId, supplierInvoiceRef])
   @@map("purchase_orders")
@@ -868,9 +870,48 @@ model ShippingLeg {
   departures     ShipmentDeparture[]
   deliveries     ShipmentDelivery[]
   losses         ShipmentLoss[]
+  costPayments   CostPayment[]
 
   @@unique([cycleId, sequence])
   @@map("shipping_legs")
+}
+
+/// What the business itself paid a supplier or a shipping company, on the day
+/// it paid (BUSINESS_LOGIC §9 "Cash by the day it was paid", owner
+/// 2026-12-28). For exactly one of an order or a leg. Goods arriving is not a
+/// payment; this is. A leg in handovers has its own (HandoverFreightPayment),
+/// and what a friend paid is a LenderFinancing.
+model CostPayment {
+  id                   String    @id @default(uuid()) @db.Uuid
+  cycleId              String    @map("cycle_id") @db.Uuid
+  purchaseOrderId      String?   @map("purchase_order_id") @db.Uuid
+  legId                String?   @map("leg_id") @db.Uuid
+  /// The Cairo day it was paid, never in the future.
+  paidOn               DateTime  @map("paid_on") @db.Date
+  /// In the order's or the leg's currency, above zero.
+  amount               Decimal   @db.Decimal(18, 2)
+  currency             String
+  /// The rate actually got that day. It moves cash only, never a cost.
+  rateToEgp            Decimal   @map("rate_to_egp") @db.Decimal(18, 4)
+  /// amount × rateToEgp, half up.
+  amountEgp            Decimal   @map("amount_egp") @db.Decimal(18, 2)
+  note                 String?
+  createdBy            String?   @map("created_by") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  ledgerTransactionId  String    @unique @map("ledger_transaction_id") @db.Uuid
+  /// Undone: the row stays, a balancing ledger row cancels its cash.
+  undoneAt             DateTime? @map("undone_at") @db.Timestamptz()
+  undoneBy             String?   @map("undone_by") @db.Uuid
+  undoTransactionId    String?   @unique @map("undo_transaction_id") @db.Uuid
+
+  cycle         ImportCycle    @relation(fields: [cycleId], references: [id])
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  leg           ShippingLeg?   @relation(fields: [legId], references: [id], onDelete: Restrict)
+
+  @@index([cycleId])
+  @@index([purchaseOrderId])
+  @@index([legId])
+  @@map("cost_payments")
 }
 
 /// Goods leaving a leg's origin on one day (BUSINESS_LOGIC §1, L8 —

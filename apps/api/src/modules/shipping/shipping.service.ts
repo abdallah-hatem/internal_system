@@ -34,7 +34,9 @@ import { planRecost, recost, refuseCostChange } from '../costing/leg-recost';
 import { Prisma, ShippingCostBasis } from '@prisma/client';
 
 import { badRequest, notFound } from '../../common/api-error';
+import { STANDING_COST_PAYMENT } from '../../common/cost-payments';
 import { parseRateToEgp } from '../../common/fx-rate';
+import { formatMoney } from '../../common/money';
 /**
  * A leg's status is what its dates say, not a field anyone sets.
  *
@@ -549,6 +551,26 @@ export class ShippingService {
             ? { ...merged, chargeablePieces: travelled }
             : merged,
         );
+
+        // Never below what was already paid of it, nor in another currency
+        // than it was paid in (§9, 2026-12-28).
+        const paidOf = await tx.costPayment.aggregate({
+          where: { legId: id, ...STANDING_COST_PAYMENT },
+          _sum: { amount: true },
+        });
+        const paid = paidOf._sum.amount ?? new Prisma.Decimal(0);
+        if (
+          paid.gt(0) &&
+          (costFields.currency !== existing.currency ||
+            paid.gt(costFields.amount ?? 0))
+        ) {
+          const leg = `${existing.origin} → ${existing.destination}`;
+          throw badRequest(
+            'LEG_COST_BELOW_PAID',
+            `${formatMoney(paid)} ${existing.currency} was already paid of ${leg}; its cost cannot be less, or in another currency. Undo the payment first.`,
+            { paid: formatMoney(paid), currency: existing.currency, leg },
+          );
+        }
 
         const costMoved =
           costFields.costBasis !== existing.costBasis ||

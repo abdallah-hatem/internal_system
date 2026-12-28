@@ -267,3 +267,35 @@ payout row (`settlement`) stands in full and the capital share it leaves in the 
 still owed and paid in later from his account is another `contribution` row; reversing the parent's settlement mirrors
 the left-in rows out. A New Entry on a remainder dated before it was kept open is refused (`REMAINDER_DATE_BEFORE`); the
 closed parent takes none (`LEDGER_CYCLE_NOT_OPEN`, unchanged).
+
+### Cash by the day it was paid — DECIDED 2026-12-28 (owner), built 2026-12-28 (migration `20261230100000_cost_payments`), details GUESSED
+
+The owner asked whether a purchase in the ledger misleads, "since we already paid for it". It did: goods are booked in
+the day they are counted into the store room, and that row counted as cash paid out on that day, weeks after the money
+had left. His words: "stop counting arrivals as cash paid out, and count the money on the day you actually paid the
+supplier and the shipping company. For this, you'd enter payment dates on purchases and shipping."
+
+| Question | Rule |
+|---|---|
+| Goods arriving (`purchase`) | Called **Stock received**, with the note "Cost of goods that arrived, including shipping. Not a payment made on this day." It is what the goods cost, and no longer cash (`NOT_CASH_CATEGORIES`). |
+| Paying a supplier or a shipping company | Recorded on the purchase order or on the shipping leg: the day, the amount in the order's or leg's own currency, and the rate got that day. Each writes one ledger row, **Supplier paid** (`supplier_payment`) or **Shipping paid** (`shipping_payment`), on the day it was paid. That row is the cash. |
+| Profit, cost, stock value, settlements, shares | Do not move, whatever is recorded or undone (tested). The cost is in the goods already; both categories are in `CAPITALISED_CATEGORIES`, and a cycle's Invested in Analytics leaves them out. |
+| A friend who paid our supplier (§18) | His money, so not our cash. Cash leaves on each repayment, as §18 always said; before this the arrival and the repayment both counted as money out. |
+| Handover freight (§1, 2026-11-20) | Its payments already carry a day, so they feed cash by themselves. Paid by the business, or from an investor's money: cash that day. Paid by a core partner himself: owed to him, and cash when he is repaid. The migration wrote the rows for the payments recorded before it. |
+
+GUESSES, open until confirmed:
+
+- Never more than is still to pay (`COST_PAYMENT_EXCEEDS_UNPAID`). What a friend paid on an order covers the order first,
+  then the cycle's legs in turn. A friend cannot be recorded as paying what the business already paid
+  (`FINANCING_ALREADY_PAID`).
+- A payment can be entered on a closed or settled cycle, because it moves cash only and old cycles were entered after
+  the fact. Not on a cancelled order or cycle (`COST_PAYMENT_CANCELLED`).
+- No earliest day: a deposit can come before the order's own date. Never a day that has not arrived.
+- A mistake is undone and recorded again; the undone pair leaves cash on its own day.
+- A leg's cost cannot be lowered below what was paid of it, nor change currency (`LEG_COST_BELOW_PAID`), and a leg with
+  payments cannot start going in handovers (`LEG_HAS_COST_PAYMENTS`). A cycle with a standing payment cannot be
+  cancelled (`CYCLE_HAS_COST_PAYMENTS`).
+- Core partners record and undo; admin support reads; an investor sees none of it.
+- What was paid at another rate than the order's is not an exchange gain or loss: the goods keep the order's rate.
+
+`common/cost-payments.ts` holds the one definition; `scripts/check-data.sh` looks for payments without their cash row.

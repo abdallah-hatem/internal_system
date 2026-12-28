@@ -9,6 +9,9 @@ import { standingEntriesWhere, undoneEntryIds } from './undone-entries';
  *
  * - `NOT_CASH_CATEGORIES` — a transfer of leftover stock between cycles (§8
  *   L5); a partner's share of running costs taken from his payout (§8 L7);
+ *   goods received, and a friend paying our supplier (§9, 2026-12-28): what
+ *   the business paid is `supplier_payment` / `shipping_payment`, dated the
+ *   day it paid, and what it repaid the friend;
  * - `NOT_CASH_TYPES` — a return's sale undone; only the cash actually handed
  *   back is cash out (L7);
  * - an expense a partner paid from his own pocket (`paidByUserId`, §9 "Paid

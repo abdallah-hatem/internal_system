@@ -1176,11 +1176,11 @@ describe('profit and loss — cash paid out, moved from the dashboard (owner 202
     expect(p.cashOutEgp).toBeGreaterThan(0);
   });
 
-  it('a period is the money out on its own ledger days — the purchase included, an undone pair left out', async () => {
+  it('a period is the money out on its own ledger days — goods received are not money out (2026-12-28), an undone pair left out', async () => {
     const w = busy();
-    // September: rent 1,500 + fuel 300.25 + purchase 50,000; the salary was undone in October, so neither half is cash.
+    // September: rent 1,500 + fuel 300.25. The 50,000 purchase is goods arriving, paid on another day (§9); the salary was undone in October, so neither half is cash.
     expect((await pnl(w, '2026-09-01', '2026-09-30')).cashOutEgp).toBe(
-      51_800.25,
+      1_800.25,
     );
     // October: rent 1,500 + fuel 250.5 + settlement 9,000 + bank 35.
     expect((await pnl(w, '2026-10-01', '2026-10-31')).cashOutEgp).toBe(

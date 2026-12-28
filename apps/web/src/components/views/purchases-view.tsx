@@ -25,6 +25,7 @@ import { PurchaseStatus } from '@/components/cycles/purchase-status';
 import { useCan } from '@/lib/can';
 import { useAllRecords } from '@/lib/list-all';
 import { useServerList } from '@/lib/server-list';
+import { CostPayments } from '@/components/purchases/cost-payments';
 import { PaidByFriend } from '@/components/lenders/paid-by-friend';
 import { PurchaseCreateDialog } from '@/components/purchases/PurchaseCreateDialog';
 import { PurchaseRefundDialog, type OrderRefund } from '@/components/purchases/PurchaseRefundDialog';
@@ -411,6 +412,9 @@ export default function PurchasesPage() {
                 value={orderTotal === null ? '—' : <Money value={orderTotal} currency={viewingPO.currency} />}
               />
             </dl>
+
+            {/* What we paid the supplier, by the day we paid (§9, 2026-12-28). */}
+            <CostPayments cycleId={viewingPO.cycleId} id={viewingPO.id} />
 
             {/* A friend who paid the supplier for us (§18). */}
             <PaidByFriend

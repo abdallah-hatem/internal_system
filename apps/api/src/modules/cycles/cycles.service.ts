@@ -23,6 +23,7 @@ import {
   ParticipantType,
 } from '@prisma/client';
 
+import { STANDING_COST_PAYMENT } from '../../common/cost-payments';
 import { badRequest, notFound } from '../../common/api-error';
 import { isUUID } from 'class-validator';
 import {
@@ -1211,6 +1212,16 @@ export class CyclesService {
         throw badRequest(
           'CYCLE_HAS_LENDER_FINANCING',
           `Cycle ${cycle.code} has an order a friend paid for; remove his payment before cancelling it.`,
+          { cycle: cycle.code },
+        );
+      }
+      const paid = await db.costPayment.count({
+        where: { cycleId: id, ...STANDING_COST_PAYMENT },
+      });
+      if (paid > 0) {
+        throw badRequest(
+          'CYCLE_HAS_COST_PAYMENTS',
+          `Cycle ${cycle.code} has payments to a supplier or a shipping company; undo them before cancelling it.`,
           { cycle: cycle.code },
         );
       }

@@ -127,6 +127,8 @@ const ENDPOINTS = {
   'lender.plan': ['lenders/lenders.controller.ts', 'LenderMoneyController', 'Post', 'lender-financings/:id/plan'],
   'lender.reverseRepayment': ['lenders/lenders.controller.ts', 'LenderMoneyController', 'Post', 'lender-repayments/:id/reverse'],
   'lender.cancelPlan': ['lenders/lenders.controller.ts', 'LenderMoneyController', 'Post', 'lender-plans/:id/cancel'],
+  'costPayment.read': ['cost-payments/cost-payments.controller.ts', 'CostPaymentsController', 'Get', 'cycles/:id/cost-payments'],
+  'costPayment.record': ['cost-payments/cost-payments.controller.ts', 'CostPaymentsController', 'Post', 'purchases/:id/payments'],
   'fxRate.edit': ['currency-rates/currency-rates.controller.ts', 'CurrencyRatesController', 'Put', ':code'],
   'fxRate.add': ['currency-rates/currency-rates.controller.ts', 'CurrencyRatesController', 'Post', ''],
   'users.list': ['users/users.controller.ts', 'UsersController', 'Get', ''],
