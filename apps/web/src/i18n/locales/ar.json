@@ -4058,7 +4058,10 @@
     "fell": "انخفض بمقدار",
     "firstSet": "أول سعر في {date}",
     "changedOn": "آخر تغيير {date}",
-    "rateNow": "السعر الآن"
+    "rateNow": "السعر الآن",
+    "dailyNote": "يتحدّث تلقائيًا كل يوم",
+    "dailyHint": "السعر الذي تحفظه يبقى لليوم. غدًا يحلّ محلّه التحديث اليومي.",
+    "sourceLink": "Rates By Exchange Rate API"
   },
   "tabSummary": {
     "cyclesLabel": "أعلى الدورات ربحًا",

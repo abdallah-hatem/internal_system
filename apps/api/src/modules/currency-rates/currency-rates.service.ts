@@ -12,6 +12,25 @@ import {
   parseRateToEgp,
 } from '../../common/fx-rate';
 
+/** Kept up to date by the server (§22, owner 2026-12-28); every other currency is typed by hand. */
+export const DAILY_CURRENCIES = ['USD', 'AED'] as const;
+
+/** What `source` says of a rate the server fetched. */
+export const DAILY_SOURCE = 'daily';
+
+/**
+ * How far one day may move a rate by itself. Past it the answer is more likely
+ * wrong than the pound; after a real devaluation a partner types the new rate
+ * once and the daily update follows from there.
+ */
+const MAX_DAILY_MOVE = 0.2;
+
+interface DueRate {
+  code: (typeof DAILY_CURRENCIES)[number];
+  rateToEgp: Prisma.Decimal | null;
+  updatedAt: Date;
+}
+
 /** Where a rate came from, as stored: a person on the page unless said. */
 function sourceOf(value: unknown): string {
   const s = typeof value === 'string' ? value.trim().slice(0, 40) : '';
@@ -88,6 +107,7 @@ export class CurrencyRatesService {
             : r.rateToEgp !== null && r.rateToEgp.eq(move.to));
         return {
           ...r,
+          daily: (DAILY_CURRENCIES as readonly string[]).includes(r.code),
           lastMove: led ? { from: move.from, at: move.at } : null,
         };
       }),
@@ -151,6 +171,43 @@ export class CurrencyRatesService {
     });
     await this.logChange('UPDATE', upper, before.rateToEgp, saved, actorId);
     return { data: saved };
+  }
+
+  /**
+   * The daily currencies on the page nobody has touched today: not the server
+   * already, nor a person, whose rate stands until tomorrow's update.
+   */
+  async dueToday(now: Date): Promise<DueRate[]> {
+    const today = new Date(now);
+    today.setUTCHours(0, 0, 0, 0);
+    const rows = await this.prisma.currencyRate.findMany({
+      where: { code: { in: [...DAILY_CURRENCIES] }, updatedAt: { lt: today } },
+      select: { code: true, rateToEgp: true, updatedAt: true },
+      orderBy: { code: 'asc' },
+    });
+    return rows as DueRate[];
+  }
+
+  /**
+   * One currency's rate for today. False when it moved too far to believe. The
+   * row is written only as it was read, so a rate typed meanwhile is kept; the
+   * same rate again is dated today and leaves no line in the trail.
+   */
+  async applyDaily(row: DueRate, rate: Prisma.Decimal): Promise<boolean> {
+    const before = row.rateToEgp;
+    if (before && rate.div(before).minus(1).abs().gt(MAX_DAILY_MOVE))
+      return false;
+    const { count } = await this.prisma.currencyRate.updateMany({
+      where: { code: row.code, updatedAt: row.updatedAt },
+      data: { rateToEgp: rate, source: DAILY_SOURCE, updatedBy: null },
+    });
+    if (count === 1 && !before?.eq(rate)) {
+      await this.logChange('UPDATE', row.code, before, {
+        rateToEgp: rate,
+        source: DAILY_SOURCE,
+      });
+    }
+    return true;
   }
 
   /**

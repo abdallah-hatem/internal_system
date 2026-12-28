@@ -244,3 +244,26 @@ describe('the exchange-rate page', () => {
     expect(screen.queryAllByTestId('edit-rate')).toHaveLength(0);
   });
 });
+
+describe('the rates the server keeps up to date (owner 2026-12-28)', () => {
+  beforeEach(() => {
+    state.rows = ROWS.map((r) => ({ ...r, daily: r.code === 'AED' }));
+  });
+
+  it('says so on those cards only, names the source, and warns before a rate is typed over', async () => {
+    renderPage();
+    await waitFor(() => expect(rowOf('AED')).toBeTruthy());
+    expect(within(rowOf('AED')).getByTestId('rate-daily').textContent).toBe(en.fxRates.dailyNote);
+    expect(within(rowOf('CNY')).queryByTestId('rate-daily')).toBeNull();
+    expect(screen.getByRole('link', { name: en.fxRates.sourceLink }).getAttribute('href')).toBe('https://www.exchangerate-api.com');
+    fireEvent.click(within(rowOf('AED')).getByTestId('edit-rate'));
+    expect(screen.getByTestId('fx-daily-hint').textContent).toBe(en.fxRates.dailyHint);
+  });
+
+  it('a currency typed by hand carries no such warning', async () => {
+    renderPage();
+    await waitFor(() => expect(rowOf('CNY')).toBeTruthy());
+    fireEvent.click(within(rowOf('CNY')).getByTestId('edit-rate'));
+    expect(screen.queryByTestId('fx-daily-hint')).toBeNull();
+  });
+});

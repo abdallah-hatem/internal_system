@@ -14,4 +14,7 @@ at the foot of the menu beside Audit Logs and Settings.
 | Changing a rate | `PUT /currency-rates/:code`, only for a currency already on the page (404 otherwise, so a typo in a URL makes no currency). Above zero, at most four decimals; EGP is fixed at 1. `null` still means "no rate known". | DECIDED |
 | Adding a currency | `POST /currency-rates` with a three-letter code (upper-cased) and a rate, the same rules. A code already there is `CURRENCY_EXISTS`, also when two adds race. | GUESS (no removing a currency: one may be named by old records) |
 | One definition | `common/fx-rate.ts` — the code and rate checks, shared with a friend's payment in his own currency (§18). | DECIDED |
-
+| Updated every day (2026-12-28) | The server brings **USD and AED** up to date by itself every day, from a free public table of market rates (its link stands at the foot of the page, as it asks). Every other currency stays typed by hand. It changes the page's rate only: nothing already recorded moves. | DECIDED |
+| A rate typed by hand | Stands for that day; the next day's update replaces it. The rate window says so. | GUESS |
+| When the update cannot be trusted | Tried three times a day; if the source is down the old rate stays. A move of more than 20% in one day, or a dirham off its peg to the dollar, is not believed and changes nothing: after a real devaluation a partner types the new rate once. | GUESS |
+| Market rate, not the paid rate | The table is the middle market rate. A card or an exchange office charges more, so the rate really paid is still typed on the order or payment. | NOTE |

@@ -59,7 +59,7 @@ file and a line here.
 | 19 | Signing out of the office | [19-signing-out.md](business/19-signing-out.md) | What signing out ends and forgets, alerts, where it lands, other tabs. |
 | 20 | Passwords | [20-passwords.md](business/20-passwords.md) | Changing a password and its rules. |
 | 21 | A supplier's country | [21-supplier-country.md](business/21-supplier-country.md) | ISO country codes chosen from a list, display, API, assistant, existing suppliers, search. |
-| 22 | Exchange rates | [22-exchange-rates.md](business/22-exchange-rates.md) | The exchange rates page and its one definition. |
+| 22 | Exchange rates | [22-exchange-rates.md](business/22-exchange-rates.md) | The exchange rates page, its one definition, and the daily USD and AED update. |
 | 23 | Staying signed in to the office | [23-staying-signed-in.md](business/23-staying-signed-in.md) | 30-day sign-in with one-use refresh tokens, reuse, signing out, password change, deactivation, role changes. |
 | 24 | The public shop (B2C) | [24-public-shop.md](business/24-public-shop.md) | Riders buy at the B2C price (2026-12-17): what is listable, which categories show, banners, placing an order (server prices, idempotency, the 20-minute hold), InstaPay proof and approval, cash on delivery (confirm, deliver, refused), cancelling and refunds, the delivery fee as other income, buyer messages (email, WhatsApp), what the public API never says, spam. |
 | 25 | Store stats | [25-store-stats.md](business/25-store-stats.md) | How the store is used (2026-12-27): visits, pages, buttons, from visit to order, who left without ordering. What is recorded and what never is, for how long, one meaning for each figure, what is not counted. |

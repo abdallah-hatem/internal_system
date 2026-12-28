@@ -7,6 +7,7 @@ import type { LendersService } from '../lenders/lenders.service';
 import type { SalesService } from '../sales/sales.service';
 import type { ShopScheduler } from '../shop/shop.scheduler';
 import { renderNotification } from '../../common/notification-messages';
+import type { DailyRatesService } from '../currency-rates/daily-rates.service';
 import { JobsController } from './jobs.controller';
 
 /** "Last night's backup did not finish" reaches the partners once, and only the server may say it. */
@@ -49,6 +50,7 @@ describe('GET /jobs/backup-missed', () => {
       {} as ShopScheduler,
       prisma as unknown as PrismaService,
       { createForMultipleUsers } as unknown as NotificationsService,
+      {} as DailyRatesService,
     );
     return {
       jobs,

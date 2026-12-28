@@ -20,6 +20,7 @@ import { PortalAccountController } from './portal-account.controller';
 import { PortalImportsController } from './portal-imports.controller';
 import { PortalNotificationsController } from './portal-notifications.controller';
 import { ImportRequestsService } from './import-requests.service';
+import { CurrencyRatesModule } from '../currency-rates/currency-rates.module';
 import { HoldsScheduler } from './holds.scheduler';
 import { JobsController } from './jobs.controller';
 import { ImportRequestsAdminController } from './order-requests-imports.controller';
@@ -48,6 +49,8 @@ import { OptionalPortalViewerGuard } from '../../common/guards/optional-portal-v
     LendersModule,
     // The shop's expiry rides GET /jobs/sweep-holds (§24).
     ShopModule,
+    // GET /jobs/exchange-rates (§22).
+    CurrencyRatesModule,
   ],
   controllers: [
     JobsController,

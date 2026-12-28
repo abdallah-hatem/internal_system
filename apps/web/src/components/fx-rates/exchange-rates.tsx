@@ -37,6 +37,8 @@ export interface RateRow {
   code: string;
   rateToEgp: string | number | null;
   updatedAt: string;
+  /** The server brings it up to date every day (§22, owner 2026-12-28). */
+  daily?: boolean;
   /** What it was before its last change, and when that was. Null when no such change is on record. */
   lastMove?: { from: string | number | null; at: string } | null;
 }
@@ -136,6 +138,13 @@ export function ExchangeRates() {
         </div>
       )}
 
+      {/* The free source asks for this link on the page that shows its rates. */}
+      {rows.some((r) => r.daily) && (
+        <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer" dir="ltr" className="inline-block text-xs text-muted-foreground hover:underline">
+          {t('sourceLink')}
+        </a>
+      )}
+
       {editing && <EditRateDialog row={editing} onClose={() => setEditing(null)} />}
       {adding && <AddCurrencyDialog onClose={() => setAdding(false)} />}
     </div>
@@ -186,6 +195,9 @@ function RateCard({ row, onEdit }: { row: RateRow; onEdit?: () => void }) {
       <p data-testid="rate-move" className="mt-1 text-xs text-muted-foreground">
         {base ? t('baseNote') : none ? <span className="text-warning">{t('noRateNote')}</span> : <Move row={row} />}
       </p>
+      {row.daily && (
+        <p data-testid="rate-daily" className="mt-1 text-xs text-muted-foreground">{t('dailyNote')}</p>
+      )}
     </div>
   );
 }
@@ -321,6 +333,7 @@ function EditRateDialog({ row, onClose }: { row: RateRow; onClose: () => void })
           )}
         </EffectPanel>
       )}
+      {row.daily && <p data-testid="fx-daily-hint" className="text-xs text-muted-foreground">{t('dailyHint')}</p>}
       <DialogAlert message={refusal} testId="fx-refusal" />
     </Dialog>
   );

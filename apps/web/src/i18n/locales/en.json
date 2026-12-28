@@ -4058,7 +4058,10 @@
     "fell": "Down by",
     "firstSet": "First set on {date}",
     "changedOn": "Last changed {date}",
-    "rateNow": "Rate now"
+    "rateNow": "Rate now",
+    "dailyNote": "Updates by itself every day",
+    "dailyHint": "The rate you save stands for today. Tomorrow the daily update replaces it.",
+    "sourceLink": "Rates By Exchange Rate API"
   },
   "tabSummary": {
     "cyclesLabel": "Top cycles by profit",

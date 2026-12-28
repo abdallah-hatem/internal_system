@@ -98,8 +98,9 @@ server will not start: with no secret every login succeeds and every token can b
 ## Scheduled jobs
 
 The API is a process that stays up, so its own `@Cron` timers run the jobs: unpaid shop orders every 5 minutes, stock
-holds every 30 minutes, overdue instalments and samples reminders once a day. `GET /api/v1/jobs/sweep-holds` and
-`/api/v1/jobs/overdue-payments` run the same work by hand with `CRON_SECRET`; running both is harmless.
+holds every 30 minutes, overdue instalments and samples reminders once a day,
+the dollar and dirham rates once a day (tried up to three times). `GET /api/v1/jobs/sweep-holds` and
+`/api/v1/jobs/overdue-payments` and `/api/v1/jobs/exchange-rates` run the same work by hand with `CRON_SECRET`; running both is harmless.
 
 ---
 

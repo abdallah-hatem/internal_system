@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-28 (§9: cash by the day it was paid, below). Before that 2026-12-27 (§24: Best sellers follow the stars, then real sales, and Website CMS filters products by star and keeps units for merchants; §16: the office chat opens from the top bar, no floating button; §24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed; §25: store stats, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-28 (§22: USD and AED update daily; §9: cash by the day it was paid, below). Before that 2026-12-27 (§24: Best sellers follow the stars, then real sales, and Website CMS filters products by star and keeps units for merchants; §16: the office chat opens from the top bar, no floating button; §24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed; §25: store stats, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -12,6 +12,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 ---
+
+**The dollar and the dirham update themselves** — 2026-12-28, owner. The server brings both rates up to date every day; a
+rate typed by hand stands for its day. Only the rates that prefill forms move, nothing already recorded (§22).
 
 **Cash by the day it was paid** — 2026-12-28, owner. Goods arriving are called Stock received and no longer count as cash
 paid out. What the business pays a supplier or a shipping company is recorded on the order or the leg with its day,

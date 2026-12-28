@@ -6,6 +6,7 @@ import { PaymentPlansService } from '../payment-plans/payment-plans.service';
 import { LendersService } from '../lenders/lenders.service';
 import { SalesService } from '../sales/sales.service';
 import { ShopScheduler } from '../shop/shop.scheduler';
+import { DailyRatesService } from '../currency-rates/daily-rates.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Surface } from '../../common/surface';
@@ -33,6 +34,7 @@ export class JobsController {
     private shop: ShopScheduler,
     private prisma: PrismaService,
     private notifications: NotificationsService,
+    private rates: DailyRatesService,
   ) {}
 
   /**
@@ -107,6 +109,13 @@ export class JobsController {
       { eventType: 'BACKUP_MISSED', code: 'BACKUP_MISSED', params: {} },
     );
     return { ok: true, notifications: partners.length };
+  }
+
+  /** Today's dollar and dirham (§22), by hand; a second call the same day changes nothing. */
+  @Get('exchange-rates')
+  async exchangeRates(@Headers('authorization') authorization?: string) {
+    this.assertScheduled(authorization, 'the exchange-rate update');
+    return { ok: true, changed: await this.rates.update() };
   }
 
   /**

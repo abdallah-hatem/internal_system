@@ -5,6 +5,7 @@ import { HttpException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import type { DailyRatesService } from '../currency-rates/daily-rates.service';
 import { JobsController } from '../portal/jobs.controller';
 import type { HoldsScheduler } from '../portal/holds.scheduler';
 import { PaymentPlansService } from './payment-plans.service';
@@ -354,6 +355,7 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
       shop as unknown as ShopScheduler,
       {} as PrismaService,
       {} as NotificationsService,
+      {} as DailyRatesService,
     );
     return { jobs, plans, lenders, sales, shop };
   }
