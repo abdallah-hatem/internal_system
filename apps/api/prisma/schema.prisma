@@ -1639,6 +1639,9 @@ model FinancialTransaction {
   /// The Cairo day the money moved, for a manual entry (§9, L6). Null on rows
   /// written before it existed and on rows a flow writes, which read createdAt.
   occurredOn       DateTime?            @map("occurred_on") @db.Date
+  /// The day the row shows, worked out by the database: `occurredOn`, or the Cairo
+  /// day it was recorded. Never written; the list is in this order.
+  day              DateTime?            @default(dbgenerated()) @db.Date
   /// What was actually paid, when it was not pounds: `amount` is always the
   /// pounds figure the settlement and the dashboard sum (§9, L6).
   originalAmount   Decimal?             @map("original_amount") @db.Decimal(18, 2)
@@ -1666,6 +1669,7 @@ model FinancialTransaction {
   /// Who owes it, fixed once over the core partners of its day (§8, L7).
   runningCostShares      RunningCostShare[]
 
+  @@index([day, createdAt])
   @@map("financial_transactions")
 }
 

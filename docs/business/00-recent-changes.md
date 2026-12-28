@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**The ledger is in the order of its dates** — 2026-12-28, owner. An entry recorded late sits on its own day, not at the top
+(§9).
+
 **The dollar and the dirham update themselves** — 2026-12-28, owner. The server brings both rates up to date every day; a
 rate typed by hand stands for its day. Only the rates that prefill forms move, nothing already recorded (§22).
 

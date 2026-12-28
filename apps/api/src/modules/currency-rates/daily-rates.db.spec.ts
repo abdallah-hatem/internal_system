@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this suite talks to a real, throwaway Postgres; that is its point
-import { PrismaClient } from '@prisma/client';
+import { type Prisma, PrismaClient } from '@prisma/client';
 
 import type { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -20,6 +20,12 @@ suite('the daily rate update (Postgres)', () => {
   let rates: CurrencyRatesService;
   let daily: DailyRatesService;
   let actor: string;
+  // Other suites read these rates from the same database: they get them back.
+  let found: {
+    code: string;
+    rateToEgp: Prisma.Decimal | null;
+    source: string;
+  }[];
   let egp = 50;
   const source = jest.spyOn(global, 'fetch');
   const DAY = 24 * 60 * 60 * 1000;
@@ -30,6 +36,9 @@ suite('the daily rate update (Postgres)', () => {
     const db = prisma as unknown as PrismaService;
     rates = new CurrencyRatesService(db, new AuditService(db));
     daily = new DailyRatesService(rates);
+    found = await prisma.currencyRate.findMany({
+      select: { code: true, rateToEgp: true, source: true },
+    });
     const user = await prisma.user.create({
       data: {
         email: `daily-${randomUUID()}@example.com`,
@@ -66,7 +75,13 @@ suite('the daily rate update (Postgres)', () => {
   afterAll(async () => {
     source.mockRestore();
     await prisma.auditLog.deleteMany({ where: { actorUserId: actor } });
-    await prisma.currencyRate.updateMany({ data: { updatedBy: null } });
+    await prisma.currencyRate.deleteMany({
+      where: { code: { in: ['USD', 'AED', 'CNY'] } },
+    });
+    await prisma.currencyRate.createMany({
+      data: found,
+      skipDuplicates: true,
+    });
     await prisma.user.delete({ where: { id: actor } });
     await prisma.$disconnect();
   });
