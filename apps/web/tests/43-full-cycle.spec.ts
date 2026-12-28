@@ -338,6 +338,12 @@ test.describe('A cycle end to end', () => {
     await fundEqually(request, headers, run.cycle.id, run.landedTotal);
     await sellAndCollect(mk, run, 50, 80); // every unit sold, so nothing written off
 
+    // Goods arriving are no cash (§9, 2026-12-28): it leaves when the supplier and the
+    // shipping company are paid, and that is recorded.
+    const { data: cycle } = await (await request.get(`${API}/cycles/${run.cycle.id}`, { headers })).json();
+    await mk(`purchases/${cycle.purchaseOrders[0].id}/payments`, { amount: 1500, paidOn: daysAgo(60) });
+    await mk(`shipping/legs/${cycle.shippingLegs[0].id}/payments`, { amount: 500, paidOn: daysAgo(20) });
+
     const { paid } = await settle(request, headers, run.cycle.id, true);
     expect(paid.ok(), `pay: ${await paid.text()}`).toBeTruthy();
     const lines: { component: string; amount: string }[] = (await paid.json()).data.lines ?? [];
