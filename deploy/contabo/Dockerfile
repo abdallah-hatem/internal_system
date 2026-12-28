@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 ENV npm_config_fetch_retries=5 npm_config_maxsockets=8
 RUN printf '%s\n' '#!/bin/sh' 'for n in 1 2 3; do "$@" && exit 0; echo "again: try $n failed"; sleep $((n * 5)); done' 'exec "$@"' > /usr/local/bin/again \
   && chmod 755 /usr/local/bin/again
+# npm says nothing when it leaves out a compiled piece it could not download; this does (2026-12-28).
+COPY --chmod=644 deploy/contabo/check-install.mjs /usr/local/lib/check-install.mjs
 WORKDIR /srv
 
 FROM base AS build-api
@@ -23,7 +25,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost/build npx prisma generate &&
 FROM base AS packages-api
 WORKDIR /srv/apps/api
 COPY apps/api/package*.json ./
-RUN --mount=type=cache,id=sf-npm,target=/root/.npm again npm ci --omit=dev --prefer-offline --no-fund --no-audit
+RUN --mount=type=cache,id=sf-npm,target=/root/.npm again sh -c 'npm ci --omit=dev --prefer-offline --no-fund --no-audit && node /usr/local/lib/check-install.mjs --prod'
 
 # Migrations run from the API image, so it carries the Prisma CLI at the version the lockfile pins.
 FROM base AS prisma-cli
@@ -59,7 +61,7 @@ FROM shared AS build-ui
 ARG APP
 WORKDIR /srv/apps/${APP}
 COPY apps/${APP}/package*.json ./
-RUN --mount=type=cache,id=sf-npm,target=/root/.npm again npm ci --prefer-offline --no-fund --no-audit
+RUN --mount=type=cache,id=sf-npm,target=/root/.npm again sh -c 'npm ci --prefer-offline --no-fund --no-audit && node /usr/local/lib/check-install.mjs'
 COPY apps/${APP}/ ./
 # The media and API hosts are fixed into the image allowlist here.
 ARG NEXT_PUBLIC_API_URL

@@ -20,3 +20,4 @@
 **/*.pem
 **/*.key
 !apps/site/mock/data.ts
+!deploy/contabo/check-install.mjs

@@ -258,7 +258,7 @@ jobs:
             apps/site/package-lock.json
 
       - name: The gateways' own rules
-        run: node --test deploy/contabo/gate.test.mjs deploy/contabo/practice/gate.test.mjs
+        run: node --test deploy/contabo/gate.test.mjs deploy/contabo/check-install.test.mjs deploy/contabo/practice/gate.test.mjs
 
       - name: Install & build shared package
         run: |
