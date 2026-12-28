@@ -79,11 +79,13 @@ export class DailyRatesService {
     const fresh = readRates(await res.json());
     const changed: { code: string; rate: string }[] = [];
     for (const row of due) {
-      if (await this.rates.applyDaily(row, fresh[row.code]))
-        changed.push({ code: row.code, rate: fresh[row.code].toString() });
-      else
+      const rate = fresh[row.code];
+      const outcome = await this.rates.applyDaily(row, rate);
+      if (outcome === 'saved')
+        changed.push({ code: row.code, rate: rate.toString() });
+      if (outcome === 'too-far')
         this.log.error(
-          `${row.code} moved too far in one day to ${fresh[row.code].toString()}; the old rate stays`,
+          `${row.code} moved too far in one day to ${rate.toString()}; the old rate stays`,
         );
     }
     return changed;

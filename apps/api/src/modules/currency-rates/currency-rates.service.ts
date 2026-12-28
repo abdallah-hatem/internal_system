@@ -189,25 +189,36 @@ export class CurrencyRatesService {
   }
 
   /**
-   * One currency's rate for today. False when it moved too far to believe. The
-   * row is written only as it was read, so a rate typed meanwhile is kept; the
-   * same rate again is dated today and leaves no line in the trail.
+   * One currency's rate for today. The row is written only as it was read, so
+   * a rate typed meanwhile is kept; the same rate again is dated today and
+   * leaves no line in the trail.
    */
-  async applyDaily(row: DueRate, rate: Prisma.Decimal): Promise<boolean> {
+  async applyDaily(
+    row: DueRate,
+    rate: Prisma.Decimal,
+  ): Promise<'saved' | 'kept' | 'too-far'> {
     const before = row.rateToEgp;
     if (before && rate.div(before).minus(1).abs().gt(MAX_DAILY_MOVE))
-      return false;
+      return 'too-far';
     const { count } = await this.prisma.currencyRate.updateMany({
-      where: { code: row.code, updatedAt: row.updatedAt },
+      where: {
+        code: row.code,
+        // The database keeps microseconds and a Date does not: the same millisecond.
+        updatedAt: {
+          gte: row.updatedAt,
+          lt: new Date(row.updatedAt.getTime() + 1),
+        },
+      },
       data: { rateToEgp: rate, source: DAILY_SOURCE, updatedBy: null },
     });
-    if (count === 1 && !before?.eq(rate)) {
+    if (count === 0) return 'kept';
+    if (!before?.eq(rate)) {
       await this.logChange('UPDATE', row.code, before, {
         rateToEgp: rate,
         source: DAILY_SOURCE,
       });
     }
-    return true;
+    return 'saved';
   }
 
   /**

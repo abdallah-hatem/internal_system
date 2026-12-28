@@ -131,6 +131,24 @@ suite('the daily rate update (Postgres)', () => {
     expect(Number((await row('USD')).rateToEgp)).toBe(49);
   });
 
+  it('a row the database dated itself, to the microsecond, is updated too', async () => {
+    await prisma.$executeRaw`UPDATE currency_rates SET updated_at = now() - interval '3 days' + interval '322 microseconds' WHERE code = 'USD'`;
+    const changed = await daily.update(tomorrow());
+    expect(changed.map((c) => c.code)).toContain('USD');
+    expect(Number((await row('USD')).rateToEgp)).toBe(50);
+  });
+
+  it('says only what it really wrote', async () => {
+    source.mockImplementationOnce(async () => {
+      await rates.upsert('USD', 52, actor);
+      return new Response(
+        JSON.stringify({ result: 'success', rates: { EGP: 50, AED: 3.6725 } }),
+      );
+    });
+    const changed = await daily.update(tomorrow());
+    expect(changed.map((c) => c.code)).toEqual(['AED']);
+  });
+
   it('a currency nobody put on the page is not added', async () => {
     await prisma.currencyRate.delete({ where: { code: 'AED' } });
     await daily.update(tomorrow());
