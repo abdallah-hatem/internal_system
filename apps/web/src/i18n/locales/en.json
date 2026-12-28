@@ -4164,6 +4164,27 @@
     "archiveStops": "new orders for it",
     "archiveStays": "its orders, balance and statement: it can still be paid"
   },
+  "equalAcross": {
+    "title": "Equal shares",
+    "hint": "What each partner has in the cycles you all share equally. Pay less in one and more in the next, and everyone ends level.",
+    "behind": "<amount></amount> behind",
+    "level": "Not behind",
+    "paysNext": "Pays next",
+    "stillToPay": "Still to pay on <cycle></cycle>: <amount></amount>",
+    "nothingToPay": "Nothing is left to pay now. Any difference evens up on the next cost.",
+    "leftOut": {
+      "NOT_ALL_PARTNERS": "<cycle></cycle> is not counted: not every partner is on it.",
+      "REMAINDER": "<cycle></cycle> is not counted: it is the open rest of a settled cycle.",
+      "NOT_EQUAL_SPLIT": "<cycle></cycle> is not counted: its profit is not shared equally."
+    },
+    "loadFailed": "Could not load the equal shares.",
+    "retry": "Try again",
+    "evenUp": "Even up",
+    "evenUpHint": "These amounts bring everyone level across your cycles. Change any before saving, and save only what was really paid.",
+    "payTitle": "Who pays next",
+    "payHint": "<amount></amount> is still to pay on this cycle. Paid like this, everyone gets as level as possible across your cycles.",
+    "cyclePaid": "This cycle is fully paid. Any difference between partners evens up on the next cost."
+  },
   "accounts": {
     "singleTitle": "Running account",
     "currentBalance": "Account balance",

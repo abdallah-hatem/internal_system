@@ -32,6 +32,8 @@ const state = vi.hoisted(() => ({
   investorRefusal: null as null | { code: string; message: string; params?: Record<string, unknown> },
   /** A coded refusal the next `PUT /cycles/:id/split` answers with. */
   splitRefusal: null as null | { code: string; message: string; params?: Record<string, unknown> },
+  /** `GET /partner-accounts/equal-shares`: nothing counted unless a test says so. */
+  across: null as unknown,
   /** Refuses the next write to a path ending with this. */
   refuseNext: null as null | { path: string; code: string; params?: Record<string, unknown> },
 }));
@@ -56,6 +58,7 @@ vi.mock('@/lib/api', () => ({
         if (state.get === 'fail') return Promise.reject(new Error('network'));
         return Promise.resolve({ data: { data: state.funding } });
       }
+      if (url === '/partner-accounts/equal-shares') return Promise.resolve({ data: { data: state.across } });
       if (url.startsWith('/cycles/c-2/partner-money/')) {
         state.moneyReads.push(url);
         return Promise.resolve({
@@ -1768,5 +1771,74 @@ describe('one reading for every partner’s row (owner 2026-12-02)', () => {
     expect(text(screen.getByTestId('paid-breakdown'))).toContain('في حسابات الشركاء لهذه الدورة');
     expect(screen.queryByTestId('paid-into-capital')).toBeNull();
     for (const line of lines) for (const m of line.querySelectorAll('[data-slot="money"]')) expect(m.getAttribute('dir')).toBe('ltr');
+  });
+});
+
+const num = (v: string) => Number(v.replace(/,/g, ''));
+
+describe('Even up across the cycles (owner 2026-12-28)', () => {
+  const line = (id: string, name: string, addEgp: string, contributionEgp: string) => ({ participantId: `p-${id}`, partnerUserId: `u-${id}`, name, addEgp, contributionEgp });
+  const counted = (still = '9000.00', others = 1) => ({
+    partners: [],
+    stillToPayEgp: still,
+    leftOut: [],
+    cycles: [
+      {
+        cycleId: 'c-2',
+        code: 'CYC-2026-0002',
+        stillToPayEgp: still,
+        evenUp: [line('a', 'Abdallah', '1000.00', '66862.26'), line('s', 'Shady', '1000.00', '66862.26'), line('f', 'Fares', '7000.00', '72862.26')],
+      },
+      ...Array.from({ length: others }, (_, i) => ({ cycleId: `o-${i}`, code: `O-${i}`, stillToPayEgp: '0.00', evenUp: [] })),
+    ],
+  });
+  beforeEach(() => {
+    state.funding = cycleTwoEqual();
+    state.puts = [];
+    state.across = counted();
+  });
+  afterEach(() => {
+    state.across = null;
+  });
+  const box = (id: string) => document.querySelector<HTMLInputElement>(`[data-field="contribution-p-${id}"]`)!;
+
+  it('says who pays next instead of evening inside the cycle, and fills the amounts to change', async () => {
+    wrap();
+    const payers = await screen.findAllByTestId('across-payer');
+    expect(payers.map(text)).toEqual([expect.stringMatching(/Abdallah.*1,000/), expect.stringMatching(/Shady.*1,000/), expect.stringMatching(/Fares.*7,000/)]);
+    expect(screen.queryByTestId('equal-settle')).toBeNull();
+    fireEvent.click(screen.getByTestId('even-up'));
+    expect(screen.getByTestId('amounts-hint').textContent).toBe(en.equalAcross.evenUpHint);
+    expect(num(box('f').value)).toBe(72862.26);
+    expect(state.puts).toEqual([]);
+  });
+
+  it('a typed amount survives a refetch; Cancel forgets it, and Enter amounts opens on what is recorded', async () => {
+    const { client } = wrap();
+    fireEvent.click(await screen.findByTestId('even-up'));
+    fireEvent.change(box('f'), { target: { value: '70000' } });
+    state.across = counted('1.00');
+    await client.invalidateQueries({ queryKey: ['partner-accounts'] });
+    expect(num(box('f').value)).toBe(70000);
+    fireEvent.click(screen.getByRole('button', { name: en.common.cancel }));
+    await waitFor(() => expect(screen.queryByTestId('amounts-form')).toBeNull());
+    fireEvent.click(screen.getByTestId('enter-amounts'));
+    expect(num(box('f').value)).not.toBe(72862.26);
+    expect(num(box('f').value)).not.toBe(70000);
+    expect(screen.queryByTestId('amounts-hint')).toBeNull();
+  });
+
+  it('a cycle fully paid has no Even up, and says the next cost evens it', async () => {
+    state.across = counted('0.00');
+    wrap();
+    expect((await screen.findByTestId('across-paid')).textContent).toBe(en.equalAcross.cyclePaid);
+    expect(screen.queryByTestId('even-up')).toBeNull();
+  });
+
+  it('a cycle not counted, or the only one counted, keeps its own payments', async () => {
+    state.across = counted('9000.00', 0);
+    wrap();
+    await screen.findByTestId('equal-settle');
+    expect(screen.queryByTestId('even-up')).toBeNull();
   });
 });

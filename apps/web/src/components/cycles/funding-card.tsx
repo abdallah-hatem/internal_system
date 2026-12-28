@@ -38,6 +38,7 @@ import {
   useRefreshAccounts,
   type AccountMovement,
 } from '@/components/partners/account-dialogs';
+import { useEqualAcross, type EqualAcrossCycle } from '@/components/partners/equal-shares-card';
 import { AmountsDialog } from '@/components/cycles/amounts-form';
 import { AddParticipantForm, type ParticipantCandidate } from '@/components/cycles/add-participant-form';
 import { FundingNote, lenderList, type FundingTotals } from '@/components/cycles/funding-note';
@@ -250,6 +251,7 @@ export function FundingCard({
 }) {
   const t = useTranslations('fundingCard');
   const ta = useTranslations('accounts');
+  const tacross = useTranslations('equalAcross');
   const tcy = useTranslations('cycles');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -273,6 +275,8 @@ export function FundingCard({
   const [targeting, setTargeting] = useState(false);
   const [contributing, setContributing] = useState(false);
   const [enteringAmounts, setEnteringAmounts] = useState(false);
+  /** What Even up filled in, taken when it was pressed so a refetch never moves it. */
+  const [evening, setEvening] = useState<Record<string, string> | null>(null);
   const [changingSplit, setChangingSplit] = useState(false);
   const [adding, setAdding] = useState(false);
   /** The partner whose Details are open (owner 2026-11-14), with their equal share when there is one. */
@@ -286,6 +290,7 @@ export function FundingCard({
     enabled: canRead,
   });
   const take = useTakeMoney(cycle.id);
+  const across = useEqualAcross();
   const canTake = useCan('takeMoney.take');
   // The people list only feeds Add investor's picker: asked for when it opens.
   const { items: users } = useAllRecords<ParticipantCandidate>(['users'], '/users', undefined, {
@@ -303,6 +308,7 @@ export function FundingCard({
     void queryClient.invalidateQueries({ queryKey: ['landedCost', cycle.id] });
     void queryClient.invalidateQueries({ queryKey: ['account-funding', cycle.id] });
     void queryClient.invalidateQueries({ queryKey: ['partner-money', cycle.id] });
+    void queryClient.invalidateQueries({ queryKey: ['partner-accounts'] });
     // The same card says what each one can take, by the split and the contributions just changed.
     void queryClient.invalidateQueries({ queryKey: ['take-money', cycle.id] });
   }
@@ -349,6 +355,7 @@ export function FundingCard({
       refreshFunding();
     }
     setEnteringAmounts(false);
+    setEvening(null);
     addToast(tcy('amountsSaved'), 'success');
   };
 
@@ -501,6 +508,10 @@ export function FundingCard({
   const names = lenderList(data.participants.map((p) => p.name), locale);
 
   const equal = data.equalShares ?? null;
+  // Counted with other cycles, the partners level over all of them, not inside this one (owner 2026-12-28).
+  const acrossCycle =
+    across.data && across.data.cycles.length > 1 ? across.data.cycles.find((c) => c.cycleId === cycle.id) : undefined;
+  const canEvenUp = canEdit && !!acrossCycle && num(acrossCycle.stillToPayEgp) > 0;
   const agreedHeading = nothingToShare
     ? t('contributionsNothing')
     : data.shares.agreed
@@ -570,6 +581,18 @@ export function FundingCard({
               >
                 {splitEqually.isPending ? <Loader2 className="size-4 animate-spin" /> : <Scale aria-hidden="true" className="size-4" />}
                 {tcy('splitEqually')}
+              </button>
+            )}
+            {canEvenUp && (
+              <button
+                type="button"
+                onClick={() => setEvening(Object.fromEntries(acrossCycle!.evenUp.map((l) => [l.participantId, l.contributionEgp])))}
+                disabled={!!lockReason}
+                title={lockReason ?? tacross('evenUpHint')}
+                data-testid="even-up"
+                className={QUIET_BUTTON}
+              >
+                <Scale aria-hidden="true" className="size-4" /> {tacross('evenUp')}
               </button>
             )}
             {canAdvance && (
@@ -660,7 +683,7 @@ export function FundingCard({
             <p>{equal ? t('equal.hint') : t('sharesHint')}</p>
           </HowWorkedOut>
         </div>
-        {equal && <EqualPayments gap={equal} />}
+        {equal && (acrossCycle ? <AcrossPayments cycle={acrossCycle} /> : <EqualPayments gap={equal} />)}
 
         {/* Each one's share of the cycle (owner 2026-10-27): everyone on it, investors too, at the
             profit split's own percentages (`profitSplitView`) — never a second sum over the partners. */}
@@ -795,14 +818,19 @@ export function FundingCard({
           }}
         />
       )}
-      {enteringAmounts && (
+      {(enteringAmounts || evening) && (
         <AmountsDialog
+          start={evening ?? undefined}
+          hint={evening ? tacross('evenUpHint') : undefined}
           code={data.code}
           participants={participants}
           toFund={toFund}
           nameOf={participantName}
           roleOf={(p: CardParticipant) => codeLabel('role', p.participantType)}
-          onClose={() => setEnteringAmounts(false)}
+          onClose={() => {
+            setEnteringAmounts(false);
+            setEvening(null);
+          }}
           onSubmit={saveAmounts}
         />
       )}
@@ -1044,6 +1072,33 @@ function EqualPayments({ gap }: { gap: EqualShares }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Who pays what this cycle still needs, so all are level over every cycle they share (§8, owner 2026-12-28). */
+function AcrossPayments({ cycle }: { cycle: EqualAcrossCycle }) {
+  const t = useTranslations('equalAcross');
+  if (num(cycle.stillToPayEgp) <= 0)
+    return (
+      <p data-testid="across-paid" className="px-1 text-sm text-muted-foreground">
+        {t('cyclePaid')}
+      </p>
+    );
+  return (
+    <div data-testid="across-payments" className={CARD}>
+      <h3 className="apex-heading text-xl leading-tight font-extrabold text-foreground">{t('payTitle')}</h3>
+      <p className="mt-1 mb-3 text-sm text-muted-foreground">
+        {t.rich('payHint', { amount: () => <Money value={cycle.stillToPayEgp} className="font-semibold text-foreground" /> })}
+      </p>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2.5">
+        {cycle.evenUp.map((l) => (
+          <div key={l.participantId} data-testid="across-payer" className="min-w-0 rounded-xl bg-muted p-3">
+            <dt className="text-sm text-muted-foreground [overflow-wrap:anywhere]"><bdi>{l.name}</bdi></dt>
+            <dd className="mt-1 font-semibold text-foreground tabular-nums"><Money value={l.addEgp} /></dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

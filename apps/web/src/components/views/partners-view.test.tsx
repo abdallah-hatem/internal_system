@@ -26,6 +26,9 @@ vi.mock('@/components/partners/running-costs-section', async () => {
   };
 });
 
+// Asks the API on its own; `equal-shares-card.test.tsx`.
+vi.mock('@/components/partners/equal-shares-card', () => ({ EqualSharesCard: () => null }));
+
 // The running accounts (§8, 2026-10-25) ask the API on their own; not under test here.
 vi.mock('@/components/partners/partner-accounts-section', () => ({
   usePartnerAccounts: () => ({

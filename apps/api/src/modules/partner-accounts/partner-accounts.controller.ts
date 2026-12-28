@@ -39,6 +39,16 @@ export class PartnerAccountsController {
     return this.accounts.list();
   }
 
+  @Get('equal-shares')
+  @Roles(...PARTNER_ACCOUNT_ROLES)
+  @ApiOperation({
+    summary:
+      'What each partner has in the open cycles they share equally, and who pays next to be level',
+  })
+  equalShares() {
+    return this.accounts.equalAcross();
+  }
+
   @Post(':partnerUserId/advances')
   @Roles(...PARTNER_ACCOUNT_ROLES)
   @ApiOperation({

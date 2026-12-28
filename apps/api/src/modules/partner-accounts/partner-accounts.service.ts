@@ -57,6 +57,7 @@ import {
   untiedAvailable,
   type MovementKind,
 } from '../../common/partner-account';
+import { evenUp, leftOutOf } from '../../common/equal-across-cycles';
 import type {
   ContributeFromAccountsDto,
   CreateAdvanceDto,
@@ -131,6 +132,149 @@ export class PartnerAccountsService {
           movements: mine.map((m) => this.movementView(m)),
         };
       }),
+    };
+  }
+
+  /**
+   * What each core partner has in the open cycles they share equally, who is
+   * behind, and who pays what is still to be paid so all come out level (§8,
+   * owner 2026-12-28). Each cycle's cost and contributions are its own Funding
+   * card's (`cycleFunding`), only added up here. Capital taken back early is
+   * no longer in. Records nothing.
+   */
+  async equalAcross() {
+    const people = await this.prisma.user.findMany({
+      where: {
+        role: 'CORE_PARTNER',
+        status: 'ACTIVE',
+        partner: { is: { active: true } },
+      },
+      select: { id: true, partner: { select: { displayName: true } } },
+      orderBy: [{ partner: { createdAt: 'asc' } }, { id: 'asc' }],
+    });
+    const open = await this.prisma.importCycle.findMany({
+      where: { status: { notIn: ['CLOSED', 'CANCELLED'] } },
+      select: {
+        id: true,
+        code: true,
+        kind: true,
+        participants: {
+          select: {
+            id: true,
+            participantType: true,
+            partnerUserId: true,
+            customProfitPct: true,
+          },
+        },
+      },
+      orderBy: [{ startedOn: 'asc' }, { code: 'asc' }],
+    });
+    const partnerIds = people.map((p) => p.id);
+    const read = open.map((cycle) => ({
+      cycle,
+      reason: leftOutOf({
+        kind: cycle.kind,
+        partnerIds,
+        onCycle: cycle.participants
+          .filter((p) => p.participantType === 'CORE_PARTNER')
+          .map((p) => p.partnerUserId ?? ''),
+        splitIsEqual: agreedSplitIsEqual(
+          cycle.participants.map((p) =>
+            p.customProfitPct === null ? null : D(p.customProfitPct),
+          ),
+        ),
+      }),
+    }));
+    const counted = read.filter((r) => r.reason === null).map((r) => r.cycle);
+    const taken = await this.prisma.profitDraw.findMany({
+      where: {
+        kind: 'CAPITAL',
+        reversedAt: null,
+        cycleId: { in: counted.map((c) => c.id) },
+        partnerUserId: { in: partnerIds },
+      },
+      select: { cycleId: true, partnerUserId: true, amountEgp: true },
+    });
+
+    const cycles = await Promise.all(
+      counted.map(async (cycle) => {
+        const { data: f } = await this.cycleFunding(cycle.id);
+        const contributed = f.participants.reduce(
+          (s, p) => s.add(p.contributionEgp),
+          D(0),
+        );
+        const still = f.equalShares
+          ? Prisma.Decimal.max(D(f.equalShares.ofEgp).sub(contributed), 0)
+          : D(0);
+        const rows = people.map((person) => {
+          const on = cycle.participants.find(
+            (p) => p.partnerUserId === person.id,
+          )!;
+          const contribution = D(
+            f.participants.find((p) => p.participantId === on.id)!
+              .contributionEgp,
+          );
+          const back = taken
+            .filter(
+              (d) => d.cycleId === cycle.id && d.partnerUserId === person.id,
+            )
+            .reduce((s, d) => s.add(d.amountEgp), D(0));
+          return { on, contribution, in: contribution.sub(back) };
+        });
+        return { cycle, closed: f.closed || !!f.fundingLock, still, rows };
+      }),
+    );
+
+    const totals = people.map((_, i) =>
+      cycles.reduce((s, c) => s.add(c.rows[i].in), D(0)),
+    );
+    const most = totals.reduce((a, b) => Prisma.Decimal.max(a, b), D(0));
+    // A cycle being settled takes no more money.
+    const payable = cycles.filter((c) => !c.closed);
+    const need = payable.reduce((s, c) => s.add(c.still), D(0));
+    const next = evenUp(need, totals);
+
+    return {
+      data: {
+        partners: people.map((p, i) => ({
+          partnerUserId: p.id,
+          name: p.partner?.displayName ?? '',
+          totalEgp: m2(totals[i]),
+          /** Less than the partner who has put in most, by this much. */
+          behindEgp: m2(most.sub(totals[i])),
+          /** Their part of everything still to be paid, for all to be level. */
+          nextEgp: m2(next[i]),
+          afterEgp: m2(totals[i].add(next[i])),
+          byCycle: cycles.map((c) => ({
+            cycleId: c.cycle.id,
+            egp: m2(c.rows[i].in),
+          })),
+        })),
+        stillToPayEgp: m2(need),
+        cycles: cycles.map((c) => {
+          const add = evenUp(c.closed ? 0 : c.still, totals);
+          return {
+            cycleId: c.cycle.id,
+            code: c.cycle.code,
+            stillToPayEgp: m2(c.closed ? 0 : c.still),
+            /** What Even up fills in on this cycle: each contribution as it would become. */
+            evenUp: people.map((p, i) => ({
+              participantId: c.rows[i].on.id,
+              partnerUserId: p.id,
+              name: p.partner?.displayName ?? '',
+              addEgp: m2(add[i]),
+              contributionEgp: m2(c.rows[i].contribution.add(add[i])),
+            })),
+          };
+        }),
+        leftOut: read
+          .filter((r) => r.reason !== null)
+          .map((r) => ({
+            cycleId: r.cycle.id,
+            code: r.cycle.code,
+            reason: r.reason!,
+          })),
+      },
     };
   }
 

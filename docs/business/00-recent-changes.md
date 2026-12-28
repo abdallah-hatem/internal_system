@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**The partners are equal across cycles** — 2026-12-28, owner. The Partners page adds up what each has in the cycles all share
+equally, says who is behind and who pays next; Even up on a cycle fills those amounts in (§8).
+
 **The ledger shows when an entry was added** — 2026-12-28, owner. The last one added is on top; an entry for another day
 says which, and Sort can go by that day (§9).
 

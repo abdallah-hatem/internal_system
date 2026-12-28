@@ -51,6 +51,8 @@ export function AmountsDialog<P extends AmountsParticipant>({
   code,
   participants,
   toFund,
+  start,
+  hint,
   nameOf,
   roleOf,
   onClose,
@@ -61,6 +63,10 @@ export function AmountsDialog<P extends AmountsParticipant>({
   participants: P[];
   /** The server's cost to fund (`toFundEgp`): what the participants fund between them. */
   toFund: number;
+  /** Amounts to open with instead of what is recorded, by participant (Even up); each can still be changed. */
+  start?: Record<string, string>;
+  /** A line above the rows. */
+  hint?: string;
   nameOf: (p: P) => string;
   roleOf: (p: P) => string;
   onClose: () => void;
@@ -87,7 +93,7 @@ export function AmountsDialog<P extends AmountsParticipant>({
   const [rows, setRows] = useState<Record<string, PartnerShareRow>>(() =>
     Object.fromEntries(
       partners.map((p) => {
-        const amount = recorded(p);
+        const amount = start?.[p.id] ?? recorded(p);
         return [p.id, { amount, pct: pctFromAmount(base, amount), from: null }];
       }),
     ),
@@ -155,6 +161,7 @@ export function AmountsDialog<P extends AmountsParticipant>({
       }
       bodyClassName="space-y-4"
     >
+      {hint && <p data-testid="amounts-hint" className="text-sm text-muted-foreground">{hint}</p>}
       <QtyList>
         {participants.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3">

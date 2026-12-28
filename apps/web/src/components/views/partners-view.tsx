@@ -19,6 +19,7 @@ import {
   Landmark,
   Users,
 } from '@/components/ui/icons';
+import { EqualSharesCard } from '@/components/partners/equal-shares-card';
 import { RunningCostsSection } from '@/components/partners/running-costs-section';
 import { PartnerAccountsSection, usePartnerAccounts } from '@/components/partners/partner-accounts-section';
 import { PayoutHistory, payoutAmount, type PartnerPayout } from '@/components/partners/payout-history';
@@ -297,6 +298,7 @@ export default function PartnersPage() {
                 }
               />
             )}
+            {!search && <EqualSharesCard />}
             {[corePartners, tempInvestors].map((group, i) =>
               group.length || !search ? (
                 <section key={i} className="space-y-3">

@@ -822,6 +822,24 @@ Presentation only: every amount is still the server's (`equalShareGap` for the l
 | Colours | Two new tokens: `short` (amber text on amber-soft, 6.4:1) and `over` (violet on violet-soft, 4.8:1); one light palette as everywhere in the office. | GUESS |
 | Arabic | «الجميع يتقاسمون بالتساوي»، «مدفوعات لتصبح متساوية»، «يدفع …»، «الشحن الباقي · …»، «إلى …»، «يحصل … على»، «من …»، «ثم تتساوى حصته عند». | GUESS |
 
+### The partners are equal across cycles, not only inside one — DECIDED 2026-12-28 (owner: "if maybe i am short in money from cyc2 i can pay more towards cyc-3 … so at the end we all pay equally accross everything, except the cyc-1 reminder"), details GUESSED where marked
+One may put less in one cycle and more in another; what counts is the total. Profit does not move: a counted cycle has an
+equal agreed split, and capital goes back at settlement to whoever put it in. Nothing here records money.
+
+| Question | Rule | Mark |
+|---|---|---|
+| Which cycles count | Every cycle not closed or cancelled, with all of today's active core partners on it and an equal agreed split. Never a remainder. So CYC-2026-0001 and its remainder, from before Mohammed Youssef, do not. The page names each open cycle left out and why. | DECIDED for cycle 1; the general rule is a GUESS |
+| A settled cycle | Drops out when it closes: everyone has their capital back. | GUESS |
+| What a partner has in | His contributions on the counted cycles, less capital he took back early. Money recorded as paid but not yet drawn into a cycle is in his account, not in this total. | GUESS |
+| Behind | How much less he has in than the partner with the most. | GUESS |
+| Who pays next | What the counted cycles still need goes first to whoever has in least, up to the next one, then to them together, to the piastre. Nobody is asked to take money out, so a small cost may not level everyone; the rest carries to the next cost. | GUESS |
+| Even up | On a counted cycle that still needs money: opens Enter amounts filled in with those amounts; each can be changed. Saving records contributions as Enter amounts does. | DECIDED |
+| "Payments to make it equal" | On a cycle counted with at least one other, who pays next across the cycles takes its place; two answers to one question would disagree. Alone, or not counted, it stays. | GUESS |
+| Costs with no cycle | Not in it: the partners already share those equally. | as before |
+
+One definition: `apps/api/src/common/equal-across-cycles.ts`; `GET /partner-accounts/equal-shares`. Each cycle's cost and
+contributions are its own Funding card's figures, added up.
+
 ### A temporary investor paid out and removed before the cycle settles — DECIDED 2026-11-27 (owner), on `feature/investor-exit`, not merged, details GUESSED where marked
 
 The owner on CYC-2026-0001 (Selling, no settlement yet; Abdallah 55,000, Shady 45,584.50, Fares 45,584.49, and the
