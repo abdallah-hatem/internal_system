@@ -176,10 +176,9 @@ export function CatalogPublisher() {
             <SkeletonGroup className={GRID} testId="catalog-cards-skeleton">
               {repeat(PAGE_SIZE, (i) => (
                 <div key={i} className={CARD}>
-                  <Skeleton className="w-[30%] max-w-36 shrink-0" />
-                  <div className="min-w-0 flex-1 p-4">
+                  <Skeleton className="h-40 shrink-0 rounded-none" />
+                  <div className="min-w-0 flex-1 p-4 pt-7">
                     <SkeletonText size="base" className="w-4/5" />
-                    <Skeleton className="mt-2 h-7 w-28" />
                     <Skeleton className="mt-2 h-5 w-32 rounded-full" />
                     <Skeleton className="mt-6 h-5 w-full" />
                   </div>
@@ -205,12 +204,12 @@ export function CatalogPublisher() {
 }
 
 // Every card is as tall as the tallest, on every row (owner 2026-12-27: "need all same height").
-const GRID = 'grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4';
-const CARD = 'flex min-w-0 overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
+const GRID = 'grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4';
+const CARD = 'flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
 
 const figure = (amount: string) => formatNumber(Number(amount), { maximumFractionDigits: 2 });
 
-/** Design A, picked 2026-12-29: the picture beside the facts, the price the biggest of them. */
+/** Design D, picked 2026-12-29 (owner: "i dont like the side picture"): the photo on top, the price a tag hanging on its edge. */
 function Listing({ p }: { p: CmsProduct }) {
   const t = useTranslations('website');
   const locale = useLocale();
@@ -227,39 +226,44 @@ function Listing({ p }: { p: CmsProduct }) {
       className={cn(CARD, 'group transition-colors hover:border-muted-foreground')}
     >
       {/* White in the dark theme too: the photos are cut on white. */}
-      <div className="relative w-[30%] max-w-36 shrink-0 border-e border-border" style={p.primaryImageKey || gallery ? { backgroundColor: 'white' } : undefined}>
-        <div className="absolute inset-0 grid place-items-center [&_img]:size-full [&_img]:object-contain [&_img]:p-2">
+      <div className="relative h-40 shrink-0 border-b border-border" style={p.primaryImageKey || gallery ? { backgroundColor: 'white' } : undefined}>
+        <div className="absolute inset-0 grid grid-rows-[100%] place-items-center overflow-hidden [&_img]:size-full [&_img]:object-contain [&_img]:p-2.5 [&_img]:pb-5">
           {p.primaryImageKey ? (
             <AuthedImage objectKey={p.primaryImageKey} alt="" className="size-full object-contain" fallback={empty} />
           ) : gallery ? <ExternalProductImage src={gallery} alt="" fallback={empty} /> : empty}
         </div>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h3 title={name} className="line-clamp-2 text-base font-bold leading-5 text-card-foreground group-hover:text-primary [overflow-wrap:anywhere]">{name}</h3>
-          {p.websiteFeatured && (
-            <span role="img" aria-label={t('catalog.feature')} title={t('catalog.feature')} className="shrink-0 text-warning">
-              <Star className="size-5 [&_path]:opacity-100" />
-            </span>
+        {p.websiteFeatured && (
+          <span role="img" aria-label={t('catalog.feature')} title={t('catalog.feature')} className="absolute end-2.5 top-2.5 text-chip-warning">
+            <Star className="size-5 [&_path]:opacity-100" />
+          </span>
+        )}
+        {/* Half on the photo, half under it; dark in both themes. */}
+        <p
+          data-testid="cms-price"
+          className={cn(
+            'absolute start-3.5 top-full flex max-w-[calc(100%-1.75rem)] -translate-y-1/2 items-baseline gap-x-1.5 whitespace-nowrap rounded-lg px-3 py-1',
+            p.storePriceEgp ? 'bg-toast text-night-text' : 'bg-warning text-card',
           )}
-        </div>
-        <p data-testid="cms-price" className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+        >
           {p.storePriceEgp ? (
             <>
-              <span className="text-xl font-extrabold tabular-nums">
-                {figure(p.storePriceEgp)} <span className="text-xs font-semibold text-muted-foreground">EGP</span>
+              <span className="text-xl font-extrabold leading-7 tabular-nums">
+                {figure(p.storePriceEgp)} <span className="text-xs font-semibold opacity-75">EGP</span>
               </span>
               {p.onOffer && p.oldPriceEgp && (
                 <>
-                  <s className="text-sm tabular-nums text-muted-foreground">{figure(p.oldPriceEgp)}</s>
-                  <span className="text-xs font-bold text-destructive">{t('catalog.offer')}</span>
+                  <s className="text-sm tabular-nums opacity-75">{figure(p.oldPriceEgp)}</s>
+                  <span className="text-xs font-bold text-toast-error">{t('catalog.offer')}</span>
                 </>
               )}
             </>
           ) : (
-            <span className="text-base font-bold text-warning">{t('catalog.noPrice')}</span>
+            <span className="text-sm font-bold leading-7">{t('catalog.noPrice')}</span>
           )}
         </p>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col p-4 pt-7">
+        <h3 title={name} className="line-clamp-2 text-base font-bold leading-5 text-card-foreground group-hover:text-primary [overflow-wrap:anywhere]">{name}</h3>
         <div className="mt-1.5 flex items-center gap-2">
           <StockPill band={p.stockBand} />
           {/* What is on the shelf, units kept for merchants too: the line below says how many the store may sell. */}
