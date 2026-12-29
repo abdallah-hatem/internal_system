@@ -73,7 +73,13 @@
       "addressLocked": "Can't be changed while the product is in the store.",
       "slugInvalid": "Lowercase letters and digits joined by single hyphens.",
       "loadError": "Could not load its online store settings.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "ph": {
+        "price": "950",
+        "old": "1,200",
+        "kept": "60",
+        "address": "y20-max-headset"
+      }
     }
   },
   "bannerEditor": {

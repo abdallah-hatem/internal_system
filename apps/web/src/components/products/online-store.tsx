@@ -145,7 +145,7 @@ export function OnlineStoreSection({ store, price }: { store: OnlineStore; price
           {({ id, invalid, describedBy }) => (
             <Unit unit="EGP">
               <MoneyInput
-                {...field(id, invalid, describedBy)} value={values.price} maxLength={12} placeholder="950"
+                {...field(id, invalid, describedBy)} value={values.price} maxLength={12} placeholder={t('ph.price')}
                 onChange={(v) => set({ price: v })} className={cn(INPUT, 'pe-14')}
               />
             </Unit>
@@ -155,7 +155,7 @@ export function OnlineStoreSection({ store, price }: { store: OnlineStore; price
           {({ id, invalid, describedBy }) => (
             <Unit unit="EGP">
               <MoneyInput
-                {...field(id, invalid, describedBy)} value={values.old} maxLength={12} placeholder="1,200"
+                {...field(id, invalid, describedBy)} value={values.old} maxLength={12} placeholder={t('ph.old')}
                 onChange={(v) => set({ old: v })} className={cn(INPUT, 'pe-14')}
               />
             </Unit>
@@ -171,7 +171,7 @@ export function OnlineStoreSection({ store, price }: { store: OnlineStore; price
             <Unit unit={t('units')}>
               <input
                 {...field(id, invalid, describedBy)} value={values.kept} inputMode="numeric" autoComplete="off"
-                placeholder="60"
+                placeholder={t('ph.kept')}
                 onFocus={(e) => e.target.select()} onChange={(e) => set({ kept: e.target.value })}
                 className={cn(INPUT, 'pe-16')}
               />
@@ -182,7 +182,7 @@ export function OnlineStoreSection({ store, price }: { store: OnlineStore; price
           {({ id, invalid, describedBy }) => (
             <input
               {...field(id, invalid, describedBy)} value={values.slug} readOnly={locked} dir="ltr" autoComplete="off" spellCheck={false}
-              placeholder="y20-max-headset"
+              placeholder={t('ph.address')}
               onChange={(e) => set({ slug: e.target.value })}
               className={cn(INPUT, 'font-mono read-only:bg-muted read-only:text-muted-foreground')}
             />
