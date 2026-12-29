@@ -103,6 +103,32 @@ dbSuite('units kept for merchants (Postgres)', () => {
     });
   });
 
+  it('Website CMS filters by the tag each card shows, units kept for merchants not counted (owner 2026-12-29)', async () => {
+    const plenty = await onSale(100, 0);
+    const few = await onSale(63, 60);
+    const allKept = await onSale(60, 60);
+    const none = await onSale(0, 0);
+    const mine = [plenty, few, allKept, none].map((p) => p.id);
+    const listed = async (stock?: string) =>
+      (await cms.listProductsForCms({ stock })).data
+        .map((r) => r.id)
+        .filter((id) => mine.includes(id))
+        .sort();
+    expect(await listed('IN_STOCK')).toEqual([plenty.id]);
+    expect(await listed('LOW_STOCK')).toEqual([few.id]);
+    expect(await listed('OUT_OF_STOCK')).toEqual([allKept.id, none.id].sort());
+    for (const unknown of [undefined, '', 'out_of_stock', 'SOLD'])
+      expect(await listed(unknown)).toEqual([...mine].sort());
+    // Together with the search, not instead of it.
+    const both = await cms.listProductsForCms({
+      search: plenty.sku,
+      stock: 'OUT_OF_STOCK',
+    });
+    expect(both.data).toEqual([]);
+    await save(plenty.id, { websiteKeepBack: 100 });
+    expect(await listed('IN_STOCK')).toEqual([]);
+  });
+
   it('two buyers racing for the last one above the number: one gets it', async () => {
     const p = await onSale(61, 60);
     const both = await Promise.allSettled([buy(p.id, 1), buy(p.id, 1)]);

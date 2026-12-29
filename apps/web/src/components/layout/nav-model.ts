@@ -76,8 +76,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // Categories are a tab of Products: they exist only to group them.
       { key: 'products', href: '/products' },
       { key: 'inventory', href: '/inventory' },
-      // B2B Public Website CMS — @Roles('CORE_PARTNER') on WebsiteController
-      { key: 'website', href: '/website', roles: ['CORE_PARTNER'] },
     ],
   },
   {
@@ -85,14 +83,22 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       // GET /sales/orders — @Roles(CORE_PARTNER, ADMIN_SUPPORT) on the controller
       { key: 'sales', href: '/sales', roles: BOOKS_READERS },
+      // GET /customers — @Roles(CORE_PARTNER, ADMIN_SUPPORT) since R1
+      { key: 'customers', href: '/customers', roles: BOOKS_READERS },
+    ],
+  },
+  {
+    // Everything about the online shop, in one place (owner, 2026-12-29).
+    key: 'store',
+    items: [
       // The riders' orders from the public shop (§24) — GET /shop/orders,
       // @Roles('CORE_PARTNER') on ShopOfficeController.
       { key: 'onlineOrders', href: '/online-orders', roles: ['CORE_PARTNER'] },
+      // What the public shop shows — @Roles('CORE_PARTNER') on WebsiteController
+      { key: 'website', href: '/website', roles: ['CORE_PARTNER'] },
       // Who visited the shop and how far they got (§25) — GET /shop/stats,
       // @Roles('CORE_PARTNER') on ShopStatsController.
       { key: 'storeStats', href: '/store-stats', roles: ['CORE_PARTNER'] },
-      // GET /customers — @Roles(CORE_PARTNER, ADMIN_SUPPORT) since R1
-      { key: 'customers', href: '/customers', roles: BOOKS_READERS },
     ],
   },
   {

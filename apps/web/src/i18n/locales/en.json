@@ -229,6 +229,7 @@
       "importing": "Importing",
       "catalogue": "Products & Stock",
       "selling": "Sales & Customers",
+      "store": "Online Store",
       "money": "Money",
       "partners": "Partners",
       "system": "System"
@@ -5385,6 +5386,7 @@
         "cancel": "Cancel change"
       },
       "notFeatured": "Not featured",
+      "stock": "Stock",
       "publishOne": "Publish {name}",
       "featureOne": "Feature {name}",
       "slug": "Shop address",

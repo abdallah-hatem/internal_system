@@ -170,6 +170,7 @@ export function CatalogPublisher() {
   const [search, setSearch] = useState('');
   const [published, setPublished] = useState<'all' | 'true' | 'false'>('all');
   const [featured, setFeatured] = useState<'all' | 'true' | 'false'>('all');
+  const [stock, setStock] = useState<'all' | CmsProduct['stockBand']>('all');
 
   const [term, setTerm] = useState('');
   useEffect(() => {
@@ -178,21 +179,23 @@ export function CatalogPublisher() {
   }, [search]);
 
   const products = useQuery({
-    queryKey: ['website', 'products', term, published, featured],
+    queryKey: ['website', 'products', term, published, featured, stock],
     queryFn: async () => {
       const params: Record<string, string> = {};
       if (term) params.search = term;
       if (published !== 'all') params.published = published;
       if (featured !== 'all') params.featured = featured;
+      if (stock !== 'all') params.stock = stock;
       return (await api.get('/website/products', { params })).data.data as CmsProduct[];
     },
   });
 
   const rows = products.data ?? [];
-  const activeFilters = [published, featured].filter((f) => f !== 'all').length;
+  const activeFilters = [published, featured, stock].filter((f) => f !== 'all').length;
   const clearFilters = () => {
     setPublished('all');
     setFeatured('all');
+    setStock('all');
   };
   const clear = () => {
     setSearch('');
@@ -241,6 +244,20 @@ export function CatalogPublisher() {
                   { value: 'all', label: t('catalog.all') },
                   { value: 'true', label: t('catalog.feature') },
                   { value: 'false', label: t('catalog.notFeatured') },
+                ]}
+              />
+            </FilterGroup>
+            <FilterGroup label={t('catalog.stock')}>
+              <FilterChoices
+                label={t('catalog.stock')}
+                testId="cms-stock-filter"
+                value={stock}
+                onChange={setStock}
+                options={[
+                  { value: 'all', label: t('catalog.all') },
+                  { value: 'IN_STOCK', label: t('stock.IN_STOCK') },
+                  { value: 'LOW_STOCK', label: t('stock.LOW_STOCK') },
+                  { value: 'OUT_OF_STOCK', label: t('stock.OUT_OF_STOCK') },
                 ]}
               />
             </FilterGroup>

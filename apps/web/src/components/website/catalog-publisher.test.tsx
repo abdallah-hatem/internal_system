@@ -196,6 +196,35 @@ describe('the featured filter', () => {
   });
 });
 
+describe('the stock filter', () => {
+  const choose = (group: string, name: string) => fireEvent.click(within(screen.getByTestId(group)).getByRole('button', { name }));
+  const w = en.website.stock;
+
+  it('sends the tag the cards show, together with the others, and Clear all resets it', async () => {
+    show();
+    await screen.findByTestId('cms-product-card');
+    openFilters();
+    for (const band of ['OUT_OF_STOCK', 'LOW_STOCK', 'IN_STOCK'] as const) {
+      choose('cms-stock-filter', w[band]);
+      await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { stock: band } }));
+    }
+    choose('cms-published-filter', en.website.catalog.published);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { published: 'true', stock: 'IN_STOCK' } }));
+    fireEvent.click(screen.getAllByRole('button', { name: en.common.clearAll })[0]);
+    await waitFor(() => expect(within(screen.getByTestId('cms-stock-filter')).getByRole('button', { name: en.website.catalog.all }).getAttribute('aria-pressed')).toBe('true'));
+  });
+
+  it('none out of stock: the empty list says it is the filter, not that there are no products', async () => {
+    get.mockImplementation((_url: string, cfg: { params: { stock?: string } }) => Promise.resolve({ data: { data: cfg.params.stock ? [] : [product()] } }));
+    show();
+    await screen.findByTestId('cms-product-card');
+    openFilters();
+    choose('cms-stock-filter', w.OUT_OF_STOCK);
+    await waitFor(() => expect(screen.queryByTestId('cms-product-card')).toBeNull());
+    expect(screen.queryByText(en.website.catalog.noProducts)).toBeNull();
+  });
+});
+
 describe('units kept for merchants', () => {
   const w = en.website.catalog.keepBack;
   const edit = 'Units of Q58 Max Headset kept for merchants: change';

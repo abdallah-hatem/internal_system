@@ -254,7 +254,12 @@ export class WebsiteService {
   }
 
   async listProductsForCms(
-    query: { search?: string; published?: string; featured?: string } = {},
+    query: {
+      search?: string;
+      published?: string;
+      featured?: string;
+      stock?: string;
+    } = {},
   ) {
     const where: Prisma.ProductWhereInput = { status: 'ACTIVE' };
     if (query.published === 'true') where.publishedOnWebsite = true;
@@ -372,7 +377,10 @@ export class WebsiteService {
       };
     });
 
-    return { data: rows };
+    // By the tag each card shows, worked out above; an unknown word filters nothing.
+    const bands: PublicStockBand[] = ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'];
+    const band = bands.find((b) => b === query.stock);
+    return { data: band ? rows.filter((r) => r.stockBand === band) : rows };
   }
 
   /** Every category, what it has on sale, and whether the shop may offer it (§24, 2026-12-22). */

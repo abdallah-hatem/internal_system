@@ -81,7 +81,13 @@ export class WebsiteController {
     summary: 'List active products with website publishing state',
   })
   listProducts(
-    @Query() query: { search?: string; published?: string; featured?: string },
+    @Query()
+    query: {
+      search?: string;
+      published?: string;
+      featured?: string;
+      stock?: string;
+    },
   ) {
     return this.website.listProductsForCms(query);
   }

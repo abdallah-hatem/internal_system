@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**The online shop has its own title in the office menu** — 2026-12-29, owner. Online orders, Website CMS and Store stats sit
+together under Online Store, for core partners as before. Website CMS products can be filtered by stock (§24).
+
 **The partners are equal across cycles** — 2026-12-28, owner. The Partners page adds up what each has in the cycles all share
 equally, says who is behind and who pays next; Even up on a cycle fills those amounts in (§8).
 
