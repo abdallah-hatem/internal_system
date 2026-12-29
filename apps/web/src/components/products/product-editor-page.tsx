@@ -19,6 +19,7 @@ import { FormActions } from '../ui/fields';
 import { Skeleton, SkeletonRegion } from '../ui/skeleton';
 import { useToast } from '../ui/toast';
 import { ValidatedForm } from '../ui/validated-form';
+import { OnlineStoreSection, useOnlineStore } from './online-store';
 import { ProductEditor } from './product-editor';
 
 type ProductDetail = {
@@ -106,6 +107,7 @@ function EditorScreen({ productId }: Props) {
     },
     enabled: !!productId && canWrite,
   });
+  const store = useOnlineStore({ productId, sku: data?.sku, enabled: canWrite });
   const save = useMutation({
     mutationFn: async (fd: FormData) => {
       const payload = ENTITY_FORMS.product.toPayload(fd);
@@ -119,17 +121,22 @@ function EditorScreen({ productId }: Props) {
         barcode: fd.get('barcode'),
         minStock: Number(fd.get('minStock') || 0),
       });
+      await store.save();
     },
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['products'] }),
-        client.invalidateQueries({ queryKey: ['website', 'products'] }),
+        client.invalidateQueries({ queryKey: ['website'] }),
         client.invalidateQueries({ queryKey: ['product', productId] }),
       ]);
       toast(t(productId ? 'updateSuccess' : 'createSuccess'), 'success');
       router.replace(destination);
     },
-    onError: (err) => toast(apiError(err, t(productId ? 'updateFailed' : 'createFailed')), 'error'),
+    onError: (err) => {
+      // Part of it may be saved: what the page compares with is read again, what was typed stays.
+      void client.invalidateQueries({ queryKey: ['website', 'products'] });
+      toast(apiError(err, t(productId ? 'updateFailed' : 'createFailed')), 'error');
+    },
   });
   if (isLoading) return <EditorSkeleton />;
   if (!canWrite || (productId && !data)) {
@@ -196,10 +203,26 @@ function EditorScreen({ productId }: Props) {
         onInvalidCapture={() => setPreview(false)}
         onSubmit={(event) => {
           event.preventDefault();
+          if (!store.valid) {
+            setPreview(false);
+            const form = event.currentTarget;
+            requestAnimationFrame(() => form.querySelector<HTMLElement>('[data-store] [aria-invalid="true"]')?.focus());
+            return;
+          }
           if (!save.isPending) save.mutate(new FormData(event.currentTarget));
         }}
       >
-        <ProductEditor key={productId ?? 'new'} record={record} preview={preview} />
+        {productId && (
+          <div data-store hidden={preview} className="mb-5">
+            <OnlineStoreSection store={store} price={record?.b2cPrice} />
+          </div>
+        )}
+        <ProductEditor
+          key={productId ?? 'new'}
+          record={record}
+          preview={preview}
+          prices={store.row && store.valid ? { price: store.values.price, old: store.values.old } : undefined}
+        />
       </ValidatedForm>
       {/* Center on the editor column and reserve room for the final fields. */}
       <div className="flex h-16 justify-center print:hidden">

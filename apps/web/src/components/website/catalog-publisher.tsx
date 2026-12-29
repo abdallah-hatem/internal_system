@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { PAGE_SIZE } from '@/components/ui/pagination';
 import { Link } from '@/i18n/navigation';
@@ -11,17 +11,11 @@ import { ExternalProductImage, firstGalleryPhoto, ProductEmptyImage } from '../p
 import { EmptyState } from '@/components/ui/empty-state';
 import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-toolbar';
 import { NoMatch } from '@/components/ui/no-match';
-import { toast } from '@/components/ui/toast';
-import { Check, Loader2, Edit, Globe, Star, X } from '@/components/ui/icons';
-import { LatinText } from '@/components/ui/latin-text';
+import { Star } from '@/components/ui/icons';
 import { api } from '@/lib/api';
-import { useApiError } from '@/lib/api-error';
 import { localName } from '@/lib/localized-name';
 import { formatNumber } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
-import { CMS_INPUT, SwitchTrack } from './cms-field';
-import { KeepBack } from './keep-back';
-import { Offer, type OfferPrices } from './offer';
 
 export interface CmsProduct {
   id: string;
@@ -55,12 +49,6 @@ export interface CmsProduct {
   stockBand: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
 }
 
-/** The API's rule for an address (SLUG_INVALID): lowercase words joined by single hyphens, at most 80. */
-export const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const validSlug = (s: string) => SLUG_RE.test(s) && s.length <= 80;
-
-type Change = Partial<Pick<CmsProduct, 'publishedOnWebsite' | 'websiteFeatured' | 'slug' | 'websiteKeepBack'>>;
-
 const STOCK_TONE: Record<CmsProduct['stockBand'], string> = {
   IN_STOCK: 'bg-success/15 text-success',
   LOW_STOCK: 'bg-warning/15 text-warning',
@@ -76,94 +64,9 @@ function StockPill({ band }: { band: CmsProduct['stockBand'] }) {
   );
 }
 
-/** One product's shop address, saved on its own; only while the product is hidden. */
-function SlugEditor({
-  product,
-  pending,
-  onSave,
-}: {
-  product: CmsProduct;
-  pending: boolean;
-  onSave: (slug: string) => void;
-}) {
-  const t = useTranslations('website.catalog');
-  const [value, setValue] = useState(product.slug ?? '');
-  const locale = useLocale();
-  const name = localName(product, locale);
-  const [editing, setEditing] = useState(false);
-  const cancel = t('cancelAddress');
-  const close = () => {
-    setValue(product.slug ?? '');
-    setEditing(false);
-  };
-  // In the store it stays as it is (SLUG_LOCKED): links people shared and Google both know it.
-  if (product.publishedOnWebsite && product.slug) return (
-    <p className="flex min-h-10 w-full items-center gap-2 rounded-lg bg-muted/60 px-3 text-xs text-muted-foreground">
-      <Globe className="size-4 shrink-0" />
-      <span className="flex-1 truncate text-start font-mono" dir="ltr" title={product.slug}>{`/p/${product.slug}`}</span>
-    </p>
-  );
-  if (!editing) return (
-    <button
-      type="button"
-      aria-label={t('slugFor', { name })}
-      title={product.slug || t('slug')}
-      onClick={() => setEditing(true)}
-      className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg bg-muted/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-    >
-      <Globe className="size-4 shrink-0" />
-      <span className="flex-1 truncate text-start font-mono" dir="ltr">{product.slug ? `/p/${product.slug}` : t('slug')}</span>
-      <Edit className="size-4 shrink-0" />
-    </button>
-  );
-  const cleaned = value.trim().toLowerCase();
-  const changed = cleaned !== (product.slug ?? '');
-  const invalid = cleaned !== '' && !validSlug(cleaned);
-  return (
-    <form
-      noValidate
-      onKeyDown={(e) => { if (e.key === 'Escape' && !pending) close(); }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!pending && changed && !invalid && cleaned) onSave(cleaned);
-      }}
-      className="flex min-w-0 items-start gap-1.5"
-    >
-      <div className="min-w-0 flex-1">
-        <input
-          autoFocus
-          disabled={pending}
-          value={value}
-          dir="ltr"
-          onChange={(e) => setValue(e.target.value)}
-          aria-label={t('slugFor', { name })}
-          aria-invalid={invalid || undefined}
-          placeholder={t('slugPlaceholder')}
-          className={cn(CMS_INPUT, 'py-1.5 font-mono text-xs md:text-xs')}
-        />
-        {invalid && <p className="mt-1 text-xs text-destructive">{t('slugInvalid')}</p>}
-      </div>
-      <button type="button" aria-label={cancel} disabled={pending} onClick={close} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-muted">
-        <X className="size-4" />
-      </button>
-      <button
-        type="submit"
-        disabled={!changed || invalid || !cleaned || pending}
-        aria-label={t('slugSave')}
-        title={t('slugSave')}
-        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-      </button>
-    </form>
-  );
-}
-
 /**
- * Which products the shop shows (Website → Products): published, featured,
- * and each one's address. The wholesale price columns of the B2B site are gone
- * from here (§24: the shop sells at the retail price); their values are sent
- * back as they were, so nothing about them changes by saving.
+ * Every product and how it stands in the online store (Website → Products), for reading only: its card opens the
+ * product's details, where all of it is changed (owner 2026-12-29).
  */
 export function CatalogPublisher() {
   const t = useTranslations('website');
@@ -273,18 +176,12 @@ export function CatalogPublisher() {
             <SkeletonGroup className={GRID} testId="catalog-cards-skeleton">
               {repeat(PAGE_SIZE, (i) => (
                 <div key={i} className={CARD}>
-                  <div className="flex gap-3 p-4">
-                    <Skeleton className="size-24 shrink-0 rounded-lg" />
-                    <div className="min-w-0 flex-1">
-                      <SkeletonText size="xs" className="w-2/3" />
-                      <SkeletonText size="base" className="w-4/5" />
-                      <SkeletonText size="xs" className="w-1/2" />
-                      <Skeleton className="mt-2 h-5 w-20 rounded-full" />
-                    </div>
-                  </div>
-                  <div className="mx-4 mb-4"><Skeleton className="h-10 rounded-lg" /></div>
-                  <div className="flex justify-between border-t border-border px-4 py-4">
-                    <Skeleton className="h-5 w-24" /><Skeleton className="h-5 w-20" />
+                  <Skeleton className="w-[30%] max-w-36 shrink-0" />
+                  <div className="min-w-0 flex-1 p-4">
+                    <SkeletonText size="base" className="w-4/5" />
+                    <Skeleton className="mt-2 h-7 w-28" />
+                    <Skeleton className="mt-2 h-5 w-32 rounded-full" />
+                    <Skeleton className="mt-6 h-5 w-full" />
                   </div>
                 </div>
               ))}
@@ -307,10 +204,13 @@ export function CatalogPublisher() {
   );
 }
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4';
-// Every card of a row is as tall as the tallest, its switch and star level with the others' (owner 2026-12-27).
-const CARD = 'flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
+// Every card is as tall as the tallest, on every row (owner 2026-12-27: "need all same height").
+const GRID = 'grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4';
+const CARD = 'flex min-w-0 overflow-hidden rounded-[10px] border border-border bg-card shadow-sm';
 
+const figure = (amount: string) => formatNumber(Number(amount), { maximumFractionDigits: 2 });
+
+/** Design A, picked 2026-12-29: the picture beside the facts, the price the biggest of them. */
 function Listing({ p }: { p: CmsProduct }) {
   const t = useTranslations('website');
   const locale = useLocale();
@@ -318,108 +218,73 @@ function Listing({ p }: { p: CmsProduct }) {
   const category = locale === 'ar' && p.categoryNameAr ? p.categoryNameAr : p.categoryName;
   const gallery = firstGalleryPhoto(p.websiteGalleryUrls);
   const empty = <ProductEmptyImage />;
-  const qc = useQueryClient();
-  const apiError = useApiError();
-  const update = useMutation({
-    mutationFn: async ({ p, change }: { p: CmsProduct; change: Change }) =>
-      (
-        await api.put(`/website/products/${p.id}`, {
-          publishedOnWebsite: p.publishedOnWebsite,
-          websiteFeatured: p.websiteFeatured,
-          websiteSortOrder: p.websiteSortOrder,
-          websiteBadgeEn: p.websiteBadgeEn,
-          websiteBadgeAr: p.websiteBadgeAr,
-          websitePriceVisibility: p.websitePriceVisibility,
-          websiteGalleryUrls: p.websiteGalleryUrls,
-          ...change,
-        })
-      ).data.data,
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['website', 'products'] }),
-        // Publishing brings its category onto the shop, or takes it off.
-        qc.invalidateQueries({ queryKey: ['website', 'categories'] }),
-      ]);
-      toast.success(t('catalog.saved'));
-    },
-    onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
-  });
-
-  const offer = useMutation({
-    mutationFn: async (prices: OfferPrices) => (await api.put(`/website/products/${p.id}/offer`, prices)).data.data,
-    onSuccess: async () => {
-      // Its price changed, everywhere the office shows one.
-      await Promise.all(['website', 'products', 'product'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
-      toast.success(t('catalog.saved'));
-    },
-    onError: (err) => toast.error(apiError(err, t('site.saveFailed'))),
-  });
-  const pending = update.isPending || offer.isPending;
-  const change = (fields: Change) => update.mutate({ p, change: fields });
+  const place = !p.publishedOnWebsite ? 'hidden' : p.inShop ? 'inStore' : 'needsPrice';
   return (
-    <article data-testid="cms-product-card" className={CARD} aria-busy={pending}>
-      <Link
-        href={`/products/${p.id}/edit?from=website`}
-        aria-label={t('catalog.editProduct', { name })}
-        className="group flex items-start gap-3 p-4 hover:bg-muted/30"
-      >
-        <div className="size-24 shrink-0 overflow-hidden rounded-lg border border-border bg-background [&_img]:object-contain">
+    <Link
+      href={`/products/${p.id}/edit?from=website`}
+      aria-label={t('catalog.editProduct', { name })}
+      data-testid="cms-product-card"
+      className={cn(CARD, 'group transition-colors hover:border-muted-foreground')}
+    >
+      {/* White in the dark theme too: the photos are cut on white. */}
+      <div className="relative w-[30%] max-w-36 shrink-0 border-e border-border" style={p.primaryImageKey || gallery ? { backgroundColor: 'white' } : undefined}>
+        <div className="absolute inset-0 grid place-items-center [&_img]:size-full [&_img]:object-contain [&_img]:p-2">
           {p.primaryImageKey ? (
             <AuthedImage objectKey={p.primaryImageKey} alt="" className="size-full object-contain" fallback={empty} />
           ) : gallery ? <ExternalProductImage src={gallery} alt="" fallback={empty} /> : empty}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <LatinText className="font-mono">{p.sku}</LatinText>
-            <Edit className="size-4 group-hover:text-primary" />
-          </div>
-          <h3 title={name} className="mt-1 line-clamp-2 min-h-10 text-base font-bold leading-5 text-card-foreground group-hover:text-primary [overflow-wrap:anywhere]">{name}</h3>
-          <div className="mt-2 flex items-center gap-2">
-            <StockPill band={p.stockBand} />
-            {/* What is on the shelf, units kept for merchants too: the box below says how many the store may sell. */}
-            <bdi data-testid="cms-units" className="shrink-0 text-xs font-bold tabular-nums text-foreground">
-              {t('catalog.units', { n: formatNumber(p.onShelf) })}
-            </bdi>
-            {category && <span className="truncate text-xs text-muted-foreground" title={category}>{category}</span>}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col p-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 title={name} className="line-clamp-2 text-base font-bold leading-5 text-card-foreground group-hover:text-primary [overflow-wrap:anywhere]">{name}</h3>
+          {p.websiteFeatured && (
+            <span role="img" aria-label={t('catalog.feature')} title={t('catalog.feature')} className="shrink-0 text-warning">
+              <Star className="size-5 [&_path]:opacity-100" />
+            </span>
+          )}
+        </div>
+        <p data-testid="cms-price" className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+          {p.storePriceEgp ? (
+            <>
+              <span className="text-xl font-extrabold tabular-nums">
+                {figure(p.storePriceEgp)} <span className="text-xs font-semibold text-muted-foreground">EGP</span>
+              </span>
+              {p.onOffer && p.oldPriceEgp && (
+                <>
+                  <s className="text-sm tabular-nums text-muted-foreground">{figure(p.oldPriceEgp)}</s>
+                  <span className="text-xs font-bold text-destructive">{t('catalog.offer')}</span>
+                </>
+              )}
+            </>
+          ) : (
+            <span className="text-base font-bold text-warning">{t('catalog.noPrice')}</span>
+          )}
+        </p>
+        <div className="mt-1.5 flex items-center gap-2">
+          <StockPill band={p.stockBand} />
+          {/* What is on the shelf, units kept for merchants too: the line below says how many the store may sell. */}
+          <bdi data-testid="cms-units" className="shrink-0 text-xs font-bold tabular-nums text-foreground">
+            {t('catalog.units', { n: formatNumber(p.onShelf) })}
+          </bdi>
+        </div>
+        {p.websiteKeepBack > 0 && (
+          <p data-testid="cms-kept" className="mt-1.5 text-xs text-muted-foreground">
+            {t('catalog.kept', { n: formatNumber(p.storeCanSell), kept: formatNumber(p.websiteKeepBack) })}
+          </p>
+        )}
+        <div className="mt-auto pt-3">
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5 text-xs">
+            <span data-testid="cms-place" className={cn('inline-flex shrink-0 items-center gap-1.5 font-bold', PLACE_TEXT[place])}>
+              <span aria-hidden="true" className={cn('size-2.5 rounded-full', PLACE_DOT[place])} />
+              {t(`catalog.${place}`)}
+            </span>
+            {category && <span className="truncate text-muted-foreground" title={category}>{category}</span>}
           </div>
         </div>
-      </Link>
-      <div className="mx-4 mb-4 space-y-2">
-        <SlugEditor key={p.slug ?? ''} product={p} pending={pending} onSave={(slug) => change({ slug })} />
-        <Offer
-          key={`${p.oldPriceEgp}/${p.storePriceEgp}`}
-          name={name} price={p.storePriceEgp} old={p.oldPriceEgp} live={p.onOffer}
-          pending={pending} onSave={(prices) => offer.mutate(prices)}
-        />
-        <KeepBack
-          key={p.websiteKeepBack}
-          name={name} kept={p.websiteKeepBack} onShelf={p.onShelf} canSell={p.storeCanSell}
-          pending={pending} onSave={(websiteKeepBack) => change({ websiteKeepBack })}
-        />
       </div>
-      {p.publishedOnWebsite && !p.inShop && (
-        <p data-testid="cms-needs-price" className="mx-4 mb-4 text-xs font-semibold text-warning">{t('catalog.needsPrice')}</p>
-      )}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 border-t border-border px-4 py-1">
-        <button
-          type="button" role="switch" aria-checked={p.publishedOnWebsite}
-          aria-label={t('catalog.publishOne', { name })} disabled={pending}
-          onClick={() => change({ publishedOnWebsite: !p.publishedOnWebsite })}
-          className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold disabled:cursor-wait"
-        >
-          <SwitchTrack on={p.publishedOnWebsite} />
-          {t(p.publishedOnWebsite ? 'catalog.published' : 'catalog.hidden')}
-        </button>
-        <button
-          type="button" aria-pressed={p.websiteFeatured} disabled={pending}
-          aria-label={t('catalog.featureOne', { name })}
-          onClick={() => change({ websiteFeatured: !p.websiteFeatured })}
-          className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:cursor-wait aria-pressed:text-warning"
-        >
-          <Star className={cn('size-5', p.websiteFeatured && '[&_path]:opacity-100')} />
-          {t('catalog.feature')}
-        </button>
-      </div>
-    </article>
+    </Link>
   );
 }
+
+const PLACE_TEXT = { inStore: 'text-foreground', hidden: 'text-muted-foreground', needsPrice: 'text-warning' };
+const PLACE_DOT = { inStore: 'bg-success', hidden: 'border-2 border-muted-foreground', needsPrice: 'bg-warning' };

@@ -297,7 +297,7 @@ From the phone audit (2026-12-24); the details are GUESS.
   can be sold now (verified batches less every live hold, a shop order's included, less what is kept for merchants), with the website's band rule
   (low at the product's minimum, else 5).
 - **DECIDED 2026-12-27** (owner: "when there are 60 pcs left it shows out of stock in website, and i can control it however i
-  want"): **units kept for merchants**. Website CMS → Products has a number on each product, 0 until a partner sets it. The
+  want"): **units kept for merchants**. Each product has a number in its details, under Online store, 0 until a partner sets it. The
   store sells only what is above it: at or below it the product shows out of stock and checkout refuses it. The office is
   not limited by it: those units are for a merchant's sale. The buyer is never told.
   - DECIDED 2026-12-27 (owner: "product cards should show me how much in stock"): each card there says how many are on the
@@ -309,11 +309,11 @@ From the phone audit (2026-12-24); the details are GUESS.
 - GUESS: at most 10 of one product and 20 lines per order (`SHOP_MAX_QTY_PER_LINE`, `SHOP_MAX_LINES`); two lines of
   the same product count together (`SHOP_QTY_LIMIT`).
 - **DECIDED 2026-12-27** (owner: "i can enter the old price and new price in admin (optional of course) , and in store it shows
-  as offer"; design A, the tag off the phone's picture): **offers**. Website CMS → Products has an old price and a new price
-  on each product. The new one is the store's price, what the buyer pays (and a walk-in in the office); the old one is only
+  as offer"; design A, the tag off the phone's picture): **offers**. A product's details have, under Online store, its
+  selling price and an old price. The selling price is the store's price, what the buyer pays (and a walk-in in the office); the old one is only
   shown, crossed out, with "−19%" and what is saved.
   - The old price must be higher than the new one (`OFFER_NOT_LOWER`). If the price is raised later to the old one or past
-    it, the offer goes off the store by itself, and the CMS says so. Clearing the old price ends it; the price stays.
+    it, the offer goes off the store by itself, and the product's details say so. Clearing the old price ends it; the price stays.
   - GUESS: a sold-out product shows no offer. The percentage is rounded down. There is no end date.
   - GUESS: a product on its default price has that price written down when it goes on offer, so it stops following the cost.
   - Google is told the old price as the price and the new one as the sale price. It should be a price it was really sold at.
@@ -657,8 +657,8 @@ told to the owner; they are counted from when the order got its status, and corr
 
 ### Office catalog and order filters (2026-12-21)
 
-- The Website CMS Products tab lets core partners change publication, featured placement and the shop address independently. Its cover uses the primary upload's card image, then the original, with the first gallery photo as a fallback when there is no upload. Missing images show the empty state. Publishing a product does not open the store or checkout.
-- Its Filters hold three choices that work together: shown on the site (published or hidden) and, since 2026-12-27 (owner: "i want to filter by featured as well"), Featured or not, and since 2026-12-29 (owner) In stock, Low stock or Out of stock, by the tag on each card: what the store can sell, so units kept for merchants do not count. A product whose star is taken off leaves the Featured list at once.
+- The Website CMS Products tab shows core partners every product as a card for reading only (owner 2026-12-29: "its just informational", design A): the selling price, with the old one crossed out on an offer, stock and units, how many are kept for merchants, whether it is in the store, hidden or needs a price, a star when featured. No web address. The card opens the product's details, whose **Online store** part is the only place to change these: show in the store, featured, selling price, old price, units kept for merchants and web address, saved with the page's one Save button (prices first, so a product never enters the store at its former price). The card's cover uses the primary upload's card image, then the original, with the first gallery photo as a fallback when there is no upload. Missing images show the empty state. Publishing a product does not open the store or checkout.
+- Its Filters hold three choices that work together: shown on the site (published or hidden) and, since 2026-12-27 (owner: "i want to filter by featured as well"), Featured or not, and since 2026-12-29 (owner) In stock, Low stock or Out of stock, by the tag on each card: what the store can sell, so units kept for merchants do not count. 
 - `GET /shop/orders` applies search, payment method (`COD` or `INSTAPAY`) and the date the order was placed. The periods `today`, `yesterday` and `week` use Cairo calendar days. Last 7 days includes today and the six preceding days.
 - The five counts in `meta.counts` cover all matching orders across pages before applying status. Payments to check counts submitted proofs, Orders to confirm counts cash orders awaiting confirmation, To ship combines paid and confirmed orders, and Shipped counts what is out with the courier now (its own card since 2026-12-26, owner). Status narrows the rows, pagination total and needs-action count. Clearing one filter preserves the others. Changing filters returns to page one.
 - Today's online sales is a separate shop-wide figure and stays unchanged when the list is filtered.

@@ -61,53 +61,63 @@ function show() {
 }
 
 describe('Website catalog', () => {
-  it('says why a published product is not in the store, and only then', async () => {
-    get.mockResolvedValue({ data: { data: [product({ inShop: false }), product({ id: 'b' }), product({ id: 'c', publishedOnWebsite: false, inShop: false })] } });
-    show();
-    await screen.findAllByTestId('cms-product-card');
-    expect(screen.getAllByTestId('cms-needs-price')).toHaveLength(1);
-  });
+  const cards = () => screen.findAllByTestId('cms-product-card');
 
-  it('uses one responsive grid with matching loading cards and direct editor links', async () => {
+  it('shows a card per product that opens its details, with matching loading cards', async () => {
     show();
     expect(screen.getByTestId('catalog-cards-skeleton').children).toHaveLength(10);
-    const card = await screen.findByTestId('cms-product-card');
+    const [card] = await cards();
     expect(screen.queryByTestId('catalog-cards-skeleton')).toBeNull();
-    expect(within(card).getByRole('link').getAttribute('href')).toContain('/products/' + product().id + '/edit?from=website');
+    expect(card.getAttribute('href')).toContain('/products/' + product().id + '/edit?from=website');
     expect(within(card).getByTestId('product-empty-image')).toBeTruthy();
     expect(within(card).getByText('Q58 Max Headset')).toBeTruthy();
-    expect(within(card).getByText('PRD-000029')).toBeTruthy();
     expect(within(card).getByText(en.website.stock.LOW_STOCK)).toBeTruthy();
-    expect(within(card).getByRole('switch').getAttribute('aria-checked')).toBe('true');
-    expect(within(card).getByRole('button', { name: 'Feature Q58 Max Headset' }).getAttribute('aria-pressed')).toBe('false');
-    expect(within(card).getByText('/p/q58-max-headset')).toBeTruthy();
-    expect(within(card).queryByRole('textbox')).toBeNull();
+    expect(within(card).getByTestId('cms-price').textContent).toBe('967 EGP');
   });
 
-  it('shows the address of a product in the store without a way to change it', async () => {
+  it('is for reading only: nothing in it to press or type, and no web address', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product({ oldPriceEgp: '1200.00', onOffer: true, websiteFeatured: true, websiteKeepBack: 5, storeCanSell: 95 }),
+      product({ id: 'b', publishedOnWebsite: false, inShop: false, storePriceEgp: null }),
+    ] } });
     show();
-    const card = await screen.findByTestId('cms-product-card');
-    expect(within(card).getByText('/p/q58-max-headset').closest('button')).toBeNull();
-    expect(within(card).queryByRole('button', { name: /Shop address/ })).toBeNull();
+    for (const card of await cards()) {
+      expect(card.querySelectorAll('button, input, a, [role="switch"]')).toHaveLength(0);
+      expect(card.textContent).not.toContain('/p/');
+      expect(card.textContent).not.toContain('q58-max-headset');
+    }
+    expect(put).not.toHaveBeenCalled();
   });
 
-  it('edits a hidden product\'s address only on request, validates and saves the normalized slug', async () => {
-    get.mockResolvedValue({ data: { data: [product({ publishedOnWebsite: false })] } });
+  it('says where each one stands, and that one with no price needs it', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product(),
+      product({ id: 'b', publishedOnWebsite: false, inShop: false }),
+      product({ id: 'c', inShop: false, storePriceEgp: null }),
+    ] } });
     show();
-    const card = await screen.findByTestId('cms-product-card');
-    fireEvent.click(within(card).getByText('/p/q58-max-headset'));
-    const input = within(card).getByRole('textbox');
-    fireEvent.change(input, { target: { value: 'bad slug' } });
-    expect(input.getAttribute('aria-invalid')).toBe('true');
-    fireEvent.change(input, { target: { value: 'Q58-Max' } });
-    fireEvent.click(within(card).getByRole('button', { name: 'Save address' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/website/products/' + product().id, expect.objectContaining({ slug: 'q58-max' })));
+    await cards();
+    const c = en.website.catalog;
+    expect(screen.getAllByTestId('cms-place').map((e) => e.textContent)).toEqual([c.inStore, c.hidden, c.needsPrice]);
+    expect(screen.getAllByTestId('cms-price').map((e) => e.textContent)).toEqual(['967 EGP', '967 EGP', c.noPrice]);
   });
 
-  it('publishes independently of featured status', async () => {
+  it('shows the old price only while the store does', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product({ oldPriceEgp: '1200.50', onOffer: true }),
+      product({ id: 'b', oldPriceEgp: '900.00', onOffer: false }),
+    ] } });
     show();
-    fireEvent.click(await screen.findByRole('switch'));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/website/products/' + product().id, expect.objectContaining({ publishedOnWebsite: false, websiteFeatured: false })));
+    await cards();
+    expect(screen.getAllByTestId('cms-price').map((e) => e.textContent)).toEqual(['967 EGP1,200.5Offer', '967 EGP']);
+  });
+
+  it('stars the featured ones only', async () => {
+    get.mockResolvedValue({ data: { data: [product({ websiteFeatured: true }), product({ id: 'b' })] } });
+    show();
+    const [starred, plain] = await cards();
+    expect(within(starred).getByRole('img', { name: en.website.catalog.feature })).toBeTruthy();
+    expect(within(plain).queryByRole('img', { name: en.website.catalog.feature })).toBeNull();
   });
 
   it('debounces typed search and sends the final term to the API', async () => {
@@ -119,16 +129,6 @@ describe('Website catalog', () => {
     expect(get).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { search: 'q58' } }));
     expect(get).toHaveBeenCalledTimes(2);
-  });
-
-  it('featuring from the card sends that one change and keeps everything else as it was', async () => {
-    show();
-    const card = await screen.findByTestId('cms-product-card');
-    fireEvent.click(within(card).getByRole('button', { name: 'Feature Q58 Max Headset' }));
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-    const [url, body] = put.mock.calls[0];
-    expect(url).toBe('/website/products/44444444-4444-4444-8444-444444444444');
-    expect(body).toMatchObject({ publishedOnWebsite: true, websiteFeatured: true, websitePriceVisibility: 'INHERIT' });
   });
 
   it('nothing matches: the card list says so too, not a blank screen', async () => {
@@ -179,21 +179,6 @@ describe('the featured filter', () => {
     await waitFor(() => expect(within(screen.getByTestId('cms-featured-filter')).getByRole('button', { name: en.website.catalog.all }).getAttribute('aria-pressed')).toBe('true'));
     expect(within(screen.getByTestId('cms-published-filter')).getByRole('button', { name: en.website.catalog.all }).getAttribute('aria-pressed')).toBe('true');
   });
-
-  it('a product whose star is taken off leaves the Featured list, and the empty list says it is the filter', async () => {
-    let starred = true;
-    get.mockImplementation((_url: string, cfg: { params: { featured?: string } }) =>
-      Promise.resolve({ data: { data: cfg.params.featured === 'true' && !starred ? [] : [product({ websiteFeatured: starred })] } }));
-    put.mockImplementation(() => { starred = false; return Promise.resolve({ data: { data: product() } }); });
-    show();
-    await screen.findByTestId('cms-product-card');
-    openFilters();
-    choose('cms-featured-filter', en.website.catalog.feature);
-    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { featured: 'true' } }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Feature Q58 Max Headset' }));
-    await waitFor(() => expect(screen.queryByTestId('cms-product-card')).toBeNull());
-    expect(screen.queryByText(en.website.catalog.noProducts)).toBeNull();
-  });
 });
 
 describe('the stock filter', () => {
@@ -225,31 +210,8 @@ describe('the stock filter', () => {
   });
 });
 
-describe('units kept for merchants', () => {
-  const w = en.website.catalog.keepBack;
-  const edit = 'Units of Q58 Max Headset kept for merchants: change';
-  const field = 'Units of Q58 Max Headset kept for merchants';
-
-  it('saves the number, and only a whole one from 0 to 100,000 that is new', async () => {
-    show();
-    fireEvent.click(await screen.findByRole('button', { name: edit }));
-    const input = screen.getByRole('textbox', { name: field });
-    const save = screen.getByRole<HTMLButtonElement>('button', { name: w.save });
-    for (const bad of ['', '-5', '2.5', 'abc', '100001', '1e3']) {
-      fireEvent.change(input, { target: { value: bad } });
-      expect(save.disabled, bad).toBe(true);
-      expect(input.getAttribute('aria-invalid'), bad).toBe('true');
-      fireEvent.submit(input.closest('form')!);
-    }
-    fireEvent.change(input, { target: { value: '0' } });
-    expect(save.disabled).toBe(true);
-    expect(put).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: '60' } });
-    fireEvent.click(save);
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/website/products/' + product().id, expect.objectContaining({ websiteKeepBack: 60, websiteFeatured: false })));
-  });
-
-  it('says what the store can still sell, and when nothing is left for it', async () => {
+describe('units', () => {
+  it('says how many the store may sell only where some are kept for merchants', async () => {
     get.mockResolvedValue({ data: { data: [
       product({ websiteKeepBack: 60, storeCanSell: 40 }),
       product({ id: 'b', websiteKeepBack: 60, onShelf: 60, storeCanSell: 0 }),
@@ -257,11 +219,10 @@ describe('units kept for merchants', () => {
     ] } });
     show();
     await screen.findAllByTestId('cms-product-card');
-    expect(screen.getAllByTestId('cms-keep-back-left').map((e) => e.textContent)).toEqual([
-      '100 in stock. The store can sell 40.',
-      '60 in stock, all kept. The store shows it as out of stock.',
+    expect(screen.getAllByTestId('cms-kept').map((e) => e.textContent)).toEqual([
+      '40 for the store, 60 kept for merchants',
+      '0 for the store, 60 kept for merchants',
     ]);
-    expect(screen.getAllByText('Kept for merchants: 60')).toHaveLength(2);
   });
 
   it('every card says how many are on the shelf, none and units kept for merchants included', async () => {
@@ -272,7 +233,7 @@ describe('units kept for merchants', () => {
     ] } });
     show();
     await screen.findAllByTestId('cms-product-card');
-    expect(screen.getAllByTestId('cms-units').map((e) => e.textContent)).toEqual(['1,250 pcs', '60 pcs', '0 pcs']);
+    expect(screen.getAllByTestId('cms-units').map((e) => e.textContent)).toEqual(['1,250 units', '60 units', '0 units']);
   });
 
   it('only out of stock is red', async () => {
@@ -282,61 +243,5 @@ describe('units kept for merchants', () => {
     show();
     const red = (await screen.findAllByText(/^(In stock|Low stock|Out of stock)$/)).filter((e) => e.className.includes('text-destructive'));
     expect(red.map((e) => e.textContent)).toEqual(['Out of stock']);
-  });
-
-  it('a change of another thing never touches the number', async () => {
-    get.mockResolvedValue({ data: { data: [product({ websiteKeepBack: 60, storeCanSell: 40 })] } });
-    show();
-    fireEvent.click(await screen.findByRole('switch'));
-    await waitFor(() => expect(put).toHaveBeenCalled());
-    expect(put.mock.calls[0][1]).not.toHaveProperty('websiteKeepBack');
-  });
-});
-
-describe('an offer', () => {
-  const w = en.website.catalog.offer;
-  const open = async () => fireEvent.click(await screen.findByRole('button', { name: 'Offer on Q58 Max Headset: change' }));
-  const url = `/website/products/${product().id}/offer`;
-  const type = (label: string, value: string) => fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
-  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: w.save });
-
-  it('starts from the price it has now, and saves both prices together', async () => {
-    show();
-    await open();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: w.new }).value).toBe('967');
-    expect(save().disabled).toBe(true);
-    type(w.old, '1,200');
-    fireEvent.click(save());
-    await waitFor(() => expect(put).toHaveBeenCalledWith(url, { oldPriceEgp: '1200', priceEgp: '967' }));
-  });
-
-  it('refuses an old price that is not higher, and no price at all', async () => {
-    show();
-    await open();
-    for (const [old, now, said] of [['967', '967', w.notLower], ['900', '967', w.notLower], ['1200', '', w.needsPrice], ['1200', '0', w.needsPrice]]) {
-      type(w.old, old);
-      type(w.new, now);
-      expect(screen.getByText(said), `${old} / ${now}`).toBeTruthy();
-      expect(save().disabled).toBe(true);
-      fireEvent.submit(save().closest('form')!);
-    }
-    expect(put).not.toHaveBeenCalled();
-  });
-
-  it('ends by clearing the old price', async () => {
-    get.mockResolvedValue({ data: { data: [product({ oldPriceEgp: '1200.00', onOffer: true })] } });
-    show();
-    expect(await screen.findByText('Offer: 967 EGP instead of 1,200')).toBeTruthy();
-    await open();
-    type(w.old, '');
-    fireEvent.click(save());
-    await waitFor(() => expect(put).toHaveBeenCalledWith(url, { oldPriceEgp: null, priceEgp: '967' }));
-  });
-
-  it('says so when the price has caught up with the old one', async () => {
-    get.mockResolvedValue({ data: { data: [product({ oldPriceEgp: '900.00' })] } });
-    show();
-    expect((await screen.findByTestId('cms-offer-over')).textContent).toContain('900 EGP');
-    expect(screen.getByText(w.none)).toBeTruthy();
   });
 });

@@ -82,7 +82,12 @@ const action =
 const sections = ['content', 'specs', 'fit', 'gallery'] as const;
 const lines = (values: string[]) => values.map((v) => v.trim()).filter(Boolean);
 
-export function ProductEditor({ record, preview = false }: { record?: RecordData; preview?: boolean }) {
+export function ProductEditor({ record, preview = false, prices }: {
+  record?: RecordData;
+  preview?: boolean;
+  /** The store's prices as typed above the form, for the preview; left out, the saved ones. */
+  prices?: { price: string; old: string };
+}) {
   const t = useTranslations('productEditor');
   const locale = useLocale();
   const [ar, setAr] = useState(locale === 'ar');
@@ -116,6 +121,8 @@ export function ProductEditor({ record, preview = false }: { record?: RecordData
       ? `${media}/${file}`
       : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1'}/portal/images/${file}`;
   });
+  const price = Number(prices ? prices.price : record?.b2cPrice?.amount);
+  const oldPrice = Number(prices ? prices.old : record?.websiteOldPrice);
   const product: ShopProductDraft = {
     id: record?.id ?? '',
     slug: record?.slug ?? '',
@@ -126,11 +133,11 @@ export function ProductEditor({ record, preview = false }: { record?: RecordData
     descriptionAr: basic.descriptionAr ?? null,
     content,
     category,
-    oldPriceEgp: record?.websiteOldPrice ? Number(record.websiteOldPrice).toFixed(2) : null,
+    oldPriceEgp: oldPrice > 0 ? oldPrice.toFixed(2) : null,
     badgeEn: record?.websiteBadgeEn ?? null,
     badgeAr: record?.websiteBadgeAr ?? null,
     images: [...images, ...external].slice(0, 4),
-    priceEgp: record?.b2cPrice && Number(record.b2cPrice.amount) > 0 ? Number(record.b2cPrice.amount).toFixed(2) : undefined,
+    priceEgp: price > 0 ? price.toFixed(2) : undefined,
   };
   const validFeatures = (v: string[]) =>
     v.length > 0 && v.length <= 12 && v.every((line) => line.length <= 240);
