@@ -889,6 +889,7 @@
     "draft": "Draft",
     "confirmed": "Confirmed",
     "partiallyPaid": "Partially Paid",
+    "partiallyPaidAndSamples": "Partially paid + samples",
     "owing": "Confirmed + partially paid",
     "paid": "Paid",
     "cancelled": "Cancelled",

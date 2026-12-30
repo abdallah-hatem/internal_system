@@ -7,9 +7,9 @@ import en from '@/i18n/locales/en.json';
 import { ToastProvider } from '@/components/ui/toast';
 
 /**
- * Sales opens on Partially Paid (owner 2026-12-19: "default should be
- * partially paid status"), 9 cards per page: with no `?status=` the list asks
- * for `PARTIALLY_PAID`; a status in the link, or `?status=ALL`, is respected.
+ * Sales opens on partially paid orders and samples together (owner
+ * 2026-12-30), 9 cards per page: with no `?status=` the list asks for both; a
+ * status in the link, or `?status=ALL`, is respected.
  * The summary cards above the list stay all-time and unfiltered (2026-12-01).
  */
 
@@ -73,15 +73,17 @@ const asked = (url: string) => calls.get.filter((c) => c.url === url).map((c) =>
 const orderCalls = () => calls.get.filter((c) => c.url === '/sales/orders');
 const statusValue = () => filterShows('sales-status-filter');
 
-describe('Sales opens on Partially paid (9 cards/page)', () => {
-  it('with no status in the address, the list asks for PARTIALLY_PAID and pageSize 9, and Filters shows it', async () => {
+const OPENS_ON = 'PARTIALLY_PAID,SAMPLES';
+
+describe('Sales opens on Partially paid + samples (9 cards/page)', () => {
+  it('with no status in the address, the list asks for both and pageSize 9, and Filters shows it', async () => {
     renderPage();
-    await waitFor(() => expect(asked('/sales/orders')).toContain('PARTIALLY_PAID'));
+    await waitFor(() => expect(asked('/sales/orders')).toContain(OPENS_ON));
     expect(orderCalls()[0].params?.pageSize).toBe(9);
     // The summary cards ask with no filter at all.
     expect(asked('/analytics/top-orders').length).toBeGreaterThan(0);
     expect(asked('/analytics/top-orders')).toEqual(asked('/analytics/top-orders').map(() => ''));
-    expect(statusValue()).toBe(en.sales.partiallyPaid);
+    expect(statusValue()).toBe(en.sales.partiallyPaidAndSamples);
   });
 
   it('on ?status=ALL every order is asked for: no status sent, All chosen', async () => {
@@ -96,15 +98,27 @@ describe('Sales opens on Partially paid (9 cards/page)', () => {
     nav.query = 'status=PAID';
     renderPage();
     await waitFor(() => expect(asked('/sales/orders')).toContain('PAID'));
-    expect(asked('/sales/orders')).not.toContain('PARTIALLY_PAID');
+    expect(asked('/sales/orders')).not.toContain(OPENS_ON);
     await waitFor(() => expect(asked('/analytics/top-orders').length).toBeGreaterThan(0));
     expect(asked('/analytics/top-orders')).toEqual(asked('/analytics/top-orders').map(() => ''));
     expect(statusValue()).toBe(en.sales.paid);
   });
 
+  it.each([
+    ['PARTIALLY_PAID', en.sales.partiallyPaid],
+    ['SAMPLES', en.sales.samplesFilter],
+    ['CONFIRMED,PARTIALLY_PAID', en.sales.owing],
+  ])('each of the others is still its own filter: %s', async (status, label) => {
+    nav.query = `status=${status}`;
+    renderPage();
+    await waitFor(() => expect(asked('/sales/orders')).toContain(status));
+    expect(asked('/sales/orders')).not.toContain(OPENS_ON);
+    expect(statusValue()).toBe(label);
+  });
+
   it('changing the filters changes the list request; the cards request and figures stay the same', async () => {
     renderPage();
-    await waitFor(() => expect(asked('/sales/orders')).toContain('PARTIALLY_PAID'));
+    await waitFor(() => expect(asked('/sales/orders')).toContain(OPENS_ON));
     await waitFor(() => expect(asked('/analytics/top-orders').length).toBeGreaterThan(0));
     const cardCalls = () => calls.get.filter((c) => c.url === '/analytics/top-orders');
     const firstCards = cardCalls()[0];
@@ -118,6 +132,6 @@ describe('Sales opens on Partially paid (9 cards/page)', () => {
       expect(cardCalls().every((c) => c.params === undefined || Object.keys(c.params).length === 0)).toBe(true);
       expect(cardCalls()[0].params).toEqual(firstCards.params);
     }
-    expect(asked('/sales/orders')).not.toContain('PARTIALLY_PAID');
+    expect(asked('/sales/orders')).not.toContain(OPENS_ON);
   });
 });

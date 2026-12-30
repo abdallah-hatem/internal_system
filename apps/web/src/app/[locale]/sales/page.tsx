@@ -75,7 +75,7 @@ const STATUS_TOP_RULE: Record<string, string> = {
   SAMPLES_BOUGHT: 'border-t-border',
 };
 
-const FILTER_TABS = ['all', 'owing', 'draft', 'confirmed', 'partiallyPaid', 'paid', 'cancelled', 'samplesFilter'] as const;
+const FILTER_TABS = ['all', 'partiallyPaidAndSamples', 'owing', 'draft', 'confirmed', 'partiallyPaid', 'paid', 'cancelled', 'samplesFilter'] as const;
 
 // ─── Skeletons ────────────────────────────────────────────────────────
 function SaleCardSkeleton() {
@@ -119,14 +119,15 @@ function SaleCardSkeleton() {
 }
 
 /**
- * What Sales opens on with no `?status=` (owner 2026-12-19: "default should
- * be partially paid status"). `?status=ALL` is every order, kept in the
- * address so it holds on the second visit.
+ * What Sales opens on with no `?status=`: partially paid orders and samples
+ * still at a shop, together (owner 2026-12-30). `?status=ALL` is every order,
+ * kept in the address so it holds on the second visit.
  */
-export const SALES_DEFAULT_STATUS = 'PARTIALLY_PAID';
+export const SALES_DEFAULT_STATUS = 'PARTIALLY_PAID,SAMPLES';
 
 const STATUS_FILTER: Record<string, string> = {
   all: 'ALL',
+  partiallyPaidAndSamples: SALES_DEFAULT_STATUS,
   owing: 'CONFIRMED,PARTIALLY_PAID',
   draft: 'DRAFT',
   confirmed: 'CONFIRMED',

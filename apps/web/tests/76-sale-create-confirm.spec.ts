@@ -379,12 +379,12 @@ test.describe('The sales list', () => {
     });
     await login(page);
     await openSales(page);
-    // Since 2026-10-28 Sales opens on Confirmed + Partially paid, not All
-    // (BUSINESS_LOGIC §3); All is still the first chip, and a click chooses it.
-    await expect(page.getByTestId('list-count')).toContainText(en.sales.partiallyPaid);
+    // Sales opens on Partially paid + samples, not All (owner 2026-12-30);
+    // All is still the first choice, and a click chooses it.
+    await expect(page.getByTestId('list-count')).toContainText(en.sales.partiallyPaidAndSamples);
     await openFilters(page);
     const status = page.getByTestId('sales-status-filter');
-    await expect(status.getByRole('button', { name: en.sales.partiallyPaid, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(status.getByRole('button', { name: en.sales.partiallyPaidAndSamples, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(status.getByRole('button').first()).toHaveText(en.sales.all);
     await expect(status.getByRole('button', { name: en.sales.owing, exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
