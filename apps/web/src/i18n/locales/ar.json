@@ -406,6 +406,9 @@
     "attention": {
       "title": "يحتاج إلى متابعة",
       "none": "لا شيء يحتاج إلى متابعة",
+      "missing": "{count, plural, one {قطعة واحدة مفقودة} two {قطعتان مفقودتان} few {{n} قطع مفقودة} many {{n} قطعة مفقودة} other {{n} قطعة مفقودة}}، بانتظار معرفة ما حدث",
+      "missingFirst": "ابدأ بـ <what></what>",
+      "missingAction": "عرض",
       "lowStock": "{count, plural, one {منتج واحد} two {منتجان} few {{n} منتجات} many {{n} منتجًا} other {{n} منتج}} تحت الحد الأدنى للمخزون",
       "lowStockAction": "عرض المخزون",
       "overdue": "{count, plural, one {عميل واحد متأخر} two {عميلان متأخران} few {{n} عملاء متأخرون} many {{n} عميلًا متأخرًا} other {{n} عميل متأخر}} في السداد — <amount></amount>",

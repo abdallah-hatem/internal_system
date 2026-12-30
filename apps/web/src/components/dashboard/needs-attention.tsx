@@ -103,7 +103,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <span data-testid="attention-title" className="block text-sm font-semibold text-card-foreground [overflow-wrap:anywhere]">
           {item.title}
         </span>
-        <span data-testid="attention-sub" className="block min-w-0 truncate text-xs leading-4 text-muted-foreground">
+        <span data-testid="attention-sub" className="block min-w-0 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]">
           {item.sub}
         </span>
       </span>

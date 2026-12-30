@@ -33,7 +33,7 @@ import { Money } from '../../../components/ui/money';
 import { Link } from '@/i18n/navigation';
 import {
   TrendingUp, Package, AlertTriangle, DollarSign,
-  Activity, Route, Wallet, Clock, Receipt, Banknote, HandCoins,
+  Activity, PackageSearch, Route, Wallet, Clock, Receipt, Banknote, HandCoins,
   type IconComponent, ArrowRight } from '@/components/ui/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────
@@ -59,6 +59,12 @@ interface DashboardData {
   cashFromSalesEgp?: number;
   /** What of that cash is still customers' own: their balances with us (§7c, owner 2026-12-30). */
   customersMoneyEgp?: number;
+  /** Pieces marked missing that nobody has said the fate of, and the one missing longest (§1, owner 2026-12-30). */
+  missingGoods?: {
+    pieces: number;
+    records: number;
+    first: { cycleId: string; cycleCode: string; product: string; productAr?: string | null } | null;
+  };
   /**
    * The profit inside that cash, and the rest still to come with what is owed
    * (owner 2026-11-06, api `common/profit-on-collected.ts`).
@@ -467,8 +473,34 @@ export default function DashboardPage() {
     };
   };
 
+  /**
+   * Pieces marked missing, waiting for a partner to say what became of them
+   * (§1, owner 2026-12-30). It opens the cycle of the one missing longest, on
+   * the tab its Missing card is on: there is no list of them across cycles.
+   */
+  const missingItem = (): AttentionSlot => {
+    const { pieces = 0, records = 0, first = null } = data.missingGoods ?? {};
+    if (!first || !(pieces > 0)) return null;
+    // The name and the code are each their own run, whichever way the page reads.
+    const what = () => (
+      <>
+        <LatinText>{nameOf({ name: first.product, nameAr: first.productAr })}</LatinText> · <LatinText>{first.cycleCode}</LatinText>
+      </>
+    );
+    return {
+      testId: 'attention-missing',
+      icon: PackageSearch,
+      tone: 'warning',
+      title: ta('missing', { count: pieces, n: formatNumber(pieces, { maximumFractionDigits: 3 }) }),
+      sub: records > 1 ? ta.rich('missingFirst', { what }) : what(),
+      action: ta('missingAction'),
+      href: `/cycles/${first.cycleId}/details?tab=shipment`,
+    };
+  };
+
   const slots: AttentionSlot[] = dashData
     ? [
+        missingItem(),
         attentionItem(
           'lowStockAlerts',
           ta('lowStock', { count: Number(data.lowStockAlerts), n: formatNumber(data.lowStockAlerts) }),

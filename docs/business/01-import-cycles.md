@@ -143,6 +143,9 @@ lost it might give us our money back or a part of it"), from a mockup he approve
 - **It's lost**: a loss at full cost, as Mark lost books it.
 - Each may be said of some of the pieces; the others stay missing. Taking such a loss back puts them on the list again,
   while its handover is open. Undoing All arrived leaves these losses alone.
+- **On the dashboard** (owner 2026-12-30: "yes add the missing line to the dashboard"): Needs attention says how many
+  pieces are missing with no answer yet, on cycles still running, and opens the Shipment tab of the one missing longest.
+  GUESS: pieces already paid for in part are not counted, even while the rest is waited for: what became of them is known.
 - GUESS: reminders every week, two weeks (the start) or month, to every active core partner, with the morning's other
   reminders. GUESS: a piece that turns up after its cycle was settled is not covered; reverse the settlement first.
 - A lost piece fixes its leg's shipping cost (§2), so freight still to pay is said before Lost or Paid is saved.

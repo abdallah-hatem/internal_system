@@ -406,6 +406,9 @@
     "attention": {
       "title": "Needs attention",
       "none": "Nothing needs attention",
+      "missing": "{count, plural, one {{n} piece is missing, not sure yet} other {{n} pieces are missing, not sure yet}}",
+      "missingFirst": "Start with <what></what>",
+      "missingAction": "See it",
       "lowStock": "{count, plural, one {{n} product below its minimum stock} other {{n} products below their minimum stock}}",
       "lowStockAction": "See stock",
       "overdue": "{count, plural, one {{n} customer is overdue} other {{n} customers are overdue}} — <amount></amount>",

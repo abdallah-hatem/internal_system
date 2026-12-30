@@ -114,6 +114,49 @@ describe('Needs attention lists what the server says needs doing', () => {
     expect(title('attention-overdue')).toBe('5 customers are overdue — 50.00 EGP');
   });
 
+  const missingGoods = (pieces: number, records = 1, over = {}) => ({
+    pieces, records, first: { cycleId: 'cy-2', cycleCode: 'CYC-2026-0002', product: 'Q08 headset', productAr: null, ...over },
+  });
+
+  it('a missing piece with no answer yet: what it is, where, and it opens that cycle on its Shipment tab', async () => {
+    answers.dash = { ...NOTHING, missingGoods: missingGoods(1) };
+    answers.collect = CLEAR;
+    page();
+    const el = await screen.findByTestId('attention-missing');
+    expect(attention().contains(el)).toBe(true);
+    expect(title('attention-missing')).toBe('1 piece is missing, not sure yet');
+    expect(within(el).getByTestId('attention-sub').textContent).toBe('Q08 headset · CYC-2026-0002');
+    expect(el.getAttribute('href')).toBe('/cycles/cy-2/details?tab=shipment');
+    expect(screen.getByTestId('attention-count').textContent).toBe('1');
+    expect(screen.queryByText('Nothing needs attention')).toBeNull();
+  });
+
+  it('several missing: how many in all, and which to start with; Arabic counts in Arabic', async () => {
+    answers.dash = { ...KPIS, missingGoods: missingGoods(5, 2) };
+    page();
+    await screen.findByTestId('attention-missing');
+    expect(title('attention-missing')).toBe('5 pieces are missing, not sure yet');
+    expect(within(screen.getByTestId('attention-missing')).getByTestId('attention-sub').textContent).toBe('Start with Q08 headset · CYC-2026-0002');
+    expect(screen.getByTestId('attention-count').textContent).toBe('4');
+    cleanup();
+    answers.dash = { ...KPIS, missingGoods: missingGoods(2, 1, { productAr: 'سماعة' }) };
+    page('ar');
+    await screen.findByTestId('attention-missing');
+    expect(title('attention-missing')).toContain('قطعتان مفقودتان');
+    expect(within(screen.getByTestId('attention-missing')).getByTestId('attention-sub').textContent).toContain('سماعة');
+  });
+
+  it('none missing, or an API that does not say: no line, and nothing claimed', async () => {
+    for (const goods of [undefined, { pieces: 0, records: 0, first: null }]) {
+      answers.dash = { ...NOTHING, missingGoods: goods };
+      answers.collect = CLEAR;
+      page();
+      await screen.findByText('Nothing needs attention');
+      expect(screen.queryByTestId('attention-missing')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('a debt in a currency with no rate still needs attention, though it adds nothing to the pounds', async () => {
     answers.dash = { ...NOTHING, owedToLenders: { lines: [{ currency: 'HKD', owed: '1000.00', rateToEgp: null, owedEgp: null }], totalEgp: '0.00', missingRate: true } };
     answers.collect = CLEAR;

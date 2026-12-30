@@ -86,6 +86,7 @@ import {
   instantRange,
 } from '../../common/dates';
 import { badRequest } from '../../common/api-error';
+import { missingToAnswer } from '../../common/missing-goods';
 import { cyclesVisibleTo, type ScopeViewer } from '../../common/investor-scope';
 // Realised sales and units sold are defined once, beside the product page's
 // Units sold card that reads them too (CLAUDE.md §11).
@@ -1389,6 +1390,8 @@ export class AnalyticsService {
         atShopsUnits: Number(atShops.units),
         receivables,
         lowStockAlerts,
+        /** Pieces marked missing with no answer yet, and the longest one (§1). */
+        missingGoods: await missingToAnswer(this.prisma),
         totalCustomers,
         totalProducts,
         /**

@@ -716,6 +716,47 @@ suite('missing, not sure yet (Postgres)', () => {
     expect(mine()).toBe(1);
   });
 
+  it('The dashboard: only what still needs an answer, on cycles still running, the longest missing first', async () => {
+    const said = async () =>
+      (await analytics.getDashboardKPIs()).data.missingGoods;
+    const before = await said();
+    const more = async () => {
+      const now = await said();
+      return [now.pieces - before.pieces, now.records - before.records];
+    };
+    const w = await short();
+    expect(await more()).toEqual([0, 0]);
+    // Missing before anything else in this database, so it is the one named.
+    const since = addDays(before.first?.missingSince ?? '2026-01-02', -1);
+    const row = await mark(w, 2, { missingSince: since });
+    expect(await more()).toEqual([2, 1]);
+    expect((await said()).first).toMatchObject({
+      cycleId: w.cycle.id,
+      cycleCode: w.cycle.code,
+      missingSince: since,
+    });
+    // One of the two is paid for in part and the rest of its money is waited
+    // for: what became of it is known, so only the other needs an answer.
+    await missing.paid(row.id, pay({ qty: 1, more: true }), ABDALLAH);
+    expect(await more()).toEqual([1, 1]);
+    // Nothing can be answered on a cycle that is over.
+    const status = async (to: 'CANCELLED' | 'IN_TRANSIT_TO_EGYPT') =>
+      prisma.importCycle.update({
+        where: { id: w.cycle.id },
+        data: { status: to },
+      });
+    await status('CANCELLED');
+    expect(await more()).toEqual([0, 0]);
+    expect((await said()).first?.cycleId).not.toBe(w.cycle.id);
+    await status('IN_TRANSIT_TO_EGYPT');
+    expect(await more()).toEqual([1, 1]);
+    const [left] = (await shipment(w)).missing.filter(
+      (m) => m.paidEgp === null,
+    );
+    await missing.lost(left.id, {}, ABDALLAH);
+    expect(await more()).toEqual([0, 0]);
+  });
+
   it('Edited and unmarked: still on the way', async () => {
     const w = await short();
     const row = await mark(w);

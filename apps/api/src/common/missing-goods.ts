@@ -1,5 +1,7 @@
+import type { CycleStatus, Prisma } from '@prisma/client';
 import { badRequest } from './api-error';
 import { legHandovers } from './leg-handovers';
+import { CLOSED_CYCLE_STATUSES } from './manual-ledger-categories';
 import type { LoadedShipment } from './shipment-load';
 import type { ShipmentPosition } from './shipment-position';
 
@@ -110,4 +112,52 @@ export function assertMissingStillToCome(
       { product, missing: over.missing / 1000 },
     );
   }
+}
+
+/** The client, or a transaction: this only reads. */
+type Reader = Pick<Prisma.TransactionClient, 'missingGoods'>;
+
+/**
+ * What the dashboard says needs an answer (owner 2026-12-30): the pieces
+ * marked missing that nobody has said the fate of, on cycles still running,
+ * and the one missing longest, which is where it leads. Pieces already lost or
+ * paid for are not among them, even while the rest of their money is awaited:
+ * what became of those is known.
+ */
+export async function missingToAnswer(db: Reader) {
+  const open = await db.missingGoods.findMany({
+    where: {
+      closedAt: null,
+      lossId: null,
+      leg: {
+        cycle: {
+          status: { notIn: [...CLOSED_CYCLE_STATUSES] as CycleStatus[] },
+        },
+      },
+    },
+    orderBy: [{ missingSince: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      qty: true,
+      missingSince: true,
+      leg: { select: { cycle: { select: { id: true, code: true } } } },
+      purchaseOrderItem: {
+        select: { product: { select: { name: true, nameAr: true } } },
+      },
+    },
+  });
+  const [first] = open;
+  return {
+    pieces: open.reduce((s, m) => s + milli(m.qty), 0) / 1000,
+    /** Records, each one product on one leg. */
+    records: open.length,
+    first: first
+      ? {
+          cycleId: first.leg.cycle.id,
+          cycleCode: first.leg.cycle.code,
+          product: first.purchaseOrderItem.product.name,
+          productAr: first.purchaseOrderItem.product.nameAr,
+          missingSince: first.missingSince.toISOString().slice(0, 10),
+        }
+      : null,
+  };
 }

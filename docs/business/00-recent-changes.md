@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Missing pieces on the dashboard** — 2026-12-30, owner. Needs attention lists the pieces marked missing that nobody has
+answered yet and opens the cycle they are on (§1).
+
 **Cancelling a sale of pieces he already had** — 2026-12-30, owner. They stay with him, unpriced, instead of going onto
 our shelf while they are at his shop; "Returned" brings them back when he hands them over (§4).
 
