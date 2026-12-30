@@ -21,7 +21,7 @@ they differ from this, this wins.
 | | Branch | Runs on | State |
 |---|---|---|---|
 | The old office | `master` | Vercel, Neon Postgres | An old copy (owner, 2026-12-23). The three Vercel projects are paused, to be deleted; never copy Neon over the server |
-| The new office and the shop for riders | `prod` | Our own server (Contabo, through Coolify), its own Postgres | **The real books since 2026-12-23**: `admin.sfmotostore.com` opens with the office login; `sfmotostore.com` shows Coming Soon and checkout is closed |
+| The new office and the shop for riders | `prod` | Our own server (Contabo, through Coolify), its own Postgres | **The real books since 2026-12-23**: `admin.sfmotostore.com` opens with the office login; `sfmotostore.com` is open to everybody since 2026-12-31, ordering still closed |
 
 The new system started from a copy of the old one's data. Nothing typed in one reaches the other. The
 database is still named `sf-review-db`, and it is the real one: never reset, seed or replace it.
@@ -32,7 +32,7 @@ layout each page has"). The old shop-facing store (`apps/storefront`) and its Re
 pictures are in a public R2 bucket and payment screenshots in a private one.
 
 **Before the shop can open:** retail prices (Y20 and Y20 MAX 2 are published without one), delivery fees and a courier,
-the InstaPay details, the shop's real WhatsApp number (Website CMS still holds a placeholder), a helmet picture without the AGV logo, and the owner's word to lift Coming Soon.
+the seller's details for the terms page, the links to the shop's social pages, a helmet picture without the AGV logo, and the owner's switch that opens ordering.
 
 How it is released: `docs/deployment.md`. The server: `docs/CONTABO_REVIEW.md`. Backups: `docs/CONTABO_BACKUPS.md`. Opening checks:
 `docs/STORE_OPERATIONS.md`. Day to day: `docs/BUILD_LOG.md`.
@@ -155,7 +155,7 @@ The parts worth knowing about:
 | | URL | |
 |---|---|---|
 | Office | `admin.sfmotostore.com` | opens with the office login |
-| Shop | `sfmotostore.com` | Coming Soon to visitors, behind a preview key; checkout closed |
+| Shop | `sfmotostore.com` | Open to everybody since 2026-12-31. Ordering is closed, with a countdown to 2027-01-01, until the office's switch opens it |
 | API | `api.sfmotostore.com` | needs a key, except Claude's connection, which asks for a partner's login |
 | Pictures | `media.sfmotostore.com` | Cloudflare R2, public |
 

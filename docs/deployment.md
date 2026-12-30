@@ -1,13 +1,13 @@
 # Deployment
 
-Updated 27 December 2026. S&F Moto runs on its own server, a Contabo VPS, through Coolify. The `prod` branch is
+Updated 31 December 2026. S&F Moto runs on its own server, a Contabo VPS, through Coolify. The `prod` branch is
 production. The server's database holds the real books since 2026-12-23.
 
 | app | directory | Coolify application | address |
 |---|---|---|---|
 | API | `apps/api` | `sf-api` | `api.sfmotostore.com`, and `/api/v1/*` on the other two |
 | Office | `apps/web` | `sf-office` | `admin.sfmotostore.com` |
-| Shop for riders | `apps/site` | `sf-shop` | `sfmotostore.com` (Coming Soon, behind a preview key) |
+| Shop for riders | `apps/site` | `sf-shop` | `sfmotostore.com` (open to everybody since 2026-12-31) |
 
 **Cloudflare stands in front of the store only** (since 2026-12-28): `sfmotostore.com` and `www` are "Proxied" in its DNS; the
 office, the API and the practice shop go straight to the server. `www` is sent to `sfmotostore.com` by a redirect rule there.
@@ -160,6 +160,9 @@ Two switches, apart from each other (owner, 2026-12-31):
   what is not to be listed), lets Cloudflare keep built code, and refuses to be shown in a frame anywhere but the office.
 - **Install `check.py` and `release.sh` on the server before opening.** The older copies expect Coming Soon, so a release would
   be put back.
+- **The Google sign-in app must be "In production"** (Google Cloud → Google Auth Platform → Audience), or Google refuses every buyer
+  who is not on its list of testers. Done 2026-12-31. Its name and logo show only after Google's review, which needs the store
+  public and the domain proven in Search Console: [store sign-in](../apps/site/AUTH.md).
 - The countdown to the first day of ordering is a day in the same Shop settings, and opens nothing by itself
   ([§24](business/24-public-shop.md)).
 
@@ -176,7 +179,7 @@ day it opens, in this order. The accounts are the owner's to make. Checked on Go
    - A product's page opened with a wrong address (`/en/p/nothing`) answers 404, not Coming Soon.
 2. **`www` to the main name.** `www.sfmotostore.com` leads to `https://sfmotostore.com` for good (301 or 308), with the rest of
    the address kept. Two names for one shop share what each earns.
-3. **Google Search Console** (search.google.com/search-console): add `sfmotostore.com` as a *domain*, which covers `www` and
+3. **Google Search Console** (search.google.com/search-console). The domain was added and proven on 2026-12-31. How: add `sfmotostore.com` as a *domain*, which covers `www` and
    both languages, and prove it with the TXT record it gives, in Cloudflare's DNS. Keep the record. Then Sitemaps → send
    `https://sfmotostore.com/sitemap.xml`, and URL inspection → "Request indexing" for `/ar`, `/en` and the best sellers.
 4. **Bing Webmaster Tools** (bing.com/webmasters): it can take the site over from Search Console. Send the same site map.
