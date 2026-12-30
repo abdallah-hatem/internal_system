@@ -11,7 +11,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Edit, Package, DollarSign, TrendingUp, Boxes, ShoppingCart, Truck, Store, Loader2,
-  History, Check, PackageOpen, ShoppingBag, type IconComponent,
+  History, Check, PackageOpen, ShoppingBag, Tag, type IconComponent,
 } from '@/components/ui/icons';
 import { ProductSamplesCard, useProductSamples } from '@/components/products/product-samples';
 
@@ -30,6 +30,7 @@ import { localName } from '@/lib/localized-name';
 import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame, type StatTone } from '@/components/ui/stat-head';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
+import { ProfitPerPiece, type AverageCost } from '@/components/products/average-cost';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { ProductBatches, ProductBatchesSkeleton, type ProductBatch } from '@/components/products/product-batches';
 // ─── Types ────────────────────────────────────────────────────────────
@@ -48,6 +49,8 @@ interface Product {
   category?: { id: string; name: string; nameAr?: string | null };
   prices?: PriceEntry[];
   listPrices?: ListPrices | null;
+  /** What a unit costs on average; the office only. */
+  averageCost?: AverageCost | null;
   /** Units on confirmed sales less units returned — the server's figure (common/units-sold.ts). */
   unitsSold?: number;
   /** The confirmed orders still holding some of them. */
@@ -101,26 +104,10 @@ const GRID = 'grid grid-cols-1 gap-6 xl:grid-cols-3 xl:items-start';
 const SIDE = 'space-y-6 xl:col-start-3 xl:row-start-1';
 const MAIN = 'space-y-6 xl:col-span-2 xl:col-start-1 xl:row-start-1';
 
-/**
- * The five stat tiles (owner 2026-10-26 added Units sold), with no tile left
- * alone in a row at any width:
- *
- *   phone       two across; the fifth takes the whole row
- *   md–lg       six columns: three tiles of two, then two of three
- *   xl (1280+)  one row of five
- *
- * The page and its skeleton both read this, so they cannot disagree.
- */
-const STAT_GRID = 'grid grid-cols-2 gap-4 md:grid-cols-6 xl:grid-cols-5';
+/** Six stat tiles (owner 2026-12-30 added Average cost): two across on a phone, three from md. */
+const STAT_GRID = 'grid grid-cols-2 gap-4 md:grid-cols-3';
 /** Inside a stat card's frame: the label's line, the figure, a note. */
 const STAT_BODY = 'flex flex-col px-4 pb-3.5 pt-4';
-const STAT_SPANS = [
-  'md:col-span-2 xl:col-span-1',
-  'md:col-span-2 xl:col-span-1',
-  'md:col-span-2 xl:col-span-1',
-  'md:col-span-3 xl:col-span-1',
-  'col-span-2 md:col-span-3 xl:col-span-1',
-] as const;
 
 /** `full`: the whole row at every width. `wide`: the whole row on a phone, one column from md. */
 type DetailSpan = 'full' | 'wide';
@@ -145,9 +132,9 @@ function SectionCardSkeleton({ children, heading = 'w-32' }: { children: React.R
 }
 
 /** `StatCard`: the label's line and corner icon (stat-head.tsx), then the big figure. */
-function StatCardSkeleton({ className = '' }: { className?: string; wide?: boolean }) {
+function StatCardSkeleton() {
   return (
-    <div data-testid="skeleton-row" className={`${statFrame()} ${className}`}>
+    <div data-testid="skeleton-row" className={statFrame()}>
       <div className={STAT_BODY}>
         <StatHeadSkeleton label="w-16" />
         <SkeletonText size="lg" lineClassName="items-end" className="h-5 w-24" />
@@ -219,8 +206,8 @@ function ProductDetailSkeleton() {
       </div>
 
       <div className={STAT_GRID}>
-        {STAT_SPANS.map((span, i) => (
-          <StatCardSkeleton key={i} className={span} wide={i === STAT_SPANS.length - 1} />
+        {repeat(6, (i) => (
+          <StatCardSkeleton key={i} />
         ))}
       </div>
 
@@ -342,6 +329,7 @@ export default function ProductDetailPage() {
   }
 
   const isActive = productData.status === 'ACTIVE';
+  const averageCost = productData.averageCost;
 
   // ── Render ────────────────────────────────────────────────────────
   return (
@@ -405,14 +393,12 @@ export default function ProductDetailPage() {
       {/* ── Stat Cards ──────────────────────────────────────────────── */}
       <div data-testid="product-stats" className={STAT_GRID}>
         <StatCard
-          className={STAT_SPANS[0]}
           icon={Boxes}
           tone="stock"
           label={t('totalStock')}
           value={formatNumber(stock?.totalStock ?? 0)}
         />
         <StatCard
-          className={STAT_SPANS[1]}
           icon={TrendingUp}
           tone="stock"
           label={t('available')}
@@ -423,7 +409,6 @@ export default function ProductDetailPage() {
             nothing ever reserved stock. Same rule as the dashboard's
             Inventory Value (common/stock-value.ts). */}
         <StatCard
-          className={STAT_SPANS[2]}
           icon={DollarSign}
           tone="stock"
           label={t('stockValue')}
@@ -433,11 +418,29 @@ export default function ProductDetailPage() {
             </span>
           }
         />
+        {/* What one of them cost us (§3, owner 2026-12-30), the figure a default price marks up. Office only. */}
+        {averageCost !== undefined && (
+          <StatCard
+            icon={Tag}
+            tone="stock"
+            label={t(averageCost?.basis === 'LAST' ? 'cost.LAST' : 'cost.SHELF')}
+            value={
+              <span data-testid="product-average-cost">
+                {averageCost ? <Money value={Number(averageCost.amountEgp)} currencyClassName={STAT_CURRENCY} /> : '—'}
+              </span>
+            }
+            note={
+              !averageCost ? t('cost.none')
+                : averageCost.basis === 'LAST' ? t('cost.fromLast')
+                : t('cost.fromCycles', { count: averageCost.cycles, n: formatNumber(averageCost.cycles) })
+            }
+            noteTestId="product-average-cost-from"
+          />
+        )}
         {/* Units out as samples at shops (§4, owner 2026-10-18 round 2), in
             the place the B2C price card had — the prices are in their own
             card below. */}
         <StatCard
-          className={STAT_SPANS[3]}
           icon={PackageOpen}
           tone="owed"
           label={t('samples.title')}
@@ -449,7 +452,6 @@ export default function ProductDetailPage() {
             here. Samples still at a shop are the tile before; they join this
             one when the shop buys them. */}
         <StatCard
-          className={STAT_SPANS[4]}
           icon={ShoppingBag}
           tone="money"
           label={t('unitsSold')}
@@ -467,7 +469,6 @@ export default function ProductDetailPage() {
               : undefined
           }
           noteTestId="product-units-sold-orders"
-          wide
         />
       </div>
 
@@ -487,6 +488,7 @@ export default function ProductDetailPage() {
                 icon={<Truck className="h-4 w-4 text-accent-500" />}
                 current={activeB2B}
                 resolved={listPriceOf(productData, 'B2B')}
+                cost={averageCost}
               />
               <PriceRow
                 productId={productId}
@@ -495,6 +497,7 @@ export default function ProductDetailPage() {
                 icon={<Store className="h-4 w-4 text-primary" />}
                 current={activeB2C}
                 resolved={listPriceOf(productData, 'B2C')}
+                cost={averageCost}
               />
             </div>
           </div>
@@ -627,7 +630,6 @@ function StatCard({
   valueColor = 'text-card-foreground',
   note,
   noteTestId,
-  className = '',
 }: {
   icon: IconComponent;
   /** What the figure means, which colours its top rule and icon (stat-head.tsx). */
@@ -638,17 +640,13 @@ function StatCard({
   /** A muted line under the figure. */
   note?: string;
   noteTestId?: string;
-  /** The tile's span in the stat grid (STAT_SPANS). */
-  className?: string;
-  /** Takes a phone's whole row (the last of STAT_SPANS). */
-  wide?: boolean;
 }) {
   return (
-    <div data-testid="product-stat" data-tone={tone} className={`${statFrame(tone)} ${className}`}>
+    <div data-testid="product-stat" data-tone={tone} className={statFrame(tone)}>
       <div className={STAT_BODY}>
         <StatHead icon={icon} tone={tone} label={label} iconTestId="product-stat-icon" />
         {/* Big in the display face, as the dashboard's (option F, owner 2026-12-17). */}
-        <p className={`h-7 whitespace-nowrap font-display text-[1.75rem] font-extrabold leading-7 tabular-nums ${valueColor}`}>
+        <p className={`h-7 whitespace-nowrap font-display text-2xl sm:text-[1.75rem] font-extrabold leading-7 tabular-nums ${valueColor}`}>
           {value}
         </p>
         {note && (
@@ -709,6 +707,7 @@ function PriceRow({
   icon,
   current,
   resolved,
+  cost,
 }: {
   productId: string;
   channel: 'B2B' | 'B2C';
@@ -717,6 +716,7 @@ function PriceRow({
   current?: { amount: number; currency: string };
   /** The API's price for the channel: a DEFAULT (landed + markup) when none is set (§3, 2026-10-18). */
   resolved?: ListPrice | null;
+  cost?: AverageCost | null;
 }) {
   // Shown, never filled in: saving it would turn a default into a set price.
   const fallback = !current && resolved?.source === 'DEFAULT' ? resolved : null;
@@ -816,6 +816,9 @@ function PriceRow({
           <Money value={Number(fallback.amount)} currency={fallback.currency} />{' '}
           <DefaultPriceHint price={fallback} className="inline" />
         </p>
+      )}
+      {maySet && (current?.currency ?? 'EGP') === 'EGP' && (
+        <ProfitPerPiece cost={cost} price={value || fallback?.amount} className="mt-1.5" />
       )}
       {maySet && <BelowCostPrice check={priceCheck?.lines[0]} />}
     </div>

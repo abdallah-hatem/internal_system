@@ -12,7 +12,7 @@ import ProductDetailPage from '@/app/[locale]/products/[id]/page';
  * The product page's Units sold tile (owner 2026-10-26: "a card to display how
  * many units were sold"). The figure is the server's — units on confirmed
  * sales less units returned (api common/units-sold.ts) — shown as sent, never
- * summed here; in Arabic too. Five tiles leave none alone in a row, and the
+ * summed here; in Arabic too. Six tiles leave none alone in a row, and the
  * skeleton traces the same five.
  */
 
@@ -124,7 +124,7 @@ describe('Units sold', () => {
     const tile = tileOf(figure);
     expect(tile.textContent).toContain(en.products.unitsSold);
     expect(screen.getByTestId('product-units-sold-orders').textContent).toBe('across 31 orders');
-    // A fifth tile in the same grid as Total Stock, Available, Stock value and Samples.
+    // Last in the same grid as Total Stock, Available, Stock value and Samples.
     expect(screen.getByTestId('product-stats').children).toHaveLength(5);
     expect(screen.getByTestId('product-stats').lastElementChild).toBe(tile);
   });
@@ -158,31 +158,44 @@ describe('Units sold', () => {
     expect((await screen.findByTestId('product-units-sold-orders')).textContent).toBe('في طلبين');
   });
 
-  it('five tiles leave none alone: two across with the fifth spanning on a phone, 3 + 2 from md, one row of five from xl', async () => {
-    renderPage({ ...base, unitsSold: 9, unitsSoldOrders: 3 });
+  it('six tiles leave none alone: two across on a phone, three from md; the skeleton traces them', async () => {
+    renderPage({ ...base, unitsSold: 9, averageCost: { amountEgp: '883.33', basis: 'SHELF', cycles: 2 } });
     await screen.findByTestId('product-units-sold');
     const grid = screen.getByTestId('product-stats');
-    expect(grid.className.split(' ')).toEqual(
-      expect.arrayContaining(['grid-cols-2', 'md:grid-cols-6', 'xl:grid-cols-5']),
-    );
-    const spans = [...grid.children].map((c) => c.className.split(/\s+/));
-    // Phone: only the fifth spans the row.
-    expect(spans.map((c) => c.includes('col-span-2'))).toEqual([false, false, false, false, true]);
-    // md–lg: 2 + 2 + 2 = 6, then 3 + 3 = 6.
-    expect(spans.map((c) => c.find((x) => x.startsWith('md:col-span-')))).toEqual([
-      'md:col-span-2', 'md:col-span-2', 'md:col-span-2', 'md:col-span-3', 'md:col-span-3',
-    ]);
-    // xl: one column each, five across.
-    expect(spans.every((c) => c.includes('xl:col-span-1'))).toBe(true);
-  });
+    expect(grid.className.split(' ')).toEqual(expect.arrayContaining(['grid-cols-2', 'md:grid-cols-3']));
+    expect(grid.children).toHaveLength(6);
+    cleanup();
 
-  it('the skeleton traces the same five tiles in the same grid', async () => {
     state.inventoryPending = true;
     const { container } = renderPage({ ...base, unitsSold: 9 });
-    const grid = container.querySelector('.xl\\:grid-cols-5.md\\:grid-cols-6');
-    expect(grid).toBeTruthy();
-    expect(grid!.children).toHaveLength(5);
-    expect(grid!.lastElementChild!.className).toContain('col-span-2');
+    expect(container.querySelector('.md\\:grid-cols-3.gap-4')!.children).toHaveLength(6);
     expect(screen.queryByTestId('product-units-sold')).toBeNull();
+  });
+});
+
+describe('Average cost (owner 2026-12-30)', () => {
+  const tile = async () => tileOf(await screen.findByTestId('product-average-cost')).textContent;
+
+  it('the average, and how many cycles it is from', async () => {
+    renderPage({ ...base, averageCost: { amountEgp: '883.33', basis: 'SHELF', cycles: 2 } });
+    expect(await tile()).toMatch(/^Average cost.*883\.33.*a piece, from 2 cycles$/);
+    cleanup();
+    renderPage({ ...base, averageCost: { amountEgp: '883.33', basis: 'SHELF', cycles: 1 } }, 'ar');
+    expect(await tile()).toContain('للقطعة، من دورة واحدة');
+  });
+
+  it('none in stock is the last cost, never called an average; never received has none', async () => {
+    renderPage({ ...base, averageCost: { amountEgp: '805.61', basis: 'LAST', cycles: 1 } });
+    expect(await tile()).toMatch(/^Last cost.*805\.61.*none in stock/);
+    cleanup();
+    renderPage({ ...base, averageCost: null });
+    expect(await tile()).toMatch(/—.*No cost yet/);
+  });
+
+  it('not sent (an investor): no tile and no cost under the prices', async () => {
+    renderPage({ ...base });
+    await screen.findByTestId('product-units-sold');
+    expect(screen.queryByTestId('product-average-cost')).toBeNull();
+    expect(screen.queryByTestId('profit-per-piece')).toBeNull();
   });
 });

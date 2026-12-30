@@ -61,6 +61,7 @@ export interface CostBatch {
   /** When it was received; the latest one is the fallback with none on the shelf. */
   createdAt: Date | string;
   id?: string;
+  cycleId?: string;
 }
 
 const QTY_PLACES = 3;
@@ -133,11 +134,21 @@ export function defaultPriceFor(
   batches: readonly CostBatch[] | null | undefined,
   markupPct: number = DEFAULT_MARKUP_PCT,
 ): number | null {
+  const basis = costBasis(batches);
+  if (!basis) return null;
+  const num = basis.costTimesQty * BigInt(100 + markupPct);
+  const den = basis.qty * 100n * 10n ** BigInt(COST_PLACES);
+  return Number((2n * num + den) / (2n * den));
+}
+
+/** What a product costs, before any markup: Σ(qty × cost) over Σqty, unrounded. */
+function costBasis(batches: readonly CostBatch[] | null | undefined) {
   const all = batches ?? [];
   const onShelf = all.filter((b) => scaled(b.remainingQty, QTY_PLACES) > 0n);
 
   let costTimesQty = 0n; // 10^-(QTY_PLACES + COST_PLACES) pounds
   let qty = 0n; // 10^-QTY_PLACES units
+  let from = onShelf;
   if (onShelf.length) {
     for (const b of onShelf) {
       const q = scaled(b.remainingQty, QTY_PLACES);
@@ -155,14 +166,37 @@ export function defaultPriceFor(
     const one = 10n ** BigInt(QTY_PLACES);
     costTimesQty = one * scaled(latest.landedUnitCostEgp, COST_PLACES);
     qty = one;
+    from = [latest];
   }
 
   // Landed at nothing is a batch not yet costed, not free goods.
   if (costTimesQty <= 0n || qty <= 0n) return null;
+  return { costTimesQty, qty, from, onShelf: onShelf.length > 0 };
+}
 
-  const num = costTimesQty * BigInt(100 + markupPct);
-  const den = qty * 100n * 10n ** BigInt(COST_PLACES);
-  return Number((2n * num + den) / (2n * den));
+/**
+ * What a unit costs on average (owner 2026-12-30): the very figure a default price marks up, shown to the office.
+ * `SHELF`: over the units on the shelf now, from `cycles` cycles; `LAST`: none left, so the last batch's own cost.
+ */
+export interface AverageCost {
+  /** Two decimals, half up. */
+  amountEgp: string;
+  basis: 'SHELF' | 'LAST';
+  cycles: number;
+}
+
+export function averageCostOf(
+  batches: readonly CostBatch[] | null | undefined,
+): AverageCost | null {
+  const basis = costBasis(batches);
+  if (!basis) return null;
+  const den = basis.qty * 10n ** BigInt(COST_PLACES - 2);
+  const cents = (2n * basis.costTimesQty + den) / (2n * den);
+  return {
+    amountEgp: `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`,
+    basis: basis.onShelf ? 'SHELF' : 'LAST',
+    cycles: new Set(basis.from.map((b) => b.cycleId)).size,
+  };
 }
 
 /** The price on one channel: the set one, else the default, else null. */
@@ -205,8 +239,28 @@ export function listPricesOf(
  */
 export async function listPricesFor(
   db: Pick<Prisma.TransactionClient, 'inventoryBatch'>,
-  products: readonly { id: string; prices?: readonly PriceRow[] | null }[],
+  products: readonly PricedProduct[],
 ): Promise<Map<string, ListPrices>> {
+  const all = await pricesAndCostsFor(db, products);
+  return new Map([...all].map(([id, { listPrices }]) => [id, listPrices]));
+}
+
+interface PricedProduct {
+  id: string;
+  prices?: readonly PriceRow[] | null;
+}
+
+/**
+ * The prices and what each product costs on average, from the same batches.
+ * Office screens only: the store, the merchants' portal and investors read
+ * `listPricesFor`, which carries no cost.
+ */
+export async function pricesAndCostsFor(
+  db: Pick<Prisma.TransactionClient, 'inventoryBatch'>,
+  products: readonly PricedProduct[],
+): Promise<
+  Map<string, { listPrices: ListPrices; averageCost: AverageCost | null }>
+> {
   const ids = [...new Set(products.map((p) => p.id))];
   const batches = ids.length
     ? await db.inventoryBatch.findMany({
@@ -217,6 +271,7 @@ export async function listPricesFor(
           landedUnitCostEgp: true,
           createdAt: true,
           id: true,
+          cycleId: true,
         },
       })
     : [];
@@ -227,9 +282,15 @@ export async function listPricesFor(
     byProduct.set(b.productId, list);
   }
   return new Map(
-    products.map((p) => [
-      p.id,
-      listPricesOf(p.prices, byProduct.get(p.id) ?? []),
-    ]),
+    products.map((p) => {
+      const own = byProduct.get(p.id) ?? [];
+      return [
+        p.id,
+        {
+          listPrices: listPricesOf(p.prices, own),
+          averageCost: averageCostOf(own),
+        },
+      ];
+    }),
   );
 }

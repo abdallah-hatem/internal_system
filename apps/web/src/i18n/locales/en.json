@@ -504,7 +504,17 @@
     "deactivateShelf": "what is on the shelf: sold until it is gone, then it leaves the sale form and the store",
     "deactivateHistory": "its orders, drafts, stock and history",
     "deactivateAgain": "You can reactivate it at any time.",
-    "reactivateBack": "into new sales, purchase orders and the store"
+    "reactivateBack": "into new sales, purchase orders and the store",
+    "cost": {
+      "SHELF": "Average cost",
+      "LAST": "Last cost",
+      "none": "No cost yet",
+      "fromCycles": "{count, plural, one {a piece, from {n} cycle} other {a piece, from {n} cycles}}",
+      "fromLast": "a piece, from the last batch (none in stock)",
+      "make": "You make {amount} a piece",
+      "lose": "You lose {amount} a piece",
+      "even": "You make nothing on it"
+    }
   },
   "cycles": {
     "title": "Import Cycles",

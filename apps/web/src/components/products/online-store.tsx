@@ -11,6 +11,7 @@ import { MoneyInput } from '../ui/money-input';
 import { Skeleton, SkeletonRegion } from '../ui/skeleton';
 import { CMS_INPUT, CmsField, SwitchTrack } from '../website/cms-field';
 import type { CmsProduct } from '../website/catalog-publisher';
+import { ProfitPerPiece } from './average-cost';
 import { DefaultPriceHint } from './default-price-hint';
 
 /** The API's rule for an address (SLUG_INVALID): lowercase words joined by single hyphens, at most 80. */
@@ -141,7 +142,12 @@ export function OnlineStoreSection({ store, price }: { store: OnlineStore; price
       <div className="grid gap-4 sm:grid-cols-2">
         <Toggle label={t('show')} on={values.published} onChange={(published) => set({ published })} />
         <Toggle label={t('featured')} on={values.featured} onChange={(featured) => set({ featured })} />
-        <CmsField label={t('price')} error={problem('price')} hint={values.price === plain(row.storePriceEgp) ? <DefaultPriceHint price={price} className="block" /> : undefined}>
+        <CmsField label={t('price')} error={problem('price')} hint={
+          <>
+            {values.price === plain(row.storePriceEgp) && <DefaultPriceHint price={price} className="block" />}
+            <ProfitPerPiece cost={row.averageCost} price={values.price} />
+          </>
+        }>
           {({ id, invalid, describedBy }) => (
             <Unit unit="EGP">
               <MoneyInput

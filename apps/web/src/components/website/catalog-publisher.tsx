@@ -1,5 +1,6 @@
 'use client';
 
+import { AverageCostLine, type AverageCost } from '../products/average-cost';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ export interface CmsProduct {
   storePriceEgp: string | null;
   oldPriceEgp: string | null;
   onOffer: boolean;
+  averageCost?: AverageCost | null;
   /** What a sale can draw now, and how much of it the store may sell. */
   onShelf: number;
   storeCanSell: number;
@@ -276,6 +278,7 @@ function Listing({ p }: { p: CmsProduct }) {
             {t('catalog.kept', { n: formatNumber(p.storeCanSell), kept: formatNumber(p.websiteKeepBack) })}
           </p>
         )}
+        <AverageCostLine cost={p.averageCost} className="mt-1.5" />
         <div className="mt-auto pt-3">
           <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5 text-xs">
             <span data-testid="cms-place" className={cn('inline-flex shrink-0 items-center gap-1.5 font-bold', PLACE_TEXT[place])}>

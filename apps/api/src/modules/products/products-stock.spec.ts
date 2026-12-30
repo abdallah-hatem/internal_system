@@ -71,6 +71,10 @@ describe('stock on the products list', () => {
     const { data } = await svc.findAll({}, investor);
     expect(findMany.mock.calls[0][0].include.inventoryBatches).toBeUndefined();
     expect(data.every((p: any) => p.onHand === undefined)).toBe(true);
+    // Nor what they cost: the key itself is not sent.
+    expect(data.every((p: any) => !('averageCost' in p))).toBe(true);
+    const office = (await svc.findAll({})).data;
+    expect(office.every((p: any) => 'averageCost' in p)).toBe(true);
   });
 });
 

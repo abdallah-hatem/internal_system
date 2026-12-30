@@ -8,7 +8,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { badRequest, notFound } from '../../common/api-error';
 import { availableByProduct, shopStock } from '../../common/available-stock';
 import { isUuid } from '../../common/uuid';
-import { changePrice, listPricesFor, scaled } from '../../common/default-price';
+import {
+  changePrice,
+  listPricesFor,
+  pricesAndCostsFor,
+  scaled,
+} from '../../common/default-price';
 import { among, offerFrom, shopPrices } from '../shop/shop-catalogue.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 
@@ -320,7 +325,7 @@ export class WebsiteService {
       }),
     ]);
     // The store's price, for the ones not published yet too.
-    const storePrices = await listPricesFor(
+    const priced = await pricesAndCostsFor(
       this.prisma,
       ids.map((id) => ({
         id,
@@ -333,6 +338,7 @@ export class WebsiteService {
       const available = Number(canSell.get(p.id) ?? 0);
       const photo = p.fileAssets[0];
       const b2b = p.prices[0]?.amount ?? null;
+      const storePrice = priced.get(p.id)?.listPrices.B2C?.amount;
       return {
         id: p.id,
         sku: p.sku,
@@ -350,12 +356,11 @@ export class WebsiteService {
         websiteFeatured: p.websiteFeatured,
         websiteSortOrder: p.websiteSortOrder,
         websiteKeepBack: p.websiteKeepBack,
-        storePriceEgp: storePrices.get(p.id)?.B2C?.amount ?? null,
+        storePriceEgp: storePrice ?? null,
+        averageCost: priced.get(p.id)?.averageCost ?? null,
         oldPriceEgp: p.websiteOldPrice?.toFixed(2) ?? null,
         // An old price the price has caught up with is not an offer any more.
-        onOffer:
-          offerFrom(p.websiteOldPrice, storePrices.get(p.id)?.B2C?.amount) !==
-          null,
+        onOffer: offerFrom(p.websiteOldPrice, storePrice) !== null,
         onShelf: Number(onShelf.get(p.id) ?? 0),
         storeCanSell: available,
         websiteBadgeEn: p.websiteBadgeEn,

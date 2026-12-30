@@ -311,6 +311,20 @@ rule as the office.
 
 Open: whether the markup should differ by channel (retail above trade) — the owner said one figure for both.
 
+### What a product costs on average, on screen — DECIDED 2026-12-30 (owner)
+
+The owner: "where do we show the average cost of a product in the admin ??", then to add it to the product page, beside
+the price boxes, on the Website CMS cards and in the Products tab.
+
+| Rule | What the code does | Status |
+|---|---|---|
+| The figure | The landed cost a default price marks up (the table above), before the 20%, to the piastre, half up: `averageCostOf` in `common/default-price.ts`, the same function. | **DECIDED** |
+| Nothing on the shelf | The last batch's own cost, called "Last cost" and not "Average cost". Never received: "No cost yet". | **GUESS** |
+| Beside a price | "You make N a piece" as the price is typed: price less that average. Nothing else is taken off (no ads, delivery or running costs). The below-cost warning stays its own, against the oldest batch (§4). | **DECIDED** (shown); **GUESS** (wording) |
+| Who sees it | `averageCost` on `GET /products` and `/products/:id` goes to core partners and support only, as the stock does; `GET /website/products` is the core partners'. Never the store, the merchants' portal or an investor. | **DECIDED** |
+
+The product page has six tiles now: two across on a phone, three from 768px.
+
 ### Units sold on a product page  — DECIDED 2026-10-26 (owner), details GUESSED, live 2026-10-26 (`d63070d`)
 
 The owner: "in product page we need a card to display how many units were sold".
@@ -324,8 +338,7 @@ The owner: "in product page we need a card to display how many units were sold".
 | Arabic label | "الوحدات المباعة", "في N طلب" with Arabic plural forms. | **GUESS** (wording) |
 | Who sees it | Sent on `GET /products/:id` as `unitsSold` / `unitsSoldOrders` to the office only, as the stock is; an investor's read of the catalogue does not carry it. | **GUESS** |
 
-The tile is the fifth beside Total Stock, Available, Stock value and Samples: two across on a phone with Units sold
-taking the whole row, three then two from 768px, one row of five from 1280px.
+The tile is the last of six (see above).
 
 ---
 

@@ -25,6 +25,7 @@ import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/
 import { useNumberFormat } from '@/lib/numbers';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
+import { AverageCostLine, type AverageCost } from '@/components/products/average-cost';
 import { DefaultPriceTag } from '@/components/products/default-price-hint';
 
 /** The status filter: Active by default (§3, 2026-10-14). */
@@ -48,6 +49,7 @@ interface ProductRaw {
   onHand?: number;
   status?: string;
   listPrices?: ListPrices | null;
+  averageCost?: AverageCost | null;
   primaryImageKey?: string | null;
   websiteGalleryUrls?: unknown;
 }
@@ -71,6 +73,7 @@ interface Product {
   isActive: boolean;
   b2bPrice: ListPrice | null;
   b2cPrice: ListPrice | null;
+  averageCost?: AverageCost | null;
   primaryImageKey: string | null;
   websiteImageUrl: string | null;
 }
@@ -166,6 +169,7 @@ function ProductCardSkeleton() {
           <Skeleton className="h-4 w-24 rounded" />
           <Skeleton className="h-3 w-20 rounded" />
         </div>
+        <SkeletonText size="xs" className="w-32" />
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
         <Skeleton className="h-4 w-20 rounded" />
@@ -243,6 +247,7 @@ export default function ProductsPage() {
       isActive: raw.status === 'ACTIVE',
       b2bPrice: listPriceOf(raw, 'B2B'),
       b2cPrice: listPriceOf(raw, 'B2C'),
+      averageCost: raw.averageCost,
       primaryImageKey: raw.primaryImageKey ?? null,
       websiteImageUrl: firstGalleryPhoto(raw.websiteGalleryUrls) ?? null,
     };
@@ -424,6 +429,7 @@ export default function ProductsPage() {
                       <PrimaryPrice price={product.b2bPrice} />
                       <SecondaryPrice label={t('b2cPrice')} price={product.b2cPrice} />
                     </div>
+                    <AverageCostLine cost={product.averageCost} />
                   </div>
 
                   {/* Bottom Telemetry Strip */}

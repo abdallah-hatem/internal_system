@@ -1,4 +1,5 @@
 import {
+  averageCostOf,
   DEFAULT_MARKUP_PCT,
   defaultPriceFor,
   listPriceOn,
@@ -188,5 +189,62 @@ describe('listPricesFor — the batches are read once, per product', () => {
     >[0];
     expect((await listPricesFor(db, [])).size).toBe(0);
     expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('averageCostOf — what a unit costs, as the office sees it (owner 2026-12-30)', () => {
+  const from = (b: CostBatch, cycleId: string) => ({ ...b, cycleId });
+
+  it('weights the shelf by what is left, and counts the cycles it came from', () => {
+    expect(
+      averageCostOf([from(batch(10, 800), 'c1'), from(batch(50, 900), 'c2')]),
+    ).toEqual({ amountEgp: '883.33', basis: 'SHELF', cycles: 2 });
+  });
+
+  it('two deliveries of one cycle are one cycle; a sold-out batch counts for nothing', () => {
+    expect(
+      averageCostOf([
+        from(batch(1, 100), 'c1'),
+        from(batch(1, 200), 'c1'),
+        from(batch(0, 9000), 'c2'),
+      ]),
+    ).toEqual({ amountEgp: '150.00', basis: 'SHELF', cycles: 1 });
+  });
+
+  it('nothing on the shelf: the last batch’s own cost, and it says so', () => {
+    expect(
+      averageCostOf([
+        from(batch(0, 700, '2026-10-01T00:00:00Z'), 'c1'),
+        from(batch(0, 805.6129, '2026-11-01T00:00:00Z'), 'c2'),
+      ]),
+    ).toEqual({ amountEgp: '805.61', basis: 'LAST', cycles: 1 });
+  });
+
+  it('never received, or not costed yet: none, never a cost of 0', () => {
+    expect(averageCostOf([])).toBeNull();
+    expect(averageCostOf(undefined)).toBeNull();
+    expect(averageCostOf([batch(5, 0)])).toBeNull();
+  });
+
+  it('rounds half up to the piastre, and keeps its zeros', () => {
+    expect(averageCostOf([batch(1, '10.0050')])?.amountEgp).toBe('10.01');
+    expect(averageCostOf([batch(1, '10.0049')])?.amountEgp).toBe('10.00');
+  });
+
+  it('the default price is this figure plus the markup', () => {
+    const b = [batch(3, 100), batch(1, 104)];
+    expect(averageCostOf(b)?.amountEgp).toBe('101.00');
+    expect(defaultPriceFor(b)).toBe(121);
+  });
+
+  it('listPricesFor, which the store and investors read, carries no cost', async () => {
+    const db = {
+      inventoryBatch: {
+        findMany: () => Promise.resolve([{ productId: 'a', ...batch(1, 777) }]),
+      },
+    } as unknown as Parameters<typeof listPricesFor>[0];
+    const prices = await listPricesFor(db, [{ id: 'a', prices: [] }]);
+    expect(JSON.stringify(prices.get('a'))).not.toContain('777');
+    expect(Object.keys(prices.get('a')!)).toEqual(['B2B', 'B2C']);
   });
 });

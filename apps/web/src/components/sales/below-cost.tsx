@@ -19,7 +19,7 @@ const WARNING =
   'flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-foreground';
 
 /** An amount for a sentence: grouped, two places, the currency after, isolated LTR. */
-function useMoneyText() {
+export function useMoneyText() {
   const { formatMoney } = useNumberFormat();
   // The space before the currency is a no-break one: a narrow line in Arabic
   // broke "950.00 EGP" across two lines (seen at 390px, L4 audit).
