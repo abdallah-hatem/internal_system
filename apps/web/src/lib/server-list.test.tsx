@@ -267,7 +267,9 @@ describe('useServerList — changing the list writes the URL', () => {
         act(() => result.current.setSearch('draft'));
         const row = openRow();
         act(() => {
+          // Pressed, and the list still stands: it must not move from under the finger.
           fireEvent.pointerDown(row);
+          expect(nav.replace).not.toHaveBeenCalled();
           fireEvent.click(row);
         });
         expect(nav.replace.mock.calls.map(([url]) => url)).toEqual(['/en/sales?q=draft']);
@@ -312,13 +314,13 @@ describe('useServerList — changing the list writes the URL', () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       act(() => result.current.setSearch('draft'));
       act(() => {
-        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
       });
       expect(nav.query).toBe('q=draft');
       act(() => result.current.setPage(2));
       nav.replace.mockReset();
       act(() => {
-        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
         fireEvent.keyDown(document.body, { key: 'Enter' });
       });
       expect(nav.replace).not.toHaveBeenCalled();
@@ -333,7 +335,7 @@ describe('useServerList — changing the list writes the URL', () => {
         nav.replace.mockReset();
         act(() => result.current.setSearch('draft'));
         unmount();
-        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
         await act(async () => {
           vi.advanceTimersByTime(SEARCH_DELAY_MS * 3);
         });

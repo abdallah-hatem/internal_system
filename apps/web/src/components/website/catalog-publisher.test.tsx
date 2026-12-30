@@ -149,7 +149,7 @@ describe('Website catalog', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  // GitHub, 2026-12-31: the tap itself sends the search, and the cards went away under the finger. The tap was lost.
+  // GitHub, 2026-12-31: the press sent the search and the cards went away under the finger. The tap was lost.
   it('the cards stay while the next answer comes, so a tap right after typing still opens one', async () => {
     show();
     const card = await screen.findByTestId('cms-product-card');
@@ -157,6 +157,8 @@ describe('Website catalog', () => {
     get.mockReturnValueOnce(new Promise((done) => (answer = done)));
     fireEvent.change(screen.getByPlaceholderText(en.website.catalog.search), { target: { value: 'q58' } });
     fireEvent.pointerDown(card);
+    expect(get).toHaveBeenCalledTimes(1);
+    // Sent, by typing at rest or by a click: the cards of the answer before stay until the next one is here.
     await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { search: 'q58' } }));
     expect(card.isConnected).toBe(true);
     answer({ data: { data: [product({ name: 'Only this one' })] } });

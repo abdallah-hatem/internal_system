@@ -147,17 +147,19 @@ export function useListAddress({ filters = {}, defaults = {} }: ListAddressOptio
     // sends the search at once, before the click's own navigation, so that one
     // is the last and wins. Sent after it, the search put the list back on
     // screen (the 2026-10-28 full e2e, TC-FUND-01). The address keeps the
-    // search, so Back returns to the list as it was.
+    // search, so Back returns to the list as it was. On the click and not on
+    // the press before it: a list that changed between the two moved the row
+    // from under the finger, and the tap was lost (2026-12-31).
     const now = (e: Event) => {
       if (e instanceof KeyboardEvent && e.key !== 'Enter') return;
       clearTimeout(timer);
       send();
     };
-    document.addEventListener('pointerdown', now, true);
+    document.addEventListener('click', now, true);
     document.addEventListener('keydown', now, true);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener('pointerdown', now, true);
+      document.removeEventListener('click', now, true);
       document.removeEventListener('keydown', now, true);
     };
   }, [searchText, write]);
