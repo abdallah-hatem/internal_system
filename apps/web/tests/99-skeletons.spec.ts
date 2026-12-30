@@ -202,7 +202,22 @@ const SCREENS: Screen[] = [
       await expect(page).toHaveURL(/\?view=categories$/);
     },
   },
-  { name: 'Inventory', rows: 6, open: viaNav(m.nav.inventory) },
+  {
+    name: 'Inventory',
+    rows: 6,
+    open: viaNav(m.nav.inventory),
+    // The first group is whatever an earlier spec left on top; one with pieces at shops says so on a line more
+    // ("39 at shops", CI 2026-12-31). A short name and none at shops, as the skeleton traces.
+    rewrite: (url, body) => {
+      if (!/\/inventory(\?|$)/.test(url)) return undefined;
+      for (const item of (body as { data?: { productName?: string; atShopsStock?: unknown; batches?: { atShopsQty?: unknown }[] }[] }).data ?? []) {
+        item.productName = CUSTOMER;
+        item.atShopsStock = 0;
+        for (const batch of item.batches ?? []) batch.atShopsQty = 0;
+      }
+      return body;
+    },
+  },
   {
     name: 'Sales',
     rows: CARD_PAGE_SIZE,

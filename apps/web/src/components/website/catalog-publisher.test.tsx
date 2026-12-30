@@ -149,6 +149,20 @@ describe('Website catalog', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  // GitHub, 2026-12-31: the tap itself sends the search, and the cards went away under the finger. The tap was lost.
+  it('the cards stay while the next answer comes, so a tap right after typing still opens one', async () => {
+    show();
+    const card = await screen.findByTestId('cms-product-card');
+    let answer!: (v: unknown) => void;
+    get.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    fireEvent.change(screen.getByPlaceholderText(en.website.catalog.search), { target: { value: 'q58' } });
+    fireEvent.pointerDown(card);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { search: 'q58' } }));
+    expect(card.isConnected).toBe(true);
+    answer({ data: { data: [product({ name: 'Only this one' })] } });
+    expect(await screen.findByText('Only this one')).toBeTruthy();
+  });
+
   it('nothing matches: the card list says so too, not a blank screen', async () => {
     get.mockResolvedValue({ data: { data: [] } });
     show();

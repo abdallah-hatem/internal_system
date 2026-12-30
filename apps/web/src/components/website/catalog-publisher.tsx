@@ -3,7 +3,7 @@
 import { AverageCostLine, type AverageCost } from '../products/average-cost';
 import { ComingLine, type ComingFirst } from '../products/coming-orders';
 import { useLocale, useTranslations } from 'next-intl';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { PAGE_SIZE } from '@/components/ui/pagination';
 import { Link } from '@/i18n/navigation';
@@ -97,6 +97,9 @@ export function CatalogPublisher() {
   const products = useQuery({
     queryKey: ['website', 'products', list.sent],
     queryFn: async () => (await api.get('/website/products', { params: list.sent })).data.data as CmsProduct[],
+    // The cards stay while the next answer comes. A tap sends the search still being typed, and a card taken away under
+    // the finger loses that tap.
+    placeholderData: keepPreviousData,
   });
 
   const rows = products.data ?? [];
@@ -112,7 +115,7 @@ export function CatalogPublisher() {
         {...list.toolbar}
         search={{ value: list.search, onChange: list.setSearch, placeholder: t('catalog.search') }}
         total={products.data?.length}
-        busy={products.isFetching && !products.data}
+        busy={products.isLoading || products.isPlaceholderData}
         filters={
           <>
             <FilterGroup label={t('catalog.filter')}>
