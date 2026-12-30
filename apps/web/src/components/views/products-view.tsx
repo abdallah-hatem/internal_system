@@ -438,7 +438,8 @@ export default function ProductsPage() {
                       <SecondaryPrice label={t('b2cPrice')} price={product.b2cPrice} />
                     </div>
                     <AverageCostLine cost={product.averageCost} />
-                    <ComingLine coming={product.coming} />
+                    {/* Two lines tall even with nothing on the way, as the loading card traces it. */}
+                    <ComingLine coming={product.coming} className="min-h-9" />
                   </div>
 
                   {/* Bottom Telemetry Strip */}

@@ -65,6 +65,7 @@ for (const locale of ['en', 'ar'] as const) {
     expect(shop.ok()).toBeTruthy();
     const told = await shop.text();
     expect(told).toContain(name);
-    expect(told).not.toContain('"coming');
+    // The field, not the word: this product's own address begins with "coming-".
+    expect(told).not.toMatch(/"coming\w*":/i);
   });
 }
