@@ -1,6 +1,7 @@
 'use client';
 
 import { AverageCostLine, type AverageCost } from '../products/average-cost';
+import { ComingLine, type ComingFirst } from '../products/coming-orders';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
@@ -39,6 +40,7 @@ export interface CmsProduct {
   oldPriceEgp: string | null;
   onOffer: boolean;
   averageCost?: AverageCost | null;
+  coming?: ComingFirst | null;
   /** What a sale can draw now, and how much of it the store may sell. */
   onShelf: number;
   storeCanSell: number;
@@ -278,6 +280,7 @@ function Listing({ p }: { p: CmsProduct }) {
             {t('catalog.kept', { n: formatNumber(p.storeCanSell), kept: formatNumber(p.websiteKeepBack) })}
           </p>
         )}
+        <ComingLine coming={p.coming} className="mt-2" />
         <AverageCostLine cost={p.averageCost} className="mt-1.5" />
         <div className="mt-auto pt-3">
           <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5 text-xs">

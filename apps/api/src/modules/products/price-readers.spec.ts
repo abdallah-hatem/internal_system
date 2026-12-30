@@ -101,6 +101,7 @@ function fakePrisma(w: World) {
       },
       count: () => Promise.resolve(w.products.length),
     },
+    importCycle: { findMany: () => Promise.resolve([]) },
     inventoryBatch: {
       findMany: ({ where }: any) =>
         Promise.resolve(

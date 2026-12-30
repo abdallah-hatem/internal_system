@@ -199,3 +199,14 @@ describe('Average cost (owner 2026-12-30)', () => {
     expect(screen.queryByTestId('profit-per-piece')).toBeNull();
   });
 });
+
+describe('What is on the way (owner 2026-12-30)', () => {
+  it('its own part under the figures; not sent (an investor): none', async () => {
+    renderPage({ ...base, comingOrders: [] });
+    expect((await screen.findByTestId('coming-orders')).textContent).toContain('Nothing on the way');
+    cleanup();
+    renderPage({ ...base });
+    await screen.findByTestId('product-units-sold');
+    expect(screen.queryByTestId('coming-orders')).toBeNull();
+  });
+});

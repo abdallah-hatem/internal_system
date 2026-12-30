@@ -231,6 +231,8 @@ export function CycleStatusButton({
       void queryClient.invalidateQueries({ queryKey: ['cycles'] });
       void queryClient.invalidateQueries({ queryKey: ['cycle'] });
       void queryClient.invalidateQueries({ queryKey: ['shipment'] });
+      // A confirmed order is on the way from now on: the product's cards and page say so.
+      for (const key of ['products', 'product', 'website']) void queryClient.invalidateQueries({ queryKey: [key] });
       closeStatus();
       addToast(t('statusUpdated'), 'success');
     },

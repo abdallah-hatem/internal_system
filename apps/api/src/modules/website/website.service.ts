@@ -14,6 +14,7 @@ import {
   pricesAndCostsFor,
   scaled,
 } from '../../common/default-price';
+import { comingOrdersFor, firstComing } from '../../common/coming-orders';
 import { among, offerFrom, shopPrices } from '../shop/shop-catalogue.service';
 import { isUniqueViolation } from '../../prisma/unique-violation';
 
@@ -316,9 +317,10 @@ export class WebsiteService {
     ]);
     // The store's own count, so this page and the store never disagree.
     const ids = products.map((p) => p.id);
-    const [canSell, onShelf, open] = await Promise.all([
+    const [canSell, onShelf, coming, open] = await Promise.all([
       shopStock(this.prisma, ids),
       availableByProduct(this.prisma, ids),
+      comingOrdersFor(this.prisma, ids),
       this.prisma.productPrice.findMany({
         where: { productId: { in: ids }, channel: 'B2C', effectiveTo: null },
         orderBy: { effectiveFrom: 'desc' },
@@ -358,6 +360,7 @@ export class WebsiteService {
         websiteKeepBack: p.websiteKeepBack,
         storePriceEgp: storePrice ?? null,
         averageCost: priced.get(p.id)?.averageCost ?? null,
+        coming: firstComing(coming.get(p.id)),
         oldPriceEgp: p.websiteOldPrice?.toFixed(2) ?? null,
         // An old price the price has caught up with is not an offer any more.
         onOffer: offerFrom(p.websiteOldPrice, storePrice) !== null,

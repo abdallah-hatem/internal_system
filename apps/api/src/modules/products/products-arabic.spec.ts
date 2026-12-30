@@ -71,6 +71,7 @@ function setup() {
   const prisma = {
     category,
     product,
+    importCycle: { findMany: () => Promise.resolve([]) },
     inventoryBatch: { findMany: () => Promise.resolve([]) },
   } as unknown as PrismaService;
   const audit = { log: jest.fn() } as unknown as AuditService;

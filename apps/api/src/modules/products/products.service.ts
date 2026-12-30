@@ -20,6 +20,7 @@ import { skuKey } from '../assistant/receipt/name-matching';
 import { seesEveryCycle, type ScopeViewer } from '../../common/investor-scope';
 import { assertUuid, isUuid } from '../../common/uuid';
 import { stockOnHand } from '../../common/low-stock';
+import { comingOrdersFor, firstComing } from '../../common/coming-orders';
 import { changePrice, pricesAndCostsFor } from '../../common/default-price';
 import {
   lineUnitsSold,
@@ -139,7 +140,16 @@ export class ProductsService {
           });
     // Each channel's price, set or the default landed + markup (§3,
     // owner 2026-10-18) — the one definition, common/default-price.ts.
-    const priced = await pricesAndCostsFor(this.prisma, page);
+    const [priced, coming] = await Promise.all([
+      pricesAndCostsFor(this.prisma, page),
+      // What is on the way (§3, owner 2026-12-30): the office's, as the stock is.
+      seesEveryCycle(viewer)
+        ? comingOrdersFor(
+            this.prisma,
+            page.map((p) => p.id),
+          )
+        : null,
+    ]);
     const data = page.map(({ inventoryBatches, fileAssets, ...product }) => {
       const firstPhoto = fileAssets?.[0];
       const primaryImageKey =
@@ -154,6 +164,7 @@ export class ProductsService {
           ? {
               onHand: stockOnHand(inventoryBatches),
               averageCost: priced.get(product.id)!.averageCost,
+              coming: firstComing(coming?.get(product.id)),
             }
           : {}),
       };
@@ -238,6 +249,10 @@ export class ProductsService {
         ...(seesEveryCycle(viewer)
           ? {
               averageCost: priced.averageCost,
+              comingOrders:
+                (await comingOrdersFor(this.prisma, [product.id])).get(
+                  product.id,
+                ) ?? [],
               ...(await this.unitsSold(product.id)),
             }
           : {}),

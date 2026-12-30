@@ -16,7 +16,8 @@ vi.mock('@/i18n/navigation', () => ({
 const get = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { get } }));
 
-import { ToCollect, daysSince, type ToCollectData } from './to-collect';
+import { daysSince } from '@/lib/dates';
+import { ToCollect, type ToCollectData } from './to-collect';
 
 const row = (customerId: string, customer: string, outstanding: string, overdue = '0.00', openOrders = 1, oldestUnpaidOn = '2026-10-01') =>
   ({ customerId, customer, outstanding, overdue, openOrders, oldestUnpaidOn });

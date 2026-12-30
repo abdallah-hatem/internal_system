@@ -325,6 +325,22 @@ the price boxes, on the Website CMS cards and in the Products tab.
 
 The product page has six tiles now: two across on a phone, three from 768px.
 
+### What is on the way, per product — DECIDED 2026-12-30 (owner)
+
+The owner: on a product's card, "is there an order of this product on the way … the first order thats most likely to
+arrive", and on the product's page "all the orders upcoming for that product". He picked one sentence on the cards and
+one line per order on the page. One definition, `common/coming-orders.ts`, read by both lists and the page.
+
+| Rule | What the code does | Status |
+|---|---|---|
+| What counts | Pieces ordered on a cycle that is not closed or cancelled, less what is in stock, lost or marked missing. A draft purchase is not an order. An order with only missing pieces left is not listed; missing ones are said beside the order. | **DECIDED** (missing and lost are not coming); **GUESS** (drafts, closed cycles) |
+| Where they are | In China, on the way to the UAE, in the UAE, on the way to Egypt, or in Egypt and waiting to be counted in: the exact number that arrived. From the shipment's own records (§1). | **DECIDED** |
+| With the forwarder | A lot handed over names no products. All of it handed over: "on the way to Egypt". Only a part, or a lot nobody counted: "in the UAE or going to Egypt". | **GUESS** |
+| An order in parts | Each part is said with its own number and day; the card names the closest. | **GUESS** |
+| Which is first | The closest to Egypt, then the older order. The card adds how many pieces follow it. | **DECIDED** |
+| The day | The day the oldest of those pieces got there, the first in being the first out, and how many days ago. No arrival date is guessed. | **GUESS** |
+| Who sees it | `coming` on `GET /products` and `/website/products`, `comingOrders` on `/products/:id`: core partners and support, as the average cost. Never the store, the merchants' portal or an investor. | **GUESS** |
+
 ### Units sold on a product page  — DECIDED 2026-10-26 (owner), details GUESSED, live 2026-10-26 (`d63070d`)
 
 The owner: "in product page we need a card to display how many units were sold".

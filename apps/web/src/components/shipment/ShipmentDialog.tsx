@@ -24,6 +24,10 @@ export const SHIPMENT_QUERY_KEYS = [
   'costPayments',
   'ledger',
   'shipments',
+  // What is on the way, on the product's cards and its page (§3, 2026-12-30).
+  'products',
+  'product',
+  'website',
 ];
 
 /**

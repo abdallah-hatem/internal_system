@@ -110,8 +110,10 @@ describe.each(lists)('%s list — walking every page', (_name, model, make) => {
   it('returns each of 45 rows exactly once, across a 20-row tie', async () => {
     const rows = makeRows();
     const findAll = make({
+      // The products list reads the cycles still bringing them, and each
+      // product's batches for its default price.
+      importCycle: { findMany: () => Promise.resolve([]) },
       [model]: { findMany: fakeFindMany(rows) },
-      // The products list reads each product's batches for its default price.
       inventoryBatch: { findMany: () => Promise.resolve([]) },
       // The suppliers list reads each supplier's orders for "Bought so far".
       ...(model === 'supplier' && {
@@ -128,8 +130,10 @@ describe.each(lists)('%s list — walking every page', (_name, model, make) => {
   it('a second request for the same page gives the same rows', async () => {
     const rows = makeRows();
     const findAll = make({
+      // The products list reads the cycles still bringing them, and each
+      // product's batches for its default price.
+      importCycle: { findMany: () => Promise.resolve([]) },
       [model]: { findMany: fakeFindMany(rows) },
-      // The products list reads each product's batches for its default price.
       inventoryBatch: { findMany: () => Promise.resolve([]) },
       // The suppliers list reads each supplier's orders for "Bought so far".
       ...(model === 'supplier' && {

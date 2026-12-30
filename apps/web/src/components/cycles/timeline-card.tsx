@@ -237,7 +237,7 @@ function Step({
           )}
           {s.state === 'NOT_RECORDED' && <p className="text-xs text-muted-foreground">{t('notRecorded')}</p>}
           {s.flag === 'BEFORE_PREVIOUS' && (
-            <p data-testid="timeline-flag" className="mt-0.5 flex items-start gap-1 text-xs text-accent-800">
+            <p data-testid="timeline-flag" className="mt-0.5 flex items-start gap-1 text-xs text-accent-800 dark:text-info">
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
               {t('beforePrevious')}
             </p>

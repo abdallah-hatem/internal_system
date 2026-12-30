@@ -30,6 +30,7 @@ describe('WebsiteService helpers', () => {
 
 describe('WebsiteService validation & abuse cases', () => {
   const prisma = {
+    importCycle: { findMany: () => Promise.resolve([]) },
     inventoryBatch: {
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue([]),

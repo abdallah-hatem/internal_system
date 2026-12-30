@@ -519,6 +519,41 @@
       "make": "تربح {amount} في القطعة",
       "lose": "تخسر {amount} في القطعة",
       "even": "لا ربح فيها"
+    },
+    "coming": {
+      "comma": "، ",
+      "title": "في الطريق",
+      "none": "لا شيء في الطريق",
+      "total": "{orders, plural, one {<b>{pieces}</b> قطعة في طلبية واحدة} two {<b>{pieces}</b> قطعة في طلبيتين} few {<b>{pieces}</b> قطعة في {n} طلبيات} other {<b>{pieces}</b> قطعة في {n} طلبية}}",
+      "at": {
+        "EGYPT": "{n} في مصر، تنتظر الاستلام",
+        "TO_EGYPT": "{n} في الطريق إلى مصر",
+        "UAE_OR_TO_EGYPT": "{n} في الإمارات أو في الطريق إلى مصر",
+        "UAE": "{n} في الإمارات",
+        "TO_UAE": "{n} في الطريق إلى الإمارات",
+        "CHINA": "{n} في الصين"
+      },
+      "where": {
+        "EGYPT": "في مصر، تنتظر الاستلام",
+        "TO_EGYPT": "في الطريق إلى مصر",
+        "UAE_OR_TO_EGYPT": "في الإمارات أو في الطريق إلى مصر",
+        "UAE": "في الإمارات",
+        "TO_UAE": "في الطريق إلى الإمارات",
+        "CHINA": "في الصين"
+      },
+      "since": "{count, plural, =0 {منذ اليوم} one {منذ {date}، يوم واحد} two {منذ {date}، يومان} few {منذ {date}، {n} أيام} other {منذ {date}، {n} يومًا}}",
+      "ordered": "{count, plural, =0 {طُلبت اليوم} one {طُلبت منذ يوم} two {طُلبت منذ يومين} few {طُلبت منذ {n} أيام} other {طُلبت منذ {n} يومًا}}",
+      "more": "وبعدها {n} أخرى",
+      "orderedOn": "طُلبت في {date}",
+      "pieces": "<b>{n}</b> قطعة",
+      "received": "وصل المخزون {received} من {ordered}",
+      "noneReceived": "لم يصل منها شيء بعد",
+      "missing": "{n} مفقودة",
+      "stops": {
+        "china": "الصين",
+        "uae": "الإمارات",
+        "egypt": "مصر"
+      }
     }
   },
   "cycles": {

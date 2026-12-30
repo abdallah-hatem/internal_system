@@ -519,6 +519,41 @@
       "make": "You make {amount} a piece",
       "lose": "You lose {amount} a piece",
       "even": "You make nothing on it"
+    },
+    "coming": {
+      "comma": ", ",
+      "title": "On the way",
+      "none": "Nothing on the way",
+      "total": "{orders, plural, one {<b>{pieces}</b> pieces in {n} order} other {<b>{pieces}</b> pieces in {n} orders}}",
+      "at": {
+        "EGYPT": "{n} in Egypt, to be counted in",
+        "TO_EGYPT": "{n} on the way to Egypt",
+        "UAE_OR_TO_EGYPT": "{n} in the UAE or going to Egypt",
+        "UAE": "{n} in the UAE",
+        "TO_UAE": "{n} on the way to the UAE",
+        "CHINA": "{n} in China"
+      },
+      "where": {
+        "EGYPT": "In Egypt, to be counted in",
+        "TO_EGYPT": "On the way to Egypt",
+        "UAE_OR_TO_EGYPT": "In the UAE or going to Egypt",
+        "UAE": "In the UAE",
+        "TO_UAE": "On the way to the UAE",
+        "CHINA": "In China"
+      },
+      "since": "{count, plural, =0 {since today} one {since {date}, {n} day} other {since {date}, {n} days}}",
+      "ordered": "{count, plural, =0 {ordered today} one {ordered {n} day ago} other {ordered {n} days ago}}",
+      "more": "{n} more after it",
+      "orderedOn": "Ordered {date}",
+      "pieces": "<b>{n}</b> pieces",
+      "received": "{received} of {ordered} already in stock",
+      "noneReceived": "none here yet",
+      "missing": "{n} missing",
+      "stops": {
+        "china": "China",
+        "uae": "UAE",
+        "egypt": "Egypt"
+      }
     }
   },
   "cycles": {

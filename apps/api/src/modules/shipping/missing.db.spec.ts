@@ -13,7 +13,9 @@ import { DeliveriesService } from './deliveries.service';
 import { HandoversService } from './handovers.service';
 import { ShippingService } from './shipping.service';
 import { MissingService } from './missing.service';
+import { ProductsService } from '../products/products.service';
 import { PurchasesService } from '../purchases/purchases.service';
+import { WebsiteService } from '../website/website.service';
 import { addDays } from '../../common/samples';
 import { businessToday } from '../../common/dates';
 import { quietRunningCosts } from '../../common/running-costs-quiet-spec';
@@ -771,5 +773,100 @@ suite('missing, not sure yet (Postgres)', () => {
     expect(await refusal(missing.remove(row.id, ABDALLAH))).toBe(
       'NOT_FOUND:missingGoods',
     );
+  });
+
+  // ─── What is on the way, per product (§3, owner 2026-12-30) ─────────────
+
+  describe('what is on the way', () => {
+    /** The same answer on the Products tab, the Website CMS and the product's page. */
+    async function coming(w: World, i = 0) {
+      const db = prisma as unknown as PrismaService;
+      const none = {} as never;
+      const products = new ProductsService(db, none, none);
+      const { id, name } = w.products[i];
+      const row = (await products.findAll({ search: name })).data.find(
+        (p) => p.id === id,
+      )!;
+      const cms = (
+        await new WebsiteService(db, none, none).listProductsForCms({
+          search: name,
+        })
+      ).data.find((p) => p.id === id)!;
+      const page = (await products.findById(id)).data as unknown as {
+        comingOrders: { cycleId: string; parts: object[] }[];
+      };
+      const { coming: card } = row as unknown as {
+        coming: { more: number } | null;
+      };
+      expect(cms.coming).toEqual(card);
+      if (!card) {
+        expect(page.comingOrders).toEqual([]);
+        return null;
+      }
+      const { more, ...first } = card;
+      expect(page.comingOrders[0].parts[0]).toEqual(first);
+      expect(page.comingOrders[0].cycleId).toBe(w.cycle.id);
+      const { pieces, place, since } = first as unknown as Record<
+        string,
+        string
+      >;
+      return `${pieces} ${place} ${since} +${more}`;
+    }
+
+    it('follows the goods from the UAE to our shelf', async () => {
+      const w = await inAjman();
+      expect(await coming(w)).toBe('250 UAE 2026-11-01 +0');
+      // 100 of the 400 with the forwarder: of which product nobody knows.
+      const h = await handOver(w, { pieces: 100 });
+      expect(await coming(w)).toBe('250 UAE_OR_TO_EGYPT 2026-11-01 +0');
+      await handOver(w, { pieces: 300, handedOverOn: '2026-11-05' });
+      expect(await coming(w)).toBe('250 TO_EGYPT 2026-11-03 +0');
+      await arrive(w, h.id, [[w.A, 60]]);
+      expect(await coming(w)).toBe('60 EGYPT 2026-11-10 +190');
+      expect(await coming(w, 1)).toBe('150 TO_EGYPT 2026-11-03 +0');
+      await receive(w, w.leg2.id, 60);
+      expect(await coming(w)).toBe('190 TO_EGYPT 2026-11-03 +0');
+      await mark(w, 10);
+      expect(await coming(w)).toBe('180 TO_EGYPT 2026-11-03 +0');
+    });
+
+    it.each(['CLOSED', 'CANCELLED'] as const)(
+      'a cycle that is %s has nothing on the way',
+      async (status) => {
+        const w = await inAjman();
+        await prisma.importCycle.update({
+          where: { id: w.cycle.id },
+          data: { status },
+        });
+        expect(await coming(w)).toBeNull();
+      },
+    );
+
+    it('an order that is still a draft is not on the way', async () => {
+      const w = await inAjman();
+      await prisma.purchaseOrder.updateMany({
+        where: { cycleId: w.cycle.id },
+        data: { status: 'DRAFT' },
+      });
+      expect(await coming(w)).toBeNull();
+    });
+
+    it('an investor is told nothing about it', async () => {
+      const w = await inAjman();
+      const products = new ProductsService(
+        prisma as unknown as PrismaService,
+        {} as never,
+        {} as never,
+      );
+      const viewer = { id: INVESTOR, role: 'TEMP_INVESTOR' } as const;
+      const list = (
+        await products.findAll({ search: w.products[0].name }, viewer)
+      ).data;
+      expect(list).toHaveLength(1);
+      expect(list[0]).not.toHaveProperty('coming');
+      expect(
+        (await products.findById(w.products[0].id, viewer)).data,
+      ).not.toHaveProperty('comingOrders');
+    });
   });
 });

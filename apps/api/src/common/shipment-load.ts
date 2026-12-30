@@ -121,6 +121,7 @@ const SHIPMENT_SELECT = {
     orderBy: ENTRY_ORDER,
     select: {
       orderedOn: true,
+      status: true,
       items: {
         orderBy: ENTRY_ORDER,
         select: {
@@ -149,13 +150,30 @@ export type LoadedShipment = Prisma.ImportCycleGetPayload<{
 export async function loadShipment(
   db: Pick<Db, 'importCycle'>,
   cycleId: string,
-): Promise<{ cycle: LoadedShipment; position: ShipmentPosition } | null> {
+): Promise<ShipmentAndPosition | null> {
   const cycle = await db.importCycle.findUnique({
     where: { id: cycleId },
     select: SHIPMENT_SELECT,
   });
   if (!cycle) return null;
   return { cycle, position: positionOf(cycle) };
+}
+
+export interface ShipmentAndPosition {
+  cycle: LoadedShipment;
+  position: ShipmentPosition;
+}
+
+/** Several cycles' shipments at once, in one query (common/coming-orders.ts). */
+export async function loadShipments(
+  db: Pick<Db, 'importCycle'>,
+  where: Prisma.ImportCycleWhereInput,
+): Promise<ShipmentAndPosition[]> {
+  const cycles = await db.importCycle.findMany({
+    where,
+    select: SHIPMENT_SELECT,
+  });
+  return cycles.map((cycle) => ({ cycle, position: positionOf(cycle) }));
 }
 
 /** The position of rows already loaded — for a "what if" with one removed. */

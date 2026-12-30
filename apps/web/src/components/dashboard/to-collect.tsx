@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Banknote, Check, Receipt } from '@/components/ui/icons';
 import { Link, useRouter } from '@/i18n/navigation';
 import { api } from '@/lib/api';
+import { daysSince } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
@@ -42,13 +43,6 @@ export function useToCollect(enabled = true) {
       api.get('/customers/to-collect', { params: { limit: TO_COLLECT_ROWS } }).then((r) => r.data.data ?? r.data),
     enabled,
   });
-}
-
-/** Whole days from a Cairo calendar day to today's, never below zero. */
-export function daysSince(day: string, today: Date = new Date()): number {
-  const cairoToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(today);
-  const ms = Date.parse(`${cairoToday}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`);
-  return Number.isFinite(ms) ? Math.max(0, Math.round(ms / 86_400_000)) : 0;
 }
 
 export const isOverdue = (r: ToCollectRow) => Number(r.overdue) > 0;

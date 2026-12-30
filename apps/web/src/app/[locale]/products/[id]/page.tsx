@@ -31,6 +31,7 @@ import { Skeleton, SkeletonRegion, SkeletonText, repeat } from '@/components/ui/
 import { STAT_CURRENCY, StatHead, StatHeadSkeleton, statFrame, type StatTone } from '@/components/ui/stat-head';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { ProfitPerPiece, type AverageCost } from '@/components/products/average-cost';
+import { ComingOrders, ComingOrdersSkeleton, type ComingOrder } from '@/components/products/coming-orders';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { ProductBatches, ProductBatchesSkeleton, type ProductBatch } from '@/components/products/product-batches';
 // ─── Types ────────────────────────────────────────────────────────────
@@ -51,6 +52,8 @@ interface Product {
   listPrices?: ListPrices | null;
   /** What a unit costs on average; the office only. */
   averageCost?: AverageCost | null;
+  /** Every order of it not in stock yet, the first to arrive on top; the office only. */
+  comingOrders?: ComingOrder[];
   /** Units on confirmed sales less units returned — the server's figure (common/units-sold.ts). */
   unitsSold?: number;
   /** The confirmed orders still holding some of them. */
@@ -210,6 +213,8 @@ function ProductDetailSkeleton() {
           <StatCardSkeleton key={i} />
         ))}
       </div>
+
+      <ComingOrdersSkeleton />
 
       <div className={GRID}>
         <div className={SIDE}>
@@ -445,7 +450,7 @@ export default function ProductDetailPage() {
           tone="owed"
           label={t('samples.title')}
           value={<span data-testid="product-samples-stat">{formatNumber(samplesOut.units)}</span>}
-          valueColor={samplesOut.units > 0 ? 'text-accent-800' : 'text-gray-900'}
+          valueColor={samplesOut.units > 0 ? 'text-accent-800 dark:text-info' : 'text-gray-900'}
         />
         {/* Units sold, net of returns (§3, owner 2026-10-26): the server's
             figure — the analytics top products' own count — never summed
@@ -471,6 +476,8 @@ export default function ProductDetailPage() {
           noteTestId="product-units-sold-orders"
         />
       </div>
+
+      {productData.comingOrders && <ComingOrders orders={productData.comingOrders} />}
 
       <div className={GRID}>
         {/* ── Prices: first on a phone, the third column on a wide screen ── */}

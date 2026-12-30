@@ -26,6 +26,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import { FilterChoices, FilterGroup, ListToolbar, listSort } from '@/components/ui/list-toolbar';
 import { listPriceOf, type ListPrice, type ListPrices } from '@/lib/list-price';
 import { AverageCostLine, type AverageCost } from '@/components/products/average-cost';
+import { ComingLine, type ComingFirst } from '@/components/products/coming-orders';
 import { DefaultPriceTag } from '@/components/products/default-price-hint';
 
 /** The status filter: Active by default (§3, 2026-10-14). */
@@ -50,6 +51,7 @@ interface ProductRaw {
   status?: string;
   listPrices?: ListPrices | null;
   averageCost?: AverageCost | null;
+  coming?: ComingFirst | null;
   primaryImageKey?: string | null;
   websiteGalleryUrls?: unknown;
 }
@@ -74,6 +76,7 @@ interface Product {
   b2bPrice: ListPrice | null;
   b2cPrice: ListPrice | null;
   averageCost?: AverageCost | null;
+  coming?: ComingFirst | null;
   primaryImageKey: string | null;
   websiteImageUrl: string | null;
 }
@@ -170,6 +173,10 @@ function ProductCardSkeleton() {
           <Skeleton className="h-3 w-20 rounded" />
         </div>
         <SkeletonText size="xs" className="w-32" />
+        <div>
+          <SkeletonText className="w-40" />
+          <SkeletonText size="xs" className="w-48" />
+        </div>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 bg-background px-4 py-2.5">
         <Skeleton className="h-4 w-20 rounded" />
@@ -248,6 +255,7 @@ export default function ProductsPage() {
       b2bPrice: listPriceOf(raw, 'B2B'),
       b2cPrice: listPriceOf(raw, 'B2C'),
       averageCost: raw.averageCost,
+      coming: raw.coming,
       primaryImageKey: raw.primaryImageKey ?? null,
       websiteImageUrl: firstGalleryPhoto(raw.websiteGalleryUrls) ?? null,
     };
@@ -430,6 +438,7 @@ export default function ProductsPage() {
                       <SecondaryPrice label={t('b2cPrice')} price={product.b2cPrice} />
                     </div>
                     <AverageCostLine cost={product.averageCost} />
+                    <ComingLine coming={product.coming} />
                   </div>
 
                   {/* Bottom Telemetry Strip */}

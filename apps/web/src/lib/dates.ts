@@ -86,6 +86,20 @@ export function formatLongDay(day: string, locale?: string): string {
     .join(' ');
 }
 
+/** A calendar day (`YYYY-MM-DD`) without its year, where the line also says how long ago: "Nov 20" / "20 نوفمبر". */
+export function formatDayMonth(day: string, locale?: string): string {
+  const { tag, numberingSystem } = intlFor(locale);
+  return new Intl.DateTimeFormat(tag, { numberingSystem, timeZone: 'UTC', day: 'numeric', month: 'short' }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+}
+
+/** Whole days from a Cairo calendar day to today's, never below zero. */
+export function daysSince(day: string, today: Date = new Date()): number {
+  const ms = Date.parse(`${businessToday(today)}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(ms) ? Math.max(0, Math.round(ms / 86_400_000)) : 0;
+}
+
 /**
  * Only the time of day, for a date and its time on two lines where one line is
  * too wide (a batch's movement table, 2026-11-06): "2:30 PM" / "2:30 م". The

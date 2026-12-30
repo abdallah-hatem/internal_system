@@ -63,6 +63,17 @@ function show() {
 describe('Website catalog', () => {
   const cards = () => screen.findAllByTestId('cms-product-card');
 
+  it('says what is on the way, and when nothing is (owner 2026-12-30)', async () => {
+    get.mockResolvedValue({ data: { data: [
+      product({ coming: { place: 'TO_EGYPT', pieces: 60, since: '2026-11-20', sinceOrdered: false, more: 0 } }),
+      product({ id: '55555555-5555-4555-8555-555555555555', coming: null }),
+    ] } });
+    show();
+    const said = (await cards()).map((c) => within(c).getByTestId('coming').textContent);
+    expect(said[0]).toContain('60 on the way to Egypt');
+    expect(said[1]).toBe('Nothing on the way');
+  });
+
   it('shows a card per product that opens its details, with matching loading cards', async () => {
     show();
     expect(screen.getByTestId('catalog-cards-skeleton').children).toHaveLength(10);

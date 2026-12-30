@@ -37,6 +37,7 @@ function service() {
   const svc = new ProductsService(
     {
       product: { findMany },
+      importCycle: { findMany: () => Promise.resolve([]) },
       inventoryBatch: { findMany: () => Promise.resolve([]) },
     } as unknown as PrismaService,
     { log: jest.fn() } as unknown as AuditService,
