@@ -588,6 +588,70 @@ suite("a customer's balance against Postgres", () => {
     );
   });
 
+  it('a new order that takes his samples is paid from his balance; more than the sample draws the shelf; a cancel gives the money back whole', async () => {
+    const { product, batch } = await stock(50, 100);
+    const him = await shop();
+    const left = await sell(him.id, product.id, 30, 0, {
+      samples: true,
+      confirm: undefined,
+    });
+    await pay(him.id, 40_000);
+    const shelf = async () =>
+      Number(
+        (
+          await prisma.inventoryBatch.findUniqueOrThrow({
+            where: { id: batch.id },
+          })
+        ).remainingQty,
+      );
+    expect(await shelf()).toBe(20);
+
+    // 35 at 1,000: the 30 he holds and 5 more from the shelf.
+    let sold: Sold;
+    expect(
+      await change(async () => {
+        sold = await (sales.create(
+          {
+            customerId: him.id,
+            channel: 'B2B',
+            currency: 'EGP',
+            confirm: true,
+            payFromBalance: true,
+            items: [
+              {
+                productId: product.id,
+                quantity: 35,
+                unitPrice: 1000,
+                fromSamplesOrderId: left.data.id,
+              },
+            ],
+          },
+          actor,
+        ) as Promise<Sold>);
+      }),
+    ).toEqual({
+      cash: 0,
+      collected: 0,
+      customers: -35_000,
+      profit: 35_000 - 35 * 100,
+    });
+    expect(sold!.data).toMatchObject({
+      status: 'PAID',
+      fromBalance: '35000.00',
+    });
+    expect(await shelf()).toBe(15);
+    const bought = (await balance.view(him.id)).data;
+    expect(bought).toMatchObject({ balance: '5000.00', owes: '0.00' });
+    expect(bought.samples.units).toBe(0);
+    await agrees(him.id);
+
+    expect(
+      await change(() => sales.cancelOrder(sold!.data.id, actor)),
+    ).toMatchObject({ cash: 0, collected: 0, customers: 35_000 });
+    expect(await stand(him.id)).toEqual({ owes: '0.00', withUs: '40000.00' });
+    await agrees(him.id);
+  });
+
   it('money paid on the order itself still stops a cancel', async () => {
     const { product } = await stock();
     const him = await shop();
