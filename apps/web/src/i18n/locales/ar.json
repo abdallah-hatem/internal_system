@@ -1707,6 +1707,8 @@
     "WEBSITE_INQUIRY_RECEIVED": "استفسار جملة جديد من الموقع: {shopName}",
     "LOW_STOCK_DETECTED": "مخزون منخفض: {products}",
     "PAYMENT_OVERDUE": "{customer} متأخر بمبلغ {amount} جنيه في {reference}",
+    "GOODS_MISSING_REMINDER": "ما زال قيد البحث في {cycle}: {product} × {units}. هل من جديد؟",
+    "GOODS_MISSING_MONEY": "ما زلنا ننتظر باقي المبلغ عن {product} × {units} في {cycle}",
     "INSTALMENT_OVERDUE": "{customer} لم يسدد قسط {dueOn} في {reference} — المتبقي {amount} جنيه",
     "ORDER_REQUEST_SUBMITTED": "{shopName} طلب شراء — {requestNo}",
     "IMPORT_REQUEST_SUBMITTED": "{shopName} طلب {productName}",

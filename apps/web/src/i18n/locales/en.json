@@ -1707,6 +1707,8 @@
     "WEBSITE_INQUIRY_RECEIVED": "New B2B website inquiry from {shopName}",
     "LOW_STOCK_DETECTED": "Low stock detected: {products}",
     "PAYMENT_OVERDUE": "{customer} is {amount} EGP behind on {reference}",
+    "GOODS_MISSING_REMINDER": "Still missing on {cycle}: {product} × {units}. Any news?",
+    "GOODS_MISSING_MONEY": "Still waiting for the rest of the money for {product} × {units} on {cycle}",
     "INSTALMENT_OVERDUE": "{customer} missed the instalment due {dueOn} on {reference} — {amount} EGP outstanding",
     "ORDER_REQUEST_SUBMITTED": "{shopName} asked to buy — {requestNo}",
     "IMPORT_REQUEST_SUBMITTED": "{shopName} asked for {productName}",
