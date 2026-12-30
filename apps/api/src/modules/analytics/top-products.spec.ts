@@ -171,3 +171,76 @@ describe('top products carry both names', () => {
     ]);
   });
 });
+
+// Owner 2026-12-30: "in top product table in dashboard i need to see roi % on
+// each product". The profit over what the units sold cost — the same rule a
+// cycle's ROI follows (common/return-on-cost).
+describe('top products carry their return on cost', () => {
+  const sold = (
+    name: string,
+    revenue: number,
+    cost: number,
+    back?: { qty: number; unitPrice: number; costBack: number },
+    cut = 0,
+  ) => {
+    const p = product(name, [[10, revenue]]);
+    p.saleItems[0].allocations = [{ cogsEgp: D(cost) }];
+    if (back)
+      p.saleItems[0].returnItems = [
+        {
+          qty: D(back.qty),
+          unitPrice: D(back.unitPrice),
+          cogsReversedEgp: D(back.costBack),
+        },
+      ];
+    if (cut) p.saleItems[0].priceAdjustments = [{ amountEgp: D(cut) }];
+    return p;
+  };
+  const roi = async (p: ReturnType<typeof product>) =>
+    (await service([p]).getTopProducts(5)).data[0].roiPct;
+
+  it('sold for 1,500 what cost 1,000: 50%, not the 33.3% margin', async () => {
+    const { data } = await service([sold('A', 1500, 1000)]).getTopProducts(5);
+    expect(data[0]).toMatchObject({ roiPct: 50, marginPct: 33.3 });
+  });
+
+  it('one decimal, and more than double the cost is over 100%', async () => {
+    expect(await roi(sold('A', 1000, 300))).toBe(233.3);
+  });
+
+  it('sold under cost is negative; at cost is zero, not missing', async () => {
+    expect(await roi(sold('A', 750, 1000))).toBe(-25);
+    expect(await roi(sold('A', 1000, 1000))).toBe(0);
+  });
+
+  it('nothing sold, or a cost of zero: no figure, never Infinity or NaN', async () => {
+    expect(await roi(product('A', []))).toBeNull();
+    expect(await roi(sold('A', 500, 0))).toBeNull();
+  });
+
+  it('a return to the shelf takes its revenue and its cost off: 50% stays 50%', async () => {
+    expect(
+      await roi(
+        sold('A', 1500, 1000, { qty: 4, unitPrice: 150, costBack: 400 }),
+      ),
+    ).toBe(50);
+  });
+
+  it('a damaged return gives the money back and keeps the cost: 50% falls to -10%', async () => {
+    expect(
+      await roi(sold('A', 1500, 1000, { qty: 4, unitPrice: 150, costBack: 0 })),
+    ).toBe(-10);
+  });
+
+  it('everything came back to the shelf: no cost left, no figure', async () => {
+    expect(
+      await roi(
+        sold('A', 1500, 1000, { qty: 10, unitPrice: 150, costBack: 1000 }),
+      ),
+    ).toBeNull();
+  });
+
+  it('a price lowered after the sale lowers it', async () => {
+    expect(await roi(sold('A', 1500, 1000, undefined, 200))).toBe(30);
+  });
+});

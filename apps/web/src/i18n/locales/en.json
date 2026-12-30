@@ -367,6 +367,7 @@
     "topProducts": "Top products",
     "topProductsEmpty": "No sales yet",
     "sold": "{count, number} sold",
+    "roi": "ROI",
     "sortedByBalance": "Owes the most first",
     "showingLowStock": "Showing products below their minimum stock",
     "showAll": "Show all",

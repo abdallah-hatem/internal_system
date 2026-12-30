@@ -900,6 +900,55 @@ describe('top products: ranked by units, with bars, no toggle', () => {
     window.localStorage.removeItem('topProductsBy');
   });
 
+  // Owner 2026-12-30: "in top product table in dashboard i need to see roi %
+  // on each product".
+  describe('each product shows its ROI', () => {
+    const roiOf = async (roiPct: number | null | undefined, locale: 'en' | 'ar' = 'en') => {
+      const row = { productId: 'p1', name: 'Y20 FM', sku: 'PRD-000004', totalQuantitySold: 28, revenueEgp: 25000, roiPct };
+      get.mockImplementation((url: string) => {
+        if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: KPIS } });
+        if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: [row] } });
+        if (url.startsWith('/customers/to-collect')) {
+          return Promise.resolve({ data: { data: { totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] } } });
+        }
+        return Promise.resolve({ data: { data: [] } });
+      });
+      renderPage(locale);
+      return within((await rows())[0]).getByTestId('top-product-roi');
+    };
+
+    it('a gain in green, always to one decimal, thousands grouped', async () => {
+      const el = await roiOf(62);
+      expect(el.textContent).toBe('ROI 62.0%');
+      expect(el.querySelector('bdi')!.className).toContain('text-success');
+      cleanup();
+      expect((await roiOf(1234.5)).textContent).toBe('ROI 1,234.5%');
+    });
+
+    it('a loss in red with its minus; zero is a figure, neither green nor red', async () => {
+      const loss = await roiOf(-12.5);
+      expect(loss.textContent).toBe('ROI -12.5%');
+      expect(loss.querySelector('bdi')!.className).toContain('text-destructive');
+      cleanup();
+      const zero = await roiOf(0);
+      expect(zero.textContent).toBe('ROI 0.0%');
+      expect(zero.querySelector('bdi')!.className).not.toMatch(/success|destructive/);
+    });
+
+    it('no figure shows a dash, never 0%, NaN or "null" — nor from an API that does not send it yet', async () => {
+      for (const none of [null, undefined]) {
+        expect((await roiOf(none)).textContent).toBe('ROI —');
+        cleanup();
+      }
+    });
+
+    it('Arabic: its own word, the number still reading left to right', async () => {
+      const el = await roiOf(-12.5, 'ar');
+      expect(el.textContent).toBe('العائد -12.5%');
+      expect(el.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');
+    });
+  });
+
   // UI audit M3 (2026-11-06): the card showed "SoundRide B35 Bluetooth Headset"
   // on /ar although the product has an Arabic name; every other list localises.
   describe('product names follow the reader’s language', () => {

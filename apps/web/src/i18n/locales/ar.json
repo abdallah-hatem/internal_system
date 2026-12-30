@@ -367,6 +367,7 @@
     "topProducts": "المنتجات الأكثر مبيعًا",
     "topProductsEmpty": "لا توجد مبيعات بعد",
     "sold": "تم بيع {count, number}",
+    "roi": "العائد",
     "sortedByBalance": "الأكثر مستحقًا عليه أولًا",
     "showingLowStock": "عرض المنتجات التي تحت الحد الأدنى للمخزون",
     "showAll": "عرض الكل",

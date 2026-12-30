@@ -31,6 +31,7 @@ import { ToCollect, isOverdue, useToCollect } from '../../../components/dashboar
 import { Button } from '../../../components/ui/button';
 import { Money } from '../../../components/ui/money';
 import { Link } from '@/i18n/navigation';
+import { cn } from '@/lib/utils';
 import {
   TrendingUp, Package, AlertTriangle, DollarSign,
   Activity, PackageSearch, Route, Wallet, Clock, Receipt, Banknote, HandCoins,
@@ -102,6 +103,8 @@ interface TopProduct {
   totalQuantitySold: number;
   /** What it brought in, net of returns — the order the list is in. */
   revenueEgp: number;
+  /** Profit over what the units sold cost (§12); null when nothing sold cost anything. */
+  roiPct?: number | null;
 }
 
 // ─── Skeletons ────────────────────────────────────────────────────────
@@ -190,7 +193,11 @@ function RowsSkeleton() {
   );
 }
 
-/** One top-product line, traced: name and the ranked figure, then the bar and the other figure. */
+/** The two figures beside a top product's bar keep their width, so the bars all end at one line. */
+const TOP_REVENUE = 'min-w-[5.75rem] flex-shrink-0 text-end text-xs tabular-nums text-muted-foreground';
+const TOP_ROI = 'min-w-[4.75rem] flex-shrink-0 text-end text-xs tabular-nums text-muted-foreground';
+
+/** One top-product line, traced: name and the ranked figure, then the bar, the revenue and the ROI. */
 function TopProductRowSkeleton() {
   return (
     <li data-testid="skeleton-row" className="py-2.5">
@@ -200,9 +207,31 @@ function TopProductRowSkeleton() {
       </div>
       <div className="mt-1.5 flex items-center gap-3">
         <Skeleton className="h-1.5 flex-1 rounded-full" />
-        <SkeletonText size="xs" className="w-20" />
+        <SkeletonText size="xs" className="w-[5.75rem]" />
+        <SkeletonText size="xs" className="w-[4.75rem]" />
       </div>
     </li>
+  );
+}
+
+/** "ROI 62.0%", green for a gain and red for a loss; a dash when there is no cost to measure against. */
+function TopProductRoi({ roiPct }: { roiPct?: number | null }) {
+  const t = useTranslations('dashboard');
+  const { formatNumber } = useNumberFormat();
+  return (
+    <span data-testid="top-product-roi" className={TOP_ROI}>
+      {t('roi')}{' '}
+      {roiPct == null ? (
+        '—'
+      ) : (
+        <bdi
+          dir="ltr"
+          className={cn('font-semibold', roiPct > 0 ? 'text-success' : roiPct < 0 ? 'text-destructive' : 'text-card-foreground')}
+        >
+          {formatNumber(roiPct, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+        </bdi>
+      )}
+    </span>
   );
 }
 
@@ -669,7 +698,8 @@ export default function DashboardPage() {
                     >
                       <div data-testid="top-product-bar" className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
                     </div>
-                    <span className="flex-shrink-0 text-xs text-muted-foreground">{revenue}</span>
+                    <span className={TOP_REVENUE}>{revenue}</span>
+                    <TopProductRoi roiPct={item.roiPct} />
                   </div>
                 </li>
               );

@@ -319,6 +319,12 @@ Analytics' table, remembered on the device; `GET /analytics/top-products?by=unit
 for other callers), returns netted out, ties broken by the other measure then the name. The card shows the
 ranked figure first with a bar against the top seller ("how is 21 sold on top of 28?" — it was ranked by
 revenue while showing units).
+**Each top product on the dashboard shows its ROI — DECIDED 2026-12-30 (owner: "in top product table in dashboard
+i need to see roi % on each product").** ROI = profit ÷ what the units sold cost (supplier price + shipping), all
+time, net of returns and of prices lowered later; the rule a cycle's ROI already follows, written once
+(`common/return-on-cost.ts`). Goods that came back damaged give the money back and keep their cost, so they pull it
+down. Shared expenses (fuel, ads) are not in it: they belong to no product. One decimal, green for a gain, red for a
+loss, "—" when nothing sold cost anything. GUESS: beside the revenue, not a ranking of its own; Analytics keeps Margin.
 **Analytics shows the top five — DECIDED 2026-10-19 (owner: "show only top 5"); the zero-sales rule and the
 cycle tie-break GUESSED.** Top products: the five best by the switch that is on, in the API's ranking above
 (`?limit=5`); a product that sold nothing net of returns (units sold 0) never takes a place, so fewer than five

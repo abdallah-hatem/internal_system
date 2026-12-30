@@ -36,6 +36,7 @@ import { cashPosition } from '../../common/cash-position';
 import { cashFromSalesEgp } from '../../common/cash-from-sales';
 import { customersMoney } from '../../common/customer-credit';
 import { profitOnCollected } from '../../common/profit-on-collected';
+import { returnOnCostPct } from '../../common/return-on-cost';
 import {
   standingEntriesWhere,
   undoneEntryIds,
@@ -1548,6 +1549,8 @@ export class AnalyticsService {
           marginPct: revenue.gt(0)
             ? Number(profit.div(revenue).mul(100).toDecimalPlaces(1))
             : null,
+          // Over what the units sold cost: a cycle's ROI, for one product.
+          roiPct: returnOnCostPct(profit, cogs),
         };
       })
       .sort((a, b) =>
@@ -2127,14 +2130,10 @@ export class AnalyticsService {
         // Return on the cost of goods actually sold; meaningless with no sales.
         // A remainder's is on its capital instead (§8, 2026-12-01): what it
         // was kept open with, not the few units sold so far.
-        roiPct:
-          roiBasis === 'capital'
-            ? capital.gt(0)
-              ? Number(profit.div(capital).mul(100).toDecimalPlaces(1))
-              : null
-            : cogs.gt(0)
-              ? Number(profit.div(cogs).mul(100).toDecimalPlaces(1))
-              : null,
+        roiPct: returnOnCostPct(
+          profit,
+          roiBasis === 'capital' ? capital : cogs,
+        ),
         roiBasis,
         unitsSold: Number(unitsSold.toDecimalPlaces(3)),
         unitsRemaining: Number(unitsRemaining.toDecimalPlaces(3)),
