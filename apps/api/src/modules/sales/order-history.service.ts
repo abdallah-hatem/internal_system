@@ -47,6 +47,10 @@ export interface HistoryEvent {
   owes: string;
   method?: string | null;
   reason?: string | null;
+  /** A cancel whose units stayed with the shop (§4, owner 2026-12-30): the samples orders that hold them now. */
+  stillWithShop?: string[];
+  /** Samples not left that day but still there after this sale was cancelled. */
+  afterCancelled?: string | null;
   lines?: {
     product: string;
     productAr?: string | null;
@@ -79,6 +83,17 @@ const RANK: Record<HistoryKind, number> = {
 const backToBalance = (after: unknown) => {
   const amount = (after as { backToBalance?: unknown } | null)?.backToBalance;
   return typeof amount === 'string' ? amount : null;
+};
+
+/** The samples orders a cancel left the shop's units on, as its audit row says. */
+const stillWithShop = (after: unknown) => {
+  const rows = (after as { stillWithShop?: unknown } | null)?.stillWithShop;
+  return Array.isArray(rows)
+    ? (rows as {
+        orderNo: string;
+        lines: { productId: string; quantity: number }[];
+      }[])
+    : [];
 };
 
 interface Draft extends Omit<HistoryEvent, 'effect' | 'owes'> {
@@ -222,7 +237,10 @@ export class OrderHistoryService {
       where: {
         id: {
           in: audit
-            .flatMap((a) => auditLines(a) ?? [])
+            .flatMap((a) => [
+              ...(auditLines(a) ?? []),
+              ...stillWithShop(a.afterJson).flatMap((w) => w.lines),
+            ])
             .map((l) => l.productId)
             .filter((id): id is string => typeof id === 'string'),
         },
@@ -250,6 +268,9 @@ export class OrderHistoryService {
         by: nameOf(left?.actorUserId ?? order.createdBy),
         reference: order.orderNo,
         amount: null,
+        afterCancelled:
+          (left?.afterJson as { afterCancelled?: { orderNo?: string } } | null)
+            ?.afterCancelled?.orderNo ?? null,
         // What went out, as it was left; the lines as they stand when the
         // record of the leaving is missing.
         lines: leftLines
@@ -455,6 +476,7 @@ export class OrderHistoryService {
     ] as const) {
       const row = auditOf(action);
       if (!row) continue;
+      const stayed = stillWithShop(row.afterJson);
       push({
         kind,
         at: row.occurredAt.toISOString(),
@@ -463,6 +485,16 @@ export class OrderHistoryService {
         reference: order.orderNo,
         // What went back to his balance when it was cancelled (§7c).
         amount: backToBalance(row.afterJson),
+        ...(stayed.length > 0
+          ? {
+              stillWithShop: stayed.map((w) => w.orderNo),
+              lines: unitRows(
+                stayed
+                  .flatMap((w) => w.lines)
+                  .map((l) => ({ productId: l.productId, qty: l.quantity })),
+              ),
+            }
+          : {}),
         apply: () => 0,
       });
     }

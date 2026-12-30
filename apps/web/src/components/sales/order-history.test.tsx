@@ -280,6 +280,27 @@ describe('paid from his balance (§7c, owner 2026-12-30)', () => {
 });
 
 describe('empty and failed', () => {
+  it('a cancel says which pieces are still with him and on which order; that order says why it holds them', async () => {
+    const event = { date: '2026-12-30', at: '2026-12-30T10:00:00.000Z', by: 'Abdallah', amount: null, effect: '0.00', owes: '0.00' };
+    state.history = {
+      ...KOSHARY,
+      status: 'CANCELLED',
+      owes: '0.00',
+      replayedOwes: '0.00',
+      events: [
+        { ...event, kind: 'CANCELLED', reference: 'ORD-2026-00002', stillWithShop: ['ORD-2026-00090'], lines: [{ product: 'Q58', qty: '30' }] },
+        { ...event, kind: 'SAMPLES_LEFT', reference: 'ORD-2026-00002', afterCancelled: 'ORD-2026-00089', lines: [{ product: 'Q58', qty: '30' }] },
+        { ...event, kind: 'CANCELLED', reference: 'ORD-2026-00002' },
+      ],
+    } as OrderHistoryData;
+    wrap();
+    const rows = await screen.findAllByTestId(/^history-event-\d+$/);
+    expect(within(rows[0]).getByTestId('history-still-with-shop').textContent).toBe('Still with him, no price: ORD-2026-00090');
+    expect(rows[0].textContent).toContain('30 units');
+    expect(within(rows[1]).getByTestId('history-after-cancelled').textContent).toBe('Still with him after ORD-2026-00089 was cancelled');
+    expect(within(rows[2]).queryByTestId('history-still-with-shop')).toBeNull();
+  });
+
   it('an order with no events says so', async () => {
     state.history = { ...structuredClone(KOSHARY), events: [] };
     wrap();

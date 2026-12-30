@@ -861,6 +861,18 @@ export class SalesService {
     // Whether the sale has its instalment plan (§7, 2026-10-16), so the
     // popup's Contract button opens the contract instead of a new plan. A
     // cancelled plan has let go of the sale.
+    // What a cancel would leave with the shop (§4, owner 2026-12-30), so the
+    // cancel window can say it before anything happens.
+    const isSale =
+      order.status === 'CONFIRMED' ||
+      order.status === 'PARTIALLY_PAID' ||
+      order.status === 'PAID';
+    const heldUnitsBefore = isSale
+      ? (await this.heldBeforeSale(this.prisma, order)).reduce(
+          (s, h) => s.add(h.qty),
+          new Prisma.Decimal(0),
+        )
+      : new Prisma.Decimal(0);
     const { paymentPlan, ...rest } = order;
     const contractPlan =
       paymentPlan && paymentPlan.status !== 'CANCELLED' ? paymentPlan : null;
@@ -868,6 +880,7 @@ export class SalesService {
       data: {
         ...withValueNow(rest),
         contractPlan,
+        heldBeforeSale: heldUnitsBefore.toString(),
         samples: samplesSummary(order, new Date(), soldInto),
       },
     };
@@ -1822,14 +1835,7 @@ export class SalesService {
       }
     }
 
-    // Generate order number: ORD-YYYY-XXXXX
-    const year = new Date().getFullYear();
-    const last = await db.saleOrder.findFirst({
-      where: { orderNo: { startsWith: `ORD-${year}` } },
-      orderBy: { orderNo: 'desc' },
-      select: { orderNo: true },
-    });
-    const orderNo = `ORD-${year}-${pad(nextReferenceNumber(last?.orderNo, 5), 5)}`;
+    const orderNo = await this.nextOrderNo(db);
 
     const { itemsData, subtotal: charged } = saleLines(data.items);
     // Samples owe nothing and are worth nothing as a sale until the shop
@@ -2786,6 +2792,196 @@ export class SalesService {
     return SAMPLES_BOUGHT_STATUS;
   }
 
+  /** The next ORD-YYYY-XXXXX. */
+  private async nextOrderNo(db: Db) {
+    const year = new Date().getFullYear();
+    const last = await db.saleOrder.findFirst({
+      where: { orderNo: { startsWith: `ORD-${year}` } },
+      orderBy: { orderNo: 'desc' },
+      select: { orderNo: true },
+    });
+    return `ORD-${year}-${pad(nextReferenceNumber(last?.orderNo, 5), 5)}`;
+  }
+
+  /**
+   * The units of a sale that were already at the shop as samples when it
+   * bought them, draw by draw (§4, owner 2026-12-30): what a cancel leaves
+   * with the shop instead of putting on our shelf. A line names the samples
+   * order it was bought from; an order that was itself samples ("They're
+   * buying") was bought from itself.
+   *
+   * What the sale took from the shelf left a SALE movement; what was at the
+   * shop left none. So per batch, the units sold less the units moved are the
+   * ones the shop already had.
+   */
+  private async heldBeforeSale(
+    db: Db,
+    order: {
+      id: string;
+      samplesLeftAt: Date | null;
+      items: {
+        productId: string;
+        fromSamplesOrderId: string | null;
+        allocations: {
+          id: string;
+          inventoryBatchId: string;
+          qty: Prisma.Decimal;
+          unitCostEgp: Prisma.Decimal;
+        }[];
+      }[];
+    },
+  ) {
+    const sourceOf = (item: { fromSamplesOrderId: string | null }) =>
+      item.fromSamplesOrderId ?? (order.samplesLeftAt ? order.id : null);
+    if (!order.items.some(sourceOf)) return [];
+    const held = new Map<string, Prisma.Decimal>();
+    const add = (batchId: string, qty: Prisma.Decimal.Value) =>
+      held.set(batchId, (held.get(batchId) ?? new Prisma.Decimal(0)).add(qty));
+    for (const item of order.items) {
+      for (const a of item.allocations) add(a.inventoryBatchId, a.qty);
+    }
+    const drawn = await db.inventoryMovement.findMany({
+      where: { referenceId: order.id, movementType: 'SALE' },
+      select: { batchId: true, qtyDelta: true },
+    });
+    for (const m of drawn) add(m.batchId, m.qtyDelta);
+
+    const out: {
+      drawId: string;
+      sourceId: string;
+      productId: string;
+      batchId: string;
+      qty: Prisma.Decimal;
+      unitCostEgp: Prisma.Decimal;
+    }[] = [];
+    for (const item of order.items) {
+      const sourceId = sourceOf(item);
+      if (!sourceId) continue;
+      for (const a of item.allocations) {
+        const left = held.get(a.inventoryBatchId) ?? new Prisma.Decimal(0);
+        const qty = Prisma.Decimal.min(a.qty, left);
+        if (!qty.gt(0)) continue;
+        held.set(a.inventoryBatchId, left.sub(qty));
+        out.push({
+          drawId: a.id,
+          sourceId,
+          productId: item.productId,
+          batchId: a.inventoryBatchId,
+          qty,
+          unitCostEgp: a.unitCostEgp,
+        });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The units a cancelled sale leaves at the shop, as samples again (§4,
+   * owner 2026-12-30): one open samples order per samples order they were
+   * bought from, dated the day they were left there and at the cost they left
+   * at. No stock moves — they are not on our shelf, and never came back to
+   * it. No price: the one agreed went with the sale. The cancelled order keeps
+   * its lines as the record of what it was, and counts in nothing.
+   */
+  private async leaveWithShop(
+    tx: Db,
+    order: {
+      id: string;
+      orderNo: string;
+      customerId: string;
+      channel: string;
+      currency: string;
+    },
+    held: Awaited<ReturnType<SalesService['heldBeforeSale']>>,
+    actorId: string,
+  ) {
+    const made: {
+      id: string;
+      orderNo: string;
+      lines: { productId: string; quantity: number }[];
+      costEgp: number;
+    }[] = [];
+    for (const sourceId of new Set(held.map((h) => h.sourceId))) {
+      const source = await tx.saleOrder.findUniqueOrThrow({
+        where: { id: sourceId },
+        select: {
+          samplesLeftAt: true,
+          samplesRemindedAt: true,
+          orderedAt: true,
+          branchId: true,
+        },
+      });
+      const leftAt = source.samplesLeftAt ?? source.orderedAt;
+      const mine = held.filter((h) => h.sourceId === sourceId);
+      const products = [...new Set(mine.map((h) => h.productId))].map(
+        (productId) => {
+          const draws = mine.filter((h) => h.productId === productId);
+          return {
+            productId,
+            draws,
+            quantity: draws.reduce(
+              (s, d) => s.add(d.qty),
+              new Prisma.Decimal(0),
+            ),
+          };
+        },
+      );
+      const created = await tx.saleOrder.create({
+        data: {
+          orderNo: await this.nextOrderNo(tx),
+          customerId: order.customerId,
+          // Where they are: the branch they were left at.
+          branchId: source.branchId,
+          channel: order.channel,
+          currency: order.currency,
+          status: SAMPLES_OPEN_STATUS,
+          orderedAt: leftAt,
+          samplesLeftAt: leftAt,
+          samplesRemindedAt: source.samplesRemindedAt,
+          subtotal: 0,
+          discount: 0,
+          total: 0,
+          outstanding: 0,
+          createdBy: actorId,
+          items: {
+            create: products.map((p) => ({
+              productId: p.productId,
+              quantity: p.quantity,
+              unitPrice: 0,
+              discount: 0,
+              lineTotal: 0,
+              allocations: {
+                create: p.draws.map((d) => ({
+                  inventoryBatchId: d.batchId,
+                  qty: d.qty,
+                  unitCostEgp: d.unitCostEgp,
+                  cogsEgp: d.qty.mul(d.unitCostEgp).toDecimalPlaces(2),
+                })),
+              },
+            })),
+          },
+        },
+        select: { id: true, orderNo: true },
+      });
+      made.push({
+        ...created,
+        lines: products.map((p) => ({
+          productId: p.productId,
+          quantity: Number(p.quantity),
+        })),
+        costEgp: Number(
+          mine
+            .reduce(
+              (s, d) => s.add(d.qty.mul(d.unitCostEgp).toDecimalPlaces(2)),
+              new Prisma.Decimal(0),
+            )
+            .toFixed(2),
+        ),
+      });
+    }
+    return made;
+  }
+
   /** Put units back on the shelf of the batch they left, and say so. */
   private async sampleBack(
     tx: Db,
@@ -3687,15 +3883,24 @@ export class SalesService {
         ),
       );
 
+      // Units the shop already held as samples are still there (§4, owner
+      // 2026-12-30): they go back to being samples, not onto our shelf.
+      const held = await this.heldBeforeSale(tx, order);
+      const stays = new Map(held.map((h) => [h.drawId, h.qty]));
+
       // Release any reservations/allocations
       for (const item of order.items) {
         for (const alloc of item.allocations) {
+          const back = new Prisma.Decimal(alloc.qty).sub(
+            stays.get(alloc.id) ?? 0,
+          );
+          if (!back.gt(0)) continue;
           // Restore batch quantities
           await tx.inventoryBatch.update({
             where: { id: alloc.inventoryBatchId },
             data: {
-              saleableQty: { increment: Number(alloc.qty) },
-              remainingQty: { increment: Number(alloc.qty) },
+              saleableQty: { increment: back },
+              remainingQty: { increment: back },
             },
           });
 
@@ -3704,7 +3909,7 @@ export class SalesService {
             data: {
               batchId: alloc.inventoryBatchId,
               movementType: 'RELEASE',
-              qtyDelta: Number(alloc.qty),
+              qtyDelta: back,
               referenceType: 'SALE_ORDER_CANCEL',
               referenceId: id,
               createdBy: actorId,
@@ -3720,8 +3925,13 @@ export class SalesService {
         where: { id },
         data: { status: 'CANCELLED', outstanding: 0 },
       });
+      const withShop =
+        held.length > 0
+          ? await this.leaveWithShop(tx, order, held, actorId)
+          : [];
 
       return {
+        withShop,
         audit: {
           actorUserId: actorId,
           action: 'CANCEL',
@@ -3731,9 +3941,26 @@ export class SalesService {
           afterJson: {
             status: 'CANCELLED',
             ...(toBalance.gt(0) ? { backToBalance: toBalance.toFixed(2) } : {}),
+            ...(withShop.length > 0
+              ? {
+                  stillWithShop: withShop.map(({ id: at, orderNo, lines }) => ({
+                    id: at,
+                    orderNo,
+                    lines,
+                  })),
+                }
+              : {}),
           },
         },
-        data: { ...updated, backToBalance: toBalance.toFixed(2) },
+        data: {
+          ...updated,
+          backToBalance: toBalance.toFixed(2),
+          stillWithShop: withShop.map((w) => ({
+            id: w.id,
+            orderNo: w.orderNo,
+            units: w.lines.reduce((s, l) => s + l.quantity, 0),
+          })),
+        },
         // Paid from his balance, it is PAID or part paid, and was a sale too.
         wasConfirmed: order.status !== 'DRAFT',
       };
@@ -3745,6 +3972,24 @@ export class SalesService {
     // cannot arrive until the transaction ends, and the transaction cannot
     // end until it returns. P2028 at exactly the ceiling, every time.
     await this.audit.log(outcome.audit);
+    for (const w of outcome.withShop) {
+      await this.audit.log({
+        actorUserId: actorId,
+        action: 'LEAVE_SAMPLES',
+        entityType: 'SaleOrder',
+        entityId: w.id,
+        afterJson: {
+          status: SAMPLES_OPEN_STATUS,
+          costAtShopEgp: w.costEgp,
+          lines: w.lines,
+          // Not left today: still there after the sale of them was cancelled.
+          afterCancelled: {
+            id: outcome.data.id,
+            orderNo: outcome.data.orderNo,
+          },
+        },
+      });
+    }
     // A draft never was a sale; samples "Returned" have their own story (§4).
     if (outcome.wasConfirmed) {
       const order = outcome.data;

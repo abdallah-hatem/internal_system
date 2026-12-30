@@ -649,6 +649,12 @@ suite("a customer's balance against Postgres", () => {
       await change(() => sales.cancelOrder(sold!.data.id, actor)),
     ).toMatchObject({ cash: 0, collected: 0, customers: 35_000 });
     expect(await stand(him.id)).toEqual({ owes: '0.00', withUs: '40000.00' });
+    // The 30 he had are still with him, unpriced; the 5 are on our shelf.
+    expect((await balance.view(him.id)).data.samples).toEqual({
+      units: 30,
+      costEgp: '3000.00',
+    });
+    expect(await shelf()).toBe(20);
     await agrees(him.id);
   });
 

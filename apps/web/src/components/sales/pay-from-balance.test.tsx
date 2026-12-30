@@ -418,6 +418,27 @@ describe('an order his balance paid', () => {
     expect(await cancelButton()).toBeNull();
   });
 
+  it('pieces he already had: the question says they stay with him, and only the rest comes to our shelf', async () => {
+    const lines = (quantity: string) => [{ ...order({}).items[0], quantity }];
+    state.orders = [order({ status: 'CONFIRMED', heldBeforeSale: '30', items: lines('35') })];
+    state.answer = ok({ id: 'o-1', status: 'CANCELLED', backToBalance: '0.00', stillWithShop: [{ id: 'o-9', orderNo: 'ORD-2026-00090', units: 30 }] });
+    await openOrder();
+    fireEvent.click((await cancelButton())!);
+    expect((await screen.findByTestId('cancel-with-him')).textContent).toBe('30 pieces with him, with no price again.');
+    expect(document.body.textContent).toContain('5 units, into stock.');
+    expect(document.body.textContent).not.toContain(en.sales.cancelGoesBack);
+    fireEvent.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: en.sales.cancel }));
+    await waitFor(() => expect(document.body.textContent).toContain('What he already had is still with him, on ORD-2026-00090.'));
+    cleanup();
+
+    // All of them were his: nothing comes to our shelf, so nothing says it does.
+    state.orders = [order({ status: 'CONFIRMED', heldBeforeSale: '1', items: lines('1') })];
+    await openOrder();
+    fireEvent.click((await cancelButton())!);
+    expect((await screen.findByTestId('cancel-with-him')).textContent).toBe('1 piece with him, with no price again.');
+    expect(document.body.textContent).not.toContain('into stock');
+  });
+
   it('nothing from his balance: cancelling says nothing about it', async () => {
     state.orders = [order({ status: 'CONFIRMED' })];
     await openOrder();

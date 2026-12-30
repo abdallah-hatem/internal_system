@@ -1151,6 +1151,8 @@
       "emptyHint": "Its events appear here as they happen.",
       "error": "Could not load the order's history",
       "retry": "Try again",
+      "stillWithShop": "Still with him, no price: {orders}",
+      "afterCancelled": "Still with him after {order} was cancelled",
       "backOnBalance": "<amount></amount> back on his balance"
     },
     "valueNow": {
@@ -1160,7 +1162,10 @@
     },
     "cancelTitle": "Cancel this order?",
     "cancelStops": "The order, for good. A cancelled order cannot be brought back.",
-    "cancelGoesBack": "Its units, into stock."
+    "cancelGoesBack": "Its units, into stock.",
+    "cancelWithHim": "{count, plural, one {{n} piece} other {{n} pieces}} with him, with no price again.",
+    "cancelToShelf": "{count, plural, one {{n} unit} other {{n} units}}, into stock.",
+    "cancelledWithHim": "What he already had is still with him, on {orders}."
   },
   "customers": {
     "paid": "Paid",

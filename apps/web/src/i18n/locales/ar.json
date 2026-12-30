@@ -1151,6 +1151,8 @@
       "emptyHint": "تظهر أحداثه هنا عند حدوثها.",
       "error": "تعذّر تحميل سجل الطلب",
       "retry": "حاول مرة أخرى",
+      "stillWithShop": "ما زالت عنده بلا سعر: {orders}",
+      "afterCancelled": "ما زالت عنده بعد إلغاء {order}",
       "backOnBalance": "عاد <amount></amount> إلى رصيده"
     },
     "valueNow": {
@@ -1160,7 +1162,10 @@
     },
     "cancelTitle": "إلغاء هذا الطلب؟",
     "cancelStops": "الطلب نهائيًا. لا يمكن استعادة طلب ملغى.",
-    "cancelGoesBack": "وحداته إلى المخزون."
+    "cancelGoesBack": "وحداته إلى المخزون.",
+    "cancelWithHim": "{count, plural, one {قطعة واحدة عنده} two {قطعتان عنده} few {{n} قطع عنده} many {{n} قطعة عنده} other {{n} قطعة عنده}}، بلا سعر كما كانت.",
+    "cancelToShelf": "{count, plural, one {وحدة واحدة} two {وحدتان} few {{n} وحدات} many {{n} وحدة} other {{n} وحدة}} إلى المخزون.",
+    "cancelledWithHim": "ما كان عنده من قبل ما زال عنده، في {orders}."
   },
   "customers": {
     "paid": "المدفوع",

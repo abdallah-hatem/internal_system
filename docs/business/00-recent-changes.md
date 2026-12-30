@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Cancelling a sale of pieces he already had** — 2026-12-30, owner. They stay with him, unpriced, instead of going onto
+our shelf while they are at his shop; "Returned" brings them back when he hands them over (§4).
+
 **A customer's balance with us** — 2026-12-30, owner. A customer can pay before any products or prices are agreed. The
 money is cash, not a sale and not profit; it pays his next orders, and he owes the rest. Cancelling puts it back on his
 balance; partners can give it back (§7c, §7a, §4, §9).

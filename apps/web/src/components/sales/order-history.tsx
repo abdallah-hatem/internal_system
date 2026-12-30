@@ -58,6 +58,10 @@ export interface HistoryEvent {
   by: string | null;
   reference: string | null;
   amount: string | null;
+  /** A cancel whose pieces stayed with him (§4, owner 2026-12-30): the samples orders holding them now. */
+  stillWithShop?: string[];
+  /** Samples still there after this sale of them was cancelled. */
+  afterCancelled?: string | null;
   effect: string;
   owes: string;
   method?: string | null;
@@ -289,6 +293,18 @@ function TimelineEvent({
             {event.by && <> · {t('by', { name: event.by })}</>}
           </p>
         </div>
+
+        {/* Above the pieces it is about. */}
+        {(event.stillWithShop?.length ?? 0) > 0 && (
+          <p data-testid="history-still-with-shop" className="mt-1 text-xs text-foreground">
+            {t('stillWithShop', { orders: event.stillWithShop!.map(iso).join(locale === 'ar' ? '، ' : ', ') })}
+          </p>
+        )}
+        {event.afterCancelled && (
+          <p data-testid="history-after-cancelled" className="mt-1 text-xs text-muted-foreground">
+            {t('afterCancelled', { order: iso(event.afterCancelled) })}
+          </p>
+        )}
 
         {(event.lines?.length ?? 0) > 0 && (
           <ul className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">

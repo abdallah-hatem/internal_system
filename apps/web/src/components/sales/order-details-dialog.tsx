@@ -54,6 +54,8 @@ export interface SaleOrder {
   orderedAt?: string;
   items?: SaleOrderItem[];
   paymentAllocations?: PaymentAllocation[];
+  /** Pieces he already had before he bought them: a cancel leaves them with him (§4, owner 2026-12-30). From the detail. */
+  heldBeforeSale?: string;
   /** The sale's instalment plan, from the detail (§7, 2026-10-16). */
   contractPlan?: ContractSale['contractPlan'];
   /**

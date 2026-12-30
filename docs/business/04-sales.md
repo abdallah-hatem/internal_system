@@ -46,7 +46,14 @@ the order was. Refused: an order already CANCELLED or RETURNED
 above), and since 2026-12-24 an order part of which was already returned
 (`ORDER_PARTLY_RETURNED`: cancelling put that part on the shelf a second time; the
 rest is recorded as a return). Cancel on samples still at a shop is "Returned" (§4 "Samples at shops").
-Checked by `apps/api/src/modules/sales/sales.cancel.db.spec.ts`. Orders cancelled
+**Pieces the shop already had stay with the shop** — owner 2026-12-30 ("then I can go back and make a return so it goes
+in my shelf again if he does not want it you mean ?"). Cancelling a sale of samples used to put them on our shelf, and
+on the online store, while they were still at his. Now they go back to being samples: a new open samples order in his
+name, with no price, on the day and branch they were left and at the cost they left at (one per samples order they were
+bought from). Only what the sale took from our shelf comes back to it. The cancelled order names the new one, and the
+cancel window says how many stay with him before anything happens. He gives them back: "Returned". He keeps them: sell
+them again. A **return** (§5) is different and unchanged: those goods did come back.
+Checked by `apps/api/src/modules/sales/sales.cancel.db.spec.ts` and `samples-into-order.db.spec.ts`. Orders cancelled
 before the fix keep their old balance until corrected; check-data 12.2 lists them.
 
 
@@ -473,8 +480,10 @@ the third branch, or even one of the 2?" — the proposal below, then "build it"
   client, the assistant's `complete_samples_sale`) nothing is kept — the API's default is the old behaviour; the popup's
   default is Keep.
 - GUESS: the new sale made by "They're buying" with units kept goes on the shop's default branch, as a new order does.
-- GUESS: cancelling or returning a sale that took units from samples puts them on the shelf, as for any sale — they do not
-  become samples again.
+- Returning a sale that took units from samples puts them on the shelf, as for any sale (GUESS). **Cancelling it does
+  not** — DECIDED 2026-12-30 by the owner: they were never back, so they are samples at the shop again (top of §4).
+- GUESS: the samples order a cancel makes has a new number, instead of reopening the one they were bought from: that one
+  keeps its history of having been bought.
 
 - GUESS: the hint lists units out per product on each order (all units of a product summed across the batches they
   left), oldest order first; no price is shown (a noted price is not a decision).

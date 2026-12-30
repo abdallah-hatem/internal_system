@@ -371,6 +371,224 @@ suite('samples into the current order against Postgres', () => {
     }
   }
 
+  // ─── Cancelling a sale made from samples (owner 2026-12-30) ──────────
+
+  /** The open samples orders a shop holds, oldest number first. */
+  const heldBy = (customerId: string) =>
+    prisma.saleOrder.findMany({
+      where: { customerId, status: 'SAMPLES' },
+      orderBy: { orderNo: 'asc' },
+      include: { items: { include: { allocations: true } } },
+    });
+  const outOf = (orders: Awaited<ReturnType<typeof heldBy>>) =>
+    orders.map((o) => o.items.map((i) => Number(i.quantity)));
+  type Cancelled = {
+    data: { stillWithShop: { id: string; orderNo: string; units: number }[] };
+  };
+  const cancel = async (id: string) =>
+    ((await sales.cancelOrder(id, actor)) as Cancelled).data;
+  const lineFrom = (
+    productId: string,
+    quantity: number,
+    unitPrice: number,
+    fromSamplesOrderId?: string,
+  ) => ({ productId, quantity, unitPrice, fromSamplesOrderId });
+
+  it('cancelled: what the shop already had is still at the shop, unpriced, on the day and at the cost it left; only what the sale took from the shelf comes back', async () => {
+    // 30 at 100 + 300/30 = 110 landed, then 20 at 200 + 200/20 = 210.
+    const { product, batches, cycles } = await stocked([
+      { qty: 30, unitPrice: 100, legCost: 300 },
+      { qty: 20, unitPrice: 200, legCost: 200 },
+    ]);
+    const s = await shop();
+    const left = await leave(s.id, [{ productId: product.id, quantity: 25 }]);
+    const was = await samplesOrder(left.id);
+    const before = await analytics.profitFigures();
+    // 40: the 25 there, the 5 left of the first batch and 10 of the second.
+    const sale = await sell(s.id, [lineFrom(product.id, 40, 500, left.id)]);
+    expect([await shelf(batches[0].id), await shelf(batches[1].id)]).toEqual([
+      0, 10,
+    ]);
+    // The cancel window is told before anything happens.
+    expect(
+      ((await sales.findById(sale.id)).data as { heldBeforeSale: string })
+        .heldBeforeSale,
+    ).toBe('25');
+
+    const done = await cancel(sale.id);
+
+    expect([await shelf(batches[0].id), await shelf(batches[1].id)]).toEqual([
+      5, 20,
+    ]);
+    expect(await atShops(product.id)).toBe(25);
+    await accountedFor(product.id, 50);
+    const [again, ...more] = await heldBy(s.id);
+    expect(more).toEqual([]);
+    expect(done.stillWithShop).toEqual([
+      { id: again.id, orderNo: again.orderNo, units: 25 },
+    ]);
+    expect(again.samplesLeftAt).toEqual(was.samplesLeftAt);
+    expect(again.orderedAt).toEqual(was.samplesLeftAt);
+    expect([
+      Number(again.total),
+      Number(again.outstanding),
+      Number(again.items[0].unitPrice),
+      Number(again.items[0].lineTotal),
+    ]).toEqual([0, 0, 0, 0]);
+    expect(await allocationsOf(again.id)).toEqual([[batches[0].id, 25, 2750]]);
+    // Nothing sold, nothing owed, and the cycle still waits for the decision.
+    const after = await analytics.profitFigures();
+    expect(after.revenue.sub(before.revenue).toFixed(2)).toBe('0.00');
+    expect(after.cogs.sub(before.cogs).toFixed(2)).toBe('0.00');
+    expect(await owedBy(prisma, s.id)).toBe('0.00');
+    expect(await gate(cycles[0].id)).toMatchObject({
+      code: 'CYCLE_HAS_SAMPLES_OUT',
+    });
+
+    // Both orders say what happened, and where the pieces are.
+    const events = (await history.history(sale.id)).data.events;
+    expect(events[events.length - 1]).toMatchObject({
+      kind: 'CANCELLED',
+      stillWithShop: [again.orderNo],
+      lines: [{ product: product.name, qty: '25' }],
+      owes: '0.00',
+    });
+    expect((await history.history(again.id)).data.events).toMatchObject([
+      {
+        kind: 'SAMPLES_LEFT',
+        afterCancelled: sale.orderNo,
+        lines: [{ qty: '25' }],
+      },
+    ]);
+
+    // They give them back after all: now they are ours to sell again.
+    await sales.returnSamples(again.id, actor);
+    expect(await shelfOf(product.id)).toBe(50);
+    expect(await atShops(product.id)).toBe(0);
+  });
+
+  it('cancelled: a sale made in place ("They’re buying") leaves them with the shop too, and more than went out comes back', async () => {
+    const { product, batches } = await stocked([
+      { qty: 10, unitPrice: 100, legCost: 0 },
+    ]);
+    const s = await shop();
+    const left = await leave(s.id, [{ productId: product.id, quantity: 4 }]);
+    await sales.convertSamples(
+      left.id,
+      { items: [{ productId: product.id, quantity: 7, unitPrice: 300 }] },
+      actor,
+    );
+    expect(await shelf(batches[0].id)).toBe(3);
+    const done = await cancel(left.id);
+    expect(done.stillWithShop.map((w) => w.units)).toEqual([4]);
+    expect((await samplesOrder(left.id)).status).toBe('CANCELLED');
+    expect(await shelf(batches[0].id)).toBe(6);
+    await accountedFor(product.id, 10);
+
+    // Fewer than went out: the ones that came back then are ours; the rest stay.
+    const [now] = await heldBy(s.id);
+    await sales.convertSamples(
+      now.id,
+      { items: [{ productId: product.id, quantity: 3, unitPrice: 300 }] },
+      actor,
+    );
+    expect(await shelf(batches[0].id)).toBe(7);
+    await cancel(now.id);
+    expect(await shelf(batches[0].id)).toBe(7);
+    expect(outOf(await heldBy(s.id))).toEqual([[3]]);
+    await accountedFor(product.id, 10);
+  });
+
+  it('cancelled: what he kept unpriced is untouched, a line that was never a sample comes back whole, and sold again and cancelled again nothing is lost', async () => {
+    const [a, b] = await Promise.all([
+      stocked([{ qty: 20, unitPrice: 100, legCost: 0 }]),
+      stocked([{ qty: 9, unitPrice: 50, legCost: 0 }]),
+    ]);
+    const s = await shop();
+    const left = await leave(s.id, [{ productId: a.product.id, quantity: 12 }]);
+    const sale = await sell(s.id, [
+      lineFrom(a.product.id, 8, 400, left.id),
+      // The same product again, not from the samples: it is the shelf's.
+      lineFrom(a.product.id, 2, 350),
+      lineFrom(b.product.id, 9, 90),
+    ]);
+    expect(await shelfOf(a.product.id)).toBe(6);
+    await cancel(sale.id);
+    expect(await shelfOf(a.product.id)).toBe(8);
+    expect(await shelfOf(b.product.id)).toBe(9);
+    expect(outOf(await heldBy(s.id))).toEqual([[4], [8]]);
+    await accountedFor(a.product.id, 20);
+    await accountedFor(b.product.id, 9);
+
+    const [, again] = await heldBy(s.id);
+    const second = await sell(s.id, [lineFrom(a.product.id, 8, 380, again.id)]);
+    expect((await samplesOrder(again.id)).status).toBe('SAMPLES_BOUGHT');
+    await cancel(second.id);
+    expect(outOf(await heldBy(s.id))).toEqual([[4], [8]]);
+    await accountedFor(a.product.id, 20);
+  });
+
+  it('cancelled: bought from two samples orders, each keeps its own day and branch', async () => {
+    const { product } = await stocked([
+      { qty: 10, unitPrice: 100, legCost: 0 },
+    ]);
+    const s = await shop();
+    const branch = await prisma.customerBranch.create({
+      data: { customerId: s.id, name: 'Haram' },
+    });
+    const one = await leave(s.id, [{ productId: product.id, quantity: 2 }]);
+    const two = await leave(s.id, [{ productId: product.id, quantity: 3 }]);
+    const early = new Date(Date.now() - 2 * 86_400_000);
+    await prisma.saleOrder.update({
+      where: { id: one.id },
+      data: { samplesLeftAt: early, orderedAt: early, branchId: branch.id },
+    });
+    const sale = await sell(s.id, [
+      lineFrom(product.id, 2, 200, one.id),
+      lineFrom(product.id, 3, 200, two.id),
+    ]);
+    await cancel(sale.id);
+    const now = await heldBy(s.id);
+    expect(
+      now.map((o) => [
+        Number(o.items[0].quantity),
+        o.branchId,
+        o.samplesLeftAt?.getTime() === early.getTime(),
+      ]),
+    ).toEqual([
+      [2, branch.id, true],
+      [3, null, false],
+    ]);
+    await accountedFor(product.id, 10);
+  });
+
+  it('cancelled twice, or by two people at once: the pieces are at the shop once', async () => {
+    const { product } = await stocked([{ qty: 6, unitPrice: 100, legCost: 0 }]);
+    const s = await shop();
+    const left = await leave(s.id, [{ productId: product.id, quantity: 5 }]);
+    const sale = await sell(s.id, [lineFrom(product.id, 5, 200, left.id)]);
+    const both = await Promise.allSettled([cancel(sale.id), cancel(sale.id)]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await refusal(cancel(sale.id))).toBe('ORDER_ALREADY_CLOSED');
+    expect(outOf(await heldBy(s.id))).toEqual([[5]]);
+    await accountedFor(product.id, 6);
+  });
+
+  it('cancelled: a draft that never took them, and a sale that was never samples, leave nothing with the shop', async () => {
+    const { product } = await stocked([{ qty: 6, unitPrice: 100, legCost: 0 }]);
+    const s = await shop();
+    const left = await leave(s.id, [{ productId: product.id, quantity: 2 }]);
+    const draft = await sell(s.id, [lineFrom(product.id, 2, 200, left.id)], {
+      confirm: false,
+    });
+    expect((await cancel(draft.id)).stillWithShop).toEqual([]);
+    const plain = await sell(s.id, [lineFrom(product.id, 3, 200)]);
+    expect((await cancel(plain.id)).stillWithShop).toEqual([]);
+    expect(await shelfOf(product.id)).toBe(4);
+    expect(outOf(await heldBy(s.id))).toEqual([[2]]);
+    await accountedFor(product.id, 6);
+  });
+
   // ─── All, more, less, none ───────────────────────────────────────────
 
   it('all of a sample: the units and their allocations move into the sale at the batch cost they left at, with no second shelf draw; the samples order closes as bought; revenue, COGS, the balance, the statement and the gate follow', async () => {

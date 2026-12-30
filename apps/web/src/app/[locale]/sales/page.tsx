@@ -20,6 +20,7 @@ import { Pagination } from '../../../components/ui/pagination';
 import { useToast } from '../../../components/ui/toast';
 import { TextareaField } from '../../../components/ui/textarea-field';
 import { EmptyState } from '../../../components/ui/empty-state';
+import { useNumberFormat } from '@/lib/numbers';
 import { useCodeLabel } from '../../../lib/labels';
 import {
   SaleOrderForm,
@@ -169,6 +170,7 @@ function SalesPageContent() {
   const [returningSamples, setReturningSamples] = useState<SaleOrder | null>(null);
   const [writingOffSamples, setWritingOffSamples] = useState<SaleOrder | null>(null);
   const tsm = useTranslations('sales.samples');
+  const { formatNumber } = useNumberFormat();
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -361,10 +363,12 @@ function SalesPageContent() {
       refreshMoney('inventory');
       setViewingOrder(null);
       const back = toCents(res?.data?.data?.backToBalance);
-      addToast(
-        back > 0 ? `${t('orderCancelled')}. ${tcb('hisAgain', { amount: moneyText(back) })}` : t('orderCancelled'),
-        'success',
-      );
+      const withHim: { orderNo: string }[] = res?.data?.data?.stillWithShop ?? [];
+      const said = [
+        back > 0 && tcb('hisAgain', { amount: moneyText(back) }),
+        withHim.length > 0 && t('cancelledWithHim', { orders: withHim.map((w) => w.orderNo).join(', ') }),
+      ].filter(Boolean);
+      addToast(said.length > 0 ? `${t('orderCancelled')}. ${said.join(' ')}` : t('orderCancelled'), 'success');
     },
   });
 
@@ -504,6 +508,10 @@ function SalesPageContent() {
   };
 
   const detail = (orderDetail as SaleOrder) ?? viewingOrder;
+  // Asked from the detail as it stands: opened from the list, the row knows neither.
+  const cancelFacts = cancellingOrder && ((orderDetail as SaleOrder | undefined)?.id === cancellingOrder.id ? (orderDetail as SaleOrder) : cancellingOrder);
+  const cancelHeld = Number(cancelFacts?.heldBeforeSale ?? 0);
+  const cancelUnits = (cancelFacts?.items ?? []).reduce((s, i) => s + Number(i.quantity), 0);
 
   /** The buyer cell: a link to the customer, or "Walk-in", which has no page of its own. */
   const customerCell = (order: SaleOrder) =>
@@ -962,7 +970,16 @@ function SalesPageContent() {
           }
           outcomes={[
             { kind: 'stops', what: t('cancelStops') },
-            { kind: 'goesBack', what: t('cancelGoesBack') },
+            // Pieces he had before he bought them are still at his shop (§4,
+            // owner 2026-12-30): only the rest comes back to our shelf.
+            ...(cancelHeld > 0
+              ? [
+                  { kind: 'stays' as const, what: <span data-testid="cancel-with-him">{t('cancelWithHim', { count: cancelHeld, n: formatNumber(cancelHeld) })}</span> },
+                  ...(cancelUnits > cancelHeld
+                    ? [{ kind: 'goesBack' as const, what: t('cancelToShelf', { count: cancelUnits - cancelHeld, n: formatNumber(cancelUnits - cancelHeld) }) }]
+                    : []),
+                ]
+              : [{ kind: 'goesBack' as const, what: t('cancelGoesBack') }]),
             // What his balance paid of it is his again (§7c, owner 2026-12-30).
             ...(fromBalanceCents(cancellingOrder.paymentAllocations) > 0
               ? [
