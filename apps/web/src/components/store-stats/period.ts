@@ -1,4 +1,5 @@
 import type { DayRange } from '@/components/ui/date-range-filter';
+import { isDay } from '@/lib/dates';
 
 /** What the page can be read for (BUSINESS_LOGIC §25). The week is the last seven days, today with them. */
 export const PERIODS = ['today', 'yesterday', 'week', 'month', 'custom'] as const;
@@ -7,7 +8,6 @@ export const DEFAULT_PERIOD: Period = 'week';
 
 const DAY = 86_400_000;
 const back = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
-const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
 
 /** The two chosen days, in order and complete; null when the address holds none the API would take. */
 function chosen({ from, to }: DayRange): DayRange | null {

@@ -2,7 +2,6 @@
 
 import { AverageCostLine, type AverageCost } from '../products/average-cost';
 import { ComingLine, type ComingFirst } from '../products/coming-orders';
-import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -15,6 +14,7 @@ import { FilterChoices, FilterGroup, ListToolbar } from '@/components/ui/list-to
 import { NoMatch } from '@/components/ui/no-match';
 import { Star } from '@/components/ui/icons';
 import { api } from '@/lib/api';
+import { oneOf, useListAddress } from '@/lib/list-address';
 import { localName } from '@/lib/localized-name';
 import { formatNumber } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
@@ -59,6 +59,15 @@ const STOCK_TONE: Record<CmsProduct['stockBand'], string> = {
   OUT_OF_STOCK: 'bg-destructive/12 text-destructive',
 };
 
+/** The stock filter's words in the address, and the tags each one asks for. */
+type StockChoice = 'in-low' | 'in' | 'low' | 'out';
+const STOCK_ASKED: Record<StockChoice, string> = {
+  'in-low': 'IN_STOCK,LOW_STOCK',
+  in: 'IN_STOCK',
+  low: 'LOW_STOCK',
+  out: 'OUT_OF_STOCK',
+};
+
 function StockPill({ band }: { band: CmsProduct['stockBand'] }) {
   const t = useTranslations('website');
   return (
@@ -74,66 +83,44 @@ function StockPill({ band }: { band: CmsProduct['stockBand'] }) {
  */
 export function CatalogPublisher() {
   const t = useTranslations('website');
-  const [search, setSearch] = useState('');
-  const [published, setPublished] = useState<'all' | 'true' | 'false'>('all');
-  const [featured, setFeatured] = useState<'all' | 'true' | 'false'>('all');
-  const [stock, setStock] = useState<'all' | CmsProduct['stockBand'] | 'IN_STOCK,LOW_STOCK'>('all');
-
-  const [term, setTerm] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setTerm(search.trim()), search.trim() ? 300 : 0);
-    return () => clearTimeout(timer);
-  }, [search]);
+  // In the address, as every list's (owner 2026-12-30): a refresh, and coming back from a product, keep them.
+  const list = useListAddress({
+    filters: {
+      published: oneOf('published', ['true', 'false']),
+      featured: oneOf('featured', ['true', 'false']),
+      stock: { param: 'stock', toApi: (v) => STOCK_ASKED[v as StockChoice] ?? null },
+    },
+  });
+  const chosen = (name: string) => list.get(name) || 'all';
+  const choose = (name: string) => (value: string) => list.set(name, value === 'all' ? null : value);
 
   const products = useQuery({
-    queryKey: ['website', 'products', term, published, featured, stock],
-    queryFn: async () => {
-      const params: Record<string, string> = {};
-      if (term) params.search = term;
-      if (published !== 'all') params.published = published;
-      if (featured !== 'all') params.featured = featured;
-      if (stock !== 'all') params.stock = stock;
-      return (await api.get('/website/products', { params })).data.data as CmsProduct[];
-    },
+    queryKey: ['website', 'products', list.sent],
+    queryFn: async () => (await api.get('/website/products', { params: list.sent })).data.data as CmsProduct[],
   });
 
   const rows = products.data ?? [];
-  const activeFilters = [published, featured, stock].filter((f) => f !== 'all').length;
-  const clearFilters = () => {
-    setPublished('all');
-    setFeatured('all');
-    setStock('all');
-  };
-  const clear = () => {
-    setSearch('');
-    clearFilters();
-  };
   const empty =
-    search.trim() || activeFilters ? (
-      <NoMatch
-        filtered={activeFilters > 0}
-        onClear={clear}
-      />
+    list.search.trim() || list.filtered ? (
+      <NoMatch filtered={list.activeFilters > 0} onClear={list.clear} />
     ) : (
       <EmptyState title={t('catalog.noProducts')} />
     );
   return (
     <div className="space-y-4">
       <ListToolbar
-        search={{ value: search, onChange: setSearch, placeholder: t('catalog.search') }}
+        {...list.toolbar}
+        search={{ value: list.search, onChange: list.setSearch, placeholder: t('catalog.search') }}
         total={products.data?.length}
         busy={products.isFetching && !products.data}
-        activeFilters={activeFilters}
-        onClear={search.trim() || activeFilters ? clear : undefined}
-        onClearFilters={activeFilters ? clearFilters : undefined}
         filters={
           <>
             <FilterGroup label={t('catalog.filter')}>
               <FilterChoices
                 label={t('catalog.filter')}
                 testId="cms-published-filter"
-                value={published}
-                onChange={setPublished}
+                value={chosen('published')}
+                onChange={choose('published')}
                 options={[
                   { value: 'all', label: t('catalog.all') },
                   { value: 'true', label: t('catalog.published') },
@@ -145,8 +132,8 @@ export function CatalogPublisher() {
               <FilterChoices
                 label={t('catalog.feature')}
                 testId="cms-featured-filter"
-                value={featured}
-                onChange={setFeatured}
+                value={chosen('featured')}
+                onChange={choose('featured')}
                 options={[
                   { value: 'all', label: t('catalog.all') },
                   { value: 'true', label: t('catalog.feature') },
@@ -158,14 +145,14 @@ export function CatalogPublisher() {
               <FilterChoices
                 label={t('catalog.stock')}
                 testId="cms-stock-filter"
-                value={stock}
-                onChange={setStock}
+                value={chosen('stock')}
+                onChange={choose('stock')}
                 options={[
                   { value: 'all', label: t('catalog.all') },
-                  { value: 'IN_STOCK,LOW_STOCK', label: t('catalog.inAndLowStock') },
-                  { value: 'IN_STOCK', label: t('stock.IN_STOCK') },
-                  { value: 'LOW_STOCK', label: t('stock.LOW_STOCK') },
-                  { value: 'OUT_OF_STOCK', label: t('stock.OUT_OF_STOCK') },
+                  { value: 'in-low', label: t('catalog.inAndLowStock') },
+                  { value: 'in', label: t('stock.IN_STOCK') },
+                  { value: 'low', label: t('stock.LOW_STOCK') },
+                  { value: 'out', label: t('stock.OUT_OF_STOCK') },
                 ]}
               />
             </FilterGroup>
@@ -198,7 +185,7 @@ export function CatalogPublisher() {
           </div>
         ) : rows.length ? (
           <div className={GRID}>
-            {rows.map((p) => <Listing key={p.id} p={p} />)}
+            {rows.map((p) => <Listing key={p.id} p={p} back={list.urlKey} />)}
           </div>
         ) : (
           <div className="rounded-[10px] border border-border bg-card p-5">{empty}</div>
@@ -215,7 +202,7 @@ const CARD = 'flex min-w-0 flex-col overflow-hidden rounded-[10px] border border
 const figure = (amount: string) => formatNumber(Number(amount), { maximumFractionDigits: 2 });
 
 /** Design D, picked 2026-12-29 (owner: "i dont like the side picture"): the photo on top, the price a tag hanging on its edge. */
-function Listing({ p }: { p: CmsProduct }) {
+function Listing({ p, back }: { p: CmsProduct; back: string }) {
   const t = useTranslations('website');
   const locale = useLocale();
   const name = localName(p, locale);
@@ -225,7 +212,8 @@ function Listing({ p }: { p: CmsProduct }) {
   const place = !p.publishedOnWebsite ? 'hidden' : p.inShop ? 'inStore' : 'needsPrice';
   return (
     <Link
-      href={`/products/${p.id}/edit?from=website`}
+      // The filters go along, so leaving the product returns to this same list.
+      href={`/products/${p.id}/edit?from=website${back && `&${back}`}`}
       aria-label={t('catalog.editProduct', { name })}
       data-testid="cms-product-card"
       className={cn(CARD, 'group transition-colors hover:border-muted-foreground')}

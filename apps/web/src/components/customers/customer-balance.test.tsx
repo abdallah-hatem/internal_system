@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAddress } from '@/test/address';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useParams: () => ({ id: 'cust-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/en/customers/cust-1',
+  useSearchParams: () => useAddress(),
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (

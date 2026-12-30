@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAddress } from '@/test/address';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +16,11 @@ import { RunningCostsSection, periodRange } from './running-costs-section';
  * asks for the period chosen.
  */
 
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => useAddress(),
+}));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
     <a href={href} className={className}>
@@ -174,6 +180,18 @@ describe('the Running costs section', () => {
         to: '2026-09-30',
       }),
     );
+    // And stays chosen: it is in the address (owner 2026-12-30).
+    expect(window.location.search).toBe('?period=lastQuarter');
+  });
+
+  it('opens on the period its address names; one there is not is this quarter', async () => {
+    window.history.replaceState(null, '', '/en/partners?period=lastQuarter');
+    renderIn();
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/settlements/running-costs', { from: '2026-07-01', to: '2026-09-30' }));
+    cleanup();
+    window.history.replaceState(null, '', '/en/partners?period=century');
+    renderIn();
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/settlements/running-costs', { from: '2026-10-01', to: '2026-12-31' }));
   });
 
   it('nothing spent in the period: says so, and still how much waits overall', async () => {

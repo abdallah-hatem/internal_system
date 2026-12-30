@@ -5,7 +5,6 @@ import { NoMatch } from '@/components/ui/no-match';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import {
@@ -29,6 +28,7 @@ import { downloadCsv, datedFilename } from '@/lib/export-csv';
 import { useCodeLabel } from '@/lib/labels';
 import { useNumberFormat } from '@/lib/numbers';
 import { useDateFormat } from '@/lib/dates';
+import { useListAddress } from '@/lib/list-address';
 import { SummaryStrip, type SummaryCard } from '@/components/ui/summary-strip';
 import { STAT_CURRENCY, signTone } from '@/components/ui/stat-head';
 import { Money } from '@/components/ui/money';
@@ -87,11 +87,13 @@ export default function PartnersPage() {
   const codeLabel = useCodeLabel();
   const t = useTranslations('partners');
   const tc = useTranslations('common');
-  const [selected, select] = useState<string | null>(null);
+  // The search and the partner open are in the address (owner 2026-12-30).
+  const address = useListAddress({ filters: { partner: 'partner' } });
+  const select = (id: string | null) => address.set('partner', id);
   const accounts = usePartnerAccounts();
   const balances = new Map(accounts.data?.map((a) => [a.partnerUserId, Number(a.balanceEgp)]));
 
-  const [search, setSearch] = useState('');
+  const { search, setSearch, clear } = address;
 
   /**
    * One call carrying the money, not the plain user list.
@@ -128,7 +130,7 @@ export default function PartnersPage() {
   const corePartners = filtered.filter((u) => u.role === 'CORE_PARTNER');
   const tempInvestors = filtered.filter((u) => u.role === 'TEMP_INVESTOR');
 
-  const current = filtered.find((p) => p.id === selected);
+  const current = filtered.find((p) => p.id === address.get('partner'));
   const exported = current ? [current] : filtered;
   const change = (id: string | null) => {
     select(id);
@@ -285,7 +287,7 @@ export default function PartnersPage() {
         (current ? (
           <Profile key={current.id} person={current} balance={balances.get(current.id)} />
         ) : filtered.length === 0 && search ? (
-          <NoMatch onClear={() => setSearch('')} />
+          <NoMatch onClear={clear} />
         ) : (
           <>
             {filtered.length > 0 && (

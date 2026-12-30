@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { address, useAddress } from '@/test/address';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,6 +9,11 @@ import { CatalogPublisher, type CmsProduct } from './catalog-publisher';
 
 const get = vi.fn();
 const put = vi.fn();
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => useAddress(),
+}));
 vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string, cfg: unknown) => get(url, cfg),
@@ -42,6 +48,7 @@ const product = (over: Partial<CmsProduct> = {}): CmsProduct => ({
 });
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/en/website');
   get.mockReset();
   put.mockReset();
   get.mockResolvedValue({ data: { data: [product()] } });
@@ -221,6 +228,56 @@ describe('the stock filter', () => {
     choose('cms-stock-filter', w.OUT_OF_STOCK);
     await waitFor(() => expect(screen.queryByTestId('cms-product-card')).toBeNull());
     expect(screen.queryByText(en.website.catalog.noProducts)).toBeNull();
+  });
+});
+
+describe('the filters are in the address (owner 2026-12-30)', () => {
+  const choose = (group: string, name: string) => fireEvent.click(within(screen.getByTestId(group)).getByRole('button', { name }));
+  const pressed = (group: string) =>
+    within(screen.getByTestId(group)).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+  const c = en.website.catalog;
+
+  it('each one, and the search; a refresh shows the same list, and its first request already asks for it', async () => {
+    show();
+    await screen.findByTestId('cms-product-card');
+    openFilters();
+    choose('cms-stock-filter', c.inAndLowStock);
+    choose('cms-published-filter', c.published);
+    fireEvent.change(screen.getByPlaceholderText(c.search), { target: { value: 'q58' } });
+    await waitFor(() => expect(address()).toBe('/en/website?stock=in-low&published=true&q=q58'));
+
+    cleanup();
+    get.mockClear();
+    show();
+    await screen.findByTestId('cms-product-card');
+    expect(get.mock.calls).toEqual([['/website/products', { params: { search: 'q58', published: 'true', stock: 'IN_STOCK,LOW_STOCK' } }]]);
+    expect(screen.getByPlaceholderText<HTMLInputElement>(c.search).value).toBe('q58');
+    openFilters();
+    expect([pressed('cms-stock-filter'), pressed('cms-published-filter'), pressed('cms-featured-filter')]).toEqual([[c.inAndLowStock], [c.published], [c.all]]);
+  });
+
+  it('a product opened from a narrowed list carries it along, to come back to', async () => {
+    window.history.replaceState(null, '', '/en/website?stock=out&q=q58');
+    show();
+    const card = await screen.findByTestId('cms-product-card');
+    expect(card.getAttribute('href')).toContain('/products/' + product().id + '/edit?from=website&stock=out&q=q58');
+  });
+
+  it('a made-up value asks for nothing and says nothing is on', async () => {
+    window.history.replaceState(null, '', '/en/website?stock=maybe&published=perhaps');
+    show();
+    await screen.findByTestId('cms-product-card');
+    expect(get).toHaveBeenLastCalledWith('/website/products', { params: {} });
+    expect(screen.queryByRole('button', { name: en.common.clearAll })).toBeNull();
+  });
+
+  it('Clear all empties the address of them, and only of them', async () => {
+    window.history.replaceState(null, '', '/en/website?section=brand&featured=true&q=q58');
+    show();
+    await screen.findByTestId('cms-product-card');
+    fireEvent.click(screen.getAllByRole('button', { name: en.common.clearAll })[0]);
+    expect(address()).toBe('/en/website?section=brand');
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: {} }));
   });
 });
 

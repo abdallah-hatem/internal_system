@@ -25,6 +25,7 @@ import { DownPaymentDialog } from '@/components/customers/down-payment-dialog';
 import { toCents, useCustomerBalance, useMoneyText } from '@/lib/customer-balance';
 import { EffectBar } from '@/components/ui/form-parts';
 import { cn } from '@/lib/utils';
+import { oneOf, useListAddress } from '@/lib/list-address';
 import { useNumberFormat } from '@/lib/numbers';
 import { paidShare } from '@/components/customers/paid-share';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
@@ -40,7 +41,8 @@ import {
   type BranchFilter,
 } from '@/components/customers/customer-branches';
 
-type AccountTab = 'orders' | 'payments' | 'contracts' | 'statement' | 'branches';
+const ACCOUNT_TABS = ['orders', 'payments', 'contracts', 'statement', 'branches'] as const;
+type AccountTab = (typeof ACCOUNT_TABS)[number];
 
 interface SaleOrder {
   id: string;
@@ -120,13 +122,21 @@ export default function CustomerPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<AccountTab>('orders');
+  // The open tab and the branch are in the address (owner 2026-12-30), as a cycle's tabs are.
+  const address = useListAddress({
+    filters: { tab: oneOf('tab', ACCOUNT_TABS), branch: 'branch' },
+    defaults: { tab: 'orders' },
+  });
   const [showPay, setShowPay] = useState(false);
   const [showDownPayment, setShowDownPayment] = useState(false);
-  const [branchFilter, setBranchFilter] = useState<BranchFilter>(null);
   const branchData = useCustomerBranches(id);
   const hasBranches = branchData.branches.length > 0;
-  const filteredBranch = branchData.branches.find((b) => b.id === branchFilter);
+  const askedBranch = address.get('branch');
+  const filteredBranch = branchData.branches.find((b) => b.id === askedBranch);
+  // One this customer does not have (another's, removed since) narrows nothing: there would be no way to clear it.
+  const knownBranch = branchData.isLoading || filteredBranch || (askedBranch === NO_BRANCH && hasBranches);
+  const branchFilter: BranchFilter = (knownBranch && askedBranch) || null;
+  const setBranchFilter = (branch: BranchFilter) => address.set('branch', branch);
 
   const { data: customer, isLoading } = useQuery<any>({
     queryKey: ['customer', id],
@@ -219,7 +229,8 @@ export default function CustomerPage() {
     currency: customer?.currency ?? 'EGP',
     tone: displayedOwed > 0 ? 'info' : 'good',
     sub: owedSub,
-    loading: ordersLoading,
+    // A branch asked for in the address has no figure until the branches are read.
+    loading: ordersLoading || (branchFilter !== null && branchData.isLoading),
   };
   const figures: readonly [StripFigure, StripFigure, StripFigure] = isWalkIn
     ? [
@@ -275,6 +286,9 @@ export default function CustomerPage() {
     { key: 'statement', label: t('statement.title') },
     ...(!isWalkIn ? [{ key: 'branches' as const, label: tb('title'), count: branchData.branches.length }] : []),
   ];
+  // Everybody who walks in shares one record, with no Branches tab to open.
+  const askedTab = address.get('tab') as AccountTab;
+  const activeTab = tabs.some((tab) => tab.key === askedTab) ? askedTab : 'orders';
 
   if (!isLoading && !customer) {
     return (
@@ -430,7 +444,7 @@ export default function CustomerPage() {
               role="tab"
               aria-selected={active}
               data-testid={`customer-tab-${tab.key}`}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => address.set('tab', tab.key)}
               className={cn(
                 'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-[3px] px-3 text-sm font-semibold whitespace-nowrap',
                 active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',

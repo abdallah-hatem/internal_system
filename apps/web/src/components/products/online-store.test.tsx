@@ -10,9 +10,9 @@ import { ProductEditorPage } from './product-editor-page';
 
 /** The "Online store" part of a product's details: the one place its price, offer, kept units and address change. */
 
-const state = vi.hoisted(() => ({ replace: vi.fn(), put: vi.fn(), store: vi.fn() }));
+const state = vi.hoisted(() => ({ query: 'from=website', replace: vi.fn(), put: vi.fn(), store: vi.fn() }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u', role: 'CORE_PARTNER' }, isLoading: false }) }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('from=website') }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(state.query) }));
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ replace: state.replace }),
   Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
@@ -48,6 +48,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 beforeEach(() => {
+  state.query = 'from=website';
   state.replace.mockReset();
   state.put.mockReset().mockResolvedValue({ data: {} });
   state.store.mockReset();
@@ -71,6 +72,18 @@ const type = (label: string, value: string) => fireEvent.change(field(label), { 
 const save = () => fireEvent.click(within(screen.getByRole('contentinfo')).getByRole('button', { name: en.common.save }));
 const sent = (url: string) => state.put.mock.calls.filter(([u]) => u === url).map(([, body]) => body);
 const done = () => waitFor(() => expect(state.replace).toHaveBeenCalledWith('/website'));
+
+describe('the way back to the Website list', () => {
+  it('returns to it as it was, saved or not', async () => {
+    state.query = 'from=website&stock=in-low&q=q58';
+    await open();
+    fireEvent.click(screen.getByTestId('back-link'));
+    expect(state.replace).toHaveBeenLastCalledWith('/website?stock=in-low&q=q58');
+    state.replace.mockClear();
+    save();
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith('/website?stock=in-low&q=q58'));
+  });
+});
 
 describe('what is saved', () => {
   it('nothing of the store when nothing of it changed', async () => {

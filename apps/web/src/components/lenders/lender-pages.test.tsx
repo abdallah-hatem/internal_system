@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAddress } from '@/test/address';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -37,7 +38,7 @@ vi.mock('next/navigation', async (original) => ({
   useParams: () => ({ locale: 'en', id: 'l-1' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/en/lenders',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => useAddress(),
 }));
 vi.mock('@/lib/currency-rates', () => ({
   useCurrencyRates: () => Object.fromEntries(state.rates.map((r) => [r.currency, Number(r.rateToEgp)])),
@@ -203,6 +204,16 @@ describe('the Lenders page', () => {
     expect(text('figure-owed')).toContain('147,810.00 EGP');
     fireEvent.click(screen.getByRole('button', { name: en.common.clearSearch }));
     expect(screen.getByTestId('lender-card')).toBeTruthy();
+  });
+
+  it('the search is in the address: there on a second visit, gone when cleared', async () => {
+    window.history.replaceState(null, '', '/en/lenders?q=nobody');
+    show(<LendersPage />);
+    expect(await screen.findByRole('button', { name: en.common.clearSearch })).toBeTruthy();
+    expect(screen.getByPlaceholderText<HTMLInputElement>(t.search).value).toBe('nobody');
+    fireEvent.click(screen.getByRole('button', { name: en.common.clearSearch }));
+    expect(screen.getByTestId('lender-card')).toBeTruthy();
+    expect(window.location.search).toBe('');
   });
 
   it('a list that failed to load does not say there are no lenders', async () => {

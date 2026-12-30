@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EntityDialog } from '@/components/entities/entity-dialog';
@@ -27,6 +27,7 @@ import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
 import { useDateFormat } from '@/lib/dates';
+import { useListAddress } from '@/lib/list-address';
 
 /**
  * Friends who pay a supplier for us and are repaid in pounds (BUSINESS_LOGIC
@@ -46,14 +47,23 @@ const GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3';
 /** Lenders are a handful of friends: one row of cards. */
 const LENDER_SKELETONS = 3;
 
+/** The search is in the address, which needs a boundary to build. */
 export default function LendersPage() {
+  return (
+    <Suspense fallback={null}>
+      <Lenders />
+    </Suspense>
+  );
+}
+
+function Lenders() {
   const t = useTranslations('lenders');
   const apiError = useApiError();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const mayCreate = useCan('lender.create');
   const mayRepay = useCan('lender.repay');
-  const [search, setSearch] = useState('');
+  const { search, setSearch, clear } = useListAddress();
   const [creating, setCreating] = useState(false);
   const [repaying, setRepaying] = useState<LenderRow | null>(null);
 
@@ -127,7 +137,7 @@ export default function LendersPage() {
         ) : rows.length === 0 ? (
           <div className="rounded-xl border border-border bg-card">
             {all?.length ? (
-              <NoMatch onClear={() => setSearch('')} />
+              <NoMatch onClear={clear} />
             ) : (
               <EmptyState
                 icon={HandCoins}

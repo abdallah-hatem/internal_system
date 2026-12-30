@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useAddress } from '@/test/address';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -14,6 +15,11 @@ import PartnersView from './partners-view';
  */
 
 const mounts = vi.hoisted(() => ({ count: 0 }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => useAddress(),
+}));
 vi.mock('@/components/partners/running-costs-section', async () => {
   const { useEffect } = await import('react');
   return {
@@ -236,9 +242,13 @@ it('starts on All, sums the visible people, and keeps investors separate from ru
   fireEvent.click(investor);
   expect(screen.queryByTestId('selected-account')).toBeNull();
   expect(screen.getByTestId('partner-profile').dataset.email).toBe('sam@example.org');
+  expect(window.location.search).toMatch(/^\?partner=/);
   fireEvent.click(screen.getByRole('button', { name: en.partners.all }));
+  expect(window.location.search).toBe('');
   expect(screen.getAllByTestId('partner-card')).toHaveLength(2);
   fireEvent.change(screen.getByPlaceholderText(en.partners.search), { target: { value: 'sam' } });
   expect(screen.getByTestId('partner-card').dataset.email).toBe('sam@example.org');
   expect(screen.getByTestId('summary-strip').textContent).toContain('1,000.00 EGP');
+  // In the address when typing rests, beside whatever else is there (owner 2026-12-30).
+  await waitFor(() => expect(window.location.search).toBe('?q=sam'));
 });

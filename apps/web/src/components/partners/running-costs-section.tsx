@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { SkeletonRegion, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { businessToday } from '@/lib/dates';
 import { useCodeLabel } from '@/lib/labels';
+import { oneOf, useListAddress } from '@/lib/list-address';
 import { useNumberFormat } from '@/lib/numbers';
 import { Money } from '@/components/ui/money';
 import { LatinText } from '@/components/ui/latin-text';
@@ -94,7 +94,11 @@ export function RunningCostsSection() {
   const tph = useTranslations('placeholders');
   const codeLabel = useCodeLabel();
   const { formatMoney } = useNumberFormat();
-  const [period, setPeriod] = useState<PeriodKey>('quarter');
+  const address = useListAddress({
+    filters: { period: oneOf('period', PERIODS.map((p) => p.key)) },
+    defaults: { period: 'quarter' },
+  });
+  const period = address.get('period') as PeriodKey;
   const range = periodRange(period, businessToday());
 
   const { data, isLoading } = useQuery<RunningCostsSummary>({
@@ -122,7 +126,7 @@ export function RunningCostsSection() {
             className="w-44"
             value={period}
             placeholder={tph('choosePeriod')}
-            onChange={(v) => setPeriod((v || 'quarter') as PeriodKey)}
+            onChange={(v) => address.set('period', v)}
             options={PERIODS.map((p) => ({ value: p.key, label: t(p.label) }))}
           />
         </div>

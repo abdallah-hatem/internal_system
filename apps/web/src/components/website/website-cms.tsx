@@ -74,7 +74,8 @@ export function WebsiteCms() {
   // The section open in each form, kept while the other tab is up; the open one is in the address too.
   const [sections, setSections] = useState<Partial<Record<TabKey, string>>>(() => ({ [tab]: searchParams.get('section') ?? undefined }));
   const goTo = (next: TabKey, section: string | undefined) => {
-    const qs = new URLSearchParams(searchParams.toString());
+    // As the bar has it now: a search sent by this very click is not in `searchParams` yet.
+    const qs = new URLSearchParams(window.location.search);
     if (next === 'catalog') qs.delete('tab');
     else qs.set('tab', next);
     if (section) qs.set('section', section);

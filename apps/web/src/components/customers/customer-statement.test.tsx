@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useAddress } from '@/test/address';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -17,9 +18,19 @@ import { CustomerStatement, type Statement } from './customer-statement';
  * CSV may go to the shop, so none of them carry it.
  */
 
-const answer = vi.hoisted(() => ({ statement: null as unknown }));
+const answer = vi.hoisted(() => ({ statement: null as unknown, asked: null as unknown }));
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => useAddress(),
+}));
 vi.mock('@/lib/api', () => ({
-  api: { get: () => Promise.resolve({ data: { data: answer.statement } }) },
+  api: {
+    get: (_url: string, cfg: { params: object }) => {
+      answer.asked = cfg.params;
+      return Promise.resolve({ data: { data: answer.statement } });
+    },
+  },
 }));
 const csv = vi.hoisted(() => ({ columns: [] as { header: string }[] }));
 vi.mock('@/lib/export-csv', () => ({
@@ -265,5 +276,28 @@ describe('his money with us (§7c, owner 2026-12-30)', () => {
     expect(used.textContent).toContain(ar.customers.statement.kind.BALANCE_USED);
     expect(given.textContent).toContain(ar.customers.statement.kind.GIVEN_BACK.split('{')[0].trim());
     expect(screen.getByTestId('statement-cards').textContent).not.toMatch(/balance|Given back/i);
+  });
+});
+
+describe('its dates are in the address (owner 2026-12-30)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/en/customers/c1'));
+
+  it('opens on them, and clearing them takes them off and keeps the open tab', async () => {
+    window.history.replaceState(null, '', '/en/customers/c1?tab=statement&from=2026-10-01&to=2026-10-31');
+    answer.statement = statement();
+    show();
+    await screen.findAllByText('SO-1', { exact: false });
+    expect(answer.asked).toEqual({ from: '2026-10-01', to: '2026-10-31', branch: undefined });
+    fireEvent.click(screen.getByTestId('statement-dates-clear'));
+    await waitFor(() => expect(answer.asked).toEqual({ from: undefined, to: undefined, branch: undefined }));
+    expect(window.location.search).toBe('?tab=statement');
+  });
+
+  it.each(['soon', '2026-13-40', '10/01/2026'])('a day there is not (%s) is no day, never asked for', async (from) => {
+    window.history.replaceState(null, '', '/en/customers/c1?from=' + encodeURIComponent(from));
+    answer.statement = statement();
+    show();
+    await screen.findAllByText('SO-1', { exact: false });
+    expect(answer.asked).toEqual({ from: undefined, to: undefined, branch: undefined });
   });
 });

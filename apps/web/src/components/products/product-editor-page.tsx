@@ -90,9 +90,12 @@ function EditorScreen({ productId }: Props) {
   const router = useRouter();
   const params = useSearchParams();
   const query = params.toString();
+  // The Website list's own filters came along in the address, and go back with the reader.
+  const websiteFilters = new URLSearchParams(query);
+  websiteFilters.delete('from');
   const destination =
     productId && params.get('from') === 'website'
-      ? '/website'
+      ? `/website${websiteFilters.size ? '?' + websiteFilters : ''}`
       : productId && params.get('from') === 'details'
       ? `/products/${productId}`
       : `/products${query ? '?' + query : ''}`;

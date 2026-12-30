@@ -24,6 +24,10 @@ export function businessToday(now: Date = new Date()): string {
   }).format(now);
 }
 
+/** A calendar day as an address or a filter writes it (`2026-10-02`), and one that exists. */
+export const isDay = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
+
 export interface FormatDateOptions {
   includeTime?: boolean;
   /** App locale (`'en'` | `'ar'`). Defaults to `'en'`; components should use `useDateFormat()`. */

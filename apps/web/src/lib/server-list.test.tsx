@@ -83,7 +83,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/en/sales',
 }));
 
-import { SEARCH_DELAY_MS, useServerList } from './server-list';
+import { SEARCH_DELAY_MS } from './list-address';
+import { useServerList } from './server-list';
 
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (

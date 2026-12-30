@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Download, Printer } from '@/components/ui/icons';
 
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
-import { useDateFormat } from '@/lib/dates';
+import { isDay, useDateFormat } from '@/lib/dates';
+import { useListAddress } from '@/lib/list-address';
 import { useCodeLabel } from '@/lib/labels';
 import { useNumberFormat } from '@/lib/numbers';
 import { downloadCsv, datedFilename } from '@/lib/export-csv';
@@ -99,6 +100,9 @@ function Moment({ dot, testId, kind, children }: { dot: string; testId: string; 
  * The figures are the server's. Nothing here adds them up: a running balance
  * worked out twice is two answers to one question (CLAUDE.md §11).
  */
+/** A day in the address; anything that is not one is no day. */
+const day = (param: string) => ({ param, toApi: (value: string) => (isDay(value) ? value : null) });
+
 export function CustomerStatement({
   customerId,
   customerName,
@@ -125,7 +129,8 @@ export function CustomerStatement({
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const { locale, formatAmount } = useNumberFormat();
-  const [range, setRange] = useState<DayRange>({ from: '', to: '' });
+  const address = useListAddress({ filters: { from: day('from'), to: day('to') } });
+  const range: DayRange = { from: address.get('from'), to: address.get('to') };
 
   const { data, isLoading, isFetching, isPlaceholderData, error } = useQuery<Statement>({
     queryKey: ['customer', customerId, 'statement', range, branch],
@@ -319,7 +324,7 @@ export function CustomerStatement({
         {t('title')}
       </h2>
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <DateRangeFilter idPrefix="statement" value={range} onChange={setRange} busy={reloading} />
+        <DateRangeFilter idPrefix="statement" value={range} onChange={(days) => address.setMany({ ...days })} busy={reloading} />
         {branchName && (
           <span className="inline-flex max-w-full items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
             <LatinText>{branchName}</LatinText>

@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useAddress } from '@/test/address';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
@@ -18,6 +19,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useParams: () => ({ id: 'cust-1', locale: 'en' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/en/customers/cust-1',
+  useSearchParams: () => useAddress(),
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -33,11 +35,14 @@ vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string) =>
       Promise.resolve({
-        data: { meta: { noBranchOwed: '0.00', totalOwed: '0.00' }, data: url === '/customers/cust-1' ? { id: 'cust-1', displayName: 'Koshary', type: 'B2B', currency: 'EGP' } : [] },
+        data: {
+          meta: { noBranchOwed: '0.00', totalOwed: '0.00' },
+          data: url === '/customers/cust-1' ? { id: 'cust-1', displayName: 'Koshary', type: 'B2B', currency: 'EGP', ...lists.customer } : url.endsWith('/branches') ? lists.branches : [],
+        },
       }),
   },
 }));
-const lists = vi.hoisted(() => ({ loading: false, orders: [] as unknown[], payments: [] as unknown[] }));
+const lists = vi.hoisted(() => ({ loading: false, orders: [] as unknown[], payments: [] as unknown[], branches: [] as unknown[], customer: {} }));
 vi.mock('@/lib/list-all', () => ({
   useAllRecords: (_key: unknown, path: string) => ({
     items: path === '/sales/orders' ? lists.orders : path === '/payments' ? lists.payments : [],
@@ -62,6 +67,9 @@ afterEach(() => {
   lists.loading = false;
   lists.orders = [];
   lists.payments = [];
+  lists.branches = [];
+  lists.customer = {};
+  window.history.replaceState(null, '', '/en/customers/cust-1');
 });
 
 function renderPage(locale: 'en' | 'ar' = 'en') {
@@ -79,6 +87,50 @@ const ORDER = {
   id: 'o-5', orderNo: 'ORD-2026-00005', status: 'CONFIRMED', total: '3300', outstanding: '3300',
   currency: 'EGP', orderedAt: '2026-10-16T09:00:00Z', createdAt: '2026-10-16T09:00:00Z',
 };
+
+describe('the open tab and the branch are in the address (owner 2026-12-30)', () => {
+  const branch = (id: string, owed: string) => ({ id, name: `Shop ${id}`, address: null, phone: null, isDefault: false, archivedAt: null, orderCount: 1, owed });
+  const at = (search: string) => window.history.replaceState(null, '', '/en/customers/cust-1' + search);
+  const openTab = () => screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')?.dataset.testid;
+  const orders = () => screen.queryAllByTestId('customer-order-card').map((c) => c.textContent?.match(/ORD-2026-\d+/)?.[0]);
+
+  it('choosing them writes both, and a refresh opens on them', async () => {
+    lists.branches = [branch('b1', '100.00'), branch('b2', '250.00')];
+    lists.orders = [{ ...ORDER, branchId: 'b1' }, { ...ORDER, id: 'o-6', orderNo: 'ORD-2026-00006', branchId: 'b2' }];
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Shop b2' }));
+    expect(orders()).toEqual(['ORD-2026-00006']);
+    fireEvent.click(screen.getByTestId('customer-tab-payments'));
+    expect(window.location.search).toBe('?branch=b2&tab=payments');
+    cleanup();
+    renderPage();
+    await waitFor(() => expect(openTab()).toBe('customer-tab-payments'));
+    fireEvent.click(screen.getByTestId('customer-tab-orders'));
+    expect(window.location.search).toBe('?branch=b2');
+    expect(orders()).toEqual(['ORD-2026-00006']);
+    await waitFor(() => expect(screen.getByTestId('customer-balance').textContent).toContain('250.00'));
+  });
+
+  it.each(['b-of-another-customer', 'none'])('a branch he does not have (%s) hides none of his orders', async (asked) => {
+    at('?branch=' + asked);
+    lists.orders = [ORDER];
+    renderPage();
+    await waitFor(() => expect(orders()).toEqual(['ORD-2026-00005']));
+    expect((await screen.findByTestId('customer-balance')).textContent).toContain('3,300.00');
+  });
+
+  it('a tab there is not opens the orders: made up, or Branches on the walk-in record', async () => {
+    at('?tab=secrets');
+    renderPage();
+    await waitFor(() => expect(openTab()).toBe('customer-tab-orders'));
+    cleanup();
+    at('?tab=branches');
+    lists.customer = { isWalkIn: true };
+    renderPage();
+    await waitFor(() => expect(screen.queryByTestId('customer-tab-branches')).toBeNull());
+    expect(openTab()).toBe('customer-tab-orders');
+  });
+});
 
 describe('an order on a phone is a card that reads in pairs', () => {
   it('number and status, then date and total, then what is owed on its own labelled line', async () => {
