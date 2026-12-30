@@ -848,6 +848,7 @@ describe('every scoped route passes the signed-in user to its service', () => {
           {} as never,
           {} as never,
           {} as never,
+          {} as never,
         ).findAll({}, user);
         return { fn };
       },
@@ -856,9 +857,10 @@ describe('every scoped route passes the signed-in user to its service', () => {
       'GET /cycles/:id/shipping-legs',
       async () => {
         const fn = spy();
-        await new CycleShippingController({
-          findByCycle: fn,
-        } as never).findByCycle(C1, user);
+        await new CycleShippingController(
+          { findByCycle: fn } as never,
+          {} as never,
+        ).findByCycle(C1, user);
         return { fn };
       },
     ],

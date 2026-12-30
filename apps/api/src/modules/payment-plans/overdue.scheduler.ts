@@ -4,6 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import { PaymentPlansService } from './payment-plans.service';
 import { LendersService } from '../lenders/lenders.service';
 import { SalesService } from '../sales/sales.service';
+import { MissingService } from '../shipping/missing.service';
 
 /**
  * The daily overdue check (BUSINESS_LOGIC §7, DECIDED 2026-10-11).
@@ -24,6 +25,7 @@ export class OverdueScheduler {
     private plans: PaymentPlansService,
     private lenders: LendersService,
     private sales: SalesService,
+    private missing: MissingService,
   ) {}
 
   @Cron('0 5 * * *')
@@ -35,7 +37,13 @@ export class OverdueScheduler {
       const lent = await this.lenders.notifyOverdue();
       // Samples at a shop for 14 days (§4, samples at shops) — same job.
       const samples = await this.sales.notifySamplesReminders();
-      const sent = notifications + lent.notifications + samples.notifications;
+      // Pieces nobody knows the fate of yet (§1, 2026-12-30) — same job.
+      const missing = await this.missing.remind();
+      const sent =
+        notifications +
+        lent.notifications +
+        samples.notifications +
+        missing.notifications;
       // Said even when there was nothing to send: a morning with no line is a
       // morning it did not run.
       this.log.log(

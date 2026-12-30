@@ -34,7 +34,7 @@ what it brings in.
 - Neither kind of refund can be dated in the future. Left blank, it is dated
   today, Cairo time.
 - The shipping company that pays must be that leg's own provider, as recorded on
-  the leg; a leg whose company was typed in rather than chosen can only be
+  the leg, or (2026-12-30) the forwarder of the handover the goods were lost from; a leg whose company was typed in rather than chosen can only be
   refunded by the supplier.
 
 **2026-10-10 — undoing a refund.** *Built (B5b).* A supplier refund or a loss

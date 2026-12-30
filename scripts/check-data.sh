@@ -1022,6 +1022,13 @@ CHECKS="$CHECKS
   UNION ALL SELECT 41.6, 'cash row of a payment that does not exist', count(*)
     FROM financial_transactions t
     WHERE (t.related_type = 'COST_PAYMENT' AND NOT EXISTS (SELECT 1 FROM cost_payments p WHERE p.id = t.related_id))
+  UNION ALL SELECT 41.65, 'missing goods decided without saying what happened, or paid for without a loss', count(*)
+    FROM missing_goods m
+    WHERE (m.closed_at IS NULL) <> (m.outcome IS NULL)
+      OR (m.outcome = 'ARRIVED' AND m.loss_id IS NOT NULL)
+      OR (m.outcome IN ('PAID', 'LOST') AND m.loss_id IS NULL)
+      OR EXISTS (SELECT 1 FROM shipment_losses x WHERE x.id = m.loss_id
+        AND (x.qty <> m.qty OR x.leg_id <> m.leg_id OR x.purchase_order_item_id <> m.purchase_order_item_id))
   UNION ALL SELECT 41.7, 'handover freight the business paid without its cash row', count(*)
     FROM handover_freight_payments p
     WHERE NOT EXISTS (SELECT 1 FROM lender_financings f WHERE f.freight_payment_id = p.id AND f.removed_at IS NULL)

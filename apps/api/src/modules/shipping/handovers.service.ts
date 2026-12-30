@@ -1470,125 +1470,13 @@ export class HandoversService {
 
     const out = await this.prisma.$transaction(async (tx) => {
       await lockCycle(tx, cycleId);
-      const { cycle, position } = await this.loaded(tx, cycleId);
-      assertOpen(cycle);
-      const leg = this.legFor(cycle, legId);
-      if (!leg.usesHandovers) {
-        throw badRequest(
-          'LEG_NOT_IN_HANDOVERS',
-          `${where(leg)} is not recorded in handovers; record its deliveries instead.`,
-          { leg: where(leg) },
-        );
-      }
-      const summary = this.summary(cycle, position, legId);
-      const open = summary.handovers.filter((h) => h.open);
-      let mine;
-      if (input.handoverId) {
-        if (!isUuid(input.handoverId)) throw notFound('handover');
-        mine = summary.handovers.find((h) => h.id === input.handoverId);
-        // Another leg's or another cycle's handover is no such handover here.
-        if (!mine) throw notFound('handover');
-      } else if (open.length === 1) {
-        mine = open[0];
-      } else {
-        throw badRequest(
-          'HANDOVER_REQUIRED',
-          open.length === 0
-            ? `Nothing is with the forwarder on ${where(leg)}: hand goods over first.`
-            : `${open.length} handovers on ${where(leg)} are still open: say which this batch came from.`,
-          { open: open.length, leg: where(leg) },
-        );
-      }
-      if (!mine.open) {
-        throw badRequest(
-          'HANDOVER_ALL_ARRIVED',
-          `Handover ${mine.number} was marked all arrived; undo that first.`,
-          { handover: mine.number },
-        );
-      }
-      if (day < mine.handedOverOn) {
-        throw badRequest(
-          'ARRIVAL_BEFORE_HANDOVER',
-          `A batch on ${day} cannot have come from goods handed over on ${mine.handedOverOn}.`,
-          { day, handedOverOn: mine.handedOverOn },
-        );
-      }
-      const names = new Map(
-        cycle.purchaseOrders.flatMap((po) =>
-          po.items.map((i) => [i.id, i.product.name] as const),
-        ),
-      );
-      const legPos = position.legs.find((l) => l.legId === legId)!;
-      for (const line of lines) {
-        // Another cycle's order line is no such line here (ownership).
-        if (!names.has(line.purchaseOrderItemId)) {
-          throw notFound('purchaseOrderItem');
-        }
-        const waiting = legPos.lines.find(
-          (l) => l.purchaseOrderItemId === line.purchaseOrderItemId,
-        )!.atOrigin;
-        if (milli(line.qty) > milli(waiting)) {
-          const name = names.get(line.purchaseOrderItemId)!;
-          throw badRequest(
-            'ARRIVAL_EXCEEDS_WAITING',
-            `Only ${waiting} of ${name} are still in the UAE for this leg, so ${line.qty} cannot have arrived.`,
-            { line: name, waiting, asked: Number(line.qty) },
-          );
-        }
-      }
-      const asked = lines.reduce((s, l) => s + milli(l.qty), 0);
-      if (mine.toCome !== null && asked > milli(mine.toCome)) {
-        throw badRequest(
-          'ARRIVAL_EXCEEDS_HANDOVER',
-          `Handover ${mine.number} was ${mine.pieces} pieces and ${mine.arrived} arrived from it, so ${units(asked)} more cannot have.`,
-          {
-            handover: mine.number,
-            pieces: mine.pieces!,
-            arrived: mine.arrived,
-            toCome: mine.toCome,
-            asked: units(asked),
-          },
-        );
-      }
-      // The handover carried what arrived from it: its lines grow, checked
-      // by the departure rules as if it had left with them on its own day.
-      const handover = leg.departures.find((d) => d.id === mine.id)!;
-      const combined = this.addLines(handover.lines, lines);
-      departureLines(
-        cycle,
-        position,
-        legId,
-        mine.handedOverOn,
-        combined,
-        mine.id,
-      );
-      await this.writeLines(tx, mine.id, combined);
-
-      const delivery = await this.deliveries.deliverIn(
+      return this.arriveIn(
         tx,
         cycleId,
         legId,
-        day,
-        lines,
+        { ...input, arrivedOn: day, lines },
         actorId,
-        input.note,
-        mine.id,
       );
-      const recost = await this.syncFreight(tx, cycleId, legId);
-      const done = await this.finish(
-        tx,
-        cycleId,
-        actorId,
-        {
-          action: 'CREATE',
-          entityType: 'ShipmentDelivery',
-          entityId: delivery.id,
-          afterJson: { ...delivery, handoverId: mine.id, recost },
-        },
-        // An arrival proves the goods reached the leg's end (§1, L3).
-        true,
-      );
-      return { delivery, ...done };
     });
 
     await this.announce(cycleId, actorId, out);
@@ -1596,6 +1484,204 @@ export class HandoversService {
       data: out.delivery,
       cycleStatus: out.followed?.cycleStatus ?? null,
     };
+  }
+
+  /** The open handover a batch or a loss is from: the one named, or the only one. */
+  private openHandover(
+    cycle: LoadedShipment,
+    position: ShipmentPosition,
+    leg: { id: string; origin: string; destination: string },
+    handoverId: string | undefined,
+  ) {
+    const summary = this.summary(cycle, position, leg.id);
+    const open = summary.handovers.filter((h) => h.open);
+    let mine;
+    if (handoverId) {
+      if (!isUuid(handoverId)) throw notFound('handover');
+      mine = summary.handovers.find((h) => h.id === handoverId);
+      // Another leg's or another cycle's handover is no such handover here.
+      if (!mine) throw notFound('handover');
+    } else if (open.length === 1) {
+      mine = open[0];
+    } else {
+      throw badRequest(
+        'HANDOVER_REQUIRED',
+        open.length === 0
+          ? `Nothing is with the forwarder on ${where(leg)}: hand goods over first.`
+          : `${open.length} handovers on ${where(leg)} are still open: say which this batch came from.`,
+        { open: open.length, leg: where(leg) },
+      );
+    }
+    if (!mine.open) {
+      throw badRequest(
+        'HANDOVER_ALL_ARRIVED',
+        `Handover ${mine.number} was marked all arrived; undo that first.`,
+        { handover: mine.number },
+      );
+    }
+    return mine;
+  }
+
+  /** An arrival, in the caller's transaction, which holds the cycle's lock. */
+  async arriveIn(
+    tx: Tx,
+    cycleId: string,
+    legId: string,
+    input: ArrivalInput,
+    actorId: string,
+  ) {
+    const { lines, arrivedOn: day } = input;
+    const { cycle, position } = await this.loaded(tx, cycleId);
+    assertOpen(cycle);
+    const leg = this.legFor(cycle, legId);
+    if (!leg.usesHandovers) {
+      throw badRequest(
+        'LEG_NOT_IN_HANDOVERS',
+        `${where(leg)} is not recorded in handovers; record its deliveries instead.`,
+        { leg: where(leg) },
+      );
+    }
+    const mine = this.openHandover(cycle, position, leg, input.handoverId);
+    if (day < mine.handedOverOn) {
+      throw badRequest(
+        'ARRIVAL_BEFORE_HANDOVER',
+        `A batch on ${day} cannot have come from goods handed over on ${mine.handedOverOn}.`,
+        { day, handedOverOn: mine.handedOverOn },
+      );
+    }
+    const names = new Map(
+      cycle.purchaseOrders.flatMap((po) =>
+        po.items.map((i) => [i.id, i.product.name] as const),
+      ),
+    );
+    const legPos = position.legs.find((l) => l.legId === legId)!;
+    for (const line of lines) {
+      // Another cycle's order line is no such line here (ownership).
+      if (!names.has(line.purchaseOrderItemId)) {
+        throw notFound('purchaseOrderItem');
+      }
+      const waiting = legPos.lines.find(
+        (l) => l.purchaseOrderItemId === line.purchaseOrderItemId,
+      )!.atOrigin;
+      if (milli(line.qty) > milli(waiting)) {
+        const name = names.get(line.purchaseOrderItemId)!;
+        throw badRequest(
+          'ARRIVAL_EXCEEDS_WAITING',
+          `Only ${waiting} of ${name} are still in the UAE for this leg, so ${line.qty} cannot have arrived.`,
+          { line: name, waiting, asked: Number(line.qty) },
+        );
+      }
+    }
+    const asked = lines.reduce((s, l) => s + milli(l.qty), 0);
+    if (mine.toCome !== null && asked > milli(mine.toCome)) {
+      throw badRequest(
+        'ARRIVAL_EXCEEDS_HANDOVER',
+        `Handover ${mine.number} was ${mine.pieces} pieces and ${mine.arrived} arrived from it, so ${units(asked)} more cannot have.`,
+        {
+          handover: mine.number,
+          pieces: mine.pieces!,
+          arrived: mine.arrived,
+          toCome: mine.toCome,
+          asked: units(asked),
+        },
+      );
+    }
+    // The handover carried what arrived from it: its lines grow, checked
+    // by the departure rules as if it had left with them on its own day.
+    const handover = leg.departures.find((d) => d.id === mine.id)!;
+    const combined = this.addLines(handover.lines, lines);
+    departureLines(
+      cycle,
+      position,
+      legId,
+      mine.handedOverOn,
+      combined,
+      mine.id,
+    );
+    await this.writeLines(tx, mine.id, combined);
+
+    const delivery = await this.deliveries.deliverIn(
+      tx,
+      cycleId,
+      legId,
+      day,
+      lines,
+      actorId,
+      input.note,
+      mine.id,
+    );
+    const recost = await this.syncFreight(tx, cycleId, legId);
+    const done = await this.finish(
+      tx,
+      cycleId,
+      actorId,
+      {
+        action: 'CREATE',
+        entityType: 'ShipmentDelivery',
+        entityId: delivery.id,
+        afterJson: { ...delivery, handoverId: mine.id, recost },
+      },
+      // An arrival proves the goods reached the leg's end (§1, L3).
+      true,
+    );
+    return { delivery, ...done };
+  }
+
+  /**
+   * Pieces an open handover will not bring after all, said one by one while
+   * the rest of it is still coming (§1, "Missing, not sure yet", 2026-12-30):
+   * All arrived says the same of everything at the end. They left with it, so
+   * its lines grow by them, and each loss names it. The caller holds the lock
+   * and syncs the leg statuses after.
+   */
+  async loseIn(
+    tx: Tx,
+    cycleId: string,
+    legId: string,
+    handoverId: string | undefined,
+    lines: ShipmentLineInput[],
+    reason: string | undefined,
+    actorId: string,
+  ) {
+    const { cycle, position } = await this.loaded(tx, cycleId);
+    const leg = this.legFor(cycle, legId);
+    const mine = this.openHandover(cycle, position, leg, handoverId);
+    const asked = lines.reduce((s, l) => s + milli(l.qty), 0);
+    if (mine.toCome !== null && asked > milli(mine.toCome)) {
+      throw badRequest(
+        'ARRIVAL_EXCEEDS_HANDOVER',
+        `Handover ${mine.number} was ${mine.pieces} pieces and only ${mine.toCome} are still to come, so ${units(asked)} cannot be lost from it.`,
+        {
+          handover: mine.number,
+          pieces: mine.pieces!,
+          arrived: mine.arrived,
+          toCome: mine.toCome,
+          asked: units(asked),
+        },
+      );
+    }
+    const handover = leg.departures.find((d) => d.id === mine.id)!;
+    const combined = this.addLines(handover.lines, lines);
+    departureLines(
+      cycle,
+      position,
+      legId,
+      mine.handedOverOn,
+      combined,
+      mine.id,
+    );
+    await this.writeLines(tx, mine.id, combined);
+    const losses = await this.deliveries.lossIn(
+      tx,
+      cycleId,
+      legId,
+      lines,
+      reason,
+      actorId,
+      mine.id,
+    );
+    await this.syncFreight(tx, cycleId, legId);
+    return losses;
   }
 
   /**
@@ -1812,7 +1898,14 @@ export class HandoversService {
           { handover: mine.number },
         );
       }
-      const losses = leg.losses.filter((x) => x.departureId === id);
+      // Those decided before All arrived, from the missing list, are not its own.
+      const decided = await tx.missingGoods.findMany({
+        where: { lossId: { in: leg.losses.map((x) => x.id) } },
+        select: { lossId: true },
+      });
+      const losses = leg.losses.filter(
+        (x) => x.departureId === id && !decided.some((m) => m.lossId === x.id),
+      );
       for (const loss of losses) await assertLossNotRefunded(tx, loss.id);
       if (losses.length > 0) {
         // Refunds undone earlier still name the loss; they let go of it, as

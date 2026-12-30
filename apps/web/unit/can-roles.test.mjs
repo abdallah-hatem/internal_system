@@ -88,6 +88,7 @@ const ENDPOINTS = {
   'shipment.recordDelivery': ['shipping/shipping.controller.ts', 'ShippingController', 'Post', 'legs/:id/deliveries'],
   'shipment.deleteDelivery': ['shipping/shipping.controller.ts', 'ShippingController', 'Delete', 'deliveries/:id'],
   'shipment.markLost': ['shipping/shipping.controller.ts', 'ShippingController', 'Post', 'legs/:id/losses'],
+  'shipment.missing': ['shipping/shipping.controller.ts', 'ShippingController', 'Post', 'legs/:id/missing'],
   'shipment.takeBack': ['shipping/shipping.controller.ts', 'ShippingController', 'Delete', 'losses/:id'],
   'shipment.recordRefund': ['shipping/shipping.controller.ts', 'ShippingController', 'Post', 'losses/:id/refunds'],
   'shipment.undoRefund': ['purchases/purchases.controller.ts', 'PurchasesController', 'Post', 'refunds/:id/reverse'],

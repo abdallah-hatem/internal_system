@@ -36,12 +36,17 @@ import {
   STATUS_HISTORY_BEGAN,
   cycleTimeline,
 } from '../../common/cycle-timeline';
-import { positionDay } from '../../common/shipment-position';
+import {
+  positionDay,
+  type ShipmentPosition,
+} from '../../common/shipment-position';
+import { missingRoom } from '../../common/missing-goods';
 import { assertUuid, isUuid } from '../../common/uuid';
 import {
   legsThatMustHaveDelivered,
   loadShipment,
   lockCycle,
+  type LoadedShipment,
 } from '../../common/shipment-load';
 import { assertShipmentAccounted } from '../../common/shipment-accounted';
 import {
@@ -502,6 +507,8 @@ export class CyclesService {
         }),
         /** Every loss on the cycle, with what has been refunded on it (§6). */
         losses,
+        /** Pieces nobody knows the fate of yet (§1, 2026-12-30). */
+        ...(await this.missingViews(cycle, position, losses)),
         /**
          * Whether the legs' cost can be changed now, and the refusal's code
          * when not (§2, 2026-10-17) — the server's own check, so the edit form
@@ -513,6 +520,65 @@ export class CyclesService {
         /** A cost change now re-prices the cycle's received units, sold ones too. */
         costChangeRecosts: cost.state.recosts,
       },
+    };
+  }
+
+  /**
+   * The open missing records: what each piece costs, what could still be lost
+   * (or, once paid for in part, what is still waited for), and how many more
+   * of each product could be marked on each leg.
+   */
+  private async missingViews(
+    cycle: LoadedShipment,
+    position: ShipmentPosition,
+    losses: Awaited<ReturnType<typeof lossesWithRefunds>>,
+  ) {
+    const open = cycle.shippingLegs.flatMap((l) => l.missing ?? []);
+    const costs = open.some((m) => m.lossId === null)
+      ? (await this.costing.computeCycleLandedCosts(cycle.id)).items
+      : [];
+    const missing = open.map((m) => {
+      const loss = losses.find((x) => x.id === m.lossId);
+      const unit = costs.find(
+        (c) => c.purchaseOrderItemId === m.purchaseOrderItemId,
+      )?.landedUnitCostEgp;
+      const cost = loss
+        ? loss.costEgp
+        : new Prisma.Decimal(unit ?? 0).mul(m.qty).toFixed(2);
+      return {
+        id: m.id,
+        legId: m.legId,
+        purchaseOrderItemId: m.purchaseOrderItemId,
+        qty: Number(m.qty.toString()),
+        holder: m.holder,
+        missingSince: m.missingSince.toISOString().slice(0, 10),
+        note: m.note,
+        remindEveryDays: m.remindEveryDays,
+        costEgp: cost,
+        /** Set once they were paid for in part: the rest is waited for. */
+        paidEgp: loss ? loss.refundedEgp : null,
+        leftEgp: loss ? loss.unrecoveredEgp : cost,
+      };
+    });
+    return {
+      missing,
+      /** Not in the cycle's profit yet: what it falls by if none come back. */
+      missingRiskEgp: missing
+        .filter((m) => m.paidEgp === null)
+        .reduce((s, m) => s.add(m.leftEgp), new Prisma.Decimal(0))
+        .toFixed(2),
+      canBeMissing: cycle.shippingLegs.map((l) => {
+        const room = missingRoom(cycle, position, l.id);
+        return {
+          legId: l.id,
+          lines: room.lines
+            .map((x) => ({
+              purchaseOrderItemId: x.purchaseOrderItemId,
+              qty: room.free(x.purchaseOrderItemId) / 1000,
+            }))
+            .filter((x) => x.qty > 0),
+        };
+      }),
     };
   }
 

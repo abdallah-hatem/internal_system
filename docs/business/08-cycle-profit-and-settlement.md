@@ -320,6 +320,8 @@ counting it as a cost re-charges the cycle for its own success.
 the cycle can move to settlement or a settlement can be approved, by any route.
 Goods still on the way make the cycle's profit a guess. A cycle with nothing
 ordered has nothing to account for.
+Pieces marked missing (§1, 2026-12-30) are not accounted for. The move to settlement offers, when they are all
+that is left, to count them as lost and settle, or to wait; money paid for them later is still recorded on the cycle (§6).
 
 **DECIDED 2026-10-18 (owner) — nor while any of its units are out at shops as
 samples** (`CYCLE_HAS_SAMPLES_OUT`, naming the units and the shops; §4 "Samples at

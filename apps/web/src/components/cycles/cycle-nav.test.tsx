@@ -30,6 +30,8 @@ const state = vi.hoisted(() => ({
   status: 'PLANNING' as string,
   pushes: [] as string[],
   posts: [] as Array<{ url: string; body: unknown }>,
+  /** One piece marked missing, and how many others are still to come beside it. */
+  missing: null as { others: number } | null,
   postResult: 'ok' as 'ok' | 'refuse' | 'hang',
 }));
 
@@ -82,6 +84,12 @@ vi.mock('@/lib/api', () => ({
   api: {
     get: (url: string) => {
       if (url.endsWith('/shipment')) {
+        if (state.missing) {
+          const onTheWay = 1 + state.missing.others;
+          const totals = { ordered: 9 + onTheWay, received: 9, lost: 0, onTheWay, waiting: 0 };
+          const missing = [{ id: 'm1', qty: 1, paidEgp: null }];
+          return Promise.resolve({ data: { data: { cycleId: 'c-1', status: state.status, accounted: false, totals, lines: [], legs: [], missing } } });
+        }
         const totals = { ordered: 0, received: 0, lost: 0, onTheWay: 0, waiting: 0 };
         return Promise.resolve({ data: { data: { cycleId: 'c-1', code: 'CYC-1', status: state.status, accounted: false, totals, lines: [], legs: [] } } });
       }
@@ -127,6 +135,7 @@ beforeEach(() => {
   state.pushes = [];
   state.posts = [];
   state.postResult = 'ok';
+  state.missing = null;
 });
 afterEach(() => cleanup());
 
@@ -274,6 +283,31 @@ describe('Change status', () => {
     await screen.findByText(en.cycles.statusUpdated);
     expect(state.posts).toEqual([{ url: '/cycles/c-1/transition', body: { status: 'SETTLEMENT' } }]);
     await waitFor(() => expect(screen.queryByTestId('change-status-dialog')).toBeNull());
+  });
+
+  it('with only a missing piece left, settling counts it as lost first, and says so before it does', async () => {
+    state.status = 'SELLING';
+    state.missing = { others: 0 };
+    wrap(<CycleStatusButton cycleId="c-1" status="SELLING" />);
+    const dialog = await openIt();
+    expect((await within(dialog).findByTestId('settle-missing')).textContent).toContain('1 piece is still missing');
+    expect(go(dialog).textContent).toBe('Count it as lost and settle');
+    expect(state.posts).toEqual([]);
+    fireEvent.click(go(dialog));
+    await screen.findByText(en.cycles.statusUpdated);
+    expect(state.posts.map((p) => p.url)).toEqual(['/cycles/c-1/missing/lost', '/cycles/c-1/transition']);
+  });
+
+  it('with others still to come it books no loss: the plain move, for the server to refuse', async () => {
+    state.status = 'SELLING';
+    state.missing = { others: 3 };
+    wrap(<CycleStatusButton cycleId="c-1" status="SELLING" />);
+    const dialog = await openIt();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(within(dialog).queryByTestId('settle-missing')).toBeNull();
+    fireEvent.click(go(dialog));
+    await screen.findByText(en.cycles.statusUpdated);
+    expect(state.posts.map((p) => p.url)).toEqual(['/cycles/c-1/transition']);
   });
 
   it('offers exactly the moves the table allows — never one the server would refuse', async () => {

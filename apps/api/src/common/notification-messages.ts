@@ -52,6 +52,22 @@ export const NOTIFICATION_MESSAGES = {
     ar: { title: 'وصلت مرحلة الشحن {sequence} ({origin} ← {destination})' },
   },
 
+  GOODS_MISSING_REMINDER: {
+    en: { title: 'Still missing on {cycle}: {product} × {units}. Any news?' },
+    ar: {
+      title: 'ما زال قيد البحث في {cycle}: {product} × {units}. هل من جديد؟',
+    },
+  },
+  GOODS_MISSING_MONEY: {
+    en: {
+      title:
+        'Still waiting for the rest of the money for {product} × {units} on {cycle}',
+    },
+    ar: {
+      title: 'ما زلنا ننتظر باقي المبلغ عن {product} × {units} في {cycle}',
+    },
+  },
+
   // ── Stock and money ───────────────────────────────────────────────────
   WEBSITE_INQUIRY_RECEIVED: {
     en: {

@@ -295,7 +295,7 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
               transfers={transfers}
             />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-              <ProfitCard figure={profitFigure} />
+              <ProfitCard figure={profitFigure} missingRiskEgp={num(shipment?.missingRiskEgp)} />
               <div className="space-y-6">
                 <TimelineCard cycleId={cycle.id} compact onViewAll={() => setTab('timeline')} />
                 <CycleTransfersSection cycleId={cycle.id} />

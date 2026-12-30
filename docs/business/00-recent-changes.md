@@ -1,6 +1,6 @@
 > Part of the [business rules](../BUSINESS_LOGIC.md) — the index there lists every section. Moved here verbatim 2026-11-01.
 
-Last updated 2026-12-30 (§3: the office shows what a product costs on average). Before that 2026-12-29 (§24: Website CMS product cards show the selling price and are for reading only; publishing, star, price, offer, kept units and web address change in the product's details). Before that 2026-12-28 (§22: USD and AED update daily; §9: cash by the day it was paid, below). Before that 2026-12-27 (§24: Best sellers follow the stars, then real sales, and Website CMS filters products by star and keeps units for merchants; §16: the office chat opens from the top bar, no floating button; §24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed; §25: store stats, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
+Last updated 2026-12-30 (§1: pieces can be marked missing, not sure yet; §3: the office shows what a product costs on average). Before that 2026-12-29 (§24: Website CMS product cards show the selling price and are for reading only; publishing, star, price, offer, kept units and web address change in the product's details). Before that 2026-12-28 (§22: USD and AED update daily; §9: cash by the day it was paid, below). Before that 2026-12-27 (§24: Best sellers follow the stars, then real sales, and Website CMS filters products by star and keeps units for merchants; §16: the office chat opens from the top bar, no floating button; §24: being found on Google, and a guest's details kept on the device; what happens to an online order after it is placed; §25: store stats, below). Before that 2026-12-26 (§24: one-month warranty, below). Before that 2026-12-25 (§24: the store's footer and four tiles, and its category cards, below). Before that 2026-12-24 (§24: the store on a phone, below; and the store's order on WhatsApp, map search, theme, free delivery off). Before that 2026-12-23 (§8, §9: costs with no cycle, below). Before that 2026-12-22 (§7, §9, §24: below). Before that 2026-12-22 (§12: the dashboard laid out as a briefing — three headline figures, Needs attention, the rest as rows; a failed request no longer reads as zero; live since 2026-12-22, guesses marked).
 
 Previously updated 2026-12-18 (§8, separate linked remainder cards and pages with independent statuses).
 
@@ -12,6 +12,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 
 ---
+
+**Missing, not sure yet** — 2026-12-30, owner. Pieces that did not arrive can be marked missing: no figure moves until a
+partner says they arrived, were paid for in full or in part, or are lost. Partners are reminded; settling offers to count
+them as lost (§1, §6, §8).
 
 **What a product costs on average, on screen** — 2026-12-30, owner ("where do we show the average cost of a product in the admin ??"). The figure a default price marks up is now shown: on the product page, beside every price being set with what a piece makes or loses, on the Website CMS cards and in the Products tab. Office only (§3).
 

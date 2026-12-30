@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { LendersModule } from '../lenders/lenders.module';
 import { ShopModule } from '../shop/shop.module';
+import { ShippingModule } from '../shipping/shipping.module';
 
 import { PrismaModule } from '../../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
@@ -47,6 +48,8 @@ import { OptionalPortalViewerGuard } from '../../common/guards/optional-portal-v
     // For the daily overdue check behind GET /jobs/overdue-payments.
     PaymentPlansModule,
     LendersModule,
+    // The missing-pieces reminder rides the same job (§1).
+    ShippingModule,
     // The shop's expiry rides GET /jobs/sweep-holds (§24).
     ShopModule,
     // GET /jobs/exchange-rates (§22).

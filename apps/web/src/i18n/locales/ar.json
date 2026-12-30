@@ -2013,7 +2013,8 @@
       "WebsiteInquiry": "استفسار من الموقع",
       "ShopOrder": "طلب المتجر",
       "ShopSettings": "إعدادات المتجر",
-      "CostPayment": "دفعة لبضاعة أو شحن"
+      "CostPayment": "دفعة لبضاعة أو شحن",
+      "MissingGoods": "بضاعة قيد البحث"
     }
   },
   "settings": {
@@ -2446,7 +2447,8 @@
       "remainder": "البقية",
       "shopVisit": "الزيارة",
       "shopOrder": "طلب المتجر",
-      "costPayment": "الدفعة"
+      "costPayment": "الدفعة",
+      "missingGoods": "بضاعة قيد البحث"
     },
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
     "ACCOUNT_INACTIVE": "هذا الحساب غير مُفعّل.",
@@ -2902,7 +2904,16 @@
     "LEG_HAS_COST_PAYMENTS": "على {leg} دفعات مسجلة؛ ألغها قبل تحويلها إلى تسليمات.",
     "LEG_COST_BELOW_PAID": "دُفع من {leg} مبلغ {paid} {currency}؛ لا يمكن أن تقل تكلفتها عنه أو تكون بعملة أخرى. ألغِ الدفعة أولًا.",
     "CYCLE_HAS_COST_PAYMENTS": "في الدورة {cycle} دفعات لمورد أو شركة شحن؛ ألغها قبل إلغاء الدورة.",
-    "FINANCING_ALREADY_PAID": "دفع النشاط {paid} جنيه من الدورة {cycle}، فأقصى ما يكون صديق قد دفعه {available} جنيه، لا {amount}."
+    "FINANCING_ALREADY_PAID": "دفع النشاط {paid} جنيه من الدورة {cycle}، فأقصى ما يكون صديق قد دفعه {available} جنيه، لا {amount}.",
+    "MISSING_DECIDE_FIRST": "{missing} من {product} مسجّلة قيد البحث. سجّل ما حدث لها أولًا.",
+    "MISSING_EXCEEDS": "لا يمكن أن يكون قيد البحث من {product} في هذه المرحلة أكثر من {available}، وليس {asked}.",
+    "MISSING_COUNT_TOO_MANY": "المسجّل قيد البحث هنا {available} فقط، وليس {asked}.",
+    "MISSING_ALREADY_DECIDED": "سُجّل ما حدث لهذه القطع من قبل.",
+    "MISSING_PAID_FOR": "دُفع ثمن هذه القطع، فلا يمكن إلا تسجيل باقي المبلغ. ألغِ التعويض أولًا.",
+    "MISSING_NOT_DECIDED": "سجّل ما حدث لهذه القطع: وصلت أو دُفع ثمنها أو ضاعت.",
+    "MISSING_DECIDE_APART": "{never} لم تصل، و{notFound} وصلت ولم توجد. سجّل كلًّا منها على حدة.",
+    "MISSING_NONE": "لا يوجد شيء قيد البحث في الدورة {cycle}.",
+    "MISSING_NO_COMPANY": "لم تُحدَّد شركة شحن لهذه المرحلة. عدّل المرحلة واخترها، ثم سجّل المبلغ."
   },
   "requests": {
     "tabs": {
@@ -3245,7 +3256,8 @@
       "WebsiteInquiry": "استفسار من الموقع",
       "ShopOrder": "طلب المتجر",
       "ShopSettings": "إعدادات المتجر",
-      "CostPayment": "دفعة لبضاعة أو شحن"
+      "CostPayment": "دفعة لبضاعة أو شحن",
+      "MissingGoods": "بضاعة قيد البحث"
     },
     "dateField": {
       "PROFIT_DRAWN": "تاريخ سحب الأرباح",
@@ -3271,7 +3283,8 @@
       "FREIGHT_PAID": "تاريخ سداد الشحن",
       "INVESTOR_EXITED": "تاريخ صرف مستحقات المستثمر",
       "STOCK_DAMAGED": "تاريخ اكتشاف تلف البضاعة",
-      "COST_PAID": "تاريخ الدفع لمورد أو شركة شحن"
+      "COST_PAID": "تاريخ الدفع لمورد أو شركة شحن",
+      "GOODS_MISSING": "تاريخ فقد البضاعة"
     },
     "country": {
       "CN": "الصين",
@@ -5551,5 +5564,76 @@
     "undoFailed": "لم تُلغَ الدفعة.",
     "amountRequired": "اكتب المبلغ المدفوع.",
     "loadFailed": "تعذر تحميل الدفعات."
+  },
+  "missing": {
+    "title": "قيد البحث",
+    "mark": "تسجيل قيد البحث",
+    "markHint": "قطع لم تصل وقد تظهر لاحقًا. لا يُحتسب شيء خسارة الآن.",
+    "notSure": "{count, plural, one {قطعة لم تُحسم} two {قطعتان لم تُحسما} few {{n} قطع لم تُحسم} many {{n} قطعة لم تُحسم} other {{n} قطعة لم تُحسم}}",
+    "atRisk": "<amount></amount> معرّضة للخسارة",
+    "pieces": "{count, plural, one {قطعة واحدة} two {قطعتان} few {{n} قطع} many {{n} قطعة} other {{n} قطعة}}",
+    "since": "قيد البحث منذ {date}، {count, plural, =0 {اليوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}.",
+    "withCompany": "كان مع شركة الشحن، المرحلة {leg}.",
+    "withSupplier": "كان مع المورّد.",
+    "leftToPay": "دُفع <paid></paid>، وما زلنا ننتظر <left></left>.",
+    "whatHappened": "ماذا حدث؟",
+    "morePaid": "دفعوا مبلغًا آخر",
+    "stopWaiting": "إنهاء الانتظار",
+    "edit": "تعديل",
+    "editTitle": "تعديل ما هو قيد البحث",
+    "whoHad": "مع من كان؟",
+    "whoPaid": "من دفع؟",
+    "company": "شركة الشحن",
+    "supplier": "المورّد",
+    "sinceLabel": "قيد البحث منذ",
+    "remind": "تذكير الشركاء",
+    "every7": "كل أسبوع",
+    "every14": "كل أسبوعين",
+    "every30": "كل شهر",
+    "never": "بدون تذكير",
+    "notePlaceholder": "ما قالوه لك",
+    "notMissing": "ليس قيد البحث، أزِله من القائمة",
+    "remove": "إزالة",
+    "removeTitle": "إزالته من قيد البحث؟",
+    "removeStops": "لن يظهر ضمن ما هو قيد البحث",
+    "removeStays": "القطعة ما زالت في انتظار الوصول كما كانت",
+    "removed": "أُزيل من قيد البحث",
+    "stopTitle": "إنهاء انتظار باقي المبلغ؟",
+    "stopStops": "التذكير بباقي المبلغ",
+    "stopStays": "ما دُفع، والباقي خسارة عليك",
+    "marked": "سُجّل قيد البحث",
+    "saved": "تم الحفظ",
+    "failed": "تعذّر الحفظ.",
+    "continue": "متابعة",
+    "subject": "<name>{product}</name>، {count, plural, one {قطعة واحدة} two {قطعتان} few {{n} قطع} many {{n} قطعة} other {{n} قطعة}}",
+    "arrived": "وصلت",
+    "arrivedHint": "تدخل المخزون بتكلفتها المعتادة.",
+    "arrivedNextHint": "تكمل إلى المرحلة التالية مع الباقي.",
+    "arrivedOn": "تاريخ الوصول",
+    "arrivedDone": "سُجّل الوصول",
+    "paid": "دفعوا لنا ثمنها",
+    "paidHint": "كله أو جزءًا منه.",
+    "paidDone": "سُجّل المبلغ",
+    "lost": "ضاعت",
+    "lostHint": "تُحتسب التكلفة كاملة خسارة.",
+    "lostDone": "احتُسبت مفقودة",
+    "countLost": "احتسابها مفقودة",
+    "fromHandover": "في أي إرسالية كانت؟",
+    "handover": "الإرسالية {number}",
+    "chooseHandover": "اختر الإرسالية التي كانت فيها.",
+    "andTheRest": "والباقي؟",
+    "stillWaiting": "ما زلنا ننتظر",
+    "thatsAll": "هذا كل شيء",
+    "restHint": "يُحتسب الباقي خسارة إلى أن يدفعوه.",
+    "itCost": "التكلفة",
+    "leftNow": "المتبقي للدفع",
+    "paidBack": "المدفوع لنا",
+    "yourLoss": "خسارتك",
+    "freightFirst": "لم يُدفع بعد <amount></amount> من شحن هذه المرحلة. ادفعه أولًا: بعد تسجيل قطعة كمفقودة أو مدفوعة لا يمكن تغيير تكلفة المرحلة.",
+    "profitRisk": "أقل بما يصل إلى <amount></amount> إذا ضاع ما هو قيد البحث.",
+    "settleTitle": "{count, plural, one {قطعة واحدة ما زالت قيد البحث} two {قطعتان ما زالتا قيد البحث} few {# قطع ما زالت قيد البحث} many {# قطعة ما زالت قيد البحث} other {# قطعة ما زالت قيد البحث}}",
+    "settleText": "التسوية تحتاج إلى رقم نهائي. يمكنك احتساب ما هو قيد البحث خسارة الآن وإتمام التسوية. وإذا دفعوا لك لاحقًا، يُسجّل المبلغ على هذه الدورة.",
+    "loseAndSettle": "احتسابه خسارة وإتمام التسوية",
+    "wait": "انتظار"
   }
 }

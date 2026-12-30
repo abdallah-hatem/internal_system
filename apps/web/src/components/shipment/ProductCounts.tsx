@@ -33,7 +33,7 @@ export function ProductCounts({
   onType,
 }: {
   rows: CountRow[];
-  prefix: 'departure-qty' | 'delivery-qty' | 'lost-qty' | 'arrival-qty';
+  prefix: 'departure-qty' | 'delivery-qty' | 'lost-qty' | 'missing-qty' | 'arrival-qty';
   onType: (id: string, value: string) => void;
 }) {
   const t = useTranslations('shipment');

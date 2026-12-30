@@ -26,6 +26,7 @@ export const ACTION_ROLES = {
   'shipment.recordDelivery': PARTNERS, // POST   /shipping/legs/:id/deliveries
   'shipment.deleteDelivery': PARTNERS, // DELETE /shipping/deliveries/:id
   'shipment.markLost': PARTNERS, //       POST   /shipping/legs/:id/losses
+  'shipment.missing': PARTNERS, //        POST   /shipping/legs/:id/missing
   'shipment.takeBack': PARTNERS, //       DELETE /shipping/losses/:id
   'shipment.recordRefund': PARTNERS, //   POST   /shipping/losses/:id/refunds
   'shipment.undoRefund': PARTNERS, //     POST   /purchases/refunds/:id/reverse

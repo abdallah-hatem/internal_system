@@ -1,4 +1,5 @@
 /* eslint-disable no-restricted-properties -- the cron door reads CRON_SECRET from process.env, so its test sets it there */
+import type { MissingService } from '../shipping/missing.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 import type { HoldsScheduler } from './holds.scheduler';
@@ -51,6 +52,7 @@ describe('GET /jobs/backup-missed', () => {
       prisma as unknown as PrismaService,
       { createForMultipleUsers } as unknown as NotificationsService,
       {} as DailyRatesService,
+      {} as MissingService,
     );
     return {
       jobs,

@@ -825,13 +825,17 @@ export class DeliveriesService {
       // Pieces a handover never brought go back with its All arrived (§1,
       // 2026-11-20): taken back alone, they would be on the way again from a
       // lot that is closed.
-      if (loss.departureId) {
+      const missing = await tx.missingGoods.findUnique({
+        where: { lossId: id },
+      });
+      if (loss.departureId && !missing) {
         throw badRequest(
           'HANDOVER_LOSS_UNDO_ALL_ARRIVED',
           'These pieces were marked lost when their handover was marked all arrived. Undo All arrived on that handover instead.',
         );
       }
       await assertLossNotRefunded(tx, loss.id);
+      if (missing) await this.missingAgain(tx, loaded.cycle, loss, missing.id);
 
       // Refunds that were undone still name the loss, and the foreign key
       // would refuse the delete. They count toward nothing now; they keep
@@ -868,6 +872,49 @@ export class DeliveriesService {
 
     await this.notifyArrivals(cycleId, changed);
     return { data: { id, deleted: true } };
+  }
+
+  /**
+   * A loss that came from the missing list goes back on it (§1, 2026-12-30):
+   * nobody knows again. On a leg in handovers its pieces also come off the
+   * handover's lines, which must still be open.
+   */
+  private async missingAgain(
+    tx: Tx,
+    cycle: LoadedShipment,
+    loss: ShipmentLoss,
+    missingId: string,
+  ) {
+    if (loss.departureId) {
+      const lots = cycle.shippingLegs
+        .find((l) => l.id === loss.legId)!
+        .departures.filter((d) => d.handover);
+      const at = lots.findIndex((d) => d.id === loss.departureId);
+      const lot = lots[at];
+      if (lot.allArrivedOn) {
+        throw badRequest(
+          'HANDOVER_ALL_ARRIVED',
+          `Handover ${at + 1} was marked all arrived; undo that first.`,
+          { handover: at + 1 },
+        );
+      }
+      const line = lot.lines.find(
+        (l) => l.purchaseOrderItemId === loss.purchaseOrderItemId,
+      )!;
+      const left = milli(line.qty) - milli(loss.qty);
+      if (left > 0) {
+        await tx.shipmentDepartureLine.update({
+          where: { id: line.id },
+          data: { qty: left / 1000 },
+        });
+      } else {
+        await tx.shipmentDepartureLine.delete({ where: { id: line.id } });
+      }
+    }
+    await tx.missingGoods.update({
+      where: { id: missingId },
+      data: { lossId: null, closedAt: null, outcome: null },
+    });
   }
 
   // ─── Notifications ─────────────────────────────────────────────────────

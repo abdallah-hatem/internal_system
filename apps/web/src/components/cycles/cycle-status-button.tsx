@@ -32,7 +32,8 @@ import { useToast } from '@/components/ui/toast';
 import { useShipment } from '@/components/shipment/ShipmentPanel';
 import { RecordDeliveryDialog } from '@/components/shipment/RecordDeliveryDialog';
 import { RecordDepartureDialog } from '@/components/shipment/RecordDepartureDialog';
-import type { ShipmentLeg } from '@/components/shipment/shipment-model';
+import { onlyMissingLeft, undecided, type ShipmentLeg } from '@/components/shipment/shipment-model';
+import { refreshAfterShipmentWrite } from '@/components/shipment/ShipmentDialog';
 import { statusMoveOf } from '@/components/shipment/status-move';
 import { ChoiceCards } from '@/components/ui/choice-cards';
 import { Dialog, DialogCancel, DialogPrimary } from '@/components/ui/dialog';
@@ -187,8 +188,11 @@ export function CycleStatusButton({
 
   // The shipment the details page already holds (one cache entry), read only
   // once a refusal names a leg.
-  const { data: shipment } = useShipment(refusal?.legId || fixing ? cycleId : undefined);
+  const { data: shipment } = useShipment(refusal?.legId || fixing || (open && nextStatuses(status).includes('SETTLEMENT')) ? cycleId : undefined);
   const legOf = (legId: string | undefined) => shipment?.legs?.find((l) => l.legId === legId);
+  const stillMissing = undecided(shipment);
+  const onlyMissing = onlyMissingLeft(shipment);
+  const tm = useTranslations('missing');
   const locale = useLocale();
   const productNames = useMemo(
     () => Object.fromEntries((shipment?.lines ?? []).map((l) => [l.purchaseOrderItemId, localName({ name: l.productName, nameAr: l.productNameAr }, locale) || '—'])),
@@ -211,7 +215,14 @@ export function CycleStatusButton({
   };
 
   const move = useMutation({
-    mutationFn: (to: string) => api.post(`/cycles/${cycleId}/transition`, { status: to }),
+    mutationFn: async (to: string) => {
+      // Settling needs a final number: what is still missing is counted as lost first (§1, 2026-12-30).
+      if (to === 'SETTLEMENT' && onlyMissing) {
+        await api.post(`/cycles/${cycleId}/missing/lost`);
+        await refreshAfterShipmentWrite(queryClient);
+      }
+      return api.post(`/cycles/${cycleId}/transition`, { status: to });
+    },
     onMutate: () => {
       setRefusal(null);
       setFixSaved(false);
@@ -235,6 +246,7 @@ export function CycleStatusButton({
   // A card that is no longer a move (the cycle was moved elsewhere meanwhile)
   // gives way to the next step.
   const to = picked && options.includes(picked) ? picked : options[0];
+  const settlesMissing = to === 'SETTLEMENT' && onlyMissing;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -298,13 +310,13 @@ export function CycleStatusButton({
           bodyClassName="space-y-5"
           footer={
             <>
-              <DialogCancel onClick={closeStatus} disabled={move.isPending} label={tc('cancel')} />
+              <DialogCancel onClick={closeStatus} disabled={move.isPending} label={settlesMissing ? tm('wait') : tc('cancel')} />
               <DialogPrimary
                 testId="change-status-go"
                 icon={null}
                 pending={move.isPending}
                 destructive={to === 'CANCELLED'}
-                label={to === 'CANCELLED' ? t('cancelCycle') : t('moveTo', { status: codeLabel('cycleStatus', to) })}
+                label={settlesMissing ? tm('loseAndSettle') : to === 'CANCELLED' ? t('cancelCycle') : t('moveTo', { status: codeLabel('cycleStatus', to) })}
               />
             </>
           }
@@ -335,6 +347,12 @@ export function CycleStatusButton({
               })}
             />
           </fieldset>
+          {settlesMissing && (
+            <div data-testid="settle-missing" className="space-y-1 rounded-lg bg-warning/12 px-3 py-2.5 text-sm text-foreground">
+              <p className="font-bold">{tm('settleTitle', { count: stillMissing })}</p>
+              <p>{tm('settleText')}</p>
+            </div>
+          )}
           {refusal && (
             <div
               role="alert"

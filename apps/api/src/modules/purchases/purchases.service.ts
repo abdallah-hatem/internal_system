@@ -654,76 +654,107 @@ export class PurchasesService {
     });
     if (!found) throw notFound('shipmentLoss');
 
-    const { refund, amountEgp, cycleCode } = await this.prisma.$transaction(
-      async (tx) => {
-        await lockCycle(tx, found.leg.cycleId);
-        const loss = await tx.shipmentLoss.findUnique({
-          where: { id: lossId },
+    const booked = await this.prisma.$transaction(async (tx) => {
+      await lockCycle(tx, found.leg.cycleId);
+      return this.refundLossIn(
+        tx,
+        lossId,
+        data,
+        { type: payer.type as PayerType, id: payerId },
+        actorId,
+      );
+    });
+    await this.lossRefunded(booked, actorId);
+    return { data: booked.refund };
+  }
+
+  /** A loss refund, in the caller's transaction, which holds the cycle's lock. */
+  async refundLossIn(
+    tx: Prisma.TransactionClient,
+    lossId: string,
+    data: Omit<LossRefundInput, 'payer'>,
+    payer: { type: PayerType; id: string },
+    actorId: string,
+  ) {
+    checkRefund(data);
+    const payerId = payer.id;
+    const payerEntity =
+      payer.type === 'SHIPPING_PROVIDER' ? 'provider' : 'supplier';
+    const loss = await tx.shipmentLoss.findUnique({
+      where: { id: lossId },
+      select: {
+        id: true,
+        costEgp: true,
+        leg: { select: { providerId: true } },
+        handover: { select: { providerId: true } },
+        purchaseOrderItem: {
           select: {
-            id: true,
-            costEgp: true,
-            leg: { select: { providerId: true } },
-            purchaseOrderItem: {
-              select: {
-                purchaseOrderId: true,
-                product: { select: { name: true } },
-              },
-            },
-            // A reversed refund was handed back: it frees its share of the cap.
-            refunds: {
-              where: COUNTING_REFUND,
-              select: { amount: true, fxRateToEgp: true },
-            },
+            purchaseOrderId: true,
+            product: { select: { name: true } },
           },
-        });
-        // Taken back between the read above and the lock.
-        if (!loss) throw notFound('shipmentLoss');
-        const po = await loadRefundOrder(
-          tx,
-          loss.purchaseOrderItem.purchaseOrderId,
-        );
-
-        // The wrong owner: only whoever had the goods can pay for losing them.
-        const owner =
-          payer.type === 'SUPPLIER' ? po.supplierId : loss.leg.providerId;
-        if (payerId !== owner) throw notFound(payerEntity);
-
-        const cost = D(loss.costEgp);
-        const refunded = loss.refunds.reduce(
-          (s, r) => s.add(refundEgp(r)),
-          D(0),
-        );
-        const asked = refundEgp(data);
-        if (refunded.add(asked).gt(cost)) {
-          const product = loss.purchaseOrderItem.product.name;
-          throw badRequest(
-            'REFUND_EXCEEDS_LOSS',
-            `A refund of ${formatMoney(asked)} EGP is more than is left on the loss of ` +
-              `${product}: it cost ${formatMoney(cost)} EGP and ` +
-              `${formatMoney(refunded)} EGP has already been refunded.`,
-            {
-              cost: formatMoney(cost),
-              refunded: formatMoney(refunded),
-              asked: formatMoney(asked),
-              product,
-            },
-          );
-        }
-
-        return bookRefund(tx, po, data, actorId, {
-          category: 'loss_refund',
-          shipmentLossId: loss.id,
-          payerShippingProviderId:
-            payer.type === 'SHIPPING_PROVIDER' ? payerId : null,
-          reason:
-            `Refund for ${loss.purchaseOrderItem.product.name} lost on the way (${po.reference})` +
-            (data.reason ? `: ${data.reason}` : ''),
-        });
+        },
+        // A reversed refund was handed back: it frees its share of the cap.
+        refunds: {
+          where: COUNTING_REFUND,
+          select: { amount: true, fxRateToEgp: true },
+        },
       },
+    });
+    // Taken back between the read above and the lock.
+    if (!loss) throw notFound('shipmentLoss');
+    const po = await loadRefundOrder(
+      tx,
+      loss.purchaseOrderItem.purchaseOrderId,
     );
 
-    await this.auditRefund(refund, amountEgp, cycleCode, actorId);
-    return { data: refund };
+    // The wrong owner: only whoever had the goods can pay for losing them.
+    // On a leg in handovers that is the lot's own forwarder, or the leg's.
+    const owners =
+      payer.type === 'SUPPLIER'
+        ? [po.supplierId]
+        : [loss.leg.providerId, loss.handover?.providerId];
+    if (!owners.includes(payerId)) throw notFound(payerEntity);
+
+    const cost = D(loss.costEgp);
+    const refunded = loss.refunds.reduce((s, r) => s.add(refundEgp(r)), D(0));
+    const asked = refundEgp(data);
+    if (refunded.add(asked).gt(cost)) {
+      const product = loss.purchaseOrderItem.product.name;
+      throw badRequest(
+        'REFUND_EXCEEDS_LOSS',
+        `A refund of ${formatMoney(asked)} EGP is more than is left on the loss of ` +
+          `${product}: it cost ${formatMoney(cost)} EGP and ` +
+          `${formatMoney(refunded)} EGP has already been refunded.`,
+        {
+          cost: formatMoney(cost),
+          refunded: formatMoney(refunded),
+          asked: formatMoney(asked),
+          product,
+        },
+      );
+    }
+
+    return bookRefund(tx, po, data, actorId, {
+      category: 'loss_refund',
+      shipmentLossId: loss.id,
+      payerShippingProviderId:
+        payer.type === 'SHIPPING_PROVIDER' ? payerId : null,
+      reason:
+        `Refund for ${loss.purchaseOrderItem.product.name} lost on the way (${po.reference})` +
+        (data.reason ? `: ${data.reason}` : ''),
+    });
+  }
+
+  /** A loss refund's audit row, after its commit. */
+  lossRefunded(
+    {
+      refund,
+      amountEgp,
+      cycleCode,
+    }: Awaited<ReturnType<PurchasesService['refundLossIn']>>,
+    actorId: string,
+  ) {
+    return this.auditRefund(refund, amountEgp, cycleCode, actorId);
   }
 
   /**

@@ -8,6 +8,7 @@ import { SalesService } from '../sales/sales.service';
 import { ShopScheduler } from '../shop/shop.scheduler';
 import { DailyRatesService } from '../currency-rates/daily-rates.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { MissingService } from '../shipping/missing.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Surface } from '../../common/surface';
 import { unauthorized } from '../../common/api-error';
@@ -35,6 +36,7 @@ export class JobsController {
     private prisma: PrismaService,
     private notifications: NotificationsService,
     private rates: DailyRatesService,
+    private missing: MissingService,
   ) {}
 
   /**
@@ -70,6 +72,8 @@ export class JobsController {
     // Samples left at a shop for 14 days (§4, samples at shops, 2026-10-18)
     // ride it too.
     const samples = await this.sales.notifySamplesReminders();
+    // Pieces nobody knows the fate of yet (§1, 2026-12-30).
+    const missing = await this.missing.remind();
     // The store's statistics past the time they are kept (§25) go with the same call.
     const storeStats = await this.shop.forgetOldVisits();
     return {
@@ -78,6 +82,7 @@ export class JobsController {
       ...result,
       lenders,
       samples,
+      missing,
       storeStats,
     };
   }

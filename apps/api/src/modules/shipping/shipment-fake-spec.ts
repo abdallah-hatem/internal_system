@@ -1134,6 +1134,11 @@ export function fakePrisma(db: Store) {
       count: () => Promise.resolve(0),
       findMany: () => Promise.resolve([]),
     },
+    // Nothing is marked missing here (missing.db.spec.ts has those).
+    missingGoods: {
+      findUnique: () => Promise.resolve(null),
+      findMany: () => Promise.resolve([]),
+    },
     shipmentLoss: {
       create: ({ data }: Row) => {
         const row = {

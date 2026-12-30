@@ -92,6 +92,7 @@ export const DATE_FIELDS = {
   FREIGHT_PAID: 'The date freight was paid',
   COST_PAID: 'The date a supplier or a shipping company was paid',
   STOCK_DAMAGED: 'The date goods were found damaged',
+  GOODS_MISSING: 'The date goods went missing',
 } as const;
 export type DateField = keyof typeof DATE_FIELDS;
 

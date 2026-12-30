@@ -56,6 +56,7 @@ export function notificationHref(
       return viewPath('shipments');
 
     case 'SHIPPING_LEG_ARRIVED':
+    case 'GOODS_MISSING_REMINDER':
       return payload.cycleId ? `/cycles/${payload.cycleId}/details` : viewPath('shipments');
 
     case 'STOCK_RECEIVED':

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { businessDay } from './dates';
 import { ENTRY_ORDER } from './entry-order';
+import { assertMissingStillToCome } from './missing-goods';
 import { shipmentPosition, type ShipmentPosition } from './shipment-position';
 
 /**
@@ -94,6 +95,22 @@ const SHIPMENT_SELECT = {
           reason: true,
           createdAt: true,
           departureId: true,
+        },
+      },
+      // Pieces nobody knows the fate of yet (§1, owner 2026-12-30).
+      missing: {
+        where: { closedAt: null },
+        orderBy: ENTRY_ORDER,
+        select: {
+          id: true,
+          legId: true,
+          purchaseOrderItemId: true,
+          qty: true,
+          holder: true,
+          missingSince: true,
+          note: true,
+          remindEveryDays: true,
+          lossId: true,
         },
       },
     },
@@ -267,6 +284,7 @@ export async function syncLegStatuses(
 ): Promise<{ legId: string; from: string; to: string }[]> {
   const loaded = await loadShipment(db, cycleId);
   if (!loaded) return [];
+  assertMissingStillToCome(loaded.cycle, loaded.position);
   const changed: { legId: string; from: string; to: string }[] = [];
   for (const p of loaded.position.legs) {
     const leg = loaded.cycle.shippingLegs.find((l) => l.id === p.legId)!;

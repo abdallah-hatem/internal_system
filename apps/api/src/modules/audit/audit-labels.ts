@@ -62,6 +62,7 @@ type Db = Pick<
   | 'shipmentDeparture'
   | 'shipmentDelivery'
   | 'shipmentLoss'
+  | 'missingGoods'
   | 'stockTransfer'
   | 'stockDamage'
   | 'user'
@@ -478,6 +479,14 @@ const RESOLVERS: Record<string, Resolver> = {
         href: cycleHref(l.leg.cycleId),
         amount: money(l.costEgp, 'EGP'),
       }),
+    ),
+  MissingGoods: async (db, ids) =>
+    keyed(
+      await db.missingGoods.findMany({
+        ...asIn(ids),
+        select: { id: true, leg: { select: legSelect } },
+      }),
+      (m) => ({ label: legLabel(m.leg), href: cycleHref(m.leg.cycleId) }),
     ),
   // Goods damaged in storage (§3, 2026-11-28).
   StockDamage: async (db, ids) =>

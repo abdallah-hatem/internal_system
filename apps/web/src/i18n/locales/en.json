@@ -2013,7 +2013,8 @@
       "WebsiteInquiry": "a website inquiry",
       "ShopOrder": "a shop order",
       "ShopSettings": "the shop settings",
-      "CostPayment": "a payment for goods or shipping"
+      "CostPayment": "a payment for goods or shipping",
+      "MissingGoods": "missing goods"
     }
   },
   "settings": {
@@ -2446,7 +2447,8 @@
       "remainder": "Remainder",
       "shopVisit": "Visit",
       "shopOrder": "Shop order",
-      "costPayment": "Payment"
+      "costPayment": "Payment",
+      "missingGoods": "Missing goods"
     },
     "generic": "Something went wrong. Please try again.",
     "ACCOUNT_INACTIVE": "This account is not active.",
@@ -2902,7 +2904,16 @@
     "LEG_HAS_COST_PAYMENTS": "{leg} has payments recorded on it; undo them before it goes in handovers.",
     "LEG_COST_BELOW_PAID": "{paid} {currency} was already paid of {leg}; its cost cannot be less, or in another currency. Undo the payment first.",
     "CYCLE_HAS_COST_PAYMENTS": "Cycle {cycle} has payments to a supplier or a shipping company; undo them before cancelling it.",
-    "FINANCING_ALREADY_PAID": "The business already paid {paid} EGP of cycle {cycle}, so a friend can have paid {available} EGP at most, not {amount}."
+    "FINANCING_ALREADY_PAID": "The business already paid {paid} EGP of cycle {cycle}, so a friend can have paid {available} EGP at most, not {amount}.",
+    "MISSING_DECIDE_FIRST": "{missing} of {product} are marked missing. Say what happened to them first.",
+    "MISSING_EXCEEDS": "Only {available} of {product} could be missing on this leg, so {asked} cannot be.",
+    "MISSING_COUNT_TOO_MANY": "Only {available} are marked missing here, not {asked}.",
+    "MISSING_ALREADY_DECIDED": "What happened to these pieces is already recorded.",
+    "MISSING_PAID_FOR": "These pieces were paid for, so only the rest of the money can be recorded. Undo the refund first.",
+    "MISSING_NOT_DECIDED": "Say what happened to these pieces: they arrived, were paid for, or are lost.",
+    "MISSING_DECIDE_APART": "{never} never came and {notFound} came but were not found. Record them one after the other.",
+    "MISSING_NONE": "Nothing on cycle {cycle} is marked missing.",
+    "MISSING_NO_COMPANY": "This leg has no shipping company chosen. Edit the leg and choose it, then record the money."
   },
   "requests": {
     "tabs": {
@@ -3245,7 +3256,8 @@
       "WebsiteInquiry": "Website inquiry",
       "ShopOrder": "Shop order",
       "ShopSettings": "Shop settings",
-      "CostPayment": "Payment for goods or shipping"
+      "CostPayment": "Payment for goods or shipping",
+      "MissingGoods": "Missing goods"
     },
     "dateField": {
       "PROFIT_DRAWN": "The date profit was taken",
@@ -3271,7 +3283,8 @@
       "FREIGHT_PAID": "The date freight was paid",
       "INVESTOR_EXITED": "The date an investor was paid out",
       "STOCK_DAMAGED": "The date goods were found damaged",
-      "COST_PAID": "The date a supplier or a shipping company was paid"
+      "COST_PAID": "The date a supplier or a shipping company was paid",
+      "GOODS_MISSING": "The date goods went missing"
     },
     "country": {
       "CN": "China",
@@ -5551,5 +5564,76 @@
     "undoFailed": "The payment was not undone.",
     "amountRequired": "Say how much was paid.",
     "loadFailed": "Payments could not be loaded."
+  },
+  "missing": {
+    "title": "Missing",
+    "mark": "Mark missing",
+    "markHint": "Pieces that did not arrive and may still turn up. Nothing is counted as lost.",
+    "notSure": "{count, plural, other {{n} not sure yet}}",
+    "atRisk": "<amount></amount> at risk",
+    "pieces": "{count, plural, one {{n} piece} other {{n} pieces}}",
+    "since": "Missing since {date}, {count, plural, =0 {today} one {# day} other {# days}}.",
+    "withCompany": "With the shipping company, leg {leg}.",
+    "withSupplier": "With the supplier.",
+    "leftToPay": "Paid back <paid></paid>, still waiting for <left></left>.",
+    "whatHappened": "What happened?",
+    "morePaid": "They paid more",
+    "stopWaiting": "Stop waiting",
+    "edit": "Edit",
+    "editTitle": "Edit missing",
+    "whoHad": "Who had it?",
+    "whoPaid": "Who paid?",
+    "company": "Shipping company",
+    "supplier": "Supplier",
+    "sinceLabel": "Missing since",
+    "remind": "Remind the partners",
+    "every7": "Every week",
+    "every14": "Every 2 weeks",
+    "every30": "Every month",
+    "never": "Never",
+    "notePlaceholder": "What they told you",
+    "notMissing": "It isn't missing, remove it",
+    "remove": "Remove",
+    "removeTitle": "Remove from missing?",
+    "removeStops": "It is no longer on the missing list",
+    "removeStays": "The piece is still to come, as before",
+    "removed": "Removed from missing",
+    "stopTitle": "Stop waiting for the rest?",
+    "stopStops": "Reminders about the rest of the money",
+    "stopStays": "What was paid, and the rest as your loss",
+    "marked": "Marked missing",
+    "saved": "Saved",
+    "failed": "This could not be saved.",
+    "continue": "Continue",
+    "subject": "<name>{product}</name>, {count, plural, one {{n} piece} other {{n} pieces}}",
+    "arrived": "It arrived",
+    "arrivedHint": "Goes into stock at its normal cost.",
+    "arrivedNextHint": "Goes on to the next leg with the rest.",
+    "arrivedOn": "Arrived on",
+    "arrivedDone": "Arrival recorded",
+    "paid": "They paid us back",
+    "paidHint": "All of it, or a part.",
+    "paidDone": "Money recorded",
+    "lost": "It's lost",
+    "lostHint": "The full cost becomes a loss.",
+    "lostDone": "Counted as lost",
+    "countLost": "Count it as lost",
+    "fromHandover": "Which handover was it in?",
+    "handover": "Handover {number}",
+    "chooseHandover": "Choose the handover it was in.",
+    "andTheRest": "And the rest?",
+    "stillWaiting": "Still waiting",
+    "thatsAll": "That's all",
+    "restHint": "The rest counts as a loss until they pay it.",
+    "itCost": "It cost",
+    "leftNow": "Still to be paid",
+    "paidBack": "Paid back",
+    "yourLoss": "Your loss",
+    "freightFirst": "<amount></amount> of this leg's shipping is not paid yet. Pay it first: once a piece is lost or paid back, the leg's cost can't change.",
+    "profitRisk": "Up to <amount></amount> less if what is missing is lost.",
+    "settleTitle": "{count, plural, one {# piece is still missing} other {# pieces are still missing}}",
+    "settleText": "Settling needs a final number. You can count what is missing as lost now and settle. If they pay you later, the money is still recorded on this cycle.",
+    "loseAndSettle": "Count it as lost and settle",
+    "wait": "Wait"
   }
 }

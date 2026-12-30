@@ -55,6 +55,7 @@ export const KIND_EVENTS = {
     'SHIPMENT_CREATED',
     'SHIPMENT_STATUS_CHANGED',
     'SHIPPING_LEG_ARRIVED',
+    'GOODS_MISSING_REMINDER',
   ],
 } as const satisfies Record<string, readonly string[]>;
 

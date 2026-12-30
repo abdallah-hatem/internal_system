@@ -232,7 +232,49 @@ export interface Shipment {
   handedOver?: HandedOver;
   /** Who a freight payment can name besides the business: active partners, this cycle's investors (§2, 2026-11-20). */
   freightPayers?: FreightPayer[];
+  /** Missing, not sure yet (§1, 2026-12-30); absent from an older server. */
+  missing?: MissingGoods[];
+  /** What the cycle's profit falls by if none of them comes back. */
+  missingRiskEgp?: string;
+  /** How many more of each product could be marked missing, per leg. */
+  canBeMissing?: { legId: string; lines: { purchaseOrderItemId: string; qty: number }[] }[];
 }
+
+/** Pieces nobody knows the fate of yet (§1, 2026-12-30). */
+export interface MissingGoods {
+  id: string;
+  legId: string;
+  purchaseOrderItemId: string;
+  qty: number;
+  holder: 'SHIPPING_PROVIDER' | 'SUPPLIER';
+  missingSince: string;
+  note: string | null;
+  remindEveryDays: number | null;
+  costEgp: string;
+  /** Set once they were paid for in part: `leftEgp` is what is waited for. */
+  paidEgp: string | null;
+  leftEgp: string;
+}
+
+/** Whole days from one day to another, both YYYY-MM-DD. */
+export const missingDays = (since: string, today: string): number =>
+  Math.max(0, Math.round((Date.parse(today) - Date.parse(since)) / 86_400_000));
+
+/** Pieces still not decided: what a settlement waits for. */
+export const undecided = (shipment: Pick<Shipment, 'missing'> | undefined): number =>
+  (shipment?.missing ?? []).filter((m) => m.paidEgp === null).reduce((s, m) => s + m.qty, 0);
+
+/**
+ * The missing pieces are all that is left of the shipment: counting them as
+ * lost is what lets the cycle settle. With anything else still to come it
+ * would not, and the server refuses it (`SHIPMENT_NOT_ACCOUNTED`).
+ */
+export const onlyMissingLeft = (shipment: Pick<Shipment, 'missing' | 'totals'> | undefined): boolean => {
+  const missing = undecided(shipment);
+  if (!shipment || missing === 0) return false;
+  const { ordered, received, lost } = shipment.totals;
+  return milli(ordered) - milli(received) - milli(lost) === milli(missing);
+};
 
 export interface HandedOver {
   withForwarder: number;

@@ -34,6 +34,7 @@ import { badRequest, notFound } from '../../common/api-error';
 import { assertUuid, isUuid } from '../../common/uuid';
 import { chosenDay, instantOfDay } from '../../common/dates';
 import { loadShipment, lockCycle } from '../../common/shipment-load';
+import { assertMissingStillToCome } from '../../common/missing-goods';
 import {
   assertInScope,
   cycleIdWhere,
@@ -468,98 +469,124 @@ export class InventoryService {
     // Before the lock: a non-uuid would otherwise fail inside the SQL cast.
     assertUuid(cycleId, 'cycleId');
 
-    const { batches, lowStockProducts, walked } =
-      await this.prisma.$transaction(async (tx) => {
-        await lockCycle(tx, cycleId);
-        const plan = await this.planVerification(cycleId, data, tx);
+    const done = await this.prisma.$transaction(async (tx) => {
+      await lockCycle(tx, cycleId);
+      return this.receiveIn(tx, cycleId, data, actorId);
+    });
+    return this.received(cycleId, done, actorId);
+  }
 
-        const walked: Awaited<
-          ReturnType<CyclesService['transitionIn']>
-        >['plan'][] = [];
-        const from = WALK.indexOf(plan.cycle.status);
-        for (const step of WALK.slice(from + 1)) {
-          const { plan: stepPlan } = await this.cycles.transitionIn(
-            tx,
-            cycleId,
-            step,
-          );
-          walked.push(stepPlan);
-        }
+  /** The receipt itself, in the caller's transaction, which holds the cycle's lock. */
+  async receiveIn(
+    tx: Db,
+    cycleId: string,
+    data: VerifyStockInput,
+    actorId: string,
+  ) {
+    const plan = await this.planVerification(cycleId, data, tx);
 
-        const batches: Awaited<ReturnType<Db['inventoryBatch']['create']>>[] =
-          [];
+    const walked: Awaited<ReturnType<CyclesService['transitionIn']>>['plan'][] =
+      [];
+    const from = WALK.indexOf(plan.cycle.status);
+    for (const step of WALK.slice(from + 1)) {
+      const { plan: stepPlan } = await this.cycles.transitionIn(
+        tx,
+        cycleId,
+        step,
+      );
+      walked.push(stepPlan);
+    }
 
-        for (const line of plan.lines) {
-          const batch = await tx.inventoryBatch.create({
-            data: {
-              cycleId,
-              productId: line.productId,
-              sourcePoItemId: line.purchaseOrderItemId,
-              sourceDeliveryLineId: line.deliveryLineId,
-              arrivedOn: new Date(`${line.arrivedOn}T00:00:00Z`),
-              receivedQty: line.receivedQty,
-              remainingQty: line.receivedQty,
-              saleableQty: line.receivedQty,
-              landedUnitCostEgp: line.landedUnitCostEgp,
-              verificationStatus: 'VERIFIED',
-              // The received instant FIFO orders by (§3): now for today, the
-              // middle of the chosen day for an earlier one.
-              createdAt: instantOfDay(plan.receivedOn),
-            },
-          });
-          batches.push(batch);
+    const batches: Awaited<ReturnType<Db['inventoryBatch']['create']>>[] = [];
 
-          await tx.inventoryMovement.create({
-            data: {
-              batchId: batch.id,
-              movementType: 'RECEIVE',
-              qtyDelta: line.receivedQty,
-              referenceType: 'PURCHASE_ORDER_ITEM',
-              referenceId: line.purchaseOrderItemId,
-              createdBy: actorId,
-            },
-          });
+    for (const line of plan.lines) {
+      const batch = await tx.inventoryBatch.create({
+        data: {
+          cycleId,
+          productId: line.productId,
+          sourcePoItemId: line.purchaseOrderItemId,
+          sourceDeliveryLineId: line.deliveryLineId,
+          arrivedOn: new Date(`${line.arrivedOn}T00:00:00Z`),
+          receivedQty: line.receivedQty,
+          remainingQty: line.receivedQty,
+          saleableQty: line.receivedQty,
+          landedUnitCostEgp: line.landedUnitCostEgp,
+          verificationStatus: 'VERIFIED',
+          // The received instant FIFO orders by (§3): now for today, the
+          // middle of the chosen day for an earlier one.
+          createdAt: instantOfDay(plan.receivedOn),
+        },
+      });
+      batches.push(batch);
 
-          // The order line's received quantity is the sum of its batches —
-          // never set directly, never overwritten by the latest receipt.
-          const sum = await tx.inventoryBatch.aggregate({
-            where: { sourcePoItemId: line.purchaseOrderItemId },
-            _sum: { receivedQty: true },
-          });
-          await tx.purchaseOrderItem.update({
-            where: { id: line.purchaseOrderItemId },
-            data: {
-              receivedQty: sum._sum.receivedQty ?? new Prisma.Decimal(0),
-            },
-          });
-
-          await tx.financialTransaction.create({
-            data: {
-              type: 'PURCHASE_COST',
-              category: 'purchase',
-              direction: 'OUTFLOW',
-              amount: line.lineCostEgp,
-              currency: 'EGP',
-              cycleId,
-              relatedType: 'PURCHASE_ORDER_ITEM',
-              relatedId: line.purchaseOrderItemId,
-              reason: `Auto: ${formatQty(line.receivedQty)} units received at ${formatMoney(line.landedUnitCostEgp)} EGP/unit landed`,
-              createdBy: actorId,
-            },
-          });
-        }
-
-        // Low stock after this receipt, by the one rule (common/low-stock.ts):
-        // active, a minimum set, on hand (remaining) below it. Once per product,
-        // after every line is in, so two lines of one product raise one alert
-        // with the final figure.
-        const lowStockProducts = await findLowStock(tx, [
-          ...new Set(plan.lines.map((l) => l.productId)),
-        ]);
-
-        return { batches, lowStockProducts, walked };
+      await tx.inventoryMovement.create({
+        data: {
+          batchId: batch.id,
+          movementType: 'RECEIVE',
+          qtyDelta: line.receivedQty,
+          referenceType: 'PURCHASE_ORDER_ITEM',
+          referenceId: line.purchaseOrderItemId,
+          createdBy: actorId,
+        },
       });
 
+      // The order line's received quantity is the sum of its batches —
+      // never set directly, never overwritten by the latest receipt.
+      const sum = await tx.inventoryBatch.aggregate({
+        where: { sourcePoItemId: line.purchaseOrderItemId },
+        _sum: { receivedQty: true },
+      });
+      await tx.purchaseOrderItem.update({
+        where: { id: line.purchaseOrderItemId },
+        data: {
+          receivedQty: sum._sum.receivedQty ?? new Prisma.Decimal(0),
+        },
+      });
+
+      await tx.financialTransaction.create({
+        data: {
+          type: 'PURCHASE_COST',
+          category: 'purchase',
+          direction: 'OUTFLOW',
+          amount: line.lineCostEgp,
+          currency: 'EGP',
+          cycleId,
+          relatedType: 'PURCHASE_ORDER_ITEM',
+          relatedId: line.purchaseOrderItemId,
+          reason: `Auto: ${formatQty(line.receivedQty)} units received at ${formatMoney(line.landedUnitCostEgp)} EGP/unit landed`,
+          createdBy: actorId,
+        },
+      });
+    }
+
+    // Low stock after this receipt, by the one rule (common/low-stock.ts):
+    // active, a minimum set, on hand (remaining) below it. Once per product,
+    // after every line is in, so two lines of one product raise one alert
+    // with the final figure.
+    const lowStockProducts = await findLowStock(tx, [
+      ...new Set(plan.lines.map((l) => l.productId)),
+    ]);
+
+    // Pieces marked missing are not on the shelf: a receipt that counted them
+    // in is refused until somebody says they arrived (§1, 2026-12-30).
+    if (plan.cycle.shippingLegs.some((l) => l.missing?.length)) {
+      const after = (await loadShipment(tx, cycleId))!;
+      assertMissingStillToCome(after.cycle, after.position);
+    }
+
+    return { batches, lowStockProducts, walked };
+  }
+
+  /** What follows a receipt once it is committed, and its answer. */
+  async received(
+    cycleId: string,
+    {
+      batches,
+      lowStockProducts,
+      walked,
+    }: Awaited<ReturnType<InventoryService['receiveIn']>>,
+    actorId: string,
+  ) {
     // After the commit: records of something that already happened. An audit
     // row for a receipt that rolled back would be a lie, and a low-stock alert
     // for stock never landed sends somebody to look at an unchanged shelf.

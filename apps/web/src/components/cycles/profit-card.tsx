@@ -79,7 +79,17 @@ export function ProfitCardSkeleton() {
 }
 
 /** Profit as the analytics figure states it — revenue less cost of goods sold, plus refunds, less losses, less expenses charged to the cycle, plus its other income. */
-export function ProfitCard({ figure, testId = 'cycle-profit-card' }: { figure?: CycleProfit; testId?: string }) {
+export function ProfitCard({
+  figure,
+  missingRiskEgp = 0,
+  testId = 'cycle-profit-card',
+}: {
+  figure?: CycleProfit;
+  /** What the profit falls by if the pieces marked missing are lost (§1, 2026-12-30). */
+  missingRiskEgp?: number;
+  testId?: string;
+}) {
+  const tm = useTranslations('missing');
   const t = useTranslations('cycles');
   const th = useTranslations('handovers');
   const ar = useLocale() === 'ar';
@@ -152,6 +162,11 @@ export function ProfitCard({ figure, testId = 'cycle-profit-card' }: { figure?: 
                 <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
                 <p data-testid="cycle-profit-estimate-hint">{th('profitEstimateHint')}</p>
               </div>
+            )}
+            {missingRiskEgp > 0 && (
+              <p data-testid="cycle-profit-missing" className="mt-3 text-sm text-muted-foreground">
+                {tm.rich('profitRisk', { amount: () => <b className="font-semibold text-foreground"><Money value={missingRiskEgp} /></b> })}
+              </p>
             )}
           </>
         )}

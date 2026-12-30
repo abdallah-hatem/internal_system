@@ -124,6 +124,29 @@ units a last-leg delivery brought but that were never found when it was counted.
 turn up after all. Taking it back puts the units on the way again. A loss that has been
 refunded cannot be taken back (§6).
 
+**Missing, not sure yet** — DECIDED 2026-12-30 (owner: "I need to be able to mark an item as not sure yet about its
+status like one headset didn't arrive in the shipment, it might be lost, also it might return to us, or the one who
+lost it might give us our money back or a part of it"), from a mockup he approved. Between "on the way" and "lost".
+
+- Marking pieces missing says who had them (the shipping company or the supplier), since when, a note, and how often to
+  remind the partners. It is a note on pieces still to come and **moves no figure**: they are not in stock, nothing is a
+  loss, no cost or profit changes. The cycle page shows what is at risk, at landed cost, on the card and under profit.
+- What can be marked is what could still not come: on the way, brought but not found when counted, and on a leg in
+  handovers never more than its open handovers still have to bring (`MISSING_EXCEEDS`). Core partners only.
+- **While pieces are marked missing, nothing else may use them up** (`MISSING_DECIDE_FIRST`): not All arrived, a receipt,
+  a loss or an undo. So a handover stays open while one of its pieces is missing. One rule, `common/missing-goods.ts`,
+  checked after every write to a shipment.
+- **It arrived**: recorded as a delivery (or an arrival of its handover) and, on the leg that ends in Egypt, straight into
+  stock at its normal cost. On an earlier leg it goes on to the next one.
+- **They paid us back**, all or a part: the pieces are a loss at full cost with that money against it (§6). *Still
+  waiting* keeps them on the list for the rest; until it is paid the rest counts as a loss. *That's all* ends it.
+- **It's lost**: a loss at full cost, as Mark lost books it.
+- Each may be said of some of the pieces; the others stay missing. Taking such a loss back puts them on the list again,
+  while its handover is open. Undoing All arrived leaves these losses alone.
+- GUESS: reminders every week, two weeks (the start) or month, to every active core partner, with the morning's other
+  reminders. GUESS: a piece that turns up after its cycle was settled is not covered; reverse the settlement first.
+- A lost piece fixes its leg's shipping cost (§2), so freight still to pay is said before Lost or Paid is saved.
+
 **Nothing is recorded on a cycle being settled.** No delivery, receipt or loss
 while the cycle is in settlement or closed; reversing the settlement reopens it.
 

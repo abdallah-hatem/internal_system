@@ -21,6 +21,14 @@ import {
 } from './dto/delivery.dto';
 import { PurchasesService } from '../purchases/purchases.service';
 import { HandoversService } from './handovers.service';
+import { MissingService } from './missing.service';
+import {
+  MarkMissingDto,
+  MissingArrivedDto,
+  MissingDetailsDto,
+  MissingLostDto,
+  MissingPaidDto,
+} from './dto/missing.dto';
 import {
   AllArrivedDto,
   CreateArrivalDto,
@@ -49,6 +57,7 @@ export class ShippingController {
     private deliveries: DeliveriesService,
     private purchases: PurchasesService,
     private handovers: HandoversService,
+    private missing: MissingService,
   ) {}
 
   // UAE legs in handovers (BUSINESS_LOGIC §1, owner 2026-11-20). Core
@@ -266,6 +275,84 @@ export class ShippingController {
     return this.deliveries.takeBackLoss(id, user.id);
   }
 
+  // Missing, not sure yet (§1, owner 2026-12-30). Core partners only: what is
+  // decided about them books stock, a loss or money.
+  @Post('legs/:id/missing')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Mark goods still to come as missing' })
+  markMissing(
+    @Param('id') id: string,
+    @Body() body: MarkMissingDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.missing.mark(id, body, user.id);
+  }
+
+  @Put('missing/:id')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Correct a missing record' })
+  updateMissing(
+    @Param('id') id: string,
+    @Body() body: MissingDetailsDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.missing.update(id, body, user.id);
+  }
+
+  @Delete('missing/:id')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'They were not missing: still on the way' })
+  removeMissing(@Param('id') id: string, @CurrentUser() user: { id: string }) {
+    return this.missing.remove(id, user.id);
+  }
+
+  @Post('missing/:id/arrived')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Missing goods arrived after all' })
+  missingArrived(
+    @Param('id') id: string,
+    @Body() body: MissingArrivedDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.missing.arrived(id, body, user.id);
+  }
+
+  @Post('missing/:id/paid')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Missing goods were paid for, all or in part' })
+  missingPaid(
+    @Param('id') id: string,
+    @Body() body: MissingPaidDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.missing.paid(id, body, user.id);
+  }
+
+  @Post('missing/:id/lost')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Missing goods are lost' })
+  missingLost(
+    @Param('id') id: string,
+    @Body() body: MissingLostDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.missing.lost(id, body, user.id);
+  }
+
+  @Post('missing/:id/done')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Stop waiting for the rest of the money' })
+  missingDone(@Param('id') id: string, @CurrentUser() user: { id: string }) {
+    return this.missing.done(id, user.id);
+  }
+
   // Money paid back for a loss (§6, 2026-10-10): a supplier refund on the
   // loss's order, written by the purchases refund path. Core partners only.
   @Post('losses/:id/refunds')
@@ -289,7 +376,21 @@ export class ShippingController {
 @UseGuards(AuthGuard('jwt'))
 @Controller('cycles')
 export class CycleShippingController {
-  constructor(private shippingService: ShippingService) {}
+  constructor(
+    private shippingService: ShippingService,
+    private missing: MissingService,
+  ) {}
+
+  @Post(':cycleId/missing/lost')
+  @UseGuards(RolesGuard)
+  @Roles('CORE_PARTNER')
+  @ApiOperation({ summary: 'Count everything still missing as lost' })
+  loseAllMissing(
+    @Param('cycleId') cycleId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.missing.loseAll(cycleId, user.id);
+  }
 
   @Get(':cycleId/shipping-legs')
   @ApiOperation({ summary: 'List shipping legs for a cycle' })

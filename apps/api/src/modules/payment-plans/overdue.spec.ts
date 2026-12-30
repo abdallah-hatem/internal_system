@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment -- the fake database's rows are untyped records, as Prisma's argument objects are */
 /* eslint-disable no-restricted-properties -- the cron door reads CRON_SECRET from process.env, so its test sets it there */
+import type { MissingService } from '../shipping/missing.service';
 import { HttpException } from '@nestjs/common';
 
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -347,6 +348,9 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
     const shop = {
       forgetOldVisits: jest.fn(() => Promise.resolve({ events: 7, visits: 2 })),
     };
+    const missing = jest.fn(() =>
+      Promise.resolve({ missingDue: 1, notifications: 3 }),
+    );
     const jobs = new JobsController(
       {} as HoldsScheduler,
       plans as unknown as PaymentPlansService,
@@ -356,8 +360,9 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
       {} as PrismaService,
       {} as NotificationsService,
       {} as DailyRatesService,
+      { remind: missing } as unknown as MissingService,
     );
-    return { jobs, plans, lenders, sales, shop };
+    return { jobs, plans, lenders, sales, shop, missing };
   }
 
   async function codeOf(p: Promise<unknown>) {

@@ -637,6 +637,7 @@ model PurchaseOrderItem {
   departureLines   ShipmentDepartureLine[]
   deliveryLines    ShipmentDeliveryLine[]
   losses           ShipmentLoss[]
+  missing          MissingGoods[]
 
   @@map("purchase_order_items")
 }
@@ -870,6 +871,7 @@ model ShippingLeg {
   departures     ShipmentDeparture[]
   deliveries     ShipmentDelivery[]
   losses         ShipmentLoss[]
+  missing        MissingGoods[]
   costPayments   CostPayment[]
 
   @@unique([cycleId, sequence])
@@ -1078,11 +1080,44 @@ model ShipmentLoss {
   leg               ShippingLeg        @relation(fields: [legId], references: [id])
   purchaseOrderItem PurchaseOrderItem  @relation(fields: [purchaseOrderItemId], references: [id])
   refunds           SupplierRefund[]
+  missing           MissingGoods?
   handover          ShipmentDeparture? @relation(fields: [departureId], references: [id], onDelete: Restrict)
 
   @@index([legId])
   @@index([purchaseOrderItemId])
   @@map("shipment_losses")
+}
+
+/// Pieces that did not arrive and whose fate is not known yet (§1, owner
+/// 2026-12-30). They stay among the pieces still to come; this only says so.
+/// Open while `closedAt` is null. With `lossId` and still open, the goods were
+/// paid for in part and the rest of the money is waited for.
+model MissingGoods {
+  id                  String    @id @default(uuid()) @db.Uuid
+  legId               String    @map("leg_id") @db.Uuid
+  purchaseOrderItemId String    @map("purchase_order_item_id") @db.Uuid
+  qty                 Decimal   @db.Decimal(18, 3)
+  /// Who had them: SHIPPING_PROVIDER or SUPPLIER.
+  holder              String
+  missingSince        DateTime  @map("missing_since") @db.Date
+  note                String?
+  /// Tell the partners again every so many days; null, never.
+  remindEveryDays     Int?      @map("remind_every_days")
+  remindedOn          DateTime? @map("reminded_on") @db.Date
+  lossId              String?   @unique @map("loss_id") @db.Uuid
+  /// ARRIVED, PAID or LOST.
+  outcome             String?
+  closedAt            DateTime? @map("closed_at") @db.Timestamptz()
+  createdBy           String?   @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  leg               ShippingLeg       @relation(fields: [legId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Cascade)
+  loss              ShipmentLoss?     @relation(fields: [lossId], references: [id], onDelete: SetNull)
+
+  @@index([legId])
+  @@index([purchaseOrderItemId])
+  @@map("missing_goods")
 }
 
 // ─── Inventory ─────────────────────────────────────────────────────

@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { localName } from '@/lib/localized-name';
 import { useQuery } from '@tanstack/react-query';
-import { PackageX, Plus, Send, Trash2, Undo2, HandCoins, Truck, Edit } from '@/components/ui/icons';
+import { PackageSearch, PackageX, Plus, Send, Trash2, Undo2, HandCoins, Truck, Edit } from '@/components/ui/icons';
 import { legCostStart, legLeavesFrom, nextLegToAdd } from '@/components/cycles/leg-plan';
 import { MAIN_BUTTON, QUIET_BUTTON } from '@/components/cycles/money-person-card';
 import { CostPayments } from '@/components/purchases/cost-payments';
@@ -32,6 +32,7 @@ import { RecordDeliveryDialog } from './RecordDeliveryDialog';
 import { RecordDepartureDialog } from './RecordDepartureDialog';
 import { ReceiveDeliveryDialog } from './ReceiveDeliveryDialog';
 import { MarkLostDialog } from './MarkLostDialog';
+import { MarkMissingDialog, MissingCard } from './Missing';
 import { RecordRefundDialog, type RefundPayer } from './RecordRefundDialog';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { UndoRefundDialog } from './UndoRefundDialog';
@@ -85,6 +86,7 @@ type Open =
   | { kind: 'undoDeparture'; departureId: string; toPreparing: boolean }
   | { kind: 'delivery'; legId: string }
   | { kind: 'lost'; legId: string }
+  | { kind: 'missing'; legId: string }
   | { kind: 'receive'; legId: string; deliveryId: string }
   | { kind: 'deleteDelivery'; deliveryId: string }
   | { kind: 'refund'; legId: string; lossId: string }
@@ -111,6 +113,7 @@ function useShipmentPermissions() {
     recordDelivery: useCan('shipment.recordDelivery'),
     deleteDelivery: useCan('shipment.deleteDelivery'),
     markLost: useCan('shipment.markLost'),
+    missing: useCan('shipment.missing'),
     takeBack: useCan('shipment.takeBack'),
     recordRefund: useCan('shipment.recordRefund'),
     undoRefund: useCan('shipment.undoRefund'),
@@ -266,6 +269,7 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
   // Every leg of the route is there and in: the total is what shipping cost, not what it has cost so far.
   const allArrived = !nextLeg && legs.every((l) => l.status === 'ARRIVED');
   const legById = (id: string) => legs.find((l) => l.legId === id);
+  const freeOf = (id: string) => shipment.canBeMissing?.find((l) => l.legId === id)?.lines ?? [];
 
   // A last-leg delivery the cycle has not caught up with yet: receiving opens at
   // Arrived Egypt, so offer the walk there, through the same steps the wizard
@@ -343,6 +347,15 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         walk={canWalkToEgypt ? { pending: walking, onWalk: () => void walkToEgypt() } : undefined}
       />
 
+      <MissingCard
+        missing={shipment.missing ?? []}
+        riskEgp={num(shipment.missingRiskEgp)}
+        legs={legs}
+        productNames={productNames}
+        canDecide={may.missing}
+        frozen={frozen}
+      />
+
       {legs.length === 0 ? (
         <div className={LEG_CARD}>
         <EmptyState
@@ -371,6 +384,7 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
               may={may}
               onOpen={setOpen}
               payers={shipment.freightPayers ?? []}
+              canMiss={!!freeOf(leg.legId).length}
             />
           ))}
         </div>
@@ -439,6 +453,9 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
       )}
       {open?.kind === 'lost' && legById(open.legId) && (
         <MarkLostDialog cycleId={cycle.id} leg={legById(open.legId)!} productNames={productNames} onClose={close} />
+      )}
+      {open?.kind === 'missing' && legById(open.legId) && (
+        <MarkMissingDialog leg={legById(open.legId)!} free={freeOf(open.legId)} productNames={productNames} onClose={close} />
       )}
       {open?.kind === 'receive' && (() => {
         const leg = legById(open.legId);
@@ -517,8 +534,11 @@ function LegBlock({
   may,
   onOpen,
   payers,
+  canMiss,
 }: {
   cycleId: string;
+  /** Some of its pieces could be marked missing (§1, 2026-12-30). */
+  canMiss: boolean;
   leg: ShipmentLeg;
   /** Who a freight payment can name besides the business (§2, 2026-11-20). */
   payers: FreightPayer[];
@@ -531,6 +551,7 @@ function LegBlock({
   onOpen: (open: Open) => void;
 }) {
   const t = useTranslations('shipment');
+  const tm = useTranslations('missing');
   const codeLabel = useCodeLabel();
   const deleteLock = (d: ShipmentDelivery) => t(`deliveryLocked.${d.deleteBlockedBy ?? 'received'}`);
   const { formatDate } = useDateFormat();
@@ -570,6 +591,11 @@ function LegBlock({
   const editLeg = !frozen && may.editLeg && (
     <button type="button" data-testid="edit-leg" onClick={() => onOpen({ kind: 'editLeg', legId: leg.legId })} className={QUIET_BUTTON}>
       <Edit className="size-4" aria-hidden="true" /> {t('editLeg')}
+    </button>
+  );
+  const markMissing = !frozen && may.missing && canMiss && (
+    <button type="button" data-testid="mark-missing" onClick={() => onOpen({ kind: 'missing', legId: leg.legId })} className={QUIET_BUTTON}>
+      <PackageSearch className="size-4" aria-hidden="true" /> {tm('mark')}
     </button>
   );
   const parts: BarPart[] = [
@@ -853,7 +879,12 @@ function LegBlock({
               {pills}
             </div>
           }
-          actions={editLeg}
+          actions={
+            <>
+              {markMissing}
+              {editLeg}
+            </>
+          }
           details={details}
         />
       ) : (
@@ -891,7 +922,7 @@ function LegBlock({
             </div>
           )}
           <CostPayments cycleId={cycleId} id={leg.legId} />
-          {(departs || delivers || loses || editLeg) && (
+          {(departs || delivers || loses || editLeg || markMissing) && (
             <div className="flex flex-wrap gap-2">
               {/* While anything waits at the leg's origin, another departure
                   (L8); while anything is on the way, a delivery. Both at once
@@ -912,6 +943,7 @@ function LegBlock({
                 </button>
               )}
               {editLeg}
+              {markMissing}
               {loses && (
                 <button
                   type="button"
