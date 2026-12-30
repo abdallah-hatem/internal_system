@@ -84,7 +84,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           ) : (
             <SearchProvider>
               <Header whatsapp={config.whatsappNumber} brand={brand} />
-              {!config.ordersOpen && <ClosedBand />}
+              {!config.ordersOpen && <ClosedBand opensAt={config.opensAt} />}
               <main id="main">{children}</main>
               <Footer config={config} />
               <NoticeToast />

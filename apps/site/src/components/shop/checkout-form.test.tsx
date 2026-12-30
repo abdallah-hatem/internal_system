@@ -253,6 +253,8 @@ describe('checkout', () => {
   /** Owner 2026-12-24, the phone audit: the whole form was there, and the reason was three screens down. */
   it.each([
     ['closed', { ordersOpen: false }, ar.checkout.closed],
+    ['counting down to its opening', { ordersOpen: false, opensAt: '2026-12-31T22:00:00.000Z' }, ar.checkout.notOpenYet],
+    ['past the end of its countdown', { ordersOpen: false, opensAt: '2020-01-01T00:00:00.000Z' }, ar.checkout.notOpenYet],
     ['with no way to pay', { instapay: null, codEnabled: false }, ar.checkout.noMethods],
     ['with no delivery fees', { deliveryFees: [] }, ar.performance.noFees],
   ])('a shop %s says so before anything else, with no form to fill and nothing to press', async (_why, over, says) => {

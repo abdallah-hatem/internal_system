@@ -26,6 +26,8 @@ export interface FeeRow {
 export interface ShopSettingsDraft {
   banners?: ShopSettings['banners'];
   ordersOpen: boolean;
+  /** The day the store counts down to while it is closed; '' for none. */
+  opensOn: string;
   instapayAddress: string;
   instapayAccountName: string;
   instapayPhone: string;
@@ -51,6 +53,7 @@ export function toDraft(s: ShopSettings): ShopSettingsDraft {
   return {
     banners: s.banners,
     ordersOpen: s.ordersOpen,
+    opensOn: s.opensOn ?? '',
     instapayAddress: s.instapayAddress,
     instapayAccountName: s.instapayAccountName,
     instapayPhone: s.instapayPhone,
@@ -73,6 +76,8 @@ export function toPayload(d: ShopSettingsDraft): ShopSettings {
   return {
     banners: d.banners,
     ordersOpen: d.ordersOpen,
+    // Open: there is nothing left to count down to.
+    opensOn: d.ordersOpen ? null : orNull(d.opensOn),
     instapayAddress: d.instapayAddress.trim(),
     instapayAccountName: d.instapayAccountName.trim(),
     instapayPhone: d.instapayPhone.trim(),

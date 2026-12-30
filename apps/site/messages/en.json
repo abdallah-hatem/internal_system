@@ -380,6 +380,7 @@
     "refusedFee": "If you refuse it at the door and nothing is wrong with it, you pay the courier the {fee} delivery fee.",
     "holdHintCod": "Once placed, we send you a WhatsApp message to confirm before preparing it.",
     "closed": "We are not taking orders right now. You can still browse, and your cart is kept.",
+    "notOpenYet": "Ordering is not open yet. You can still browse, and your cart is kept until we open.",
     "fixErrors": "Check the highlighted fields.",
     "changedProducts": "Products: {was} before, {now} now.",
     "changedDelivery": "Delivery: {was} before, {now} now.",
@@ -566,6 +567,16 @@
     "ask": "Need an answer? Reach us here:"
   },
   "closed": {
+    "openingLabel": "Countdown to the opening",
+    "opensOn": "Ordering opens on {day}",
+    "opensSoon": "Ordering opens very soon",
+    "openingLead": "Look around and fill your cart now. It is kept until we open.",
+    "units": {
+      "days": "{count, plural, one {day} other {days}}",
+      "hours": "{count, plural, one {hour} other {hours}}",
+      "minutes": "{count, plural, one {minute} other {minutes}}",
+      "seconds": "{count, plural, one {second} other {seconds}}"
+    },
     "banner": "We are not taking new orders right now. Browsing is open.",
     "maintenanceTitle": "We'll be right back",
     "maintenanceBody": "The shop is closed for a short while. Message us on WhatsApp if you need anything.",

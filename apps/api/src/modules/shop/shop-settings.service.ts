@@ -11,6 +11,11 @@ import { AuditService } from '../audit/audit.service';
 import { SITE_SETTINGS_AUDIT_ID } from '../website/site-settings-audit';
 import { badRequest, notFound } from '../../common/api-error';
 import {
+  assertDay,
+  businessToday,
+  startOfBusinessDay,
+} from '../../common/dates';
+import {
   EGYPT_GOVERNORATES,
   SHOP_HOLD_MINUTES,
   deliveryFeeSchema,
@@ -94,10 +99,25 @@ export class ShopSettingsService {
     }
 
     const before = await this.row();
+    if (s.opensOn) {
+      assertDay(s.opensOn);
+      // One already stored may have passed: the shop then waits for the office to open it, and its other settings still save.
+      if (s.opensOn < businessToday() && s.opensOn !== opensOnOf(before)) {
+        throw badRequest(
+          'SHOP_OPENS_PAST',
+          `The opening day (${s.opensOn}) has already passed.`,
+          { day: s.opensOn },
+        );
+      }
+    }
     const updated = await this.prisma.siteSettings.update({
       where: { id: SETTINGS_ID },
       data: {
         shopOrdersOpen: s.ordersOpen,
+        // Open: the day has done its work, and must not come back the next time the shop closes.
+        shopOpensOn: s.ordersOpen
+          ? null
+          : s.opensOn && new Date(`${s.opensOn}T00:00:00Z`),
         shopInstapayAddress: s.instapayAddress,
         shopInstapayAccountName: s.instapayAccountName,
         shopInstapayPhone: s.instapayPhone,
@@ -237,6 +257,10 @@ export class ShopSettingsService {
       addressAr: row.addressAr,
       maintenanceMode: row.maintenanceMode,
       ordersOpen: s.ordersOpen && !row.maintenanceMode,
+      opensAt:
+        s.opensOn && !s.ordersOpen && !row.maintenanceMode
+          ? startOfBusinessDay(s.opensOn).toISOString()
+          : null,
       instapay: instapayOf(s),
       codEnabled: s.codEnabled,
       codMaxTotalEgp: s.codMaxTotalEgp,
@@ -254,6 +278,10 @@ export class ShopSettingsService {
     };
   }
 }
+
+/** A date column comes back as UTC midnight of the day itself. */
+const opensOnOf = (row: SiteSettings) =>
+  row.shopOpensOn?.toISOString().slice(0, 10) ?? null;
 
 /** InstaPay is offered only once an address is set. */
 export function instapayOf(s: ShopSettings) {
@@ -282,6 +310,7 @@ export function toSettings(row: SiteSettings): ShopSettings {
   return {
     banners: shopBannersSchema.catch([]).parse(row.shopBanners),
     ordersOpen: row.shopOrdersOpen,
+    opensOn: opensOnOf(row),
     instapayAddress: row.shopInstapayAddress,
     instapayAccountName: row.shopInstapayAccountName,
     instapayPhone: row.shopInstapayPhone,

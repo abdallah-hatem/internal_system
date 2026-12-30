@@ -2389,6 +2389,8 @@ model SiteSettings {
   // ── The public shop (BUSINESS_LOGIC §24, `ShopSettings` in packages/shared/src/shop.ts) ──
   /// Off: the site shows products and refuses new orders (SHOP_CLOSED).
   shopOrdersOpen          Boolean  @default(true) @map("shop_orders_open")
+  /// The day the site counts down to while it is closed. It opens nothing: only shopOrdersOpen does.
+  shopOpensOn             DateTime? @map("shop_opens_on") @db.Date
   shopInstapayAddress     String   @default("") @map("shop_instapay_address")
   shopInstapayAccountName String   @default("") @map("shop_instapay_account_name")
   shopInstapayPhone       String   @default("") @map("shop_instapay_phone")

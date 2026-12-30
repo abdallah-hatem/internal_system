@@ -5,11 +5,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { ShopSettings } from '@/shared-contract/shop';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DatePicker } from '@/components/ui/date-picker';
 import { LatinText } from '@/components/ui/latin-text';
 import { MoneyInput } from '@/components/ui/money-input';
 import { toast } from '@/components/ui/toast';
 import { Banknote, FileText, ImagePlus, ShoppingBag, Smartphone, Truck, type IconComponent } from '@/components/ui/icons';
 import { api } from '@/lib/api';
+import { businessToday } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { apiErrorCode, useApiError } from '@/lib/api-error';
 import {
@@ -38,6 +40,7 @@ export type ShopSection = (typeof SHOP_SECTIONS)[number];
 /** Which section each part of the draft is edited in. A field missing here does not compile. */
 const SECTION_OF: Record<keyof ShopSettingsDraft, ShopSection> = {
   ordersOpen: 'orders',
+  opensOn: 'orders',
   instapayAddress: 'instapay',
   instapayAccountName: 'instapay',
   instapayPhone: 'instapay',
@@ -59,6 +62,7 @@ const sectionOfError = (path: string) => SECTION_OF[path.split('.')[0] as keyof 
 const SECTION_OF_REFUSAL: Record<string, ShopSection | undefined> = {
   COD_LIMIT_INVALID: 'cod',
   DELIVERY_FEE_TWICE: 'delivery',
+  SHOP_OPENS_PAST: 'orders',
 };
 
 /**
@@ -216,17 +220,26 @@ export function ShopSettingsForm({
       title: t('orders'),
       icon: ShoppingBag,
       content: (
-        <Checkbox
-          name="ordersOpen"
-          checked={form.ordersOpen}
-          onChange={(e) => edit({ ordersOpen: e.target.checked })}
-          label={
-            <span>
-              <span className="font-semibold">{t('ordersOpen')}</span>
-              <span className="block text-xs text-muted-foreground">{t('ordersOpenHint')}</span>
-            </span>
-          }
-        />
+        <div className="space-y-4">
+          <Checkbox
+            name="ordersOpen"
+            checked={form.ordersOpen}
+            onChange={(e) => edit({ ordersOpen: e.target.checked })}
+            label={
+              <span>
+                <span className="font-semibold">{t('ordersOpen')}</span>
+                <span className="block text-xs text-muted-foreground">{t('ordersOpenHint')}</span>
+              </span>
+            }
+          />
+          {!form.ordersOpen && (
+            <CmsField label={t('opensOn')} hint={t('opensOnHint')}>
+              {({ id }) => (
+                <DatePicker id={id} value={form.opensOn} min={businessToday()} clearable placeholder={t('ph.opensOn')} onChange={(opensOn) => edit({ opensOn })} />
+              )}
+            </CmsField>
+          )}
+        </div>
       ),
     },
     instapay: {

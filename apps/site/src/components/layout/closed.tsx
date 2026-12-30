@@ -1,9 +1,11 @@
 import { getTranslations } from 'next-intl/server';
 import { Icon } from '@/components/ui/icons';
 import { whatsappLink } from '@/lib/localise';
+import { OpeningBand } from './opening-band';
 
-export async function ClosedBand({ maintenance = false }: { maintenance?: boolean }) {
+export async function ClosedBand({ maintenance = false, opensAt }: { maintenance?: boolean; opensAt?: string | null }) {
   const t = await getTranslations('closed');
+  if (opensAt && !maintenance) return <OpeningBand opensAt={opensAt} />;
   return (
     <div className="closed-band" role="status">
       <div className="wrap">

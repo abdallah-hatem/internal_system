@@ -47,7 +47,7 @@ const SETTINGS_CHANGED = new Set(['SHOP_CLOSED', 'COD_DISABLED', 'COD_LIMIT', 'I
 /** Which address a pin was put over. */
 const placeOf = (d?: Partial<CheckoutInput>) => [d?.governorate, d?.city, d?.line].join('\n');
 
-type CheckoutConfig = Pick<ShopConfig, 'brandNameEn' | 'brandNameAr' | 'whatsappNumber' | 'ordersOpen' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
+type CheckoutConfig = Pick<ShopConfig, 'brandNameEn' | 'brandNameAr' | 'whatsappNumber' | 'ordersOpen' | 'opensAt' | 'instapay' | 'codEnabled' | 'codMaxTotalEgp' | 'freeDeliveryFromEgp' | 'deliveryFees' | 'holdMinutes'>;
 
 export function CheckoutForm({ config, initial, initialPin, sid }: {
   config: CheckoutConfig;
@@ -323,7 +323,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
       <div className="mt-4 grid gap-3.5">
         <p className="notice warn" role="alert">
           <Icon name="warning" />
-          {t(stopped === 'closed' ? 'checkout.closed' : stopped === 'noMethods' ? 'checkout.noMethods' : 'performance.noFees')}
+          {t(stopped === 'closed' ? (config.opensAt ? 'checkout.notOpenYet' : 'checkout.closed') : stopped === 'noMethods' ? 'checkout.noMethods' : 'performance.noFees')}
         </p>
         <div className="grid gap-2.5 sm:flex">
           <Link href="/products" className="btn btn-red">{t('cart.emptyCta')}</Link>

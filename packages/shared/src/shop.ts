@@ -255,6 +255,11 @@ export const shopSettingsSchema = z.object({
   banners: shopBannersSchema.optional(),
   /** Off: the site shows products but refuses new orders (SHOP_CLOSED). */
   ordersOpen: z.boolean(),
+  /**
+   * The day the site counts down to while it is closed, YYYY-MM-DD in Cairo. It opens nothing: only `ordersOpen` does.
+   * Left out: stays as it is. Turning `ordersOpen` on clears it.
+   */
+  opensOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   instapayAddress: z.string().trim().max(80),
   instapayAccountName: z.string().trim().max(80),
   instapayPhone: z.string().trim().max(24),
@@ -295,6 +300,8 @@ export const shopConfigSchema = z.object({
   addressAr: z.string(),
   maintenanceMode: z.boolean(),
   ordersOpen: z.boolean(),
+  /** The instant that day begins in Cairo, while the shop is closed for it; null otherwise. Passing it opens nothing. */
+  opensAt: z.string().datetime().nullable().optional(),
   /** Null when no InstaPay address is set: the site then offers cash on delivery only. */
   instapay: z
     .object({

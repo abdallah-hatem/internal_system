@@ -329,6 +329,20 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 ### Placing an order
 
+- **Browsing and ordering are two switches — DECIDED 2026-12-31** (owner: "launch the prod store right now but close ordering
+  until 1/1 with timer countdown, the timer does not allow ordering but it self either i will").
+  - **Ordering** is the office's: Website CMS → Shop → "The shop takes new orders". Off, everything can be looked at and put in
+    the cart, and every order is refused by the server (`SHOP_CLOSED`).
+  - **The opening day** is asked for beside it while it is off. With one, the store counts down on every page to the start of
+    that day in Cairo, large on the home page. Without one it says only that no orders are taken now.
+  - **The countdown opens nothing.** At zero, and however long after, the store says "Ordering opens very soon" and orders are
+    still refused, until a partner turns ordering on. A page left open past zero looks again once a minute while somebody has it in
+    front of them (GUESS), so it opens by itself for whoever is waiting.
+  - Turning ordering on ends the countdown and forgets the day, also when it is early. Turned off again later, there is no old
+    day to count to.
+  - A day that has passed cannot be chosen (`SHOP_OPENS_PAST`); one already saved that has since passed does not stop the other
+    settings from being saved. During maintenance there is no countdown.
+  - Whether the public sees the store at all, or Coming Soon, is on the server ([Opening the store](../deployment.md)).
 - **DECIDED:** InstaPay or cash on delivery, chosen at checkout; no payment gateway. The method cannot be changed once
   placed (GUESS: no office switch in the first version either — cancel and re-order).
 - One transaction: the products' batches are locked (as a sale locks them), availability is read after the lock, every

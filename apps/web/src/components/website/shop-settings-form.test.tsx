@@ -110,6 +110,28 @@ const errorOf = (label: string) => {
 };
 
 describe('the shop settings form', () => {
+  // Owner 2026-12-31: the store counts down to a day, and only the switch opens it.
+  it('the opening day is asked for only while the shop is closed, and goes with opening it', async () => {
+    renderForm();
+    const { ordersOpen, opensOn, opensOnHint, ph } = en.shopSettings;
+    const closed = () => screen.getByRole('checkbox', { name: new RegExp(ordersOpen) });
+    expect(screen.queryByText(opensOn)).toBeNull();
+    fireEvent.click(closed());
+    expect(screen.getByText(opensOnHint)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(opensOn));
+    const days = await screen.findAllByRole('gridcell');
+    fireEvent.click(days.find((d) => !(d as HTMLButtonElement).disabled)!);
+    expect(screen.queryByText(ph.opensOn)).toBeNull();
+    // Open after all: nothing to count down to. Closed again before saving: the day chosen is still there.
+    fireEvent.click(closed());
+    expect(screen.queryByText(opensOnHint)).toBeNull();
+    fireEvent.click(closed());
+    expect(screen.queryByText(ph.opensOn)).toBeNull();
+    save();
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0][1]).toMatchObject({ ordersOpen: false, opensOn: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+  });
+
   it('lists all 27 governorates, a stored one with its fee, the rest off', () => {
     renderForm();
     expect(screen.getAllByTestId('fee-row')).toHaveLength(27);

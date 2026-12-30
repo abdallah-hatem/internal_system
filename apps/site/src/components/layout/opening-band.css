@@ -1,0 +1,34 @@
+/* The countdown to the day the shop starts taking orders: one line on every page, large on the home page. */
+.opening-band { background: var(--red-fill); color: var(--on-red); }
+.opening-band .wrap { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 48px; }
+.opening-title { font-size: 14px; font-weight: 800; line-height: 1.35; }
+.opening-lead { margin-top: 4px; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.opening-clock { flex: none; display: flex; gap: 10px; }
+.opening-clock > span { display: flex; align-items: baseline; gap: 3px; }
+.opening-clock b { min-width: 2ch; font: 800 19px/1 var(--fig); text-align: center; }
+.opening-clock i { font: 700 12px/1 var(--ui); font-style: normal; }
+/* One line on a phone: the words of the units go, the order says them. */
+@media (max-width: 599.98px) {
+  .opening-band:not(.big) .opening-clock { gap: 0; }
+  .opening-band:not(.big) .opening-clock i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .opening-band:not(.big) .opening-clock { direction: ltr; }
+  .opening-band:not(.big) .opening-clock > span { gap: 0; }
+  .opening-band:not(.big) .opening-clock > span + span::before { content: ":"; width: 9px; font: 800 17px/1 var(--fig); text-align: center; }
+}
+
+.big.opening-band .wrap { flex-direction: column; align-items: stretch; justify-content: center; gap: 14px; padding-block: 18px 20px; }
+.big .opening-title { font: 900 27px/1.3 var(--disp); }
+html[lang="en"] .big .opening-title { font: italic 800 34px/1 var(--disp); text-transform: uppercase; }
+.big .opening-clock { gap: 8px; }
+.big .opening-clock > span { flex: 1; flex-direction: column; align-items: center; gap: 7px; padding: 12px 4px 11px; border-radius: 12px; background: var(--steel); color: var(--on-steel); }
+.big .opening-clock b { font-size: 44px; line-height: 0.9; }
+.big .opening-clock i { font-size: 13px; }
+@media (min-width: 900px) {
+  .big.opening-band .wrap { flex-direction: row; align-items: center; justify-content: space-between; gap: 32px; padding-block: 24px; }
+  .big .opening-title { font-size: 36px; }
+  html[lang="en"] .big .opening-title { font-size: 52px; }
+  .opening-lead { font-size: 17px; }
+  .big .opening-clock { gap: 10px; }
+  .big .opening-clock > span { flex: none; width: 116px; padding: 16px 6px 14px; }
+  .big .opening-clock b { font-size: 60px; }
+}
