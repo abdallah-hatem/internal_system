@@ -6,7 +6,7 @@ This server is production. It began on 21 December 2026 as a review copy of the 
 
 | Address | Without a preview key | Intended reviewer |
 | --- | --- | --- |
-| https://sfmotostore.com | Bilingual Coming Soon page | Store key |
+| https://sfmotostore.com | Bilingual Coming Soon page, until the file `/opt/sf/preview/open` opens it to everybody ([Opening the store](deployment.md#opening-the-store)) | Store key |
 | https://admin.sfmotostore.com | Ordinary office sign-in (owner, 2026-12-22) | No key |
 | https://api.sfmotostore.com | HTTP 403, except Claude's connection (`/mcp`, `/oauth/*`, `/.well-known/oauth-*`), which asks for a partner's own login (owner, 2026-12-23) | Staff key and normal endpoint authorization |
 | http://127.0.0.1:18000 | Requires local SSH tunnel | Coolify owner |
@@ -17,7 +17,7 @@ Cloudflare holds three DNS-only A records pointing at the S&F Contabo VPS. The p
 
 The office has no preview key since 2026-12-22: its own login is the lock, and the gateway closes that login to an address for 15 minutes after ten wrong passwords. The public catalogue endpoints stay refused there. The store and API addresses still need a key: open /__preview on that hostname and enter it. The form issues a signed host-only Secure, HttpOnly, SameSite=Strict cookie for 24 hours. For automated checks use X-SF-Preview on each request. Never use keys in URLs, screenshots or shared logs. Clear site data to end access early. Rotate the relevant key in gate.env and recreate the gateway to invalidate existing cookies. Keep the staff key private even when sharing storefront access.
 
-The gateway answers every page and API response with `no-store`. The one exception is built code: a successful `/_next/static/` response is sent as `private, max-age=31536000, immutable`, so a browser keeps it and does not download the office again on every opening (owner, 2026-12-23). The file names carry their contents, so a release brings new names. `check.py` checks both rules.
+The gateway answers every page and API response with `no-store` (an open store: its pages with `no-cache`, and what else the app allows). The exception is built code: a successful `/_next/static/` response is sent as `private, max-age=31536000, immutable`, so a browser keeps it and does not download the office again on every opening (owner, 2026-12-23). The file names carry their contents, so a release brings new names. `check.py` checks both rules.
 
 The local, ignored CONTABO.local.md records the tunnel command and credential locations. The Coolify owner signed in through Edge. Registration and management ports are private. The dedicated SSH key is pinned to the Contabo host. Password SSH is disabled in /etc/ssh/sshd_config.d/00-sf.conf. The sf-ingress systemd unit loads /etc/sf-ingress.nft before Docker. It permits inbound TCP 22/80/443 and UDP 443 plus address configuration and established traffic. Preserve console recovery before changing network or SSH rules.
 

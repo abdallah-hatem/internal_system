@@ -36,7 +36,8 @@ may_release "$status" || exit 0
 [[ ${1:-} != --check ]] || exit 0
 [[ ! -e paused && ! -e failed-"$sha" ]] || exit 0
 [[ $(docker inspect sf-review-db --format '{{range .Mounts}}{{.Name}}{{end}}') == sf-review-postgres ]]
-[[ $(docker exec sf-review-db psql -X -U sf -d sf -Atc "select shop_orders_open from site_settings where id='default'") == f ]]
+# Behind Coming Soon nobody should be able to order. Once the store is open (preview/open), taking orders is the office's own switch.
+[[ -e preview/open || $(docker exec sf-review-db psql -X -U sf -d sf -Atc "select shop_orders_open from site_settings where id='default'") == f ]]
 [[ $(df --output=avail -k /opt/sf | tail -1) -gt 12582912 ]]
 work=$(mktemp -d /opt/sf/release.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT

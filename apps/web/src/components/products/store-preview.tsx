@@ -9,11 +9,10 @@ import type { ShopProductDraft } from '@/shared-contract/shop';
 const subscribe = () => () => {};
 
 /**
- * The address the frame opens. The live store shows visitors Coming Soon, so
- * the office asks its own gateway for a one-minute ticket with the reader's
- * login, and the store lets the frame in with it (deploy/contabo/gate.mjs).
- * With no ticket the page is opened as it is: once the store is public there is
- * no gateway to ask.
+ * The address the frame opens. Until it opens, the live store shows visitors
+ * Coming Soon, so the office asks its own gateway for a one-minute ticket with
+ * the reader's login, and the store lets the frame in with it
+ * (deploy/contabo/gate.mjs). With no ticket the page is opened as it is.
  */
 export async function previewAddress(store: string, page: string): Promise<string> {
   if (!store.startsWith('https:')) return store + page;

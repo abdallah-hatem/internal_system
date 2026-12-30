@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process';
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * The live store answers visitors with Coming Soon, and the product editor
+ * Until it opens, the live store answers visitors with Coming Soon, and the product editor
  * shows the store in a frame (owner 2026-12-22: "the store preview in the
  * product edit is the coming soon page"). The real gateway runs here in front
  * of a stand-in for the API and the store.
@@ -21,6 +21,7 @@ const PAGE = '/en/product-preview?slug=b35-headset';
 let gate: ChildProcess;
 let upstream: http.Server;
 let port = 0;
+let dir = '';
 const profileCalls: string[] = [];
 
 interface Reply { status: number; headers: http.IncomingHttpHeaders; body: string }
@@ -53,7 +54,7 @@ beforeAll(async () => {
   port = (spare.address() as AddressInfo).port;
   await new Promise((r) => spare.close(r));
 
-  const dir = mkdtempSync(path.join(tmpdir(), 'sf-gate-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'sf-gate-'));
   copyFileSync(path.join(ROOT, 'deploy/contabo/soon.html'), path.join(dir, 'soon.html'));
   for (const f of ['sf-moto.svg', 'sf-email-avatar.png', 'hero.png']) writeFileSync(path.join(dir, f), 'x');
   gate = spawn(process.execPath, [path.join(ROOT, 'deploy/contabo/gate.mjs')], {
@@ -91,6 +92,20 @@ describe('the store preview through the gateway', () => {
     const [cookie] = inside.headers['set-cookie']!;
     expect(cookie).toMatch(/; Secure; HttpOnly; SameSite=Strict; Path=\/;/);
     expect((await ask(STORE, PAGE, { headers: { cookie: cookie.split(';')[0] } })).body).toBe(`STORE ${PAGE}`);
+  });
+
+  it('the open store shows the frame the same page, with a ticket or without', async () => {
+    writeFileSync(path.join(dir, 'open'), '');
+    try {
+      const inside = await enter(JSON.parse((await ticketFor('partner')).body).ticket);
+      expect([inside.status, inside.headers.location]).toEqual([303, PAGE]);
+      expect((await enter('0.x')).headers.location).toBe(PAGE);
+      const page = await ask(STORE, PAGE);
+      expect(page.body).toBe(`STORE ${PAGE}`);
+      expect(page.headers['content-security-policy']).toContain(`https://${ADMIN}`);
+    } finally {
+      rmSync(path.join(dir, 'open'));
+    }
   });
 
   it('no login, a dead one, an investor, or a plain GET gets no ticket', async () => {

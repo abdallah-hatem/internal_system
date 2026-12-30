@@ -31,7 +31,8 @@ Push to `prod`, only when the owner says so. The server does the rest:
 1. `sf-release.timer` looks at `prod` every three minutes and runs [release.sh](../deploy/contabo/release.sh).
 2. It does not wait for CI (owner, 2026-12-22) while `/opt/sf/release-now` exists. A CI run that has already failed
    still stops it. Delete that file to wait for CI again.
-3. It stops when a migration in the code is not on the database, when checkout is open, or when the disk is short.
+3. It stops when a migration in the code is not on the database, when the disk is short, or when ordering is
+   open while the store is still behind Coming Soon (once the store is open, ordering is the office's own switch).
 4. Coolify builds and starts `sf-api`, `sf-shop` and `sf-office`, one after another. A failed build gets a second try.
 5. [check.py](../deploy/contabo/check.py) runs read-only checks against the live addresses. If anything fails, the
    apps already switched go back to the previous commit, and `/opt/sf/failed-<commit>` stops a retry of that commit.
@@ -109,8 +110,8 @@ Everything inside the server can say it is well only while the server is on, so 
 2026-12-27: UptimeRobot). It asks **`https://sfmotostore.com/up`** every 5 minutes. The gateway answers that address to
 anybody, before the preview gate: it opens the store's first page, the office's login and the API's shop settings (read from the
 database), and says `store ok / office ok / api ok` with 200, or 503 with the one that is DOWN. The answer is kept 20
-seconds, so asking often costs nothing. The store's own address would not do: while the shop is closed the gateway
-answers it with Coming Soon, whatever is behind.
+seconds, so asking often costs nothing. The store's own address would not do: it says nothing of the office, and behind
+Coming Soon the gateway answers it, whatever is behind.
 
 The monitor: type HTTP(s), that address, 5 minutes, alert after it is down twice in a row, to each partner's email and the
 UptimeRobot app on their phones. A release restarts the store and the office for a few seconds; two in a row does not
@@ -143,14 +144,33 @@ three `sf-practice-*` images, the two DNS records, and the "practice shop" key i
 
 ---
 
+## Opening the store
+
+Two switches, apart from each other (owner, 2026-12-31):
+
+| | What it does | Where |
+|---|---|---|
+| **The store is public** | Coming Soon and the preview key go; anyone can browse, and search engines may list it | the file `/opt/sf/preview/open` on the server |
+| **The shop takes new orders** | checkout opens | the office: Website CMS → Shop |
+
+- To open the store: `touch /opt/sf/preview/open`. The gateway reads it at every request, so it counts at once, with no release.
+  To put Coming Soon back: `rm /opt/sf/preview/open`. Then `cd /opt/sf && python3 check.py`: it checks whichever state it finds.
+- Open, the gateway lets through every page and, of the API, only `/api/v1/public/shop/…` (read, and POST for orders, visits and
+  the like). The office, `api.` and Claude's connection are as they were. It also drops `noindex` (the store's own pages say
+  what is not to be listed), lets Cloudflare keep built code, and refuses to be shown in a frame anywhere but the office.
+- **Install `check.py` and `release.sh` on the server before opening.** The older copies expect Coming Soon, so a release would
+  be put back.
+- The countdown to the first day of ordering is a day in the same Shop settings, and opens nothing by itself
+  ([§24](business/24-public-shop.md)).
+
 ## Opening day: being found on Google
 
 What the store does by itself is in [§24, "Being found on Google"](business/24-public-shop.md). This is what is left for the
 day it opens, in this order. The accounts are the owner's to make. Checked on Google's own help pages 2026-12-27.
 
-1. **Take the store out of hiding.** While it is closed the gateway answers Coming Soon and tells search engines to stay out:
-   `X-Robots-Tag: noindex, nofollow` on every answer (`deploy/contabo/gate.mjs`). Take it off for `sfmotostore.com` only.
-   The office, the API and the practice shop keep it. While it is on, nothing below has any effect. Checks:
+1. **Take the store out of hiding** ("Opening the store", above). Behind Coming Soon the gateway tells search engines to stay
+   out: `X-Robots-Tag: noindex, nofollow` on every answer. The office, the API and the practice shop always keep it. While it is
+   on, nothing below has any effect. `check.py` checks all of this; by hand:
    - `curl -sI https://sfmotostore.com/ar | grep -i robots` prints nothing; the same for `admin.` still prints `noindex`.
    - `https://sfmotostore.com/robots.txt` and `/sitemap.xml` open without the preview key, and the site map lists the products.
    - A product's page opened with a wrong address (`/en/p/nothing`) answers 404, not Coming Soon.

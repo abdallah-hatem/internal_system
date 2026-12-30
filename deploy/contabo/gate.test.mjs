@@ -15,7 +15,7 @@ const ask = (host, path, { method = 'GET', headers = {}, body } = {}) => new Pro
   const req = http.request({ hostname: '127.0.0.1', port, path, method, headers: { host, ...headers } }, async res => {
     let text = '';
     for await (const part of res) text += part;
-    done({ status: res.statusCode, text });
+    done({ status: res.statusCode, text, headers: res.headers });
   });
   req.on('error', fail);
   req.end(body);
@@ -28,7 +28,8 @@ before(async () => {
     seen.push(req.method + ' ' + req.url);
     from.push(req.headers['x-forwarded-for']);
     req.resume();
-    res.writeHead(req.url === broken ? 500 : req.headers['x-test-wrong'] ? 401 : 200).end('behind');
+    // What the app says of its own page: a test asks for it in `x-test-says`.
+    res.writeHead(req.url === broken ? 500 : req.headers['x-test-wrong'] ? 401 : 200, JSON.parse(req.headers['x-test-says'] || '{}')).end('behind');
   });
   const behind = await listen(up);
   const free = http.createServer();
@@ -132,4 +133,68 @@ test('/up is 503 when one of them fails, once what was kept is old', { timeout: 
   assert.deepEqual([down.status, down.text], [503, 'store ok\noffice ok\napi DOWN']);
   assert.equal((await ask(STORE, '/up', { method: 'HEAD' })).status, 503);
   broken = undefined;
+});
+
+// Owner 2026-12-31: the store open to everybody, its ordering another switch. One file on the server is the whole difference.
+test('the open store', async t => {
+  const shop = '/api/v1/public/shop/';
+  const says = headers => ({ headers: { 'x-test-says': JSON.stringify(headers) } });
+  assert.equal((await ask(STORE, '/en')).text, 'soon.html');
+  assert.equal((await ask(STORE, shop + 'products')).status, 403);
+  writeFileSync(join(dir, 'open'), '');
+
+  await t.test('every page answers without a key, and nothing tells a search engine to stay out', async () => {
+    for (const path of ['/', '/en', '/ar/products?q=y30', '/robots.txt', '/sitemap.xml', '/en/product-preview', '/en/account', '/coming-soon.png']) {
+      const page = await ask(STORE, path);
+      assert.deepEqual([page.status, page.text, page.headers['x-robots-tag']], [200, 'behind', undefined], path);
+    }
+    // … unless the page itself says so.
+    assert.equal((await ask(STORE, '/feeds/products-en.xml', says({ 'x-robots-tag': 'noindex' }))).headers['x-robots-tag'], 'noindex');
+    assert.equal((await ask(STORE, '/__preview')).headers.location, '/');
+  });
+
+  await t.test('a browser keeps what the app lets it keep, and never an old page', async () => {
+    const kept = async (path, cache, headers = {}) => (await ask(STORE, path, { headers: { ...says(cache ? { 'cache-control': cache } : {}).headers, ...headers } })).headers['cache-control'];
+    assert.equal(await kept('/_next/static/a.js', 'public, max-age=31536000, immutable'), 'public, max-age=31536000, immutable');
+    assert.equal(await kept('/_next/static/gone.js', 'public, max-age=60', { 'x-test-wrong': '1' }), 'private, no-store');
+    assert.equal(await kept('/images/hero.webp', 'public, max-age=14400'), 'public, max-age=14400');
+    assert.equal(await kept('/en', 's-maxage=60, stale-while-revalidate=31535940'), 'private, no-cache');
+    assert.equal(await kept('/en/checkout', 'private, no-cache, no-store, max-age=0, must-revalidate'), 'private, no-cache, no-store, max-age=0, must-revalidate');
+    assert.equal(await kept('/en/account'), 'private, no-store');
+    assert.equal(await kept(shop + 'products', 'public, s-maxage=60, stale-while-revalidate=120'), 'private, no-store');
+  });
+
+  await t.test('of the API only the shop, and only what a buyer does', async () => {
+    for (const [method, path] of [['GET', 'products?limit=5'], ['GET', 'orders/SF-1/x'], ['POST', 'orders'], ['POST', 'visits'], ['OPTIONS', 'orders']]) {
+      assert.equal((await ask(STORE, shop + path, { method })).text, 'behind', method + ' ' + path);
+    }
+    for (const path of ['/api/v1/customers', '/api/v1/auth/login', '/api/v1/public/website', '/api/v1/public/shop', shop, '/uploads/a.png', '/api/v1/shop/orders',
+      shop + '../../customers', shop + 'x/%2e%2e/%2E%2e/customers', shop + 'x%2f..%2fcustomers', shop + '/products', shop + 'x\\y', '/api/v1/PUBLIC/shop/products']) {
+      const before = seen.length;
+      for (const method of ['GET', 'POST']) assert.equal((await ask(STORE, path, { method })).status, 403, path);
+      assert.equal(seen.length, before, path + ' reached the API');
+    }
+    for (const method of ['PUT', 'PATCH', 'DELETE']) assert.equal((await ask(STORE, shop + 'orders', { method })).status, 403, method);
+  });
+
+  await t.test('nobody else shows it in a frame, and it is always asked for over https', async () => {
+    const { headers } = await ask(STORE, '/en');
+    assert.equal(headers['content-security-policy'], "frame-ancestors 'self' https://admin.sfmotostore.com");
+    assert.equal(headers['x-content-type-options'], 'nosniff');
+    assert.match(headers['strict-transport-security'], /^max-age=\d+$/);
+  });
+
+  await t.test('the office and the API stay as they were', async () => {
+    assert.equal((await ask(ADMIN, '/en/login')).headers['x-robots-tag'], 'noindex, nofollow');
+    assert.equal((await ask(ADMIN, '/en/login', says({ 'cache-control': 'public, max-age=60' }))).headers['cache-control'], 'private, no-store');
+    assert.equal((await ask(ADMIN, shop + 'products')).status, 403);
+    assert.equal((await ask(ADMIN, shop + 'orders', { method: 'POST' })).status, 403);
+    assert.equal((await ask(API, shop + 'products')).status, 403);
+    assert.equal((await ask(API, shop + 'orders', { method: 'POST' })).status, 403);
+    assert.equal((await ask('evil.example', '/')).status, 404);
+  });
+
+  rmSync(join(dir, 'open'));
+  assert.equal((await ask(STORE, '/en')).text, 'soon.html');
+  assert.equal((await ask(STORE, shop + 'orders', { method: 'POST' })).status, 403);
 });

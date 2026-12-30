@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { timingSafeEqual, createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { BlockList, isIP } from 'node:net';
 
 const store = 'sfmotostore.com';
@@ -13,6 +13,9 @@ const soon = readFileSync(PREVIEW_DIR+'/soon.html');
 const icon = readFileSync(PREVIEW_DIR+'/sf-moto.svg');
 const apple = readFileSync(PREVIEW_DIR+'/sf-email-avatar.png');
 const hero = readFileSync(PREVIEW_DIR+'/hero.png');
+// Is the store open to everybody? (owner 2026-12-31) A file on the server says so: making it takes Coming Soon away at once, and
+// taking it away brings Coming Soon back (docs/deployment.md, "Opening the store"). Taking orders is another switch, in the office.
+const isPublic = () => existsSync(PREVIEW_DIR+'/open');
 const equal = (a,b) => typeof a === 'string' && Buffer.byteLength(a) === b.length &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -97,6 +100,15 @@ http.createServer(async (req,res) => {
     res.end(body);
   }
   const host = req.headers.host;
+  const open = host === store && isPublic();
+  if (open) {
+    // The store says itself what a search engine may keep. Only the office shows it in a frame.
+    res.removeHeader('X-Robots-Tag');
+    res.setHeader('Referrer-Policy','same-origin');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Strict-Transport-Security','max-age=31536000');
+    res.setHeader('Content-Security-Policy',"frame-ancestors 'self' https://"+admin);
+  }
   if (![store,admin,api].includes(host) || !req.url.startsWith('/')) return send(404);
   if ((host === store || host === admin) && ['/sf-moto.svg','/favicon.ico'].includes(req.url)) return send(200, icon, 'image/svg+xml');
   if (host === store && req.url === '/images/sf-email-avatar.png') return send(200, apple, 'image/png');
@@ -112,11 +124,11 @@ http.createServer(async (req,res) => {
   const [exp,sig] = (cookies.find(c=>c.startsWith(name)) || '').slice(name.length).split('.');
   const now = Math.floor(Date.now()/1000);
   const valid = equal(req.headers['x-sf-preview'],key);
-  if (host === admin && req.url === '/__preview') {
+  if ((host === admin || open) && req.url === '/__preview') {
     res.setHeader('Location','/');
     return send(302);
   }
-  // The product editor shows the store in a frame, and the store still answers visitors with Coming Soon.
+  // The product editor shows the store in a frame, also while the store answers visitors with Coming Soon.
   if (host === admin && req.url === '/__store-ticket') {
     if (req.method !== 'POST') return send(405);
     if (!/^Bearer \S+$/.test(req.headers.authorization || '')) return send(401);
@@ -170,17 +182,19 @@ http.createServer(async (req,res) => {
     if (registered.length >= 30) return send(429);
     registered.push(Date.now());
   }
-  if (host !== admin && !claude && !valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
+  if (host !== admin && !open && !claude && !valid && !returning && !(Number(exp)>now && equal(sig,sign(exp)))) {
     if (host !== store || !['GET','HEAD'].includes(req.method) || req.url.startsWith('/api/')) return send(403);
     if (req.url === '/coming-soon.png') return send(200,hero,'image/png');
     return send(200,soon,'text/html; charset=utf-8');
   }
   const backend = host===api || req.url.startsWith('/api/v1/') || req.url.startsWith('/uploads/');
-  if (backend && host===store && !/^\/api\/v1\/public\/shop\/(config|categories|products)([/?]|$)/.test(req.url)) return send(403);
+  // Of the API the store's own address leads to the shop's part, and until it is open only to what a page reads.
+  const shop = open ? /^\/api\/v1\/public\/shop\/[^/]/ : /^\/api\/v1\/public\/shop\/(config|categories|products)([/?]|$)/;
+  if (backend && host===store && (!shop.test(req.url) || /\.\.|\/\/|\\|%2e|%2f|%5c/i.test(path))) return send(403);
   // The catalogue is not public yet. The office reads only its banner pictures from here.
   if (backend && host===admin && !valid && /^\/api\/v1\/+public(\/|$)/i.test(path) &&
       !(['GET','HEAD'].includes(req.method) && /^\/api\/v1\/public\/shop\/banners\/[^/]+(\/[^/.]+)*$/.test(path))) return send(403);
-  if (backend && !['GET','HEAD','OPTIONS'].includes(req.method) &&
+  if (backend && !['GET','HEAD','OPTIONS',...(open ? ['POST'] : [])].includes(req.method) &&
       (host===store || /\/public\/shop/i.test(req.url))) return send(403);
   const login = backend && req.method === 'POST' && (/\/auth\/(portal\/)?login\/?$/i.test(path) || path === '/oauth/authorize');
   // The proxy in front adds the caller's own address last; anything before it is the caller's claim.
@@ -205,11 +219,15 @@ http.createServer(async (req,res) => {
     if (login && up.statusCode !== 401) {
       const left = recent(ip); left.splice(left.indexOf(tried),1); wrong.set(ip,left);
     }
+    const keep = up.headers['cache-control'] || '';
     delete up.headers['cache-control'];
     // Built code carries its contents in its name, so a browser may keep it for good. Without
     // this the office fetched all of itself again on every opening (owner 2026-12-23).
-    if (!backend && up.statusCode === 200 && path.startsWith('/_next/static/')) res.setHeader('Cache-Control','private, max-age=31536000, immutable');
-    delete up.headers['x-robots-tag'];
+    if (!backend && up.statusCode === 200 && path.startsWith('/_next/static/')) res.setHeader('Cache-Control',(open ? 'public' : 'private')+', max-age=31536000, immutable');
+    // The rest of an open store as the app says. What it allows a cache of its own (s-maxage) is asked for again each time: there
+    // is none here, and a browser would show an old price, or "closed" after the shop has opened.
+    else if (open && !backend && up.statusCode < 400 && keep) res.setHeader('Cache-Control',/s-maxage/.test(keep) ? 'private, no-cache' : keep);
+    if (!open) delete up.headers['x-robots-tag'];
     const next = (target, seconds) => {
       const end = now + seconds;
       const value = end+'.'+sign('return|'+target+'|'+end);
@@ -217,7 +235,8 @@ http.createServer(async (req,res) => {
       up.headers['set-cookie'] = [...(up.headers['set-cookie'] || []), cookie];
     };
     const location = up.headers.location || '';
-    if (host === store && path === '/api/account/start' && req.method === 'POST' && up.statusCode === 303) {
+    if (open) ; // No pass to carry over a sign-in.
+    else if (host === store && path === '/api/account/start' && req.method === 'POST' && up.statusCode === 303) {
       if (location.startsWith('https://accounts.google.com/')) next('/api/account/google',600);
       if (location.startsWith('https://appleid.apple.com/')) next('/api/account/apple',600);
     } else if (callback && up.statusCode === 303 && location.startsWith('https://'+store+'/')) {
