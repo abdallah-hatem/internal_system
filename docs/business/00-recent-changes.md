@@ -13,6 +13,11 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Samples at a shop more than 10 days need attention** — 2026-12-30, owner ("Needs attention should include samples that
+been at shop for more than 10 days … and do i get notified"). A new line in the dashboard's Needs attention, there until
+the shop decides, and the partners' one reminder now goes on the same day instead of after 14 (§4, §12). GUESS: one limit
+for both, so the dashboard and the alert never disagree.
+
 **Sales opens on partially paid orders and samples together** — 2026-12-30, owner ("need a new filter partially paid and
 samples and should be the default filter"). A new choice in the status filter, and what the tab opens on instead of
 Partially paid alone; every other choice is unchanged. A confirmed order nobody has paid anything on is under "Confirmed +

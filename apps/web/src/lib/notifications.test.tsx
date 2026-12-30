@@ -163,7 +163,7 @@ describe('where a notification the API actually raises takes you', () => {
     expect(href('LOW_STOCK_DETECTED', { products: [{ productId: 'x' }] })).toBe('/inventory');
   });
 
-  it('samples at a shop for 14 days (SAMPLES_REMINDER, §4) open that order on Sales', () => {
+  it('samples at a shop too long (SAMPLES_REMINDER, §4) open that order on Sales', () => {
     expect(href('SAMPLES_REMINDER', { orderId: 'o-1', customerId: 'c-1' })).toBe('/sales?order=o-1');
     // The push's tap asks the same mapping, so the phone opens the same order.
     expect(pushLanding({ event: 'SAMPLES_REMINDER', orderId: 'o-1' })).toBe('/sales?order=o-1');

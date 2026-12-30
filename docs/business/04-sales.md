@@ -338,11 +338,13 @@ Motors (2). Record what the shops decided — bought, returned or written off �
 (`common/unsold-stock.ts`, the cycle's projection and the cycle comparison) count units at shops as **unsold**, at
 the cost they left at — never as sold.
 
-**The reminder.** DECIDED (owner): **14 days after samples were left** and while they are still at the shop, every
-active core partner gets "Samples at <shop> for 14 days" (`SAMPLES_AT_SHOP_REMINDER`, en + ar in
+**The reminder.** DECIDED (owner; 10 days since 2026-12-30, 14 before): once samples have been at a shop **more than 10
+days** (from the 11th Cairo day) and while they are still there, every active core partner gets "Samples at <shop> for
+<n> days", n being how long they have really been there (`SAMPLES_AT_SHOP_REMINDER`, en + ar in
 `common/notification-messages.ts`, with the units and the order on the push's second line), linking to the order
 (`/sales?order=<id>`, which opens it). Once per order, ever: `samples_reminded_at` is claimed by an update only one run
-can win. Never before the 14th Cairo day, never for decided samples. It rides the daily job: the `@Cron` in
+can win. Never before the 11th Cairo day, never for decided samples. The dashboard's Needs attention
+lists them from the same day until the shop decides (§12). It rides the daily job: the `@Cron` in
 `OverdueScheduler`, or `GET /jobs/overdue-payments` run by hand. Through `NotificationsService`, so it is
 pushed to phones too (§10).
 - GUESS: a partner who joins after the reminder went out is not told again (once per order, not per partner — unlike

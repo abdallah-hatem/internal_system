@@ -77,8 +77,12 @@ export function isSamplesStatus(status: string): boolean {
  */
 export const SAMPLES_WRITTEN_OFF_CATEGORY = 'samples_written_off';
 
-/** Days after samples were left that every partner is reminded (DECIDED). */
-export const SAMPLES_REMINDER_DAYS = 14;
+/**
+ * How long samples may stay at a shop before someone should ask: once it is
+ * more than this many days, the dashboard's Needs attention lists them and
+ * every partner is told (owner 2026-12-30; the reminder was 14 days before).
+ */
+export const SAMPLES_LONG_DAYS = 10;
 
 /** The day `days` after `day`, both YYYY-MM-DD. */
 export function addDays(day: string, days: number): string {
@@ -87,9 +91,20 @@ export function addDays(day: string, days: number): string {
     .slice(0, 10);
 }
 
-/** The Cairo day the reminder for samples left at `leftAt` is due. */
+/**
+ * The Cairo day the reminder for samples left at `leftAt` is due: the first
+ * one on which they have been there more than `SAMPLES_LONG_DAYS` days.
+ */
 export function samplesReminderDay(leftAt: Date | string): string {
-  return addDays(businessDay(leftAt), SAMPLES_REMINDER_DAYS);
+  return addDays(businessDay(leftAt), SAMPLES_LONG_DAYS + 1);
+}
+
+/** Whether samples left at `leftAt` have been at the shop too long by now. */
+export function samplesLongAtShop(
+  leftAt: Date | string,
+  now = new Date(),
+): boolean {
+  return samplesReminderDay(leftAt) <= businessDay(now);
 }
 
 /** Whole Cairo days since the samples were left (0 on the day itself). */
@@ -107,21 +122,20 @@ export interface ReminderCandidate {
 }
 
 /**
- * The samples orders whose reminder is due now: still open, left 14 or more
- * Cairo days ago, and never reminded. Once per order, ever — a decided order
+ * The samples orders whose reminder is due now: still open, at the shop more
+ * than `SAMPLES_LONG_DAYS` Cairo days, and never reminded. Once per order, ever — a decided order
  * is never reminded, and one reminded is never reminded again.
  */
 export function samplesRemindersDue<T extends ReminderCandidate>(
   orders: readonly T[],
   now = new Date(),
 ): T[] {
-  const today = businessDay(now);
   return orders.filter(
     (o) =>
       o.status === SAMPLES_OPEN_STATUS &&
       o.samplesLeftAt !== null &&
       o.samplesRemindedAt === null &&
-      samplesReminderDay(o.samplesLeftAt) <= today,
+      samplesLongAtShop(o.samplesLeftAt, now),
   );
 }
 

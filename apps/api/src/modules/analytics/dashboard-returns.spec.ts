@@ -1,6 +1,8 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; the rows here are built by hand
 import { Prisma } from '@prisma/client';
 import { AnalyticsService } from './analytics.service';
+import { businessToday } from '../../common/dates';
+import { addDays } from '../../common/samples';
 
 /**
  * A sale return is counted once on the dashboard (§5, §9).
@@ -126,7 +128,9 @@ describe('a sale return on the dashboard', () => {
 });
 
 describe('samples at shops on the dashboard payload (Stock tile, 2026-12-01)', () => {
-  const withDraws = (draws: { qty: number; unitCostEgp: number }[]) => {
+  const withDraws = (
+    draws: { qty: number; unitCostEgp: number; daysAgo?: number }[],
+  ) => {
     const base = db([], 0, 0);
     const proxy = new Proxy(base, {
       get: (t, k: string) =>
@@ -146,6 +150,16 @@ describe('samples at shops on the dashboard payload (Stock tile, 2026-12-01)', (
                         qty: D(d.qty),
                         unitCostEgp: D(d.unitCostEgp),
                         inventoryBatchId: `b${i}`,
+                        saleItem: {
+                          saleOrder: {
+                            id: `o${i}`,
+                            orderNo: `ORD-${i}`,
+                            samplesLeftAt: new Date(
+                              `${addDays(businessToday(), -(d.daysAgo ?? 0))}T10:00:00Z`,
+                            ),
+                            customer: { displayName: `Shop ${i}` },
+                          },
+                        },
                       }))
                     : [],
                 ),
@@ -161,6 +175,25 @@ describe('samples at shops on the dashboard payload (Stock tile, 2026-12-01)', (
       { qty: 1, unitCostEgp: 984.17 },
     ]);
     expect(data).toMatchObject({ atShopsUnits: 2, atShopsValueEgp: 1584.42 });
+    // Left today: at a shop, and nothing to chase yet.
+    expect(data.samplesTooLong).toMatchObject({ units: 0, first: null });
+  });
+
+  it('those there more than 10 days are named apart, the longest first (2026-12-30)', async () => {
+    const { data } = await withDraws([
+      { qty: 4, unitCostEgp: 1, daysAgo: 10 },
+      { qty: 118, unitCostEgp: 1, daysAgo: 19 },
+      { qty: 4, unitCostEgp: 1, daysAgo: 73 },
+    ]);
+    expect(data).toMatchObject({
+      atShopsUnits: 126,
+      samplesTooLong: {
+        units: 122,
+        orders: 2,
+        moreThanDays: 10,
+        first: { orderId: 'o2', shop: 'Shop 2', days: 73 },
+      },
+    });
   });
 
   it('none out: zero and zero, never absent', async () => {

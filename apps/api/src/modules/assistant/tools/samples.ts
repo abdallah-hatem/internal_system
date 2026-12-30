@@ -18,6 +18,7 @@ import { pageSize } from '../../../common/dto/pagination.dto';
 import { DEFAULT_MARKUP_PCT } from '../../../common/default-price';
 import {
   planSamplesConversion,
+  SAMPLES_LONG_DAYS,
   SAMPLES_OPEN_STATUS,
 } from '../../../common/samples';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -538,7 +539,7 @@ export function registerSamplesTools(
               ? `; price noted ${formatMoney(l.notedPrice)} ${CURRENCY}`
               : ''),
         ),
-        `The units leave the shelf now; their landed cost is ${formatMoney(seen.cost)} ${CURRENCY}. A reminder goes to every partner after 14 days if the shop has not decided.`,
+        `The units leave the shelf now; their landed cost is ${formatMoney(seen.cost)} ${CURRENCY}. A reminder goes to every partner after ${SAMPLES_LONG_DAYS} days if the shop has not decided.`,
       ].join('\n'),
       data: {
         customer: plan.customer,

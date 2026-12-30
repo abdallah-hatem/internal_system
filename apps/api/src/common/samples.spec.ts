@@ -9,6 +9,7 @@ import {
   planSampleLines,
   planSamplesConversion,
   planSamplesReturn,
+  samplesLongAtShop,
   samplesReminderDay,
   samplesRemindersDue,
   splitSampleAllocations,
@@ -385,7 +386,7 @@ describe('splitSampleAllocations — which units are bought, which come back', (
   });
 });
 
-describe('the 14-day reminder', () => {
+describe('the reminder, once there more than 10 days', () => {
   // Left at 10:00 Cairo on 2026-10-01.
   const leftAt = new Date(
     startOfBusinessDay('2026-10-01').getTime() + 10 * 3_600_000,
@@ -402,12 +403,14 @@ describe('the 14-day reminder', () => {
   const at = (day: string, hour = 7) =>
     new Date(startOfBusinessDay(day).getTime() + hour * 3_600_000);
 
-  it('is due on the 14th Cairo day after they were left, not the 13th', () => {
-    expect(samplesReminderDay(leftAt)).toBe('2026-10-15');
-    expect(samplesRemindersDue([order()], at('2026-10-14', 23))).toHaveLength(
+  it('is due once they have been there more than 10 Cairo days: the 11th, not the 10th', () => {
+    expect(samplesReminderDay(leftAt)).toBe('2026-10-12');
+    expect(samplesRemindersDue([order()], at('2026-10-11', 23))).toHaveLength(
       0,
     );
-    expect(samplesRemindersDue([order()], at('2026-10-15', 0))).toHaveLength(1);
+    expect(samplesLongAtShop(leftAt, at('2026-10-11', 23))).toBe(false);
+    expect(samplesRemindersDue([order()], at('2026-10-12', 0))).toHaveLength(1);
+    expect(samplesLongAtShop(leftAt, at('2026-10-12', 0))).toBe(true);
     expect(samplesRemindersDue([order()], at('2026-11-30'))).toHaveLength(1);
   });
 
@@ -446,9 +449,9 @@ describe('the 14-day reminder', () => {
           startOfBusinessDay(day).getTime() + hour * 3_600_000 + 60_000,
         );
         const due = samplesReminderDay(left);
-        // 14 days later at the same hour is due; one day before is not.
+        // The 11th day is due; a minute before it is not.
         const later = new Date(startOfBusinessDay(due).getTime() + 60_000);
-        expect(daysAtShop(left, later)).toBe(14);
+        expect(daysAtShop(left, later)).toBe(11);
         const before = new Date(startOfBusinessDay(due).getTime() - 60_000);
         expect(
           samplesRemindersDue([order({ samplesLeftAt: left })], before),

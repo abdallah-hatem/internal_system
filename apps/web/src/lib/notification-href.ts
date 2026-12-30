@@ -77,7 +77,7 @@ export function notificationHref(
     case 'ORDER_CANCELLED':
       return payload.orderId ? `/sales?order=${payload.orderId}` : '/sales';
 
-    // Samples at a shop for 14 days (§4): the order itself, opened on Sales.
+    // Samples at a shop for more than 10 days (§4): the order itself, opened on Sales.
     case 'SAMPLES_REMINDER':
       return payload.orderId ? `/sales?order=${payload.orderId}` : '/sales';
 

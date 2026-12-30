@@ -1,7 +1,13 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Decimal is a value type, not data access; quantities and costs must not become floats
 import { Prisma } from '@prisma/client';
 
-import { assertNoSamplesOut, SAMPLES_OPEN_STATUS } from './samples';
+import {
+  assertNoSamplesOut,
+  daysAtShop,
+  SAMPLES_LONG_DAYS,
+  SAMPLES_OPEN_STATUS,
+  samplesLongAtShop,
+} from './samples';
 import type { SampleDrawForMove } from './stock-transfers';
 
 /**
@@ -182,6 +188,40 @@ function valueOf(draws: Awaited<ReturnType<typeof openSampleDraws>>) {
       (s, d) => s.add(new Prisma.Decimal(d.qty).mul(d.unitCostEgp)),
       new Prisma.Decimal(0),
     ),
+  };
+}
+
+/**
+ * Samples at shops too long (`samplesLongAtShop`), for the dashboard's Needs
+ * attention (§12, owner 2026-12-30): how many units on how many orders, and
+ * the order that has been out longest.
+ */
+export async function samplesTooLongAtShops(db: Db, now = new Date()) {
+  const late = (await openSampleDraws(db, {})).filter((d) => {
+    const { samplesLeftAt } = d.saleItem.saleOrder;
+    return samplesLeftAt !== null && samplesLongAtShop(samplesLeftAt, now);
+  });
+  const orders = [
+    ...new Map(
+      late.map((d) => [d.saleItem.saleOrder.id, d.saleItem.saleOrder]),
+    ).values(),
+  ].sort(
+    (a, b) =>
+      a.samplesLeftAt!.getTime() - b.samplesLeftAt!.getTime() ||
+      a.orderNo.localeCompare(b.orderNo),
+  );
+  return {
+    units: Number(valueOf(late).units),
+    orders: orders.length,
+    /** The limit they are over, so the screen says the server's number. */
+    moreThanDays: SAMPLES_LONG_DAYS,
+    first: orders[0]
+      ? {
+          orderId: orders[0].id,
+          shop: orders[0].customer.displayName,
+          days: daysAtShop(orders[0].samplesLeftAt!, now),
+        }
+      : null,
   };
 }
 

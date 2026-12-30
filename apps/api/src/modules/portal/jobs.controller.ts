@@ -69,7 +69,7 @@ export class JobsController {
     const result = await this.plans.notifyOverdue();
     // A friend's overdue instalment rides the same morning call (§18).
     const lenders = await this.lenders.notifyOverdue();
-    // Samples left at a shop for 14 days (§4, samples at shops, 2026-10-18)
+    // Samples left at a shop for more than 10 days (§4, samples at shops, 2026-10-18)
     // ride it too.
     const samples = await this.sales.notifySamplesReminders();
     // Pieces nobody knows the fate of yet (§1, 2026-12-30).

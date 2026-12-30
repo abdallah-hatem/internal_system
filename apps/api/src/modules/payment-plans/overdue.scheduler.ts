@@ -35,7 +35,7 @@ export class OverdueScheduler {
         await this.plans.notifyOverdue();
       // A friend's plan (§18) is checked by the same job.
       const lent = await this.lenders.notifyOverdue();
-      // Samples at a shop for 14 days (§4, samples at shops) — same job.
+      // Samples at a shop for more than 10 days (§4, samples at shops) — same job.
       const samples = await this.sales.notifySamplesReminders();
       // Pieces nobody knows the fate of yet (§1, 2026-12-30) — same job.
       const missing = await this.missing.remind();

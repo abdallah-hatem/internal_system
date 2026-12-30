@@ -157,6 +157,49 @@ describe('Needs attention lists what the server says needs doing', () => {
     }
   });
 
+  const samplesTooLong = (units: number, orders = 1, over = {}) => ({
+    units, orders, moreThanDays: 10, first: { orderId: 'o-6', shop: 'Nile Motors', days: 73, ...over },
+  });
+
+  it('samples at a shop too long: how many, where, for how long, and one order opens itself (owner 2026-12-30)', async () => {
+    answers.dash = { ...NOTHING, samplesTooLong: samplesTooLong(118) };
+    answers.collect = CLEAR;
+    page();
+    const el = await screen.findByTestId('attention-samples');
+    expect(attention().contains(el)).toBe(true);
+    expect(title('attention-samples')).toBe('118 samples at shops for more than 10 days');
+    expect(within(el).getByTestId('attention-sub').textContent).toBe('Nile Motors · 73 days');
+    expect(el.getAttribute('href')).toBe('/sales?order=o-6');
+    expect(screen.getByTestId('attention-count').textContent).toBe('1');
+    expect(screen.queryByText('Nothing needs attention')).toBeNull();
+  });
+
+  it('several orders too long: which to start with, and it opens Sales on Samples; Arabic counts in Arabic', async () => {
+    answers.dash = { ...KPIS, samplesTooLong: samplesTooLong(122, 2) };
+    page();
+    await screen.findByTestId('attention-samples');
+    expect(within(screen.getByTestId('attention-samples')).getByTestId('attention-sub').textContent).toBe('Start with Nile Motors · 73 days');
+    expect(screen.getByTestId('attention-samples').getAttribute('href')).toBe('/sales?status=SAMPLES');
+    expect(screen.getByTestId('attention-count').textContent).toBe('4');
+    cleanup();
+    answers.dash = { ...KPIS, samplesTooLong: samplesTooLong(1, 1, { days: 11 }) };
+    page('ar');
+    await screen.findByTestId('attention-samples');
+    expect(title('attention-samples')).toContain('قطعة واحدة عند المحلات كعينات منذ أكثر من 10 أيام');
+    expect(within(screen.getByTestId('attention-samples')).getByTestId('attention-sub').textContent).toContain('11 يوماً');
+  });
+
+  it('no samples too long, or an API that does not say: no line, and nothing claimed', async () => {
+    for (const samples of [undefined, { units: 0, orders: 0, moreThanDays: 10, first: null }]) {
+      answers.dash = { ...NOTHING, samplesTooLong: samples };
+      answers.collect = CLEAR;
+      page();
+      await screen.findByText('Nothing needs attention');
+      expect(screen.queryByTestId('attention-samples')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('a debt in a currency with no rate still needs attention, though it adds nothing to the pounds', async () => {
     answers.dash = { ...NOTHING, owedToLenders: { lines: [{ currency: 'HKD', owed: '1000.00', rateToEgp: null, owedEgp: null }], totalEgp: '0.00', missingRate: true } };
     answers.collect = CLEAR;

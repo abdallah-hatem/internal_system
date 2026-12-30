@@ -213,7 +213,7 @@ export const NOTIFICATION_MESSAGES = {
     },
   },
 
-  // Samples still at a shop 14 days after they were left (§4, samples at
+  // Samples still at a shop more than 10 days after they were left (§4, samples at
   // shops, owner 2026-10-18), from the same daily job; once per order.
   SAMPLES_AT_SHOP_REMINDER: {
     en: {

@@ -34,7 +34,7 @@ import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import {
   TrendingUp, Package, AlertTriangle, DollarSign,
-  Activity, PackageSearch, Route, Wallet, Clock, Receipt, Banknote, HandCoins,
+  Activity, PackageSearch, Route, Wallet, Clock, Receipt, Banknote, HandCoins, Store,
   type IconComponent, ArrowRight } from '@/components/ui/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────
@@ -65,6 +65,13 @@ interface DashboardData {
     pieces: number;
     records: number;
     first: { cycleId: string; cycleCode: string; product: string; productAr?: string | null } | null;
+  };
+  /** Samples at shops longer than the server's limit, and the order out longest (§12, owner 2026-12-30). */
+  samplesTooLong?: {
+    units: number;
+    orders: number;
+    moreThanDays: number;
+    first: { orderId: string; shop: string; days: number } | null;
   };
   /**
    * The profit inside that cash, and the rest still to come with what is owed
@@ -527,9 +534,35 @@ export default function DashboardPage() {
     };
   };
 
+  /**
+   * Samples at shops too long: somebody should ask what the shop decided
+   * (§12, owner 2026-12-30). One order opens itself; several open the Sales
+   * list on Samples.
+   */
+  const samplesItem = (): AttentionSlot => {
+    const { units = 0, orders = 0, moreThanDays = 0, first = null } = data.samplesTooLong ?? {};
+    if (!first || !(units > 0)) return null;
+    const what = () => (
+      <>
+        <LatinText>{first.shop}</LatinText> · {ta('samplesDays', { count: first.days, n: formatNumber(first.days) })}
+      </>
+    );
+    const href = orders > 1 ? '/sales?status=SAMPLES' : `/sales?order=${encodeURIComponent(first.orderId)}`;
+    return {
+      testId: 'attention-samples',
+      icon: Store,
+      tone: 'warning',
+      title: ta('samples', { count: units, n: formatNumber(units, { maximumFractionDigits: 3 }), days: formatNumber(moreThanDays) }),
+      sub: orders > 1 ? ta.rich('samplesFirst', { what }) : what(),
+      action: ta('samplesAction'),
+      href: tileHref('revenue', role) ? href : null,
+    };
+  };
+
   const slots: AttentionSlot[] = dashData
     ? [
         missingItem(),
+        samplesItem(),
         attentionItem(
           'lowStockAlerts',
           ta('lowStock', { count: Number(data.lowStockAlerts), n: formatNumber(data.lowStockAlerts) }),

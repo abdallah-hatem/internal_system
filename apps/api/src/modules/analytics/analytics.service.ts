@@ -51,7 +51,11 @@ import {
   DAMAGED_IN_STORAGE_CATEGORY,
   stockDamageWhere,
 } from '../../common/stock-damage';
-import { cycleUnitsAtShops, unitsAtShopsValue } from '../../common/samples-out';
+import {
+  cycleUnitsAtShops,
+  samplesTooLongAtShops,
+  unitsAtShopsValue,
+} from '../../common/samples-out';
 import { SAMPLES_WRITTEN_OFF_CATEGORY } from '../../common/samples';
 import {
   exchangeDifferenceEgp,
@@ -1393,6 +1397,8 @@ export class AnalyticsService {
         lowStockAlerts,
         /** Pieces marked missing with no answer yet, and the longest one (§1). */
         missingGoods: await missingToAnswer(this.prisma),
+        /** Samples at shops more than 10 days, and the longest order (§12). */
+        samplesTooLong: await samplesTooLongAtShops(this.prisma),
         totalCustomers,
         totalProducts,
         /**

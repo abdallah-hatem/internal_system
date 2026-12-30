@@ -19,7 +19,10 @@ import {
   loadStatementSource,
 } from '../../common/customer-statement';
 import { samplesWrittenOffEgp } from '../../common/cycle-losses';
-import { unitsAtShopsByProduct } from '../../common/samples-out';
+import {
+  samplesTooLongAtShops,
+  unitsAtShopsByProduct,
+} from '../../common/samples-out';
 import { businessDay, businessToday } from '../../common/dates';
 import { addDays } from '../../common/samples';
 
@@ -1064,7 +1067,7 @@ suite('samples at shops against Postgres', () => {
 
   // ─── The reminder ───────────────────────────────────────────────────
 
-  it('the reminder goes once, 14 days after the samples were left, to every core partner — not before, not twice, not for decided samples', async () => {
+  it('the reminder goes once, when the samples have been left more than 10 days, to every core partner — not before, not twice, not for decided samples', async () => {
     const { product } = await stocked([{ qty: 9, cost: 100, daysAgo: 40 }]);
     const s = await shop();
     const today = businessToday();
@@ -1072,14 +1075,14 @@ suite('samples at shops against Postgres', () => {
       s.id,
       [{ productId: product.id, quantity: 1, unitPrice: 1 }],
       {
-        orderedOn: addDays(today, -14),
+        orderedOn: addDays(today, -11),
       },
     );
     const early = await leave(
       s.id,
       [{ productId: product.id, quantity: 1, unitPrice: 1 }],
       {
-        orderedOn: addDays(today, -13),
+        orderedOn: addDays(today, -10),
       },
     );
     const decided = await leave(
@@ -1102,7 +1105,7 @@ suite('samples at shops against Postgres', () => {
     expect(about(due.data.id)).toHaveLength(1);
     expect(about(due.data.id)[0].event).toMatchObject({
       code: 'SAMPLES_AT_SHOP_REMINDER',
-      params: { shop: s.displayName, days: 14 },
+      params: { shop: s.displayName, days: 11 },
     });
     expect(about(due.data.id)[0].userIds).toContain(actor);
     expect(about(early.data.id)).toHaveLength(0);
@@ -1110,6 +1113,57 @@ suite('samples at shops against Postgres', () => {
 
     await sales.notifySamplesReminders();
     expect(about(due.data.id)).toHaveLength(1);
+  });
+
+  it('the reminder says how long they have really been there, when the order was entered late', async () => {
+    const { product } = await stocked([{ qty: 2, cost: 100, daysAgo: 40 }]);
+    const s = await shop();
+    const late = await leave(
+      s.id,
+      [{ productId: product.id, quantity: 1, unitPrice: 1 }],
+      { orderedOn: addDays(businessToday(), -19) },
+    );
+    notified.length = 0;
+    await sales.notifySamplesReminders();
+    const mine = notified.filter(
+      (n) => n.event.payload?.orderId === late.data.id,
+    );
+    expect(mine).toHaveLength(1);
+    expect(mine[0].event.params).toMatchObject({ days: 19 });
+  });
+
+  it('needs attention: samples there more than 10 days, still there once reminded, gone once decided', async () => {
+    const { product } = await stocked([{ qty: 9, cost: 100, daysAgo: 400 }]);
+    const s = await shop();
+    const today = businessToday();
+    const out = (quantity: number, daysAgo: number) =>
+      leave(s.id, [{ productId: product.id, quantity, unitPrice: 1 }], {
+        orderedOn: addDays(today, -daysAgo),
+      });
+    const before = await samplesTooLongAtShops(prisma);
+
+    // Exactly 10 days is not more than 10.
+    await out(1, 10);
+    expect(await samplesTooLongAtShops(prisma)).toEqual(before);
+
+    const eleven = await out(2, 11);
+    // Older than anything another test leaves, so it is the one to start with.
+    const oldest = await out(3, 390);
+    const now = await samplesTooLongAtShops(prisma);
+    expect(now).toEqual({
+      units: before.units + 5,
+      orders: before.orders + 2,
+      moreThanDays: 10,
+      first: { orderId: oldest.data.id, shop: s.displayName, days: 390 },
+    });
+
+    // Being told once does not take it off the list: nobody has asked yet.
+    await sales.notifySamplesReminders();
+    expect(await samplesTooLongAtShops(prisma)).toEqual(now);
+
+    await sales.returnSamples(oldest.data.id, actor);
+    await sales.returnSamples(eleven.data.id, actor);
+    expect(await samplesTooLongAtShops(prisma)).toEqual(before);
   });
 
   it('the same leave saved twice (a double click) leaves the samples once', async () => {

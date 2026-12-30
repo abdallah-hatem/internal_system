@@ -86,7 +86,6 @@ import {
   samplesReminderDay,
   samplesRemindersDue,
   SAMPLES_OPEN_STATUS,
-  SAMPLES_REMINDER_DAYS,
 } from '../../common/samples';
 import { samplesAtShop } from '../../common/samples-out';
 
@@ -3704,9 +3703,10 @@ export class SalesService {
   }
 
   /**
-   * The samples reminder (DECIDED, owner 2026-10-18): 14 days after samples
-   * were left and while they are still at the shop, every active core
-   * partner is told "Samples at <shop> for 14 days", linking to the order.
+   * The samples reminder (DECIDED, owner 2026-10-18; 10 days since
+   * 2026-12-30): once samples have been at a shop more than
+   * `SAMPLES_LONG_DAYS` days, every active core partner is told "Samples at
+   * <shop> for <n> days", linking to the order.
    * Once per order, ever: the order records when it was sent
    * (`samplesRemindedAt`), claimed by an update that only one run can win, so
    * the morning job and a `@Cron` on a long-lived host never both send it.
@@ -3764,7 +3764,9 @@ export class SalesService {
         code: 'SAMPLES_AT_SHOP_REMINDER',
         params: {
           shop: order.customer.displayName,
-          days: SAMPLES_REMINDER_DAYS,
+          // How long they have been there, which is more than the limit when
+          // the order was entered late.
+          days: daysAtShop(order.samplesLeftAt!, now),
           order: order.orderNo,
           units,
         },

@@ -401,7 +401,7 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
     });
   });
 
-  it('samples at a shop for 14 days ride the same call — no cron of their own (§4)', async () => {
+  it('samples at a shop too long ride the same call — no cron of their own (§4)', async () => {
     process.env.CRON_SECRET = 'right-secret';
     const { jobs, sales } = controller();
     const res = await jobs.overduePayments('Bearer right-secret');
