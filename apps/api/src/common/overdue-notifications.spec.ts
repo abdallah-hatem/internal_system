@@ -5,7 +5,8 @@ import {
 
 /**
  * Who is told about which overdue instalment (BUSINESS_LOGIC §7, DECIDED
- * 2026-10-11): every active core partner, once per instalment, ever.
+ * 2026-10-11): every active core partner, once per instalment
+ * in 7 days (which of the sent ones are that recent: `reminders.spec.ts`).
  */
 
 const inst = (

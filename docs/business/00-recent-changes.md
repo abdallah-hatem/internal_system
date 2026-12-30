@@ -13,6 +13,13 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Late instalments are told every week until paid** — 2026-12-30, owner ("make late payments weekly too"). A customer's
+late instalment, and one we owe a lender, alerted the partners once and never again; now again every 7 days while it is
+owed (§7, §18), by the same rule as samples at a shop.
+
+**Website products: In + low stock** — 2026-12-30, owner ("a filter that gets me low stock and in stock at the same
+time"). One more choice in the stock filter (§24).
+
 **Samples at a shop more than 10 days need attention** — 2026-12-30, owner ("Needs attention should include samples that
 been at shop for more than 10 days … and do i get notified"). A new line in the dashboard's Needs attention, there until
 the shop decides, and the partners' reminder now goes on the same day instead of after 14, then again every 7 days until

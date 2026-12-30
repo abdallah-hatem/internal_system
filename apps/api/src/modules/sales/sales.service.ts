@@ -75,7 +75,6 @@ import {
   unitFigure,
 } from '../../common/below-cost';
 import {
-  addDays,
   daysAtShop,
   isSamplesStatus,
   nextSamplesReminderDay,
@@ -87,8 +86,8 @@ import {
   SAMPLES_BOUGHT_STATUS,
   samplesRemindersDue,
   SAMPLES_OPEN_STATUS,
-  SAMPLES_REMIND_AGAIN_DAYS,
 } from '../../common/samples';
+import { remindedRecentlySince } from '../../common/reminders';
 import { samplesAtShop } from '../../common/samples-out';
 
 /** The client or a transaction — whichever the caller holds. */
@@ -3712,7 +3711,7 @@ export class SalesService {
    * 2026-12-30): once samples have been at a shop more than
    * `SAMPLES_LONG_DAYS` days, every active core partner is told "Samples at
    * <shop> for <n> days", linking to the order.
-   * Then again every `SAMPLES_REMIND_AGAIN_DAYS` days until the shop decides
+   * Then again every `REMIND_AGAIN_DAYS` days until the shop decides
    * (owner 2026-12-30: "you should keep getting alerts if you did not act").
    * The order records when it was last sent (`samplesRemindedAt`), claimed by
    * an update that only one run can win, so the morning job and a `@Cron` on
@@ -3752,9 +3751,7 @@ export class SalesService {
       return { samplesDue: due.length, notifications: 0 };
 
     // Due again only when the last one went a week ago or more.
-    const remindedBefore = endOfBusinessDay(
-      addDays(businessDay(now), -SAMPLES_REMIND_AGAIN_DAYS),
-    );
+    const remindedBefore = remindedRecentlySince(now);
     let notifications = 0;
     for (const order of due) {
       const claimed = await this.prisma.saleOrder.updateMany({

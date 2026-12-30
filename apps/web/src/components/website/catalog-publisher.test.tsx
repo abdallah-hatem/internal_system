@@ -204,8 +204,11 @@ describe('the stock filter', () => {
       choose('cms-stock-filter', w[band]);
       await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { stock: band } }));
     }
+    // Both at once: everything that can be sold (owner 2026-12-30).
+    choose('cms-stock-filter', en.website.catalog.inAndLowStock);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { stock: 'IN_STOCK,LOW_STOCK' } }));
     choose('cms-published-filter', en.website.catalog.published);
-    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { published: 'true', stock: 'IN_STOCK' } }));
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith('/website/products', { params: { published: 'true', stock: 'IN_STOCK,LOW_STOCK' } }));
     fireEvent.click(screen.getAllByRole('button', { name: en.common.clearAll })[0]);
     await waitFor(() => expect(within(screen.getByTestId('cms-stock-filter')).getByRole('button', { name: en.website.catalog.all }).getAttribute('aria-pressed')).toBe('true'));
   });

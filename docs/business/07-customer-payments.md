@@ -42,24 +42,25 @@ matches the BRD's V1 scope, and each of those is a deliberate future choice
 rather than an oversight.
 
 **DECIDED 2026-10-11 (I1, autonomous run) — overdue is checked every morning and
-every partner is told, once per instalment.** *Built 2026-10-11.* Until now overdue
+every partner is told, then again every 7 days until it is paid.** *Built 2026-10-11.* Until now overdue
 was worked out only when someone opened the overdue summary, only that person was
 notified, and nothing in the office app opens it — so in practice nobody was told.
 A daily job (05:00 UTC, 07:00–08:00 in Cairo) now finds every instalment that has
 fallen behind on an active plan and notifies **every active core partner** —
 not investors, not admin support, not shops. Each partner hears about each
-instalment **once, ever**: the job runs every day and an instalment stays overdue
-until paid, and a daily repeat of the same figure teaches people to ignore the
-bell. A later instalment of the same plan falling behind is new and is told. A
+instalment the first morning it is late **and again every 7 days until it is paid**
+(owner 2026-12-30: "make late payments weekly too"; `common/reminders.ts`, the same
+week as samples at a shop, §4). The job runs every day, and a daily repeat of the same
+figure would teach people to ignore the bell. A later instalment of the same plan falling behind is new and is told. A
 partner added after an instalment fell behind is told on the next run. The
 notification names the shop, the plan, the instalment's due day and what is
 still owed on it (money covers the earliest instalment first, as above). Reading
 the overdue summary no longer notifies anyone. This replaces "at most one per
-plan per day". **Confirmed by the owner 2026-10-11:** an alert fires once when an
+plan per day". ~~Confirmed by the owner 2026-10-11: an alert fires once when an
 instalment first goes overdue, and again only when a further instalment is
-missed — no repeating daily reminder. Guesses, open until confirmed:
+missed.~~ Superseded 2026-12-30: it repeats weekly. Guesses, open until confirmed:
 - An instalment that is paid and then falls behind again (a payment reversed)
-  is not told a second time.
+  is told again, once 7 days have passed since the last time.
 - Admin support can read plans but is not notified; the notification is for the
   partners whose money it is.
 

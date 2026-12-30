@@ -45,7 +45,7 @@ export class PaymentPlansController {
   @ApiOperation({ summary: 'Everything behind schedule right now' })
   overdue() {
     // Reads only. Partners are told by the daily job (notifyOverdue), every
-    // one of them, once per instalment — not whoever happened to look.
+    // one of them, once a week per instalment — not whoever happened to look.
     return this.plans.overdueSummary();
   }
 

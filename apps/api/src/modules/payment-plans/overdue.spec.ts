@@ -22,8 +22,8 @@ const NO_PUSH = {
 
 /**
  * The daily overdue check (BUSINESS_LOGIC §7, DECIDED 2026-10-11): every
- * active core partner hears about each overdue instalment, once, however often
- * the check runs — and the door it runs through is shut without the secret.
+ * active core partner hears about each overdue instalment, once a week, however
+ * often the check runs — and the door it runs through is shut without the secret.
  */
 
 /** A calendar day `n` days from today, local, as the plan service reads it. */
@@ -196,6 +196,34 @@ describe('notifyOverdue — the daily check', () => {
 
     expect(after1).toBe(2);
     expect(w.notifications).toHaveLength(2);
+  });
+
+  it('nobody acted: told again every 7 days while it is owed, never sooner, and it stops once paid (owner 2026-12-30)', async () => {
+    const w: World = {
+      plans: [plan('A', [{ dueIn: -30, amount: 1000 }])],
+      paid: {},
+      users: partners(),
+      notifications: [],
+    };
+    const s = service(w);
+    const lastTold = (daysAgo: number) => {
+      for (const n of w.notifications)
+        n.createdAt = new Date(day(-daysAgo).getTime() + 10 * 3_600_000);
+    };
+    await s.notifyOverdue();
+    expect(w.notifications).toHaveLength(2);
+
+    lastTold(6);
+    expect((await s.notifyOverdue()).notifications).toBe(0);
+
+    lastTold(7);
+    expect((await s.notifyOverdue()).notifications).toBe(2);
+    expect((await s.notifyOverdue()).notifications).toBe(0);
+    expect(w.notifications).toHaveLength(4);
+
+    lastTold(7);
+    w.paid['cust-A'] = 1000;
+    expect((await s.notifyOverdue()).notifications).toBe(0);
   });
 
   it('a later instalment of the same plan falling behind is told, the earlier one is not repeated', async () => {

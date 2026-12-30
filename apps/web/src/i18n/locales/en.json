@@ -5479,6 +5479,7 @@
       "hidden": "Hidden",
       "stock": "Stock",
       "feature": "Featured",
+      "inAndLowStock": "In + low stock",
       "notFeatured": "Not featured",
       "editProduct": "Edit {name}",
       "loadError": "Could not load products.",

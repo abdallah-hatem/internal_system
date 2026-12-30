@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 
 import { badRequest } from './api-error';
 import { businessDay } from './dates';
+import { REMIND_AGAIN_DAYS } from './reminders';
 
 /**
  * Samples left at shops (BUSINESS_LOGIC §4, "Samples at shops", owner
@@ -84,9 +85,6 @@ export const SAMPLES_WRITTEN_OFF_CATEGORY = 'samples_written_off';
  */
 export const SAMPLES_LONG_DAYS = 10;
 
-/** And told again every this many days until the shop decides (owner 2026-12-30). */
-export const SAMPLES_REMIND_AGAIN_DAYS = 7;
-
 /** The day `days` after `day`, both YYYY-MM-DD. */
 export function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000)
@@ -108,7 +106,7 @@ export function nextSamplesReminderDay(
   remindedAt: Date | string | null | undefined,
 ): string {
   return remindedAt
-    ? addDays(businessDay(remindedAt), SAMPLES_REMIND_AGAIN_DAYS)
+    ? addDays(businessDay(remindedAt), REMIND_AGAIN_DAYS)
     : samplesReminderDay(leftAt);
 }
 
@@ -137,7 +135,7 @@ export interface ReminderCandidate {
 /**
  * The samples orders whose reminder is due now: still open, at the shop more
  * than `SAMPLES_LONG_DAYS` Cairo days, and not reminded in the last
- * `SAMPLES_REMIND_AGAIN_DAYS`. A decided order is never reminded.
+ * `REMIND_AGAIN_DAYS`. A decided order is never reminded.
  */
 export function samplesRemindersDue<T extends ReminderCandidate>(
   orders: readonly T[],

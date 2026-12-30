@@ -5479,6 +5479,7 @@
       "hidden": "مخفي",
       "stock": "المخزون",
       "feature": "مميز",
+      "inAndLowStock": "متوفر + كمية قليلة",
       "notFeatured": "غير مميز",
       "editProduct": "تعديل {name}",
       "loadError": "تعذّر تحميل المنتجات.",

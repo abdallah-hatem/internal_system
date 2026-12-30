@@ -58,7 +58,7 @@ export class JobsController {
   /**
    * The daily overdue check (BUSINESS_LOGIC §7, DECIDED 2026-10-11): every
    * active core partner is told about each instalment that has fallen behind,
-   * once per instalment. Idempotent — a second call the same day, or the
+   * once a week per instalment. Idempotent — a second call the same day, or the
    * `@Cron` on a long-lived host running too, sends nothing new.
    *
    * Unlike the sweep, a failure here is not swallowed: whoever asked is told.

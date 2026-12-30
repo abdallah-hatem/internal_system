@@ -7,15 +7,16 @@
  * opens it, so in practice nobody was. A daily job now asks, and every active
  * core partner hears about each instalment that has fallen behind.
  *
- * **Once per instalment, per partner, ever.** The job runs every day and an
- * instalment stays overdue until it is paid; a notification each morning for
- * the same 1,000 EGP is how people learn to ignore the bell. A later
- * instalment of the same plan falling behind is news and is told. A partner
- * added after an instalment fell behind has not heard about it, and is told on
- * the next run.
+ * **Every 7 days until it is paid** (`REMIND_AGAIN_DAYS`, owner 2026-12-30;
+ * once per instalment, ever, before). The job runs every day; a notification
+ * each morning for the same 1,000 EGP is how people learn to ignore the bell.
+ * A later instalment of the same plan falling behind is news and is told. A
+ * partner added after an instalment fell behind has not heard about it, and is
+ * told on the next run.
  *
- * What was already sent is read from the notifications themselves (their
- * payload carries `instalmentId`), so there is no second record of it to drift.
+ * What was sent in the last 7 days is read from the notifications themselves
+ * (their payload carries `instalmentId`), so there is no second record of it
+ * to drift.
  *
  * Pure: no Nest, no Prisma.
  */
@@ -53,6 +54,7 @@ export function overdueNotificationsToSend<
 >(
   overdue: readonly T[],
   partnerIds: readonly string[],
+  /** Those of the last `REMIND_AGAIN_DAYS` days only: older ones are due again. */
   alreadySent: readonly SentOverdue[],
 ): OverdueToSend<T>[] {
   const sent = new Set(alreadySent.map((s) => `${s.userId}:${s.instalmentId}`));

@@ -77,7 +77,7 @@ export function CatalogPublisher() {
   const [search, setSearch] = useState('');
   const [published, setPublished] = useState<'all' | 'true' | 'false'>('all');
   const [featured, setFeatured] = useState<'all' | 'true' | 'false'>('all');
-  const [stock, setStock] = useState<'all' | CmsProduct['stockBand']>('all');
+  const [stock, setStock] = useState<'all' | CmsProduct['stockBand'] | 'IN_STOCK,LOW_STOCK'>('all');
 
   const [term, setTerm] = useState('');
   useEffect(() => {
@@ -162,6 +162,7 @@ export function CatalogPublisher() {
                 onChange={setStock}
                 options={[
                   { value: 'all', label: t('catalog.all') },
+                  { value: 'IN_STOCK,LOW_STOCK', label: t('catalog.inAndLowStock') },
                   { value: 'IN_STOCK', label: t('stock.IN_STOCK') },
                   { value: 'LOW_STOCK', label: t('stock.LOW_STOCK') },
                   { value: 'OUT_OF_STOCK', label: t('stock.OUT_OF_STOCK') },

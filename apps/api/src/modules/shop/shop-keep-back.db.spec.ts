@@ -117,7 +117,12 @@ dbSuite('units kept for merchants (Postgres)', () => {
     expect(await listed('IN_STOCK')).toEqual([plenty.id]);
     expect(await listed('LOW_STOCK')).toEqual([few.id]);
     expect(await listed('OUT_OF_STOCK')).toEqual([allKept.id, none.id].sort());
-    for (const unknown of [undefined, '', 'out_of_stock', 'SOLD'])
+    // In stock and Low stock at once (owner 2026-12-30); the order does not
+    // matter, and an unknown word beside a known one adds nothing.
+    const sellable = [plenty.id, few.id].sort();
+    expect(await listed('IN_STOCK,LOW_STOCK')).toEqual(sellable);
+    expect(await listed('LOW_STOCK,SOLD,IN_STOCK')).toEqual(sellable);
+    for (const unknown of [undefined, '', ',', 'out_of_stock', 'SOLD'])
       expect(await listed(unknown)).toEqual([...mine].sort());
     // Together with the search, not instead of it.
     const both = await cms.listProductsForCms({

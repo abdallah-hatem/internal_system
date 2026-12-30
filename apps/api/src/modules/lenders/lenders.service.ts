@@ -47,6 +47,7 @@ import {
 import { lenderStanding, repaidPercent } from '../../common/lender-standing';
 import { dayOf, evaluateSchedule } from '../../common/instalment-schedule';
 import { overdueNotificationsToSend } from '../../common/overdue-notifications';
+import { remindedRecentlySince } from '../../common/reminders';
 import type {
   CreateFinancingDto,
   CreateLenderDto,
@@ -1115,8 +1116,8 @@ export class LendersService {
 
   /**
    * Tell every active core partner about each lender instalment that has
-   * fallen behind — once per instalment, ever — by the same rule a shop's
-   * plan is told (`overdueNotificationsToSend`). Run by the existing morning
+   * fallen behind, and again every 7 days until it is repaid, by the same
+   * rule a shop's plan is told (`overdueNotificationsToSend`). Run by the existing morning
    * job; no cron of its own.
    */
   async notifyOverdue() {
@@ -1168,15 +1169,11 @@ export class LendersService {
     if (partnerIds.length === 0) {
       return { overdueInstalments: overdue.length, notifications: 0 };
     }
-    const earliest = overdue.reduce(
-      (min, o) => (o.dueOn < min ? o.dueOn : min),
-      overdue[0].dueOn,
-    );
     const previous = await this.prisma.notification.findMany({
       where: {
         eventType: 'LENDER_OVERDUE',
         userId: { in: partnerIds },
-        createdAt: { gte: new Date(`${earliest}T00:00:00Z`) },
+        createdAt: { gte: remindedRecentlySince() },
       },
       select: { userId: true, payloadJson: true },
     });

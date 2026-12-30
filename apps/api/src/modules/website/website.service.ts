@@ -385,10 +385,16 @@ export class WebsiteService {
       };
     });
 
-    // By the tag each card shows, worked out above; an unknown word filters nothing.
+    // By the tag each card shows, worked out above, one or several with a comma
+    // between; an unknown word filters nothing.
     const bands: PublicStockBand[] = ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'];
-    const band = bands.find((b) => b === query.stock);
-    return { data: band ? rows.filter((r) => r.stockBand === band) : rows };
+    const asked = String(query.stock ?? '').split(',');
+    const wanted = bands.filter((b) => asked.includes(b));
+    return {
+      data: wanted.length
+        ? rows.filter((r) => wanted.includes(r.stockBand))
+        : rows,
+    };
   }
 
   /** Every category, what it has on sale, and whether the shop may offer it (§24, 2026-12-22). */

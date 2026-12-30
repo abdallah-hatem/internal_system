@@ -25,6 +25,8 @@ import {
   overdueNotificationsToSend,
   type OverdueInstalment,
 } from '../../common/overdue-notifications';
+import { remindedRecentlySince } from '../../common/reminders';
+
 const D = (v: unknown) => new Prisma.Decimal((v ?? 0) as Prisma.Decimal.Value);
 const money = (v: Prisma.Decimal) =>
   v.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
@@ -684,15 +686,16 @@ export class PaymentPlansService {
 
   /**
    * Tell every active core partner about each instalment that has fallen
-   * behind — once per instalment, ever (BUSINESS_LOGIC §7, DECIDED 2026-10-11).
+   * behind, and again every 7 days until it is paid (BUSINESS_LOGIC §7,
+   * DECIDED 2026-10-11, weekly since 2026-12-30).
    *
    * Run daily by the scheduler (`GET /jobs/overdue-payments` by hand, the
    * `@Cron` on a host with a process). It used to run only when somebody
    * opened `GET /payment-plans/overdue`, telling only that person, at most once
    * per plan per day — and the office app never opens it.
    *
-   * Running it twice in a day, or every day for a month, sends nothing new: what
-   * was already sent is read back from the notifications' `instalmentId`.
+   * Running it twice in a day, or every day of the week, sends nothing new:
+   * what was sent is read back from the notifications' `instalmentId`.
    */
   async notifyOverdue() {
     const evaluated = await this.evaluateActive();
@@ -722,17 +725,11 @@ export class PaymentPlansService {
       return { overdueInstalments: overdue.length, notifications: 0 };
     }
 
-    // Nothing can have been sent about an instalment before it was due, so
-    // the earliest due day bounds what has to be read back.
-    const earliest = overdue.reduce(
-      (min, o) => (o.dueOn < min ? o.dueOn : min),
-      overdue[0].dueOn,
-    );
     const previous = await this.prisma.notification.findMany({
       where: {
         eventType: 'PAYMENT_OVERDUE',
         userId: { in: partnerIds },
-        createdAt: { gte: new Date(`${earliest}T00:00:00Z`) },
+        createdAt: { gte: remindedRecentlySince() },
       },
       select: { userId: true, payloadJson: true },
     });
