@@ -1069,7 +1069,7 @@
       "badge": "Samples · {units, plural, one {# unit} other {# units}}",
       "leftAgo": "Left {days, plural, =0 {today} one {# day ago} other {# days ago}}",
       "reminderOn": "Reminder {date}",
-      "reminderSent": "Reminder sent",
+      "reminderAgain": "Reminder sent, next {date}",
       "atShopTitle": "Samples at {shop} since {date}",
       "atShopHint": "Not a sale and nothing owed until the shop decides.",
       "buying": "They're buying",

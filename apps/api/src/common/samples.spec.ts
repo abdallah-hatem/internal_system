@@ -9,6 +9,7 @@ import {
   planSampleLines,
   planSamplesConversion,
   planSamplesReturn,
+  nextSamplesReminderDay,
   samplesLongAtShop,
   samplesReminderDay,
   samplesRemindersDue,
@@ -414,7 +415,22 @@ describe('the reminder, once there more than 10 days', () => {
     expect(samplesRemindersDue([order()], at('2026-11-30'))).toHaveLength(1);
   });
 
-  it('never twice, and never for samples already decided', () => {
+  it('again every 7 days until the shop decides, by Cairo days, not hours', () => {
+    const told = (day: string, hour: number) =>
+      order({ samplesRemindedAt: at(day, hour) });
+    // Late one evening, early the seventh morning after: due.
+    expect(
+      samplesRemindersDue([told('2026-10-12', 23)], at('2026-10-19', 0)),
+    ).toHaveLength(1);
+    // Early one morning, late the sixth evening after: not yet.
+    expect(
+      samplesRemindersDue([told('2026-10-12', 0)], at('2026-10-18', 23)),
+    ).toHaveLength(0);
+    expect(nextSamplesReminderDay(leftAt, at('2026-10-12'))).toBe('2026-10-19');
+    expect(nextSamplesReminderDay(leftAt, null)).toBe('2026-10-12');
+  });
+
+  it('not twice in a week, and never for samples already decided', () => {
     const now = at('2026-10-20');
     expect(
       samplesRemindersDue(

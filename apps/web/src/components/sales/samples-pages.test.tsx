@@ -166,6 +166,15 @@ describe('Sales — a samples order', () => {
     expect(row.textContent).not.toMatch(/EGP/);
   });
 
+  it('once reminded, it says when the next reminder goes: they repeat until the shop decides (owner 2026-12-30)', async () => {
+    const told = { ...SAMPLES_ORDER, samples: { ...SAMPLES_ORDER.samples, remindedAt: '2026-10-19T05:00:00.000Z', reminderOn: '2026-10-26' } };
+    data.orders = [told];
+    data.detail = { 'o-s': told };
+    renderPage(<SalesPage />);
+    fireEvent.click(saleRow(await screen.findByTestId('sales-table'), 'ORD-2026-00042'));
+    expect((await screen.findByTestId('samples-panel')).textContent).toContain('Reminder sent, next Oct 26, 2026');
+  });
+
   it('the order says where they are, since when and when the reminder is due, and offers exactly They’re buying, Returned and Write off', async () => {
     renderPage(<SalesPage />);
     const table = await screen.findByTestId('sales-table');
@@ -173,7 +182,7 @@ describe('Sales — a samples order', () => {
     const panel = await screen.findByTestId('samples-panel');
     expect(panel.textContent).toContain('Nile Motors');
     expect(panel.textContent).toContain('Left 10 days ago');
-    expect(panel.textContent).toMatch(/Reminder/);
+    expect(panel.textContent).toContain('Reminder Oct 22, 2026');
     expect(screen.getByTestId('samples-buying')).toBeTruthy();
     fireEvent.click(screen.getByTestId('order-more'));
     expect(within(screen.getByTestId('order-more-menu')).getAllByRole('button')).toHaveLength(2);

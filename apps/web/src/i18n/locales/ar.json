@@ -1069,7 +1069,7 @@
       "badge": "عينات · {units, plural, one {وحدة واحدة} two {وحدتان} few {# وحدات} many {# وحدة} other {# وحدة}}",
       "leftAgo": "{days, plural, =0 {تُركت اليوم} one {تُركت منذ يوم} two {تُركت منذ يومين} few {تُركت منذ # أيام} other {تُركت منذ # يوماً}}",
       "reminderOn": "التذكير {date}",
-      "reminderSent": "تم إرسال التذكير",
+      "reminderAgain": "تم إرسال التذكير، والتالي {date}",
       "atShopTitle": "عينات عند {shop} منذ {date}",
       "atShopHint": "ليست بيعاً ولا مديونية حتى يقرر المحل.",
       "buying": "سيشترون",

@@ -714,7 +714,7 @@ function SamplesPanel({ order }: { order: SaleOrder }) {
         </p>
         <p className="mt-1" data-testid="samples-panel-figures">
           {tsm('badge', { units: Number(s.unitsOut) })} · {tsm('leftAgo', { days: s.daysAtShop })} ·{' '}
-          {s.remindedAt ? tsm('reminderSent') : tsm('reminderOn', { date: formatDate(s.reminderOn) })}
+          {tsm(s.remindedAt ? 'reminderAgain' : 'reminderOn', { date: formatDate(s.reminderOn) })}
         </p>
         <p className="mt-1 text-xs">{tsm('atShopHint')}</p>
         {soldInto && (

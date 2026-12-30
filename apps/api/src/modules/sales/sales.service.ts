@@ -75,17 +75,19 @@ import {
   unitFigure,
 } from '../../common/below-cost';
 import {
+  addDays,
   daysAtShop,
   isSamplesStatus,
+  nextSamplesReminderDay,
   planSampleLines,
   planSamplesConversion,
   planSamplesReturn,
   type SaleLineSource,
   type SampleDraw,
   SAMPLES_BOUGHT_STATUS,
-  samplesReminderDay,
   samplesRemindersDue,
   SAMPLES_OPEN_STATUS,
+  SAMPLES_REMIND_AGAIN_DAYS,
 } from '../../common/samples';
 import { samplesAtShop } from '../../common/samples-out';
 
@@ -480,7 +482,10 @@ export function samplesSummary(
       : '0',
     leftOn: businessDay(order.samplesLeftAt),
     daysAtShop: daysAtShop(order.samplesLeftAt, now),
-    reminderOn: samplesReminderDay(order.samplesLeftAt),
+    reminderOn: nextSamplesReminderDay(
+      order.samplesLeftAt,
+      order.samplesRemindedAt,
+    ),
     remindedAt: order.samplesRemindedAt ?? null,
     decidedAt: order.samplesDecidedAt ?? null,
     soldInto,
@@ -3707,9 +3712,11 @@ export class SalesService {
    * 2026-12-30): once samples have been at a shop more than
    * `SAMPLES_LONG_DAYS` days, every active core partner is told "Samples at
    * <shop> for <n> days", linking to the order.
-   * Once per order, ever: the order records when it was sent
-   * (`samplesRemindedAt`), claimed by an update that only one run can win, so
-   * the morning job and a `@Cron` on a long-lived host never both send it.
+   * Then again every `SAMPLES_REMIND_AGAIN_DAYS` days until the shop decides
+   * (owner 2026-12-30: "you should keep getting alerts if you did not act").
+   * The order records when it was last sent (`samplesRemindedAt`), claimed by
+   * an update that only one run can win, so the morning job and a `@Cron` on
+   * a long-lived host never both send it.
    * A decided order is never reminded.
    *
    * Run by the daily job (`GET /jobs/overdue-payments`, the `@Cron` in
@@ -3720,7 +3727,6 @@ export class SalesService {
     const open = await this.prisma.saleOrder.findMany({
       where: {
         status: SAMPLES_OPEN_STATUS,
-        samplesRemindedAt: null,
         samplesLeftAt: { not: null },
       },
       select: {
@@ -3745,13 +3751,20 @@ export class SalesService {
     if (userIds.length === 0)
       return { samplesDue: due.length, notifications: 0 };
 
+    // Due again only when the last one went a week ago or more.
+    const remindedBefore = endOfBusinessDay(
+      addDays(businessDay(now), -SAMPLES_REMIND_AGAIN_DAYS),
+    );
     let notifications = 0;
     for (const order of due) {
       const claimed = await this.prisma.saleOrder.updateMany({
         where: {
           id: order.id,
           status: SAMPLES_OPEN_STATUS,
-          samplesRemindedAt: null,
+          OR: [
+            { samplesRemindedAt: null },
+            { samplesRemindedAt: { lt: remindedBefore } },
+          ],
         },
         data: { samplesRemindedAt: now },
       });

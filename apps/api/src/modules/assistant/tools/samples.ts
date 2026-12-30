@@ -20,6 +20,7 @@ import {
   planSamplesConversion,
   SAMPLES_LONG_DAYS,
   SAMPLES_OPEN_STATUS,
+  SAMPLES_REMIND_AGAIN_DAYS,
 } from '../../../common/samples';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
@@ -539,7 +540,7 @@ export function registerSamplesTools(
               ? `; price noted ${formatMoney(l.notedPrice)} ${CURRENCY}`
               : ''),
         ),
-        `The units leave the shelf now; their landed cost is ${formatMoney(seen.cost)} ${CURRENCY}. A reminder goes to every partner after ${SAMPLES_LONG_DAYS} days if the shop has not decided.`,
+        `The units leave the shelf now; their landed cost is ${formatMoney(seen.cost)} ${CURRENCY}. A reminder goes to every partner after ${SAMPLES_LONG_DAYS} days, and every ${SAMPLES_REMIND_AGAIN_DAYS} days after that, until the shop decides.`,
       ].join('\n'),
       data: {
         customer: plan.customer,

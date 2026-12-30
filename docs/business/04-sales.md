@@ -248,7 +248,7 @@ optional, and the one button reads **Leave samples** (`POST /sales/orders` with 
 
 **On Sales.** The order shows an amber **"Samples · N units"** badge (round 2: the owner asked for "Samples" wherever
 the screens said "At shops"; Arabic عينات), and when opened: the shop and the day
-left, how many days ago, and the day the reminder is due (or "Reminder sent"). The list's status filter has
+left, how many days ago, and the day the reminder is due (once one was sent, "Reminder sent, next <day>"). The list's status filter has
 **Samples**. Three actions, and nothing else (no invoice, payment, contract, return or cancel):
 
 - **"They're buying"** — DECIDED (owner 2026-10-18, round 2, replacing the first round's per-product
@@ -342,13 +342,13 @@ the cost they left at — never as sold.
 days** (from the 11th Cairo day) and while they are still there, every active core partner gets "Samples at <shop> for
 <n> days", n being how long they have really been there (`SAMPLES_AT_SHOP_REMINDER`, en + ar in
 `common/notification-messages.ts`, with the units and the order on the push's second line), linking to the order
-(`/sales?order=<id>`, which opens it). Once per order, ever: `samples_reminded_at` is claimed by an update only one run
-can win. Never before the 11th Cairo day, never for decided samples. The dashboard's Needs attention
-lists them from the same day until the shop decides (§12). It rides the daily job: the `@Cron` in
+(`/sales?order=<id>`, which opens it). **Then again every 7 days until the shop decides** (owner
+2026-12-30: "you should keep getting alerts if you did not act"; it was once per order, ever, before; GUESS: every 7
+days). `samples_reminded_at` is the last one sent, claimed by an update only one run can win. Never before the 11th
+Cairo day, never for decided samples. The dashboard's Needs attention lists them from the same day until the shop decides (§12). It rides the daily job: the `@Cron` in
 `OverdueScheduler`, or `GET /jobs/overdue-payments` run by hand. Through `NotificationsService`, so it is
 pushed to phones too (§10).
-- GUESS: a partner who joins after the reminder went out is not told again (once per order, not per partner — unlike
-  overdue instalments).
+- A partner who joins later is told from the next week's reminder on.
 
 **Editing.** A samples order's lines cannot be edited while open — there is no edit path for any order (§4); to change
 what is out, record "Returned" (since 2026-10-28, only the units that came back) and leave more samples if needed. Changing the lines **when the shop buys** is what the

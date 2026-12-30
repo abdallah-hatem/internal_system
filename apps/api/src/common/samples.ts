@@ -84,6 +84,9 @@ export const SAMPLES_WRITTEN_OFF_CATEGORY = 'samples_written_off';
  */
 export const SAMPLES_LONG_DAYS = 10;
 
+/** And told again every this many days until the shop decides (owner 2026-12-30). */
+export const SAMPLES_REMIND_AGAIN_DAYS = 7;
+
 /** The day `days` after `day`, both YYYY-MM-DD. */
 export function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000)
@@ -97,6 +100,16 @@ export function addDays(day: string, days: number): string {
  */
 export function samplesReminderDay(leftAt: Date | string): string {
   return addDays(businessDay(leftAt), SAMPLES_LONG_DAYS + 1);
+}
+
+/** The day the next reminder is due: the first, or a week after the last. */
+export function nextSamplesReminderDay(
+  leftAt: Date | string,
+  remindedAt: Date | string | null | undefined,
+): string {
+  return remindedAt
+    ? addDays(businessDay(remindedAt), SAMPLES_REMIND_AGAIN_DAYS)
+    : samplesReminderDay(leftAt);
 }
 
 /** Whether samples left at `leftAt` have been at the shop too long by now. */
@@ -123,19 +136,19 @@ export interface ReminderCandidate {
 
 /**
  * The samples orders whose reminder is due now: still open, at the shop more
- * than `SAMPLES_LONG_DAYS` Cairo days, and never reminded. Once per order, ever — a decided order
- * is never reminded, and one reminded is never reminded again.
+ * than `SAMPLES_LONG_DAYS` Cairo days, and not reminded in the last
+ * `SAMPLES_REMIND_AGAIN_DAYS`. A decided order is never reminded.
  */
 export function samplesRemindersDue<T extends ReminderCandidate>(
   orders: readonly T[],
   now = new Date(),
 ): T[] {
+  const today = businessDay(now);
   return orders.filter(
     (o) =>
       o.status === SAMPLES_OPEN_STATUS &&
       o.samplesLeftAt !== null &&
-      o.samplesRemindedAt === null &&
-      samplesLongAtShop(o.samplesLeftAt, now),
+      nextSamplesReminderDay(o.samplesLeftAt, o.samplesRemindedAt) <= today,
   );
 }
 

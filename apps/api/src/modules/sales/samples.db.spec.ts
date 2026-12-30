@@ -1067,7 +1067,7 @@ suite('samples at shops against Postgres', () => {
 
   // ─── The reminder ───────────────────────────────────────────────────
 
-  it('the reminder goes once, when the samples have been left more than 10 days, to every core partner — not before, not twice, not for decided samples', async () => {
+  it('the reminder goes when the samples have been left more than 10 days, to every core partner — not before, not twice that week, not for decided samples', async () => {
     const { product } = await stocked([{ qty: 9, cost: 100, daysAgo: 40 }]);
     const s = await shop();
     const today = businessToday();
@@ -1113,6 +1113,51 @@ suite('samples at shops against Postgres', () => {
 
     await sales.notifySamplesReminders();
     expect(about(due.data.id)).toHaveLength(1);
+  });
+
+  it('nobody acted: told again every 7 days, once each time however many runs, and never after the shop decides', async () => {
+    const { product } = await stocked([{ qty: 4, cost: 100, daysAgo: 60 }]);
+    const s = await shop();
+    const today = businessToday();
+    const o = await leave(
+      s.id,
+      [{ productId: product.id, quantity: 2, unitPrice: 1 }],
+      { orderedOn: addDays(today, -30) },
+    );
+    const lastTold = (daysAgo: number) =>
+      prisma.saleOrder.update({
+        where: { id: o.data.id },
+        data: {
+          samplesRemindedAt: new Date(`${addDays(today, -daysAgo)}T10:00:00Z`),
+        },
+      });
+    const told = () =>
+      notified.filter((n) => n.event.payload?.orderId === o.data.id).length;
+    notified.length = 0;
+
+    await lastTold(6);
+    await sales.notifySamplesReminders();
+    expect(told()).toBe(0);
+
+    await lastTold(7);
+    expect((await sales.findById(o.data.id)).data.samples?.reminderOn).toBe(
+      today,
+    );
+    await Promise.all([
+      sales.notifySamplesReminders(),
+      sales.notifySamplesReminders(),
+      sales.notifySamplesReminders(),
+    ]);
+    expect(told()).toBe(1);
+    expect((await sales.findById(o.data.id)).data.samples?.reminderOn).toBe(
+      addDays(today, 7),
+    );
+
+    // The day the shop decides, it stops.
+    await lastTold(7);
+    await sales.returnSamples(o.data.id, actor);
+    await sales.notifySamplesReminders();
+    expect(told()).toBe(1);
   });
 
   it('the reminder says how long they have really been there, when the order was entered late', async () => {
