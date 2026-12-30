@@ -10,7 +10,7 @@
  */
 export const AUDIT_ENTITY_TYPES = [
   // Selling
-  'SaleOrder', 'SaleReturn', 'Payment', 'PaymentPlan', 'Customer', 'CustomerBranch',
+  'SaleOrder', 'SaleReturn', 'Payment', 'BalanceGiveBack', 'PaymentPlan', 'Customer', 'CustomerBranch',
   // Buying and shipping
   'ImportCycle', 'CycleParticipant', 'PurchaseOrder', 'PurchaseOrderItem', 'SupplierRefund',
   'ShippingLeg', 'ShipmentDeparture', 'ShipmentHandover', 'HandoverFreightPayment', 'ShipmentDelivery', 'ShipmentLoss', 'MissingGoods',
