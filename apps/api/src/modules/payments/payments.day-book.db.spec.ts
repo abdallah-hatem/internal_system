@@ -170,6 +170,9 @@ suite('the day book (Postgres)', () => {
     const now = new Date();
     const today = businessToday(now);
     const before = (await analytics.getPaymentSummary(now)).data.month;
+    const collected = async () =>
+      (await analytics.getDashboardKPIs(now)).data.month.collected;
+    const collectedBefore = await collected();
     const { id } = await shop();
     await pay(id, today, '120.50');
     await pay(id, today, '30', { status: 'REVERSED' });
@@ -183,9 +186,11 @@ suite('the day book (Postgres)', () => {
     expect(after.received.count - before.received.count).toBe(1);
     expect(egp(after, 'reversed') - egp(before, 'reversed')).toBeCloseTo(30);
     expect(after.reversed.count - before.reversed.count).toBe(1);
-    const all = after.received.totals.reduce((s, t) => s + Number(t.amount), 0);
-    const kpis = await analytics.getDashboardKPIs(now);
-    expect(all).toBeCloseTo(kpis.data.month.collected);
+    // Collected is also less cash handed back, which the day book lists as
+    // nothing: so what this added, not the totals other suites left behind.
+    expect((await collected()) - collectedBefore).toBeCloseTo(
+      egp(after, 'received') - egp(before, 'received'),
+    );
   });
 
   describe('the contracts’ cards', () => {

@@ -99,3 +99,19 @@ describe('the customer form', () => {
     expect(outer).not.toHaveBeenCalled();
   });
 });
+
+describe('his balance on the card (§7c, owner 2026-12-30)', () => {
+  const card = (creditBalance: string | null | undefined) =>
+    show(<CustomerCard customer={{ ...RECORD, creditBalance }} onPay={() => {}} onEdit={() => {}} />);
+
+  it('money he has with us is said beside what he owes, never taken off it', () => {
+    card('100000.00');
+    expect(screen.getByTestId('customer-credit').textContent).toContain(en.customerBalance.withUs);
+    expect(screen.getByTestId('customer-credit').textContent).toContain('100,000.00');
+  });
+
+  it.each(['0.00', null, undefined])('none (%s): nothing is said', (none) => {
+    card(none);
+    expect(screen.queryByTestId('customer-credit')).toBeNull();
+  });
+});

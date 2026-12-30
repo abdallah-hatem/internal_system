@@ -112,6 +112,8 @@ const TYPE_KEYS: Record<string, string> = {
   PROFIT_DRAW_REVERSAL: 'profitDrawReversal',
   CAPITAL_RETURN_EARLY: 'capitalBackEarly',
   CAPITAL_RETURN_EARLY_REVERSAL: 'capitalBackEarlyReversal',
+  // A customer's own money handed back to him; its undo is the same type, coming in (§7c).
+  BALANCE_GIVEN_BACK: 'balanceGivenBack',
 };
 
 const DIRECTION_COLORS: Record<string, string> = {

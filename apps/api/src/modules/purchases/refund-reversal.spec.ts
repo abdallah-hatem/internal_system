@@ -251,6 +251,13 @@ function teachDashboard() {
   prisma.product.count = answer(0);
   prisma.customer.count = answer(0);
   prisma.payment = { aggregate: answer({ _sum: { amount: null } }) };
+  prisma.paymentAllocation = {
+    ...prisma.paymentAllocation,
+    aggregate: answer({ _sum: { amount: null } }),
+  };
+  prisma.balanceGiveBackPart = {
+    aggregate: answer({ _sum: { amount: null } }),
+  };
   prisma.financialTransaction.groupBy = answer([]);
 }
 

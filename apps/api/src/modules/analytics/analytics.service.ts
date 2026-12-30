@@ -34,6 +34,7 @@ import {
 } from '../../common/ledger-categories';
 import { cashPosition } from '../../common/cash-position';
 import { cashFromSalesEgp } from '../../common/cash-from-sales';
+import { customersMoney } from '../../common/customer-credit';
 import { profitOnCollected } from '../../common/profit-on-collected';
 import {
   standingEntriesWhere,
@@ -1368,6 +1369,11 @@ export class AnalyticsService {
          */
         cashFromSalesEgp: collected,
         /**
+         * How much of that cash is still the customers' (§7c): paid before
+         * they bought, so on no order, and not the partners' to share yet.
+         */
+        customersMoneyEgp: money(await customersMoney(this.prisma)),
+        /**
          * The profit inside Cash from sales, and the rest of it still to
          * come with the receivables: each realised sale's profit split by the
          * share paid (owner 2026-11-06, `common/profit-on-collected.ts`).
@@ -1603,6 +1609,12 @@ export class AnalyticsService {
       where: { status: 'RECORDED', customer: { isWalkIn: false } },
       _sum: { amount: true },
     });
+    // Money handed back to him is money he did not pay (§7c).
+    const back = await this.prisma.balanceGiveBack.groupBy({
+      by: ['customerId'],
+      where: { status: 'RECORDED' },
+      _sum: { amount: true },
+    });
     const customers = await this.prisma.customer.findMany({
       where: { id: { in: paid.map((p) => p.customerId) } },
       select: { id: true, displayName: true },
@@ -1611,7 +1623,11 @@ export class AnalyticsService {
       .map((p) => ({
         customer: customers.find((c) => c.id === p.customerId),
         paidEgp: Number(
-          new Prisma.Decimal(p._sum.amount ?? 0).toDecimalPlaces(2),
+          new Prisma.Decimal(p._sum.amount ?? 0)
+            .sub(
+              back.find((b) => b.customerId === p.customerId)?._sum.amount ?? 0,
+            )
+            .toDecimalPlaces(2),
         ),
       }))
       .filter((p) => p.customer && p.paidEgp > 0)

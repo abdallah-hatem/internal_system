@@ -10,19 +10,30 @@ import { standingEntriesWhere, undoneEntryIds } from './undone-entries';
 export const CASH_REFUND_TYPE = 'REFUND_PAID';
 
 /**
+ * The ledger type of a customer's own balance handed back to him (§7c): it came
+ * in with a payment, so it leaves Collected the way a refund does.
+ */
+export const GIVEN_BACK_TYPE = 'BALANCE_GIVEN_BACK';
+
+/**
  * Cash from sales (owner 2026-11-06): the money actually collected from
  * customers, less the cash refunded to them — all time. The dashboard's first
  * Right now tile; it replaced Cash on hand there, which mixes the partners'
  * funding, lender money and supplier payments with sales.
  *
  *   payments not reversed (`payments.status = 'RECORDED'`)
- *   − cash refunds (`REFUND_PAID` ledger rows), leaving out an entry undone
+ *   − cash refunds and balances given back (`REFUND_PAID`,
+ *     `BALANCE_GIVEN_BACK` ledger rows), leaving out an entry undone
  *     together with its undo (`common/undone-entries.ts`, as cash on hand does).
  *
  * Payments are read from the payments themselves, not their ledger rows:
  * reversing a payment marks it REVERSED and writes no undo row, so the ledger
  * alone would still count it. A credit-note return is not subtracted — the
  * money the shop paid stays collected; only its debt went down.
+ *
+ * Money a customer left with us before he bought anything is in it (§7c): it is
+ * cash that came in, and the dashboard says beside it how much of it is still
+ * the customers' (`customersMoney`, common/customer-credit.ts).
  *
  * One definition (CLAUDE.md §11), read by `/analytics/dashboard`: all time for
  * Cash from sales and Collected, and cut to a month for This month's Collected
@@ -51,7 +62,7 @@ export async function cashFromSalesEgp(
   const refunded = await db.financialTransaction.aggregate({
     where: {
       ...within.refunds,
-      type: CASH_REFUND_TYPE,
+      type: { in: [CASH_REFUND_TYPE, GIVEN_BACK_TYPE] },
       direction: 'OUTFLOW',
       ...standingEntriesWhere(undone),
     },

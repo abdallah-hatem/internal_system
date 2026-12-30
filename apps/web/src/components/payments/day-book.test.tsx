@@ -144,6 +144,37 @@ describe('the day book', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('a down payment: what it was for, what paid later from it, and what of it is still his — the server’s figure', async () => {
+    const one = {
+      ...pay('a', '2026-12-17'), amount: '100000.00', note: 'for about 400 headsets', left: '35000.00',
+      allocations: [
+        { id: 'al-1', saleOrderId: 's-1', amount: '40000.00', appliedOn: null, saleOrder: { orderNo: 'ORD-1' } },
+        { id: 'al-2', saleOrderId: 's-2', amount: '20000.00', appliedOn: '2026-12-20', saleOrder: { orderNo: 'ORD-2' } },
+      ],
+    };
+    state.payments = [one];
+    state.detail = { a: one };
+    show();
+    await screen.findByText('ORD-2');
+    expect(screen.getByTestId('payment-note').textContent).toBe('for about 400 headsets');
+    // Only the later one came from the balance.
+    const later = screen.getAllByTestId('allocation-from-balance');
+    expect(later).toHaveLength(1);
+    expect(later[0].textContent).toContain('Dec 20, 2026');
+    // 100,000 less 60,000 on orders is 40,000, but 5,000 of it was given back: only the server knows.
+    expect(screen.getByTestId('payment-loose').textContent).toContain('35,000.00');
+    expect(screen.getByTestId('payment-loose').textContent).toContain(en.customerBalance.stillHis);
+  });
+
+  it('all of it given back or used: nothing is said to be still his', async () => {
+    const one = { ...pay('a', '2026-12-17'), left: '0.00', allocations: [] };
+    state.payments = [one];
+    state.detail = { a: one };
+    show();
+    await pane();
+    await waitFor(() => expect(screen.queryByTestId('payment-loose')).toBeNull());
+  });
+
   it('a reversed payment pays for nothing and offers neither Allocate nor Reverse', async () => {
     show();
     await screen.findAllByTestId('payment-row');

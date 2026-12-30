@@ -51,6 +51,7 @@ const TABLES = [
   'payment',
   'financialTransaction',
   'paymentAllocation',
+  'balanceGiveBackPart',
   'auditLog',
   'usedNonce',
   'user',
@@ -151,6 +152,8 @@ class FakeDb {
 
   private matches(table: Table, row: Row, where: Row = {}): boolean {
     return Object.entries(where).every(([key, cond]) => {
+      if (key === 'OR')
+        return (cond as Row[]).some((w) => this.matches(table, row, w));
       if (key === 'createdBy_idempotencyKey') {
         const c = cond as Row;
         return (

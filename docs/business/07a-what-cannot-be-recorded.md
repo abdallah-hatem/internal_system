@@ -4,7 +4,7 @@
 
 **DECIDED 2026-08-22**, after each of these was found to be possible.
 
-**A shop cannot pay more than it owes.** A payment is refused when it exceeds
+**A shop cannot pay more than it owes** — unless the extra is kept as its balance on purpose (§7c, 2026-12-30). A payment is refused when it exceeds
 the customer's total outstanding across confirmed orders. Taking 500 against a
 300 balance leaves 200 attached to no order: it clears nothing, still reads as
 collected, and overstates what has been received. In practice it is a typo, and

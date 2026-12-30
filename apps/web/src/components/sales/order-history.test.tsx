@@ -255,6 +255,30 @@ describe('in Arabic', () => {
   });
 });
 
+describe('paid from his balance (§7c, owner 2026-12-30)', () => {
+  const at = '2026-10-12T09:00:00.000Z';
+  const used = { kind: 'BALANCE_USED', date: '2026-10-12', at, by: 'Abdallah', reference: null, amount: '27700.00', effect: '-27700.00', owes: '0.00' };
+  const cancelled = (amount: string | null) => ({ kind: 'CANCELLED', date: '2026-10-13', at, by: 'Abdallah', reference: null, amount, effect: '0.00', owes: '0.00' });
+  const story = (...more: unknown[]) => ({ ...structuredClone(KOSHARY), events: [...structuredClone(KOSHARY).events.slice(0, 2), ...more] });
+
+  it('says it came from his balance, and a cancel says how much went back to it', async () => {
+    state.history = story(used, cancelled('27700.00'));
+    wrap();
+    await screen.findByTestId('history-events');
+    const [, , paid, cancel] = events();
+    expect(paid.textContent).toContain(en.sales.history.kinds.BALANCE_USED);
+    expect(cancel.textContent).toContain('27,700.00');
+    expect(cancel.textContent).toContain(en.sales.history.backOnBalance.replace(/<amount>.*<\/amount>/, '').trim());
+  });
+
+  it.each([null, '0.00'])('a cancel that put nothing back (%s) says nothing about it', async (amount) => {
+    state.history = story(cancelled(amount));
+    wrap();
+    await screen.findByTestId('history-events');
+    expect(events()[2].textContent).not.toContain(en.sales.history.backOnBalance.replace(/<amount>.*<\/amount>/, '').trim());
+  });
+});
+
 describe('empty and failed', () => {
   it('an order with no events says so', async () => {
     state.history = { ...structuredClone(KOSHARY), events: [] };

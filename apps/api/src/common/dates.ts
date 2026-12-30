@@ -70,6 +70,7 @@ export function businessDay(value: string | Date): string {
 export const DATE_FIELDS = {
   CYCLE_START: 'A cycle start date',
   PAYMENT_RECEIVED: 'The date a payment was received',
+  MONEY_GIVEN_BACK: 'The date money was given back',
   ORDER_PLACED: 'The date an order was placed',
   REFUND_RECEIVED: 'The date a refund was received',
   DEPARTURE: 'A departure date',

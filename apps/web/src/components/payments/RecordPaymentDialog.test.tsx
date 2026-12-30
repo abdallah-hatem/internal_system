@@ -317,6 +317,126 @@ describe('Where it goes (owner 2026-12-22)', () => {
   });
 });
 
+/**
+ * More than is owed (§7c, owner 2026-12-30): still refused as the typing
+ * mistake it usually is, unless the question is answered — and the answer is
+ * for that figure only.
+ */
+describe('Keep the extra as his balance?', () => {
+  const OPEN = [
+    { id: 'o-new', orderNo: 'ORD-2', status: 'CONFIRMED', outstanding: '800', createdAt: '2026-06-01T09:00:00Z', branch: { id: 'b-2', name: 'Giza' } },
+    { id: 'o-old', orderNo: 'ORD-1', status: 'PARTIALLY_PAID', outstanding: '500', createdAt: '2026-01-01T09:00:00Z', branch: { id: 'b-1', name: 'Dokki' } },
+  ];
+  const shop = { id: 'c-shop', displayName: 'Nile Motors' };
+  const question = () => screen.queryByTestId('payment-keep-extra');
+  const keep = () => screen.getByTestId('payment-keep-extra-switch') as HTMLInputElement;
+  const rows = () => screen.getAllByTestId('payment-goes-order').map((r) => [r.dataset.orderId, Number(r.dataset.cents)]);
+  const plain = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ');
+  async function open(props: Partial<React.ComponentProps<typeof RecordPaymentDialog>> = { customer: shop }) {
+    orders = OPEN;
+    const r = renderDialog(props);
+    await screen.findAllByTestId('payment-goes-order');
+    return r;
+  }
+
+  it('all he owes, or less, is not a question; one cent more is, for that cent', async () => {
+    await open();
+    typeInto(amountInput(), '1300');
+    expect(question()).toBeNull();
+    typeInto(amountInput(), '1300.01');
+    expect(plain(question()!)).toContain('Keep the extra 0.01 EGP as his balance?');
+    expect(keep().checked).toBe(false);
+  });
+
+  /** What the server says to more than he owes, when it was not told to keep the rest. */
+  const tooMuch = () => refusal('PAYMENT_EXCEEDS_OWED', { customer: 'Nile Motors', owed: '1300.00', amount: '6300.00' });
+
+  it('unanswered, it is refused as before: never kept without being asked', async () => {
+    answer = tooMuch;
+    const { onClose } = await open();
+    typeInto(amountInput(), '6300');
+    fireEvent.click(save());
+    expect(await screen.findByTestId('payment-refusal')).toBeTruthy();
+    expect('keepExtra' in post.mock.calls[0][1]).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    // And the way out is there, unanswered still.
+    expect(keep().checked).toBe(false);
+  });
+
+  it('all he owes, paid to the cent, is not too much: his orders are added up in cents, not floats', async () => {
+    // 0.10 + 0.70 is 0.7999999999999999 as a float, so 0.80 would read as more than he owes.
+    orders = [{ ...OPEN[0], outstanding: '0.70' }, { ...OPEN[1], outstanding: '0.10' }];
+    renderDialog({ customer: shop });
+    await screen.findAllByTestId('payment-goes-order');
+    typeInto(amountInput(), '0.8');
+    expect(question()).toBeNull();
+    expect(screen.queryByTestId('payment-over')).toBeNull();
+  });
+
+  it('answered: the refusal goes, it says what is kept, and it is sent as agreed', async () => {
+    answer = tooMuch;
+    const { onClose } = await open();
+    typeInto(amountInput(), '6300');
+    fireEvent.click(save());
+    await screen.findByTestId('payment-refusal');
+    fireEvent.click(keep());
+    expect(screen.queryByTestId('payment-refusal')).toBeNull();
+    expect(screen.queryByTestId('payment-over')).toBeNull();
+    expect(rows()).toEqual([['o-old', 50000], ['o-new', 80000]]);
+    expect(plain(screen.getByTestId('payment-kept'))).toContain('5,000.00');
+    answer = () => Promise.resolve({ data: { data: { id: 'p', kept: '5000.00' } } });
+    fireEvent.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(post.mock.calls[1][1]).toMatchObject({ customerId: 'c-shop', amount: 6300, applyOldestFirst: true, keepExtra: true });
+    expect(document.body.textContent).toContain('5,000.00 EGP is kept as his balance');
+  });
+
+  it('another amount is another question: a yes to 5,000 is not a yes to 50,000', async () => {
+    await open();
+    typeInto(amountInput(), '6300');
+    fireEvent.click(keep());
+    typeInto(amountInput(), '51300');
+    expect(keep().checked).toBe(false);
+    expect(screen.queryByTestId('payment-kept')).toBeNull();
+    fireEvent.click(save());
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect('keepExtra' in post.mock.calls[0][1]).toBe(false);
+  });
+
+  it('back to what he owes, the yes is gone with the question and nothing is kept', async () => {
+    await open();
+    typeInto(amountInput(), '6300');
+    fireEvent.click(keep());
+    typeInto(amountInput(), '1300');
+    expect(question()).toBeNull();
+    fireEvent.click(save());
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect('keepExtra' in post.mock.calls[0][1]).toBe(false);
+  });
+
+  it('one order of several: the extra may pay his other orders, and only what is over all of them is kept', async () => {
+    await open({ order: { ...ORDER, id: 'o-new', orderNo: 'ORD-2', outstanding: '800.00', status: 'CONFIRMED' } });
+    typeInto(amountInput(), '1000');
+    await waitFor(() => expect(plain(question()!)).toContain('Pay his other orders with the extra 200.00 EGP?'));
+    fireEvent.click(keep());
+    // The chosen order first, then the oldest of the rest.
+    expect(rows()).toEqual([['o-new', 80000], ['o-old', 20000]]);
+    expect(screen.queryByTestId('payment-kept')).toBeNull();
+    typeInto(amountInput(), '1400');
+    expect(plain(question()!)).toContain('Keep the extra 100.00 EGP as his balance?');
+    fireEvent.click(keep());
+    fireEvent.click(save());
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post.mock.calls[0][1]).toMatchObject({ orderId: 'o-new', amount: 1400, keepExtra: true });
+  });
+
+  it('the shared walk-in record holds no balance, so it is never asked', async () => {
+    await open({ customer: { ...shop, isWalkIn: true } });
+    typeInto(amountInput(), '6300');
+    expect(question()).toBeNull();
+  });
+});
+
 describe('Escape', () => {
   it('inside the open date picker closes the picker, not the form', async () => {
     const { onClose } = renderDialog({ order: ORDER });

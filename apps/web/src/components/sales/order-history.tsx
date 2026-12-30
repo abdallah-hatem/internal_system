@@ -35,6 +35,8 @@ export type HistoryKind =
   | 'SAMPLES_RETURNED'
   | 'SAMPLES_WRITTEN_OFF'
   | 'PAYMENT'
+  /** Paid from money he already had with us (§7c). */
+  | 'BALANCE_USED'
   | 'REVERSAL'
   | 'RETURN'
   | 'PRICE_ADJUSTED'
@@ -119,6 +121,7 @@ const DOT: Record<HistoryKind, string> = {
   SAMPLES_INTO_SALE: 'bg-info',
   SAMPLES_PART_RETURNED: 'bg-muted-foreground',
   PAYMENT: 'bg-success',
+  BALANCE_USED: 'bg-success',
   REVERSAL: 'bg-destructive',
   RETURN: 'bg-warning',
   PRICE_ADJUSTED: 'bg-stock',
@@ -329,10 +332,18 @@ function TimelineEvent({
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
           <span className="inline-flex flex-wrap gap-x-2 tabular-nums text-muted-foreground">
             {/* Said once when it is also what it did to the balance; a refund always, since cash back moves no balance. */}
-            {event.amount !== null && (event.kind === 'RETURN' || Math.abs(effect) !== toCents(event.amount)) && (
+            {event.amount !== null &&
+              (event.kind === 'CANCELLED' ? toCents(event.amount) > 0 : event.kind === 'RETURN' || Math.abs(effect) !== toCents(event.amount)) && (
               <span>
-                {event.kind === 'RETURN' ? `${t('refund')}: ` : ''}
-                <Money value={event.amount} currency={currency} />
+                {event.kind === 'CANCELLED' ? (
+                  // Cancelled after his balance paid it: the money is his again (§7c).
+                  t.rich('backOnBalance', { amount: () => <Money value={event.amount} currency={currency} /> })
+                ) : (
+                  <>
+                    {event.kind === 'RETURN' ? `${t('refund')}: ` : ''}
+                    <Money value={event.amount} currency={currency} />
+                  </>
+                )}
               </span>
             )}
             {effect !== 0 && (

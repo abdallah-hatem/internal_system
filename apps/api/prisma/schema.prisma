@@ -1424,6 +1424,7 @@ model Customer {
   version            Int          @default(1)
 
   saleOrders      SaleOrder[]
+  giveBacks       BalanceGiveBack[]
   payments        Payment[]
   productRequests ProductRequest[]
 
@@ -1626,14 +1627,19 @@ model Payment {
   method     String?
   reference  String?
   status     String   @default("RECORDED")
+  /// What it is for, in the partner's own words (§7c).
+  note           String?
+  /// One request records one payment, however often it is sent.
+  idempotencyKey String?  @unique @map("idempotency_key")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
   createdBy  String?  @map("created_by") @db.Uuid
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
   version    Int      @default(1)
 
-  customer    Customer            @relation(fields: [customerId], references: [id])
-  creator     User?               @relation("CreatedPaymentUser", fields: [createdBy], references: [id])
-  allocations PaymentAllocation[]
+  customer      Customer              @relation(fields: [customerId], references: [id])
+  creator       User?                 @relation("CreatedPaymentUser", fields: [createdBy], references: [id])
+  allocations   PaymentAllocation[]
+  giveBackParts BalanceGiveBackPart[]
 
   @@map("payments")
 }
@@ -1644,11 +1650,52 @@ model PaymentAllocation {
   saleOrderId String   @map("sale_order_id") @db.Uuid
   amount      Decimal  @db.Decimal(18, 2)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  /// Paid from money already with us, on this day (§7c). Null: paid as it came in.
+  appliedOn   DateTime? @map("applied_on") @db.Date
 
   payment   Payment   @relation(fields: [paymentId], references: [id])
   saleOrder SaleOrder @relation(fields: [saleOrderId], references: [id])
 
   @@map("payment_allocations")
+}
+
+/// Money of a customer's balance handed back to him (§7c, owner 2026-12-30).
+model BalanceGiveBack {
+  id             String    @id @default(uuid()) @db.Uuid
+  customerId     String    @map("customer_id") @db.Uuid
+  amount         Decimal   @db.Decimal(18, 2)
+  currency       String    @default("EGP")
+  givenOn        DateTime  @map("given_on") @db.Date
+  method         String?
+  note           String?
+  /// RECORDED, or REVERSED when it was entered by mistake.
+  status         String    @default("RECORDED")
+  undoneAt       DateTime? @map("undone_at") @db.Timestamptz()
+  undoReason     String?   @map("undo_reason")
+  idempotencyKey String?   @unique @map("idempotency_key")
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  customer Customer              @relation(fields: [customerId], references: [id])
+  parts    BalanceGiveBackPart[]
+
+  @@index([customerId])
+  @@map("balance_give_backs")
+}
+
+/// Which payment the money handed back came out of.
+model BalanceGiveBackPart {
+  id         String  @id @default(uuid()) @db.Uuid
+  giveBackId String  @map("give_back_id") @db.Uuid
+  paymentId  String  @map("payment_id") @db.Uuid
+  amount     Decimal @db.Decimal(18, 2)
+
+  giveBack BalanceGiveBack @relation(fields: [giveBackId], references: [id])
+  payment  Payment         @relation(fields: [paymentId], references: [id])
+
+  @@index([giveBackId])
+  @@index([paymentId])
+  @@map("balance_give_back_parts")
 }
 
 // ─── Finance & Ledger ──────────────────────────────────────────────

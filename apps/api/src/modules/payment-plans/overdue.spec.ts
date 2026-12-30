@@ -67,6 +67,12 @@ function fakePrisma(w: World) {
         }),
       ),
     },
+    balanceGiveBackPart: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
+    paymentAllocation: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
     user: {
       findMany: jest.fn(({ where }: any) =>
         Promise.resolve(

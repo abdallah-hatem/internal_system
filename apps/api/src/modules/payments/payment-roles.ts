@@ -10,3 +10,6 @@ export const PAYMENT_ROLES = ['CORE_PARTNER', 'ADMIN_SUPPORT'] as const;
 
 /** Reversing a payment is a partner's, not the office's. */
 export const PAYMENT_REVERSE_ROLES = ['CORE_PARTNER'] as const;
+
+/** Handing a customer's balance back is cash leaving: a partner's (§7c). */
+export const GIVE_BACK_ROLES = ['CORE_PARTNER'] as const;

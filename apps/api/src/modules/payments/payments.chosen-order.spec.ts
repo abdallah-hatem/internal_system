@@ -146,10 +146,20 @@ function fakePrisma(initial: Store) {
       },
     },
     payment: {
-      findFirst: async ({ where }: any) =>
-        db.store.payments.find((p) => p.reference === where.reference) ?? null,
-      findUnique: async ({ where }: any) =>
-        db.store.payments.find((p) => p.id === where.id) ?? null,
+      findUnique: async ({ where }: any) => {
+        const row = db.store.payments.find((p) =>
+          Object.entries(where).every(([k, v]) => p[k] === v),
+        );
+        return row
+          ? {
+              ...row,
+              allocations: db.store.allocations.filter(
+                (a) => a.paymentId === row.id,
+              ),
+              giveBackParts: [],
+            }
+          : null;
+      },
       create: async ({ data }: any) => {
         const row = { id: id('payment'), ...data, amount: D(data.amount) };
         db.store.payments.push(row);
@@ -192,6 +202,10 @@ function fakePrisma(initial: Store) {
         db.store.ledger.push(row);
         return row;
       },
+    },
+    // No money is given back in these (§7c): customer-balance.db.spec does.
+    balanceGiveBackPart: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
     },
     paymentPlan: {
       findUnique: async ({ where }: any) =>

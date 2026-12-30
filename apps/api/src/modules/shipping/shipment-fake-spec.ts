@@ -942,6 +942,7 @@ export function fakePrisma(db: Store) {
     // Nothing is ever paid against an order in these worlds.
     paymentAllocation: {
       aggregate: () => after({ _sum: { amount: null } }),
+      findMany: () => after([]),
     },
     settlement: {
       findFirst: ({ where }: Row) =>

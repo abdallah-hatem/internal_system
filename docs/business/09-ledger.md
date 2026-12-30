@@ -300,3 +300,7 @@ GUESSES, open until confirmed:
 - What was paid at another rate than the order's is not an exchange gain or loss: the goods keep the order's rate.
 
 `common/cost-payments.ts` holds the one definition; `scripts/check-data.sh` looks for payments without their cash row.
+
+**Money given back out of a customer's balance** — 2026-12-30 (§7c): `BALANCE_GIVEN_BACK`, category refund, money out on the
+day it was given. It comes off cash on hand and Collected and never touches profit. Undoing it writes the opposite row that
+day. A down payment is a `PAYMENT_RECEIVED` like any other; using it on an order writes nothing here.

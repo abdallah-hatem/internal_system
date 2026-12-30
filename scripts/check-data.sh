@@ -295,10 +295,38 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
    WHERE NOT EXISTS (SELECT 1 FROM inventory_movements m
                       WHERE m.reference_type = 'STOCK_DAMAGE' AND m.reference_id = d.id
                         AND m.movement_type = 'WRITE_OFF' AND m.qty_delta = -d.qty)
-  UNION ALL SELECT 13,'payment attached to no order at all',
+  -- 13 used to be "payment attached to no order at all". Money kept as
+  -- a balance (section 7c, 2026-12-30) is on no order and is right.
+  -- These ask what a balance cannot do instead.
+  UNION ALL SELECT 13, 'more of a payment used and given back than came in',
          count(*) FROM payments p
-   WHERE p.status='RECORDED'
-     AND NOT EXISTS (SELECT 1 FROM payment_allocations a WHERE a.payment_id=p.id)
+   WHERE p.amount < (SELECT coalesce(sum(a.amount),0) FROM payment_allocations a WHERE a.payment_id=p.id)
+                  + (SELECT coalesce(sum(b.amount),0) FROM balance_give_back_parts b
+                      JOIN balance_give_backs g ON g.id = b.give_back_id
+                     WHERE b.payment_id = p.id AND g.status = 'RECORDED')
+  UNION ALL SELECT 13.01, 'walk-in money kept as a balance',
+         count(*) FROM payments p JOIN customers c ON c.id = p.customer_id
+   WHERE c.is_walk_in AND p.status = 'RECORDED'
+     AND p.amount > (SELECT coalesce(sum(a.amount),0) FROM payment_allocations a WHERE a.payment_id=p.id)
+  UNION ALL SELECT 13.02, 'balance used before the money came in, or on a day that has not arrived',
+         count(*) FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
+   WHERE a.applied_on < p.received_on
+      OR a.applied_on > (now() AT TIME ZONE 'Africa/Cairo')::date
+  UNION ALL SELECT 13.03, 'money given back that its payments do not add up to',
+         count(*) FROM balance_give_backs g
+   WHERE g.amount <> (SELECT coalesce(sum(b.amount),0) FROM balance_give_back_parts b WHERE b.give_back_id = g.id)
+  UNION ALL SELECT 13.04, 'money given back out of another customer''s, a reversed or a later payment',
+         count(*) FROM balance_give_back_parts b
+         JOIN balance_give_backs g ON g.id = b.give_back_id
+         JOIN payments p ON p.id = b.payment_id
+   WHERE g.status = 'RECORDED'
+     AND (p.customer_id <> g.customer_id OR p.status <> 'RECORDED' OR p.received_on > g.given_on)
+  UNION ALL SELECT 13.05, 'money given back whose ledger rows do not match it',
+         count(*) FROM balance_give_backs g
+   WHERE (SELECT coalesce(sum(CASE WHEN f.direction = 'OUTFLOW' THEN f.amount ELSE -f.amount END), 0)
+            FROM financial_transactions f
+           WHERE f.related_type = 'BALANCE_GIVE_BACK' AND f.related_id = g.id)
+      <> CASE WHEN g.status = 'RECORDED' THEN g.amount ELSE 0 END
   -- The other direction of 13: money on an order that no payment put there.
   -- The demo seed wrote orders as PAID and PARTIALLY_PAID with no payment at
   -- all, so the order said 45,000 had come in while Payments was empty and
@@ -686,7 +714,7 @@ SELECT 1::numeric AS ord, 'ledger points at a payment that does not exist' AS ch
          count(*) FROM payment_allocations a
          JOIN payments p ON p.id = a.payment_id
          JOIN sale_orders o ON o.id = a.sale_order_id
-   WHERE p.received_on < (o.ordered_at AT TIME ZONE 'Africa/Cairo')::date
+   WHERE coalesce(a.applied_on, p.received_on) < (o.ordered_at AT TIME ZONE 'Africa/Cairo')::date
   -- Received stock carries the day it was counted in (section 3, 2026-10-16),
   -- never before the delivery that brought it reached Egypt.
   UNION ALL SELECT 25.3, 'stock received before its delivery arrived',

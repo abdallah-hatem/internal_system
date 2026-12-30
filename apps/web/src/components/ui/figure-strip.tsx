@@ -12,7 +12,12 @@ const TONES = {
   good: 'text-success',
   bad: 'text-destructive',
   info: 'text-info',
+  /** Needs a look; its box is tinted too. */
+  warn: 'text-warning',
 } as const;
+
+/** Room kept beside a count for its unit. */
+const UNIT_PX = 52;
 
 export interface StripFigure {
   key: string;
@@ -20,6 +25,8 @@ export interface StripFigure {
   /** An amount, or a count when `count` is set. Null or undefined reads "—". */
   value: number | string | null | undefined;
   count?: boolean;
+  /** What a count is of, small beside it: "pieces". */
+  unit?: string;
   currency?: string;
   tone?: keyof typeof TONES;
   /** A small line under the figure. */
@@ -53,6 +60,7 @@ export function FigureStrip({ figures, testId }: { figures: readonly [StripFigur
                 i === 0 && 'col-span-2 border-b [--figure:2rem] @lg:col-span-1 @lg:border-b-0 @lg:[--figure:1.75rem]',
                 i === 1 && '@lg:border-s',
                 i === 2 && 'border-s',
+                f.tone === 'warn' && 'bg-warning/10',
               )}
             >
               <dt className="truncate text-[13px] leading-5 font-semibold text-muted-foreground">{f.label}</dt>
@@ -66,19 +74,30 @@ export function FigureStrip({ figures, testId }: { figures: readonly [StripFigur
                       TONES[f.tone ?? 'plain'],
                     )}
                     style={{
-                      fontSize: `min(var(--figure), calc((100cqi - ${f.count ? 0 : CURRENCY_PX}px) / ${(chars * EM_PER_CHAR).toFixed(2)}))`,
+                      fontSize: `min(var(--figure), calc((100cqi - ${f.count ? (f.unit ? UNIT_PX : 0) : CURRENCY_PX}px) / ${(chars * EM_PER_CHAR).toFixed(2)}))`,
                     }}
                   >
                     {!known ? (
                       '—'
                     ) : f.count ? (
-                      <bdi dir="ltr">{f.value}</bdi>
+                      <>
+                        <bdi dir="ltr">{f.value}</bdi>
+                        {f.unit && (
+                          <>
+                            {' '}
+                            <span className={cn(STAT_CURRENCY, 'ms-1.5')}>{f.unit}</span>
+                          </>
+                        )}
+                      </>
                     ) : (
                       <Money value={f.value} currency={f.currency} currencyClassName={STAT_CURRENCY} />
                     )}
                   </span>
                 )}
-                {f.sub && <span className="block truncate text-xs text-muted-foreground">{f.sub}</span>}
+                {f.sub && (
+                  // A warning is read in full; any other small line keeps to one line.
+                  <span className={cn('block text-xs text-muted-foreground', f.tone !== 'warn' && 'truncate')}>{f.sub}</span>
+                )}
               </dd>
             </div>
           );

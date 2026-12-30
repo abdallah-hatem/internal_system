@@ -238,7 +238,8 @@ export function netRecoveredEgp(
  *
  * - `revenue` is a customer's payment coming in, and a return's sale undone
  *   going out (SALE_RETURN).
- * - `refund` is the cash handed back for a return (REFUND_PAID).
+ * - `refund` is the cash handed back for a return (REFUND_PAID), and a
+ *   customer's balance given back to him (BALANCE_GIVEN_BACK, §7c).
  *
  * A return already comes off Revenue — the dashboard subtracts its
  * `refundEgp` from the realised orders — so its two money-out rows counted as

@@ -109,6 +109,9 @@ export const ACTION_ROLES = {
   'sale.adjustPrice': PARTNERS, //       POST /sales/orders/:id/price-adjustments
   // A customer's branches (§7, owner 2026-10-25) — CustomersController
   'customer.editBranches': PARTNERS, //  POST /customers/:id/branches (and PUT, archive, restore)
+  // His money handed back to him (§7c, owner 2026-12-30) — CustomerBalanceController
+  'balance.read': BOOKS_READERS, //       GET  /customers/:id/balance
+  'balance.giveBack': PARTNERS, //       POST /customers/:id/balance/give-back (and its undo)
   // The office chat (owner 2026-10-25) — AssistantChatController
   'assistant.chat': PARTNERS, //         POST /assistant/chat
   // Reads a page makes on the side — UsersController

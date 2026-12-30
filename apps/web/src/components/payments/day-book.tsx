@@ -22,6 +22,10 @@ export interface Payment {
   reference?: string | null;
   receivedOn: string;
   status: string;
+  /** What it was for, in the partner's words (§7c). */
+  note?: string | null;
+  /** Still his balance out of it, the server's figure (§7c). */
+  left?: string;
 }
 
 /** One sum per currency: a payment in dirhams is never added to pounds. */

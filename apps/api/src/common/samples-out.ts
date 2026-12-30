@@ -172,7 +172,10 @@ export async function unitsAtShopsValue(
   db: Db,
   where: Prisma.InventoryBatchWhereInput = {},
 ) {
-  const draws = await openSampleDraws(db, where);
+  return valueOf(await openSampleDraws(db, where));
+}
+
+function valueOf(draws: Awaited<ReturnType<typeof openSampleDraws>>) {
   return {
     units: draws.reduce((s, d) => s.add(d.qty), new Prisma.Decimal(0)),
     value: draws.reduce(
@@ -180,6 +183,11 @@ export async function unitsAtShopsValue(
       new Prisma.Decimal(0),
     ),
   };
+}
+
+/** What one customer holds as samples: goods with him and no price yet (§7c). */
+export async function samplesValueAt(db: Db, customerId: string) {
+  return valueOf(await openSampleDraws(db, {}, { customerId }));
 }
 
 /** Units of a cycle at shops, and what they cost: unsold stock away from the shelf. */

@@ -140,11 +140,18 @@ async function openOrder(orderNo: string) {
   fireEvent.click(table.querySelector<HTMLElement>(`[data-testid="sale-row"][data-order-no="${orderNo}"]`)!);
 }
 
+/** Ready once it is known whether he has money with us (§7c): until then neither button can be pressed. */
+async function readyButton() {
+  const button = (await screen.findByTestId('order-confirm-paid')) as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  return button;
+}
+
 describe('Confirm & paid in the order popup', () => {
   it('a draft offers it beside Confirm; one click sends one call with the version it was read at', async () => {
     renderPage();
     await openOrder('ORD-2026-00003');
-    const button = await screen.findByTestId('order-confirm-paid');
+    const button = await readyButton();
     expect(button.textContent).toContain(en.sales.confirmAndPaid);
     expect(screen.getByRole('button', { name: en.sales.confirm })).toBeTruthy();
     expect(button.getAttribute('type')).toBe('button');
@@ -172,7 +179,7 @@ describe('Confirm & paid in the order popup', () => {
   it('while it is saving, it spins and both it and Confirm are disabled, so a second click sends nothing', async () => {
     renderPage();
     await openOrder('ORD-2026-00003');
-    const button = await screen.findByTestId('order-confirm-paid');
+    const button = await readyButton();
     fireEvent.click(button);
 
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(true));
@@ -188,7 +195,7 @@ describe('Confirm & paid in the order popup', () => {
     answer = () => refused('ONLY_DRAFT_CONFIRMABLE', 'Only draft orders can be confirmed');
     renderPage('ar');
     await openOrder('ORD-2026-00003');
-    fireEvent.click(await screen.findByTestId('order-confirm-paid'));
+    fireEvent.click(await readyButton());
 
     expect(await screen.findByText(ar.errors.ONLY_DRAFT_CONFIRMABLE)).toBeTruthy();
     const button = screen.getByTestId('order-confirm-paid') as HTMLButtonElement;
@@ -199,7 +206,7 @@ describe('Confirm & paid in the order popup', () => {
     answer = () => Promise.resolve({ data: { data: { id: 'o-2', status: 'PAID' } } });
     renderPage();
     await openOrder('ORD-2026-00003');
-    fireEvent.click(await screen.findByTestId('order-confirm-paid'));
+    fireEvent.click(await readyButton());
 
     expect(await screen.findByText(en.sales.orderConfirmedPaid)).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId('order-confirm-paid')).toBeNull());

@@ -256,6 +256,26 @@ export const NOTIFICATION_MESSAGES = {
       body: 'على {orders}',
     },
   },
+  DOWN_PAYMENT_RECORDED: {
+    en: {
+      title: '{by} recorded {amount} EGP from {shop} ({method})',
+      body: '{kept} EGP of it is kept as their balance with us',
+    },
+    ar: {
+      title: '{by} سجّل {amount} جنيه من {shop} ({method})',
+      body: 'منها {kept} جنيه رصيد للعميل لدينا',
+    },
+  },
+  BALANCE_GIVEN_BACK: {
+    en: { title: '{by} gave {amount} EGP back to {shop} ({method})' },
+    ar: { title: '{by} ردّ {amount} جنيه إلى {shop} ({method})' },
+  },
+  GIVE_BACK_UNDONE: {
+    en: {
+      title: '{by} undid {amount} EGP given back to {shop}: {reason}',
+    },
+    ar: { title: '{by} تراجع عن ردّ {amount} جنيه إلى {shop}: {reason}' },
+  },
   SALE_RETURNED_CREDIT: {
     en: {
       title:

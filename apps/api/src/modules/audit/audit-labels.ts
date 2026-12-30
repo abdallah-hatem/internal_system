@@ -40,6 +40,7 @@ type Db = Pick<
   | 'saleReturn'
   | 'payment'
   | 'paymentPlan'
+  | 'balanceGiveBack'
   | 'purchaseOrder'
   | 'purchaseOrderItem'
   | 'product'
@@ -162,6 +163,24 @@ const RESOLVERS: Record<string, Resolver> = {
         label: p.reference || p.customer.displayName,
         href: `/customers/${p.customerId}`,
         amount: money(p.amount, p.currency),
+      }),
+    ),
+  BalanceGiveBack: async (db, ids) =>
+    keyed(
+      await db.balanceGiveBack.findMany({
+        ...asIn(ids),
+        select: {
+          id: true,
+          amount: true,
+          currency: true,
+          customerId: true,
+          customer: { select: { displayName: true } },
+        },
+      }),
+      (g) => ({
+        label: g.customer.displayName,
+        href: `/customers/${g.customerId}`,
+        amount: money(g.amount, g.currency),
       }),
     ),
   PaymentPlan: async (db, ids) =>

@@ -416,7 +416,8 @@
       "lendersAction": "المُقرضون",
       "figuresUnknown": "تعذّر التحقق من المخزون والمُقرضين.",
       "overdueUnknown": "تعذّر التحقق من العملاء المتأخرين."
-    }
+    },
+    "customersMoney": "منها <amount></amount> أموال عملاء"
   },
   "products": {
     "title": "المنتجات",
@@ -1133,7 +1134,8 @@
         "REVERSAL": "إلغاء دفعة",
         "RETURN": "مرتجع",
         "PRICE_ADJUSTED": "تخفيض السعر",
-        "CANCELLED": "إلغاء الطلب"
+        "CANCELLED": "إلغاء الطلب",
+        "BALANCE_USED": "سداد من رصيده"
       },
       "by": "بواسطة {name}",
       "units": "{qty} وحدة",
@@ -1148,7 +1150,8 @@
       "empty": "لم يُسجَّل شيء على هذا الطلب بعد",
       "emptyHint": "تظهر أحداثه هنا عند حدوثها.",
       "error": "تعذّر تحميل سجل الطلب",
-      "retry": "حاول مرة أخرى"
+      "retry": "حاول مرة أخرى",
+      "backOnBalance": "عاد <amount></amount> إلى رصيده"
     },
     "valueNow": {
       "soldAt": "بيع بـ <amount></amount>",
@@ -1186,7 +1189,7 @@
     "noOrdersHint": "يظهر هنا أي بيع لهذا العميل بمجرد إنشائه.",
     "noPayments": "لا توجد مدفوعات من هذا العميل بعد",
     "noPaymentsHint": "سجّل الدفعة عند الدفع، وتُطبَّق على أقدم طلباته غير المدفوعة أولاً.",
-    "unappliedColumn": "غير مخصص",
+    "unappliedColumn": "رصيد له",
     "createSuccess": "تمت إضافة العميل",
     "updateSuccess": "تم تحديث بيانات العميل",
     "createFailed": "تعذّرت إضافة العميل",
@@ -1228,17 +1231,21 @@
         "PAYMENT": "دفعة",
         "RETURN": "مرتجع {reference}",
         "REVERSAL": "عكس دفعة",
-        "ADJUSTMENT": "تخفيض السعر"
+        "ADJUSTMENT": "تخفيض السعر",
+        "BALANCE_USED": "سداد من رصيده",
+        "GIVEN_BACK": "رُدّ إليه {amount}"
       },
       "onOrders": "على {orders}",
-      "unapplied": "{amount} غير مخصّص لأي طلب",
+      "unapplied": "{amount} بقيت رصيداً له",
       "refundCash": "رُدّ نقدًا",
       "refundCredit": "إشعار دائن",
       "empty": "لم يُبَع أو يُدفَع أو يُرتجَع شيء في هذه الفترة.",
       "csv": "كشف-حساب",
       "printedOn": "طُبع في {date}",
       "totals": "مجاميع الفترة",
-      "loadFailed": "تعذّر تحميل كشف الحساب."
+      "loadFailed": "تعذّر تحميل كشف الحساب.",
+      "withUs": "أمواله لدينا {amount}",
+      "closingWithUs": "أمواله لدينا"
     },
     "typeShop": "محل (جملة)",
     "typeShopHint": "تبدأ الطلبات الجديدة بأسعار الجملة",
@@ -1469,7 +1476,8 @@
     "reverseStops": "<amount></amount> لن يُحتسب في أي إجمالي.",
     "reverseStays": "القيد وعكسه، كلاهما في الدفتر.",
     "supplierPayment": "دفعة لمورد",
-    "shippingPayment": "دفعة شحن"
+    "shippingPayment": "دفعة شحن",
+    "balanceGivenBack": "ردّ رصيد عميل"
   },
   "settlements": {
     "title": "التسويات",
@@ -1586,7 +1594,8 @@
       "title": "نقد المبيعات",
       "allTime": "منذ البداية",
       "collected": "المُحصَّل",
-      "toCollect": "المتبقي للتحصيل"
+      "toCollect": "المتبقي للتحصيل",
+      "customersMoney": "منها <amount></amount> أموال عملاء"
     },
     "pnl": {
       "title": "الأرباح والخسائر",
@@ -1738,7 +1747,10 @@
     "SHOP_PAYMENT_WAITING": "تحويلات إنستاباي لم تُراجع بعد: {count}. أقدمها {number} من {buyer}",
     "SHOP_CONFIRM_WAITING": "طلبات دفع عند الاستلام لم تُؤكَّد بعد: {count}. أقدمها {number} من {buyer}",
     "SHOP_SHIP_WAITING": "طلبات جاهزة لم تُشحن بعد: {count}. أقدمها {number} من {buyer}",
-    "SHOP_DELIVERY_WAITING": "طلبات مشحونة لم تُغلق بعد: {count}. أقدمها {number} من {buyer}"
+    "SHOP_DELIVERY_WAITING": "طلبات مشحونة لم تُغلق بعد: {count}. أقدمها {number} من {buyer}",
+    "DOWN_PAYMENT_RECORDED": "{by} سجّل {amount} جنيه من {shop} ({method})",
+    "BALANCE_GIVEN_BACK": "{by} ردّ {amount} جنيه إلى {shop} ({method})",
+    "GIVE_BACK_UNDONE": "{by} تراجع عن ردّ {amount} جنيه إلى {shop}: {reason}"
   },
   "notificationInbox": {
     "filters": "عرض",
@@ -2450,7 +2462,8 @@
       "shopVisit": "الزيارة",
       "shopOrder": "طلب المتجر",
       "costPayment": "الدفعة",
-      "missingGoods": "بضاعة قيد البحث"
+      "missingGoods": "بضاعة قيد البحث",
+      "giveBack": "المبلغ المردود"
     },
     "generic": "حدث خطأ ما. حاول مرة أخرى.",
     "ACCOUNT_INACTIVE": "هذا الحساب غير مُفعّل.",
@@ -2915,7 +2928,13 @@
     "MISSING_NOT_DECIDED": "سجّل ما حدث لهذه القطع: وصلت أو دُفع ثمنها أو ضاعت.",
     "MISSING_DECIDE_APART": "{never} لم تصل، و{notFound} وصلت ولم توجد. سجّل كلًّا منها على حدة.",
     "MISSING_NONE": "لا يوجد شيء قيد البحث في الدورة {cycle}.",
-    "MISSING_NO_COMPANY": "لم تُحدَّد شركة شحن لهذه المرحلة. عدّل المرحلة واخترها، ثم سجّل المبلغ."
+    "MISSING_NO_COMPANY": "لم تُحدَّد شركة شحن لهذه المرحلة. عدّل المرحلة واخترها، ثم سجّل المبلغ.",
+    "BALANCE_EMPTY": "لا توجد أموال لـ{customer} لدينا.",
+    "BALANCE_NOT_ENOUGH": "رصيد {customer} لدينا هو {balance}، لذا لا يمكن ردّ {asked}.",
+    "BALANCE_EGP_ONLY": "الرصيد بالجنيه المصري، لذا يجب أن يكون المبلغ بالجنيه.",
+    "GIVE_BACK_BEFORE_RECEIVED": "كان رصيد {customer} لدينا {balance} فقط يوم {day}. اختر يوماً لاحقاً أو مبلغاً أقل.",
+    "PAYMENT_GIVEN_BACK": "رُدّ {amount} من هذه الدفعة. تراجع عن الرد أولاً ثم اعكس الدفعة.",
+    "GIVE_BACK_ALREADY_UNDONE": "تم التراجع عن هذا من قبل."
   },
   "requests": {
     "tabs": {
@@ -3286,7 +3305,8 @@
       "INVESTOR_EXITED": "تاريخ صرف مستحقات المستثمر",
       "STOCK_DAMAGED": "تاريخ اكتشاف تلف البضاعة",
       "COST_PAID": "تاريخ الدفع لمورد أو شركة شحن",
-      "GOODS_MISSING": "تاريخ فقد البضاعة"
+      "GOODS_MISSING": "تاريخ فقد البضاعة",
+      "MONEY_GIVEN_BACK": "تاريخ ردّ المبلغ"
     },
     "country": {
       "CN": "الصين",
@@ -5637,5 +5657,83 @@
     "settleText": "التسوية تحتاج إلى رقم نهائي. يمكنك احتساب ما هو قيد البحث خسارة الآن وإتمام التسوية. وإذا دفعوا لك لاحقًا، يُسجّل المبلغ على هذه الدورة.",
     "loseAndSettle": "احتسابه خسارة وإتمام التسوية",
     "wait": "انتظار"
+  },
+  "customerBalance": {
+    "withUs": "رصيده لدينا",
+    "noPriceYet": "عنده بلا سعر بعد",
+    "pieces": "{count, plural, few {قطع} other {قطعة}}",
+    "costUs": "كلّفتنا {amount}",
+    "costMore": "كلّفتنا {amount}، أكثر من رصيده",
+    "section": "أمواله لدينا",
+    "downPayment": "دفعة مقدمة",
+    "givenBackLine": "رُدّت إليه",
+    "undone": "تم التراجع",
+    "paidFor": "{amount} سُدّد بها {orders}",
+    "stillWithUs": "{amount} ما زالت لدينا",
+    "partGivenBack": "{amount} رُدّت إليه",
+    "showAll": "عرض الكل ({count})",
+    "showLess": "عرض أقل",
+    "loadFailed": "تعذّر تحميل رصيده.",
+    "retry": "حاول مرة أخرى",
+    "add": "إضافة دفعة مقدمة",
+    "whatFor": "لأي غرض",
+    "whatForPlaceholder": "حوالي 400 سماعة، بقيمة 250 ألفاً أو أكثر",
+    "howPaid": "طريقة الدفع",
+    "owesNow": "عليه الآن",
+    "paysDebt": "يسدد ما عليه أولاً",
+    "balanceNow": "رصيده الآن",
+    "balanceAfter": "رصيده بعد هذه الدفعة",
+    "notASale": "ليست بيعاً ولا ربحاً. ما زالت أمواله.",
+    "allPaysDebt": "كلها تسدد ما عليه، فلا يبقى منها رصيد.",
+    "recorded": "تم تسجيل الدفعة المقدمة",
+    "recordedKept": "تم تسجيل الدفعة المقدمة. بقي منها {amount} رصيداً له.",
+    "keepExtra": "هل نحتفظ بالزيادة {amount} رصيداً له؟",
+    "keepExtraHint": "يُسدَّد ما عليه أولاً، والباقي يظل من أمواله لدينا لطلباته القادمة.",
+    "payOthers": "هل نسدد طلباته الأخرى بالزيادة {amount}؟",
+    "payOthersHint": "هذا أكثر مما اخترت سداده، لكنه مستحق عليه في طلبات أخرى. يُسدَّد الأقدم أولاً.",
+    "kept": "يبقى رصيداً له",
+    "paymentKept": "تم تسجيل الدفعة. بقي منها {amount} رصيداً له.",
+    "giveBack": "ردّ أموال إليه",
+    "giveBackAmount": "المبلغ المردود",
+    "giveBackAll": "كل الرصيد: {amount}",
+    "givenOn": "تاريخ الرد",
+    "howGiven": "طريقة الرد",
+    "giveBackWhy": "السبب",
+    "giveBackWhyPlaceholder": "لن يطلب هذا الشهر",
+    "giveBackEffect": "تخرج من النقد. لا يتغير أي بيع ولا ربح.",
+    "givenBackNow": "المردود",
+    "given": "تم ردّ {amount}",
+    "giveBackFailed": "تعذّر ردّ المبلغ",
+    "undo": "تراجع",
+    "undoTitle": "التراجع عن ردّ المبلغ؟",
+    "undoGoesBack": "{amount} إلى رصيده.",
+    "undoStays": "القيد، مع علامة أنه أُلغي.",
+    "undoConfirm": "تراجع عنه",
+    "undoWhyPlaceholder": "سُجّل بالخطأ",
+    "undoFailed": "تعذّر التراجع",
+    "undoneToast": "تم التراجع. عاد {amount} إلى رصيده.",
+    "use": "استخدام رصيده",
+    "useTitle": "سداد ما عليه من رصيده؟",
+    "useGoes": "{amount} من رصيده إلى طلباته غير المدفوعة، الأقدم أولاً.",
+    "useStillOwes": "يبقى عليه {amount}.",
+    "useStaysLeft": "{amount} من رصيده.",
+    "useNoCash": "نقدك. فقد حُسب المبلغ يوم دفعه.",
+    "useConfirm": "السداد من الرصيد",
+    "useFailed": "تعذّر السداد من رصيده",
+    "usedToast": "تم سداد {amount} من رصيده",
+    "payFrom": "السداد من رصيده",
+    "hasWithUs": "له لدينا {amount}",
+    "orderTotal": "إجمالي الطلب",
+    "fromBalance": "من رصيده",
+    "stillOwes": "يبقى عليه",
+    "balanceLeft": "الباقي من رصيده",
+    "restInCash": "مع «تأكيد ومدفوع» يُسجَّل الباقي {amount} نقداً مستلماً.",
+    "cameFromBalance": "سُدّد {amount} من رصيده.",
+    "onOrder": "من رصيده: {amount}",
+    "cancelToBalance": "{amount} إلى رصيده.",
+    "stillHis": "ما زال رصيداً له",
+    "usedOn": "من رصيده، {date}",
+    "note": "لأي غرض",
+    "hisAgain": "عاد {amount} إلى رصيده."
   }
 }

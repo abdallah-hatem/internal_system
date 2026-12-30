@@ -228,6 +228,12 @@ function fakePrisma(db: Db) {
         }),
       ),
     },
+    balanceGiveBackPart: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
+    paymentAllocation: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
     paymentPlan: { findMany: findMany(() => db.plans ?? []) },
   };
 }

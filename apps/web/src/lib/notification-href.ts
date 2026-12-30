@@ -104,6 +104,10 @@ export function notificationHref(
     case 'PAYMENT_REVERSED':
       return '/payments';
 
+    // Money handed back to a customer, or that undone (§7c): his page lists it.
+    case 'BALANCE_GIVEN_BACK':
+      return payload.customerId ? `/customers/${payload.customerId}` : '/customers';
+
     // PAYMENT_OVERDUE is what the API raises (per instalment since 2026-10-11);
     // PAYMENT_PLAN_OVERDUE was never raised, and kept the link from working.
     case 'PAYMENT_OVERDUE':

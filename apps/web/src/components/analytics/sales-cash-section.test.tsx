@@ -427,3 +427,30 @@ describe('the (i) beside a profit pill', () => {
     expect(within(tile).queryByRole('button')).toBeNull();
   });
 });
+
+describe('customers’ money inside Collected (§7c, owner 2026-12-30)', () => {
+  const page = (locale: 'en' | 'ar' = 'en') =>
+    render(
+      <NextIntlClientProvider locale={locale} messages={locale === 'ar' ? ar : en} timeZone="Africa/Cairo">
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <AnalyticsPage />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+  it('says how much of it is not the partners’ to share yet', async () => {
+    state.kpis = { ...KPIS, customersMoneyEgp: 100000 };
+    page();
+    expect((await screen.findByTestId('sales-cash-customers-money')).textContent).toContain('100,000.00 EGP');
+    cleanup();
+    page('ar');
+    expect((await screen.findByTestId('sales-cash-customers-money')).textContent).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it.each([0, undefined, null])('none (%s): nothing is said', async (customersMoneyEgp) => {
+    state.kpis = { ...KPIS, customersMoneyEgp };
+    page();
+    await screen.findByTestId('sales-cash-collected');
+    expect(screen.queryByTestId('sales-cash-customers-money')).toBeNull();
+  });
+});

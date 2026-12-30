@@ -561,6 +561,20 @@ describe('POST /sales/orders with confirm: true', () => {
     expect(db.store.orders).toHaveLength(0);
   });
 
+  it('Create & confirm for a product id that is not an id → 404, not 500, and never asks the database', async () => {
+    const { service, db } = build({ [PISTON]: 60 });
+    const r = await refused(
+      service.create(
+        order([{ productId: `${PISTON} `, quantity: 1, unitPrice: 100 }], {
+          confirm: true,
+        }),
+        'actor-1',
+      ),
+    );
+    expect(r).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(db.store.orders).toHaveLength(0);
+  });
+
   it('Two lines of one product (40 + 40) against 60 in stock on Create & confirm → refused as a sum', async () => {
     const { service, db } = build({ [PISTON]: 60 });
 

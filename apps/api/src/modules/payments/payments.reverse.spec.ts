@@ -67,6 +67,15 @@ function fake() {
         return { count: rows.length };
       },
     },
+    paymentAllocation: {
+      findMany: async ({ where }: any) =>
+        store.payments.find((x) => x.id === where.paymentId)?.allocations ?? [],
+    },
+    balanceGiveBackPart: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
+    // The row locks: one connection here, so nobody to wait for.
+    $queryRaw: async () => [],
     saleOrder: {
       findUnique: async ({ where }: any) => {
         const o = store.orders.find((x) => x.id === where.id);

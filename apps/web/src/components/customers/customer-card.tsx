@@ -8,6 +8,7 @@ import { ChevronRight, Edit, Mail, Phone, ShoppingCart, Wallet } from '@/compone
 import { LatinText } from '@/components/ui/latin-text';
 import { Money } from '@/components/ui/money';
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
+import { toCents } from '@/lib/customer-balance';
 import { initials } from '@/lib/initials';
 
 /** What a customer's account card shows. */
@@ -17,6 +18,8 @@ export interface CustomerCardData {
   phone?: string | null;
   email?: string | null;
   outstandingBalance: number | string;
+  /** His money with us (§7c), in EGP. */
+  creditBalance?: number | string | null;
   currency?: string;
   _count?: {
     saleOrders: number;
@@ -137,6 +140,7 @@ const NAME = 'line-clamp-2 break-words text-sm font-bold leading-snug text-foreg
 
 function CardBody({ customer, name }: { customer: CustomerCardData; name: ReactNode }) {
   const t = useTranslations('customers');
+  const tm = useTranslations('customerBalance');
   const bal = Number(customer.outstandingBalance ?? 0);
   const tone = balanceTone(bal);
   const branchCount = customer._count?.branches ?? 0;
@@ -178,6 +182,12 @@ function CardBody({ customer, name }: { customer: CustomerCardData; name: ReactN
             className="text-2xl font-extrabold tracking-tight"
           />
         </div>
+        {toCents(customer.creditBalance) > 0 && (
+          // His money with us (§7c): beside what he owes, never taken off it.
+          <p data-testid="customer-credit" className="mt-0.5 text-xs font-semibold text-success">
+            {tm('withUs')} <Money value={customer.creditBalance} className="whitespace-nowrap" />
+          </p>
+        )}
       </div>
 
       {/* Contact & history */}

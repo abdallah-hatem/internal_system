@@ -4,7 +4,6 @@ import { useAllRecords } from '@/lib/list-all';
 import { useMemo, useRef, useState } from 'react';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
-import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Banknote, Check, CheckCheck, Landmark, Loader2, Route, Smartphone, Store } from '@/components/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
@@ -13,6 +12,8 @@ import { useCodeLabel } from '@/lib/labels';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { formatAmount, formatMoney } from '@/lib/numbers';
 import { splitOldestFirst } from '@/lib/payment-split';
+import { toCents, useMoneyText, useRefreshMoney } from '@/lib/customer-balance';
+import { newIdempotencyKey } from '@/lib/idempotency-key';
 import { cn } from '@/lib/utils';
 import { ChoiceCards } from '@/components/ui/choice-cards';
 import { FieldMark } from '@/components/ui/fields';
@@ -20,6 +21,7 @@ import { owesEnd } from '@/components/ui/option-list';
 import { Select } from '@/components/ui/select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { MoneyInput } from '@/components/ui/money-input';
+import { SwitchField } from '@/components/ui/popup-fields';
 import { Money } from '@/components/ui/money';
 import { useToast } from '@/components/ui/toast';
 import { PaymentGoes, type GoesOrder } from '@/components/payments/payment-goes';
@@ -45,6 +47,8 @@ export interface PaymentCustomer {
   currency?: string | null;
   /** What it owes, on the Customers list's answer. */
   outstandingBalance?: number | string | null;
+  /** The shared walk-in record: it can hold no balance (§7c). */
+  isWalkIn?: boolean;
 }
 
 /** A branch the owner's payment can go to (§7, 2026-10-25). */
@@ -134,6 +138,12 @@ export const METHOD_ICONS = { CASH: Banknote, BANK_TRANSFER: Landmark, CHEQUE: C
  * each unpaid order by the server's own rule (`lib/payment-split.ts`, pinned to
  * the API's file by a test). It is a preview: the server still decides.
  *
+ * **More than is owed** (§7c, owner 2026-12-30) is still refused as the typing
+ * mistake it usually is, unless the question under the amount is answered: keep
+ * the extra as his balance, or — paying one order or branch of several — let it
+ * pay his other orders. The answer is for that figure only: typing another
+ * amount asks again.
+ *
  * The date defaults to today in Cairo and refuses later days, as the server
  * does. A refusal is shown translated inside the dialog, which stays open
  * with everything as typed.
@@ -182,7 +192,9 @@ function RecordPaymentForm({
   const te = useTranslations('errors');
   const apiError = useApiError();
   const codeLabel = useCodeLabel();
-  const queryClient = useQueryClient();
+  const refreshMoney = useRefreshMoney();
+  const tk = useTranslations('customerBalance');
+  const moneyText = useMoneyText();
   const toast = useToast();
   const { formatDate } = useDateFormat();
 
@@ -198,6 +210,9 @@ function RecordPaymentForm({
   const [pending, setPending] = useState(false);
   /** All branches (''), or the one branch the money is for. */
   const [branchId, setBranchId] = useState('');
+  const [idempotencyKey] = useState(newIdempotencyKey);
+  /** The extra that was agreed to, as asked; another amount or another customer is another question. */
+  const [agreed, setAgreed] = useState<string | null>(null);
   /** A phone folds where the money goes to one line until it is asked for. */
   const [splitOpen, setSplitOpen] = useState(false);
   const payingBranch = !order ? branches?.find((b) => b.id === branchId) : undefined;
@@ -231,29 +246,45 @@ function RecordPaymentForm({
       ? num(payingBranch.owed)
       : openOrders.reduce((s, o) => s + num(o.outstanding), 0);
   const currency = order?.currency ?? customer?.currency ?? 'EGP';
+  const chosenCustomer = customer ?? (Array.isArray(customers) ? customers : []).find((c) => c.id === customerId);
   const customerName =
     order?.customer?.displayName ??
-    customer?.displayName ??
-    (Array.isArray(customers) ? customers : []).find((c) => c.id === customerId)?.displayName ??
+    chosenCustomer?.displayName ??
     '';
 
   // Where it goes: the orders this payment can reach, and the server's split over them.
-  const reachable = useMemo(
-    () =>
-      order
-        ? [toGoes(order)]
-        : openOrders.filter((o) => !payingBranch || o.branch?.id === payingBranch.id).map(toGoes),
-    [order, openOrders, payingBranch],
-  );
   const typed = Number(amount) || 0;
-  const split = useMemo(() => splitOldestFirst(reachable, typed, receivedOn), [reachable, typed, receivedOn]);
   const loadingOwed = ordersLoading && !order;
-  const over = !!customerId && !loadingOwed && !ordersFailed && Math.round(typed * 100) > Math.round(owed * 100);
+  const over = !!customerId && !loadingOwed && !ordersFailed && toCents(typed) > toCents(owed);
   // Every unpaid order the customer has, whichever of them this pays. From an
   // order, its own figure is the one on screen; the rest come from the list.
   const owedInAll =
     openOrders.filter((o) => o.id !== order?.id).reduce((s, o) => s + num(o.outstanding), 0) +
     (order ? num(order.outstanding) : 0);
+
+  // More than was chosen to pay (§7c): some of it may be owed on his other
+  // orders; the rest can only be kept as his balance. Asked once every order
+  // he owes on is known, and only in pounds — a balance is kept in pounds.
+  const extraCents = Math.max(0, toCents(typed) - toCents(owed));
+  const keptCents = Math.max(0, toCents(typed) - toCents(owedInAll));
+  const asksExtra = over && !ordersLoading && currency === 'EGP' && !chosenCustomer?.isWalkIn;
+  const question = `${customerId}:${branchId}:${extraCents}:${keptCents}`;
+  const keepExtra = asksExtra && agreed === question;
+  /** The orders chosen to pay, and all this payment reaches. */
+  const { reachable, goesTo } = useMemo(() => {
+    const chosen = order
+      ? [toGoes(order)]
+      : openOrders.filter((o) => !payingBranch || o.branch?.id === payingBranch.id).map(toGoes);
+    if (!keepExtra) return { reachable: chosen, goesTo: chosen };
+    // The server's order: what was chosen first, then the rest, oldest first.
+    const first = new Set(chosen.map((o) => o.id));
+    return { reachable: chosen, goesTo: [...chosen, ...openOrders.filter((o) => !first.has(o.id)).map(toGoes)] };
+  }, [order, openOrders, payingBranch, keepExtra]);
+  const split = useMemo(
+    // Kept as his balance, it may pay a sale made after it came in; only a plain payment may not.
+    () => splitOldestFirst(goesTo, typed, keepExtra ? '9999-12-31' : receivedOn),
+    [goesTo, typed, receivedOn, keepExtra],
+  );
   const applied = split.parts.reduce((s, p) => s + p.cents, 0) / 100;
   const stillOwes = ordersLoading || ordersFailed || !customerId ? undefined : owedInAll - applied;
   const paysOff = split.parts.filter((p) => p.cents >= Math.round(p.order.outstanding * 100)).length;
@@ -273,14 +304,16 @@ function RecordPaymentForm({
   const problem = (): string | null => {
     const value = Number(amount);
     if (!(value > 0)) return te('AMOUNT_NOT_POSITIVE');
-    if (order && value > owed) {
+    if (keepExtra) return null;
+    const tooMuch = toCents(value) > toCents(owed);
+    if (order && tooMuch) {
       return te('PAYMENT_EXCEEDS_ORDER', {
         order: order.orderNo,
         owed: owed.toFixed(2),
         asked: value.toFixed(2),
       });
     }
-    if (payingBranch && value > owed) {
+    if (payingBranch && tooMuch) {
       return te('PAYMENT_EXCEEDS_BRANCH_OWED', {
         branch: payingBranch.name,
         owed: owed.toFixed(2),
@@ -290,11 +323,9 @@ function RecordPaymentForm({
     return null;
   };
 
-  const finish = async (message: string, tone: 'success') => {
-    for (const key of ['payments', 'payment', 'sales', 'sale', 'customer', 'customers', 'customerBranches', 'paymentPlans', 'analytics']) {
-      void queryClient.invalidateQueries({ queryKey: [key] });
-    }
-    toast[tone](message);
+  const finish = (message: string) => {
+    refreshMoney();
+    toast.success(message);
     onRecorded?.();
     onClose();
   };
@@ -313,23 +344,32 @@ function RecordPaymentForm({
     setRefusal(null);
 
     const value = Number(amount);
+    let kept = 0;
     try {
       // On a chosen order, or — from a shop or the Payments page — on the
       // oldest unpaid orders first. Either way the server records and applies
       // the money in one transaction (§7): the same `applyOldestFirst` the
       // assistant's record_payment asks for, so "oldest first" is defined once
       // and a payment can never be left recorded but applied to nothing.
-      await api.post('/payments', {
-        customerId,
-        amount: value,
-        currency,
-        method,
-        receivedOn,
-        reference: reference.trim() || undefined,
-        ...(order ? { orderId: order.id } : { applyOldestFirst: true }),
-        // One branch's orders only, oldest first (§7, 2026-10-25).
-        ...(payingBranch ? { branchId: payingBranch.id } : {}),
-      });
+      const res = await api.post(
+        '/payments',
+        {
+          customerId,
+          amount: value,
+          currency,
+          method,
+          receivedOn,
+          reference: reference.trim() || undefined,
+          ...(order ? { orderId: order.id } : { applyOldestFirst: true }),
+          // One branch's orders only, oldest first (§7, 2026-10-25).
+          ...(payingBranch ? { branchId: payingBranch.id } : {}),
+          // Agreed to above (§7c): what he owes first, the rest is his balance.
+          ...(keepExtra ? { keepExtra: true } : {}),
+        },
+        // With the extra kept nothing caps the amount, so a retry must not record it twice.
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      );
+      kept = toCents(res?.data?.data?.kept);
     } catch (err) {
       setRefusal(apiError(err, t('recordFailed')));
       submitting.current = false;
@@ -337,7 +377,7 @@ function RecordPaymentForm({
       return;
     }
     submitting.current = false;
-    await finish(t('recordedToast'), 'success');
+    finish(kept > 0 ? tk('paymentKept', { amount: moneyText(kept) }) : t('recordedToast'));
   };
 
   const customerOptions = (Array.isArray(customers) ? customers : []).map((c) => ({
@@ -438,7 +478,7 @@ function RecordPaymentForm({
             <div
               className={cn(
                 'mt-1 flex items-baseline gap-2 border-b-[3px] pb-1 transition-colors focus-within:border-ring',
-                over ? 'border-destructive focus-within:border-destructive' : 'border-foreground',
+                over && !keepExtra ? 'border-destructive focus-within:border-destructive' : 'border-foreground',
               )}
             >
               <MoneyInput
@@ -447,8 +487,8 @@ function RecordPaymentForm({
                 required
                 autoComplete="off"
                 value={amount}
-                aria-invalid={over || undefined}
-                aria-describedby={over ? 'payment-amount-over' : undefined}
+                aria-invalid={(over && !keepExtra) || undefined}
+                aria-describedby={over && !keepExtra ? 'payment-amount-over' : undefined}
                 onChange={(raw) => {
                   setAmount(raw);
                   setRefusal(null);
@@ -463,10 +503,25 @@ function RecordPaymentForm({
               />
               <span className="shrink-0 text-sm font-semibold text-muted-foreground">{currency}</span>
             </div>
-            {over && (
+            {over && !keepExtra && (
               <p id="payment-amount-over" data-testid="payment-over" className="mt-1 text-xs text-destructive">
                 {tg('moreThanOwed', { owed: `\u2066${formatMoney(owed, { currency })}\u2069` })}
               </p>
+            )}
+            {asksExtra && (
+              <div data-testid="payment-keep-extra" className="mt-3 rounded-lg border border-border bg-card p-3">
+                <SwitchField
+                  label={keptCents > 0 ? tk('keepExtra', { amount: moneyText(keptCents) }) : tk('payOthers', { amount: moneyText(extraCents) })}
+                  hint={keptCents > 0 ? tk('keepExtraHint') : tk('payOthersHint')}
+                  checked={keepExtra}
+                  disabled={pending}
+                  onChange={(e) => {
+                    setAgreed(e.target.checked ? question : null);
+                    setRefusal(null);
+                  }}
+                  data-testid="payment-keep-extra-switch"
+                />
+              </div>
             )}
             {fills.length > 0 && (
               <div className={cn('mt-2.5 grid gap-2', fills.length > 1 && 'grid-cols-2')}>
@@ -523,7 +578,8 @@ function RecordPaymentForm({
           <PaymentGoes
             how={how}
             who={fixedCustomerId ? customerName : undefined}
-            orders={customerId ? reachable : []}
+            orders={customerId ? goesTo : []}
+            kept={keepExtra ? keptCents / 100 : 0}
             split={split}
             receivedOn={receivedOn}
             stillOwes={stillOwes}

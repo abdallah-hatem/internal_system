@@ -94,8 +94,12 @@ describe('POST /sales/orders/:id/confirm-and-pay — the body', () => {
       { version: 3, payment: { method: 'CHEQUE' } },
       { id: 'u-1' },
     );
-    expect(service.confirmAndPay).toHaveBeenCalledWith('o-1', 'u-1', 3, {
-      method: 'CHEQUE',
-    });
+    expect(service.confirmAndPay).toHaveBeenCalledWith(
+      'o-1',
+      'u-1',
+      3,
+      { method: 'CHEQUE' },
+      undefined,
+    );
   });
 });

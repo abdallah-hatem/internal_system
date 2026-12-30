@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { useCan } from '@/lib/can';
+import { fromBalanceCents, toCents, useCustomerBalance, useMoneyText } from '@/lib/customer-balance';
 import { useDateFormat } from '@/lib/dates';
 import { localName } from '@/lib/localized-name';
 import { useNumberFormat } from '@/lib/numbers';
@@ -17,6 +18,7 @@ import { BelowCostSummary } from '@/components/sales/below-cost';
 import { ContractButton, canAgreeContract, type ContractSale } from '@/components/sales/contract-plan';
 import { OrderHistory, useOrderHistory, type HistoryProduct } from '@/components/sales/order-history';
 import { OrderStatusBadge } from '@/components/sales/order-status-badge';
+import { PayFromBalance } from '@/components/sales/pay-from-balance';
 import { LineHeldNote, LineTotalNow } from '@/components/sales/value-now';
 import { BatchRef } from '@/components/ui/batch-ref';
 import { Dialog } from '@/components/ui/dialog';
@@ -76,6 +78,8 @@ interface PaymentAllocation {
   id: string;
   paymentId: string;
   amount: number;
+  /** The day it was paid from his balance (§7c); null when it was paid as the money came in. */
+  appliedOn?: string | null;
   payment?: PaymentRecord;
 }
 
@@ -122,11 +126,12 @@ interface PaymentRecord {
 /** Statuses an order's balance is counted in (§7a); a returned or cancelled one owes nothing. */
 const OWED = ['CONFIRMED', 'PARTIALLY_PAID', 'PAID'];
 
-const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+const cents = toCents;
 
 export interface OrderActions {
-  onConfirm: () => void;
-  onConfirmPaid: () => void;
+  /** `payFromBalance`: use the money he has with us first (§7c). */
+  onConfirm: (payFromBalance: boolean) => void;
+  onConfirmPaid: (payFromBalance: boolean) => void;
   onCancel: () => void;
   onRecordReturn: () => void;
   onRecordPayment: () => void;
@@ -165,7 +170,13 @@ export function OrderDetailsDialog({
   const history = useOrderHistory(order.id);
   const samples = isSamplesStatus(order.status);
   const draft = order.status === 'DRAFT';
-  const footer = useOrderFooter({ order, loaded, saving, ...actions });
+  // His money with us, for a draft about to be confirmed (§7c, owner 2026-12-30).
+  const canUseBalance = draft && !order.customer?.isWalkIn && order.currency === 'EGP';
+  const { balance, isFirstLoad } = useCustomerBalance(order.customerId, canUseBalance);
+  const [useBalance, setUseBalance] = useState(true);
+  const creditCents = canUseBalance ? toCents(balance?.balance) : 0;
+  const offersBalance = creditCents > 0 && cents(order.total) > 0;
+  const footer = useOrderFooter({ order, loaded, saving, waiting: isFirstLoad, payFromBalance: offersBalance && useBalance, ...actions });
 
   return (
     <Dialog
@@ -193,6 +204,16 @@ export function OrderDetailsDialog({
         {!samples && <MoneyStrip order={order} loaded={loaded} />}
         {/* Below cost (§4, 2026-10-11): the confirm step says it again, and Confirm still goes through. */}
         {draft && <DraftBelowCost order={order} />}
+        {offersBalance && (
+          <PayFromBalance
+            totalCents={cents(order.total)}
+            balanceCents={creditCents}
+            on={useBalance}
+            onChange={setUseBalance}
+            canPayRest
+            disabled={saving !== null}
+          />
+        )}
 
         <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <section>
@@ -227,6 +248,8 @@ export function OrderDetailsDialog({
 /** Total, paid, still owed. Every figure is the API's; the bar is only their share. */
 function MoneyStrip({ order, loaded }: { order: SaleOrder; loaded: boolean }) {
   const t = useTranslations('sales');
+  const tb = useTranslations('customerBalance');
+  const moneyText = useMoneyText();
   const { formatAmount } = useNumberFormat();
   const locale = useLocale();
   const now = order.valueNowEgp ?? order.total;
@@ -235,6 +258,7 @@ function MoneyStrip({ order, loaded }: { order: SaleOrder; loaded: boolean }) {
   const paidCents = (order.paymentAllocations ?? [])
     .filter((a) => a.payment?.status !== 'REVERSED')
     .reduce((s, a) => s + cents(a.amount), 0);
+  const balanceCents = fromBalanceCents(order.paymentAllocations);
   const owedCents = cents(order.outstanding);
   const counted = OWED.includes(order.status) && !order.customer?.isWalkIn;
   const share = paidCents + owedCents > 0 ? (paidCents / (paidCents + owedCents)) * 100 : 0;
@@ -278,6 +302,11 @@ function MoneyStrip({ order, loaded }: { order: SaleOrder; loaded: boolean }) {
         <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
           {loaded && <div className="h-full rounded-full bg-success" style={{ width: `${share}%` }} />}
         </div>
+      )}
+      {loaded && balanceCents > 0 && (
+        <p data-testid="order-from-balance" className="mt-2 text-xs font-medium text-success">
+          {tb('onOrder', { amount: moneyText(balanceCents) })}
+        </p>
       )}
       {cents(now) !== cents(order.total) && (
         <p data-testid="sold-at" className="mt-2 text-xs text-muted-foreground">
@@ -516,8 +545,17 @@ function useOrderFooter({
   order,
   loaded,
   saving,
+  waiting,
+  payFromBalance,
   ...on
-}: { order: SaleOrder; loaded: boolean; saving: 'confirm' | 'paid' | null } & OrderActions): ReactNode {
+}: {
+  order: SaleOrder;
+  loaded: boolean;
+  saving: 'confirm' | 'paid' | null;
+  /** Whether he has money with us is not known yet: confirming now would leave it unused without a word. */
+  waiting: boolean;
+  payFromBalance: boolean;
+} & OrderActions): ReactNode {
   const t = useTranslations('sales');
   const tp = useTranslations('payments');
   const tsm = useTranslations('sales.samples');
@@ -540,11 +578,11 @@ function useOrderFooter({
   } else if (status === 'DRAFT') {
     main = {
       id: 'order-confirm-paid', label: t('confirmAndPaid'), title: t('confirmAndPaidHint'), icon: Wallet,
-      run: on.onConfirmPaid, pending: saving === 'paid', disabled: saving !== null,
+      run: () => on.onConfirmPaid(payFromBalance), pending: saving === 'paid', disabled: saving !== null || waiting,
     };
     second = {
       id: 'order-confirm', label: t('confirm'), icon: CheckCircle,
-      run: on.onConfirm, pending: saving === 'confirm', disabled: saving !== null,
+      run: () => on.onConfirm(payFromBalance), pending: saving === 'confirm', disabled: saving !== null || waiting,
     };
   } else {
     if (canTakePayment(order)) {
@@ -563,7 +601,13 @@ function useOrderFooter({
   // cancelling would leave that payment attached to a dead order — collected,
   // clearing nothing, unusable anywhere else. Record a return, which moves the
   // goods, the cost and the cash together.
-  if (status === 'DRAFT' || status === 'CONFIRMED') {
+  //
+  // Paid only from his balance is not that (§7c, owner 2026-12-30): no cash
+  // came for this order, so cancelling puts the money back on his balance.
+  const standing = (order.paymentAllocations ?? []).filter((a) => a.payment?.status !== 'REVERSED');
+  const onlyFromBalance =
+    loaded && (status === 'PARTIALLY_PAID' || status === 'PAID') && standing.length > 0 && standing.every((a) => a.appliedOn);
+  if (status === 'DRAFT' || status === 'CONFIRMED' || onlyFromBalance) {
     more.push({ id: 'order-cancel', label: t('cancel'), icon: Ban, tone: 'danger', run: on.onCancel, disabled: saving !== null });
   }
   // A menu of one with nothing beside the main button is only a detour.

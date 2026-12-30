@@ -18,8 +18,11 @@ import {
   RecordPaymentDialog,
   oldestFirst,
 } from '../../../../components/payments/RecordPaymentDialog';
-import { Wallet, AlertTriangle, Plus } from '@/components/ui/icons';
-import { FigureStrip } from '@/components/ui/figure-strip';
+import { Wallet, AlertTriangle, HandCoins, Plus } from '@/components/ui/icons';
+import { FigureStrip, type StripFigure } from '@/components/ui/figure-strip';
+import { CustomerMoney } from '@/components/customers/customer-balance';
+import { DownPaymentDialog } from '@/components/customers/down-payment-dialog';
+import { toCents, useCustomerBalance, useMoneyText } from '@/lib/customer-balance';
 import { EffectBar } from '@/components/ui/form-parts';
 import { cn } from '@/lib/utils';
 import { useNumberFormat } from '@/lib/numbers';
@@ -62,6 +65,8 @@ interface PaymentRecord {
   receivedOn: string;
   reference?: string | null;
   allocations?: { amount: number | string }[];
+  /** Still his balance out of this payment, the server's figure (§7c). */
+  left?: string;
 }
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -106,6 +111,8 @@ export default function CustomerPage() {
   const tk = useTranslations('contracts');
   const tc = useTranslations('common');
   const tb = useTranslations('branches');
+  const tm = useTranslations('customerBalance');
+  const moneyText = useMoneyText();
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
@@ -115,6 +122,7 @@ export default function CustomerPage() {
 
   const [activeTab, setActiveTab] = useState<AccountTab>('orders');
   const [showPay, setShowPay] = useState(false);
+  const [showDownPayment, setShowDownPayment] = useState(false);
   const [branchFilter, setBranchFilter] = useState<BranchFilter>(null);
   const branchData = useCustomerBranches(id);
   const hasBranches = branchData.branches.length > 0;
@@ -185,13 +193,80 @@ export default function CustomerPage() {
       </span>
     );
 
+  /** What a payment still has with us: what went on no order and was not given back. */
   const unappliedOf = (p: PaymentRecord) =>
-    num(p.amount) - (p.allocations ?? []).reduce((s, a) => s + num(a.amount), 0);
+    p.left !== undefined ? num(p.left) : num(p.amount) - (p.allocations ?? []).reduce((s, a) => s + num(a.amount), 0);
   const totalUnapplied = recordedPayments.reduce((s, p) => s + Math.max(0, unappliedOf(p)), 0);
 
   const isWalkIn = Boolean(
     (customer ?? cachedListRow<{ id: string; isWalkIn?: boolean }>(queryClient, 'customers', id))?.isWalkIn,
   );
+
+  // His money with us (§7c, owner 2026-12-30). Everybody who walks in shares
+  // one record, so it has none. It is the customer's, whatever branch is
+  // chosen above the tabs.
+  const hisMoney = useCustomerBalance(id, !!customer && !isWalkIn);
+  const withUs = hisMoney.balance?.balance ?? customer?.creditBalance;
+  const samplesUnits = num(hisMoney.balance?.samples?.units);
+  const samplesCost = toCents(hisMoney.balance?.samples?.costEgp);
+  const samplesOverBalance = samplesUnits > 0 && samplesCost > toCents(withUs);
+
+  const owesFigure: StripFigure = {
+    key: 'owes',
+    testId: 'customer-balance',
+    label: t('balance'),
+    value: displayedOwed,
+    currency: customer?.currency ?? 'EGP',
+    tone: displayedOwed > 0 ? 'info' : 'good',
+    sub: owedSub,
+    loading: ordersLoading,
+  };
+  const figures: readonly [StripFigure, StripFigure, StripFigure] = isWalkIn
+    ? [
+        owesFigure,
+        {
+          key: 'paid',
+          label: t('paid'),
+          value: paid,
+          currency: customer?.currency ?? 'EGP',
+          tone: 'good',
+          loading: paymentsLoading,
+        },
+        {
+          key: 'orders',
+          label: t('orders'),
+          value: orderList.length,
+          count: true,
+          sub: branchFilter === null ? undefined : owedSub,
+          loading: ordersLoading,
+        },
+      ]
+    : [
+        {
+          key: 'withUs',
+          testId: 'customer-credit',
+          label: tm('withUs'),
+          value: withUs,
+          tone: toCents(withUs) > 0 ? 'good' : 'plain',
+          loading: hisMoney.isLoading && withUs === undefined,
+        },
+        owesFigure,
+        {
+          // Left with him as samples: no price is agreed, so he owes nothing for them yet.
+          key: 'samples',
+          testId: 'customer-samples',
+          label: tm('noPriceYet'),
+          value: hisMoney.balance ? samplesUnits : null,
+          count: true,
+          unit: tm('pieces', { count: samplesUnits }),
+          tone: samplesOverBalance ? 'warn' : 'plain',
+          sub:
+            samplesUnits > 0
+              ? tm(samplesOverBalance ? 'costMore' : 'costUs', { amount: moneyText(samplesCost) })
+              : undefined,
+          loading: hisMoney.isLoading,
+        },
+      ];
 
   const tabs: { key: AccountTab; label: string; count?: number }[] = [
     { key: 'orders', label: t('orders'), count: orderList.length },
@@ -283,6 +358,16 @@ export default function CustomerPage() {
               >
                 <Plus className="h-4 w-4" /> {ts('create')}
               </button>
+              {!isWalkIn && (
+                <button
+                  type="button"
+                  data-testid="add-down-payment"
+                  onClick={() => setShowDownPayment(true)}
+                  className="main-button inline-flex cursor-pointer items-center justify-center gap-2 border border-border bg-card whitespace-nowrap text-foreground hover:bg-muted max-sm:flex-1"
+                >
+                  <HandCoins className="h-4 w-4" /> {tm('add')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowPay(true)}
@@ -294,36 +379,16 @@ export default function CustomerPage() {
           </div>
 
           <div className="mt-4 space-y-3">
-            <FigureStrip
-              figures={[
-                {
-                  key: 'owes',
-                  testId: 'customer-balance',
-                  label: t('balance'),
-                  value: displayedOwed,
-                  currency: customer.currency ?? 'EGP',
-                  tone: displayedOwed > 0 ? 'info' : 'good',
-                  sub: owedSub,
-                  loading: ordersLoading,
-                },
-                {
-                  key: 'paid',
-                  label: t('paid'),
-                  value: paid,
-                  currency: customer.currency ?? 'EGP',
-                  tone: 'good',
-                  loading: paymentsLoading,
-                },
-                {
-                  key: 'orders',
-                  label: t('orders'),
-                  value: orderList.length,
-                  count: true,
-                  sub: branchFilter === null ? undefined : owedSub,
-                  loading: ordersLoading,
-                },
-              ]}
-            />
+            <FigureStrip figures={figures} />
+            {!isWalkIn && (
+              <CustomerMoney
+                customer={{ id, displayName: customer.displayName }}
+                balance={hisMoney.balance}
+                loading={hisMoney.isLoading && toCents(customer.creditBalance) > 0}
+                failed={hisMoney.isError}
+                onRetry={() => void hisMoney.refetch()}
+              />
+            )}
             {share !== null && (
               <div data-testid="customer-paid-share" className="space-y-2 [&>div]:h-3">
                 <EffectBar parts={[{ value: share, tone: 'good' }]} total={100} />
@@ -720,8 +785,16 @@ export default function CustomerPage() {
         <RecordPaymentDialog
           open={showPay}
           onClose={() => setShowPay(false)}
-          customer={{ id, displayName: customer.displayName, currency: customer.currency }}
+          customer={{ id, displayName: customer.displayName, currency: customer.currency, isWalkIn }}
           branches={hasBranches ? branchData.branches : undefined}
+        />
+      )}
+      {customer && showDownPayment && (
+        <DownPaymentDialog
+          customer={{ id, displayName: customer.displayName }}
+          owes={hisMoney.balance?.owes ?? totalOwed}
+          balance={withUs ?? 0}
+          onClose={() => setShowDownPayment(false)}
         />
       )}
     </div>
@@ -741,9 +814,11 @@ function CustomerHeaderSkeleton() {
             <SkeletonText className="w-44" />
           </div>
         </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-11 w-36 rounded-lg sm:h-9" />
-          <Skeleton className="h-11 w-32 rounded-lg sm:h-9" />
+        {/* On a phone the third button has a row of its own. */}
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          <Skeleton className="h-11 w-28 rounded-lg max-sm:flex-1 sm:h-9" />
+          <Skeleton className="h-11 w-40 rounded-lg max-sm:flex-1 sm:h-9" />
+          <Skeleton className="h-11 w-36 rounded-lg max-sm:w-full sm:h-9" />
         </div>
       </div>
       {/* The figure strip's own height: two lines of figures on a phone, one from sm up. */}

@@ -13,6 +13,7 @@ import {
 import { searchIds } from '../../common/repositories/list-search';
 
 import { badRequest, notFound } from '../../common/api-error';
+import { creditOf, creditOfEach } from '../../common/customer-credit';
 import { isUuid } from '../../common/uuid';
 import {
   VALUE_NOW_ITEM_INCLUDE,
@@ -153,11 +154,13 @@ export class CustomersService {
         include,
       });
       const byId = new Map(rows.map((r) => [r.id, r]));
+      const credit = await creditOfEach(this.prisma, pageIds);
       const data = pageIds
         .map((id) => byId.get(id)!)
         .map((c) => ({
           ...c,
           outstandingBalance: owedAll.get(c.id) ?? '0.00',
+          creditBalance: credit.get(c.id) ?? '0.00',
         }));
       return { data, meta };
     }
@@ -173,9 +176,14 @@ export class CustomersService {
       this.prisma,
       rows.map((c) => c.id),
     );
+    const credit = await creditOfEach(
+      this.prisma,
+      rows.map((c) => c.id),
+    );
     const data = rows.map((c) => ({
       ...c,
       outstandingBalance: owed.get(c.id) ?? '0.00',
+      creditBalance: credit.get(c.id) ?? '0.00',
     }));
     return { data, meta };
   }
@@ -241,6 +249,8 @@ export class CustomersService {
         ...customer,
         saleOrders: customer.saleOrders.map(withValueNow),
         outstandingBalance,
+        // His money with us (§7c): on no order yet, and not ours.
+        creditBalance: await creditOf(this.prisma, id),
       },
     };
   }

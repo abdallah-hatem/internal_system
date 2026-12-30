@@ -65,7 +65,11 @@ function plan(
   };
 }
 
-function service(plans: any[], paidByShop: number) {
+function service(
+  plans: any[],
+  paidByShop: number,
+  balance = { back: 0, used: 0 },
+) {
   const prisma = {
     paymentPlan: {
       findMany: jest.fn(() => Promise.resolve(plans)),
@@ -76,6 +80,16 @@ function service(plans: any[], paidByShop: number) {
     payment: {
       aggregate: jest.fn(() =>
         Promise.resolve({ _sum: { amount: D(paidByShop) } }),
+      ),
+    },
+    balanceGiveBackPart: {
+      aggregate: jest.fn(() =>
+        Promise.resolve({ _sum: { amount: D(balance.back) } }),
+      ),
+    },
+    paymentAllocation: {
+      aggregate: jest.fn(() =>
+        Promise.resolve({ _sum: { amount: D(balance.used) } }),
       ),
     },
   };
@@ -152,6 +166,13 @@ describe('what has been paid toward a contract', () => {
     const [p] = (await svc.findAll({})).data;
     expect(figures(p)).toEqual({ paid: 600, remaining: 400 });
     expect(prisma.payment.aggregate).toHaveBeenCalled();
+  });
+
+  it('money given back comes off it, and older money used since counts (§7c)', async () => {
+    const plans = [plan('old', { outstanding: null, amounts: [500, 500] })];
+    const { svc } = service(plans, 600, { back: 150, used: 250 });
+    const [p] = (await svc.findAll({})).data;
+    expect(figures(p)).toEqual({ paid: 700, remaining: 300 });
   });
 
   it('one plan opened on its own reads the same as in the list', async () => {

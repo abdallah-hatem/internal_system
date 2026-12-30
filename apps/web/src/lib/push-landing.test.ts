@@ -49,6 +49,8 @@ describe('a push opens the page the bell opens', () => {
     ['ORDER_CANCELLED', { orderId: 'o-1', customerId: 'cu' }],
     ['PAYMENT_RECEIVED', { paymentId: 'pm-1', customerId: 'cu' }],
     ['PAYMENT_REVERSED', { paymentId: 'pm-1', customerId: 'cu' }],
+    ['BALANCE_GIVEN_BACK', { giveBackId: 'g-1', customerId: 'cu' }],
+    ['BALANCE_GIVEN_BACK', {}],
   ])('%s', (eventType, payload) => {
     const expected = bell(eventType, payload);
     expect(expected).not.toBeNull();

@@ -7,6 +7,7 @@ import { useNumberFormat } from '@/lib/numbers';
 import { Banknote, Clock } from '@/components/ui/icons';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { StatTile, StatTileSkeleton } from '@/components/dashboard/stat-tile';
+import { Money } from '@/components/ui/money';
 import { signTone } from '@/components/ui/stat-head';
 import { useProfitPill } from '@/components/dashboard/profit-pill';
 import { TILE_TARGETS } from '@/components/dashboard/dashboard-model';
@@ -14,6 +15,8 @@ import { TILE_TARGETS } from '@/components/dashboard/dashboard-model';
 /** The dashboard figures this card reads — the same response, the same query (rule 11). */
 interface SalesCashFigures {
   cashFromSalesEgp?: number;
+  /** What of it is still customers' own: their balances with us (§7c). */
+  customersMoneyEgp?: number;
   receivables?: number;
   profitOnCollectedEgp?: number;
   profitToCollectEgp?: number;
@@ -80,6 +83,14 @@ export function SalesCashSection() {
             className="!bg-background"
           />
         </div>
+      )}
+      {Number(data?.customersMoneyEgp ?? 0) > 0 && (
+        // Paid before anything was agreed, so on no order yet (§7c, owner 2026-12-30).
+        <p data-testid="sales-cash-customers-money" className="text-sm text-muted-foreground">
+          {t.rich('customersMoney', {
+            amount: () => <Money value={data!.customersMoneyEgp!} className="font-semibold whitespace-nowrap text-foreground" />,
+          })}
+        </p>
       )}
     </section>
   );

@@ -68,3 +68,6 @@ shop's sales less what they cost, before any running cost or cycle expense.
 - GUESS: everyone who may open a statement sees it (core partners and office support), as both already see the
   dashboard's profit.
 
+**His balance on the statement** — 2026-12-30 (§7c): a payment more than he owed shows what was kept; an order it paid later
+is its own row, "Paid from his balance", on that day; money given back is a row that changes nothing owed. What is with us
+runs beside what he owes, and both end on the figures his page shows. A branch's statement leaves it out.

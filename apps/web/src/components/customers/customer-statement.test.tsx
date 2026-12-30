@@ -194,3 +194,76 @@ describe('its profit', () => {
     expect(story.textContent).not.toMatch(/[٠-٩]/);
   });
 });
+
+describe('his money with us (§7c, owner 2026-12-30)', () => {
+  /** 100,000 before anything was agreed, then an order of 60,000 paid from it, then 10,000 given back. */
+  const WITH_US = (): Partial<Statement> => ({
+    rows: [
+      { ...row('PAYMENT', '0.00', '0.00', null, 'TRF-1'), orders: [], amount: '100000.00', unapplied: '100000.00', withUs: '100000.00', note: 'for about 400 headsets' },
+      { ...row('SALE', '60000.00', '60000.00', null), withUs: '100000.00' },
+      { ...row('BALANCE_USED', '-60000.00', '0.00', null), withUs: '40000.00' },
+      { ...row('GIVEN_BACK', '0.00', '0.00', null), reference: null, orders: [], amount: '10000.00', method: 'CASH', withUs: '30000.00' },
+    ] as unknown as Statement['rows'],
+    debits: '60000.00',
+    credits: '60000.00',
+    closingBalance: '0.00',
+    closingWithUs: '30000.00',
+  });
+
+  it('each movement says what it was, and what of his is with us after it', async () => {
+    answer.statement = statement(WITH_US());
+    show();
+    const [given, used, , paid] = await screen.findAllByTestId('statement-row');
+    expect(paid.textContent).toContain('100,000.00 kept as his balance');
+    expect(paid.textContent!.replace(/[\u2066-\u2069]/g, '')).toContain('“for about 400 headsets”');
+    expect(used.textContent).toContain(en.customers.statement.kind.BALANCE_USED);
+    expect(used.textContent).toContain('-60,000.00');
+    // Its order is said once, not as a reference and again as what it paid.
+    expect(used.textContent!.split('SO-1')).toHaveLength(2);
+    // Nothing he owes moved, so the amount is in the words.
+    expect(given.textContent).toContain('10,000.00');
+    expect(given.textContent).toContain('—');
+    for (const [el, left] of [[paid, '100,000.00'], [used, '40,000.00'], [given, '30,000.00']] as const) {
+      expect(el.textContent).toContain(en.customers.statement.withUs.replace('{amount}', left));
+    }
+  });
+
+  it('the end says it beside what he owes, on screen and on paper, never mixed into it', async () => {
+    answer.statement = statement(WITH_US());
+    show();
+    expect((await screen.findByTestId('statement-closing-with-us')).textContent).toContain('30,000.00');
+    expect(screen.getByTestId('statement-closing-balance').textContent).toBe('0.00 EGP');
+    const paper = screen.getByTestId('statement-paper-with-us');
+    expect(paper.textContent).toContain(en.customers.statement.closingWithUs);
+    expect(paper.textContent).toContain('30,000.00');
+    expect(screen.getByTestId('statement-paper-closing-balance').textContent).toBe('0.00 EGP');
+  });
+
+  it('all used up in these dates still says 0.00; nobody who never had any is told so', async () => {
+    answer.statement = statement({ ...WITH_US(), closingWithUs: '0.00' });
+    show();
+    expect((await screen.findByTestId('statement-closing-with-us')).textContent).toContain('0.00');
+    cleanup();
+    answer.statement = statement({ closingWithUs: '0.00' });
+    show();
+    await screen.findByTestId('statement-cards');
+    expect(screen.queryByTestId('statement-closing-with-us')).toBeNull();
+    expect(screen.queryByTestId('statement-paper-with-us')).toBeNull();
+  });
+
+  it('a branch’s statement does not state it: his balance is the customer’s', async () => {
+    answer.statement = statement({ closingWithUs: null });
+    show();
+    await screen.findByTestId('statement-cards');
+    expect(screen.queryByTestId('statement-closing-with-us')).toBeNull();
+  });
+
+  it('in Arabic, every new word is Arabic', async () => {
+    answer.statement = statement(WITH_US());
+    show('ar');
+    const [given, used] = await screen.findAllByTestId('statement-row');
+    expect(used.textContent).toContain(ar.customers.statement.kind.BALANCE_USED);
+    expect(given.textContent).toContain(ar.customers.statement.kind.GIVEN_BACK.split('{')[0].trim());
+    expect(screen.getByTestId('statement-cards').textContent).not.toMatch(/balance|Given back/i);
+  });
+});

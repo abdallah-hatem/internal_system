@@ -25,8 +25,11 @@ import { useCodeLabel } from '@/lib/labels';
 import { METHOD_ICONS, PAYMENT_METHODS } from '@/components/payments/RecordPaymentDialog';
 import { usePriceCheck } from '@/lib/price-check';
 import { listPriceOf, type ListPrices } from '@/lib/list-price';
+import { newIdempotencyKey } from '@/lib/idempotency-key';
+import { paidFromBalance, toCents } from '@/lib/customer-balance';
 import { DefaultPriceHint } from '@/components/products/default-price-hint';
 import { BelowCostLine, BelowCostTotal } from '@/components/sales/below-cost';
+import { PayFromBalance } from '@/components/sales/pay-from-balance';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { DatePicker } from '@/components/ui/date-picker';
 import { businessToday, useDateFormat } from '@/lib/dates';
@@ -49,6 +52,8 @@ export interface SaleFormCustomer {
   type: string;
   /** What they owe now, in EGP, as the Customers list has it. Left out, nothing is said about it. */
   outstandingBalance?: number | string | null;
+  /** His money with us (§7c), in EGP. Left out, there is none to pay from. */
+  creditBalance?: number | string | null;
 }
 
 export interface SaleFormProduct {
@@ -121,7 +126,8 @@ interface Line {
  * whether it was a walk-in sale — confirmed and paid in the same step.
  */
 export interface SavedOrder {
-  order: { id: string; orderNo: string; status: string };
+  /** `fromBalance`: what his balance paid of it, the server's figure (§7c). */
+  order: { id: string; orderNo: string; status: string; fromBalance?: string };
   confirmed: boolean;
   walkIn: boolean;
   /** Confirm & paid (§4, owner 2026-10-27): confirmed and paid in full in the same step. */
@@ -209,18 +215,6 @@ export function notBought(
         lines.filter((l) => l.productId === productId).reduce((s, l) => s + (Number(l.quantity) || 0), 0),
     }))
     .filter((p) => p.units > 0);
-}
-
-/**
- * One key per opened form. `crypto.randomUUID` only exists in a secure
- * context, and the office opens the dev server over the LAN by IP, so it has
- * a fallback — uniqueness per person and per minute is all the server needs.
- */
-function newIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 /**
@@ -348,6 +342,8 @@ export function SaleOrderForm({
   const [walkIn, setWalkIn] = useState(false);
   const [samples, setSamples] = useState(false);
   const [method, setMethod] = useState<string>('CASH');
+  /** Pay from his balance (§7c): on for every customer, until it is switched off for this one. */
+  const [useBalance, setUseBalance] = useState(true);
   /**
    * The day the sale was made (§4, 2026-10-16): today unless an earlier sale
    * is being entered. Never a day that has not come — the picker greys them
@@ -443,6 +439,7 @@ export function SaleOrderForm({
     // customer's branches arrive.
     if (id !== customerId) {
       setPickedBranch(null);
+      setUseBalance(true);
       // The last shop's samples are not this one's to sell.
       dropSampleLines();
     }
@@ -647,6 +644,15 @@ export function SaleOrderForm({
     !walkIn && customer?.outstandingBalance != null && Number.isFinite(Number(customer.outstandingBalance))
       ? Number(customer.outstandingBalance)
       : null;
+  /**
+   * His money with us (§7c, owner 2026-12-30), when this order can be paid
+   * from it: a shop's order in pounds, or the samples it is buying. Samples
+   * and a walk-in charge him nothing.
+   */
+  const creditCents = kind === 'shop' && currency === 'EGP' ? toCents(customer?.creditBalance) : 0;
+  const offersBalance = creditCents > 0 && totals.subtotalCents > 0;
+  const paysFromBalance = offersBalance && useBalance;
+  const fromBalance = paysFromBalance ? paidFromBalance(totals.subtotalCents, creditCents).fromBalance : 0;
   const pieces = lines.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
 
   // A refusal is written under the lines: on a long order that is off screen.
@@ -724,6 +730,7 @@ export function SaleOrderForm({
             orderedOn,
             items,
             keepAsSample: unbought.map((p) => p.productId).filter((p) => !returnedProducts.includes(p)),
+            ...(paysFromBalance ? { payFromBalance: true } : {}),
           }
         : samples
         ? // Left at the shop: a price only where one was typed — it is noted
@@ -756,6 +763,8 @@ export function SaleOrderForm({
             // confirms and records a payment of the full total — cash, Record
             // payment's default — in one transaction, or none of it.
             ...(mode.current === 'paid' ? { paid: true } : {}),
+            // His balance first (§7c). A draft is not a sale yet, so it pays nothing.
+            ...(paysFromBalance && mode.current !== 'draft' ? { payFromBalance: true } : {}),
             items,
           },
     );
@@ -871,7 +880,7 @@ export function SaleOrderForm({
                   <span className="max-sm:hidden"> · </span>
                   {ts.rich('owesAfter', {
                     amount: () => (
-                      <Money value={owes + totals.subtotalCents / 100} className="font-semibold whitespace-nowrap text-foreground" />
+                      <Money value={owes + (totals.subtotalCents - fromBalance) / 100} className="font-semibold whitespace-nowrap text-foreground" />
                     ),
                   })}
                 </span>
@@ -1431,6 +1440,17 @@ export function SaleOrderForm({
         )}
 
         {!samples && <BelowCostTotal result={priceCheck} />}
+
+        {offersBalance && (
+          <PayFromBalance
+            totalCents={totals.subtotalCents}
+            balanceCents={creditCents}
+            on={useBalance}
+            onChange={setUseBalance}
+            canPayRest={!single}
+            disabled={pending}
+          />
+        )}
 
         {checked && missing.length > 0 ? (
           <p ref={alertRef} role="alert" data-testid="form-problem" className={ALERT}>

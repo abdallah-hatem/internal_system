@@ -151,6 +151,8 @@ const ENDPOINTS = {
   'partnerAccount.target': ['partner-accounts/partner-accounts.controller.ts', 'CycleAccountFundingController', 'Put', ':id/funding-target'],
   'takeMoney.read': ['profit-draws/profit-draws.controller.ts', 'CycleProfitDrawsController', 'Get', ':id/take'],
   'takeMoney.take': ['profit-draws/profit-draws.controller.ts', 'CycleProfitDrawsController', 'Post', ':id/take'],
+  'balance.read': ['payments/customer-balance.controller.ts', 'CustomerBalanceController', 'Get', ''],
+  'balance.giveBack': ['payments/customer-balance.controller.ts', 'CustomerBalanceController', 'Post', 'give-back'],
   'profitDraw.reverse': ['profit-draws/profit-draws.controller.ts', 'ProfitDrawsController', 'Post', ':id/reverse'],
 };
 

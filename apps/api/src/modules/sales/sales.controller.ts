@@ -111,7 +111,8 @@ export class SalesController {
   @ApiOperation({ summary: 'Confirm order and perform FIFO stock allocation' })
   confirmOrder(
     @Param('id') id: string,
-    @Body() body: { version?: number } | undefined,
+    @Body()
+    body: { version?: number; payFromBalance?: boolean } | undefined,
     @CurrentUser() user: any,
   ) {
     // `@Body()` is undefined when the request carries none, so `body.version`
@@ -125,7 +126,12 @@ export class SalesController {
         'Confirming an order requires the version it was read at.',
       );
     }
-    return this.salesService.confirmOrder(id, user.id, body.version);
+    return this.salesService.confirmOrder(
+      id,
+      user.id,
+      body.version,
+      body.payFromBalance,
+    );
   }
 
   @Post(':id/confirm-and-pay')
@@ -138,7 +144,13 @@ export class SalesController {
   confirmAndPay(
     @Param('id') id: string,
     @Body()
-    body: { version?: number; payment?: { method?: string } } | undefined,
+    body:
+      | {
+          version?: number;
+          payment?: { method?: string };
+          payFromBalance?: boolean;
+        }
+      | undefined,
     @CurrentUser() user: { id: string },
   ) {
     // The same rule as Confirm: the version it was read at, or nothing.
@@ -153,6 +165,7 @@ export class SalesController {
       user.id,
       body.version,
       body.payment,
+      body.payFromBalance,
     );
   }
 

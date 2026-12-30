@@ -22,7 +22,8 @@ import { cn } from '@/lib/utils';
 
 /** One row of `GET /customers/:id/statement` (api common/customer-statement.ts). */
 export interface StatementRow {
-  kind: 'SALE' | 'PAYMENT' | 'RETURN' | 'REVERSAL' | 'ADJUSTMENT';
+  /** BALANCE_USED: an order paid from money he had with us. GIVEN_BACK: some of that money handed back, nothing owed moved (§7c). */
+  kind: 'SALE' | 'PAYMENT' | 'BALANCE_USED' | 'GIVEN_BACK' | 'RETURN' | 'REVERSAL' | 'ADJUSTMENT';
   date: string;
   reference: string | null;
   orders: string[];
@@ -34,7 +35,12 @@ export interface StatementRow {
   method: string | null;
   /** What it did to the profit; null for cash moving. Absent from an API before 2026-10-23. */
   profit?: string | null;
+  /** Of a payment: kept as his balance, so it changed nothing owed (§7c). */
   unapplied?: string;
+  /** His money with us after the row; absent when he has none, and on a branch's statement. */
+  withUs?: string;
+  /** What a payment was for, in the partner's words. */
+  note?: string;
 }
 
 export interface Statement {
@@ -46,6 +52,8 @@ export interface Statement {
   debits: string;
   credits: string;
   closingBalance: string;
+  /** His money with us at the end (§7c); null on a branch's statement, absent from an older API. */
+  closingWithUs?: string | null;
   /** The shop's profit in the range. Absent from an API before 2026-10-23. */
   profit?: string;
 }
@@ -56,6 +64,8 @@ const noon = (day: string) => `${day}T12:00:00Z`;
 const KIND_DOT: Record<StatementRow['kind'], string> = {
   SALE: 'bg-chip-info',
   PAYMENT: 'bg-chip-success',
+  BALANCE_USED: 'bg-chip-success',
+  GIVEN_BACK: 'bg-chip-warning',
   RETURN: 'bg-chip-stock',
   REVERSAL: 'bg-chip-warning',
   ADJUSTMENT: 'bg-chip-primary',
@@ -114,7 +124,7 @@ export function CustomerStatement({
   const apiError = useApiError();
   const codeLabel = useCodeLabel();
   const { formatDate } = useDateFormat();
-  const { formatAmount } = useNumberFormat();
+  const { locale, formatAmount } = useNumberFormat();
   const [range, setRange] = useState<DayRange>({ from: '', to: '' });
 
   const { data, isLoading, isFetching, isPlaceholderData, error } = useQuery<Statement>({
@@ -148,6 +158,13 @@ export function CustomerStatement({
     return t('allDates');
   })();
 
+  const amountText = (value: string) => (locale === 'ar' ? isolate(formatAmount(value)) : formatAmount(value));
+  // Shown at the end only for somebody who has, or had, money with us in these dates.
+  const closingWithUs =
+    data?.closingWithUs != null && (Number(data.closingWithUs) !== 0 || data.rows.some((r) => r.withUs !== undefined))
+      ? data.closingWithUs
+      : null;
+
   /** What a row is, and the rest of what is known about it, in the reader's words. */
   const words = (row: StatementRow): { title: string; details: string[] } => {
     const details: string[] = [];
@@ -158,12 +175,20 @@ export function CustomerStatement({
       details.push(row.method === 'CASH' ? t('refundCash') : t('refundCredit'));
       // A price lowered after the sale (§4, 2026-10-22): on the order it lowered.
     } else if (row.kind === 'ADJUSTMENT') title = t('kind.ADJUSTMENT');
-    else {
+    // Its order is the reference; said once, below.
+    else if (row.kind === 'BALANCE_USED') title = t('kind.BALANCE_USED');
+    else if (row.kind === 'GIVEN_BACK') {
+      // It changes nothing he owes, so the amount is in no column: it is said here.
+      title = t('kind.GIVEN_BACK', { amount: amountText(row.amount) });
+      if (row.method) details.push(codeLabel('paymentMethod', row.method));
+    } else {
       title = [t(`kind.${row.kind}`), row.method && codeLabel('paymentMethod', row.method)].filter(Boolean).join(' · ');
       if (row.reference) details.push(row.reference);
     }
     if (row.kind !== 'SALE' && row.orders.length) details.push(t('onOrders', { orders: row.orders.join(', ') }));
-    if (row.unapplied) details.push(t('unapplied', { amount: formatAmount(row.unapplied) }));
+    if (row.unapplied) details.push(t('unapplied', { amount: amountText(row.unapplied) }));
+    if (row.withUs) details.push(t('withUs', { amount: amountText(row.withUs) }));
+    if (row.note) details.push(`“${isolate(row.note)}”`);
     return { title, details };
   };
   const describe = (row: StatementRow): string => {
@@ -176,7 +201,7 @@ export function CustomerStatement({
 
   const exportCsv = () => {
     if (!data) return;
-    type Line = { date: string; branch: string; description: string; debit: number | null; credit: number | null; balance: number };
+    type Line = { date: string; branch: string; description: string; debit: number | null; credit: number | null; balance: number | null };
     const lines: Line[] = [
       { date: data.from ?? '', branch: '', description: t('opening'), debit: null, credit: null, balance: Number(data.openingBalance) },
       ...data.rows.map((r) => ({
@@ -188,6 +213,9 @@ export function CustomerStatement({
         balance: Number(r.balance),
       })),
       { date: data.to ?? '', branch: '', description: t('closing'), debit: Number(data.debits), credit: Number(data.credits), balance: Number(data.closingBalance) },
+      ...(closingWithUs !== null
+        ? [{ date: data.to ?? '', branch: '', description: `${t('closingWithUs')}: ${formatAmount(closingWithUs)}`, debit: null, credit: null, balance: null }]
+        : []),
     ];
     downloadCsv(datedFilename(`${t('csv')}-${customerName}${branchName ? `-${branchName}` : ''}`), lines, [
       { header: t('date'), value: (l) => l.date },
@@ -358,6 +386,19 @@ export function CustomerStatement({
                 {[
                   { key: 'debits', label: t('debit'), value: <Money value={data.debits} currency="EGP" className="font-semibold tabular-nums" /> },
                   { key: 'credits', label: t('credit'), value: <Money value={data.credits} currency="EGP" className="font-semibold tabular-nums" /> },
+                  ...(closingWithUs !== null
+                    ? [
+                        {
+                          key: 'withUs',
+                          label: t('closingWithUs'),
+                          value: (
+                            <span data-testid="statement-closing-with-us">
+                              <Money value={closingWithUs} currency="EGP" className="font-semibold tabular-nums text-success" />
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                   ...(data.profit !== undefined
                     ? [{ key: 'profit', label: t('profitTotal'), value: profitOf(data.profit, 'statement-closing-profit') }]
                     : []),
@@ -461,6 +502,7 @@ export function CustomerStatement({
               </tr>
             }
             afterRows={
+              <>
               <tr className="border-t-2 border-border bg-muted/40 font-bold">
                 <td className={`${pad} whitespace-nowrap text-xs text-muted-foreground`}>{data.to ? formatDate(noon(data.to)) : '—'}</td>
                 <td className={pad}>{t('closing')}</td>
@@ -470,6 +512,15 @@ export function CustomerStatement({
                   <Money value={data.closingBalance} />
                 </td>
               </tr>
+              {closingWithUs !== null && (
+                // Beside the balance, never in it: it is his, not off what he owes.
+                <tr data-testid="statement-paper-with-us" className="bg-muted/40 font-bold">
+                  <td className={pad} />
+                  <td className={pad} colSpan={3}>{t('closingWithUs')}</td>
+                  <td className={money}><Money value={closingWithUs} /></td>
+                </tr>
+              )}
+              </>
             }
             columns={columns}
           />

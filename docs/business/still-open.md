@@ -11,7 +11,8 @@ mistakes it for an agreement.
 | Whether leftover stock can move from a closed cycle to general inventory | It cannot. Batches stay owned by their source cycle. |
 | ~~Payment account and reconciliation workflow~~ | **DECIDED 2026-10-14 by the owner: none** — "we don't need money accounts". The accounts and the unused reconciliation table were removed (§9, "Money accounts — removed"). Kept here so the question is not raised again as open. |
 | Late penalties or interest on overdue balances | None. Overdue flags and notifies only. |
-| Whether a shop can pay a deposit before an order exists | It cannot — a payment above what is owed is refused. If prepayment is real here, it needs its own concept rather than a loosened rule. |
+| ~~Whether a shop can pay a deposit before an order exists~~ | **DECIDED 2026-12-30 by the owner: yes** — it is the customer's balance with us (§7c). |
+| A return on an order his balance paid (§7c) | Refunded in cash or as a credit note, like any return; not put on his balance. GUESS. |
 | A cycle's "investment" on Analytics after running costs | Analytics sums a cycle's money out as its investment, and that has always included the settlement payout rows. Since L7 a payout row is the cash handed over, net of the partners' running costs, so a paid cycle's investment reads lower by their share. Raised 2026-10-12 (L7); whether payouts belong in "investment" at all is the question. |
 | Where the cash for lost goods shows in the ledger | Nowhere. Goods are booked into the ledger when they are received, so units lost on the way never appear in it, though they were paid for. Raised 2026-10-10. |
 | Whether stock is held for an order request | §3 says reservations are not in use and reserved quantity is zero; §12 says an order request holds its stock for 48 hours. The two predate 2026-10-10 and disagree. Raised by the 2026-10-10 release review. |

@@ -46,6 +46,7 @@ import { businessToday } from '@/lib/dates';
 import { Download } from '@/components/ui/icons';
 import { LoadingStatus, Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { fromBalanceCents, toCents, useMoneyText, useRefreshMoney } from '@/lib/customer-balance';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { ContractPlanDialog } from '@/components/sales/contract-plan';
 import { AdjustPriceDialog } from '@/components/sales/adjust-price';
@@ -138,6 +139,7 @@ const STATUS_FILTER: Record<string, string> = {
 function SalesPageContent() {
   const apiError = useApiError();
   const t = useTranslations('sales');
+  const tcb = useTranslations('customerBalance');
   const tc = useTranslations('common');
   const tp = useTranslations('payments');
   const tph = useTranslations('placeholders');
@@ -260,7 +262,15 @@ function SalesPageContent() {
   });
 
   // ── Mutations ─────────────────────────────────────────────────────
-  const onOrderSaved = ({ confirmed, walkIn, samples, paid }: SavedOrder) => {
+  const refreshMoney = useRefreshMoney();
+  const moneyText = useMoneyText();
+  /** What was done, and what of it his balance paid — the server's figure (§7c). */
+  const withBalance = (done: string, order: { fromBalance?: string } | null | undefined) => {
+    const used = toCents(order?.fromBalance);
+    return used > 0 ? `${done}. ${tcb('cameFromBalance', { amount: moneyText(used) })}` : done;
+  };
+
+  const onOrderSaved = ({ order, confirmed, walkIn, samples, paid }: SavedOrder) => {
     void queryClient.invalidateQueries({ queryKey: ['sales'] });
     if (samples) {
       // The units left the shelf; nothing is owed.
@@ -279,28 +289,32 @@ function SalesPageContent() {
       void queryClient.invalidateQueries({ queryKey: ['payments'] });
       void queryClient.invalidateQueries({ queryKey: ['analytics'] });
     }
+    // His balance paid some of it: his page and that payment changed too.
+    if (toCents(order?.fromBalance) > 0) refreshMoney();
     setCreateFor(null);
     addToast(
-      walkIn
-        ? t('walkInSold')
-        : paid
-        ? t('orderCreatedPaid')
-        : confirmed
-        ? t('orderCreatedConfirmed')
-        : t('draftSaved'),
+      withBalance(
+        walkIn
+          ? t('walkInSold')
+          : paid
+          ? t('orderCreatedPaid')
+          : confirmed
+          ? t('orderCreatedConfirmed')
+          : t('draftSaved'),
+        order,
+      ),
       'success',
     );
   };
 
   const confirmMutation = useMutation({
-    mutationFn: ({ id, version }: { id: string; version: number }) =>
-      api.post(`/sales/orders/${id}/confirm`, { version }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['sales'] });
-      void queryClient.invalidateQueries({ queryKey: ['sale'] });
-      void queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    mutationFn: ({ id, version, payFromBalance }: { id: string; version: number; payFromBalance: boolean }) =>
+      api.post(`/sales/orders/${id}/confirm`, { version, ...(payFromBalance ? { payFromBalance: true } : {}) }),
+    onSuccess: (res) => {
+      // He owes it now, or his balance paid it.
+      refreshMoney('inventory');
       setViewingOrder(null);
-      addToast(t('orderConfirmed'), 'success');
+      addToast(withBalance(t('orderConfirmed'), res?.data?.data), 'success');
     },
     onError: (error: any) => {
       addToast(apiError(error, tc('error')), 'error');
@@ -312,17 +326,12 @@ function SalesPageContent() {
   // method is cash, Record payment's own default; any other method is Confirm,
   // then Record payment.
   const confirmPaidMutation = useMutation({
-    mutationFn: ({ id, version }: { id: string; version: number }) =>
-      api.post(`/sales/orders/${id}/confirm-and-pay`, { version }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['sales'] });
-      void queryClient.invalidateQueries({ queryKey: ['sale'] });
-      void queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      void queryClient.invalidateQueries({ queryKey: ['customers'] });
-      void queryClient.invalidateQueries({ queryKey: ['payments'] });
-      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    mutationFn: ({ id, version, payFromBalance }: { id: string; version: number; payFromBalance: boolean }) =>
+      api.post(`/sales/orders/${id}/confirm-and-pay`, { version, ...(payFromBalance ? { payFromBalance: true } : {}) }),
+    onSuccess: (res) => {
+      refreshMoney('inventory');
       setViewingOrder(null);
-      addToast(t('orderConfirmedPaid'), 'success');
+      addToast(withBalance(t('orderConfirmedPaid'), res?.data?.data), 'success');
     },
     onError: (error: unknown) => {
       addToast(apiError(error, tc('error')), 'error');
@@ -356,11 +365,16 @@ function SalesPageContent() {
 
   const cancelMutation = useMutation({
     mutationFn: (id: string) => api.post(`/sales/orders/${id}/cancel`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['sales'] });
-      void queryClient.invalidateQueries({ queryKey: ['sale'] });
+    onSuccess: (res) => {
+      // Its units are on the shelf again, he owes less, and what his balance
+      // paid of it is his balance again (§7c).
+      refreshMoney('inventory');
       setViewingOrder(null);
-      addToast(t('orderCancelled'), 'success');
+      const back = toCents(res?.data?.data?.backToBalance);
+      addToast(
+        back > 0 ? `${t('orderCancelled')}. ${tcb('hisAgain', { amount: moneyText(back) })}` : t('orderCancelled'),
+        'success',
+      );
     },
   });
 
@@ -844,8 +858,8 @@ function SalesPageContent() {
           loaded={Boolean(orderDetail)}
           saving={confirmMutation.isPending ? 'confirm' : confirmPaidMutation.isPending ? 'paid' : null}
           onClose={() => setViewingOrder(null)}
-          onConfirm={() => confirmMutation.mutate({ id: detail.id, version: detail.version ?? 1 })}
-          onConfirmPaid={() => confirmPaidMutation.mutate({ id: detail.id, version: detail.version ?? 1 })}
+          onConfirm={(payFromBalance) => confirmMutation.mutate({ id: detail.id, version: detail.version ?? 1, payFromBalance })}
+          onConfirmPaid={(payFromBalance) => confirmPaidMutation.mutate({ id: detail.id, version: detail.version ?? 1, payFromBalance })}
           onCancel={() => setCancellingOrder(detail)}
           onRecordReturn={() => setReturningOrder(detail)}
           onRecordPayment={() => setPayingOrder(detail)}
@@ -888,12 +902,10 @@ function SalesPageContent() {
             }}
             onCancel={() => setCompletingSamples(null)}
             onSaved={({ order }) => {
-              for (const key of ['sales', 'sale', 'inventory', 'customers', 'analytics']) {
-                void queryClient.invalidateQueries({ queryKey: [key] });
-              }
+              refreshMoney('inventory');
               setCompletingSamples(null);
               setViewingOrder(null);
-              addToast(tsm('boughtToast', { orderNo: order.orderNo ?? source.orderNo }), 'success');
+              addToast(withBalance(tsm('boughtToast', { orderNo: order.orderNo ?? source.orderNo }), order), 'success');
             }}
           />
         );
@@ -964,6 +976,19 @@ function SalesPageContent() {
           outcomes={[
             { kind: 'stops', what: t('cancelStops') },
             { kind: 'goesBack', what: t('cancelGoesBack') },
+            // What his balance paid of it is his again (§7c, owner 2026-12-30).
+            ...(fromBalanceCents(cancellingOrder.paymentAllocations) > 0
+              ? [
+                  {
+                    kind: 'goesBack' as const,
+                    what: (
+                      <span data-testid="cancel-to-balance">
+                        {tcb('cancelToBalance', { amount: moneyText(fromBalanceCents(cancellingOrder.paymentAllocations)) })}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
           ]}
           confirmLabel={t('cancel')}
           cancelLabel={t('keepOrder')}

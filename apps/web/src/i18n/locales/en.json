@@ -416,7 +416,8 @@
       "lendersAction": "Lenders",
       "figuresUnknown": "Low stock and lenders could not be checked.",
       "overdueUnknown": "Overdue customers could not be checked."
-    }
+    },
+    "customersMoney": "<amount></amount> of it is customers' money"
   },
   "products": {
     "title": "Products",
@@ -1133,7 +1134,8 @@
         "REVERSAL": "Payment reversed",
         "RETURN": "Return",
         "PRICE_ADJUSTED": "Price lowered",
-        "CANCELLED": "Cancelled"
+        "CANCELLED": "Cancelled",
+        "BALANCE_USED": "Paid from his balance"
       },
       "by": "by {name}",
       "units": "{qty} units",
@@ -1148,7 +1150,8 @@
       "empty": "Nothing recorded on this order yet",
       "emptyHint": "Its events appear here as they happen.",
       "error": "Could not load the order's history",
-      "retry": "Try again"
+      "retry": "Try again",
+      "backOnBalance": "<amount></amount> back on his balance"
     },
     "valueNow": {
       "soldAt": "sold at <amount></amount>",
@@ -1186,7 +1189,7 @@
     "noOrdersHint": "A sale to this customer appears here once it is created.",
     "noPayments": "No payments from this customer yet",
     "noPaymentsHint": "Record a payment when they pay, and it is applied to their oldest unpaid orders first.",
-    "unappliedColumn": "Unapplied",
+    "unappliedColumn": "Still his balance",
     "createSuccess": "Customer created successfully",
     "updateSuccess": "Customer updated successfully",
     "createFailed": "Failed to create customer",
@@ -1228,17 +1231,21 @@
         "PAYMENT": "Payment",
         "RETURN": "Return {reference}",
         "REVERSAL": "Payment reversed",
-        "ADJUSTMENT": "Price lowered"
+        "ADJUSTMENT": "Price lowered",
+        "BALANCE_USED": "Paid from his balance",
+        "GIVEN_BACK": "Gave back {amount}"
       },
       "onOrders": "on {orders}",
-      "unapplied": "{amount} on no order",
+      "unapplied": "{amount} kept as his balance",
       "refundCash": "refunded in cash",
       "refundCredit": "credit note",
       "empty": "Nothing was sold, paid or returned in these dates.",
       "csv": "statement",
       "printedOn": "Printed {date}",
       "totals": "Totals for the period",
-      "loadFailed": "The statement could not be loaded."
+      "loadFailed": "The statement could not be loaded.",
+      "withUs": "his money with us {amount}",
+      "closingWithUs": "His money with us"
     },
     "typeShop": "Shop (B2B)",
     "typeShopHint": "New orders start at wholesale prices",
@@ -1469,7 +1476,8 @@
     "reverseStops": "<amount></amount> no longer counts in any total.",
     "reverseStays": "The entry and its undo, both in the ledger.",
     "supplierPayment": "Supplier paid",
-    "shippingPayment": "Shipping paid"
+    "shippingPayment": "Shipping paid",
+    "balanceGivenBack": "Balance given back"
   },
   "settlements": {
     "title": "Settlements",
@@ -1586,7 +1594,8 @@
       "title": "Sales cash",
       "allTime": "All time",
       "collected": "Collected",
-      "toCollect": "Still to collect"
+      "toCollect": "Still to collect",
+      "customersMoney": "<amount></amount> of it is customers' money"
     },
     "pnl": {
       "title": "Profit and loss",
@@ -1738,7 +1747,10 @@
     "SHOP_PAYMENT_WAITING": "InstaPay payments still to check: {count}. The oldest is {number} from {buyer}",
     "SHOP_CONFIRM_WAITING": "Cash orders still not confirmed: {count}. The oldest is {number} from {buyer}",
     "SHOP_SHIP_WAITING": "Orders ready and still not shipped: {count}. The oldest is {number} from {buyer}",
-    "SHOP_DELIVERY_WAITING": "Shipped orders still not closed: {count}. The oldest is {number} from {buyer}"
+    "SHOP_DELIVERY_WAITING": "Shipped orders still not closed: {count}. The oldest is {number} from {buyer}",
+    "DOWN_PAYMENT_RECORDED": "{by} recorded {amount} EGP from {shop} ({method})",
+    "BALANCE_GIVEN_BACK": "{by} gave {amount} EGP back to {shop} ({method})",
+    "GIVE_BACK_UNDONE": "{by} undid {amount} EGP given back to {shop}: {reason}"
   },
   "notificationInbox": {
     "filters": "Show",
@@ -2450,7 +2462,8 @@
       "shopVisit": "Visit",
       "shopOrder": "Shop order",
       "costPayment": "Payment",
-      "missingGoods": "Missing goods"
+      "missingGoods": "Missing goods",
+      "giveBack": "Money given back"
     },
     "generic": "Something went wrong. Please try again.",
     "ACCOUNT_INACTIVE": "This account is not active.",
@@ -2915,7 +2928,13 @@
     "MISSING_NOT_DECIDED": "Say what happened to these pieces: they arrived, were paid for, or are lost.",
     "MISSING_DECIDE_APART": "{never} never came and {notFound} came but were not found. Record them one after the other.",
     "MISSING_NONE": "Nothing on cycle {cycle} is marked missing.",
-    "MISSING_NO_COMPANY": "This leg has no shipping company chosen. Edit the leg and choose it, then record the money."
+    "MISSING_NO_COMPANY": "This leg has no shipping company chosen. Edit the leg and choose it, then record the money.",
+    "BALANCE_EMPTY": "{customer} has no money with us.",
+    "BALANCE_NOT_ENOUGH": "{customer} has {balance} with us, so {asked} cannot be given back.",
+    "BALANCE_EGP_ONLY": "A balance is kept in pounds, so the money must be in pounds.",
+    "GIVE_BACK_BEFORE_RECEIVED": "{customer} had only {balance} with us on {day}. Choose a later day or a smaller amount.",
+    "PAYMENT_GIVEN_BACK": "{amount} of this payment was given back. Undo that first, then reverse the payment.",
+    "GIVE_BACK_ALREADY_UNDONE": "This has already been undone."
   },
   "requests": {
     "tabs": {
@@ -3286,7 +3305,8 @@
       "INVESTOR_EXITED": "The date an investor was paid out",
       "STOCK_DAMAGED": "The date goods were found damaged",
       "COST_PAID": "The date a supplier or a shipping company was paid",
-      "GOODS_MISSING": "The date goods went missing"
+      "GOODS_MISSING": "The date goods went missing",
+      "MONEY_GIVEN_BACK": "The date money was given back"
     },
     "country": {
       "CN": "China",
@@ -5637,5 +5657,83 @@
     "settleText": "Settling needs a final number. You can count what is missing as lost now and settle. If they pay you later, the money is still recorded on this cycle.",
     "loseAndSettle": "Count it as lost and settle",
     "wait": "Wait"
+  },
+  "customerBalance": {
+    "withUs": "His balance with us",
+    "noPriceYet": "With him, no price yet",
+    "pieces": "{count, plural, one {piece} other {pieces}}",
+    "costUs": "cost us {amount}",
+    "costMore": "cost us {amount}, more than his balance",
+    "section": "His money with us",
+    "downPayment": "Down payment",
+    "givenBackLine": "Given back",
+    "undone": "Undone",
+    "paidFor": "{amount} paid for {orders}",
+    "stillWithUs": "{amount} still with us",
+    "partGivenBack": "{amount} given back",
+    "showAll": "Show all {count}",
+    "showLess": "Show less",
+    "loadFailed": "His balance could not be loaded.",
+    "retry": "Try again",
+    "add": "Add down payment",
+    "whatFor": "What it is for",
+    "whatForPlaceholder": "About 400 headsets, 250k or more",
+    "howPaid": "How he paid",
+    "owesNow": "He owes now",
+    "paysDebt": "Pays what he owes first",
+    "balanceNow": "His balance now",
+    "balanceAfter": "His balance after this",
+    "notASale": "Not a sale and not profit. It is still his money.",
+    "allPaysDebt": "All of it pays what he owes, so nothing is kept as balance.",
+    "recorded": "Down payment recorded",
+    "recordedKept": "Down payment recorded. {amount} is kept as his balance.",
+    "keepExtra": "Keep the extra {amount} as his balance?",
+    "keepExtraHint": "What he owes is paid first. The rest stays his money with us, for his next orders.",
+    "payOthers": "Pay his other orders with the extra {amount}?",
+    "payOthersHint": "This is more than you chose to pay, but he owes it on other orders. The oldest is paid first.",
+    "kept": "Kept as his balance",
+    "paymentKept": "Payment recorded. {amount} is kept as his balance.",
+    "giveBack": "Give money back",
+    "giveBackAmount": "Amount given back",
+    "giveBackAll": "All of it: {amount}",
+    "givenOn": "Given on",
+    "howGiven": "How you gave it",
+    "giveBackWhy": "Why",
+    "giveBackWhyPlaceholder": "He will not order this month",
+    "giveBackEffect": "It leaves the cash. No sale and no profit changes.",
+    "givenBackNow": "Given back",
+    "given": "{amount} given back",
+    "giveBackFailed": "The money could not be given back",
+    "undo": "Undo",
+    "undoTitle": "Undo money given back?",
+    "undoGoesBack": "{amount}, onto his balance.",
+    "undoStays": "The entry, marked undone.",
+    "undoConfirm": "Undo it",
+    "undoWhyPlaceholder": "Entered by mistake",
+    "undoFailed": "It could not be undone",
+    "undoneToast": "Undone. {amount} is his balance again.",
+    "use": "Use his balance",
+    "useTitle": "Pay what he owes from his balance?",
+    "useGoes": "{amount} from his balance, onto his unpaid orders, oldest first.",
+    "useStillOwes": "He still owes {amount}.",
+    "useStaysLeft": "{amount} of his balance.",
+    "useNoCash": "Your cash. It was counted when he paid.",
+    "useConfirm": "Pay from balance",
+    "useFailed": "It could not be paid from his balance",
+    "usedToast": "{amount} paid from his balance",
+    "payFrom": "Pay from his balance",
+    "hasWithUs": "He has {amount} with us",
+    "orderTotal": "Order total",
+    "fromBalance": "From his balance",
+    "stillOwes": "He still owes",
+    "balanceLeft": "Balance left",
+    "restInCash": "With Confirm & paid, the other {amount} is recorded as cash received.",
+    "cameFromBalance": "{amount} came from his balance.",
+    "onOrder": "From his balance: {amount}",
+    "cancelToBalance": "{amount}, onto his balance.",
+    "stillHis": "Still his balance",
+    "usedOn": "From his balance, {date}",
+    "note": "What it is for",
+    "hisAgain": "{amount} is his balance again."
   }
 }

@@ -4,11 +4,15 @@ import {
   IsString,
   IsOptional,
   IsDateString,
-  Min,
   IsPositive,
   IsBoolean,
+  MaxLength,
+  Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+/** More than any payment, and well inside what the column holds. */
+const MAX_AMOUNT = 999_999_999_999;
 
 export class CreatePaymentDto {
   @IsUUID('all')
@@ -16,6 +20,7 @@ export class CreatePaymentDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive({ message: 'amount must be greater than 0' })
+  @Max(MAX_AMOUNT)
   @Type(() => Number)
   amount: number;
 
@@ -60,6 +65,57 @@ export class CreatePaymentDto {
   @IsOptional()
   @IsUUID('all')
   branchId?: string;
+
+  /**
+   * Keep what is more than the customer owes as his balance (§7c, owner
+   * 2026-12-30): what he owes is paid first. Without it, more than he owes is
+   * refused.
+   */
+  @IsOptional()
+  @IsBoolean()
+  keepExtra?: boolean;
+
+  /** What the money is for ("deposit for the 400 headsets"). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** Pay what he owes from the money he has with us: one order, or oldest first. */
+export class UseBalanceDto {
+  @IsOptional()
+  @IsUUID('all')
+  orderId?: string;
+}
+
+/** Hand some of his balance back to him. */
+export class GiveBackDto {
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive({ message: 'amount must be greater than 0' })
+  @Max(MAX_AMOUNT)
+  @Type(() => Number)
+  amount: number;
+
+  @IsOptional()
+  @IsDateString()
+  givenOn?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  method?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class UndoGiveBackDto {
+  @IsString()
+  @MaxLength(500)
+  reason: string;
 }
 
 export class AllocatePaymentDto {
@@ -68,6 +124,7 @@ export class AllocatePaymentDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive({ message: 'amount must be greater than 0' })
+  @Max(MAX_AMOUNT)
   @Type(() => Number)
   amount: number;
 }

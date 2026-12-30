@@ -56,7 +56,7 @@ import {
   WALK_IN_FILTER,
   walkInCustomer,
 } from '../../common/walk-in';
-import { PaymentsService } from '../payments/payments.service';
+import { PaymentsService, type Allocated } from '../payments/payments.service';
 import {
   NotificationsService,
   notifyLowStock,
@@ -157,6 +157,11 @@ export interface CreateSaleOrderInput {
    * Must be this customer's own, open branch.
    */
   branchId?: string | null;
+  /**
+   * Pay it from the money he already has with us (§7c, owner 2026-12-30), as
+   * far as that goes; he owes the rest. Only for a sale confirmed now.
+   */
+  payFromBalance?: boolean;
 }
 
 /**
@@ -179,6 +184,8 @@ export interface SamplesConversionInput {
    * as before. Left out, nothing stays.
    */
   keepAsSample?: string[];
+  /** Pay the sale from the money he already has with us (§7c). */
+  payFromBalance?: boolean;
 }
 
 /**
@@ -356,6 +363,42 @@ function saleLines(items: CreateSaleOrderInput['items']) {
 
 const refuseShape = (field: string, message: string) =>
   badRequest('VALIDATION_FAILED', message, { fields: field });
+
+/** Whether to pay from his balance: only ever a clear yes or no (§7c). */
+function balanceAsked(body: { payFromBalance?: unknown } | undefined) {
+  const asked = body?.payFromBalance;
+  if (asked !== undefined && typeof asked !== 'boolean') {
+    throw refuseShape(
+      'payFromBalance',
+      'payFromBalance must be true or false.',
+    );
+  }
+  return asked === true;
+}
+
+/**
+ * A confirmed order as it stands once his balance paid what it could: the row
+ * was read before, so what it owes and its status are worked out from it.
+ */
+function afterBalance<
+  T extends { outstanding: Prisma.Decimal.Value; status: string },
+>(order: T, { used }: { used: Prisma.Decimal }) {
+  const fromBalance = used.toFixed(2);
+  if (!used.gt(0)) return { ...order, fromBalance };
+  const outstanding = new Prisma.Decimal(order.outstanding).sub(used);
+  return {
+    ...order,
+    outstanding,
+    status: outstanding.gt(0) ? 'PARTIALLY_PAID' : 'PAID',
+    fromBalance,
+  };
+}
+
+/** What the money already with him paid of an order (§7c). */
+const NOTHING_USED = {
+  used: new Prisma.Decimal(0),
+  allocated: [] as Allocated[],
+};
 
 /** A "Returned" body, its shape checked; amounts are checked against the order. */
 function returnShape(body: SamplesReturnInput | undefined) {
@@ -1078,9 +1121,22 @@ export class SalesService {
       where: {
         createdBy_idempotencyKey: { createdBy: actorId, idempotencyKey },
       },
-      include: { items: true, customer: true },
+      include: {
+        items: true,
+        customer: true,
+        paymentAllocations: {
+          where: { appliedOn: { not: null } },
+          select: { amount: true },
+        },
+      },
     });
-    return order ? { data: order } : null;
+    if (!order) return null;
+    const { paymentAllocations, ...rest } = order;
+    const fromBalance = (paymentAllocations ?? []).reduce(
+      (s, a) => s.add(a.amount),
+      new Prisma.Decimal(0),
+    );
+    return { data: { ...rest, fromBalance: fromBalance.toFixed(2) } };
   }
 
   private async createOnce(
@@ -1093,6 +1149,18 @@ export class SalesService {
     }
     if (data?.paid !== undefined && typeof data.paid !== 'boolean') {
       throw refuseShape('paid', 'paid must be true or false.');
+    }
+    const fromBalance = balanceAsked(data);
+    if (
+      fromBalance &&
+      (data.samples === true ||
+        data.walkIn === true ||
+        (data.confirm !== true && data.paid !== true))
+    ) {
+      throw refuseShape(
+        'payFromBalance',
+        'Only a customer’s confirmed sale can be paid from their balance: not a draft, samples or a walk-in.',
+      );
     }
     if (data?.samples === true) {
       if (data.paid === true) {
@@ -1140,6 +1208,7 @@ export class SalesService {
         paymentMethodOf(data.payment),
         actorId,
         idempotencyKey,
+        fromBalance,
       );
     }
 
@@ -1178,7 +1247,10 @@ export class SalesService {
         actorId,
         order.version,
       );
-      return { order, confirmed };
+      const balance = fromBalance
+        ? await this.payFromBalanceWithin(tx, order.id)
+        : NOTHING_USED;
+      return { order, confirmed, balance };
     });
 
     // After the commit, for the reason given in `confirmOrder`.
@@ -1190,6 +1262,7 @@ export class SalesService {
       afterJson: outcome.order,
     });
     await this.logConfirmed(outcome.confirmed);
+    await this.logBalance(outcome.balance, actorId);
     await notifyLowStock(
       this.prisma,
       this.notifications,
@@ -1198,7 +1271,10 @@ export class SalesService {
     await this.announceSale(outcome.order.id, actorId);
 
     return {
-      data: { ...outcome.confirmed.data, customer: outcome.order.customer },
+      data: {
+        ...afterBalance(outcome.confirmed.data, outcome.balance),
+        customer: outcome.order.customer,
+      },
     };
   }
 
@@ -1387,6 +1463,23 @@ export class SalesService {
   }
 
   /**
+   * Pay a just-confirmed order from the money its customer has with us (§7c),
+   * on the sale's own day, in the sale's own transaction. Nothing with us
+   * pays nothing: the switch says "from his balance", not "in full".
+   */
+  private async payFromBalanceWithin(tx: Db, orderId: string) {
+    const order = await tx.saleOrder.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { customerId: true, orderedAt: true },
+    });
+    return this.payments.useBalanceWithin(tx, {
+      customerId: order.customerId,
+      orderId,
+      day: businessDay(order.orderedAt),
+    });
+  }
+
+  /**
    * Receive the whole of what a just-confirmed order owes, on that order,
    * inside the caller's transaction — the one definition of "paid in full
    * with the sale", for the walk-in sale and Confirm & paid (§4) alike.
@@ -1444,6 +1537,7 @@ export class SalesService {
     method: PaymentMethod,
     actorId: string,
     idempotencyKey?: string,
+    fromBalance = false,
   ): Promise<{ data: unknown }> {
     const outcome = await this.prisma.$transaction(async (tx) => {
       const draft = await this.prepareDraft(tx, data, actorId, idempotencyKey);
@@ -1457,12 +1551,16 @@ export class SalesService {
         actorId,
         order.version,
       );
+      // His money first; the method is how he paid the rest.
+      const balance = fromBalance
+        ? await this.payFromBalanceWithin(tx, order.id)
+        : NOTHING_USED;
       const paid = await this.payInFullWithin(tx, order.id, method, actorId);
       const settled = await tx.saleOrder.findUniqueOrThrow({
         where: { id: order.id },
         include: { items: true, customer: true },
       });
-      return { order, confirmed, paid, settled };
+      return { order, confirmed, balance, paid, settled };
     });
 
     await this.audit.log({
@@ -1490,7 +1588,9 @@ export class SalesService {
     actorId: string,
     version: number,
     payment?: unknown,
+    payFromBalance?: unknown,
   ) {
+    const fromBalance = balanceAsked({ payFromBalance });
     const method = paymentMethodOf(payment);
     if (!isUuid(id)) throw notFound('saleOrder');
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -1529,12 +1629,15 @@ export class SalesService {
       // Record payment refuses money from an unverified customer; so does this.
       assertVerified(order.customer);
       const confirmed = await this.confirmWithin(tx, id, actorId, version);
+      const balance = fromBalance
+        ? await this.payFromBalanceWithin(tx, id)
+        : NOTHING_USED;
       const paid = await this.payInFullWithin(tx, id, method, actorId);
       const settled = await tx.saleOrder.findUniqueOrThrow({
         where: { id },
         include: { items: true, customer: true },
       });
-      return { confirmed, paid, settled };
+      return { confirmed, balance, paid, settled };
     });
     return this.afterConfirmedAndPaid(outcome, actorId);
   }
@@ -1548,12 +1651,15 @@ export class SalesService {
     outcome: {
       confirmed: Awaited<ReturnType<SalesService['confirmWithin']>>;
       paid: Awaited<ReturnType<PaymentsService['recordWithin']>> | null;
+      balance?: typeof NOTHING_USED;
       settled: T;
     },
     actorId: string,
     news = true,
   ) {
+    const balance = outcome.balance ?? NOTHING_USED;
     await this.logConfirmed(outcome.confirmed);
+    await this.logBalance(balance, actorId);
     if (outcome.paid) await this.payments.logRecorded(outcome.paid, actorId);
     await notifyLowStock(
       this.prisma,
@@ -1570,6 +1676,7 @@ export class SalesService {
         allocations: outcome.confirmed.data.allocations,
         totalCogs: outcome.confirmed.data.totalCogs,
         payment: outcome.paid?.payment ?? null,
+        fromBalance: balance.used.toFixed(2),
       },
     };
   }
@@ -1764,9 +1871,9 @@ export class SalesService {
           'Each item must have a productId',
         );
       }
-      const product = await db.product.findUnique({
-        where: { id: item.productId },
-      });
+      const product = isUuid(item.productId)
+        ? await db.product.findUnique({ where: { id: item.productId } })
+        : null;
       if (!product) {
         throw notFound('product');
       }
@@ -1931,10 +2038,20 @@ export class SalesService {
     };
   }
 
-  async confirmOrder(id: string, actorId: string, version: number) {
-    const outcome = await this.prisma.$transaction((tx) =>
-      this.confirmWithin(tx, id, actorId, version),
-    );
+  async confirmOrder(
+    id: string,
+    actorId: string,
+    version: number,
+    payFromBalance?: unknown,
+  ) {
+    const fromBalance = balanceAsked({ payFromBalance });
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const confirmed = await this.confirmWithin(tx, id, actorId, version);
+      const balance = fromBalance
+        ? await this.payFromBalanceWithin(tx, id)
+        : NOTHING_USED;
+      return { ...confirmed, balance };
+    });
 
     // The audit row is written after the commit. `this.audit` uses the outer
     // client, and `connection_limit: 1` means a transaction holds the only
@@ -1942,11 +2059,21 @@ export class SalesService {
     // cannot arrive until the transaction ends, and the transaction cannot
     // end until it returns. P2028 at exactly the ceiling, every time.
     await this.logConfirmed(outcome);
+    await this.logBalance(outcome.balance, actorId);
     // Likewise after the commit: an alert for stock that never left would
     // send somebody to reorder what is still on the shelf.
     await notifyLowStock(this.prisma, this.notifications, outcome.lowStock);
     await this.announceSale(id, actorId);
-    return { data: outcome.data };
+    return { data: afterBalance(outcome.data, outcome.balance) };
+  }
+
+  /** The audit rows for what his balance paid of a sale, after the commit. */
+  private async logBalance(
+    { allocated }: { allocated: Allocated[] },
+    actorId: string,
+  ) {
+    if (allocated.length === 0) return;
+    await this.payments.logAllocated(allocated, actorId);
   }
 
   /** A confirm's audit rows, after the commit: the sale's, and each samples order's it took from. */
@@ -2758,6 +2885,7 @@ export class SalesService {
     actorId: string,
     idempotencyKey: string | undefined,
   ) {
+    const fromBalance = balanceAsked(body);
     const outcome = await this.prisma.$transaction(async (tx) => {
       const order = await this.claimOpenSamples(tx, id);
       const shop = order.customer.displayName;
@@ -2873,17 +3001,21 @@ export class SalesService {
       if (
         plan.products.some((p) => keep.has(p.productId) && p.out.gt(p.kept))
       ) {
+        const part = await this.buyPartOfSamples(
+          tx,
+          order,
+          plan,
+          keep,
+          { channel, currency, day, items },
+          actorId,
+          idempotencyKey,
+        );
         return {
           kind: 'split' as const,
-          ...(await this.buyPartOfSamples(
-            tx,
-            order,
-            plan,
-            keep,
-            { channel, currency, day, items },
-            actorId,
-            idempotencyKey,
-          )),
+          ...part,
+          balance: fromBalance
+            ? await this.payFromBalanceWithin(tx, part.created.id)
+            : NOTHING_USED,
         };
       }
 
@@ -2966,6 +3098,9 @@ export class SalesService {
       const totalCogs = keptCogs.add(drawn?.totalCogs ?? 0);
       return {
         kind: 'inPlace' as const,
+        balance: fromBalance
+          ? await this.payFromBalanceWithin(tx, order.id)
+          : NOTHING_USED,
         data: updated,
         lowStock: drawn?.lowStock ?? [],
         audit: {
@@ -3007,11 +3142,12 @@ export class SalesService {
       });
       await this.logConfirmed(confirmed);
       if (returned) await this.audit.log(returned);
+      await this.logBalance(outcome.balance, actorId);
       await notifyLowStock(this.prisma, this.notifications, confirmed.lowStock);
       await this.announceSale(created.id, actorId);
       return {
         data: {
-          ...confirmed.data,
+          ...afterBalance(confirmed.data, outcome.balance),
           customer: created.customer,
           samples: null,
           samplesOrder,
@@ -3020,10 +3156,16 @@ export class SalesService {
     }
 
     await this.audit.log(outcome.audit);
+    await this.logBalance(outcome.balance, actorId);
     await notifyLowStock(this.prisma, this.notifications, outcome.lowStock);
     // Samples bought are a sale from now on (§4).
     await this.announceSale(outcome.data.id, actorId);
-    return { data: { ...outcome.data, samples: samplesSummary(outcome.data) } };
+    return {
+      data: {
+        ...afterBalance(outcome.data, outcome.balance),
+        samples: samplesSummary(outcome.data),
+      },
+    };
   }
 
   /**
@@ -3502,8 +3644,12 @@ export class SalesService {
       // Money coming back is a refund, and a refund is a return: goods, cost
       // and cash all move together there. Cancelling is for an order that
       // never happened.
+      //
+      // Paid from his balance is not that (§7c, owner 2026-12-30): no cash
+      // came for this order, so nothing has to go back. The money is his
+      // balance again, below.
       const paid = await tx.paymentAllocation.aggregate({
-        where: { saleOrderId: id },
+        where: { saleOrderId: id, appliedOn: null },
         _sum: { amount: true },
       });
       const paidAmount = Number(paid._sum.amount ?? 0);
@@ -3515,6 +3661,20 @@ export class SalesService {
             'money and puts the stock back.',
           { paid: paidAmount.toFixed(2), order: order.orderNo },
         );
+      }
+
+      const fromBalance = await tx.paymentAllocation.findMany({
+        where: { saleOrderId: id, appliedOn: { not: null } },
+        select: { amount: true, payment: { select: { status: true } } },
+      });
+      // A reversed payment's money never came in, so it goes back to nobody.
+      const toBalance = fromBalance
+        .filter((a) => a.payment.status === 'RECORDED')
+        .reduce((s, a) => s.add(a.amount), new Prisma.Decimal(0));
+      if (fromBalance.length > 0) {
+        await tx.paymentAllocation.deleteMany({
+          where: { saleOrderId: id, appliedOn: { not: null } },
+        });
       }
 
       // The batches going back, locked once in id order before any of them
@@ -3568,10 +3728,14 @@ export class SalesService {
           entityType: 'SaleOrder',
           entityId: id,
           beforeJson: { status: order.status },
-          afterJson: { status: 'CANCELLED' },
+          afterJson: {
+            status: 'CANCELLED',
+            ...(toBalance.gt(0) ? { backToBalance: toBalance.toFixed(2) } : {}),
+          },
         },
-        data: updated,
-        wasConfirmed: order.status === 'CONFIRMED',
+        data: { ...updated, backToBalance: toBalance.toFixed(2) },
+        // Paid from his balance, it is PAID or part paid, and was a sale too.
+        wasConfirmed: order.status !== 'DRAFT',
       };
     });
 

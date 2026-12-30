@@ -695,6 +695,25 @@ describe('Cash from sales carries its profit', () => {
     });
   const pill = async () => within(await tile('cashFromSales')).queryByTestId('stat-badge');
 
+  it('while some of it is customers’ own money, the line says how much, in one line; with none, as before (§7c, owner 2026-12-30)', async () => {
+    withKpis({ customersMoneyEgp: 100000 });
+    renderPage();
+    const note = within(await tile('cashFromSales')).getByTestId('cash-customers-money');
+    expect(note.textContent).toContain('100,000.00 EGP');
+    // One line, whatever it says, so the row keeps its skeleton's height; the whole of it is on hover.
+    expect(note.className).toContain('truncate');
+    expect(note.getAttribute('title')).toContain('100,000.00');
+    expect(note.getAttribute('title')).not.toContain('<');
+    expect(screen.queryByTestId('cash-from-sales-sub')).toBeNull();
+    for (const none of [0, undefined, null, -5]) {
+      cleanup();
+      withKpis({ customersMoneyEgp: none });
+      renderPage();
+      expect(within(await tile('cashFromSales')).getByTestId('cash-from-sales-sub')).toBeTruthy();
+      expect(screen.queryByTestId('cash-customers-money')).toBeNull();
+    }
+  });
+
   it('a green pill on its own line under the figure: the server’s profit to the whole pound, grouped', async () => {
     renderPage();
     const el = await tile('cashFromSales');

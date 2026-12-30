@@ -140,13 +140,31 @@ export class PaymentPlansService {
     return this.paidSince(plan.customerId, plan.agreedOn);
   }
 
-  /** Everything this customer has paid since the plan was agreed. */
+  /**
+   * Everything this customer has paid since the plan was agreed: what came in,
+   * less what of it was given back, plus what older money of his with us has
+   * paid since (§7c) — it was not a payment on this plan until it was used.
+   */
   private async paidSince(customerId: string, since: Date) {
     const agg = await this.prisma.payment.aggregate({
       where: { customerId, status: 'RECORDED', receivedOn: { gte: since } },
       _sum: { amount: true },
     });
-    return D(agg._sum.amount);
+    const back = await this.prisma.balanceGiveBackPart.aggregate({
+      where: {
+        payment: { customerId, receivedOn: { gte: since } },
+        giveBack: { status: 'RECORDED' },
+      },
+      _sum: { amount: true },
+    });
+    const used = await this.prisma.paymentAllocation.aggregate({
+      where: {
+        appliedOn: { gte: since },
+        payment: { customerId, status: 'RECORDED', receivedOn: { lt: since } },
+      },
+      _sum: { amount: true },
+    });
+    return D(agg._sum.amount).sub(D(back._sum.amount)).add(D(used._sum.amount));
   }
 
   async findAll(

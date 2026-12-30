@@ -98,7 +98,22 @@ export function paymentNews(payment: {
   customerId: string;
   shop: string;
   orders: string[];
+  /** What of it is kept as his balance with us (§7c). */
+  kept?: unknown;
 }): NotificationEvent {
+  if (Number(payment.kept ?? 0) > 0) {
+    return {
+      eventType: 'PAYMENT_RECEIVED',
+      code: 'DOWN_PAYMENT_RECORDED',
+      params: {
+        shop: payment.shop,
+        amount: egp(payment.amount),
+        method: payment.method ?? 'CASH',
+        kept: egp(payment.kept),
+      },
+      payload: { paymentId: payment.id, customerId: payment.customerId },
+    };
+  }
   return {
     eventType: 'PAYMENT_RECEIVED',
     code: 'PAYMENT_RECORDED',
@@ -151,6 +166,30 @@ export function reversalNews(p: {
     code: 'PAYMENT_REVERSED',
     params: { shop: p.shop, amount: egp(p.amount), reason: p.reason },
     payload: { paymentId: p.id, customerId: p.customerId },
+  };
+}
+
+/** A customer's balance handed back to him, or that undone (§7c). */
+export function giveBackNews(g: {
+  id: string;
+  amount: unknown;
+  method: string | null;
+  customerId: string;
+  shop: string;
+  /** Set when it is being undone. */
+  undoneBecause?: string;
+}): NotificationEvent {
+  return {
+    eventType: 'BALANCE_GIVEN_BACK',
+    code: g.undoneBecause ? 'GIVE_BACK_UNDONE' : 'BALANCE_GIVEN_BACK',
+    params: {
+      shop: g.shop,
+      amount: egp(g.amount),
+      ...(g.undoneBecause
+        ? { reason: g.undoneBecause }
+        : { method: g.method ?? 'CASH' }),
+    },
+    payload: { giveBackId: g.id, customerId: g.customerId },
   };
 }
 

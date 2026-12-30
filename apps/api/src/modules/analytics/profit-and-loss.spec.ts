@@ -21,7 +21,7 @@ interface W {
   orderedAt?: Range;
   direction?: string;
   category?: { in?: string[]; notIn?: string[] };
-  type?: { notIn?: string[] };
+  type?: { in?: string[]; notIn?: string[] };
   reversalOfId?: null | { not: null };
   id?: { notIn?: string[] };
   occurredOn?: Range | null;
@@ -108,6 +108,7 @@ function matchTx(t: Tx, w: W = {}): boolean {
   if (w.category?.in && !w.category.in.includes(t.category)) return false;
   if (w.category?.notIn && w.category.notIn.includes(t.category)) return false;
   if (typeof w.type === 'string' && t.type !== w.type) return false;
+  if (Array.isArray(w.type?.in) && !w.type.in.includes(t.type)) return false;
   if (w.type?.notIn && w.type.notIn.includes(t.type)) return false;
   if (w.reversalOfId === null && t.reversalOfId !== null) return false;
   if (w.reversalOfId && t.reversalOfId === null) return false;
@@ -149,6 +150,13 @@ function fakeDb(world: World) {
   };
   const models: Record<string, unknown> = {
     salePriceAdjustment: empty,
+    paymentAllocation: {
+      ...empty,
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
+    balanceGiveBackPart: {
+      aggregate: () => Promise.resolve({ _sum: { amount: null } }),
+    },
     payment: {
       ...empty,
       aggregate: ({ where = {} }: { where?: W }) =>

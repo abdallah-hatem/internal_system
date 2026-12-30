@@ -74,6 +74,8 @@ function fakeDb(orders: Order[]) {
         return c ? { ...c, saleOrders: [], payments: [] } : null;
       }),
     },
+    // Nobody here has money with us (§7c); that is customer-balance.db.spec's.
+    payment: { findMany: () => Promise.resolve([]) },
     saleOrder: {
       groupBy: jest.fn(async ({ where }: { where: any }) => {
         calls.groupBy++;

@@ -29,13 +29,26 @@ import { SAMPLES_STATUSES } from './samples';
  * it — so the rows add up to the stored figures by construction, and
  * `34-business-invariants` checks that they do.
  *
+ * **His money with us** (§7c, 2026-12-30) runs beside what he owes, never mixed
+ * into it: a payment more than he owed leaves the rest `withUs`; an order paid
+ * from it is a BALANCE_USED row on the day it was used, which is when he owed
+ * less; money given back is a GIVEN_BACK row, which changes nothing owed. The
+ * last row's `withUs` is `creditOf` (customer-credit.ts), as the last `balance`
+ * is `owedBy`.
+ *
  * A draft never owed anything and a cancelled order is one that never
  * happened (§4): neither appears. The walk-in record has no account (§4) and
  * no statement.
  */
 
 export type StatementKind =
-  'SALE' | 'PAYMENT' | 'RETURN' | 'REVERSAL' | 'ADJUSTMENT';
+  | 'SALE'
+  | 'PAYMENT'
+  | 'BALANCE_USED'
+  | 'GIVEN_BACK'
+  | 'RETURN'
+  | 'REVERSAL'
+  | 'ADJUSTMENT';
 
 export interface StatementRow {
   kind: StatementKind;
@@ -65,8 +78,12 @@ export interface StatementRow {
    * payment or a reversal is cash, not profit.
    */
   profit: string | null;
-  /** A payment's money that went on no order, so changed nothing owed. */
+  /** A payment's money kept as his balance, so it changed nothing owed. */
   unapplied?: string;
+  /** His money with us after this row (§7c); absent on a branch's statement. */
+  withUs?: string;
+  /** What a payment was for, in the partner's words. */
+  note?: string;
   /** Ids for the client to link to. */
   orderId?: string;
   paymentId?: string;
@@ -82,6 +99,8 @@ export interface Statement {
   debits: string;
   credits: string;
   closingBalance: string;
+  /** His money with us at the end (§7c); null on a branch's statement. */
+  closingWithUs: string | null;
   /** The shop's profit within the range: its rows' profit, summed. */
   profit: string;
 }
@@ -110,6 +129,7 @@ export interface StatementSource {
     receivedOn: Date;
     method: string | null;
     reference: string | null;
+    note?: string | null;
     status: string;
     createdAt: Date;
     updatedAt: Date;
@@ -117,7 +137,21 @@ export interface StatementSource {
       saleOrderId: string;
       amount: Prisma.Decimal | number | string;
       createdAt: Date;
+      /** The day it was paid from his balance (§7c); null when paid as it came. */
+      appliedOn?: Date | null;
     }[];
+  }[];
+  /**
+   * Money of his handed back (§7c). Left out on a branch's statement: his
+   * balance is the customer's, no branch's.
+   */
+  givenBack?: {
+    id: string;
+    amount: Prisma.Decimal | number | string;
+    givenOn: Date;
+    method: string | null;
+    note?: string | null;
+    createdAt: Date;
   }[];
   returns: {
     id: string;
@@ -156,6 +190,10 @@ const money = (c: number) => (c / 100).toFixed(2);
 const milli = (v: Prisma.Decimal | number | string) =>
   Math.round(Number(v) * 1000);
 
+/** One order paid from his balance on one day: one row, whatever it came from. */
+const useKey = (orderId: string, on: Date) =>
+  `used:${orderId}:${on.toISOString().slice(0, 10)}`;
+
 interface Event {
   kind: StatementKind;
   date: string;
@@ -173,6 +211,9 @@ interface Event {
   /** Cents of profit, or null for cash moving. */
   profit: number | null;
   unapplied?: number;
+  /** What it did to his money with us. */
+  withUs?: number;
+  note?: string | null;
   orderId?: string;
   paymentId?: string;
 }
@@ -180,14 +221,17 @@ interface Event {
 const RANK: Record<StatementKind, number> = {
   SALE: 0,
   PAYMENT: 1,
-  RETURN: 2,
-  REVERSAL: 3,
-  ADJUSTMENT: 4,
+  BALANCE_USED: 2,
+  RETURN: 3,
+  GIVEN_BACK: 4,
+  REVERSAL: 5,
+  ADJUSTMENT: 6,
 };
 
 /** What happens to one order's outstanding, and when. */
 type Change =
-  | { type: 'ALLOCATE'; at: number; cents: number; paymentId: string }
+  /** `row`: the payment it came in with, or the use of his balance. */
+  | { type: 'ALLOCATE'; at: number; cents: number; row: string }
   | { type: 'RETURN'; at: number; returnId: string }
   | { type: 'REVERSE'; at: number; cents: number; paymentId: string }
   | { type: 'ADJUST'; at: number; cents: number; adjustmentId: string };
@@ -213,7 +257,7 @@ export function buildStatement(
   );
 
   // ── Each order's own history, replayed in the order it happened ─────────
-  const allocationEffect = new Map<string, number>(); // payment → effect
+  const allocationEffect = new Map<string, number>(); // payment, or use → effect
   const reversalEffect = new Map<string, number>(); // payment → effect
   const returnEffect = new Map<string, number>(); // return → effect
   const adjustmentEffect = new Map<string, number>(); // adjustment → effect
@@ -227,7 +271,7 @@ export function buildStatement(
           type: 'ALLOCATE',
           at: a.createdAt.getTime(),
           cents: cents(a.amount),
-          paymentId: p.id,
+          row: a.appliedOn ? useKey(order.id, a.appliedOn) : p.id,
         });
         if (p.status === 'REVERSED') {
           changes.push({
@@ -304,7 +348,9 @@ export function buildStatement(
           ? change.returnId
           : change.type === 'ADJUST'
             ? change.adjustmentId
-            : change.paymentId;
+            : change.type === 'ALLOCATE'
+              ? change.row
+              : change.paymentId;
       bucket.set(id, (bucket.get(id) ?? 0) + delta);
     }
   }
@@ -348,25 +394,49 @@ export function buildStatement(
     [...new Set(ids)]
       .map((id) => byOrder.get(id)?.orderNo)
       .filter((n): n is string => !!n);
+  /** Each use of his balance: an order, a day, and how much. */
+  const uses = new Map<
+    string,
+    { orderId: string; date: string; at: number; cents: number }
+  >();
   for (const p of source.payments) {
-    const mine = p.allocations.filter((a) => byOrder.has(a.saleOrderId));
+    const all = p.allocations.filter((a) => byOrder.has(a.saleOrderId));
+    const mine = all.filter((a) => !a.appliedOn);
     const applied = mine.reduce((s, a) => s + cents(a.amount), 0);
-    events.push({
-      kind: 'PAYMENT',
-      date: businessDay(p.receivedOn.toISOString().slice(0, 10)),
-      at: p.createdAt.getTime(),
-      rank: RANK.PAYMENT,
-      key: p.id,
-      reference: p.reference,
-      orders: orderNos(mine.map((a) => a.saleOrderId)),
-      branches: branchNames(mine.map((a) => a.saleOrderId)),
-      amount: cents(p.amount),
-      effect: allocationEffect.get(p.id) ?? 0,
-      method: p.method,
-      profit: null,
-      unapplied: cents(p.amount) - applied,
-      paymentId: p.id,
-    });
+    const used = all.filter((a) => a.appliedOn);
+    for (const a of used) {
+      const key = useKey(a.saleOrderId, a.appliedOn!);
+      const use = uses.get(key);
+      uses.set(key, {
+        orderId: a.saleOrderId,
+        date: a.appliedOn!.toISOString().slice(0, 10),
+        at: Math.max(use?.at ?? 0, a.createdAt.getTime()),
+        cents: (use?.cents ?? 0) + cents(a.amount),
+      });
+    }
+    const kept = cents(p.amount) - applied;
+    const usedCents = used.reduce((s, a) => s + cents(a.amount), 0);
+    // On a branch's statement, a payment that only reached it through the
+    // balance shows as the balance used and not as a payment of nothing.
+    if (applied > 0 || kept > 0)
+      events.push({
+        kind: 'PAYMENT',
+        date: businessDay(p.receivedOn.toISOString().slice(0, 10)),
+        at: p.createdAt.getTime(),
+        rank: RANK.PAYMENT,
+        key: p.id,
+        reference: p.reference,
+        orders: orderNos(mine.map((a) => a.saleOrderId)),
+        branches: branchNames(mine.map((a) => a.saleOrderId)),
+        amount: cents(p.amount),
+        effect: allocationEffect.get(p.id) ?? 0,
+        method: p.method,
+        profit: null,
+        unapplied: kept,
+        withUs: kept,
+        note: p.note,
+        paymentId: p.id,
+      });
     if (p.status === 'REVERSED') {
       events.push({
         kind: 'REVERSAL',
@@ -375,15 +445,55 @@ export function buildStatement(
         rank: RANK.REVERSAL,
         key: `${p.id}:reversed`,
         reference: p.reference,
-        orders: orderNos(mine.map((a) => a.saleOrderId)),
-        branches: branchNames(mine.map((a) => a.saleOrderId)),
-        amount: applied,
+        orders: orderNos(all.map((a) => a.saleOrderId)),
+        branches: branchNames(all.map((a) => a.saleOrderId)),
+        // The whole payment is undone, what he had left of it included; on a
+        // branch's statement, what that branch's orders had of it.
+        amount: applied + Math.max(kept, usedCents),
+        // What was used was taken off as it was used.
+        withUs: usedCents - kept,
         effect: reversalEffect.get(p.id) ?? 0,
         method: p.method,
         profit: null,
         paymentId: p.id,
       });
     }
+  }
+  for (const [key, use] of uses) {
+    events.push({
+      kind: 'BALANCE_USED',
+      date: use.date,
+      at: use.at,
+      rank: RANK.BALANCE_USED,
+      key,
+      reference: byOrder.get(use.orderId)!.orderNo,
+      orders: orderNos([use.orderId]),
+      branches: branchNames([use.orderId]),
+      amount: use.cents,
+      effect: allocationEffect.get(key) ?? 0,
+      method: null,
+      profit: null,
+      withUs: -use.cents,
+      orderId: use.orderId,
+    });
+  }
+  for (const g of source.givenBack ?? []) {
+    events.push({
+      kind: 'GIVEN_BACK',
+      date: g.givenOn.toISOString().slice(0, 10),
+      at: g.createdAt.getTime(),
+      rank: RANK.GIVEN_BACK,
+      key: g.id,
+      reference: null,
+      orders: [],
+      branches: [],
+      amount: cents(g.amount),
+      effect: 0,
+      method: g.method,
+      profit: null,
+      withUs: -cents(g.amount),
+      note: g.note,
+    });
   }
   for (const r of returns) {
     events.push({
@@ -437,12 +547,16 @@ export function buildStatement(
   const to = range.to ?? null;
   let opening = 0;
   let running = 0;
+  let withUs = 0;
+  // His balance is the customer's: a branch's statement does not state it.
+  const whole = source.givenBack !== undefined;
   let debits = 0;
   let credits = 0;
   let profit = 0;
   const rows: StatementRow[] = [];
   for (const e of events) {
     if (to && e.date > to) continue;
+    withUs += e.withUs ?? 0;
     if (from && e.date < from) {
       opening += e.effect;
       running += e.effect;
@@ -464,6 +578,8 @@ export function buildStatement(
       method: e.method,
       profit: e.profit === null ? null : money(e.profit),
       ...(e.unapplied ? { unapplied: money(e.unapplied) } : {}),
+      ...(whole && (withUs !== 0 || e.withUs) ? { withUs: money(withUs) } : {}),
+      ...(e.note ? { note: e.note } : {}),
       ...(e.orderId ? { orderId: e.orderId } : {}),
       ...(e.paymentId ? { paymentId: e.paymentId } : {}),
     });
@@ -478,6 +594,7 @@ export function buildStatement(
     debits: money(debits),
     credits: money(credits),
     closingBalance: money(running),
+    closingWithUs: whole ? money(withUs) : null,
     profit: money(profit),
   };
 }
@@ -502,7 +619,12 @@ export function narrowToBranch(
   const payments = source.payments
     .map((p) => {
       const allocations = p.allocations.filter((a) => ids.has(a.saleOrderId));
-      const applied = allocations.reduce((c, a) => c + cents(a.amount), 0);
+      // What came straight to these orders; what they took from his balance is
+      // its own row, on the day it was used.
+      const applied = allocations.reduce(
+        (c, a) => c + (a.appliedOn ? 0 : cents(a.amount)),
+        0,
+      );
       return { ...p, allocations, amount: money(applied) };
     })
     .filter((p) => p.allocations.length > 0);
@@ -518,7 +640,12 @@ export function narrowToBranch(
 
 type Db = Pick<
   Prisma.TransactionClient,
-  'customer' | 'saleOrder' | 'payment' | 'saleReturn' | 'salePriceAdjustment'
+  | 'customer'
+  | 'saleOrder'
+  | 'payment'
+  | 'saleReturn'
+  | 'salePriceAdjustment'
+  | 'balanceGiveBack'
 >;
 
 /** Reads one shop's history for `buildStatement`. */
@@ -526,69 +653,89 @@ export async function loadStatementSource(
   db: Db,
   customerId: string,
 ): Promise<StatementSource> {
-  const [orders, payments, returns, adjustments] = await Promise.all([
-    db.saleOrder.findMany({
-      where: {
-        customerId,
-        status: { notIn: NEVER_OWED as OrderStatus[] },
-      },
-      select: {
-        id: true,
-        orderNo: true,
-        status: true,
-        total: true,
-        orderedAt: true,
-        branchId: true,
-        branch: { select: { name: true } },
-        items: {
-          select: {
-            id: true,
-            quantity: true,
-            allocations: { select: { cogsEgp: true } },
+  const [orders, payments, returns, adjustments, givenBack] = await Promise.all(
+    [
+      db.saleOrder.findMany({
+        where: {
+          customerId,
+          status: { notIn: NEVER_OWED as OrderStatus[] },
+        },
+        select: {
+          id: true,
+          orderNo: true,
+          status: true,
+          total: true,
+          orderedAt: true,
+          branchId: true,
+          branch: { select: { name: true } },
+          items: {
+            select: {
+              id: true,
+              quantity: true,
+              allocations: { select: { cogsEgp: true } },
+            },
           },
         },
-      },
-    }),
-    db.payment.findMany({
-      where: { customerId },
-      select: {
-        id: true,
-        amount: true,
-        receivedOn: true,
-        method: true,
-        reference: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
-        allocations: {
-          select: { saleOrderId: true, amount: true, createdAt: true },
+      }),
+      db.payment.findMany({
+        where: { customerId },
+        select: {
+          id: true,
+          amount: true,
+          receivedOn: true,
+          method: true,
+          reference: true,
+          note: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          allocations: {
+            select: {
+              saleOrderId: true,
+              amount: true,
+              createdAt: true,
+              appliedOn: true,
+            },
+          },
         },
-      },
-    }),
-    db.saleReturn.findMany({
-      where: { saleOrder: { customerId } },
-      select: {
-        id: true,
-        saleOrderId: true,
-        reference: true,
-        returnedOn: true,
-        refundMethod: true,
-        refundEgp: true,
-        cogsReversedEgp: true,
-        createdAt: true,
-        items: { select: { saleItemId: true, qty: true } },
-      },
-    }),
-    db.salePriceAdjustment.findMany({
-      where: { saleOrder: { customerId } },
-      select: {
-        id: true,
-        saleOrderId: true,
-        adjustedOn: true,
-        amountEgp: true,
-        createdAt: true,
-      },
-    }),
-  ]);
-  return { orders, payments, returns, adjustments };
+      }),
+      db.saleReturn.findMany({
+        where: { saleOrder: { customerId } },
+        select: {
+          id: true,
+          saleOrderId: true,
+          reference: true,
+          returnedOn: true,
+          refundMethod: true,
+          refundEgp: true,
+          cogsReversedEgp: true,
+          createdAt: true,
+          items: { select: { saleItemId: true, qty: true } },
+        },
+      }),
+      db.salePriceAdjustment.findMany({
+        where: { saleOrder: { customerId } },
+        select: {
+          id: true,
+          saleOrderId: true,
+          adjustedOn: true,
+          amountEgp: true,
+          createdAt: true,
+        },
+      }),
+      db.balanceGiveBack.findMany({
+        // One undone never happened: he had the money all along.
+        where: { customerId, status: 'RECORDED' },
+        select: {
+          id: true,
+          amount: true,
+          givenOn: true,
+          method: true,
+          note: true,
+          createdAt: true,
+        },
+      }),
+    ],
+  );
+  return { orders, payments, returns, adjustments, givenBack };
 }

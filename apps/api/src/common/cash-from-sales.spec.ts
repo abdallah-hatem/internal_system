@@ -19,7 +19,7 @@ type Row = {
   reversalOfId?: string | null;
 };
 type TxWhere = {
-  type?: string;
+  type?: { in: string[] };
   direction?: string;
   id?: { notIn?: string[] };
 };
@@ -54,7 +54,7 @@ function fakeDb(payments: Payment[], rows: Row[]) {
               rows
                 .filter(
                   (r) =>
-                    (!where.type || r.type === where.type) &&
+                    (!where.type || where.type.in.includes(r.type)) &&
                     (!where.direction || r.direction === where.direction) &&
                     !where.id?.notIn?.includes(r.id),
                 )
@@ -133,6 +133,18 @@ describe('cash from sales', () => {
         ],
       ),
     ).toBe('126400.00');
+  });
+
+  it('a customer’s balance handed back is taken off like a refund (§7c)', async () => {
+    expect(
+      await cash(
+        [{ amount: 100000, status: 'RECORDED' }],
+        [
+          received('r1', 100000),
+          { ...refundPaid('g1', 40000), type: 'BALANCE_GIVEN_BACK' },
+        ],
+      ),
+    ).toBe('60000.00');
   });
 
   it('a credit-note return takes nothing off: the money stays collected, only the debt went down', async () => {

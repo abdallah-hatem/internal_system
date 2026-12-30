@@ -30,6 +30,7 @@ export function PaymentGoes({
   split,
   receivedOn,
   stillOwes,
+  kept = 0,
   currency,
   loading,
   empty,
@@ -43,6 +44,8 @@ export function PaymentGoes({
   receivedOn: string;
   /** What the customer owes after it, in all; undefined while it is not known. */
   stillOwes?: number;
+  /** What is kept as his balance once everything he owes is paid (§7c). */
+  kept?: number;
   currency: string;
   loading?: boolean;
   /** Said instead of the orders when there are none. */
@@ -50,6 +53,7 @@ export function PaymentGoes({
   className?: string;
 }) {
   const t = useTranslations('payments.goes');
+  const tk = useTranslations('customerBalance');
   const { formatDate } = useDateFormat();
   const on = new Map(split.parts.map((p) => [p.order.id, p.cents]));
 
@@ -83,7 +87,8 @@ export function PaymentGoes({
             const owedCents = Math.round(order.outstanding * 100);
             const cents = on.get(order.id) ?? 0;
             const paidOff = cents > 0 && cents >= owedCents;
-            const soldAfter = order.soldOn > receivedOn;
+            // Money he agreed to leave with us pays a later sale too.
+            const soldAfter = order.soldOn > receivedOn && cents === 0;
             return (
               <li
                 key={order.id}
@@ -142,6 +147,12 @@ export function PaymentGoes({
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t-2 border-border pt-2.5 font-semibold text-foreground">
           <span>{t('stillOwe')}</span>
           <Money value={stillOwes} currency={currency} className="whitespace-nowrap font-bold" />
+        </div>
+      )}
+      {!loading && kept > 0 && (
+        <div data-testid="payment-kept" className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 font-semibold text-success">
+          <span>{tk('kept')}</span>
+          <Money value={kept} currency={currency} className="whitespace-nowrap font-bold" />
         </div>
       )}
     </section>

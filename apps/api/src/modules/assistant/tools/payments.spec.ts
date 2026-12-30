@@ -38,6 +38,7 @@ const TABLES = [
   'saleOrder',
   'payment',
   'paymentAllocation',
+  'balanceGiveBackPart',
   'financialTransaction',
   'auditLog',
   'usedNonce',
@@ -109,6 +110,8 @@ class FakeDb {
 
   private matches(row: Row, where: Row = {}): boolean {
     return Object.entries(where).every(([key, cond]) => {
+      if (key === 'OR')
+        return (cond as Row[]).some((w) => this.matches(row, w));
       const value = row[key];
       if (cond === null || typeof cond !== 'object' || cond instanceof Date)
         return value === cond;

@@ -24,6 +24,7 @@ export type HistoryKind =
   | 'SAMPLES_RETURNED'
   | 'SAMPLES_WRITTEN_OFF'
   | 'PAYMENT'
+  | 'BALANCE_USED'
   | 'REVERSAL'
   | 'RETURN'
   | 'PRICE_ADJUSTED'
@@ -65,12 +66,19 @@ const RANK: Record<HistoryKind, number> = {
   SAMPLES_INTO_SALE: 4,
   SAMPLES_PART_RETURNED: 5,
   PAYMENT: 6,
-  REVERSAL: 7,
-  RETURN: 8,
-  PRICE_ADJUSTED: 9,
-  SAMPLES_RETURNED: 10,
-  SAMPLES_WRITTEN_OFF: 11,
-  CANCELLED: 12,
+  BALANCE_USED: 7,
+  REVERSAL: 8,
+  RETURN: 9,
+  PRICE_ADJUSTED: 10,
+  SAMPLES_RETURNED: 11,
+  SAMPLES_WRITTEN_OFF: 12,
+  CANCELLED: 13,
+};
+
+/** What a cancel put back on his balance, as its audit row says; null for none. */
+const backToBalance = (after: unknown) => {
+  const amount = (after as { backToBalance?: unknown } | null)?.backToBalance;
+  return typeof amount === 'string' ? amount : null;
 };
 
 interface Draft extends Omit<HistoryEvent, 'effect' | 'owes'> {
@@ -347,8 +355,9 @@ export class OrderHistoryService {
       const p = a.payment;
       const amount = cents(a.amount);
       push({
-        kind: 'PAYMENT',
-        date: dayOf(p.receivedOn),
+        // Paid from money already with us (§7c): on the day it was used.
+        kind: a.appliedOn ? 'BALANCE_USED' : 'PAYMENT',
+        date: dayOf(a.appliedOn ?? p.receivedOn),
         at: a.createdAt.toISOString(),
         atMs: a.createdAt.getTime(),
         by: nameOf(p.createdBy),
@@ -452,7 +461,8 @@ export class OrderHistoryService {
         atMs: row.occurredAt.getTime(),
         by: nameOf(row.actorUserId),
         reference: order.orderNo,
-        amount: null,
+        // What went back to his balance when it was cancelled (§7c).
+        amount: backToBalance(row.afterJson),
         apply: () => 0,
       });
     }

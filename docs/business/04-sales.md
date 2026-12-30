@@ -742,3 +742,6 @@ pay". A shop that pays on the spot took two steps — Confirm, then Record payme
   not equal what is still owed; the timeline beside it explains the difference.
 - **FIXED:** a sale paid in the same step as its confirm (walk-in, Confirm & paid) reads as confirmed, then paid. Its
   history used to list the payment first and warn that the figures disagree. The stored figures were always right.
+
+**An order paid only from the customer's balance can be cancelled** — 2026-12-30 (§7c): no cash came for that order, so the
+money goes back to his balance. Money paid on the order itself still makes it a return.

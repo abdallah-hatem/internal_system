@@ -57,6 +57,8 @@ interface DashboardData {
    * the assistant and the invariant tests; the dashboard no longer shows it.
    */
   cashFromSalesEgp?: number;
+  /** What of that cash is still customers' own: their balances with us (§7c, owner 2026-12-30). */
+  customersMoneyEgp?: number;
   /**
    * The profit inside that cash, and the rest still to come with what is owed
    * (owner 2026-11-06, api `common/profit-on-collected.ts`).
@@ -268,6 +270,8 @@ export default function DashboardPage() {
         })
       : null;
   const profitPill = useProfitPill();
+  /** Customers' balances with us, inside Cash from sales; 0 when there are none, or it is not said. */
+  const customersMoney = Math.max(0, Number(data.customersMoneyEgp ?? 0)) || 0;
 
   const figures: Record<
     TileKey,
@@ -288,7 +292,18 @@ export default function DashboardPage() {
       // One line, as its skeleton: on a phone the words wrapped to two and the
       // first row came out taller than the skeleton traced. Cut at the edge,
       // the whole of it a hover away.
-      sub: (
+      // While some of it is still customers' own (§7c, owner 2026-12-30), that is
+      // what the line says instead: it is not the partners' to share yet. The
+      // same one line, so the row is as tall as its skeleton either way.
+      sub: customersMoney ? (
+        <span
+          data-testid="cash-customers-money"
+          className="block truncate"
+          title={t.markup('customersMoney', { amount: () => egp(customersMoney) })}
+        >
+          {t.rich('customersMoney', { amount: () => <Money value={customersMoney} /> })}
+        </span>
+      ) : (
         <span data-testid="cash-from-sales-sub" className="block truncate" title={t('cashFromSalesSub')}>
           {t('cashFromSalesSub')}
         </span>
