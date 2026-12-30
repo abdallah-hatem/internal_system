@@ -174,7 +174,16 @@ function CardBody({ customer, name }: { customer: CustomerCardData; name: ReactN
 
       {/* Hero balance figure */}
       <div className={`mt-4 border-s-[3px] ps-2.5 ${tone.rule}`}>
-        <p className="text-xs font-semibold text-muted-foreground">{t(tone.labelKey)}</p>
+        {/* His money with us (§7c) is beside what he owes, never taken off it,
+            and on the label's own line: every card stays the same height. */}
+        <div className="flex items-baseline justify-between gap-2 text-xs font-semibold">
+          <p className="min-w-0 truncate text-muted-foreground">{t(tone.labelKey)}</p>
+          {toCents(customer.creditBalance) > 0 && (
+            <p data-testid="customer-credit" className="shrink-0 whitespace-nowrap text-success">
+              {tm('withUsShort')} <Money value={customer.creditBalance} />
+            </p>
+          )}
+        </div>
         <div data-testid="customer-balance" className={`mt-0.5 ${tone.text}`}>
           <Money
             value={Math.abs(bal)}
@@ -182,12 +191,6 @@ function CardBody({ customer, name }: { customer: CustomerCardData; name: ReactN
             className="text-2xl font-extrabold tracking-tight"
           />
         </div>
-        {toCents(customer.creditBalance) > 0 && (
-          // His money with us (§7c): beside what he owes, never taken off it.
-          <p data-testid="customer-credit" className="mt-0.5 text-xs font-semibold text-success">
-            {tm('withUs')} <Money value={customer.creditBalance} className="whitespace-nowrap" />
-          </p>
-        )}
       </div>
 
       {/* Contact & history */}

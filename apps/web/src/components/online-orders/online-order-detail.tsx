@@ -13,6 +13,7 @@ import { toast } from '@/components/ui/toast';
 import { Link } from '@/i18n/navigation';
 import { ExternalProductImage } from '@/components/products/product-image';
 import { Mail, MapPin, Phone, User, Package, Wallet, Receipt, History, ImagePlus, PencilLine, Undo2, type IconComponent } from '@/components/ui/icons';
+import { useRefreshMoney } from '@/lib/customer-balance';
 import { localName } from '@/lib/localized-name';
 import { useCodeLabel } from '@/lib/labels';
 import { useDateFormat } from '@/lib/dates';
@@ -121,6 +122,7 @@ export function OnlineOrderDetail({
   const te = useTranslations('errors');
   const locale = useLocale();
   const qc = useQueryClient();
+  const refreshMoney = useRefreshMoney();
   const apiError = useApiError();
   const codeLabel = useCodeLabel();
   const statusLabel = useShopStatusLabel();
@@ -147,8 +149,7 @@ export function OnlineOrderDetail({
     await qc.cancelQueries({ queryKey: [SHOP_ORDERS_KEY] });
     await qc.invalidateQueries({ queryKey: [SHOP_ORDERS_KEY], refetchType: 'all' });
     // The order may have become a sale, or a sale been paid or returned.
-    void qc.invalidateQueries({ queryKey: ['sales'] });
-    void qc.invalidateQueries({ queryKey: ['payments'] });
+    refreshMoney();
   };
 
   // The buyer answered with the order open: the list behind it still says it waits.

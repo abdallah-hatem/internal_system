@@ -116,7 +116,7 @@ export function PaymentPane({
           <ul className="divide-y divide-dashed divide-border">
             {allocations.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                <span className="min-w-0">
+                <span className="grid min-w-0">
                   <bdi dir="ltr" className="font-mono">
                     <RecordLink href={`/sales?order=${a.saleOrderId}`} label={a.saleOrder?.orderNo ?? '—'} />
                   </bdi>

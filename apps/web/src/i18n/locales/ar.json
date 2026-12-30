@@ -5662,6 +5662,7 @@
   },
   "customerBalance": {
     "withUs": "رصيده لدينا",
+    "withUsShort": "رصيده:",
     "noPriceYet": "عنده بلا سعر بعد",
     "pieces": "{count, plural, few {قطع} other {قطعة}}",
     "costUs": "كلّفتنا {amount}",

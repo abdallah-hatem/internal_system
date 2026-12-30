@@ -21,7 +21,7 @@ vi.mock('@/lib/auth-context', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(state.address),
   useParams: () => ({ locale: 'en' }),
   usePathname: () => '/en/sales',
 }));
@@ -37,10 +37,13 @@ const state = vi.hoisted(() => ({
   orders: [] as { id: string }[],
   customers: [] as unknown[],
   products: [] as unknown[],
+  stock: [] as unknown[],
   /** What GET /customers/:id/balance answers. */
   balance: (() => new Promise(() => {})) as () => Promise<unknown>,
   balanceAsked: [] as string[],
   answer: (() => new Promise(() => {})) as (url: string) => Promise<unknown>,
+  /** The page's address, after the question mark. */
+  address: '',
 }));
 const post = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({
@@ -55,6 +58,7 @@ vi.mock('@/lib/api', () => ({
       if (url === '/sales/orders') return page(state.orders);
       if (url === '/customers') return page(state.customers);
       if (url === '/products') return page(state.products);
+      if (url === '/inventory') return page(state.stock);
       if (/\/history$/.test(url)) {
         return Promise.resolve({ data: { data: { events: [], products: [], owes: '0.00', replayedOwes: '0.00' } } });
       }
@@ -86,8 +90,10 @@ beforeEach(() => {
   state.orders = [];
   state.customers = [];
   state.products = [];
+  state.stock = [];
   state.balance = () => new Promise(() => {});
   state.balanceAsked = [];
+  state.address = '';
   state.answer = () => new Promise(() => {});
   post.mockClear();
 });
@@ -102,6 +108,7 @@ const withProviders = (page: ReactNode, locale: 'en' | 'ar' = 'en') => {
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
+  return client;
 };
 const text = (id: string) => (screen.getByTestId(id).textContent ?? '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
 const theSwitch = () => screen.getByTestId('pay-from-balance-switch') as HTMLInputElement;
@@ -301,10 +308,11 @@ const order = (over: Record<string, unknown>) => ({
   ...over,
 });
 async function openOrder(locale: 'en' | 'ar' = 'en') {
-  withProviders(<SalesPage />, locale);
+  const client = withProviders(<SalesPage />, locale);
   const table = await screen.findByTestId('sales-table');
   fireEvent.click(table.querySelector<HTMLElement>('[data-testid="sale-row"]')!);
   await screen.findByTestId('order-details');
+  return client;
 }
 const button = (id: string) => screen.getByTestId(id) as HTMLButtonElement;
 
@@ -446,5 +454,63 @@ describe('samples he is buying', () => {
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0][0]).toBe('/sales/orders/o-1/samples/convert');
     expect(post.mock.calls[0][1]).toMatchObject({ payFromBalance: true });
+  });
+});
+
+/**
+ * His page was read before the sale: owing nothing, he was not offered "Use his
+ * balance", and it stayed missing after a sale he owes for until the page was
+ * loaded again (e2e TC-BAL-02, 2026-12-30). Whatever changes what he owes, or
+ * what is with him, reads his figures again.
+ */
+describe('what was read of him before is read again', () => {
+  const HIS = ['customer', 'c-rich', 'balance'];
+  const readBefore = (client: QueryClient) => client.setQueryData(HIS, { balance: '1000.00', owes: '0.00' });
+  const readAgain = (client: QueryClient) => client.getQueryState(HIS)?.isInvalidated;
+  /** On the Sales page, a new order for him with one piston kit at 700. */
+  async function newSale() {
+    state.address = 'new=1&customer=c-rich';
+    state.customers = [RICH];
+    state.products = [PISTON];
+    state.stock = [{ productId: PISTON.id, availableStock: 600 }];
+    const client = withProviders(<SalesPage />);
+    await screen.findByTestId('sale-order-form');
+    fireEvent.click(screen.getByTestId('sale-product-search'));
+    fireEvent.click(await screen.findByRole('option', { name: /Piston kit/ }));
+    set(screen.getAllByTestId('sale-line').at(-1)!, 'unitPrice', '700');
+    readBefore(client);
+    return client;
+  }
+
+  it('a sale he owes for, his balance not used', async () => {
+    state.answer = ok({ id: 'o-9', orderNo: 'ORD-9', status: 'CONFIRMED', fromBalance: '0.00' });
+    const client = await newSale();
+    fireEvent.click(theSwitch());
+    fireEvent.click(screen.getByTestId('sale-submit'));
+    await waitFor(() => expect(readAgain(client)).toBe(true));
+  });
+
+  it('a draft changes nothing of his', async () => {
+    state.answer = ok({ id: 'o-9', orderNo: 'ORD-9', status: 'DRAFT' });
+    const client = await newSale();
+    fireEvent.click(screen.getByRole('button', { name: en.sales.saveDraft }));
+    await waitFor(() => expect(screen.queryByTestId('sale-order-form')).toBeNull());
+    expect(readAgain(client)).toBe(false);
+  });
+
+  it('samples written off are no longer with him', async () => {
+    state.orders = [
+      order({
+        status: 'SAMPLES', total: '0.00', outstanding: '0.00',
+        samples: { open: true, unitsOut: '3', leftOn: '2026-12-02', daysAtShop: 10, reminderOn: '2026-12-16', remindedAt: null, decidedAt: null },
+      }),
+    ];
+    state.answer = ok({ id: 'o-1' });
+    const client = await openOrder();
+    readBefore(client);
+    fireEvent.click(await screen.findByTestId('order-more'));
+    fireEvent.click(await screen.findByTestId('samples-write-off'));
+    fireEvent.click(await screen.findByTestId('samples-write-off-confirm'));
+    await waitFor(() => expect(readAgain(client)).toBe(true));
   });
 });

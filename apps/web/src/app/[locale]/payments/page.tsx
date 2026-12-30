@@ -2,13 +2,14 @@
 import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 import { NoMatch } from '@/components/ui/no-match';
 import { fetchAll, useAllRecords } from '@/lib/list-all';
+import { useRefreshMoney } from '@/lib/customer-balance';
 import { useServerList } from '@/lib/server-list';
 import { Select } from '../../../components/ui/select';
 import { Money } from '../../../components/ui/money';
 import { useNumberFormat } from '@/lib/numbers';
 
 import { useTranslations } from 'next-intl';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { useToast } from '../../../components/ui/toast';
 import { Suspense, useState, useEffect, useSyncExternalStore } from 'react';
@@ -146,7 +147,6 @@ function PaymentsPageContent() {
   const tph = useTranslations('placeholders');
   const { formatMoney } = useNumberFormat();
   const tc = useTranslations('common');
-  const queryClient = useQueryClient();
   const { toast } = useToast();
   const codeLabel = useCodeLabel();
 
@@ -191,11 +191,7 @@ function PaymentsPageContent() {
   // the oldest unpaid orders first. Allocate stays for older payments recorded
   // before that, which may still hold money attached to no order.
   /** Everything a payment's money shows in: the book, what shops owe, their orders and contracts. */
-  const refresh = () => {
-    for (const key of ['payments', 'payment', 'sales', 'sale', 'customer', 'customers', 'customerBranches', 'paymentPlans', 'analytics']) {
-      void queryClient.invalidateQueries({ queryKey: [key] });
-    }
-  };
+  const refresh = useRefreshMoney();
   const allocateMutation = useMutation({
     mutationFn: (data: any) => api.post(`/payments/${selectedPayment!.id}/allocations`, data),
     onSuccess: () => {

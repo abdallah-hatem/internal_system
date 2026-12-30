@@ -106,8 +106,11 @@ describe('his balance on the card (§7c, owner 2026-12-30)', () => {
 
   it('money he has with us is said beside what he owes, never taken off it', () => {
     card('100000.00');
-    expect(screen.getByTestId('customer-credit').textContent).toContain(en.customerBalance.withUs);
+    expect(screen.getByTestId('customer-credit').textContent).toContain(en.customerBalance.withUsShort);
     expect(screen.getByTestId('customer-credit').textContent).toContain('100,000.00');
+    // On the line that is there without it, so his card is no taller than the
+    // rest (e2e TC-SKEL-06, 2026-12-30).
+    expect(screen.getByTestId('customer-credit').parentElement!.textContent).toContain(en.customers.balance);
   });
 
   it.each(['0.00', null, undefined])('none (%s): nothing is said', (none) => {

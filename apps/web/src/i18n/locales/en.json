@@ -5662,6 +5662,7 @@
   },
   "customerBalance": {
     "withUs": "His balance with us",
+    "withUsShort": "With us:",
     "noPriceYet": "With him, no price yet",
     "pieces": "{count, plural, one {piece} other {pieces}}",
     "costUs": "cost us {amount}",

@@ -14,6 +14,7 @@ import { useToast } from '../ui/toast';
 import { MoneyInput } from '../ui/money-input';
 import { CustomerLink } from '../ui/entity-link';
 import { useDateFormat } from '../../lib/dates';
+import { useRefreshMoney } from '@/lib/customer-balance';
 import { usePriceCheck } from '@/lib/price-check';
 import { BelowCostLine, BelowCostTotal } from '@/components/sales/below-cost';
 
@@ -62,6 +63,7 @@ export function OrderRequestsList() {
   const toast = useToast();
   const apiError = useApiError();
   const queryClient = useQueryClient();
+  const refreshMoney = useRefreshMoney();
 
   const { data: requests = [], isLoading } = useQuery<PendingRequest[]>({
     queryKey: ['order-requests', 'pending'],
@@ -73,10 +75,9 @@ export function OrderRequestsList() {
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['order-requests'] });
-    // An approval raises a confirmed order and moves stock, so the screens that
-    // show either are now wrong.
-    queryClient.invalidateQueries({ queryKey: ['sales'] });
-    queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    // An approval raises a confirmed order, which he owes, and moves stock, so
+    // the screens that show any of it are now wrong.
+    refreshMoney('inventory');
   };
 
   return (

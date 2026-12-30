@@ -71,8 +71,12 @@ test.beforeAll(async ({ request }) => {
   const { headers, mk } = await apiCtx(request);
   const customer = await mk('customers', { displayName: CUSTOMER, type: 'B2B' });
   const { product, cycle } = await stockedProduct(request, headers, mk, `Skeleton ${stamp}`, 20);
-  await owedOrder(mk, customer.id, product.id, 1_000);
-  await mk('payments', { customerId: customer.id, amount: 400, currency: 'EGP', method: 'CASH' });
+  const owed = await owedOrder(mk, customer.id, product.id, 1_000);
+  // On that order, as a payment normally is. Left on none it is his balance
+  // (§7c, 2026-12-30), and a balance has a list of its own above the orders
+  // that no skeleton can know is coming.
+  const payment = await mk('payments', { customerId: customer.id, amount: 400, currency: 'EGP', method: 'CASH' });
+  await mk(`payments/${payment.id}/allocations`, { saleOrderId: owed.id, amount: 400 });
   // Funded, as a cycle normally is: an unfunded one shows the "Funding not
   // entered yet" note above its cards once it loads (§8, 2026-10-18), which no
   // skeleton can know is coming, and every card lands lower.

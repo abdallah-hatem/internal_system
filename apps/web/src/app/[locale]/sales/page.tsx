@@ -271,26 +271,18 @@ function SalesPageContent() {
   };
 
   const onOrderSaved = ({ order, confirmed, walkIn, samples, paid }: SavedOrder) => {
-    void queryClient.invalidateQueries({ queryKey: ['sales'] });
     if (samples) {
-      // The units left the shelf; nothing is owed.
-      void queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      // The units left the shelf and are with him; nothing is owed.
+      refreshMoney('inventory');
       setCreateFor(null);
       addToast(tsm('leave'), 'success');
       return;
     }
-    if (confirmed) {
-      // Confirming took stock off the shelf and added to what the shop owes.
-      void queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      void queryClient.invalidateQueries({ queryKey: ['customers'] });
-    }
-    if (walkIn || paid) {
-      // A walk-in sale, or Confirm & paid, also recorded the money that came in with it.
-      void queryClient.invalidateQueries({ queryKey: ['payments'] });
-      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
-    }
-    // His balance paid some of it: his page and that payment changed too.
-    if (toCents(order?.fromBalance) > 0) refreshMoney();
+    // A sale took stock off the shelf and he owes it, or it was paid as it was
+    // made. Whichever it was, his own page changed: owing now, he can be asked
+    // to pay from his balance (§7c). A draft changes nothing but the list.
+    if (confirmed || walkIn || paid) refreshMoney('inventory');
+    else void queryClient.invalidateQueries({ queryKey: ['sales'] });
     setCreateFor(null);
     addToast(
       withBalance(
@@ -347,10 +339,8 @@ function SalesPageContent() {
     mutationFn: (data: any) => api.post('/returns', data),
     onSuccess: () => {
       addToast(t('returnRecorded'), 'success');
-      void queryClient.invalidateQueries({ queryKey: ['sales'] });
-      void queryClient.invalidateQueries({ queryKey: ['sale'] });
-      void queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      // He owes less, or was paid back.
+      refreshMoney('inventory');
       setReturningOrder(null);
       setReturnQty({});
       setReturnRestock({});
@@ -383,9 +373,8 @@ function SalesPageContent() {
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
       api.post(`/sales/orders/${id}/samples/write-off`, { reason }),
     onSuccess: () => {
-      for (const key of ['sales', 'sale', 'inventory', 'analytics']) {
-        void queryClient.invalidateQueries({ queryKey: [key] });
-      }
+      // They are no longer with him.
+      refreshMoney('inventory');
       setWritingOffSamples(null);
       setViewingOrder(null);
       addToast(tsm('writtenOffToast'), 'success');
@@ -917,9 +906,7 @@ function SalesPageContent() {
         order={returningSamples}
         onClose={() => setReturningSamples(null)}
         onReturned={(status) => {
-          for (const key of ['sales', 'sale', 'inventory', 'analytics']) {
-            void queryClient.invalidateQueries({ queryKey: [key] });
-          }
+          refreshMoney('inventory');
           setViewingOrder(null);
           addToast(status === 'SAMPLES' ? tsm('partReturnedToast') : tsm('returnedToast'), 'success');
         }}
