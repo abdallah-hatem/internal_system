@@ -14,11 +14,15 @@ type Proof = OfficeShopOrder['proofs'][number];
  * One transfer screenshot (or PDF) the buyer sent. It lives behind the login
  * (`GET /shop/orders/:id/proofs/:proofId` needs the bearer token), so the bytes
  * come through the API client as a blob — a bare `<img src>` would 401.
+ *
+ * It is asked for on the office's own address, whatever host the API names: in
+ * production that is `api.…`, and the gateway there answers only Claude (403,
+ * found 2026-12-31 before the first order).
  */
 export function PaymentProof({ proof }: { proof: Proof }) {
   const t = useTranslations('onlineOrders.detail');
   const { formatDate } = useDateFormat();
-  const { src, type, failed, markFailed } = useAuthedObjectUrl(proof.url);
+  const { src, type, failed, markFailed } = useAuthedObjectUrl(proof.url.replace(/^https?:\/\/[^/]+\/api\/v1(?=\/)/, ''));
   const at = formatDate(proof.sentAt, { includeTime: true });
   const pdf = type === 'application/pdf';
 

@@ -626,11 +626,12 @@ describe('the drawer on a phone (UI audit 2026-12-17)', () => {
 
 describe('the payment proof', () => {
   it('is fetched through the API client (it needs the login), never a bare link', async () => {
-    const url = 'http://localhost:3001/api/v1/shop/orders/1/proofs/9';
+    // The API names it by its own address, which the live gateway shuts to everybody (403, found 2026-12-31).
+    const url = 'https://api.shop.test/api/v1/shop/orders/1/proofs/9';
     renderDetail(
       makeOrder({ proofs: [{ id: '99999999-9999-4999-8999-999999999999', url, reference: 'IPN123', sentAt: '2026-12-17T09:30:00.000Z' }] }),
     );
-    await waitFor(() => expect(get).toHaveBeenCalledWith(url, { responseType: 'blob' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/shop/orders/1/proofs/9', { responseType: 'blob' }));
     const img = await within(screen.getByTestId('payment-proof')).findByRole('img');
     expect(img.getAttribute('src')).not.toBe(url);
     expect(screen.getByTestId('payment-proof').textContent).toContain('IPN123');
