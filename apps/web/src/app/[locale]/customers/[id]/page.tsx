@@ -354,7 +354,7 @@ export default function CustomerPage() {
               <button
                 type="button"
                 onClick={() => router.push(`/${locale}/sales?new=1&customer=${id}`)}
-                className="main-button inline-flex cursor-pointer items-center justify-center gap-2 border border-border bg-card text-foreground hover:bg-muted max-sm:flex-1"
+                className={cn(HEADER_BUTTON, 'cursor-pointer border border-border bg-card text-foreground hover:bg-muted')}
               >
                 <Plus className="h-4 w-4" /> {ts('create')}
               </button>
@@ -363,7 +363,7 @@ export default function CustomerPage() {
                   type="button"
                   data-testid="add-down-payment"
                   onClick={() => setShowDownPayment(true)}
-                  className="main-button inline-flex cursor-pointer items-center justify-center gap-2 border border-border bg-card whitespace-nowrap text-foreground hover:bg-muted max-sm:flex-1"
+                  className={cn(HEADER_BUTTON, 'cursor-pointer border border-border bg-card text-foreground hover:bg-muted')}
                 >
                   <HandCoins className="h-4 w-4" /> {tm('add')}
                 </button>
@@ -371,7 +371,7 @@ export default function CustomerPage() {
               <button
                 type="button"
                 onClick={() => setShowPay(true)}
-                className="main-button inline-flex cursor-pointer items-center justify-center gap-2 bg-primary whitespace-nowrap text-primary-foreground hover:bg-primary/90 max-sm:flex-1"
+                className={cn(HEADER_BUTTON, 'cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90')}
               >
                 <Wallet className="h-4 w-4" /> {tp('create')}
               </button>
@@ -803,6 +803,34 @@ export default function CustomerPage() {
 
 // ─── Components & Skeletons ───────────────────────────────────────────
 
+/**
+ * The header's three buttons. On a phone two share a line and the third has its
+ * own; under 375px the words need the icons' room to keep to that. A label
+ * never breaks in two.
+ */
+const HEADER_BUTTON =
+  'main-button inline-flex items-center justify-center gap-2 whitespace-nowrap max-sm:flex-1 max-sm:px-2 max-[374px]:[&>svg]:hidden';
+
+/** Each outlined with its own words, unseen, so the outline goes onto new lines exactly where the buttons do. */
+function HeaderButtonsSkeleton() {
+  const ts = useTranslations('sales');
+  const tm = useTranslations('customerBalance');
+  const tp = useTranslations('payments');
+  return (
+    <div data-testid="header-buttons-skeleton" className="flex flex-wrap gap-2 max-sm:w-full">
+      <Skeleton className={cn(HEADER_BUTTON, 'rounded-lg border border-transparent text-transparent select-none')}>
+        <Plus className="h-4 w-4" /> {ts('create')}
+      </Skeleton>
+      <Skeleton className={cn(HEADER_BUTTON, 'rounded-lg border border-transparent text-transparent select-none')}>
+        <HandCoins className="h-4 w-4" /> {tm('add')}
+      </Skeleton>
+      <Skeleton className={cn(HEADER_BUTTON, 'rounded-lg text-transparent select-none')}>
+        <Wallet className="h-4 w-4" /> {tp('create')}
+      </Skeleton>
+    </div>
+  );
+}
+
 function CustomerHeaderSkeleton() {
   return (
     <SkeletonGroup className="rounded-xl border border-border bg-card p-4 sm:p-5 print:hidden">
@@ -814,12 +842,7 @@ function CustomerHeaderSkeleton() {
             <SkeletonText className="w-44" />
           </div>
         </div>
-        {/* On a phone the third button has a row of its own. */}
-        <div className="flex flex-wrap gap-2 max-sm:w-full">
-          <Skeleton className="h-11 w-28 rounded-lg max-sm:flex-1 sm:h-9" />
-          <Skeleton className="h-11 w-40 rounded-lg max-sm:flex-1 sm:h-9" />
-          <Skeleton className="h-11 w-36 rounded-lg max-sm:w-full sm:h-9" />
-        </div>
+        <HeaderButtonsSkeleton />
       </div>
       {/* The figure strip's own height: two lines of figures on a phone, one from sm up. */}
       <Skeleton className="mt-4 h-[163px] rounded-xl sm:h-[82px]" />

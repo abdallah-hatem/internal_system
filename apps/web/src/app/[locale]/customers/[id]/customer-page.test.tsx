@@ -163,6 +163,26 @@ describe('in Arabic', () => {
 });
 
 describe('the header', () => {
+  it.each(['en', 'ar'] as const)('the loading outline has the same buttons, so it goes onto new lines where they do (%s)', async (locale) => {
+    // "New Order" broke into two lines on a phone once a third button sat
+    // beside it, and everything under it moved 10px as the page loaded (CI, 2026-12-30).
+    renderPage(locale);
+    const outline = Array.from(screen.getByTestId('header-buttons-skeleton').children) as HTMLElement[];
+    const drawn = outline.map((el) => ({ words: el.textContent?.trim(), icon: el.querySelectorAll('svg').length }));
+    const row = (await screen.findByTestId('add-down-payment')).parentElement!;
+    const real = Array.from(row.children) as HTMLElement[];
+    expect(drawn).toEqual(real.map((el) => ({ words: el.textContent?.trim(), icon: el.querySelectorAll('svg').length })));
+    expect(drawn).toHaveLength(3);
+    for (const [i, button] of real.entries()) {
+      for (const shape of ['main-button', 'whitespace-nowrap', 'max-sm:flex-1', 'max-sm:px-2', 'gap-2']) {
+        expect(button.classList.contains(shape), `button ${i + 1}: ${shape}`).toBe(true);
+        expect(outline[i].classList.contains(shape), `outline ${i + 1}: ${shape}`).toBe(true);
+      }
+      expect(button.classList.contains('border')).toBe(outline[i].classList.contains('border'));
+    }
+    expect(screen.queryByTestId('header-buttons-skeleton')).toBeNull();
+  });
+
   it('says what share is paid, and nothing at all when nothing was bought', async () => {
     lists.orders = [{ ...ORDER, total: '1000', outstanding: '250' }];
     renderPage();
