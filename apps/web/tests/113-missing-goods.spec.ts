@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { apiCtx, API, daysAgo, refusedCallers } from './support/fixtures';
+import { login } from './support/ui';
 
 type Ctx = Awaited<ReturnType<typeof apiCtx>>;
 
@@ -31,6 +32,7 @@ async function onTheWay({ headers, mk }: Ctx, request: Parameters<typeof apiCtx>
 
 test('TC-MIS-01: mark one missing, be paid a part, wait for the rest — the card says it, and a reload keeps it', async ({ page, request }) => {
   const { cycle, name } = await onTheWay(await apiCtx(request), request);
+  await login(page);
   await page.goto(`/en/cycles/${cycle.id}/details?tab=shipment`);
   await page.getByTestId('mark-missing').click();
   const mark = page.getByRole('dialog');
