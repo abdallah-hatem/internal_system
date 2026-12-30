@@ -22,16 +22,18 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(card).toHaveCount(1);
     await expect(card.getByTestId('cms-price')).toHaveText('900 EGP');
     await expect(card.getByTestId('cms-place')).toHaveText(t.website.catalog.hidden);
+    await expect(card.getByTestId('average-cost')).toContainText(t.products.cost.SHELF);
     await expect(card.locator('button, input')).toHaveCount(0);
 
     // First visit: a refused offer sends nothing, a right one is saved with the rest.
     await card.click();
     const store = page.getByTestId('online-store');
     await store.getByLabel(s.price, { exact: true }).fill('750');
+    await expect(store.getByTestId('profit-per-piece')).toContainText('EGP');
     await store.getByLabel(s.old, { exact: true }).fill('700');
     await store.getByLabel(s.kept, { exact: true }).fill('4');
     await store.getByRole('switch', { name: s.show }).click();
-    const save = page.getByRole('contentinfo').getByRole('button', { name: t.common.save, exact: true });
+    const save = page.locator('footer').getByRole('button', { name: t.common.save, exact: true });
     await save.click();
     await expect(store.getByText(s.notLower)).toBeVisible();
     await expect(page).toHaveURL(/\/edit/);
