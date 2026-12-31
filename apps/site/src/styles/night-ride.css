@@ -514,6 +514,8 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 .sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .sum > div > span:first-child { color: var(--fg2); min-width: 0; }
 .sum .money { font-size: 20px; }
+/* Not a zero that grows into the real figure. */
+.cart-view[data-loading] .sum .money { visibility: hidden; }
 .qx { display: inline-block; font: 700 12px/1 var(--latin); color: var(--fg); background: var(--sold); border-radius: 6px; padding: 4px 6px; margin-inline-start: 4px; direction: ltr; vertical-align: 2px; }
 .sum .tot { border-top: 1px dashed var(--line2); padding-top: 14px; margin-top: 4px; }
 .sum .tot > span:first-child { color: var(--fg); font-weight: 800; font-size: 18px; }

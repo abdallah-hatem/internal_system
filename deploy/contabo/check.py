@@ -71,7 +71,10 @@ if is_open:
     assert not re.search(r'(?m)^Disallow: /$', robots) and 'Sitemap: https://' + store + '/sitemap.xml' in robots
     assert check(store, '/sitemap.xml', [200]).count(b'<loc>') > 10
     check(store, '/en/p/no-such-product', [404])
-    check(store, catalog, [200])
+    # The list as the server sends it, which is the one a search engine reads: a page that broke there is drawn again by the
+    # browser and looks right to everybody else (2026-12-31).
+    if b'"slug"' in check(store, catalog, [200]):
+        assert b'href="/en/p/' in check(store, '/en/products', [200]), 'the shop list was sent with no product in it'
     for path in ('/api/v1/customers', '/api/v1/auth/login', '/api/v1/shop/orders', '/uploads/x.png'):
         check(store, path, [403])
     # Nothing else of ours may be found.

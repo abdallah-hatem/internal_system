@@ -287,3 +287,12 @@ test('when the API does not answer, no page says so with a 200, and the site map
     await page.request.post(`${API}/__mock/down`, { data: { down: false } });
   }
 });
+
+/** 2026-12-31: a part that broke on the server was drawn again by the browser, so the list looked right and was sent empty. */
+for (const path of ['/en', '/en/products', '/ar/products', '/ar/c/headsets']) {
+  test(`${path} leaves the server with its title and its products already in it`, async ({ request }) => {
+    const html = await (await request.get(path)).text();
+    expect(html).toContain('<h1');
+    expect(new Set(html.match(/href="\/(en|ar)\/p\/[a-z0-9-]+"/g)).size).toBeGreaterThan(1);
+  });
+}

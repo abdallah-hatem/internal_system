@@ -139,7 +139,9 @@ export function SearchBoxAhead({ variant }: { variant: Variant }) {
 
 /** What somebody was already typing in the box this one takes the place of. */
 function typedAhead(variant: Variant) {
-  const box = typeof document === 'undefined' ? null : document.getElementById(fieldId(variant));
+  // The server draws this too, and has neither a page nor the names of its parts.
+  if (typeof document === 'undefined') return null;
+  const box = document.getElementById(fieldId(variant));
   return box instanceof HTMLInputElement ? { text: box.value, held: box === document.activeElement } : null;
 }
 
