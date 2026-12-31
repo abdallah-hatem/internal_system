@@ -154,7 +154,8 @@ Two switches, apart from each other (owner, 2026-12-31):
 | **The shop takes new orders** | checkout opens | the office: Website CMS → Shop |
 
 - To open the store: `touch /opt/sf/preview/open`. The gateway reads it at every request, so it counts at once, with no release.
-  To put Coming Soon back: `rm /opt/sf/preview/open`. Then `cd /opt/sf && python3 check.py`: it checks whichever state it finds.
+  To put Coming Soon back: `rm /opt/sf/preview/open`. Then `cd /opt/sf && SF_CHECK_KEYS=/opt/sf/gate.env python3 check.py`:
+  it checks whichever state it finds.
 - Open, the gateway lets through every page and, of the API, only `/api/v1/public/shop/…` (read, and POST for orders, visits and
   the like). The office, `api.` and Claude's connection are as they were. It also drops `noindex` (the store's own pages say
   what is not to be listed), lets Cloudflare keep built code, and refuses to be shown in a frame anywhere but the office.
