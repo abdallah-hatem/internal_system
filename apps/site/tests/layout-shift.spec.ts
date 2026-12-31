@@ -6,9 +6,10 @@ import { expect, test } from '@playwright/test';
  */
 interface Moved { value: number; what: string[] }
 
-for (const path of ['/en', '/ar', '/en/products', '/en/track', '/en/cart']) {
-  test(`a refresh of ${path} moves nothing`, async ({ page }) => {
-    await page.addInitScript(() => {
+for (const [path, orders] of [['/en', 0], ['/ar', 0], ['/en/products', 0], ['/en/track', 0], ['/en/track', 2], ['/ar/track', 3], ['/en/cart', 0], ['/en/account', 0]] as const) {
+  test(`a refresh of ${path} moves nothing${orders ? `, with ${orders} orders kept on the device` : ''}`, async ({ page }) => {
+    await page.addInitScript((kept) => {
+      if (kept) localStorage.setItem('sf-recent-orders', JSON.stringify(Array.from({ length: kept }, (_, i) => ({ number: `SF-123456${i}`, at: new Date(Date.now() - i * 864e5).toISOString() }))));
       const moved: Moved[] = [];
       Object.assign(window, { moved });
       new PerformanceObserver((list) => {
@@ -17,7 +18,7 @@ for (const path of ['/en', '/ar', '/en/products', '/en/track', '/en/cart']) {
           moved.push({ value: entry.value, what: entry.sources.map(({ node }) => (node instanceof Element ? `${node.closest('.hd, .opening-band') ? 'TOP ' : ''}${node.tagName.toLowerCase()}.${node.getAttribute('class') ?? ''}` : 'text')) });
         }
       }).observe({ type: 'layout-shift', buffered: true });
-    });
+    }, orders);
     await page.goto(path, { waitUntil: 'load' });
     const slow = await page.context().newCDPSession(page);
     await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });

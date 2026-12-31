@@ -19,7 +19,7 @@ export default async function OrderPage({ params }: Props) {
   setRequestLocale(locale);
   const config = await api.config();
   return (
-    <div className="wrap">
+    <div className="wrap order-wrap">
       <OrderView number={decodeURIComponent(number)} config={{ instapay: config.instapay, deliveryFees: config.deliveryFees, whatsappNumber: config.whatsappNumber, phoneNumber: config.phoneNumber, contactEmail: config.contactEmail }} />
     </div>
   );

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forgetRecentOrders, keepOrderPhone, recentOrders, rememberOrder } from './recent-orders';
+import { forgetRecentOrders, keepOrderPhone, recentOrders, rememberOrder, savedOrdersScript } from './recent-orders';
 import { checkoutKey, clearCheckoutKey, clearShopSession, orderPhone, rememberOrderPhone } from './session';
 
 const KEY = 'sf-recent-orders';
@@ -163,5 +163,44 @@ describe('storage that is blocked or full never breaks a page', () => {
     }
     rememberOrderPhone('SF-1234567', '01012345678');
     expect(orderPhone('SF-1234567')).toBe('01012345678');
+  });
+});
+
+/** Owner 2026-12-31: a refresh moves nothing. The script opens the list's place before React knows how many orders there are. */
+describe('the place kept for the list', () => {
+  const opened = (most: number) => {
+    document.body.innerHTML = `<ul hidden>${'<li hidden></li>'.repeat(most)}</ul><script></script>`;
+    Object.defineProperty(document, 'currentScript', { value: document.querySelector('script'), configurable: true });
+    new Function(savedOrdersScript(most))();
+    Reflect.deleteProperty(document, 'currentScript');
+    return document.querySelector('ul')!.hidden ? 0 : document.querySelectorAll('li:not([hidden])').length;
+  };
+  const o = (n: number, daysAgo = 1) => ({ number: `SF-000000${n}`, at: at(daysAgo) });
+  it.each([
+    ['nothing kept', null],
+    ['none', []],
+    ['one', [o(1)]],
+    ['three', [o(1), o(2), o(3)]],
+    ['more than are kept', [o(1), o(2), o(3), o(4)]],
+    ['one twice', [o(1), o(1), o(2)]],
+    ['one too old', [o(1), o(2, 31)]],
+    ['one dated ahead', [o(1, -5), o(2)]],
+    ['rubbish among them', [null, 5, { number: 'x', at: at(1) }, { number: 'SF-0000001' }, { number: 'SF-0000001', at: 'soon' }, o(2)]],
+    ['not a list', { number: 'SF-0000001' }],
+  ])('is for as many as will be shown: %s', (_, stored) => {
+    vi.useFakeTimers({ now });
+    for (const most of [1, 3]) {
+      localStorage.clear();
+      if (stored !== null) localStorage.setItem(KEY, JSON.stringify(stored));
+      const place = opened(most);
+      expect(place).toBe(recentOrders(now).slice(0, most).length);
+    }
+  });
+  it('keeps quiet when the device refuses, or holds what is no JSON', () => {
+    vi.useFakeTimers({ now });
+    localStorage.setItem(KEY, '{');
+    expect(opened(3)).toBe(0);
+    blocked();
+    expect(opened(3)).toBe(0);
   });
 });

@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { RecentOrders } from '@/components/shop/recent-orders';
 import { SearchBox, SearchProvider } from './header-search';
 
 /**
@@ -17,4 +18,10 @@ it.each(['header', 'hero', 'catalogue'] as const)('the %s search box can be draw
   expect(typeof document).toBe('undefined');
   const html = renderToString(<NextIntlClientProvider locale="en" messages={en}><SearchProvider><SearchBox variant={variant} /></SearchProvider></NextIntlClientProvider>);
   expect(html).toContain('name="search"');
+});
+
+it('the place of the saved orders holds no link to follow: its order is made up', () => {
+  const html = renderToString(<NextIntlClientProvider locale="en" messages={en}><RecentOrders most={3} /></NextIntlClientProvider>);
+  expect(html.match(/<li hidden=""/g)).toHaveLength(3);
+  expect(html).not.toContain('<a ');
 });

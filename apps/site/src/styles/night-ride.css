@@ -431,7 +431,7 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 /* ───────────── FORMS / CHECKOUT ───────────── */
 .co { display: grid; gap: 14px; padding-bottom: 30px; margin-top: 16px; }
 /* What these pages hold arrives after them: the footer waits below the screen, so it is never seen to jump. `lvh`: a phone's address bar coming and going moves nothing. */
-.catalogue, .cart-page, .checkout-page { min-height: 100lvh; }
+.catalogue, .cart-page, .checkout-page, .lookup-page, .account-page, .order-wrap { min-height: 100lvh; }
 .fld { display: block; margin-bottom: 14px; }
 .fld > .lbl { display: block; font-size: 14px; font-weight: 700; color: var(--fg3); margin-bottom: 6px; }
 .fld > .lbl small { font-weight: 600; color: var(--mut); font-size: 13px; }
