@@ -330,6 +330,13 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 ### Placing an order
 
+- **`/llms.txt` — DECIDED 2026-12-31** (owner: "yes add llms.txt and ship it"): one plain file that tells an AI assistant what the
+  shop is and where its pages are, in English and then in Arabic: every published product with its price (and the price before an
+  offer), in stock or sold out, the categories, the guides and the shop's pages. It writes itself from what the pages show, so
+  nobody keeps it up. It never says how many pieces there are, a delivery fee, or where to transfer money; while ordering is
+  closed it says so. When the shop does not answer, or is closed for maintenance, it asks to come back later rather than say
+  that nothing is sold. Search engines are told not to list it. It uses the words written for search engines (موتوسيكل),
+  since no buyer is led to it. Nothing proves that the large assistants read such a file.
 - **What is saved in the office shows in the store at once — DECIDED 2026-12-31** (owner: "I just updated … with the offer
   prices but nothing in store changed ??", then "fix and ship immediately"). The home page is kept ready made so it opens fast,
   and took 2 to 5 minutes to follow a change. Now the API tells the store after every save (a price, an offer, a photo, a

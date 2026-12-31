@@ -13,6 +13,9 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A file for AI assistants, `/llms.txt`** — 2026-12-31, owner: "yes add llms.txt and ship it". What the shop is, its products with
+their prices, guides and pages, in both languages, written by itself from what the store shows (§24).
+
 **A save in the office shows in the store at once** — 2026-12-31, owner: "I just updated … with the offer prices but nothing in
 store changed ??". The home page could stay old for 2 to 5 minutes. The API now tells the store after every save (§24).
 

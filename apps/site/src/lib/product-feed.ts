@@ -19,7 +19,7 @@ const LARGEST = 1600;
 const AVAILABILITY = { IN_STOCK: 'in_stock', LOW_STOCK: 'in_stock', OUT_OF_STOCK: 'out_of_stock' } as const;
 
 /** At a word, by whole characters: half of an emoji is not one. */
-function cut(s: string, most: number): string {
+export function cut(s: string, most: number): string {
   if (s.length <= most) return s;
   const short = s.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, '');
   return `${short.replace(/\s+\S*$/, '') || short}…`;

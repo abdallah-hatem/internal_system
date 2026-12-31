@@ -40,7 +40,7 @@ function unreadable(pathname: string): boolean {
 }
 
 /**
- * A file's name where no file of ours is (/llms.txt, /wp-login.php, /.git/config): robots ask for them all day. Left to
+ * A file's name where no file of ours is (/ads.txt, /wp-login.php, /.git/config): robots ask for them all day. Left to
  * Next it is read as a language, and the answer is a 500 that tells a search engine the shop is broken. Every file that
  * does exist is left out by `matcher`.
  */
@@ -74,6 +74,6 @@ export const config = {
   matcher: [
     '/((?!api|_next|_vercel|.*\\..*).*)',
     // And a file's name that is none of ours. A new file in public/ or app/ is named here too: proxy.test.ts says so.
-    '/((?!(?:ar|en|api|_next|_vercel|images|feeds)/|(?:robots\\.txt|sitemap\\.xml|sf-moto\\.svg|favicon\\.ico)$).*\\..*)',
+    '/((?!(?:ar|en|api|_next|_vercel|images|feeds)/|(?:robots\\.txt|llms\\.txt|sitemap\\.xml|sf-moto\\.svg|favicon\\.ico)$).*\\..*)',
   ],
 };

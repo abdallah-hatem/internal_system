@@ -65,7 +65,7 @@ describe('addresses', () => {
     expect(ask('/ar').link).toBeNull();
   });
   it('keeps out of the files a search engine reads', () => {
-    for (const path of ['/sitemap.xml', '/robots.txt', '/favicon.ico', '/feeds/products-ar.xml', '/images/share/home-ar.jpg', '/api/account/session', '/_next/static/chunks/a.js', '/ar/abc.txt'])
+    for (const path of ['/sitemap.xml', '/robots.txt', '/llms.txt', '/favicon.ico', '/feeds/products-ar.xml', '/images/share/home-ar.jpg', '/api/account/session', '/_next/static/chunks/a.js', '/ar/abc.txt'])
       expect(reaches(path), path).toBe(false);
     for (const path of ['/', '/products', '/ar/c/bags']) expect(reaches(path), path).toBe(true);
   });
@@ -78,7 +78,7 @@ describe('addresses', () => {
     }
   });
   // Seen on the live shop the hour it opened (2026-12-31): a name right after the shop's address was a 500, "the shop is broken".
-  it.each(['/llms.txt', '/ads.txt', '/wp-login.php', '/.env', '/.git/config', '/wp-admin/setup.php', '/.well-known/security.txt', '/apple-touch-icon.png'])('%s is a page that is not there', (path) => {
+  it.each(['/llms-full.txt', '/x/llms.txt', '/ads.txt', '/wp-login.php', '/.env', '/.git/config', '/wp-admin/setup.php', '/.well-known/security.txt', '/apple-touch-icon.png'])('%s is a page that is not there', (path) => {
     expect(reaches(path)).toBe(true);
     const res = proxy(new NextRequest(`http://localhost:3002${path}`));
     expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3002/en/not-found');

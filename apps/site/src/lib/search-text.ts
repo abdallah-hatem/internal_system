@@ -67,15 +67,15 @@ function withList(locale: Locale, items: string[], sentence: (list: string) => s
   return best;
 }
 
-function paying(t: SearchWords, config: Said, piastres = 0): string {
+export function paying(t: SearchWords, config: Said, piastres = 0): string {
   const ways = paymentMethods(config, piastres).filter((m) => m.available).map((m) => m.method);
   return ways.length === 2 ? t('payBoth') : ways[0] === 'COD' ? t('payCod') : ways[0] === 'INSTAPAY' ? t('payInstapay') : '';
 }
 
-const delivering = (t: SearchWords, config: Said) =>
+export const delivering = (t: SearchWords, config: Said) =>
   config.deliveryFees.length === EGYPT_GOVERNORATES.length ? t('everywhere') : config.deliveryFees.length ? t('toDoor') : '';
 
-const categoryNames = (locale: Locale, categories: ShopCategory[]) => categories.filter((c) => c.productCount > 0).map((c) => pick(locale, c.name, c.nameAr));
+export const categoryNames = (locale: Locale, categories: ShopCategory[]) => categories.filter((c) => c.productCount > 0).map((c) => pick(locale, c.name, c.nameAr));
 
 export function homeText(t: SearchWords, locale: Locale, config: Said, categories: ShopCategory[]): SearchText {
   const lead = withList(locale, categoryNames(locale, categories), (list) => t('homeLead', { list })) || t('homeLeadPlain');

@@ -118,6 +118,19 @@
     "orderTitle": "Order {number}"
   },
   "search": {
+    "llms": {
+      "products": "Products",
+      "categories": "Categories",
+      "guides": "Guides",
+      "pages": "Shop pages",
+      "allProducts": "All products",
+      "price": "{price} EGP.",
+      "offer": "{price} EGP instead of {old} EGP.",
+      "inStock": "In stock.",
+      "soldOut": "Sold out.",
+      "closed": "The shop is not taking new orders right now.",
+      "fresh": "Prices are in Egyptian pounds and can change. The one on the product's page is right."
+    },
     "riderWord": "motorcycle",
     "homeTitle": "Motorcycle accessories and parts in Egypt",
     "homeLead": "Motorcycle accessories and parts in Egypt: {list}.",
