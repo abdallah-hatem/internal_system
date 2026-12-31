@@ -140,13 +140,20 @@ function AddressForm({ initial, pin: before, fees, busy, refusal, onSave, onCanc
   const t = useTranslations();
   const [input, setInput] = useState(initial);
   const [pin, setPin] = useState(before);
+  /** The pin that came with the old address, not looked at since the address was changed. */
+  const [untouched, setUntouched] = useState(!!before);
   const [errors, setErrors] = useState<Partial<Record<DeliveryField, string>>>({});
   const digits = useEnglishDigits();
-  const choosePin = useCallback((next: PinChoice | null) => setPin(next), []);
+  const choosePin = useCallback((next: PinChoice | null) => {
+    setUntouched(false);
+    setPin(next);
+  }, []);
   const listed = fees.some((f) => f.governorate === input.governorate);
 
   function change(field: DeliveryField, value: string) {
-    if (field === 'governorate' && value !== input.governorate) setPin(null);
+    if (field === 'governorate' && value !== input.governorate) choosePin(null);
+    // They may have moved: the old place is not kept with a new street unseen.
+    if (untouched && pin && (field === 'city' || field === 'line')) choosePin({ ...pin, confirmed: false });
     const taken = field === 'phone' ? digits.take(input.phone, value, nextPhoneValue) : value;
     setInput((s) => ({ ...s, [field]: taken }));
     setErrors((e) => ({ ...e, [field]: undefined }));

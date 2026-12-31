@@ -673,7 +673,7 @@ orders). The numbers and the details are GUESS: `SHOP_MAX_WAITING`, `SHOP_NO_CAS
     checkout's own rules and for a governorate we deliver to. Saved once, every checkout opens with them, the first one too.
     - GUESS: one address a person. What they saved wins over what their last order said. An order sent somewhere else does not
       change it; only the account page does. With nothing saved, the last order's details are shown there and used, as before.
-    - GUESS: a pin from an order is confirmed before it is kept. The checkout still asks about any pin before it is sent.
+    - GUESS: a pin from an order is confirmed before it is kept, and so is the old pin when the city or the street is changed. The checkout still asks about any pin before it is sent.
     - GUESS: Remove takes the saved ones away, and the last order's come back. The email is not part of it: it is the sign-in's.
     - Only the person signed in reads or changes them. A guest has none (their own device remembers the last order). The office
       does not see them: an order says where it goes. They go when the person is forgotten (13 months, above).

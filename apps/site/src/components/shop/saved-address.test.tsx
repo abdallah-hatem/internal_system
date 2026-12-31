@@ -115,6 +115,20 @@ describe('an address already kept', () => {
     expect(vi.mocked(api.saveDetails).mock.calls[1]![0].address).not.toHaveProperty('pin');
   });
 
+  it.each([ar.checkout.city, ar.checkout.address])('%s changed, the pin that came with it is asked about once more', async (label) => {
+    vi.mocked(api.saveDetails).mockResolvedValue(kept);
+    card(kept);
+    await press(ar.performance.edit);
+    await userEvent.type(field(label), ' 9');
+    await press(words.save);
+    expect(api.saveDetails).not.toHaveBeenCalled();
+    await press(ar.deliveryMap.confirm);
+    // Looked at: a letter more does not ask again.
+    await userEvent.type(field(label), '1');
+    await press(words.save);
+    expect(vi.mocked(api.saveDetails).mock.calls[0]![0].address.pin).toEqual(mine.pin);
+  });
+
   it('a second press while it is being saved sends nothing more', async () => {
     let answer: (v: never) => void = () => undefined;
     vi.mocked(api.saveDetails).mockImplementation(() => new Promise((r) => (answer = r as never)));
@@ -128,7 +142,7 @@ describe('an address already kept', () => {
 
   it('refused, what was typed stays, with the reason; the next try can go through', async () => {
     vi.mocked(api.saveDetails).mockRejectedValueOnce(new ApiError('NETWORK', 'offline', 0)).mockResolvedValueOnce(kept);
-    card(kept);
+    card({ ...kept, delivery: { ...mine, pin: null } });
     await press(ar.performance.edit);
     await userEvent.type(field(ar.checkout.city), ' 2');
     await press(words.save);
