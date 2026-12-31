@@ -1,4 +1,11 @@
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Prisma.sql builds a piece of a query; the client is the caller's
+import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
+
+/** An order that is a sale now: `o` is the shop order, `s` its sale. */
+export const IS_A_SALE = Prisma.sql`(
+  o.status IN ('PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED')
+  AND s.status NOT IN ('CANCELLED', 'RETURNED'))`;
 
 /**
  * The store's sales in a stretch of time: the one definition (BUSINESS_LOGIC §24), for the Online orders card and the
@@ -16,8 +23,7 @@ export async function storeSales(
            COUNT(*)::int AS n
       FROM shop_orders o
       JOIN sale_orders s ON s.id = o.sale_order_id
-     WHERE o.status IN ('PAID', 'CONFIRMED', 'SHIPPED', 'DELIVERED')
-       AND s.status NOT IN ('CANCELLED', 'RETURNED')
+     WHERE ${IS_A_SALE}
        AND EXISTS (
          SELECT 1 FROM shop_order_events e
           WHERE e.shop_order_id = o.id

@@ -33,6 +33,7 @@ import {
   type ShopAction,
 } from '@/lib/shop-orders';
 import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
+import { KindMark } from '@/components/store-customers/kind-mark';
 import { PhonePast } from './phone-past';
 import { ShopActionDialog } from './shop-action-dialog';
 import { ShopReturnDialog } from './shop-return-dialog';
@@ -120,6 +121,7 @@ export function OnlineOrderDetail({
   const tp = useTranslations('deliveryPin');
   const td = useTranslations('onlineOrders.detail');
   const te = useTranslations('errors');
+  const tk = useTranslations('storeCustomers');
   const locale = useLocale();
   const qc = useQueryClient();
   const refreshMoney = useRefreshMoney();
@@ -530,6 +532,17 @@ export function OnlineOrderDetail({
                     <Phone className="size-4" />
                     <LatinText>{order.buyerPhone}</LatinText>
                   </a>
+                  {order.buyerKind && (
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <KindMark kind={order.buyerKind} />
+                      <Link
+                        href={`/store-customers?person=${order.id}`}
+                        className="inline-flex min-h-11 items-center text-sm font-semibold text-info hover:underline sm:min-h-0"
+                      >
+                        {tk('see')}
+                      </Link>
+                    </p>
+                  )}
                   <PhonePast past={order.phonePast} onShow={() => onShowPhone(order.buyerPhone)} />
                   {order.buyerEmail && (
                     <p className="flex min-w-0 items-center gap-2 text-muted-foreground">

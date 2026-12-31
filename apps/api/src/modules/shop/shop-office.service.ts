@@ -57,6 +57,7 @@ import { feeRows, feeWithUs, recordFee, undoFee } from './shop-fee';
 import { customerFor } from './shop-customer';
 import { lockShopOrder, type Row } from './shop-order-row';
 import { notConfirmedReason } from './shop-messages';
+import { buyerKinds } from './shop-customers.service';
 import { phonePasts } from './shop-phone-past';
 import { ShopOrdersService, type LoadedOrder } from './shop-orders.service';
 import { storeSales } from './shop-sales';
@@ -263,12 +264,19 @@ export class ShopOfficeService {
     return order;
   }
 
-  /** Orders as the office reads them: with what else their phones ordered. */
+  /** Orders as the office reads them: with how the buyer came, and what else their phones ordered. */
   private async shown(orders: LoadedOrder[], imageBase: string) {
-    const pasts = await phonePasts(this.prisma, orders);
-    return orders.map((o) =>
-      this.orders.presentOffice(o, imageBase, pasts.get(o.id)),
-    );
+    const [pasts, kinds] = await Promise.all([
+      phonePasts(this.prisma, orders),
+      buyerKinds(
+        this.prisma,
+        orders.map((o) => o.id),
+      ),
+    ]);
+    return orders.map((o) => ({
+      ...this.orders.presentOffice(o, imageBase, pasts.get(o.id)),
+      buyerKind: kinds.get(o.id) ?? ('GUEST' as const),
+    }));
   }
 
   // ── The buttons ─────────────────────────────────────────────────────

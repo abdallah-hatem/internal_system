@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { AskedPill } from './ask-to-confirm';
 import { HoldLeft } from './hold-left';
 import { OnlineOrderDetail } from './online-order-detail';
+import { KindMark } from '@/components/store-customers/kind-mark';
 import { PhonePastMark } from './phone-past';
 import { OnlineOrdersSummary, type OrderCounts } from './online-orders-summary';
 import { PaidLatePill, PartReturnedPill, ShopStatusPill, useShopStatusLabel } from './shop-status-pill';
@@ -46,6 +47,7 @@ const noSubscribe = () => () => {};
 export function OnlineOrdersList() {
   const t = useTranslations('onlineOrders');
   const tc = useTranslations('common');
+  const tk = useTranslations('storeCustomers.kindTitle');
   const locale = useLocale();
   const codeLabel = useCodeLabel();
   const statusLabel = useShopStatusLabel();
@@ -198,6 +200,7 @@ export function OnlineOrdersList() {
                     <div className="col-start-1 row-start-2 @min-[55rem]:col-auto @min-[55rem]:row-auto">
                       <SkeletonText className="w-28" />
                       <SkeletonText size="xs" className="w-20" />
+                      <Skeleton className="mt-1 h-5 w-16 rounded-full" />
                     </div>
                     <div className="col-span-2 border-t border-border pt-2 @min-[55rem]:col-auto @min-[55rem]:border-0 @min-[55rem]:pt-0">
                       <SkeletonText className="w-20" />
@@ -237,7 +240,8 @@ export function OnlineOrdersList() {
                     )}
                   >
                     <span id={`order-summary-${o.id}`} className="sr-only">
-                      {o.buyerName} · {statusLabel(o)} ·{' '}
+                      {o.buyerName} · {o.buyerKind && `${tk(o.buyerKind)} · `}
+                      {statusLabel(o)} ·{' '}
                       {partReturned(o) && `${t('partReturned')} · `}
                       {isPaidLate(o) && `${t('paidLate')} · `}
                       <Money value={o.totalEgp} />
@@ -266,7 +270,10 @@ export function OnlineOrdersList() {
                       <LatinText dir="ltr" className="block w-fit text-xs tabular-nums text-muted-foreground">
                         {o.buyerPhone}
                       </LatinText>
-                      <PhonePastMark past={o.phonePast} />
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {o.buyerKind && <KindMark kind={o.buyerKind} className="mt-1" />}
+                        <PhonePastMark past={o.phonePast} />
+                      </span>
                     </span>
                     <span className="col-span-2 flex min-w-0 items-center gap-1 border-t border-border pt-2 text-xs text-muted-foreground @min-[55rem]:col-auto @min-[55rem]:block @min-[55rem]:border-0 @min-[55rem]:pt-0">
                       <MapPin className="size-4 shrink-0 @min-[55rem]:hidden" />

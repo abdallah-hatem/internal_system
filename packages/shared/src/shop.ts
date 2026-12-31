@@ -529,7 +529,63 @@ export const shopChangedDetailsSchema = z.object({
 });
 export type ShopChangedDetails = z.infer<typeof shopChangedDetailsSchema>;
 
+/**
+ * How a buyer came to the shop (§24, 2026-12-31). ACCOUNT: signed in, before the office kept with what. Never told to a buyer.
+ */
+export const SHOP_CUSTOMER_KINDS = ['GOOGLE', 'APPLE', 'GUEST', 'ACCOUNT'] as const;
+export const shopCustomerKindSchema = z.enum(SHOP_CUSTOMER_KINDS);
+export type ShopCustomerKind = z.infer<typeof shopCustomerKindSchema>;
+
+/** One person of the store, as the office lists them. Everything but `id`, `kind` and the counts may be unknown. */
+export const shopCustomerSchema = z.object({
+  /** What opens them: the sign-in's own id, or for a guest the id of their last order. */
+  id: z.string(),
+  kind: shopCustomerKindSchema,
+  /** Signed in once, and ordered without signing in with the same phone. */
+  alsoGuest: z.boolean(),
+  /** From their last order, else what Google sent. */
+  name: z.string().nullable(),
+  /** What Google or Apple sent. */
+  signInEmail: z.string().nullable(),
+  /** Typed on their last order. */
+  orderEmail: z.string().nullable(),
+  phone: z.string().nullable(),
+  orders: z.number().int(),
+  /** The goods they bought and kept, without delivery: only orders that are a sale now. */
+  spentEgp: moneyStringSchema,
+  lastOrderAt: z.string().nullable(),
+  firstAt: z.string(),
+  lastAt: z.string(),
+});
+export type ShopCustomer = z.infer<typeof shopCustomerSchema>;
+
+export const shopCustomerDetailSchema = shopCustomerSchema.extend({
+  /** Where their last order went. */
+  address: z
+    .object({ governorate: z.string(), city: z.string(), line: z.string(), notes: z.string().nullable() })
+    .nullable(),
+  /** Their page in Customers, once an order of theirs became a sale. */
+  customerId: z.string().uuid().nullable(),
+  /** Newest first, at most SHOP_CUSTOMER_ORDERS of them. */
+  history: z.array(
+    z.object({
+      id: z.string().uuid(),
+      number: z.string(),
+      at: z.string(),
+      status: shopOrderStatusSchema,
+      /** How a RETURNED one ended, as on its own page. */
+      returnedAs: publicShopOrderSchema.shape.returnedAs,
+      totalEgp: moneyStringSchema,
+      asGuest: z.boolean(),
+    }),
+  ),
+});
+export type ShopCustomerDetail = z.infer<typeof shopCustomerDetailSchema>;
+export const SHOP_CUSTOMER_ORDERS = 50;
+
 export const officeShopOrderSchema = publicShopOrderSchema.extend({
+  /** Google, Apple or a guest (2026-12-31). */
+  buyerKind: shopCustomerKindSchema.optional(),
   /**
    * While AWAITING_PAYMENT / AWAITING_CONFIRMATION: when the hold ends (or ended). A cash order past it is still
    * awaiting the buyer's yes, but nothing is held for it any more — confirming takes the stock again (§24, GUESS 2026-12-17).

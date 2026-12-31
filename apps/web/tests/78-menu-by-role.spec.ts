@@ -26,7 +26,7 @@ const PARTNER_HREFS = [
   '/dashboard', '/analytics',
   '/cycles',
   '/products', '/inventory',
-  '/website', '/sales', '/online-orders', '/store-stats', '/customers',
+  '/website', '/sales', '/online-orders', '/store-customers', '/store-stats', '/customers',
   '/payments', '/ledger',
   '/partners',
   '/settings',

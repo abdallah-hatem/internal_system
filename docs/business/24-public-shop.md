@@ -645,6 +645,23 @@ orders). The numbers and the details are GUESS: `SHOP_MAX_WAITING`, `SHOP_NO_CAS
     order with no sign-in is a guest's. Someone who signed in before this and did not come back is not known.
     GUESS: whoever never ordered is forgotten 13 months after they were last here, as long as a visit's summary; whoever
     ordered stays, as their orders do.
+  - **Store customers (DECIDED 2026-12-31, owner picked design A: "go with the own page").** A page under Online Store, for core
+    partners only: everyone who signed in or ordered, one row a person, with how they came (Google, Apple, guest), their
+    orders and what they spent. The cards count each kind and choose it; pressing a person shows their email, phone, last
+    address and orders, with WhatsApp and Call. Every online order carries the same mark and leads to its person.
+    - GUESS: who a person is. An order placed signed in is that sign-in's. A guest order belongs to the sign-in that last
+      ordered with the same phone, and that person shows both marks. Otherwise the phone is the person. Two sign-ins stay two
+      people even with one phone. This is the office's view only: a buyer never sees a guest order in their account.
+    - GUESS: "Spent" is the goods they paid for and kept, without delivery: InstaPay once the payment is received, cash once it
+      is delivered, at what the sale is worth now (§4), so a return or a price cut lowers it. Cash still on its way,
+      waiting, cancelled, expired and refused orders add nothing.
+    - The mark on an order is how that order was placed, also when its phone belongs to someone who signed in.
+    - Someone who ordered signed in before the sign-in was kept reads "Signed in", never "Guest". They are under Everyone and in
+      no card of their own. The real store has none: it was kept there before the first order.
+    - GUESS: "Latest first" goes by the last order or the last sign-in, whichever is later, and each row shows that date.
+      The cards count within the search and the Orders filter. A person's page lists their latest 50 orders.
+    - The link to a person never holds a phone: a guest is opened by the id of one of their orders. What a partner types in
+      the search is in the address, as in every office list.
   - **A signed-in buyer's details come back** at checkout from their last order placed while signed in: name, phone, governorate,
     city, address, delivery notes, email and, since 2026-12-23, the map pin. All can be changed. The pin comes back
     unconfirmed: the buyer confirms or removes it before ordering, so an old location is never sent unseen. A guest

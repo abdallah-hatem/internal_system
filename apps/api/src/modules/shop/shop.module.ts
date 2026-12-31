@@ -8,6 +8,8 @@ import { SalesModule } from '../sales/sales.module';
 import { RateLimitGuard } from '../../common/guards/rate-limit.guard';
 import { ShopConfirmService } from './shop-confirm.service';
 import { ShopCatalogueService } from './shop-catalogue.service';
+import { ShopCustomersController } from './shop-customers.controller';
+import { ShopCustomersService } from './shop-customers.service';
 import { ShopDetailsService } from './shop-details.service';
 import { ShopEmailService } from './shop-email.service';
 import { ShopFollowUpService } from './shop-follow-up.service';
@@ -34,6 +36,7 @@ import { ShopVisitsService } from './shop-visits.service';
   controllers: [
     ShopPublicController,
     ShopOfficeController,
+    ShopCustomersController,
     ShopStatsController,
   ],
   providers: [
@@ -48,6 +51,7 @@ import { ShopVisitsService } from './shop-visits.service';
     ShopVisitsService,
     ShopStatsService,
     ShopShoppersService,
+    ShopCustomersService,
     ShopScheduler,
     RateLimitGuard,
   ],

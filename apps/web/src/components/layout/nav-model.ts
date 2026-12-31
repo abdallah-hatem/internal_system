@@ -94,6 +94,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       // The riders' orders from the public shop (§24) — GET /shop/orders,
       // @Roles('CORE_PARTNER') on ShopOfficeController.
       { key: 'onlineOrders', href: '/online-orders', roles: ['CORE_PARTNER'] },
+      // Who signed in or ordered there (§24, 2026-12-31) — GET /shop/customers,
+      // @Roles('CORE_PARTNER') on ShopCustomersController.
+      { key: 'storeCustomers', href: '/store-customers', roles: ['CORE_PARTNER'] },
       // What the public shop shows — @Roles('CORE_PARTNER') on WebsiteController
       { key: 'website', href: '/website', roles: ['CORE_PARTNER'] },
       // Who visited the shop and how far they got (§25) — GET /shop/stats,

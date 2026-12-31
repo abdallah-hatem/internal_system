@@ -7,6 +7,8 @@
 import { forwardRef, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import {
   Pulse as PhActivity,
+  AppleLogo as PhAppleLogo,
+  GoogleLogo as PhGoogleLogo,
   ArrowClockwise,
   ArrowCounterClockwise,
   ArrowDownRight as PhArrowDownRight,
@@ -107,6 +109,7 @@ import {
   Truck as PhTruck,
   User as PhUser,
   UsersThree,
+  IdentificationCard as PhIdentificationCard,
   Wallet as PhWallet,
   Warehouse as PhWarehouse,
   Warning,
@@ -151,6 +154,7 @@ function icon(
 
 export const Activity = icon(PhActivity, 'activity');
 export const AlertTriangle = icon(Warning, 'alert-triangle');
+export const AppleLogo = icon(PhAppleLogo, 'apple-logo');
 export const ArrowDownRight = icon(PhArrowDownRight, 'arrow-down-right');
 export const ArrowLeft = icon(PhArrowLeft, 'arrow-left');
 export const ArrowLeftRight = icon(ArrowsLeftRight, 'arrow-left-right');
@@ -162,6 +166,7 @@ export const BadgePercent = icon(Percent, 'badge-percent');
 export const Ban = icon(Prohibit, 'ban');
 export const Copy = icon(PhCopy, 'copy');
 export const Funnel = icon(PhFunnel, 'funnel');
+export const GoogleLogo = icon(PhGoogleLogo, 'google-logo', 'bold');
 export const HandTap = icon(PhHandTap, 'hand-tap');
 export const Banknote = icon(Money, 'banknote');
 export const BarChart3 = icon(ChartBar, 'bar-chart3');
@@ -257,6 +262,7 @@ export const Undo2 = icon(ArrowCounterClockwise, 'undo2');
 export const Unplug = icon(Plugs, 'unplug');
 export const User = icon(PhUser, 'user');
 export const Users = icon(UsersThree, 'users');
+export const IdentityCard = icon(PhIdentificationCard, 'identity-card');
 export const Walk = icon(PersonSimpleWalk, 'walk');
 export const Wallet = icon(PhWallet, 'wallet');
 export const Warehouse = icon(PhWarehouse, 'warehouse');

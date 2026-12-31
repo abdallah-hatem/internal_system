@@ -281,6 +281,7 @@
     "lenders": "Lenders",
     "fxRates": "Exchange rates",
     "onlineOrders": "Online orders",
+    "storeCustomers": "Store customers",
     "storeStats": "Store stats",
     "needsAction": "{count} need action",
     "add": "Add",
@@ -2510,6 +2511,7 @@
       "stockDamage": "Damage",
       "remainder": "Remainder",
       "shopVisit": "Visit",
+      "shopCustomer": "Store customer",
       "shopOrder": "Shop order",
       "costPayment": "Payment",
       "missingGoods": "Missing goods",
@@ -4845,6 +4847,77 @@
     "undoGoesBack": "{count, plural, one {{n} unit, to the shelf of the same batch} other {{n} units, to the shelf of the same batch}}",
     "undoComesOff": "the loss of <loss></loss> on this cycle",
     "undoStays": "the damage on record, marked undone"
+  },
+  "storeCustomers": {
+    "title": "Store customers",
+    "search": "Search by name, phone, email or order",
+    "open": "Open {name}",
+    "noName": "No name yet",
+    "noneYet": "No one has used the store yet",
+    "noneYetHint": "People show here when they sign in to the store or place an order.",
+    "summary": "Store customers at a glance",
+    "card": {
+      "all": "Everyone",
+      "google": "Google",
+      "apple": "Apple",
+      "guest": "Guest by phone"
+    },
+    "kind": {
+      "GOOGLE": "Google",
+      "APPLE": "Apple",
+      "GUEST": "Guest",
+      "ACCOUNT": "Signed in"
+    },
+    "kindTitle": {
+      "GOOGLE": "Signed in with Google",
+      "APPLE": "Signed in with Apple",
+      "GUEST": "Ordered as a guest",
+      "ACCOUNT": "Signed in"
+    },
+    "how": "How they came",
+    "ordered": "Orders",
+    "orderedYes": "Ordered",
+    "orderedNo": "No order yet",
+    "sort": {
+      "recent": "Latest first",
+      "spent": "Spent most",
+      "orders": "Most orders",
+      "name": "By name"
+    },
+    "col": {
+      "person": "Customer",
+      "how": "How they came",
+      "orders": "Orders",
+      "spent": "Spent"
+    },
+    "orders": "{count, plural, one {{n} order} other {{n} orders}}",
+    "noOrder": "No order yet",
+    "spent": "Spent",
+    "spentHint": "Goods they paid for and kept, without delivery.",
+    "signInEmail": {
+      "GOOGLE": "Google email",
+      "APPLE": "Apple email",
+      "ACCOUNT": "Email"
+    },
+    "hidden": "Apple hides their real email.",
+    "orderEmail": "Email on their last order",
+    "phone": "Phone",
+    "address": "Last address",
+    "unknown": "Not known until they order",
+    "unknownLabel": "Phone and address",
+    "firstAt": "First time here",
+    "lastAt": "Last time here",
+    "alsoGuest": "Also ordered without signing in, with the same phone.",
+    "asGuest": "as a guest",
+    "orderList": "Orders",
+    "latest": "The latest {n} are shown.",
+    "openOrder": "Open order {number}",
+    "customerPage": "Open in Customers",
+    "whatsapp": "WhatsApp",
+    "call": "Call",
+    "loadFailed": "This customer could not be loaded.",
+    "details": "Details of {name}",
+    "see": "Open in Store customers"
   },
   "storeStats": {
     "title": "Store stats",

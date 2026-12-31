@@ -8,7 +8,7 @@ const keysOf = (role: string | undefined) => navForRole(role).map((g) => [g.key,
 describe('The office menu', () => {
   it('keeps everything about the online shop under one title (owner 2026-12-29)', () => {
     const menu = Object.fromEntries(keysOf('CORE_PARTNER'));
-    expect(menu.store).toEqual(['onlineOrders', 'website', 'storeStats']);
+    expect(menu.store).toEqual(['onlineOrders', 'storeCustomers', 'website', 'storeStats']);
     expect(menu.catalogue).toEqual(['products', 'inventory']);
     expect(menu.selling).toEqual(['sales', 'customers']);
   });

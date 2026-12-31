@@ -106,6 +106,8 @@ const SOURCES = {
   sales: ['sales/sales.controller.ts', 'SalesController', ''],
   // The public shop's orders (§24, 2026-12-17).
   onlineOrders: ['shop/shop-office.controller.ts', 'ShopOfficeController', ''],
+  // Who signed in or ordered there (§24, 2026-12-31).
+  storeCustomers: ['shop/shop-customers.controller.ts', 'ShopCustomersController', ''],
   // The shop's own statistics (§25, 2026-12-27).
   storeStats: ['shop/shop-stats.controller.ts', 'ShopStatsController', ''],
   // Back in the menu since 2026-12-22 (owner).
@@ -134,23 +136,24 @@ for (const item of ALL) {
 
 // ─── What each role is offered ──────────────────────────────────────────
 
-test('a core partner sees all 14 entries', () => {
+test('a core partner sees all 15 entries', () => {
   // After merging pages into tabs (owner, 2026-10-18), with Website and
-  // Online orders (§24, 2026-12-17), Payments again (2026-12-22), and Store stats (§25, 2026-12-27).
-  assert.equal(menuKeys('CORE_PARTNER').length, 14);
+  // Online orders (§24, 2026-12-17), Payments again (2026-12-22), and Store stats (§25, 2026-12-27)
+  // and Store customers (§24, 2026-12-31).
+  assert.equal(menuKeys('CORE_PARTNER').length, 15);
 });
 
-test('v2 has no Requests entry: a core partner sees the same 14 with the switch off', () => {
+test('v2 has no Requests entry: a core partner sees the same 15 with the switch off', () => {
   assert.deepEqual(menuKeys('CORE_PARTNER', []), menuKeys('CORE_PARTNER'));
   assert.ok(!menuKeys('CORE_PARTNER').includes('requests'));
 });
 
-// Website, Online orders and Store stats read from endpoints only a core partner may call
-// (@Roles('CORE_PARTNER') on WebsiteController, ShopOfficeController and ShopStatsController); every
+// Website, Online orders, Store customers and Store stats read from endpoints only a core partner may call
+// (@Roles('CORE_PARTNER') on WebsiteController, ShopOfficeController, ShopCustomersController and ShopStatsController); every
 // other restricted endpoint lets admin support read.
-const PARTNER_ONLY = ['website', 'onlineOrders', 'storeStats'];
+const PARTNER_ONLY = ['website', 'onlineOrders', 'storeCustomers', 'storeStats'];
 
-test('admin support sees the partner menu but Website, Online orders and Store stats: 11 entries', () => {
+test('admin support sees the partner menu but the four of the online shop: 11 entries', () => {
   assert.deepEqual(menuKeys('ADMIN_SUPPORT'), menuKeys('CORE_PARTNER').filter((k) => !PARTNER_ONLY.includes(k)));
   assert.equal(menuKeys('ADMIN_SUPPORT').length, 11);
 });

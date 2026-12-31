@@ -281,6 +281,7 @@
     "lenders": "المُقرضون",
     "fxRates": "أسعار الصرف",
     "onlineOrders": "طلبات المتجر",
+    "storeCustomers": "عملاء المتجر",
     "storeStats": "إحصاءات المتجر",
     "needsAction": "{count} تحتاج إجراء",
     "add": "إضافة",
@@ -2510,6 +2511,7 @@
       "stockDamage": "التلف",
       "remainder": "البقية",
       "shopVisit": "الزيارة",
+      "shopCustomer": "عميل المتجر",
       "shopOrder": "طلب المتجر",
       "costPayment": "الدفعة",
       "missingGoods": "بضاعة قيد البحث",
@@ -4845,6 +4847,77 @@
     "undoGoesBack": "{count, plural, one {وحدة واحدة إلى رف التشغيلة نفسها} two {وحدتان إلى رف التشغيلة نفسها} few {{n} وحدات إلى رف التشغيلة نفسها} other {{n} وحدة إلى رف التشغيلة نفسها}}",
     "undoComesOff": "خسارة <loss></loss> من هذه الدورة",
     "undoStays": "سجل التلف، مع علامة التراجع"
+  },
+  "storeCustomers": {
+    "title": "عملاء المتجر",
+    "search": "ابحث بالاسم أو الهاتف أو البريد أو الطلب",
+    "open": "فتح {name}",
+    "noName": "بدون اسم حتى الآن",
+    "noneYet": "لم يستخدم أحد المتجر بعد",
+    "noneYetHint": "يظهر العملاء هنا عند تسجيل الدخول إلى المتجر أو عند إرسال طلب.",
+    "summary": "عملاء المتجر في لمحة",
+    "card": {
+      "all": "الجميع",
+      "google": "Google",
+      "apple": "Apple",
+      "guest": "زائر برقم الهاتف"
+    },
+    "kind": {
+      "GOOGLE": "Google",
+      "APPLE": "Apple",
+      "GUEST": "زائر",
+      "ACCOUNT": "مسجّل الدخول"
+    },
+    "kindTitle": {
+      "GOOGLE": "سجّل الدخول بحساب Google",
+      "APPLE": "سجّل الدخول بحساب Apple",
+      "GUEST": "طلب كزائر",
+      "ACCOUNT": "سجّل الدخول"
+    },
+    "how": "طريقة الدخول",
+    "ordered": "الطلبات",
+    "orderedYes": "طلب من المتجر",
+    "orderedNo": "لم يطلب بعد",
+    "sort": {
+      "recent": "الأحدث أولاً",
+      "spent": "الأكثر شراءً",
+      "orders": "الأكثر طلبات",
+      "name": "بالاسم"
+    },
+    "col": {
+      "person": "العميل",
+      "how": "طريقة الدخول",
+      "orders": "الطلبات",
+      "spent": "المشتريات"
+    },
+    "orders": "{count, plural, =0 {لا طلبات} one {طلب واحد} two {طلبان} few {{n} طلبات} many {{n} طلبًا} other {{n} طلب}}",
+    "noOrder": "لم يطلب بعد",
+    "spent": "المشتريات",
+    "spentHint": "قيمة البضاعة التي دفع ثمنها واحتفظ بها، بدون التوصيل.",
+    "signInEmail": {
+      "GOOGLE": "بريد Google",
+      "APPLE": "بريد Apple",
+      "ACCOUNT": "البريد الإلكتروني"
+    },
+    "hidden": "تُخفي Apple بريده الحقيقي.",
+    "orderEmail": "البريد في آخر طلب",
+    "phone": "الهاتف",
+    "address": "آخر عنوان",
+    "unknown": "غير معروف حتى يطلب",
+    "unknownLabel": "الهاتف والعنوان",
+    "firstAt": "أول مرة هنا",
+    "lastAt": "آخر مرة هنا",
+    "alsoGuest": "طلب أيضًا بدون تسجيل الدخول، بنفس رقم الهاتف.",
+    "asGuest": "كزائر",
+    "orderList": "الطلبات",
+    "latest": "تظهر آخر {n} طلبًا.",
+    "openOrder": "فتح الطلب {number}",
+    "customerPage": "فتح في العملاء",
+    "whatsapp": "واتساب",
+    "call": "اتصال",
+    "loadFailed": "تعذر تحميل بيانات هذا العميل.",
+    "details": "بيانات {name}",
+    "see": "فتح في عملاء المتجر"
   },
   "storeStats": {
     "title": "إحصاءات المتجر",

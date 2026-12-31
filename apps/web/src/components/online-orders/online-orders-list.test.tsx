@@ -270,4 +270,17 @@ describe("the sidebar's badge", () => {
     expect(screen.getByTestId('badge').textContent).toBe('0');
     expect(get).not.toHaveBeenCalled();
   });
+
+  it('marks each order with how its buyer came, in words too, and nothing on one that does not say', async () => {
+    rows = [
+      makeOrder({ id: id(1), number: 'SF-1000001', buyerKind: 'GOOGLE' }),
+      makeOrder({ id: id(2), number: 'SF-1000002', buyerKind: 'APPLE' }),
+      makeOrder({ id: id(3), number: 'SF-1000003', buyerKind: 'GUEST' }),
+      makeOrder({ id: id(4), number: 'SF-1000004' }),
+    ];
+    render(wrap(<OnlineOrdersList />));
+    const shown = await screen.findAllByTestId('online-order-row');
+    expect(shown.map((r) => within(r).queryByTestId('kind-mark')?.textContent)).toEqual(['Google', 'Apple', 'Guest', undefined]);
+    expect(shown[0].textContent).toContain('Signed in with Google');
+  });
 });

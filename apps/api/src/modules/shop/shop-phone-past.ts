@@ -21,7 +21,7 @@ type Past = NonNullable<OfficeShopOrder['phonePast']>;
  */
 
 /** As much of an ended order as says whose doing its end was. */
-const ENDED_SELECT = {
+export const ENDED_SELECT = {
   id: true,
   buyerPhone: true,
   status: true,

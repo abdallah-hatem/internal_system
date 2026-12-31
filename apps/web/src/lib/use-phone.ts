@@ -13,17 +13,28 @@ import { useSyncExternalStore } from 'react';
  */
 export const PHONE_QUERY = '(max-width: 639.98px)';
 
-function subscribe(onChange: () => void) {
-  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
-  const list = window.matchMedia(PHONE_QUERY);
-  list.addEventListener('change', onChange);
-  return () => list.removeEventListener('change', onChange);
-}
-
-const snapshot = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(PHONE_QUERY).matches;
+/** One media query, followed the same way. */
+const follow = (query: string) => {
+  const list = () => (typeof window === 'undefined' ? undefined : window.matchMedia?.(query));
+  return {
+    subscribe: (onChange: () => void) => {
+      const l = list();
+      l?.addEventListener('change', onChange);
+      return () => l?.removeEventListener('change', onChange);
+    },
+    snapshot: () => !!list()?.matches,
+  };
+};
+const phone = follow(PHONE_QUERY);
+const wide = follow('(min-width: 1280px)');
 
 export function useIsPhone(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
+  return useSyncExternalStore(phone.subscribe, phone.snapshot, () => false);
+}
+
+/** Tailwind's `xl` and up: room for a list with its details beside it. */
+export function useIsWide(): boolean {
+  return useSyncExternalStore(wide.subscribe, wide.snapshot, () => false);
 }
 
 /**

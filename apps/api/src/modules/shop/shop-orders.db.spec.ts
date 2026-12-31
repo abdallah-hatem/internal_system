@@ -469,6 +469,14 @@ suite('shop orders (Postgres)', () => {
         orders.presentOffice(await orders.load(saved.id), '').deliveryPin,
       ).toEqual(pin);
       expect(placed.order).not.toHaveProperty('deliveryPin');
+      // The office is told how each was placed; the buyer's own answer never says.
+      expect((await office.detail(saved.id, '')).buyerKind).toBe('APPLE');
+      const { data: both } = await office.list(
+        { search: input.buyer.phone },
+        '',
+      );
+      expect(both.map((o) => o.buyerKind).sort()).toEqual(['APPLE', 'GUEST']);
+      expect(placed.order).not.toHaveProperty('buyerKind');
       for (const action of ['confirm', 'ship', 'deliver'] as const) {
         await act(saved.id, action);
       }

@@ -13,9 +13,13 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**Store customers has its own page** — 2026-12-31, owner ("go with the own page"). Everyone who signed in to the store with
+Google or Apple, or ordered as a guest, one row a person, with their orders and what they spent; each online order shows the
+same mark (§24). Who counts as one person, and what "spent" counts, are marked GUESS there.
+
 **The office keeps who signed in to the store** — 2026-12-31, owner ("start saving it today"). Whether an order came from Google,
 Apple or a guest was not kept, only that someone was signed in, and a person who signed in without ordering was not kept at
-all. Both are saved from now on (§24). The page that shows them comes next.
+all. Both are saved from now on (§24). The page that shows them is above.
 
 **A refresh of the store moves nothing** — 2026-12-31, owner ("when i refresh store there is a split second flash layout
 shift thats not acceptable"). The header's search box and language switch, the countdown's boxes and the cart's totals are in
