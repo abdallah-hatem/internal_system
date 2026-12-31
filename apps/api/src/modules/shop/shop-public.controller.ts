@@ -29,6 +29,7 @@ import { isRefusal } from '../../common/api-error';
 import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
 import { SHOP_VISIT_HEADER } from '../../shared-contract/shop-stats';
 import { shopperFor } from './shop-identity';
+import { ShopShoppersService } from './shop-shoppers.service';
 import { apiBase } from './api-base';
 import { ProofSizeInterceptor } from './proof-size.interceptor';
 import { ShopConfirmService } from './shop-confirm.service';
@@ -55,6 +56,7 @@ export class ShopPublicController {
     private orders: ShopOrdersService,
     private confirm: ShopConfirmService,
     private visits: ShopVisitsService,
+    private shoppers: ShopShoppersService,
   ) {}
 
   @Get('banners/:id')
@@ -105,6 +107,7 @@ export class ShopPublicController {
     };
   }
 
+  /** Asked by the store on every account and checkout page of someone signed in, so also where a sign-in is noted. */
   @Get('account')
   @Header('Cache-Control', 'private, no-store')
   async account(@Req() req: Request) {
@@ -113,7 +116,8 @@ export class ShopPublicController {
       'history',
       this.config.get('SHOP_TICKET_SECRET'),
     );
-    return { data: await this.orders.history(shopper) };
+    await this.shoppers.seen(shopper);
+    return { data: await this.orders.history(shopper.id) };
   }
 
   /** 201 for a new order; 200 with the same order when the idempotency key already placed one. */

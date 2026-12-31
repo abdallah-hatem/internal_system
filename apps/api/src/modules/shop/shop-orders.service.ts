@@ -42,8 +42,10 @@ import {
 } from './shop-came-back';
 import { cashDue, SALE_CASH_SELECT } from './shop-cash';
 import { feeRows, type FeeRow } from './shop-fee';
+import type { Shopper } from './shop-identity';
 import { buyerMessage, whatsappUrl } from './shop-messages';
 import { guardPhone } from './shop-phone-past';
+import { keepShopper } from './shop-shoppers.service';
 import {
   EXPIRES_ON_A_CLOCK,
   HOLD_ON_A_CLOCK,
@@ -192,7 +194,7 @@ export class ShopOrdersService {
    * double tap or a retry gets that order back, never a second one, and the
    * unique index on the key settles two requests that arrive together.
    */
-  async place(body: unknown, imageBase: string, shopper?: string) {
+  async place(body: unknown, imageBase: string, shopper?: Shopper) {
     // The honeypot: a field no person sees. Anything in it is a bot.
     if (
       body &&
@@ -312,7 +314,7 @@ export class ShopOrdersService {
     s: ReturnType<typeof toSettings>,
     feeEgp: Prisma.Decimal,
     wanted: Map<string, Prisma.Decimal>,
-    shopper?: string,
+    shopper?: Shopper,
   ) {
     const ids = [...wanted.keys()];
     return this.prisma.$transaction(async (tx) => {
@@ -402,11 +404,12 @@ export class ShopOrdersService {
           ? 'AWAITING_PAYMENT'
           : 'AWAITING_CONFIRMATION';
       const holdExpiresAt = new Date(Date.now() + SHOP_HOLD_MINUTES * MINUTE);
+      if (shopper) await keepShopper(tx, shopper);
       const order = await tx.shopOrder.create({
         data: {
           number: `SF-${crypto.randomInt(1_000_000, 10_000_000)}`,
           idempotencyKey: input.idempotencyKey,
-          ...(shopper && { owner: { create: { shopper } } }),
+          ...(shopper && { owner: { create: { shopper: shopper.id } } }),
           locale: input.locale,
           status,
           paymentMethod: input.paymentMethod,

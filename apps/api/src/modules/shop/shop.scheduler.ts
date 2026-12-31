@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 
 import { ShopFollowUpService } from './shop-follow-up.service';
 import { ShopOrdersService } from './shop-orders.service';
+import { ShopShoppersService } from './shop-shoppers.service';
 import { ShopVisitsService } from './shop-visits.service';
 
 /**
@@ -24,6 +25,7 @@ export class ShopScheduler {
     private orders: ShopOrdersService,
     private followUp: ShopFollowUpService,
     private visits: ShopVisitsService,
+    private shoppers: ShopShoppersService,
   ) {}
 
   // Every 5 minutes: a 20-minute hold marked half an hour late reads stale in
@@ -77,5 +79,14 @@ export class ShopScheduler {
       this.log.error(`store stats clean-up failed: ${(err as Error).message}`);
       return { events: 0, visits: 0 };
     }
+  }
+
+  /** Who signed in once, never ordered and did not come back (§24), every morning. */
+  @Cron('0 5 * * *')
+  async forgetOldShoppers() {
+    const removed = await this.step(() => this.shoppers.forgetOld(), 0);
+    if (removed > 0)
+      this.log.log(`forgot ${removed} sign-in(s) that never ordered`);
+    return removed;
   }
 }

@@ -117,10 +117,12 @@ export async function finish(flow: Flow, provider: Provider, state: string, code
   };
 }
 
+/** Who they are and what they signed in with, for one use. The office keeps it (§24), so it goes with every ticket. */
 export async function ticket(shopper: Shopper, audience: string) {
   const secret = process.env.SHOP_TICKET_SECRET;
   if (!secret || secret.length < 32) throw new Error('Missing ticket secret');
-  return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(shopper.sub)
+  const { provider, email, name } = shopper;
+  return new SignJWT({ provider, email, name }).setProtectedHeader({ alg: 'HS256' }).setSubject(shopper.sub)
     .setIssuer('sf-store').setAudience(audience).setIssuedAt().setExpirationTime('60s')
     .sign(new TextEncoder().encode(secret));
 }

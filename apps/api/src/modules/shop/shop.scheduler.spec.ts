@@ -1,6 +1,7 @@
 import type { ShopFollowUpService } from './shop-follow-up.service';
 import type { ShopOrdersService } from './shop-orders.service';
 import { ShopScheduler } from './shop.scheduler';
+import type { ShopShoppersService } from './shop-shoppers.service';
 import type { ShopVisitsService } from './shop-visits.service';
 
 /** The five-minute job of the shop (BUSINESS_LOGIC §24). */
@@ -20,11 +21,21 @@ describe('ShopScheduler', () => {
         remind: step('remind', 4),
       } as unknown as ShopFollowUpService,
       {} as ShopVisitsService,
+      { forgetOld: step('forget', 2) } as unknown as ShopShoppersService,
     );
     const said = jest.fn();
     Object.assign(job, { log: { log: said, error: said } });
     return { job, ran, said };
   }
+
+  it('forgets old sign-ins every morning, and a failure of it is only said', async () => {
+    expect(await world().job.forgetOldShoppers()).toBe(2);
+    const { job, said } = world({
+      forget: () => Promise.reject(new Error('down')),
+    });
+    expect(await job.forgetOldShoppers()).toBe(0);
+    expect(said).toHaveBeenCalledTimes(1);
+  });
 
   it('ends what is over before it reminds anybody of what is left', async () => {
     const { job, ran } = world();

@@ -638,6 +638,13 @@ orders). The numbers and the details are GUESS: `SHOP_MAX_WAITING`, `SHOP_NO_CAS
   - **Expired** says, on the page, in the email and in the WhatsApp text: if you already transferred, do not pay again, send
     the picture (or the order number on WhatsApp); and only then that they can order again (2026-12-24).
   - **Google and Apple** are the storefront sign-in options. Signed-in checkout requires a valid order email and prefills the verified provider address when available. Guest checkout keeps email optional. Only the signed-in identity links orders to an account.
+  - **The office keeps who signed in (DECIDED 2026-12-31, owner: "i need to see in admin customers from store signed in from
+    apple or google, or a guest by phone", then "start saving it today").** Google or Apple, the email and name they sent, and
+    the first and last time the person was at their account or the checkout, whether or not they order. An order placed signed in saves
+    it too. A blank never wipes what is known: Apple sends no name, and may send an address that hides the real one. An
+    order with no sign-in is a guest's. Someone who signed in before this and did not come back is not known.
+    GUESS: whoever never ordered is forgotten 13 months after they were last here, as long as a visit's summary; whoever
+    ordered stays, as their orders do.
   - **A signed-in buyer's details come back** at checkout from their last order placed while signed in: name, phone, governorate,
     city, address, delivery notes, email and, since 2026-12-23, the map pin. All can be changed. The pin comes back
     unconfirmed: the buyer confirms or removes it before ordering, so an old location is never sent unseen. A guest

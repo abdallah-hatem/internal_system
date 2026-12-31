@@ -103,7 +103,8 @@ describe('shop sign-in with simulated identity providers', () => {
   it('binds checkout to the active session, browser origin and order key', async () => {
     const { seal, sessionName } = await import('./shop-auth');
     const { POST } = await import('@/app/api/account/[action]/route');
-    const token = await seal({ sid: 'one', sub: 'b'.repeat(64) }, 'session', 60);
+    const who = { provider: 'apple', email: 'x@relay.test', name: '' };
+    const token = await seal({ sid: 'one', sub: 'b'.repeat(64), ...who }, 'session', 60);
     const key = crypto.randomUUID();
     const send = (sid: string, origin: string) => POST(request('ticket', { method: 'POST', headers: {
       cookie: sessionName + '=' + token, origin, 'x-shop-session': sid, 'x-checkout-key': key,
@@ -113,6 +114,8 @@ describe('shop sign-in with simulated identity providers', () => {
     const { ticket } = await (await send('one', host)).json();
     const signed = await jwtVerify(ticket, new TextEncoder().encode(process.env.SHOP_TICKET_SECRET));
     expect(signed.payload.aud).toBe('checkout:' + key);
+    // The office keeps who signed in and with what (BUSINESS_LOGIC §24).
+    expect(signed.payload).toMatchObject(who);
   });
 });
 

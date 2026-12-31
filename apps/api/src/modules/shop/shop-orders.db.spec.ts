@@ -429,12 +429,18 @@ suite('shop orders (Postgres)', () => {
         paymentMethod: 'COD',
         lines: [{ productId: product, qty: 1 }],
       };
-      const shopper = randomUUID();
+      const who = randomUUID();
+      const shopper = {
+        id: who,
+        signIn: 'APPLE' as const,
+        email: 'x@relay.invalid',
+      };
+      const noted = () => prisma.shopShopper.findUnique({ where: { id: who } });
       send.mockClear();
       const guest = await orders.place(input, '');
       expect(send).not.toHaveBeenCalled();
       expect((await orders.place(input, '', shopper)).created).toBe(false);
-      expect((await orders.history(shopper)).orders).toEqual([]);
+      expect((await orders.history(who)).orders).toEqual([]);
       const signed = { ...input, idempotencyKey: randomUUID() };
       await expect(orders.place(signed, '', shopper)).rejects.toMatchObject({
         response: { code: 'VALIDATION_FAILED' },
@@ -446,7 +452,14 @@ suite('shop orders (Postgres)', () => {
         buyer: { ...input.buyer, email },
         address: { ...input.address, pin },
       };
+      // A refused order notes nothing by itself; a placed one does, whatever the page before it managed to say.
+      expect(await noted()).toBeNull();
       const placed = await orders.place(addressed, '', shopper);
+      expect(await noted()).toMatchObject({
+        signIn: 'APPLE',
+        email: 'x@relay.invalid',
+        name: null,
+      });
       expect((await orders.place(addressed, '', shopper)).created).toBe(false);
       expect(send).toHaveBeenCalledTimes(1);
       const saved = await prisma.shopOrder.findUniqueOrThrow({
@@ -466,7 +479,7 @@ suite('shop orders (Postgres)', () => {
         expect(text).toContain(saved.number);
       }
       expect(placed.order.number).not.toBe(guest.order.number);
-      const history = await orders.history(shopper);
+      const history = await orders.history(who);
       expect(history.orders.map((o) => o.number)).toEqual([
         placed.order.number,
       ]);

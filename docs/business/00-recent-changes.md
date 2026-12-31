@@ -13,6 +13,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**The office keeps who signed in to the store** — 2026-12-31, owner ("start saving it today"). Whether an order came from Google,
+Apple or a guest was not kept, only that someone was signed in, and a person who signed in without ordering was not kept at
+all. Both are saved from now on (§24). The page that shows them comes next.
+
 **A refresh of the store moves nothing** — 2026-12-31, owner ("when i refresh store there is a split second flash layout
 shift thats not acceptable"). The header's search box and language switch, the countdown's boxes and the cart's totals are in
 their final place from the first moment the page is drawn (§24).

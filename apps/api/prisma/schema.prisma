@@ -2458,6 +2458,26 @@ enum ShopPaymentMethod {
   COD
 }
 
+enum ShopSignIn {
+  GOOGLE
+  APPLE
+}
+
+/// Who signed in to the shop, whether or not they ordered (§24, 2026-12-31). `id` is the hash ShopOrderOwner.shopper holds.
+/// No relation: an owner from before this existed has no row here.
+model ShopShopper {
+  id          String     @id
+  signIn      ShopSignIn @map("sign_in")
+  /// What Google or Apple sent. Apple sends no name, and may send an address that hides the real one.
+  email       String?
+  name        String?
+  firstSeenAt DateTime   @default(now()) @map("first_seen_at") @db.Timestamptz()
+  lastSeenAt  DateTime   @default(now()) @map("last_seen_at") @db.Timestamptz()
+
+  @@index([lastSeenAt])
+  @@map("shop_shoppers")
+}
+
 /// Storefront identity is the hash of the provider and subject, independent of office users.
 model ShopOrderOwner {
   orderId String    @id @map("order_id") @db.Uuid

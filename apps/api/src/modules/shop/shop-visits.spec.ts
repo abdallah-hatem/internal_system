@@ -20,6 +20,7 @@ describe('POST /public/shop/orders and the statistics', () => {
       { place } as never,
       {} as never,
       { ordered } as never,
+      {} as never,
     );
     const status = jest.fn();
     const send = (body: object = { locale: 'en' }) =>
