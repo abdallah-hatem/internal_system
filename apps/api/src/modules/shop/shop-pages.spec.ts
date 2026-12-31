@@ -115,12 +115,52 @@ describe('the Privacy page', () => {
     const said = { privacyEn: /tracking cookies/, privacyAr: /ملفات تتبع/ };
     for (const page of ['privacyEn', 'privacyAr'] as const) {
       expect(SHOP_PAGES[page]).not.toMatch(said[page]);
-      const full = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
+      // The newest one counted visits already; it only lacked what an account keeps (below).
+      const [, ...full] = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
       for (const text of full) expect(text).toMatch(said[page]);
       // As it was the day before the details of a guest were kept on the device (180 days), and the day after.
       expect(full.map((t) => t.includes('180'))).toEqual([true, false]);
     }
   });
+});
+
+/** Owner 2026-12-31: delivery details are kept in an account, and the page says so, without how long. */
+describe('the Privacy page on what an account keeps', () => {
+  it.each([
+    [
+      'privacyEn',
+      'How long we keep it',
+      [
+        'If you sign in',
+        'delivery details',
+        'change or remove',
+        'account page',
+      ],
+      /never order|13 months/,
+    ],
+    [
+      'privacyAr',
+      'مدة الاحتفاظ بالبيانات',
+      ['إذا سجّلت الدخول', 'بيانات التوصيل', 'تعديل', 'حذفها', 'صفحة حسابك'],
+      /لم تطلب|13 شهر/,
+    ],
+  ] as const)(
+    '%s: that it is kept and where to change it; the page before is known to the seed',
+    (page, title, says, never) => {
+      const block = SHOP_PAGES[page]
+        .split('\n\n')
+        .find((b) => b.startsWith(`${title}\n`));
+      for (const words of says) expect(block).toContain(words);
+      expect(block).not.toMatch(never);
+      const [before] = PAGES_EARLIER[page]!.filter((t) => t.includes('\n'));
+      expect(before).not.toContain(
+        says[0] === 'If you sign in'
+          ? 'save in your account'
+          : 'تحفظها في حسابك',
+      );
+      expect(before.length).toBeGreaterThan(1500);
+    },
+  );
 });
 
 describe('the wordings the seed may replace', () => {
