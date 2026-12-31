@@ -164,6 +164,20 @@ test('the open store', async t => {
     assert.equal(await kept(shop + 'products', 'public, s-maxage=60, stale-while-revalidate=120'), 'private, no-store');
   });
 
+  await t.test('the logo is kept for a day, by Cloudflare too; not while the store is closed, and not in the office', async () => {
+    const how = async (host, path, init) => { const r = await ask(host, path, init); return [r.status, r.text, r.headers['cache-control'], r.headers['x-robots-tag']]; };
+    const files = [['/sf-moto.svg', 'sf-moto.svg'], ['/favicon.ico', 'sf-moto.svg'], ['/images/sf-email-avatar.png', 'sf-email-avatar.png']];
+    for (const [path, file] of files) assert.deepEqual(await how(STORE, path), [200, file, 'public, max-age=86400', undefined], path);
+    // Kept while closed, "stay out" would reach search engines for a day after opening.
+    rmSync(join(dir, 'open'));
+    for (const [path, file] of files) assert.deepEqual(await how(STORE, path), [200, file, 'private, no-store', 'noindex, nofollow'], path);
+    writeFileSync(join(dir, 'open'), '');
+    assert.equal((await ask(ADMIN, '/sf-moto.svg')).headers['cache-control'], 'private, no-store');
+    // Only the file itself: a question mark or an unknown name is not handed out as the logo.
+    assert.notEqual((await ask(STORE, '/sf-moto.svg?x=1')).text, 'sf-moto.svg');
+    assert.equal((await ask(STORE, '/up')).headers['cache-control'], 'private, no-store');
+  });
+
   await t.test('of the API only the shop, and only what a buyer does', async () => {
     for (const [method, path] of [['GET', 'products?limit=5'], ['GET', 'orders/SF-1/x'], ['POST', 'orders'], ['POST', 'visits'], ['POST', 'account/details'], ['POST', 'account/details/remove'], ['OPTIONS', 'orders']]) {
       assert.equal((await ask(STORE, shop + path, { method })).text, 'behind', method + ' ' + path);

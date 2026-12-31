@@ -110,8 +110,12 @@ http.createServer(async (req,res) => {
     res.setHeader('Content-Security-Policy',"frame-ancestors 'self' https://"+admin);
   }
   if (![store,admin,api].includes(host) || !req.url.startsWith('/')) return send(404);
-  if ((host === store || host === admin) && ['/sf-moto.svg','/favicon.ico'].includes(req.url)) return send(200, icon, 'image/svg+xml');
-  if (host === store && req.url === '/images/sf-email-avatar.png') return send(200, apple, 'image/png');
+  const logo = {'/sf-moto.svg': [icon,'image/svg+xml'], '/favicon.ico': [icon,'image/svg+xml'], '/images/sf-email-avatar.png': [apple,'image/png']}[req.url];
+  if (logo && (host === store || (host === admin && logo[0] === icon))) {
+    // Every page shows it, so an open store lets Cloudflare and the browser keep it for a day (owner 2026-12-31).
+    if (open) res.setHeader('Cache-Control','public, max-age=86400');
+    return send(200, ...logo);
+  }
   if (host === store && req.url === '/up') {
     if (!['GET','HEAD'].includes(req.method)) return send(405);
     const parts = await isUp();
