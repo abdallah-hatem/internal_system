@@ -4893,7 +4893,7 @@
     "orders": "{count, plural, one {{n} order} other {{n} orders}}",
     "noOrder": "No order yet",
     "spent": "Spent",
-    "spentHint": "Goods they paid for and kept, without delivery.",
+    "spentHint": "Goods they paid for and kept, without the delivery fee.",
     "signInEmail": {
       "GOOGLE": "Google email",
       "APPLE": "Apple email",

@@ -83,7 +83,7 @@ export function CustomerDetails({
           href={whatsapp}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+          className="main-button inline-flex flex-1 items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
         >
           <MessageCircle className="size-5" />
           {t('whatsapp')}
@@ -92,7 +92,7 @@ export function CustomerDetails({
       {call && (
         <a
           href={call}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-bold text-foreground hover:bg-muted"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted sm:min-h-10"
         >
           <Phone className="size-5" />
           {t('call')}
