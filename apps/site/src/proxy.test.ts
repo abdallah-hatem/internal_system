@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readdirSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import robots from './app/robots';
@@ -7,6 +8,9 @@ import proxy, { config, oneSpelling } from './proxy';
 import { siteUrl } from './lib/localise';
 import ar from '../messages/ar.json';
 import en from '../messages/en.json';
+
+/** Whether Next hands this address to the proxy at all. */
+const reaches = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
 
 const ask = (path: string) => {
   const res = proxy(new NextRequest(`http://localhost:3002${path}`));
@@ -61,9 +65,23 @@ describe('addresses', () => {
     expect(ask('/ar').link).toBeNull();
   });
   it('keeps out of the files a search engine reads', () => {
-    const matches = new RegExp(`^${config.matcher[0]}$`);
-    for (const path of ['/sitemap.xml', '/robots.txt', '/feeds/products-ar.xml', '/images/share/home-ar.jpg', '/api/account/session']) expect(matches.test(path), path).toBe(false);
-    for (const path of ['/', '/products', '/ar/c/bags']) expect(matches.test(path), path).toBe(true);
+    for (const path of ['/sitemap.xml', '/robots.txt', '/favicon.ico', '/feeds/products-ar.xml', '/images/share/home-ar.jpg', '/api/account/session', '/_next/static/chunks/a.js', '/ar/abc.txt'])
+      expect(reaches(path), path).toBe(false);
+    for (const path of ['/', '/products', '/ar/c/bags']) expect(reaches(path), path).toBe(true);
+  });
+  it('leaves every file in public/ alone', () => {
+    const files = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+    expect(files.length).toBeGreaterThan(5);
+    for (const f of files) {
+      const path = `${f.parentPath}/${f.name}`.replace(/^public/, '');
+      expect(reaches(path), path).toBe(false);
+    }
+  });
+  // Seen on the live shop the hour it opened (2026-12-31): a name right after the shop's address was a 500, "the shop is broken".
+  it.each(['/llms.txt', '/ads.txt', '/wp-login.php', '/.env', '/.git/config', '/wp-admin/setup.php', '/.well-known/security.txt', '/apple-touch-icon.png'])('%s is a page that is not there', (path) => {
+    expect(reaches(path)).toBe(true);
+    const res = proxy(new NextRequest(`http://localhost:3002${path}`));
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3002/en/not-found');
   });
 });
 

@@ -162,7 +162,7 @@ Two switches, apart from each other (owner, 2026-12-31):
 - **Install `check.py` and `release.sh` on the server before opening.** The older copies expect Coming Soon, so a release would
   be put back.
 - **The Google sign-in app must be "In production"** (Google Cloud → Google Auth Platform → Audience), or Google refuses every buyer
-  who is not on its list of testers. Done 2026-12-31. Its name and logo show only after Google's review, which needs the store
+  who is not on its list of testers. Done 2026-12-31. Its name and logo show since Google checked them that day, which needs the store
   public and the domain proven in Search Console: [store sign-in](../apps/site/AUTH.md).
 - The countdown to the first day of ordering is a day in the same Shop settings, and opens nothing by itself
   ([§24](business/24-public-shop.md)).
@@ -180,7 +180,7 @@ day it opens, in this order. The accounts are the owner's to make. Checked on Go
    - A product's page opened with a wrong address (`/en/p/nothing`) answers 404, not Coming Soon.
 2. **`www` to the main name.** `www.sfmotostore.com` leads to `https://sfmotostore.com` for good (301 or 308), with the rest of
    the address kept. Two names for one shop share what each earns.
-3. **Google Search Console** (search.google.com/search-console). The domain was added and proven on 2026-12-31. How: add `sfmotostore.com` as a *domain*, which covers `www` and
+3. **Google Search Console** (search.google.com/search-console). Done 2026-12-31: domain proven, site map sent, `/en` and `/ar` asked for. How: add `sfmotostore.com` as a *domain*, which covers `www` and
    both languages, and prove it with the TXT record it gives, in Cloudflare's DNS. Keep the record. Then Sitemaps → send
    `https://sfmotostore.com/sitemap.xml`, and URL inspection → "Request indexing" for `/ar`, `/en` and the best sellers.
 4. **Bing Webmaster Tools** (bing.com/webmasters): it can take the site over from Search Console. Send the same site map.

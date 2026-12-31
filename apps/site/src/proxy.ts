@@ -39,8 +39,17 @@ function unreadable(pathname: string): boolean {
   }
 }
 
+/**
+ * A file's name where no file of ours is (/llms.txt, /wp-login.php, /.git/config): robots ask for them all day. Left to
+ * Next it is read as a language, and the answer is a 500 that tells a search engine the shop is broken. Every file that
+ * does exist is left out by `matcher`.
+ */
+function noSuchFile(pathname: string): boolean {
+  return pathname.includes('.') && !isLocale(pathname.split('/')[1]);
+}
+
 export default function proxy(req: NextRequest) {
-  if (unreadable(req.nextUrl.pathname)) {
+  if (unreadable(req.nextUrl.pathname) || noSuchFile(req.nextUrl.pathname)) {
     const asked = req.nextUrl.pathname.split('/')[1]?.toLowerCase();
     const locale = isLocale(asked) ? asked : routing.defaultLocale;
     const nowhere = req.nextUrl.clone();
@@ -62,5 +71,9 @@ export default function proxy(req: NextRequest) {
 
 export const config = {
   // Everything except API routes, Next internals and files with an extension (sitemap.xml, robots.txt, images).
-  matcher: ['/((?!api|_next|_vercel|.*\\..*).*)'],
+  matcher: [
+    '/((?!api|_next|_vercel|.*\\..*).*)',
+    // And a file's name that is none of ours. A new file in public/ or app/ is named here too: proxy.test.ts says so.
+    '/((?!(?:ar|en|api|_next|_vercel|images|feeds)/|(?:robots\\.txt|sitemap\\.xml|sf-moto\\.svg|favicon\\.ico)$).*\\..*)',
+  ],
 };
