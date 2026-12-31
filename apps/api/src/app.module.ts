@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SurfaceGuard } from './common/guards/surface.guard';
@@ -36,6 +36,7 @@ import { ProfitDrawsModule } from './modules/profit-draws/profit-draws.module';
 import { StockTransfersModule } from './modules/stock-transfers/stock-transfers.module';
 import { WebsiteModule } from './modules/website/website.module';
 import { ShopModule } from './modules/shop/shop.module';
+import { StoreRefreshInterceptor } from './modules/shop/store-refresh.interceptor';
 
 @Module({
   imports: [
@@ -90,6 +91,8 @@ import { ShopModule } from './modules/shop/shop.module';
      * `JwtService` resolves because `AuthModule` re-exports `JwtModule`.
      */
     { provide: APP_GUARD, useClass: SurfaceGuard },
+    // Whatever is saved shows in the store at once.
+    { provide: APP_INTERCEPTOR, useClass: StoreRefreshInterceptor },
   ],
 })
 export class AppModule {}

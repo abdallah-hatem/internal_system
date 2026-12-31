@@ -330,6 +330,11 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 ### Placing an order
 
+- **What is saved in the office shows in the store at once — DECIDED 2026-12-31** (owner: "I just updated … with the offer
+  prices but nothing in store changed ??", then "fix and ship immediately"). The home page is kept ready made so it opens fast,
+  and took 2 to 5 minutes to follow a change. Now the API tells the store after every save (a price, an offer, a photo, a
+  banner, a sale, an online order), and every kept page is made again at its next opening. If a message is lost the page still
+  comes right by itself after those minutes. The same holds for what no person saves, such as a hold that ends by the clock.
 - **Nothing jumps when a page is opened or refreshed — DECIDED 2026-12-31** (owner: "a split second flash layout shift thats
   not acceptable, put skeleton or anything with the same exact sizes"). What is not known yet keeps its exact place, or is
   right the first time: the search box is in the page before it is awake (and keeps what was typed), the countdown shows the

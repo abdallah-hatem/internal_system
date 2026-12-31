@@ -29,6 +29,12 @@ test('nothing else opens for it, and the page does not open for anyone else', as
   assert.equal(await ask('/en/confirm/SF-1234567'), 403);
 });
 
+test('the practice office tells its shop of a save with no pass; the shop reads the signature itself', async () => {
+  assert.equal(await ask('/api/refresh', {}, 'POST'), 200);
+  assert.equal(await ask('/api/refresh'), 403);
+  for (const path of ['/api/refresh/x', '/api/account/logout', '/api/refresh/../account/logout']) assert.equal(await ask(path, {}, 'POST'), 403, path);
+});
+
 test('a visit is counted with no pass, since the store sends it without cookies; nothing beside it opens', async () => {
   const visits = '/api/v1/public/shop/visits';
   assert.equal(await ask(visits, {}, 'POST'), 200);
