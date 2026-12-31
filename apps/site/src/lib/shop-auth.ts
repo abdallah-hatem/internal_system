@@ -9,8 +9,12 @@ import type { CheckoutInput } from './checkout';
 export type Provider = 'apple' | 'google';
 export type Shopper = { provider: Provider; sub: string; email: string; name: string; sid: string };
 export type Flow = { provider: Provider; locale: Locale; checkout: boolean; state: string; nonce: string; verifier: string };
-export type History = {
+/** Where their orders go: what they keep in their account (`kept`), else what their last order said. */
+export type SavedDelivery = {
   delivery: (Partial<CheckoutInput> & { pin?: DeliveryPin | null }) | null;
+  kept: boolean;
+};
+export type History = SavedDelivery & {
   orders: { number: string; phone: string; status: string; total: string; createdAt: string }[];
 };
 
@@ -133,7 +137,7 @@ export async function historyFor(shopper: Shopper): Promise<History | null> {
       headers: { 'x-shop-ticket': await ticket(shopper, 'history') },
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
     });
-    return response.ok ? (await response.json()).data : null;
+    return response.ok ? { kept: false, ...(await response.json()).data } : null;
   } catch {
     return null;
   }

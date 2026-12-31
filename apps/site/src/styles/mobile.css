@@ -243,12 +243,12 @@
   .performance-checkout[data-step="2"] .co-side { margin-bottom: 18px; }
   .performance-checkout .co-side .sum { margin-top: 0; }
   .review-details { overflow-wrap: anywhere; }
-  .review-details > div,.delivery-card h2 { display: flex; gap: 8px; align-items: center; font-weight: 800; }
-  .review-details > div:not(:first-child),.delivery-card h2:not(:first-child) { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+  .review-details > div { display: flex; gap: 8px; align-items: center; font-weight: 800; }
+  .review-details > div:not(:first-child) { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
   .review-details button { margin-inline-start: auto; min-height: 44px; color: var(--redtx); font-size: 14px; font-weight: 750; }
-  .review-details .ic,.delivery-card .ic { color: var(--redtx); font-size: 20px; }
+  .review-details .ic { color: var(--redtx); font-size: 20px; }
   .review-details > p { padding-inline-start: 28px; }
-  .review-details p,.delivery-card p,.member-profile small { color: var(--mut); font-size: 14px; overflow-wrap: anywhere; }
+  .review-details p,.member-profile small { color: var(--mut); font-size: 14px; overflow-wrap: anywhere; }
   .account-page .account-panel { margin-top: 12px; }
   .account-page .account-panel .disp { max-width: none; }
   html[lang=en] .account-page .account-panel .disp { font: italic 800 36px/1 var(--disp); text-transform: uppercase; }

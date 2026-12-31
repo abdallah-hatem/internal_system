@@ -62,8 +62,6 @@
     "sku": "Product code",
     "ask": "Contact us for more information about this item.",
     "noFees": "Delivery is currently unavailable.",
-    "last": "Last delivery",
-    "updates": "Order updates",
     "track": "Track order",
     "total": "Order total",
     "choose": "Choose a delivery area to see the final total.",
@@ -93,7 +91,25 @@
     "historyError": "Order history is temporarily unavailable.",
     "signed": "Signed in with {provider}",
     "switch": "Sign out and order as a guest",
-    "saved": "Delivery details from your last order are filled in below."
+    "saved": "Delivery details from your last order are filled in below.",
+    "savedMine": "The delivery details saved in your account are filled in below.",
+    "address": {
+      "title": "Delivery details",
+      "lead": "Save your address once, and checkout opens with it filled in.",
+      "add": "Add address",
+      "lastOrder": "From your last order. Press Change to save your own.",
+      "pin": "Location on the map saved",
+      "updates": "Order updates go to",
+      "save": "Save address",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "ask": "Remove these details from your account?",
+      "yes": "Yes, remove",
+      "keep": "Keep them",
+      "saved": "Address saved",
+      "removed": "Address removed"
+    }
   },
   "meta": {
     "siteName": "S&F Moto",
@@ -600,7 +616,7 @@
     "dark": "Night"
   },
   "errors": {
-    "SHOP_SESSION_EXPIRED": "Your session changed. Reload checkout to continue.",
+    "SHOP_SESSION_EXPIRED": "Your session changed. Reload the page to continue.",
     "GENERIC": "Something went wrong. Try again, or message us on WhatsApp.",
     "SHOP_CLOSED": "We are not taking orders right now. Your cart is kept; try again later.",
     "MAINTENANCE": "The shop is closed for a short while. Try again soon.",

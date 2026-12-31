@@ -8,7 +8,9 @@ import type {
   ShopConfirmView,
   ShopProduct,
   ShopProductSort,
+  ShopSavedDetails,
 } from '@sf/shared';
+import type { SavedDelivery } from './shop-auth';
 import { visitHeader } from './visit-id';
 
 /**
@@ -47,10 +49,11 @@ export class ApiError extends Error {
 
 type ReadOpts = { revalidate?: number | false };
 
-async function checkoutTicket(sid: string, key: string): Promise<string> {
+/** Who is asking, good for one thing: this order, or the details kept in their account. */
+async function accountTicket(sid: string, use: { order: string } | 'details'): Promise<string> {
   const res = await fetch('/api/account/ticket', {
     method: 'POST', cache: 'no-store',
-    headers: { 'x-checkout-key': key, 'x-shop-session': sid },
+    headers: { 'x-shop-session': sid, ...(use === 'details' ? { 'x-ticket-for': use } : { 'x-checkout-key': use.order }) },
   });
   if (!res.ok) throw new ApiError('SHOP_SESSION_EXPIRED', 'Please sign in again.', res.status);
   return (await res.json()).ticket;
@@ -123,6 +126,14 @@ const confirmation = (number: string, step: '' | '/open', body: object) =>
     body: JSON.stringify(body),
   }).then(data);
 
+const keptDetails = async (sid: string, step: '' | '/remove', body: object) =>
+  request<{ data: SavedDelivery }>(`/public/shop/account/details${step}`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'x-shop-ticket': await accountTicket(sid, 'details') },
+    body: JSON.stringify(body),
+  }).then(data);
+
 export const api = {
   config: (opts?: ReadOpts) => request<{ data: ShopConfig }>('/public/shop/config', readInit(opts)).then(data),
 
@@ -142,7 +153,7 @@ export const api = {
       headers: {
         'Content-Type': 'application/json',
         ...visitHeader(),
-        ...(sid && { 'x-shop-ticket': await checkoutTicket(sid, order.idempotencyKey) }),
+        ...(sid && { 'x-shop-ticket': await accountTicket(sid, { order: order.idempotencyKey }) }),
       },
       body: JSON.stringify(order),
     }).then(data),
@@ -157,6 +168,11 @@ export const api = {
   openConfirmation: (number: string, key: string) => confirmation(number, '/open', { key }),
 
   answerConfirmation: (number: string, answer: ShopConfirmAnswer) => confirmation(number, '', answer),
+
+  /** Both answer with what the next checkout will open with. */
+  saveDetails: (details: ShopSavedDetails, sid: string) => keptDetails(sid, '', details),
+
+  removeDetails: (sid: string) => keptDetails(sid, '/remove', {}),
 
   sendProof: (number: string, fields: { file: File; phone: string; reference?: string }) => {
     const form = new FormData();

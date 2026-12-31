@@ -493,9 +493,11 @@ suite('shop orders (Postgres)', () => {
       ]);
       expect(history.delivery?.line).toBe(input.address.line);
       expect(history.delivery?.pin).toEqual(pin);
+      expect(history.kept).toBe(false);
       expect(await orders.history(randomUUID())).toEqual({
         orders: [],
         delivery: null,
+        kept: false,
       });
       await prisma.product.update({
         where: { id: product },

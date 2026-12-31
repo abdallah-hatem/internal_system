@@ -2474,8 +2474,28 @@ model ShopShopper {
   firstSeenAt DateTime   @default(now()) @map("first_seen_at") @db.Timestamptz()
   lastSeenAt  DateTime   @default(now()) @map("last_seen_at") @db.Timestamptz()
 
+  details ShopSavedDetails?
+
   @@index([lastSeenAt])
   @@map("shop_shoppers")
+}
+
+/// What they keep in their account for the next order: the delivery part of one, by the same rules.
+model ShopSavedDetails {
+  shopperId         String   @id @map("shopper_id")
+  name              String
+  phone             String
+  governorate       String
+  city              String
+  addressLine       String   @map("address_line")
+  addressNotes      String?  @map("address_notes")
+  deliveryLatitude  Float?   @map("delivery_latitude")
+  deliveryLongitude Float?   @map("delivery_longitude")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  shopper ShopShopper @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+
+  @@map("shop_saved_details")
 }
 
 /// Storefront identity is the hash of the provider and subject, independent of office users.

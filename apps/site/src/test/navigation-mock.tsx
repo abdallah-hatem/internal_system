@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
-import { push } from './render';
+import { push, refresh } from './render';
 
 /** Stand-in for @/i18n/navigation in component tests (no Next router in jsdom). */
 export const navigationMock = {
@@ -8,7 +8,7 @@ export const navigationMock = {
       {children}
     </a>
   ),
-  useRouter: () => ({ push, replace: push, back: () => undefined, refresh: () => undefined }),
+  useRouter: () => ({ push, replace: push, back: () => undefined, refresh }),
   usePathname: () => '/',
   redirect: () => undefined,
   getPathname: () => '/',

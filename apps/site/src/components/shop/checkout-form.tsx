@@ -7,7 +7,6 @@ import { flushSync } from 'react-dom';
 import { describedBy, Field } from '@/components/ui/field';
 import { Forward, Icon } from '@/components/ui/icons';
 import { RadioCard } from '@/components/ui/radio-card';
-import { Select } from '@/components/ui/select';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { api, ApiError } from '@/lib/api';
@@ -29,7 +28,7 @@ import { detailsFilled, leftWrong, orderPlaced, wasRefused } from '@/lib/visit-s
 import { pick, productName, whatsappLink } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { CheckoutTop } from './checkout-top';
-import { DeliveryMap } from './delivery-map';
+import { DeliveryFields, NotesField } from './delivery-fields';
 import { Money } from './money';
 import { OrderSkeleton } from './shop-skeletons';
 
@@ -52,7 +51,7 @@ type CheckoutConfig = Pick<ShopConfig, 'brandNameEn' | 'brandNameAr' | 'whatsapp
 export function CheckoutForm({ config, initial, initialPin, sid }: {
   config: CheckoutConfig;
   initial?: Partial<CheckoutInput>;
-  /** The last order's map pin: offered again, sent only once the buyer confirms it. */
+  /** The map pin of their account or their last order: offered again, sent only once the buyer confirms it. */
   initialPin?: DeliveryPin | null;
   sid?: string;
 }) {
@@ -302,7 +301,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     </button>
   );
   const arrives = govName && t('checkout.arrives', shopDeliveryDays(govName.governorate));
-  const governorates = config.deliveryFees.map((f) => ({ value: f.governorate, label: pick(locale, f.nameEn, f.nameAr) }));
+  const fields = { id: 'co', input, err, onChange: update };
 
   // The order is placed and its page is on the way: the cart it emptied is not news.
   if (!loading && lines.length === 0) return submitting ? <OrderSkeleton /> : <EmptyCart />;
@@ -420,41 +419,9 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               <button type="button" className="min-h-11 font-bold text-red-tx underline underline-offset-4" onClick={forget}>{t('checkout.forgetSaved')}</button>
             </div>
           )}
-          <Field id="co-name" label={t('checkout.name')} required error={err('name')} className="clear-both">
-            <div className={err('name') ? 'in bad' : 'in'}>
-              <input id="co-name" dir="auto" name="name" autoComplete="name" required maxLength={80} placeholder={t('checkout.namePlaceholder')} value={input.name} onChange={set('name')} aria-invalid={!!err('name')} aria-describedby={describedBy('co-name', err('name'))} />
-            </div>
-          </Field>
-          <Field id="co-phone" label={t('checkout.phone')} required error={err('phone')} hint={t('checkout.phoneHint')}>
-            <div className={err('phone') ? 'in ltr bad' : 'in ltr'}>
-              <span className="pre" aria-hidden="true">
-                {'+20'}
-              </span>
-              <input id="co-phone" dir="ltr" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder={t('checkout.phonePlaceholder')} value={input.phone} onChange={set('phone')} aria-invalid={!!err('phone')} aria-describedby={describedBy('co-phone', err('phone'), t('checkout.phoneHint'))} />
-            </div>
-          </Field>
-          <div className="row2">
-            <Field id="co-governorate" label={t('checkout.governorate')} required hint={arrives} error={err('governorate')}>
-              <Select id="co-governorate" name="governorate" required value={input.governorate} onValueChange={(value) => update('governorate', value)} placeholder={<><span className="only-desk">{t('checkout.governoratePick')}</span><span className="only-ph">{t('checkout.governorateShort')}</span></>} options={governorates} invalid={!!err('governorate')} aria-describedby={describedBy('co-governorate', err('governorate'), arrives)} />
-            </Field>
-            <Field id="co-city" label={t('checkout.city')} required error={err('city')}>
-              <div className={err('city') ? 'in bad' : 'in'}>
-                <input id="co-city" dir="auto" name="city" autoComplete="address-level2" required maxLength={80} placeholder={t('checkout.cityPlaceholder')} value={input.city} onChange={set('city')} aria-invalid={!!err('city')} aria-describedby={describedBy('co-city', err('city'))} />
-              </div>
-            </Field>
-          </div>
-          <Field id="co-line" label={t('checkout.address')} required error={err('line')}>
-            <div className={err('line') ? 'in bad' : 'in'}>
-              <textarea id="co-line" dir="auto" name="line" rows={3} autoComplete="street-address" required maxLength={240} placeholder={t('checkout.addressPlaceholder')} value={input.line} onChange={set('line')} aria-invalid={!!err('line')} aria-describedby={describedBy('co-line', err('line'))} />
-            </div>
-          </Field>
-          <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={choosePin} />
+          <DeliveryFields {...fields} fees={config.deliveryFees} arrives={arrives} pin={pin} onPin={choosePin} />
           {more('notes', t('checkout.noteAdd'))}
-          <Field id="co-notes" label={t('checkout.notes')} optionalNote={t('common.optional')} error={err('notes')} className={folded('notes') ? 'only-desk' : undefined}>
-            <div className="in">
-              <textarea id="co-notes" dir="auto" name="notes" rows={3} maxLength={300} placeholder={t('checkout.notesPlaceholder')} value={input.notes} onChange={set('notes')} onFocus={keepOpen('notes')} />
-            </div>
-          </Field>
+          <NotesField {...fields} className={folded('notes') ? 'only-desk' : undefined} onFocus={keepOpen('notes')} />
           {more('email', t('checkout.emailAdd'))}
           <Field id="co-email" label={t('checkout.email')} required={!!sid} optionalNote={sid ? undefined : t('common.optional')} hint={t('checkout.emailHint')} error={err('email')} className={folded('email') ? 'mb-0 only-desk' : 'mb-0'}>
             <div className={err('email') ? 'in ltr bad' : 'in ltr'}>

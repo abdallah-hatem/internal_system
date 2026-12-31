@@ -117,6 +117,23 @@ describe('shop sign-in with simulated identity providers', () => {
     // The office keeps who signed in and with what (BUSINESS_LOGIC §24).
     expect(signed.payload).toMatchObject(who);
   });
+
+  it('gives a ticket for the details kept in an account, to the same person only, good for that alone', async () => {
+    const { seal, sessionName } = await import('./shop-auth');
+    const { POST } = await import('@/app/api/account/[action]/route');
+    const token = await seal({ sid: 'one', sub: 'b'.repeat(64), provider: 'google', email: 'a@b.test', name: 'A' }, 'session', 60);
+    const send = (sid: string, origin: string, use: string, cookie = token) => POST(request('ticket', { method: 'POST', headers: {
+      cookie: sessionName + '=' + cookie, origin, 'x-shop-session': sid, 'x-ticket-for': use,
+    } }), context('ticket'));
+    expect((await send('two', host, 'details')).status).toBe(403);
+    expect((await send('one', 'https://other.example.com', 'details')).status).toBe(403);
+    expect((await send('one', host, 'details', 'rubbish')).status).toBe(403);
+    // Nobody asks for a purpose of their own.
+    for (const use of ['history', 'checkout:x', '', 'DETAILS']) expect((await send('one', host, use)).status, use).toBe(403);
+    const { ticket } = await (await send('one', host, 'details')).json();
+    const { payload } = await jwtVerify(ticket, new TextEncoder().encode(process.env.SHOP_TICKET_SECRET));
+    expect(payload).toMatchObject({ aud: 'details', sub: 'b'.repeat(64) });
+  });
 });
 
 describe('local Google sign-in', () => {

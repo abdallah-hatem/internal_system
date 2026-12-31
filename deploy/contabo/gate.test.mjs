@@ -165,7 +165,7 @@ test('the open store', async t => {
   });
 
   await t.test('of the API only the shop, and only what a buyer does', async () => {
-    for (const [method, path] of [['GET', 'products?limit=5'], ['GET', 'orders/SF-1/x'], ['POST', 'orders'], ['POST', 'visits'], ['OPTIONS', 'orders']]) {
+    for (const [method, path] of [['GET', 'products?limit=5'], ['GET', 'orders/SF-1/x'], ['POST', 'orders'], ['POST', 'visits'], ['POST', 'account/details'], ['POST', 'account/details/remove'], ['OPTIONS', 'orders']]) {
       assert.equal((await ask(STORE, shop + path, { method })).text, 'behind', method + ' ' + path);
     }
     for (const path of ['/api/v1/customers', '/api/v1/auth/login', '/api/v1/public/website', '/api/v1/public/shop', shop, '/uploads/a.png', '/api/v1/shop/orders',

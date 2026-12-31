@@ -22,7 +22,7 @@
  * (`daysAgo`: an EXPIRED order's time to pay ran out that long ago; `moneySentBack`: a CANCELLED one's transfer went back),
  * POST /__mock/products/:slug { stockBand?, priceEgp?, images?, gone? }, POST /__mock/products ShopProduct (one more; a page of
  * an address never asked for before is not one the shop kept), POST /__mock/down { down } (answers 503 to the shop), POST /__mock/categories [ShopCategory…] (answered as
- * they are, null goes back to the products'; the mock cannot look inside a photo, so its own never say where the product is), POST /__mock/account { delivery, orders } (what a signed-in
+ * they are, null goes back to the products'; the mock cannot look inside a photo, so its own never say where the product is), POST /__mock/account { delivery, kept?, orders } (what a signed-in
  * shopper's history answers; the ticket itself is not checked here).
  * The key of a cash order's WhatsApp link is `confirmKeyOf(number)` here; the real one is made from the order's id and a secret.
  */
@@ -30,6 +30,7 @@ import { createHash } from 'node:crypto';
 import http from 'node:http';
 import {
   createShopOrderSchema,
+  shopSavedDetailsSchema,
   EGYPT_GOVERNORATES,
   normaliseEgMobile,
   normaliseShopOrderNumber,
@@ -54,6 +55,7 @@ import { shopVisitBatchSchema, shopVisitEventSchema, type ShopVisitEvent } from 
 import { CATEGORIES, CONFIG, PRODUCTS } from './data.ts';
 
 type Body = unknown;
+type Account = { delivery: Record<string, unknown> | null; kept: boolean; orders: unknown[] };
 export interface MockResponse {
   status: number;
   body: Body;
@@ -132,8 +134,8 @@ export function createMockApi() {
   let seq = 1010426;
   /** What was counted, for a test to read: `GET /__mock/visits`. */
   let visits: { visit: string; visitor: string; events: ShopVisitEvent[]; ordered?: true }[] = [];
-  const nobody = { delivery: null, orders: [] };
-  let account: Body = nobody;
+  const nobody: Account = { delivery: null, kept: false, orders: [] };
+  let account = nobody;
   let down = false;
 
   const listable = () => products.filter((p) => !gone.has(p.slug));
@@ -200,7 +202,7 @@ export function createMockApi() {
       return { status: 200, body: { ok: true } };
     }
     if (method === 'POST' && path === '/__mock/account') {
-      account = await req.json();
+      account = { ...nobody, ...((await req.json()) as Partial<Account>) };
       return { status: 200, body: { ok: true } };
     }
     if (method === 'POST' && path === '/__mock/down') {
@@ -254,6 +256,18 @@ export function createMockApi() {
     }
     if (method === 'GET' && path === '/public/shop/config') return ok(config);
     if (method === 'GET' && path === '/public/shop/account') return req.headers.get('x-shop-ticket') ? ok(account) : refuse('SHOP_SESSION_EXPIRED', 'Please sign in again.');
+    if (method === 'POST' && /^\/public\/shop\/account\/details(\/remove)?$/.test(path)) {
+      if (!req.headers.get('x-shop-ticket')) return refuse('SHOP_SESSION_EXPIRED', 'Please sign in again.');
+      if (path.endsWith('/remove')) account = { ...account, delivery: null, kept: false };
+      else {
+        const parsed = shopSavedDetailsSchema.safeParse(await req.json().catch(() => null));
+        if (!parsed.success) return zodRefusal(parsed.error.issues);
+        const { buyer, address } = parsed.data;
+        if (!config.deliveryFees.some((f) => f.governorate === address.governorate)) return refuse('GOVERNORATE_NOT_DELIVERED', `We do not deliver to ${address.governorate} yet.`, { governorate: address.governorate });
+        account = { ...account, kept: true, delivery: { ...buyer, ...address, email: '', notes: address.notes ?? '', pin: address.pin ?? null } };
+      }
+      return ok({ delivery: account.delivery, kept: account.kept });
+    }
     if (method === 'GET' && path === '/public/shop/categories') {
       const items = CATEGORIES.map((c) => {
         const listed = listable().filter((p) => p.category?.slug === c.slug).sort(shopOrder);

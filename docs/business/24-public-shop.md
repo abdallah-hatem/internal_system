@@ -133,9 +133,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
   - The cart is one line with the subtotal. It opens to the products, quantities and totals, and by itself when something
     is sold out or a price changed. The totals are also on the last step, before the order is placed.
   - The note and a guest's optional e-mail are one line each until tapped; one holding text or a mistake is open.
-  - A signed-in buyer whose saved details are complete, for a governorate we deliver to, starts at the payment with those
-    details shown and a Change link; anything missing or wrong, and they start at the delivery details. Back from there is
-    the cart. The pin of the last order is asked about there and sent only once confirmed.
+  - A signed-in buyer whose details are complete (kept in their account, or from their last order), for a governorate we
+    deliver to, starts at the payment with those details shown and a Change link; anything missing or wrong, and they start at
+    the delivery details. Back from there is the cart. The pin that came with them is asked about there and sent only once
+    confirmed.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” and waits for the buyer to confirm it from our WhatsApp message. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh. On a phone only the step the order is at is named under the bars, and a delivered order's bars and dots are green (GUESS, 2026-12-24).
@@ -666,6 +667,17 @@ orders). The numbers and the details are GUESS: `SHOP_MAX_WAITING`, `SHOP_NO_CAS
     city, address, delivery notes, email and, since 2026-12-23, the map pin. All can be changed. The pin comes back
     unconfirmed: the buyer confirms or removes it before ordering, so an old location is never sent unseen. A guest
     order is never linked to an account by its phone or email, so its details do not come back.
+  - **A signed-in buyer keeps their delivery details in their account (DECIDED 2026-12-31**, owner: "I should be able to enter
+    my address details from profile page in store, I dont have to add the address at the checkout phase right ?"**).** The
+    account page has a Delivery details card: name, phone, governorate, city, address, map pin and courier notes, by the
+    checkout's own rules and for a governorate we deliver to. Saved once, every checkout opens with them, the first one too.
+    - GUESS: one address a person. What they saved wins over what their last order said. An order sent somewhere else does not
+      change it; only the account page does. With nothing saved, the last order's details are shown there and used, as before.
+    - GUESS: a pin from an order is confirmed before it is kept. The checkout still asks about any pin before it is sent.
+    - GUESS: Remove takes the saved ones away, and the last order's come back. The email is not part of it: it is the sign-in's.
+    - Only the person signed in reads or changes them. A guest has none (their own device remembers the last order). The office
+      does not see them: an order says where it goes. They go when the person is forgotten (13 months, above).
+    - Saving or removing them clears what was typed at the checkout in that tab, so two addresses are never mixed.
   - **Email** goes to the address saved at checkout through Resend's HTTP API when `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`
     are set (it needs the shop's domain); otherwise skipped and logged. An email failure never fails the action.
     Each update includes Night Ride HTML and plain text in the checkout language. The order button uses

@@ -388,6 +388,13 @@ export const createShopOrderSchema = z.object({
 });
 export type CreateShopOrder = z.infer<typeof createShopOrderSchema>;
 
+/** What someone signed in keeps in their account for the next order (2026-12-31): the delivery part of one, by its rules. */
+export const shopSavedDetailsSchema = z.object({
+  buyer: createShopOrderSchema.shape.buyer.pick({ name: true, phone: true }),
+  address: createShopOrderSchema.shape.address,
+});
+export type ShopSavedDetails = z.infer<typeof shopSavedDetailsSchema>;
+
 /** What a PRICE_CHANGED refusal carries: the order's figures as they are now. */
 export const shopPriceChangedSchema = z.object({
   subtotalEgp: moneyStringSchema,

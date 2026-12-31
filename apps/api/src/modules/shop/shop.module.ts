@@ -19,6 +19,7 @@ import { ShopOrdersService } from './shop-orders.service';
 import { ShopPublicController } from './shop-public.controller';
 import { ShopScheduler } from './shop.scheduler';
 import { ShopSettingsService } from './shop-settings.service';
+import { ShopSavedDetailsService } from './shop-saved-details.service';
 import { ShopShoppersService } from './shop-shoppers.service';
 import { ShopStatsController } from './shop-stats.controller';
 import { ShopStatsService } from './shop-stats.service';
@@ -50,6 +51,7 @@ import { ShopVisitsService } from './shop-visits.service';
     ShopFollowUpService,
     ShopVisitsService,
     ShopStatsService,
+    ShopSavedDetailsService,
     ShopShoppersService,
     ShopCustomersService,
     ShopScheduler,

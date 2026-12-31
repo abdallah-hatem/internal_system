@@ -1,10 +1,11 @@
-import { EGYPT_GOVERNORATES } from '@sf/shared';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Icon } from '@/components/ui/icons';
 import { ActiveOrder, GuestLink, OrderList, SignOut } from '@/components/shop/account-actions';
+import { SavedAddress } from '@/components/shop/saved-address';
 import { SignIn } from '@/components/shop/sign-in';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
+import { api } from '@/lib/api';
 import { currentShopper, historyFor } from '@/lib/shop-auth';
 
 export const dynamic = 'force-dynamic';
@@ -19,13 +20,11 @@ export default async function Account({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('account');
-  const perf = await getTranslations('performance');
   const query = await searchParams;
   const shopper = await currentShopper();
-  const history = shopper && await historyFor(shopper);
+  const [history, config] = shopper ? await Promise.all([historyFor(shopper), api.config().catch(() => null)]) : [null, null];
 
   const delivery = history?.delivery;
-  const area = EGYPT_GOVERNORATES.find(g => g.code === delivery?.governorate);
   const name = shopper?.name || delivery?.name || shopper?.email;
   return (
     <div className="wrap account-page">
@@ -45,16 +44,13 @@ export default async function Account({ params, searchParams }: Props) {
             </div>
             <SignOut />
           </div>
+          {history && <SavedAddress key={shopper.sid} saved={{ delivery: history.delivery, kept: history.kept }} fees={config?.deliveryFees ?? []} sid={shopper.sid}
+            name={shopper.name} updates={shopper.email || delivery?.email || ''} />}
           <section className="card">
             <h2 className="card-h"><Icon name="box" />{t('orders')}</h2>
             {!history ? <p role="alert">{t('historyError')}</p> : history.orders.length ?
               <OrderList orders={history.orders} /> : <p className="lead">{t('empty')}</p>}
           </section>
-          {delivery && <section className="only-ph card delivery-card">
-            <h2><Icon name="pin" />{perf('last')}</h2>
-            <p><bdi>{[delivery.line, delivery.city, area?.[locale]].filter(Boolean).join(locale === 'ar' ? '، ' : ', ')}</bdi></p>
-            {delivery.email && <><h2><Icon name="info" />{perf('updates')}</h2><p><bdi>{delivery.email}</bdi></p></>}
-          </section>}
           <div className="only-ph"><SignOut /></div>
           <Link href="/products" className="btn btn-red justify-self-start">{t('browse')}</Link>
         </div>

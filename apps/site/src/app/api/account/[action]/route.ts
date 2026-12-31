@@ -49,8 +49,9 @@ async function handle(req: NextRequest, context: Context) {
   if (action === 'ticket') {
     const shopper = await unseal<Shopper>(req.cookies.get(sessionName)?.value, 'session');
     const key = req.headers.get('x-checkout-key') ?? '';
-    if (!shopper || shopper.sid !== req.headers.get('x-shop-session') || !/^[a-f0-9-]{36}$/i.test(key)) return refusal();
-    return NextResponse.json({ ticket: await ticket(shopper, 'checkout:' + key) }, { headers });
+    const details = req.headers.get('x-ticket-for') === 'details';
+    if (!shopper || shopper.sid !== req.headers.get('x-shop-session') || (!details && !/^[a-f0-9-]{36}$/i.test(key))) return refusal();
+    return NextResponse.json({ ticket: await ticket(shopper, details ? 'details' : 'checkout:' + key) }, { headers });
   }
   const provider = params.get('provider');
   if (action !== 'start' || (provider !== 'google' && provider !== 'apple')) return refusal();

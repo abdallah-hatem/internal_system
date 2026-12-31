@@ -1,0 +1,20 @@
+.saved-address { min-width: 0; }
+.saved-address .card-h h2 { margin-inline-end: auto; outline: none; }
+.saved-address .card-h:not(:last-child) { margin-bottom: 6px; }
+.saved-address .card-h button,
+.saved-remove { min-height: 44px; color: var(--redtx); font-size: 14px; font-weight: 750; }
+/* Tall enough for a thumb, and no gap under it for the eye. */
+.saved-remove { margin-bottom: -12px; }
+.saved-address > p { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.saved-address > p:not(:has(strong)) { color: var(--fg2); }
+.saved-address form { margin-top: 12px; }
+.saved-address .delivery-map + .fld { margin-top: 14px; }
+.saved-address .shop-select > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-ask { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.saved-ask > p { grid-column: 1 / -1; font-weight: 700; }
+.saved-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.saved-actions .btn, .saved-ask .btn { width: 100%; min-height: 50px; padding-inline: 10px; }
+form > .notice + .saved-actions { margin-top: 12px; }
+@media (min-width: 900px) {
+  .saved-actions, .saved-ask { max-width: 420px; }
+}

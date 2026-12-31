@@ -29,6 +29,7 @@ import { isRefusal } from '../../common/api-error';
 import { SHOP_PROOF_MAX_BYTES } from '../../shared-contract/shop';
 import { SHOP_VISIT_HEADER } from '../../shared-contract/shop-stats';
 import { shopperFor } from './shop-identity';
+import { ShopSavedDetailsService } from './shop-saved-details.service';
 import { ShopShoppersService } from './shop-shoppers.service';
 import { apiBase } from './api-base';
 import { ProofSizeInterceptor } from './proof-size.interceptor';
@@ -57,6 +58,7 @@ export class ShopPublicController {
     private confirm: ShopConfirmService,
     private visits: ShopVisitsService,
     private shoppers: ShopShoppersService,
+    private savedDetails: ShopSavedDetailsService,
   ) {}
 
   @Get('banners/:id')
@@ -118,6 +120,44 @@ export class ShopPublicController {
     );
     await this.shoppers.seen(shopper);
     return { data: await this.orders.history(shopper.id) };
+  }
+
+  /** POST, not PUT and DELETE: the gateway in front of the store lets nothing else through (deploy/contabo/gate.mjs). */
+  @Post('account/details')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @RateLimit(20, TEN_MINUTES)
+  @ApiOperation({ summary: 'Keep delivery details for the next order' })
+  async saveDetails(@Body() body: unknown, @Req() req: Request) {
+    const who = this.owner(req);
+    await this.savedDetails.save(who, body);
+    return this.nextDelivery(who.id);
+  }
+
+  @Post('account/details/remove')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @RateLimit(20, TEN_MINUTES)
+  @ApiOperation({ summary: 'Remove the delivery details kept' })
+  async removeDetails(@Req() req: Request) {
+    const who = this.owner(req);
+    await this.savedDetails.remove(who);
+    return this.nextDelivery(who.id);
+  }
+
+  /** What their next checkout opens with: theirs, or once removed the last order's again. */
+  private async nextDelivery(shopper: string) {
+    const { delivery, kept } = await this.orders.history(shopper);
+    return { data: { delivery, kept } };
+  }
+
+  /** Whose details: only ever the ticket says it, never the body. A ticket for reading or for an order does not do. */
+  private owner(req: Request) {
+    return shopperFor(
+      req.get('x-shop-ticket'),
+      'details',
+      this.config.get('SHOP_TICKET_SECRET'),
+    );
   }
 
   /** 201 for a new order; 200 with the same order when the idempotency key already placed one. */

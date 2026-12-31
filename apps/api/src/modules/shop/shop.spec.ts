@@ -979,6 +979,7 @@ describe('RateLimitGuard', () => {
           {} as never,
           {} as never,
           {} as never,
+          {} as never,
         );
         await expect(
           controller.place({}, req as never, {} as never),

@@ -470,43 +470,54 @@ export class ShopOrdersService {
 
   // Never infer ownership from phone or email. A retry cannot claim a guest order.
   async history(shopper: string) {
-    const orders = await this.prisma.shopOrder.findMany({
-      where: { owner: { shopper } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: 50,
-      select: {
-        number: true,
-        createdAt: true,
-        total: true,
-        status: true,
-        buyerName: true,
-        buyerPhone: true,
-        buyerEmail: true,
-        governorate: true,
-        city: true,
-        addressLine: true,
-        addressNotes: true,
-        deliveryLatitude: true,
-        deliveryLongitude: true,
-      },
-    });
+    const [orders, kept] = await Promise.all([
+      this.prisma.shopOrder.findMany({
+        where: { owner: { shopper } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 50,
+        select: {
+          number: true,
+          createdAt: true,
+          total: true,
+          status: true,
+          buyerName: true,
+          buyerPhone: true,
+          buyerEmail: true,
+          governorate: true,
+          city: true,
+          addressLine: true,
+          addressNotes: true,
+          deliveryLatitude: true,
+          deliveryLongitude: true,
+        },
+      }),
+      this.prisma.shopSavedDetails.findUnique({
+        where: { shopperId: shopper },
+      }),
+    ]);
+    // What they saved in their account wins over where the last order went (§24, 2026-12-31).
     const last = orders[0];
+    const to =
+      kept ??
+      (last && { ...last, name: last.buyerName, phone: last.buyerPhone });
     return {
-      delivery: last
+      delivery: to
         ? {
-            name: last.buyerName,
-            phone: last.buyerPhone,
-            email: last.buyerEmail ?? '',
-            governorate: last.governorate,
-            city: last.city,
-            line: last.addressLine,
-            notes: last.addressNotes ?? '',
+            name: to.name,
+            phone: to.phone,
+            email: last?.buyerEmail ?? '',
+            governorate: to.governorate,
+            city: to.city,
+            line: to.addressLine,
+            notes: to.addressNotes ?? '',
             pin:
-              last.deliveryLatitude === null || last.deliveryLongitude === null
+              to.deliveryLatitude === null || to.deliveryLongitude === null
                 ? null
-                : { lat: last.deliveryLatitude, lng: last.deliveryLongitude },
+                : { lat: to.deliveryLatitude, lng: to.deliveryLongitude },
           }
         : null,
+      /** Whether they saved those themselves, or they are the last order's. */
+      kept: !!kept,
       orders: orders.map((o) => ({
         number: o.number,
         phone: o.buyerPhone,

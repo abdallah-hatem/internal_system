@@ -1,4 +1,4 @@
-import { createShopOrderSchema, shopConfirmAnswerSchema, type CreateShopOrder, type DeliveryPin, type ShopPaymentMethod } from '@sf/shared';
+import { createShopOrderSchema, shopConfirmAnswerSchema, shopSavedDetailsSchema, type CreateShopOrder, type DeliveryPin, type ShopPaymentMethod, type ShopSavedDetails } from '@sf/shared';
 import type { CartLine } from './cart';
 
 export type CheckoutField = 'name' | 'phone' | 'governorate' | 'city' | 'line' | 'notes' | 'email' | 'paymentMethod' | 'lines';
@@ -34,7 +34,8 @@ const FIELD_OF: Record<string, CheckoutField> = {
   paymentMethod: 'paymentMethod',
 };
 
-export type CheckoutResult = { ok: true; order: CreateShopOrder } | { ok: false; errors: Partial<Record<CheckoutField, FieldMessage>> };
+type FieldErrors = Partial<Record<CheckoutField, FieldMessage>>;
+export type CheckoutResult = { ok: true; order: CreateShopOrder } | { ok: false; errors: FieldErrors };
 
 /**
  * Builds the order and checks it with the contract's own schema
@@ -57,16 +58,31 @@ export function buildOrder(input: CheckoutInput, lines: CartLine[], idempotencyK
     return { ok: true, order: parsed.data };
   }
 
-  const errors: Partial<Record<CheckoutField, FieldMessage>> = {};
-  for (const issue of parsed.error.issues) {
+  const errors = errorsOf(parsed.error.issues, input);
+  if (signedIn && !input.email.trim()) errors.email = 'required';
+  return { ok: false, errors };
+}
+
+/** The first broken rule of each field. */
+function errorsOf(issues: { path: PropertyKey[]; code: string }[], input: CheckoutInput): FieldErrors {
+  const errors: FieldErrors = {};
+  for (const issue of issues) {
     const path = issue.path.map(String);
     const key = path.slice(0, 2).join('.');
     const field: CheckoutField | undefined = FIELD_OF[key] ?? FIELD_OF[path[0] ?? ''] ?? (path[0] === 'lines' ? 'lines' : undefined);
     if (!field || errors[field]) continue;
     errors[field] = messageFor(field, issue.code, input);
   }
-  if (signedIn && !input.email.trim()) errors.email = 'required';
-  return { ok: false, errors };
+  return errors;
+}
+
+/** What is kept in an account: the delivery part of an order, by the same rules and with the same words. */
+export function buildDetails(input: CheckoutInput): { ok: true; details: ShopSavedDetails } | { ok: false; errors: FieldErrors } {
+  const parsed = shopSavedDetailsSchema.safeParse({
+    buyer: { name: input.name, phone: input.phone },
+    address: { governorate: input.governorate, city: input.city, line: input.line, notes: input.notes.trim() ? input.notes : undefined },
+  });
+  return parsed.success ? { ok: true, details: parsed.data } : { ok: false, errors: errorsOf(parsed.error.issues, input) };
 }
 
 export type AddressErrors = Partial<Record<'city' | 'line' | 'notes', FieldMessage>>;

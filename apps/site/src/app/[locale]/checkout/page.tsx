@@ -45,7 +45,7 @@ export default async function CheckoutPage({ params }: Props) {
           <Icon name="user" className="shrink-0 text-3xl text-red-tx" />
           <div className="min-w-0">
             <strong>{shopper ? <bdi>{shopper.email || a('title')}</bdi> : <><span className="only-desk">{a('checkout')}</span><span className="only-ph">{a('asGuest')}</span></>}</strong>
-            <p className="text-sm text-mut">{!shopper ? a('checkoutLead') : history?.delivery ? a('saved') :
+            <p className="text-sm text-mut">{!shopper ? a('checkoutLead') : history?.delivery ? a(history.kept ? 'savedMine' : 'saved') :
               a('signed', { provider: shopper.provider === 'apple' ? 'Apple' : 'Google' })}</p>
           </div>
         </div>
