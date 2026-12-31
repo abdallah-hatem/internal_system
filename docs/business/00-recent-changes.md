@@ -13,6 +13,10 @@ Previously updated 2026-12-01 (§8, §1, §9: a cycle's remainder — settle the
 
 ---
 
+**A refresh of the store moves nothing** — 2026-12-31, owner ("when i refresh store there is a split second flash layout
+shift thats not acceptable"). The header's search box and language switch, the countdown's boxes and the cart's totals are in
+their final place from the first moment the page is drawn (§24).
+
 **The store opens before ordering does** — 2026-12-31, owner ("launch the prod store right now but close ordering until
 1/1 with timer countdown, the timer does not allow ordering but it self either i will"). Browsing and ordering are two
 switches. While the shop takes no orders, the office can name an **opening day**: the store counts down to the start of that

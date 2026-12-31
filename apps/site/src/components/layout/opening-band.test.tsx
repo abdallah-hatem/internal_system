@@ -104,4 +104,58 @@ describe('the countdown to the opening', () => {
     expect(html.match(/--/g)).toHaveLength(4);
     expect(html).not.toMatch(/>\d\d</);
   });
+
+  /** The page as the server sends it, with its own script run where it stands, before React has started. */
+  const beforeReact = (locale: 'en' | 'ar', opensAt = OPENS) => {
+    const box = document.createElement('div');
+    box.innerHTML = renderToString(<NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone="Africa/Cairo"><OpeningBand opensAt={opensAt} /></NextIntlClientProvider>);
+    document.body.append(box);
+    const script = box.querySelector('script')!;
+    Object.defineProperty(document, 'currentScript', { value: script, configurable: true });
+    new Function(script.textContent!)();
+    Reflect.deleteProperty(document, 'currentScript');
+    const band = box.querySelector<HTMLElement>('.opening-band')!;
+    const shown = () => ({ phase: band.dataset.phase, title: band.querySelector('.opening-title')!.textContent, boxes: [...band.querySelectorAll('.opening-clock > span')].map((e) => e.textContent) });
+    return { box, band, shown };
+  };
+  const byReact = (locale: 'en' | 'ar') => {
+    const { container, unmount } = renderIntl(<OpeningBand opensAt={OPENS} />, locale);
+    const band = container.querySelector<HTMLElement>('.opening-band')!;
+    const got = { phase: band.dataset.phase, title: band.querySelector('.opening-title')!.textContent, boxes: [...band.querySelectorAll('.opening-clock > span')].map((e) => e.textContent) };
+    unmount();
+    return got;
+  };
+
+  it.each([
+    ['a day and more', '2026-12-29T19:57:58.000Z'],
+    ['one of each', '2026-12-30T20:58:59.000Z'],
+    ['the last day', '2026-12-31T08:28:57.000Z'],
+    ['the last second', '2026-12-31T21:59:59.000Z'],
+    ['nothing left', '2026-12-31T22:00:00.000Z'],
+    ['past it', '2027-01-03T10:00:00.000Z'],
+  ])('is drawn right the first time, so a refresh moves nothing: %s', (_, now) => {
+    for (const locale of ['en', 'ar'] as const) {
+      at(now);
+      const { box, shown } = beforeReact(locale);
+      const first = shown();
+      const react = byReact(locale);
+      expect(first.phase).toBe(react.phase);
+      expect(first.title).toBe(react.title);
+      // The last day's box of days is still in the page, and hidden by `data-phase`; at zero the whole clock is.
+      if (react.phase !== 'over') expect(first.boxes.slice(-react.boxes.length)).toEqual(react.boxes);
+      box.remove();
+    }
+  });
+
+  it('counts on until React has the band, then leaves it alone', () => {
+    at('2026-12-31T21:59:50.000Z');
+    const { box, band, shown } = beforeReact('en');
+    expect(shown().boxes.at(-1)).toBe('10seconds');
+    pass(1000);
+    expect(shown().boxes.at(-1)).toBe('09seconds');
+    band.setAttribute('data-live', '');
+    pass(3000);
+    expect(shown().boxes.at(-1)).toBe('09seconds');
+    box.remove();
+  });
 });

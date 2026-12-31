@@ -2,12 +2,13 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useSyncExternalStore } from 'react';
+import { InlineScript } from '@/components/layout/inline-script';
 import { usePathname, useRouter } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { formatOpeningDay } from '@/lib/dates';
+import { OPENING_UNITS, openingLeft, openingScript, type OpeningUnit } from '@/lib/opening-script';
 import './opening-band.css';
 
-const UNITS = ['days', 'hours', 'minutes', 'seconds'] as const;
 /** How often a page left open past the end asks whether the shop has opened. */
 const ASK_AGAIN_MS = 60_000;
 
@@ -15,6 +16,8 @@ const everySecond = (tick: () => void) => {
   const timer = setInterval(tick, 1000);
   return () => clearInterval(timer);
 };
+/** Each form of a unit's word on its own line, never drawn: the place is the widest one's, so 1 second is as wide as 2 seconds. */
+const widest = (word: (count: number) => string) => [...new Set([1, 2, 3, 11].map(word))].join('\n');
 const seconds = () => Math.floor(Date.now() / 1000);
 
 /**
@@ -26,10 +29,11 @@ export function OpeningBand({ opensAt }: { opensAt: string }) {
   const locale = useLocale() as Locale;
   const home = usePathname() === '/';
   const { refresh } = useRouter();
-  // The server does not know when the page is read, so the figures wait for the browser.
+  // The server does not know when the page is read: until React counts, the script below does.
   const now = useSyncExternalStore(everySecond, seconds, () => null);
-  const left = now === null ? null : Math.max(0, Math.ceil(Date.parse(opensAt) / 1000) - now);
-  const over = left === 0;
+  const left = now === null ? null : openingLeft(Math.ceil(Date.parse(opensAt) / 1000) - now);
+  const over = left?.phase === 'over';
+  const word = (unit: OpeningUnit) => (count: number) => t(`units.${unit}`, { count });
 
   useEffect(() => {
     if (!over) return;
@@ -39,28 +43,29 @@ export function OpeningBand({ opensAt }: { opensAt: string }) {
     return () => clearInterval(timer);
   }, [over, refresh]);
 
-  const parts = left === null ? null : [Math.floor(left / 86_400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
+  // `suppressHydrationWarning`: what the script wrote stands until React's own first figure, which is the same.
   return (
-    <section className={home ? 'opening-band big' : 'opening-band'} aria-label={t('openingLabel')}>
+    <section className={home ? 'opening-band big' : 'opening-band'} aria-label={t('openingLabel')} data-phase={left?.phase} data-live={left ? '' : undefined} suppressHydrationWarning>
       <div className="wrap">
         <div className="opening-words">
-          <p className="opening-title">{over ? t('opensSoon') : t('opensOn', { day: formatOpeningDay(opensAt, locale) })}</p>
+          <p className="opening-title" suppressHydrationWarning>{over ? t('opensSoon') : t('opensOn', { day: formatOpeningDay(opensAt, locale) })}</p>
           {home && <p className="opening-lead">{t('openingLead')}</p>}
         </div>
         {!over && (
           <div className="opening-clock" role="timer" aria-live="off">
-            {UNITS.map((unit, i) =>
-              // The last day needs no zero days; until the browser counts, the place is kept.
-              unit === 'days' && parts && parts[0] === 0 ? null : (
+            {OPENING_UNITS.map((unit, i) =>
+              // The last day needs no zero days.
+              unit === 'days' && left?.phase === 'last-day' ? null : (
                 <span key={unit}>
-                  <b className="num">{parts ? String(parts[i]).padStart(2, '0') : '--'}</b>
-                  <i>{t(`units.${unit}`, { count: parts?.[i] ?? 0 })}</i>
+                  <b className="num" suppressHydrationWarning>{left ? String(left.parts[i]).padStart(2, '0') : '--'}</b>
+                  <i data-widest={widest(word(unit))} suppressHydrationWarning>{word(unit)(left?.parts[i] ?? 0)}</i>
                 </span>
               ),
             )}
           </div>
         )}
       </div>
+      {!left && <InlineScript code={openingScript({ opensAt, locale, soon: t('opensSoon'), words: { days: word('days'), hours: word('hours'), minutes: word('minutes'), seconds: word('seconds') } })} />}
     </section>
   );
 }

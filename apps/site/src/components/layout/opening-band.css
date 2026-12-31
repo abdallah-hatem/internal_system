@@ -5,8 +5,11 @@
 .opening-lead { margin-top: 4px; font-size: 15px; font-weight: 600; line-height: 1.5; }
 .opening-clock { flex: none; display: flex; gap: 10px; }
 .opening-clock > span { display: flex; align-items: baseline; gap: 3px; }
-.opening-clock b { min-width: 2ch; font: 800 19px/1 var(--fig); text-align: center; }
+.opening-clock b { min-width: 2.25ch; font: 800 19px/1 var(--fig); text-align: center; }
 .opening-clock i { font: 700 12px/1 var(--ui); font-style: normal; }
+.opening-clock i::after { content: attr(data-widest); display: block; height: 0; overflow: hidden; white-space: pre; visibility: hidden; }
+/* Set before the first paint (lib/opening-script.ts), where the last day's box and the clock at zero are still in the page. */
+.opening-band[data-phase="last-day"] .opening-clock > span:nth-last-child(4), .opening-band[data-phase="over"] .opening-clock { display: none; }
 /* One line on a phone: the words of the units go, the order says them. */
 @media (max-width: 599.98px) {
   .opening-band:not(.big) .opening-clock { gap: 0; }
@@ -14,6 +17,7 @@
   .opening-band:not(.big) .opening-clock { direction: ltr; }
   .opening-band:not(.big) .opening-clock > span { gap: 0; }
   .opening-band:not(.big) .opening-clock > span + span::before { content: ":"; width: 9px; font: 800 17px/1 var(--fig); text-align: center; }
+  .opening-band[data-phase="last-day"]:not(.big) .opening-clock > span:nth-last-child(3)::before { content: none; }
 }
 
 .big.opening-band .wrap { flex-direction: column; align-items: stretch; justify-content: center; gap: 14px; padding-block: 18px 20px; }

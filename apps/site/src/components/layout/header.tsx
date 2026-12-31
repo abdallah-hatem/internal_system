@@ -4,7 +4,7 @@ import { Link } from '@/i18n/navigation';
 import { Icon } from '@/components/ui/icons';
 import { WORDMARK } from '@/lib/drawn-words';
 import { HeaderNav } from './header-nav';
-import { SearchBox } from './header-search';
+import { SearchBox, SearchBoxAhead } from './header-search';
 import { LangSwitch } from './lang-switch';
 import { MobileMenu } from './mobile-menu';
 import { ThemeSwitch } from './theme-switch';
@@ -29,7 +29,7 @@ export async function Header({ whatsapp = '', brand, minimal = false }: { whatsa
           {!minimal && <HeaderNav whatsapp={whatsapp} />}
           <div className="hd-tools">
             {!minimal && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<SearchBoxAhead variant="header" />}>
                 <SearchBox variant="header" />
               </Suspense>
             )}

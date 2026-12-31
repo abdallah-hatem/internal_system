@@ -329,6 +329,10 @@ From the phone audit (2026-12-24); the details are GUESS.
 
 ### Placing an order
 
+- **Nothing jumps when a page is opened or refreshed — DECIDED 2026-12-31** (owner: "a split second flash layout shift thats
+  not acceptable, put skeleton or anything with the same exact sizes"). What is not known yet keeps its exact place, or is
+  right the first time: the search box is in the page before it is awake (and keeps what was typed), the countdown shows the
+  real time left at once, and the cart's totals wait until the rows above them are known.
 - **Browsing and ordering are two switches — DECIDED 2026-12-31** (owner: "launch the prod store right now but close ordering
   until 1/1 with timer countdown, the timer does not allow ordering but it self either i will").
   - **Ordering** is the office's: Website CMS → Shop → "The shop takes new orders". Off, everything can be looked at and put in

@@ -8,6 +8,9 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 @custom-variant light (&:where([data-theme=light], [data-theme=light] *));
 
+/* React's mark for a part still to come. A rule for every child (`.x > *`) would draw it, and the page jumps when it goes. */
+template { display: none !important; }
+
 /* Semantic tokens → Tailwind names (bg-panel, text-mut, border-line, …). Values live in tokens.css, for both themes. */
 @theme inline {
   --color-void: var(--void);

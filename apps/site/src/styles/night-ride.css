@@ -55,12 +55,13 @@ html[lang="en"] .money .cur { font-family: var(--latin); }
   display: inline-flex; flex: none; align-items: center; padding-inline: 3px;
   height: 44px; background: var(--panel); border: 1px solid var(--line); border-radius: 24px;
 }
-.lang > * {
+/* Not a bare "*": while a page wakes, React keeps a <template> in here, and drawn it is a third button. */
+.lang > :is(a, span) {
   position: relative; isolation: isolate; display: grid; place-items: center;
   width: 46px; height: 44px; border-radius: 22px; color: var(--fg2); font: 800 13px/1 var(--ff-lang-en), sans-serif;
 }
 .lang > [lang="ar"] { font: 800 14px/1 var(--ff-lang-ar), sans-serif; }
-.lang > *::before { content: ""; position: absolute; inset: 5px 0; border-radius: inherit; z-index: -1; }
+.lang > :is(a, span)::before { content: ""; position: absolute; inset: 5px 0; border-radius: inherit; z-index: -1; }
 .lang [aria-current] { color: var(--on-red); }
 .lang [aria-current]::before { background: var(--red-fill); box-shadow: 0 2px 6px var(--glow-soft); }
 @media (hover: hover) { .lang a:hover::before { background: var(--line); } }
@@ -429,6 +430,8 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 
 /* ───────────── FORMS / CHECKOUT ───────────── */
 .co { display: grid; gap: 14px; padding-bottom: 30px; margin-top: 16px; }
+/* What these pages hold arrives after them: the footer waits below the screen, so it is never seen to jump. `lvh`: a phone's address bar coming and going moves nothing. */
+.catalogue, .cart-page, .checkout-page { min-height: 100lvh; }
 .fld { display: block; margin-bottom: 14px; }
 .fld > .lbl { display: block; font-size: 14px; font-weight: 700; color: var(--fg3); margin-bottom: 6px; }
 .fld > .lbl small { font-weight: 600; color: var(--mut); font-size: 13px; }
@@ -495,6 +498,8 @@ html[lang="ar"] .stage .view { font: 700 12px var(--ui); letter-spacing: 0; dire
 .line .pc-art { width: 60px; height: 60px; }
 .line h3 { font-size: 15px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
 .line .stock { font-size: 12px; margin-top: 2px; }
+/* As tall as a row with its product in it: name, stock, Remove. */
+.shop-loading .line > .grid { min-height: 88px; align-content: center; }
 .line .end { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .line .money { font-size: 22px; }
 .line .rm { display: block; font-size: 13px; color: var(--mut); background: none; border: 0; text-decoration: underline; min-height: 44px; min-width: 44px; padding-inline: 4px; }

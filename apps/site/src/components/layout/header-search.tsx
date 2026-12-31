@@ -1,7 +1,7 @@
 'use client';
 
-import { startTransition, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { startTransition, createContext, useContext, useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Icon } from '@/components/ui/icons';
 import { ProductSuggestions } from './product-suggestions';
@@ -94,9 +94,58 @@ export function useCatalogueSearch() {
   return { value, edit, navigate, inline, home, term: params.get('search') ?? '' };
 }
 
-export function SearchBox({ variant }: { variant: 'header' | 'hero' | 'catalogue' }) {
+type Variant = 'header' | 'hero' | 'catalogue';
+const fieldId = (variant: Variant) => `search-${variant}`;
+
+/** The button and the field: the same ones before the page is awake and after, so nothing moves or changes when it wakes. */
+function SearchFields({ variant, ...field }: { variant: Variant } & ComponentProps<'input'>) {
   const t = useTranslations('nav');
+  return (
+    <>
+      <button type="submit" className="srch-btn" aria-label={t('search')}>
+        <Icon name="search" weight="bold" />
+      </button>
+      <label className="sr-only" htmlFor={fieldId(variant)}>
+        {t('search')}
+      </label>
+      <input
+        {...field}
+        id={fieldId(variant)}
+        name="search"
+        type="search"
+        enterKeyHint="search"
+        maxLength={80}
+        placeholder={t('searchPlaceholder')}
+        autoComplete="off"
+      />
+    </>
+  );
+}
+
+const boxClass = (variant: Variant) => (variant === 'header' ? 'hd-search' : 'h-srch');
+
+/**
+ * The box as a ready-made page carries it: such a page is the same for everyone, so it cannot say what this address
+ * searches for. It is a plain form, and works before anything is awake; SearchBox then takes its place.
+ */
+export function SearchBoxAhead({ variant }: { variant: Variant }) {
+  const locale = useLocale();
+  return (
+    <form role="search" className={boxClass(variant)} action={`/${locale}/products`}>
+      <SearchFields variant={variant} />
+    </form>
+  );
+}
+
+/** What somebody was already typing in the box this one takes the place of. */
+function typedAhead(variant: Variant) {
+  const box = typeof document === 'undefined' ? null : document.getElementById(fieldId(variant));
+  return box instanceof HTMLInputElement ? { text: box.value, held: box === document.activeElement } : null;
+}
+
+export function SearchBox({ variant }: { variant: Variant }) {
   const { value, edit, navigate, inline, home, term } = useCatalogueSearch();
+  const [ahead] = useState(() => typedAhead(variant));
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const show = home && open && !!term && term === value.trim();
@@ -108,10 +157,18 @@ export function SearchBox({ variant }: { variant: 'header' | 'hero' | 'catalogue
     });
   }
 
+  const takeOver = useEffectEvent(() => {
+    if (!ahead) return;
+    if (ahead.held) input.current?.focus({ preventScroll: true });
+    if (ahead.text.trim() && ahead.text !== value) schedule(ahead.text);
+  });
+  // Before the next paint: the letters are never seen to go.
+  useEffect(() => queueMicrotask(() => takeOver()), []);
+
   return (
     <form
       role="search"
-      className={variant === 'header' ? 'hd-search' : 'h-srch'}
+      className={boxClass(variant)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
@@ -142,22 +199,12 @@ export function SearchBox({ variant }: { variant: 'header' | 'hero' | 'catalogue
         navigate(value);
       }}
     >
-      <button type="submit" className="srch-btn" aria-label={t('search')}>
-        <Icon name="search" weight="bold" />
-      </button>
-      <label className="sr-only" htmlFor={`search-${variant}`}>
-        {t('search')}
-      </label>
-      <input
+      <SearchFields
+        variant={variant}
         ref={input}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
         aria-controls={show ? 'home-matches' : undefined}
-        id={`search-${variant}`}
-        name="search"
-        type="search"
-        enterKeyHint="search"
-        maxLength={80}
         value={value}
         onChange={(e) => {
           if ((e.nativeEvent as InputEvent).isComposing) {
@@ -165,8 +212,6 @@ export function SearchBox({ variant }: { variant: 'header' | 'hero' | 'catalogue
           } else schedule(e.currentTarget.value);
         }}
         onCompositionEnd={(e) => schedule(e.currentTarget.value)}
-        placeholder={t('searchPlaceholder')}
-        autoComplete="off"
       />
       {show && <ProductSuggestions key={term} term={term} />}
     </form>

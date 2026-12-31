@@ -35,7 +35,7 @@ export function CartView({ config }: { config: Pick<ShopConfig, 'freeDeliveryFro
   };
 
   return (
-    <div className="co cart-view">
+    <div className="co cart-view" data-loading={loading || undefined}>
       <div className="card" ref={list}>
         <div className="card-h">
           <Icon name="cart" />

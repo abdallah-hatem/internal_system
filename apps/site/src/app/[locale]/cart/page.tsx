@@ -18,7 +18,7 @@ export default async function CartPage({ params }: Props) {
   const t = await getTranslations('cart');
   const config = await api.config({ revalidate: 60 });
   return (
-    <div className="wrap">
+    <div className="wrap cart-page">
       <h1 className="disp page-h pt-4">{t('title')}</h1>
       <CartView config={config} />
     </div>
