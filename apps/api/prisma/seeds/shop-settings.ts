@@ -117,6 +117,7 @@ We count visits, the pages opened, the buttons pressed, the words searched for, 
 
 How long we keep it
 We keep order records for our accounts and for returns.
+If you sign in, we keep your name and email, and the delivery details you save in your account. You can change or remove those details on your account page.
 
 Your choice
 Message us to see your data, correct it or ask us to delete it. We delete what we are not required to keep.`,
@@ -145,6 +146,7 @@ Message us to see your data, correct it or ask us to delete it. We delete what w
 
 مدة الاحتفاظ بالبيانات
 نحتفظ بسجلات الطلبات من أجل حساباتنا ومن أجل الإرجاع.
+إذا سجّلت الدخول، نحتفظ باسمك وبريدك الإلكتروني وببيانات التوصيل التي تحفظها في حسابك. ويمكنك تعديل هذه البيانات أو حذفها من صفحة حسابك.
 
 اختيارك
 راسلنا للاطلاع على بياناتك أو تصحيحها أو طلب حذفها. ونحذف كل ما لسنا ملزمين بالاحتفاظ به.`,
@@ -301,6 +303,18 @@ export const PAGES_EARLIER: Partial<
 /** The same pages, as they said it before: one change at a time, the newest first. */
 const asItWas: Partial<Record<keyof typeof SHOP_PAGES, string>> = {};
 for (const [page, now, before] of [
+  [
+    'privacyEn',
+    `We keep order records for our accounts and for returns.
+If you sign in, we keep your name and email, and the delivery details you save in your account. You can change or remove those details on your account page.`,
+    'We keep order records for our accounts and for returns.',
+  ],
+  [
+    'privacyAr',
+    `نحتفظ بسجلات الطلبات من أجل حساباتنا ومن أجل الإرجاع.
+إذا سجّلت الدخول، نحتفظ باسمك وبريدك الإلكتروني وببيانات التوصيل التي تحفظها في حسابك. ويمكنك تعديل هذه البيانات أو حذفها من صفحة حسابك.`,
+    'نحتفظ بسجلات الطلبات من أجل حساباتنا ومن أجل الإرجاع.',
+  ],
   [
     'privacyEn',
     `We use no advertising cookies, and nothing follows you to other sites.

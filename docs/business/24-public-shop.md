@@ -677,6 +677,7 @@ orders). The numbers and the details are GUESS: `SHOP_MAX_WAITING`, `SHOP_NO_CAS
     - GUESS: Remove takes the saved ones away, and the last order's come back. The email is not part of it: it is the sign-in's.
     - Only the person signed in reads or changes them. A guest has none (their own device remembers the last order). The office
       does not see them: an order says where it goes. They go when the person is forgotten (13 months, above).
+    - The Privacy page says they are kept and can be changed or removed on the account page (owner, 2026-12-31: "yes ship it now").
     - Saving or removing them clears what was typed at the checkout in that tab, so two addresses are never mixed.
   - **Email** goes to the address saved at checkout through Resend's HTTP API when `SHOP_EMAIL_API_KEY` and `SHOP_EMAIL_FROM`
     are set (it needs the shop's domain); otherwise skipped and logged. An email failure never fails the action.
