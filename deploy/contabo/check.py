@@ -43,7 +43,8 @@ def check(host, path, expected, key=None, page=False, kept=False, seen=None):
             assert 'immutable' in cache
         elif host == store and is_open:
             # Asked for again each time: an old page would show an old price.
-            assert 'no-' in cache or 'max-age=0' in cache
+            # robots.txt apart: Cloudflare itself lets browsers keep that one for four hours.
+            assert 'no-' in cache or 'max-age=0' in cache or path == '/robots.txt'
         else:
             assert 'no-store' in cache
         if seen is not None:
