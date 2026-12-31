@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { BootScript } from '@/components/layout/boot-script';
 import { FontsAhead } from '@/components/layout/fonts';
 import { Footer } from '@/components/layout/footer';
@@ -69,9 +69,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body>
         <NextIntlClientProvider messages={messages}>
           <TapFeedback />
-          <Suspense>
-            <VisitCounter />
-          </Suspense>
+          <VisitCounter />
           {config.maintenanceMode ? (
             <>
               <Header brand={brand} minimal />

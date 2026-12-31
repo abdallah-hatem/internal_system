@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { shopVisitEventSchema, SHOP_STAT_BUTTONS } from '@sf/shared/shop-stats';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/lib/api';
 import { useCart } from '@/lib/cart';
@@ -14,8 +14,12 @@ import { ProofUpload } from '@/components/shop/proof-upload';
 import { VisitCounter } from './visit-counter';
 
 /** The checkout as a buyer fills it in, with counting on: what leaves the page about them (BUSINESS_LOGIC §25). */
-const where = { path: '/ar/checkout', query: '' };
-vi.mock('next/navigation', () => ({ usePathname: () => where.path, useSearchParams: () => new URLSearchParams(where.query) }));
+const where = { path: '/ar/checkout', query: '', asleep: false };
+vi.mock('next/navigation', () => ({ usePathname: () => where.path, useSearchParams: () => {
+  // A ready-made page, before React has reached the part that reads the address's search.
+  if (where.asleep) throw new Promise(() => {});
+  return new URLSearchParams(where.query);
+} }));
 vi.mock('@/i18n/navigation', async () => (await import('@/test/navigation-mock')).navigationMock);
 vi.mock('@/lib/api', async (orig) => {
   const real = await orig<typeof import('@/lib/api')>();
@@ -31,6 +35,7 @@ const ar = messages.ar;
 beforeEach(() => {
   bodies = [];
   where.path = '/ar/checkout';
+  where.asleep = false;
   Object.defineProperty(navigator, 'webdriver', { configurable: true, value: false });
   vi.stubGlobal('fetch', vi.fn((_: string, init: { body: string }) => {
     bodies.push(init.body);
@@ -106,4 +111,18 @@ it('every name on a button is one the office knows', () => {
     .flatMap((f) => [...readFileSync(path.join(src, f), 'utf8').matchAll(/(?:data-stat|\bstat)="([a-z_]+)"/g)].map((m) => m[1]!));
   expect(used.length).toBeGreaterThan(12);
   expect(used.filter((name) => !(SHOP_STAT_BUTTONS as readonly string[]).includes(name))).toEqual([]);
+});
+
+it('a product pressed at once is counted, before the part that reads the search is awake', async () => {
+  where.path = '/en';
+  where.asleep = true;
+  renderIntl(<Suspense fallback={null}><VisitCounter /></Suspense>, 'en');
+  const link = document.createElement('a');
+  link.href = '/en/p/y30-headset';
+  link.addEventListener('click', (e) => e.preventDefault());
+  document.body.append(link);
+  await userEvent.click(link);
+  leave();
+  link.remove();
+  expect(events().filter((e) => e.name === 'page' || e.name === 'button').map((e) => e.button ?? e.name)).toEqual(['page', 'open_product']);
 });

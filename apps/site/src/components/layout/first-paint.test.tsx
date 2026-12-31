@@ -38,8 +38,8 @@ describe('the page at its first paint', () => {
   });
 
   it('leaves no hole for a part that comes later: every Suspense says what stands in its place', () => {
-    // Draws nothing, now or later: it counts the visit.
-    const drawsNothing = /<Suspense>\s*<VisitCounter[^>]*\/>\s*<\/Suspense>/g;
+    // Draws nothing, now or later: it counts the visit (visit-counter.tsx).
+    const drawsNothing = /<Suspense fallback=\{null\}>\s*<ListAsked \/>\s*<\/Suspense>/g;
     const holes = files('src').filter((f) => /<Suspense(?![^>]*fallback=)|fallback=\{(null|undefined)\}/.test(readFileSync(f, 'utf8').replace(drawsNothing, '')));
     expect(holes).toEqual([]);
   });
