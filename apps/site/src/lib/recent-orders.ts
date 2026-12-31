@@ -45,7 +45,7 @@ export function recentOrders(now = Date.now()): RecentOrder[] {
  * first painted. It stands right after that place. recent-orders.test.ts holds the two to the same count.
  */
 export function savedOrdersScript(most: number): string {
-  return `(function(){try{var box=document.currentScript.previousElementSibling,all=JSON.parse(localStorage.getItem('${KEY}')||'[]'),seen=[];if(!Array.isArray(all))return;all.forEach(function(o){if(!o||typeof o.number!=='string'||typeof o.at!=='string'||!${SHOP_ORDER_NUMBER_RE}.test(o.number))return;var age=Date.now()-Date.parse(o.at);if(age>${-DAY}&&age<${KEEP_DAYS * DAY}&&seen.length<${KEEP}&&seen.indexOf(o.number)<0)seen.push(o.number);});var n=Math.min(seen.length,${most});if(!n)return;box.hidden=false;for(var i=0;i<n;i++)box.children[i].hidden=false;box.children[n-1].style.border='0';}catch(_){}})();`;
+  return `(function(){try{var box=document.currentScript.previousElementSibling,all=JSON.parse(localStorage.getItem('${KEY}')||'[]'),seen=[];if(!Array.isArray(all))return;all.forEach(function(o){if(!o||typeof o.number!=='string'||typeof o.at!=='string'||!${SHOP_ORDER_NUMBER_RE}.test(o.number))return;var age=Date.now()-Date.parse(o.at);if(age>${-DAY}&&age<${KEEP_DAYS * DAY}&&seen.length<${KEEP}&&seen.indexOf(o.number)<0)seen.push(o.number);});var n=Math.min(seen.length,${most});if(!n)return;box.hidden=false;for(var i=0;i<n;i++){box.children[i].querySelector('bdi').textContent=seen[i];box.children[i].hidden=false;}box.children[n-1].style.border='0';}catch(_){}})();`;
 }
 
 /** `placed` is the order's own day: opening an old one does not make it the last order. */

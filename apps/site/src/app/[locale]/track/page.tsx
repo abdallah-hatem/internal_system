@@ -4,6 +4,8 @@ import { Icon } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
 import { RecentOrders } from '@/components/shop/recent-orders';
 import { TrackForm } from '@/components/shop/track-form';
+import { FontsAhead } from '@/components/layout/fonts';
+import { fontsAhead } from '@/lib/fonts';
 import type { Locale } from '@/i18n/routing';
 import { trackText } from '@/lib/search-text';
 import { pageMeta } from '@/lib/seo';
@@ -23,6 +25,7 @@ export default async function TrackPage({ params }: Props) {
   const t = await getTranslations();
   return (
     <div className="wrap pb-16 lookup-page">
+      <FontsAhead files={fontsAhead.title(locale)} />
       <header className="perf-panel">
         <span className="only-ph perf-label"><Icon name="truck" />{t('nav.orders')}</span>
         <h1 className="disp page-h pt-4">{t('track.title')}</h1>

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { OrderView } from '@/components/shop/order-view';
+import { FontsAhead } from '@/components/layout/fonts';
+import { fontsAhead } from '@/lib/fonts';
 import type { Locale } from '@/i18n/routing';
 import { api } from '@/lib/api';
 
@@ -20,6 +22,7 @@ export default async function OrderPage({ params }: Props) {
   const config = await api.config();
   return (
     <div className="wrap order-wrap">
+      <FontsAhead files={fontsAhead.title(locale)} />
       <OrderView number={decodeURIComponent(number)} config={{ instapay: config.instapay, deliveryFees: config.deliveryFees, whatsappNumber: config.whatsappNumber, phoneNumber: config.phoneNumber, contactEmail: config.contactEmail }} />
     </div>
   );

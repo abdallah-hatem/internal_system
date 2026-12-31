@@ -169,11 +169,11 @@ describe('storage that is blocked or full never breaks a page', () => {
 /** Owner 2026-12-31: a refresh moves nothing. The script opens the list's place before React knows how many orders there are. */
 describe('the place kept for the list', () => {
   const opened = (most: number) => {
-    document.body.innerHTML = `<ul hidden>${'<li hidden></li>'.repeat(most)}</ul><script></script>`;
+    document.body.innerHTML = `<ul hidden>${'<li hidden><bdi>SF-0000000</bdi></li>'.repeat(most)}</ul><script></script>`;
     Object.defineProperty(document, 'currentScript', { value: document.querySelector('script'), configurable: true });
     new Function(savedOrdersScript(most))();
     Reflect.deleteProperty(document, 'currentScript');
-    return document.querySelector('ul')!.hidden ? 0 : document.querySelectorAll('li:not([hidden])').length;
+    return document.querySelector('ul')!.hidden ? [] : [...document.querySelectorAll('li:not([hidden]) bdi')].map((e) => e.textContent);
   };
   const o = (n: number, daysAgo = 1) => ({ number: `SF-000000${n}`, at: at(daysAgo) });
   it.each([
@@ -193,14 +193,15 @@ describe('the place kept for the list', () => {
       localStorage.clear();
       if (stored !== null) localStorage.setItem(KEY, JSON.stringify(stored));
       const place = opened(most);
-      expect(place).toBe(recentOrders(now).slice(0, most).length);
+      // The numbers too: one a little wider took a second line on a phone, and the form still moved by it.
+      expect(place).toEqual(recentOrders(now).slice(0, most).map((x) => x.number));
     }
   });
   it('keeps quiet when the device refuses, or holds what is no JSON', () => {
     vi.useFakeTimers({ now });
     localStorage.setItem(KEY, '{');
-    expect(opened(3)).toBe(0);
+    expect(opened(3)).toEqual([]);
     blocked();
-    expect(opened(3)).toBe(0);
+    expect(opened(3)).toEqual([]);
   });
 });

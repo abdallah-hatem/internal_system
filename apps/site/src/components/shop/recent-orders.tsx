@@ -32,7 +32,7 @@ function Row({ order, last }: { order: Pick<RecentOrder, 'number' | 'at'>; last:
   );
 }
 
-/** As wide as any order's: only its size is used. */
+/** The script writes the real number over it: a row of it could take a second line where the real one does not. */
 const SAMPLE = { number: 'SF-0000000', at: '2026-12-31T12:00:00.000Z' };
 
 /**

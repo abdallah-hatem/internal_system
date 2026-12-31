@@ -30,4 +30,6 @@ export const fontsAhead = {
   home: (locale: Locale) => [...PRICES, ...titles(locale), chakra600],
   list: () => PRICES,
   product: (locale: Locale) => [...PRICES, ...titles(locale)],
+  /** A page of a title and a form. Drawn once in a stand-in and once in its own font, the title took a line less and all below it rose. */
+  title: titles,
 };
