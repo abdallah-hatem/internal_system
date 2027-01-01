@@ -41,7 +41,7 @@ async function toCheckout(page: Page, phone: string, project: string, prefix: st
   await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
   // Cairo's seeded fee is 75; nothing is free below the (unset) threshold.
-  await expect(page.locator('.sum .tot .money')).toContainText('1,575.00');
+  await expect(page.locator('.sum .tot .money').filter({ visible: true })).toContainText('1,575.00');
 }
 
 // Check the partner's actual inbox, including the id the bell uses to open the order.

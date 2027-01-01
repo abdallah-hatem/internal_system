@@ -70,7 +70,7 @@ test('a rider buys a Y30 headset with InstaPay, in Arabic', async ({ page }, inf
   await page.getByLabel('المدينة / المنطقة').fill('مدينة نصر');
   await page.getByLabel('العنوان بالتفصيل').fill('12 شارع عباس العقاد، عمارة 4، الدور 3');
   // 3,000 of goods reaches the free-delivery threshold: total is the goods alone.
-  await expect(page.locator('.sum .tot .money')).toContainText('3,000.00');
+  await expect(page.locator('.sum .tot .money').filter({ visible: true })).toContainText('3,000.00');
   await advancePhone(page, 0);
   await expect(page.getByRole('radio', { name: /إنستاباي/ })).toBeChecked();
   await noOverflow(page);

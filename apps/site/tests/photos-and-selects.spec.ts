@@ -31,7 +31,7 @@ test('missing photos and catalog sorting', async ({ page }, info) => {
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/governorate-' + info.project.name + '.png' });
   await page.getByRole('option', { name: 'القاهرة', exact: true }).click();
   await expect(area).toContainText('القاهرة');
-  await expect(page.locator('.sum .tot .money')).toContainText('1,575.00');
+  await expect(page.locator('.sum .tot .money').filter({ visible: true })).toContainText('1,575.00');
 });
 
 /** Owner 2026-12-25: "pressing a dropdown again should close it not reopen it", "i dont want the focus ring in dropdowns". */

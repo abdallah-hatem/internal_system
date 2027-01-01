@@ -32,10 +32,11 @@ export function useCheckoutSteps(first: number, furthest: () => number, refuse: 
   const look = (at: string) => setLooking({ at });
   useEffect(() => {
     if (!looking) return;
-    if (looking.at !== STEP_TITLE) return bring(looking.at);
-    document.getElementById(STEP_TITLE)?.focus({ preventScroll: true });
-    // After the browser has put back the scroll of the stop it went to.
-    const frame = requestAnimationFrame(() => window.scrollTo(0, 0));
+    const { at } = looking;
+    if (at === STEP_TITLE) document.getElementById(STEP_TITLE)?.focus({ preventScroll: true });
+    else bring(at);
+    // Again after the browser has put back the scroll of the stop it went to.
+    const frame = requestAnimationFrame(() => (at === STEP_TITLE ? window.scrollTo(0, 0) : bring(at)));
     return () => cancelAnimationFrame(frame);
   }, [looking]);
 
@@ -53,14 +54,15 @@ export function useCheckoutSteps(first: number, furthest: () => number, refuse: 
     const to = allowed < 0 ? far : there[allowed]!;
     if (refused && !quiet) {
       const at = refuse() ?? STEP_TITLE;
-      if (to === step) look(at);
-      else arriveAt.current = at;
+      // Looked at on the stop they are sent back to: looked at before, the browser scrolls away from it on the way.
+      if (to !== step || allowed >= 0) arriveAt.current = at;
+      else look(at);
     }
     if (refused && allowed >= 0) return jump(allowed - last);
     trail.current = refused ? [to] : there;
     if (refused || !trailHere()) window.history.replaceState({ ...window.history.state, [TRAIL]: trail.current }, '');
     setStep(to);
-    if (to !== step && !quiet) look(arriveAt.current);
+    if (!quiet && (to !== step || arriveAt.current !== STEP_TITLE)) look(arriveAt.current);
     arriveAt.current = STEP_TITLE;
   }
 
