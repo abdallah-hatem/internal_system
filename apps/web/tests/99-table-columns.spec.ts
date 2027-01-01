@@ -308,6 +308,12 @@ function dateProblems(page: Page) {
     for (const table of document.querySelectorAll('main table, [role="dialog"] table')) {
       if (!(table as HTMLElement).offsetParent) continue;
       const rows = [...table.querySelectorAll(':scope > tbody > tr')].filter((r) => !r.closest('[data-skeleton]')).slice(0, 10);
+      // A table sized by its content, no cell wrapping (a batch's movements,
+      // inside its row): its date column grows with the date, so a short
+      // «1 يناير» is no sign that «10 أغسطس» would not fit. It failed in January
+      // (CI run 53176246172). A column of a set width is still judged.
+      const cells = rows.flatMap((r) => [...r.querySelectorAll(':scope > td')]);
+      if (getComputedStyle(table).tableLayout === 'auto' && cells.length > 0 && cells.every((c) => getComputedStyle(c).whiteSpace === 'nowrap')) continue;
       for (const tr of rows) {
         for (const td of tr.querySelectorAll(':scope > td')) {
           const cell = td as HTMLTableCellElement;
