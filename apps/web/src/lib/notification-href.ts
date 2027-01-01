@@ -55,6 +55,10 @@ export function notificationHref(
     case 'SHIPMENT_STATUS_CHANGED':
       return viewPath('shipments');
 
+    case 'BILL_DUE':
+      // The window that marks it paid, over the dashboard.
+      return payload.billId ? `/dashboard?bill=${encodeURIComponent(payload.billId)}` : '/dashboard?bills=1';
+
     case 'SHIPPING_LEG_ARRIVED':
     case 'GOODS_MISSING_REMINDER':
       return payload.cycleId ? `/cycles/${payload.cycleId}/details` : viewPath('shipments');
@@ -161,7 +165,7 @@ export function pushLanding(
 /** What the link says: a key under `notificationInbox.go` in the locale files. */
 export type NotificationGo =
   | 'onlineOrder' | 'onlineOrders' | 'sale' | 'sales' | 'contracts' | 'payments' | 'inventory' | 'product'
-  | 'cycle' | 'cycles' | 'customers' | 'lenders' | 'website' | 'settlements' | 'requests' | 'other';
+  | 'cycle' | 'cycles' | 'customers' | 'lenders' | 'bill' | 'website' | 'settlements' | 'requests' | 'other';
 
 /** The place a notification's link opens, named from the link itself, so the words and the address cannot disagree. */
 export function notificationGo(href: string): NotificationGo {
@@ -180,6 +184,8 @@ export function notificationGo(href: string): NotificationGo {
       return id ? 'product' : 'other';
     case 'partners':
       return url.searchParams.get('view') === 'settlements' ? 'settlements' : 'other';
+    case 'dashboard':
+      return url.searchParams.has('bill') || url.searchParams.has('bills') ? 'bill' : 'other';
     case 'inventory':
     case 'customers':
     case 'lenders':

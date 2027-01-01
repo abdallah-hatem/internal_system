@@ -24,6 +24,7 @@ import {
 import { CreateLedgerEntryDto, UpdateLedgerEntryDto } from './dto/ledger.dto';
 import { checkManualEntry } from './manual-entry';
 import { remainderDateRefusal } from '../../common/cycle-remainder';
+import { reopenBillPaidBy } from '../../common/recurring-bills';
 import { releaseRunningCost } from '../../common/running-cost-allocation';
 import {
   fixRunningCostShares,
@@ -220,7 +221,12 @@ export class LedgerService {
    * direction, and every other rule a person could slip on is checked here,
    * whoever calls (rule 3).
    */
-  async create(dto: CreateLedgerEntryDto, userId: string) {
+  async create(
+    dto: CreateLedgerEntryDto,
+    userId: string,
+    /** Written with the entry or not at all: a repeating bill moving to its next day (§9). */
+    also?: (tx: Prisma.TransactionClient, row: { id: string }) => Promise<void>,
+  ) {
     const entry = checkManualEntry(dto);
 
     let cycleId: string | null = null;
@@ -293,6 +299,7 @@ export class LedgerService {
       // whoever joins or leaves later, they never move. In the same
       // transaction, so a cost is never recorded without them.
       if (isRunningCost) await fixRunningCostShares(tx);
+      await also?.(tx, row);
       return row;
     });
 
@@ -495,6 +502,8 @@ export class LedgerService {
       const uncredited = original.paidByUserId
         ? await undoExpenseCredit(tx, id, reason, userId)
         : null;
+      // A repeating bill's payment: that day is not paid after all (§9).
+      await reopenBillPaidBy(tx, id);
       const row = await tx.financialTransaction.create({
         data: {
           type: original.type,

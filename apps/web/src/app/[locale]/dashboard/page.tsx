@@ -2,11 +2,14 @@
 import { LatinText } from '@/components/ui/latin-text';
 import { PhoneCluster, PhoneSheet } from '@/components/layout/phone-cluster';
 
+import { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
 import { useLocalName } from '@/lib/localized-name';
 import { useQuery } from '@tanstack/react-query';
+import { useCan } from '@/lib/can';
 import { api } from '../../../lib/api';
 import { useNumberFormat } from '@/lib/numbers';
+import { useDateFormat } from '@/lib/dates';
 import { useAuth } from '../../../lib/auth-context';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { QuickActions } from '../../../components/dashboard/quick-actions';
@@ -28,13 +31,16 @@ import {
   type TileKey,
 } from '../../../components/dashboard/dashboard-model';
 import { ToCollect, isOverdue, useToCollect } from '../../../components/dashboard/to-collect';
+import { ComingPayments, openBillHere } from '../../../components/dashboard/coming-payments';
+import { BillWindows } from '../../../components/bills/bill-windows';
+import { billHref, daysUntil, useComingPayments } from '../../../components/bills/bills';
 import { Button } from '../../../components/ui/button';
 import { Money } from '../../../components/ui/money';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import {
   TrendingUp, Package, AlertTriangle, DollarSign,
-  Activity, PackageSearch, Route, Wallet, Clock, Receipt, Banknote, HandCoins, Store,
+  Activity, PackageSearch, Route, CalendarClock, Wallet, Clock, Receipt, Banknote, HandCoins, Store,
   type IconComponent, ArrowRight } from '@/components/ui/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────
@@ -249,6 +255,7 @@ export default function DashboardPage() {
   const ta = useTranslations('dashboard.attention');
   // Money tiles read as money: two decimals, grouped thousands, Latin digits.
   const { formatMoney: egp, formatNumber } = useNumberFormat();
+  const { formatDate } = useDateFormat();
   const { user } = useAuth();
   const role = user?.role;
   // Only the roles the business-wide figures let in fetch them (dashboardView).
@@ -267,6 +274,8 @@ export default function DashboardPage() {
     enabled: view === 'business',
   });
   const collect = useToCollect(view === 'business');
+  const seesPayments = useCan('comingPayments.read') && view === 'business';
+  const coming = useComingPayments(seesPayments);
 
   // Read only once the figures are in: without them the page says so (below)
   // and draws none of these zeros.
@@ -559,8 +568,44 @@ export default function DashboardPage() {
     };
   };
 
+  /**
+   * A repeating bill whose notice has started, until it is marked paid (§9,
+   * owner 2027-01-01). Freight left and what is only expected stay on the
+   * Coming payments card: they are to plan for, not to act on today.
+   */
+  const billsItem = (): AttentionSlot => {
+    if (!seesPayments) return null;
+    if (!coming.data) return coming.isPending ? 'loading' : { problem: ta('billsUnknown') };
+    const due = coming.data.rows.filter((r) => r.kind === 'BILL' && r.due);
+    const first = due[0];
+    if (!first?.dueOn) return null;
+    const away = daysUntil(first.dueOn);
+    const count = Math.abs(away);
+    const name = first.name ?? '';
+    const one = due.length === 1;
+    return {
+      testId: 'attention-bills',
+      icon: CalendarClock,
+      tone: away < 0 ? 'debt' : 'warning',
+      title: one
+        ? ta(away > 0 ? 'billSoon' : away === 0 ? 'billToday' : 'billLate', { name, count, n: formatNumber(count) })
+        : ta('bills', { count: due.length, n: formatNumber(due.length) }),
+      sub: one ? (
+        <>
+          <Money value={first.amount} currency={first.currency} /> · {formatDate(first.dueOn)}
+        </>
+      ) : (
+        ta.rich('billsFirst', { name: () => <LatinText>{name}</LatinText> })
+      ),
+      action: ta('billAction'),
+      href: billHref(first.id),
+      onClick: openBillHere(first.id),
+    };
+  };
+
   const slots: AttentionSlot[] = dashData
     ? [
+        billsItem(),
         missingItem(),
         samplesItem(),
         attentionItem(
@@ -577,7 +622,7 @@ export default function DashboardPage() {
           ta('lendersAction'),
         ),
       ]
-    : [{ problem: ta('figuresUnknown') }, overdueItem()];
+    : [{ problem: ta('figuresUnknown') }, billsItem(), overdueItem()];
 
   if (view !== 'business') {
     return (
@@ -687,6 +732,16 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {seesPayments && (
+        <>
+          <ComingPayments />
+          {/* What is open is read from the address, in the browser only. */}
+          <Suspense fallback={null}>
+            <BillWindows />
+          </Suspense>
+        </>
+      )}
 
       <section data-testid="top-products" className="relative rounded-[10px] border border-border bg-card p-5 sm:p-6">
         <h2 className="apex-heading mb-4 flex items-center gap-2 text-lg font-extrabold text-card-foreground">

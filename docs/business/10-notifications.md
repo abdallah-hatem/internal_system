@@ -22,6 +22,11 @@ out (`SHOP_ORDER_CONFIRM_SOLD_OUT`, once per order). Since 2026-12-27 also, once
 `SHOP_PAYMENT_WAITING`, `SHOP_CONFIRM_WAITING`, `SHOP_SHIP_WAITING`, `SHOP_DELIVERY_WAITING` (§24 "Reminders"). In the bell and pushed, after the commit; a failure never fails the order. The buyer's own messages
 (email, WhatsApp) are §24's.
 
+**A bill that repeats (§9, owner 2027-01-01):** every active core partner is told once its notice starts (`BILL_SOON`), on its day
+(`BILL_TODAY`), then every week until it is marked paid (`BILL_LATE`), in the bell and pushed. Event `BILL_DUE`, sent by the
+morning job, which says it once however often it runs. It opens the window to pay it. GUESS: the weekly repeat, as for the other
+reminders.
+
 **What one partner did reaches the others — DECIDED 2026-10-25 (owner), built 2026-10-25, live 2026-10-26.** "a sale and payment
 should trigger notifications as well", then "yes i want them add" for returns, reversals and cancellations. Found when
 Fares recorded a sale and the owner was not told.

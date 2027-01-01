@@ -48,6 +48,8 @@ const TX_SHARE = '22222222-2222-4222-8222-222222222222';
 function setup() {
   const created: Record<string, unknown>[] = [];
   const prisma = {
+    // No repeating bill was paid by these entries.
+    recurringBillPayment: { findUnique: jest.fn().mockResolvedValue(null) },
     importCycle: {
       findUnique: jest.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(CYCLES[where.id] ?? null),

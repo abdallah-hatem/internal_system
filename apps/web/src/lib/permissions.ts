@@ -112,6 +112,8 @@ export const ACTION_ROLES = {
   // His money handed back to him (§7c, owner 2026-12-30) — CustomerBalanceController
   'balance.read': BOOKS_READERS, //       GET  /customers/:id/balance
   'balance.giveBack': PARTNERS, //       POST /customers/:id/balance/give-back (and its undo)
+  // What is still to pay, and the bills that repeat (§12, §9, owner 2027-01-01) — ComingPaymentsController, RecurringBillsController
+  'comingPayments.read': PARTNERS, //    GET  /coming-payments, /recurring-bills (and every change to a bill)
   // The office chat (owner 2026-10-25) — AssistantChatController
   'assistant.chat': PARTNERS, //         POST /assistant/chat
   // Reads a page makes on the side — UsersController

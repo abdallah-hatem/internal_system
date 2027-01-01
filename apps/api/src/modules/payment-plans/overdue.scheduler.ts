@@ -5,6 +5,7 @@ import { PaymentPlansService } from './payment-plans.service';
 import { LendersService } from '../lenders/lenders.service';
 import { SalesService } from '../sales/sales.service';
 import { MissingService } from '../shipping/missing.service';
+import { RecurringBillsService } from '../recurring-bills/recurring-bills.service';
 
 /**
  * The daily overdue check (BUSINESS_LOGIC §7, DECIDED 2026-10-11).
@@ -26,6 +27,7 @@ export class OverdueScheduler {
     private lenders: LendersService,
     private sales: SalesService,
     private missing: MissingService,
+    private bills: RecurringBillsService,
   ) {}
 
   @Cron('0 5 * * *')
@@ -39,11 +41,14 @@ export class OverdueScheduler {
       const samples = await this.sales.notifySamplesReminders();
       // Pieces nobody knows the fate of yet (§1, 2026-12-30) — same job.
       const missing = await this.missing.remind();
+      // Bills that repeat, such as the server's rent (§9, 2027-01-01) — same job.
+      const bills = await this.bills.remind();
       const sent =
         notifications +
         lent.notifications +
         samples.notifications +
-        missing.notifications;
+        missing.notifications +
+        bills.notifications;
       // Said even when there was nothing to send: a morning with no line is a
       // morning it did not run.
       this.log.log(

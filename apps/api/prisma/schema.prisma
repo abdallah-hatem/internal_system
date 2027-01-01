@@ -1756,9 +1756,54 @@ model FinancialTransaction {
   runningCostCharges     RunningCostCharge[]
   /// Who owes it, fixed once over the core partners of its day (§8, L7).
   runningCostShares      RunningCostShare[]
+  /// The repeating bill this expense paid (§9, 2027-01-01).
+  billPayment            RecurringBillPayment?
 
   @@index([day, createdAt])
   @@map("financial_transactions")
+}
+
+/// A bill that comes again every month or year (§9, owner 2027-01-01). Paying
+/// it writes an ordinary expense and moves `nextDueOn` on.
+model RecurringBill {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String
+  category         String
+  amount           Decimal   @db.Decimal(18, 2)
+  currency         String
+  /// MONTH or YEAR.
+  every            String
+  /// The day of the month it was agreed for: a 31st is the 28th in February and the 31st again in March.
+  dueDay           Int       @map("due_day")
+  nextDueOn        DateTime  @map("next_due_on") @db.Date
+  remindDaysBefore Int       @default(3) @map("remind_days_before")
+  remindedOn       DateTime? @map("reminded_on") @db.Date
+  stoppedAt        DateTime? @map("stopped_at") @db.Timestamptz()
+  createdBy        String?   @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  payments RecurringBillPayment[]
+
+  @@map("recurring_bills")
+}
+
+/// Which of a bill's days an expense paid. Undone with the expense; one day
+/// stands paid once (a partial unique index in the migration).
+model RecurringBillPayment {
+  id                  String    @id @default(uuid()) @db.Uuid
+  billId              String    @map("bill_id") @db.Uuid
+  dueOn               DateTime  @map("due_on") @db.Date
+  ledgerTransactionId String    @unique @map("ledger_transaction_id") @db.Uuid
+  undoneAt            DateTime? @map("undone_at") @db.Timestamptz()
+  createdBy           String?   @map("created_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  bill   RecurringBill        @relation(fields: [billId], references: [id])
+  ledger FinancialTransaction @relation(fields: [ledgerTransactionId], references: [id])
+
+  @@index([billId])
+  @@map("recurring_bill_payments")
 }
 
 // ─── Lenders (BUSINESS_LOGIC §18) ─────────────────────────────────

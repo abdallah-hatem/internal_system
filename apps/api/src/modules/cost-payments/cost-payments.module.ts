@@ -8,5 +8,6 @@ import { CostPaymentsService } from './cost-payments.service';
   imports: [AuditModule],
   controllers: [CostPaymentsController],
   providers: [CostPaymentsService],
+  exports: [CostPaymentsService],
 })
 export class CostPaymentsModule {}

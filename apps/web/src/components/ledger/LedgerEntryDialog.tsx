@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogCancel } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCan } from '@/lib/can';
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Loader2, Building2 } from '@/components/ui/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Loader2 } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCodeLabel } from '@/lib/labels';
@@ -27,15 +26,7 @@ import { CurrencyRateFields } from '@/components/ui/currency-rate-fields';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { CategoryTiles } from './category-tiles';
-
-/** The Paid by picker's "the business" — what it opens on, and sends as nothing (§9 "Paid by"). */
-export const PAID_BY_BUSINESS = 'BUSINESS';
-
-interface AccountHolder {
-  partnerUserId: string;
-  name: string;
-  active: boolean;
-}
+import { PAID_BY_BUSINESS, PaidByField, usePaidBy } from './paid-by';
 
 /**
  * Record money in or out by hand (BUSINESS_LOGIC §9, L6 — mockup accepted by
@@ -146,24 +137,8 @@ function LedgerEntryForm({
     [cycles, codeLabel, remainderLabel],
   );
 
-  // Who can have paid: the core partners with an account, active ones only —
-  // the server refuses anyone else (LEDGER_PAYER_NOT_PARTNER / _INACTIVE).
-  const canReadAccounts = useCan('partnerAccount.read');
-  const { data: holders } = useQuery<AccountHolder[]>({
-    queryKey: ['partner-accounts'],
-    queryFn: () => api.get('/partner-accounts').then((r) => r.data.data ?? r.data),
-    enabled: canReadAccounts,
-  });
-  const paidByOptions = useMemo(
-    () => [
-      { value: PAID_BY_BUSINESS, label: t('paidByBusiness'), icon: Building2 },
-      ...(Array.isArray(holders) ? holders : [])
-        .filter((h) => h.active)
-        .map((h) => ({ value: h.partnerUserId, label: h.name })),
-    ],
-    [holders, t],
-  );
-  const payerName = paidByOptions.find((o) => o.value === paidBy && paidBy !== PAID_BY_BUSINESS)?.label;
+  const payer = usePaidBy(paidBy);
+  const { payerName } = payer;
 
   const rule = MANUAL_ENTRY_KINDS[kind];
   const cycleRequired = CYCLE_REQUIRED_CATEGORIES.includes(category);
@@ -416,29 +391,15 @@ function LedgerEntryForm({
       </div>
 
       {kind === 'EXPENSE' && (
-        <div data-ledger-paid-by>
-          <label htmlFor="ledger-paid-by" className="mb-1 block text-sm font-medium text-foreground">
-            {t('paidBy')}
-          </label>
-          <Select
-            kind="person"
-            id="ledger-paid-by"
-            name="paidBy"
-            value={paidBy}
-            onChange={(v) => {
-              setPaidBy(v || PAID_BY_BUSINESS);
-              setRefusal(null);
-            }}
-            placeholder={t('paidByBusiness')}
-            searchPlaceholder={tph('searchPeople')}
-            options={paidByOptions}
-          />
-          {payerName && (
-            <p data-testid="paid-by-hint" className="mt-1 text-xs text-muted-foreground">
-              {t('paidByHint', { partner: payerName })}
-            </p>
-          )}
-        </div>
+        <PaidByField
+          id="ledger-paid-by"
+          value={paidBy}
+          onChange={(v) => {
+            setPaidBy(v);
+            setRefusal(null);
+          }}
+          paidBy={payer}
+        />
       )}
 
       </>

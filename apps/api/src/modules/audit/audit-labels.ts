@@ -64,6 +64,7 @@ type Db = Pick<
   | 'shipmentDelivery'
   | 'shipmentLoss'
   | 'missingGoods'
+  | 'recurringBill'
   | 'stockTransfer'
   | 'stockDamage'
   | 'user'
@@ -506,6 +507,19 @@ const RESOLVERS: Record<string, Resolver> = {
         select: { id: true, leg: { select: legSelect } },
       }),
       (m) => ({ label: legLabel(m.leg), href: cycleHref(m.leg.cycleId) }),
+    ),
+  // A bill that repeats (§9, 2027-01-01).
+  RecurringBill: async (db, ids) =>
+    keyed(
+      await db.recurringBill.findMany({
+        ...asIn(ids),
+        select: { id: true, name: true, amount: true, currency: true },
+      }),
+      (b) => ({
+        label: b.name,
+        href: '/dashboard?bills=1',
+        amount: money(b.amount, b.currency),
+      }),
     ),
   // Goods damaged in storage (§3, 2026-11-28).
   StockDamage: async (db, ids) =>

@@ -7,7 +7,7 @@ import { api } from '../../../lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useDateFormat } from '../../../lib/dates';
 import {
-  AlertTriangle, ArrowRight, Bell, BellOff, BellRing, Check, CheckCheck, CreditCard, HandCoins, Layers, Package, PackageSearch,
+  AlertTriangle, ArrowRight, Bell, BellOff, BellRing, CalendarClock, Check, CheckCheck, CreditCard, HandCoins, Layers, Package, PackageSearch,
   BadgePercent, Receipt, Route, ShoppingBag, ShoppingCart, Store, Truck,
   type IconComponent,
 } from '@/components/ui/icons';
@@ -65,6 +65,7 @@ const EVENT_ICONS: Record<string, IconComponent> = {
   PURCHASE_ORDER_CREATED: ShoppingCart,
   SHIPPING_LEG_ARRIVED: Truck,
   GOODS_MISSING_REMINDER: PackageSearch,
+  BILL_DUE: CalendarClock,
 };
 
 // ─── Main Page ────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment -- the fake database's rows are untyped records, as Prisma's argument objects are */
 /* eslint-disable no-restricted-properties -- the cron door reads CRON_SECRET from process.env, so its test sets it there */
 import type { MissingService } from '../shipping/missing.service';
+import type { RecurringBillsService } from '../recurring-bills/recurring-bills.service';
 import { HttpException } from '@nestjs/common';
 
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -385,6 +386,9 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
     const missing = jest.fn(() =>
       Promise.resolve({ missingDue: 1, notifications: 3 }),
     );
+    const bills = jest.fn(() =>
+      Promise.resolve({ billsDue: 1, notifications: 3 }),
+    );
     const jobs = new JobsController(
       {} as HoldsScheduler,
       plans as unknown as PaymentPlansService,
@@ -395,8 +399,9 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
       {} as NotificationsService,
       {} as DailyRatesService,
       { remind: missing } as unknown as MissingService,
+      { remind: bills } as unknown as RecurringBillsService,
     );
-    return { jobs, plans, lenders, sales, shop, missing };
+    return { jobs, plans, lenders, sales, shop, missing, bills };
   }
 
   async function codeOf(p: Promise<unknown>) {
@@ -435,6 +440,16 @@ describe('GET /jobs/overdue-payments — the door the cron knocks on', () => {
     const res = await jobs.overduePayments('Bearer right-secret');
     expect(sales.notifySamplesReminders).toHaveBeenCalledTimes(1);
     expect(res).toMatchObject({ samples: { samplesDue: 1, notifications: 3 } });
+  });
+
+  it('bills that repeat ride the same call, and the wrong secret reminds nobody (§9)', async () => {
+    process.env.CRON_SECRET = 'right-secret';
+    const { jobs, bills } = controller();
+    await jobs.overduePayments('Bearer wrong').catch(() => undefined);
+    expect(bills).not.toHaveBeenCalled();
+    const res = await jobs.overduePayments('Bearer right-secret');
+    expect(bills).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({ bills: { billsDue: 1, notifications: 3 } });
   });
 
   it("the store's statistics past their time go with the same call (§25)", async () => {

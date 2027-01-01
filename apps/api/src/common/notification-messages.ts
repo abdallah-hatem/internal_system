@@ -213,6 +213,39 @@ export const NOTIFICATION_MESSAGES = {
     },
   },
 
+  // A bill that repeats, such as the server's rent (§9, owner 2027-01-01): before its
+  // day, on it, and weekly until it is paid. From the same daily job.
+  BILL_SOON: {
+    en: {
+      title: '{name}: {amount} {currency} to pay on {dueOn}',
+      body: 'Mark it as paid on the dashboard once it is.',
+    },
+    ar: {
+      title: '{name}: {amount} {currency} مستحق يوم {dueOn}',
+      body: 'سجّله كمدفوع من لوحة التحكم بعد دفعه.',
+    },
+  },
+  BILL_TODAY: {
+    en: {
+      title: '{name}: {amount} {currency} to pay today',
+      body: 'Mark it as paid on the dashboard once it is.',
+    },
+    ar: {
+      title: '{name}: {amount} {currency} مستحق اليوم',
+      body: 'سجّله كمدفوع من لوحة التحكم بعد دفعه.',
+    },
+  },
+  BILL_LATE: {
+    en: {
+      title: '{name}: {amount} {currency} was to be paid on {dueOn}',
+      body: 'Is it paid? Mark it on the dashboard.',
+    },
+    ar: {
+      title: '{name}: {amount} {currency} كان مستحقاً يوم {dueOn}',
+      body: 'هل دُفع؟ سجّله من لوحة التحكم.',
+    },
+  },
+
   // Samples still at a shop more than 10 days after they were left (§4, samples at
   // shops, owner 2026-10-18), from the same daily job; once per order.
   SAMPLES_AT_SHOP_REMINDER: {

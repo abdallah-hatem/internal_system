@@ -46,6 +46,12 @@ const ICONS: Record<
   income_other: Tag,
 };
 
+/** A category's picture, the same wherever an expense is drawn. */
+export function CategoryIcon({ category, className }: { category?: string; className?: string }) {
+  const Icon = ICONS[category as keyof typeof ICONS] ?? Tag;
+  return <Icon aria-hidden="true" className={className} />;
+}
+
 /**
  * What a ledger entry was for, one tap each (option B, owner 2026-12-22).
  * A radio group as the browser has it: Tab reaches the chosen tile, the
@@ -94,7 +100,6 @@ export function CategoryTiles({
     >
       <input type="hidden" name="category" value={value} />
       {categories.map((c, i) => {
-        const Icon = ICONS[c as keyof typeof ICONS] ?? Tag;
         const on = value === c;
         return (
           <button
@@ -110,7 +115,7 @@ export function CategoryTiles({
               on ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted',
             )}
           >
-            <Icon aria-hidden="true" className={cn('size-6', on ? 'text-primary' : 'text-muted-foreground')} />
+            <CategoryIcon category={c} className={cn('size-6', on ? 'text-primary' : 'text-muted-foreground')} />
             <span className="max-w-full break-words">{codeLabel('ledgerCategory', c)}</span>
           </button>
         );

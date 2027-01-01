@@ -6,6 +6,7 @@
  */
 import { forwardRef, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import {
+  AirplaneTilt,
   Pulse as PhActivity,
   AppleLogo as PhAppleLogo,
   GoogleLogo as PhGoogleLogo,
@@ -231,6 +232,7 @@ export const PackageCheck = icon(PhPackage, 'package-check');
 export const PackageOpen = icon(PhPackage, 'package-open');
 export const PackageSearch = icon(PhPackage, 'package-search');
 export const PackageX = icon(PhPackage, 'package-x');
+export const Plane = icon(AirplaneTilt, 'plane');
 export const PencilLine = icon(PencilSimpleLine, 'pencil-line');
 export const Phone = icon(PhPhone, 'phone');
 export const Plus = icon(PhPlus, 'plus', 'bold');

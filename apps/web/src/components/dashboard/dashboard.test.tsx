@@ -43,12 +43,15 @@ const KPIS = {
   month: { from: '2026-10-01', to: '2026-10-23', revenue: 123.45, collected: 67.8, netProfit: -9.5, expenses: 21.25 },
 };
 
+const NOTHING_COMING = { rows: [], owedEgp: '0.00', expectedEgp: '0.00', accountsEgp: '0.00', afterEgp: '0.00', missingRate: false };
+
 beforeEach(() => {
   auth.role = 'CORE_PARTNER';
   responses.cycles = [];
   get.mockReset();
   post.mockReset();
   get.mockImplementation((url: string) => {
+    if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
     // What the Fuel form reads when it opens.
     if (url.startsWith('/cycles')) return Promise.resolve({ data: { data: [] } });
     if (url.startsWith('/currency-rates')) return Promise.resolve({ data: { data: {} } });
@@ -108,6 +111,7 @@ describe('dashboard tiles lead to their lists', () => {
 
   it('owed to lenders: pounds at today\'s rate, and each friend\'s currency under it (§18)', async () => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) {
         return Promise.resolve({
           data: {
@@ -132,6 +136,7 @@ describe('dashboard tiles lead to their lists', () => {
 
   it('owed to lenders: many currencies and a missing rate stay on one line, every amount and the note still there (2026-11-02)', async () => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) {
         return Promise.resolve({
           data: {
@@ -169,6 +174,7 @@ describe('dashboard tiles lead to their lists', () => {
 
   it('owed to lenders: no sign when every currency has a rate', async () => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) {
         return Promise.resolve({
           data: { data: { ...KPIS, owedToLenders: { lines: [{ currency: 'AED', owed: '10.00', rateToEgp: '13.85', owedEgp: '138.50' }], totalEgp: '138.50', missingRate: false } } },
@@ -353,6 +359,7 @@ describe('every tile shows its icon on a phone too', () => {
 describe('every tile wears the tone of what it means', () => {
   const withKpis = (extra: Record<string, unknown>) =>
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, ...extra } } });
       return Promise.resolve({ data: { data: [] } });
     });
@@ -524,6 +531,7 @@ describe('the headlines, then Right now, then This month', () => {
     const old: Record<string, unknown> = { ...KPIS };
     delete old.month;
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: old } });
       return Promise.resolve({ data: { data: [] } });
     });
@@ -546,6 +554,7 @@ describe('the headlines, then Right now, then This month', () => {
 
   it('the skeleton traces the briefing: three headlines, three items, two rows and three rows, under the real headings', async () => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return new Promise(() => {});
       return Promise.resolve({ data: { data: [] } });
     });
@@ -614,6 +623,7 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
 
   it('a negative figure (more refunded than paid) is shown as it is, never as zero', async () => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, cashFromSalesEgp: -300 } } });
       return Promise.resolve({ data: { data: [] } });
     });
@@ -625,6 +635,7 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
     const old: Record<string, unknown> = { ...KPIS };
     delete old.cashFromSalesEgp;
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: old } });
       return Promise.resolve({ data: { data: [] } });
     });
@@ -666,6 +677,7 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
 
   it('Stock keeps fractional units (metres, kilos) and reads 0 when empty', async () => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, unitsInStock: 12.5 } } });
       return Promise.resolve({ data: { data: [] } });
     });
@@ -673,6 +685,7 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
     expect(within(await tile('stock')).getByTestId('stock-units').textContent).toBe('12.5 units in stock');
     cleanup();
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) {
         const k: Record<string, unknown> = { ...KPIS, inventoryValue: 0 };
         delete k.unitsInStock;
@@ -690,6 +703,7 @@ describe('Cash from sales replaces Cash on hand; one Stock tile', () => {
 describe('Cash from sales carries its profit', () => {
   const withKpis = (extra: Record<string, unknown>) =>
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, ...extra } } });
       return Promise.resolve({ data: { data: [] } });
     });
@@ -757,7 +771,7 @@ describe('Cash from sales carries its profit', () => {
     const old: Record<string, unknown> = { ...KPIS };
     delete old.profitOnCollectedEgp;
     get.mockImplementation((url: string) =>
-      Promise.resolve({ data: { data: url.startsWith('/analytics/dashboard') ? old : [] } }),
+      Promise.resolve({ data: { data: url === '/coming-payments' ? NOTHING_COMING : url.startsWith('/analytics/dashboard') ? old : [] } }),
     );
     renderPage();
     expect(await pill()).toBeNull();
@@ -859,6 +873,7 @@ describe('top products: ranked by units, with bars, no toggle', () => {
 
   beforeEach(() => {
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: KPIS } });
       if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: ROWS } });
       if (url.startsWith('/customers/to-collect')) {
@@ -906,6 +921,7 @@ describe('top products: ranked by units, with bars, no toggle', () => {
     const roiOf = async (roiPct: number | null | undefined, locale: 'en' | 'ar' = 'en') => {
       const row = { productId: 'p1', name: 'Y20 FM', sku: 'PRD-000004', totalQuantitySold: 28, revenueEgp: 25000, roiPct };
       get.mockImplementation((url: string) => {
+        if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
         if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: KPIS } });
         if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: [row] } });
         if (url.startsWith('/customers/to-collect')) {
@@ -960,6 +976,7 @@ describe('top products: ranked by units, with bars, no toggle', () => {
     ];
     beforeEach(() => {
       get.mockImplementation((url: string) => {
+        if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
         if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: KPIS } });
         if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: NAMED } });
         if (url.startsWith('/customers/to-collect')) {
@@ -986,6 +1003,7 @@ describe('top products: ranked by units, with bars, no toggle', () => {
 describe('Stock tile shows samples out at shops beneath its value', () => {
   const withAtShops = (extra: Record<string, unknown>) =>
     get.mockImplementation((url: string) => {
+      if (url === '/coming-payments') return Promise.resolve({ data: { data: NOTHING_COMING } });
       if (url.startsWith('/analytics/dashboard')) return Promise.resolve({ data: { data: { ...KPIS, ...extra } } });
       if (url.startsWith('/analytics/top-products')) return Promise.resolve({ data: { data: [] } });
       if (url.startsWith('/customers/to-collect')) {

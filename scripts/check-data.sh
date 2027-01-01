@@ -1057,6 +1057,12 @@ CHECKS="$CHECKS
       OR (m.outcome IN ('PAID', 'LOST') AND m.loss_id IS NULL)
       OR EXISTS (SELECT 1 FROM shipment_losses x WHERE x.id = m.loss_id
         AND (x.qty <> m.qty OR x.leg_id <> m.leg_id OR x.purchase_order_item_id <> m.purchase_order_item_id))
+  UNION ALL SELECT 41.66, 'a repeating bill paid by an expense that was reversed or is not one', count(*)
+    FROM recurring_bill_payments b
+    JOIN financial_transactions t ON t.id = b.ledger_transaction_id
+    WHERE b.undone_at IS NULL
+      AND (t.direction <> 'OUTFLOW' OR t.reversal_of_id IS NOT NULL
+        OR EXISTS (SELECT 1 FROM financial_transactions u WHERE u.reversal_of_id = t.id))
   UNION ALL SELECT 41.7, 'handover freight the business paid without its cash row', count(*)
     FROM handover_freight_payments p
     WHERE NOT EXISTS (SELECT 1 FROM lender_financings f WHERE f.freight_payment_id = p.id AND f.removed_at IS NULL)

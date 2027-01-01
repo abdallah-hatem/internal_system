@@ -305,3 +305,21 @@ GUESSES, open until confirmed:
 **Money given back out of a customer's balance** — 2026-12-30 (§7c): `BALANCE_GIVEN_BACK`, category refund, money out on the
 day it was given. It comes off cash on hand and Collected and never touches profit. Undoing it writes the opposite row that
 day. A down payment is a `PAYMENT_RECEIVED` like any other; using it on an order writes nothing here.
+
+### Bills that repeat — DECIDED 2027-01-01 (owner: "maybe for the server rent i need a reminder"; migration `20270106100000_recurring_bills`), details GUESSED
+
+A bill is a reminder and nothing else: no cash, profit, settlement or share reads it. It has a name, an expense category, an amount
+in its currency, every month or every year, and its next day. Partners only, to read and to change.
+
+| Question | Rule |
+|---|---|
+| Paying it | "Mark as paid" writes the same expense a partner would enter by hand (§9 "Manual entries", "Paid by" included) and moves the bill to its next day, both or neither. The amount opens on the usual one and may be changed for that payment. |
+| Paid twice | Refused (`BILL_ALREADY_PAID`): what is sent names the day being paid, and that day is no longer the next one. |
+| The 29th, 30th and 31st | In a shorter month, its last day; then the same number again. A bill for the 31st is paid on 28 February and then on 31 March. |
+| The expense is reversed | The bill stands on that day again. If a later one was paid since, the bill stays where it is (GUESS). |
+| Stopping a bill | It reminds no more and leaves the list. What was paid for it stays. |
+| The next day | Not more than 400 days away, before or after today (`BILL_DAY_TOO_FAR`): a slip in the year. |
+| A category that needs a cycle | Extra freight is refused, as for any entry with no cycle. |
+
+GUESSES, open until confirmed: one payment at a time, so two missed months are two payments; the notice is 3 days unless he picks
+0, 1, 7 or 14. **Data check** (`scripts/check-data.sh` 41.66): a payment of a bill that stands while its expense was reversed.

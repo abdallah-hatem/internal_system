@@ -22,6 +22,7 @@ const get = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { get } }));
 
 import DashboardPage from '@/app/[locale]/dashboard/page';
+import { businessToday } from '@/lib/dates';
 import { DashboardGreeting, dayPart } from './greeting';
 
 const KPIS = {
@@ -40,13 +41,14 @@ const COLLECT = { totalOwed: '900.00', totalOverdue: '42.50', customers: 3, rows
 const CLEAR = { totalOwed: '0.00', totalOverdue: '0.00', customers: 0, rows: [] };
 
 type Answer = unknown | Error | 'pending';
-const answers: { dash: Answer; collect: Answer; top: Answer } = { dash: KPIS, collect: COLLECT, top: [] };
+const QUIET = { rows: [], owedEgp: '0.00', expectedEgp: '0.00', accountsEgp: '0.00', afterEgp: '0.00', missingRate: false };
+const answers: { dash: Answer; collect: Answer; top: Answer; coming: Answer } = { dash: KPIS, collect: COLLECT, top: [], coming: QUIET };
 beforeEach(() => {
   auth.name = 'Omar';
-  Object.assign(answers, { dash: KPIS, collect: COLLECT, top: [] });
+  Object.assign(answers, { dash: KPIS, collect: COLLECT, top: [], coming: QUIET });
   get.mockReset();
   get.mockImplementation((url: string) => {
-    const a = url.startsWith('/analytics/dashboard') ? answers.dash : url.startsWith('/customers/to-collect') ? answers.collect : answers.top;
+    const a = url === '/coming-payments' ? answers.coming : url.startsWith('/analytics/dashboard') ? answers.dash : url.startsWith('/customers/to-collect') ? answers.collect : answers.top;
     if (a === 'pending') return new Promise(() => {});
     return a instanceof Error ? Promise.reject(a) : Promise.resolve({ data: { data: a } });
   });
@@ -371,5 +373,59 @@ describe('the greeting', () => {
     vi.setSystemTime(new Date('2026-12-18T08:00:00Z'));
     wrap(<DashboardGreeting name={name} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning');
+  });
+});
+
+describe('a repeating bill in Needs attention (§9, owner 2027-01-01)', () => {
+  const day = (n: number) => new Date(Date.parse(`${businessToday()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const bill = (n: number, over: object = {}) => ({
+    kind: 'BILL', id: `b${n}`, name: 'Server rent', amount: '645.00', currency: 'EGP', amountEgp: '645.00', dueOn: day(n), late: n < 0, due: true, ...over,
+  });
+  const coming = (...rows: object[]) => ({ ...QUIET, rows });
+
+  it.each([
+    [3, 'Server rent is due in 3 days'],
+    [1, 'Server rent is due tomorrow'],
+    [0, 'Server rent is due today'],
+    [-1, 'Server rent is 1 day late'],
+    [-9, 'Server rent is 9 days late'],
+  ])('%i days away reads "%s" and opens the window to pay it', async (n, words) => {
+    answers.coming = coming(bill(n));
+    page();
+    await screen.findByTestId('attention-bills');
+    expect(title('attention-bills')).toBe(words);
+    expect(screen.getByTestId('attention-bills').getAttribute('href')).toBe(`/dashboard?bill=b${n}`);
+  });
+
+  it('not yet due, freight left and a guess are not for today: nothing here', async () => {
+    answers.coming = coming(
+      bill(20, { due: false }),
+      { kind: 'HANDOVER', id: 'h', number: 1, cycle: { id: 'c', code: 'C' }, amount: '2000.00', currency: 'AED', amountEgp: '1.00' },
+    );
+    answers.dash = NOTHING;
+    answers.collect = CLEAR;
+    page();
+    expect(await screen.findByText('Nothing needs attention')).toBeTruthy();
+    expect(screen.getAllByTestId('coming-row')).toHaveLength(2);
+  });
+
+  it('several say how many, and name the first', async () => {
+    answers.coming = coming(bill(-2), bill(1, { name: 'Domain' }));
+    page();
+    await screen.findByTestId('attention-bills');
+    expect(title('attention-bills')).toBe('2 bills to pay');
+    expect(within(screen.getByTestId('attention-bills')).getByTestId('attention-sub').textContent).toBe('Start with Server rent');
+  });
+
+  it('not answered, or failed, is never "Nothing needs attention"', async () => {
+    Object.assign(answers, { dash: NOTHING, collect: CLEAR, coming: 'pending' });
+    page();
+    await screen.findByTestId('dashboard-headlines');
+    expect(screen.queryByText('Nothing needs attention')).toBeNull();
+    cleanup();
+    answers.coming = new Error('down');
+    page();
+    expect(await screen.findByText('Repeating bills could not be checked.')).toBeTruthy();
+    expect(screen.queryByText('Nothing needs attention')).toBeNull();
   });
 });

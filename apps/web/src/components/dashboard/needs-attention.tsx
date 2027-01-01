@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Check, type IconComponent } from '@/components/ui/icons';
 import { Link } from '@/i18n/navigation';
@@ -20,6 +20,8 @@ export interface AttentionItem {
   action: string;
   /** Null when this role cannot open the list. */
   href: string | null;
+  /** Opens it over this page instead, at once; the link stays for a new tab. */
+  onClick?: (e: MouseEvent) => void;
 }
 
 /** Where an item may be missing: still being asked for, or the request failed. */
@@ -126,6 +128,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
   return (
     <Link
       href={item.href}
+      onClick={item.onClick}
       data-testid={item.testId}
       data-tone={item.tone}
       className={cn(

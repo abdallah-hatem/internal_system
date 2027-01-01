@@ -232,6 +232,17 @@ the tile layouts, the order and the phone's "See more" of 2026-11-06 and 2026-10
   and for how long; one order opens itself, several open Sales on Samples), low stock, overdue customers and owed to lenders, each only while above zero and each
   a link. Active cycles are not here: an open cycle is the business running as normal (owner 2026-12-22). Overdue is To collect's own total; the number of customers says "at least" when more may be overdue than the
   five the card reads. GUESS: "Start with <shop>" names To collect's first row.
+- **Coming payments (owner 2027-01-01: "can this be a section or added somehow to the dashboard"; design A of three, a list:
+  "go A finish and ship").** What is still to pay, for core partners only, beside what the partners' accounts hold and what would be left. Nothing is
+  entered here: each line is what its own record still owes, and it goes once that is paid. Suppliers and shipping legs (§9 "Cash by
+  the day it was paid"), freight left on a handover (§1), friends (§18, by the plan's next unpaid day when there is one), and the next of each
+  repeating bill up to 31 days ahead (§9). Goods of an open cycle with no priced trip to Egypt add an **about** line: those pieces at
+  the freight a piece of the last handover. That one is a guess, so it is summed apart and never called owed; with no handover
+  yet there is no line. Pounds are at today's rates; a currency with no rate is in no total, and the card says so. Late first, then by
+  day, then what has no day, guesses last; the first six show, with "Show all" for the rest. Above them, four figures: to pay, expected (about), in the
+  partners' accounts, and what is left after both, or "Short by" when it is not enough. A line opens the place it is paid at; a bill opens
+  its own window. "Repeating bills" lists them, to add, change, pay or stop. In **Needs attention** only a bill whose notice has started: freight left and guesses
+  are for planning. GUESSES: the 31 days, the last handover's price, today's rates, partners only.
 - **Each figure has one place.** Low stock and owed to lenders at zero are rows under Right now, reading
   zero. A lender's currency with no rate still needs attention, though it adds nothing to the pounds.
 - **Right now** holds Stock (its units in words under it, then samples at shops) and Active cycles; **This month** holds Revenue, Collected

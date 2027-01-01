@@ -11,6 +11,7 @@ import {
   undoCostCash,
   writeCostCash,
 } from '../../common/cost-payments';
+import type { ComingRow } from '../../common/coming-payments';
 import { assertDay, assertNotFuture } from '../../common/dates';
 import { parseRateToEgp } from '../../common/fx-rate';
 import { STANDING_FINANCING } from '../../common/lender-debt';
@@ -24,6 +25,91 @@ type Target = { kind: 'ORDER' | 'LEG'; id: string };
 
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
 const m2 = (v: Prisma.Decimal.Value) => D(v).toFixed(2);
+
+const COST_SELECT = {
+  id: true,
+  code: true,
+  status: true,
+  purchaseOrders: {
+    orderBy: [{ orderedOn: 'asc' }, { createdAt: 'asc' }],
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      currency: true,
+      fxRateToEgp: true,
+      items: { select: { lineTotal: true } },
+    },
+  },
+  shippingLegs: {
+    orderBy: { sequence: 'asc' },
+    select: {
+      id: true,
+      sequence: true,
+      origin: true,
+      destination: true,
+      usesHandovers: true,
+      currency: true,
+      fxRateToEgp: true,
+      amount: true,
+    },
+  },
+  lenderFinancings: {
+    where: STANDING_FINANCING,
+    select: {
+      purchaseOrderId: true,
+      currency: true,
+      amount: true,
+      amountEgp: true,
+    },
+  },
+  costPayments: {
+    where: STANDING_COST_PAYMENT,
+    orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }],
+  },
+} satisfies Prisma.ImportCycleSelect;
+
+function costsOf(
+  cycle: Prisma.ImportCycleGetPayload<{ select: typeof COST_SELECT }>,
+) {
+  const paidOf = (key: 'purchaseOrderId' | 'legId', id: string) =>
+    cycle.costPayments
+      .filter((p) => p[key] === id)
+      .reduce((s, p) => s.add(p.amount), D(0));
+  // A cancelled order was never bought.
+  const orders = cycle.purchaseOrders
+    .filter((o) => o.status !== 'CANCELLED')
+    .map((o) => ({
+      id: o.id,
+      name: o.reference,
+      currency: o.currency,
+      rate: o.fxRateToEgp,
+      total: o.items.reduce((s, i) => s.add(i.lineTotal), D(0)),
+      paid: paidOf('purchaseOrderId', o.id),
+    }));
+  const legs = cycle.shippingLegs
+    .filter((l) => !l.usesHandovers)
+    .map((l) => ({
+      id: l.id,
+      name: `${l.origin} → ${l.destination}`,
+      currency: l.currency,
+      rate: l.fxRateToEgp,
+      total: l.amount ?? D(0),
+      paid: paidOf('legId', l.id),
+    }));
+  const positions = costPositions(orders, legs, cycle.lenderFinancings);
+  const costs = [
+    ...orders.map((o) => ({ kind: 'ORDER' as const, ...o })),
+    ...legs.map((l) => ({ kind: 'LEG' as const, ...l })),
+  ].map((c) => ({
+    ...c,
+    ...positions.get(c.id)!,
+    payments: cycle.costPayments.filter(
+      (p) => (c.kind === 'ORDER' ? p.purchaseOrderId : p.legId) === c.id,
+    ),
+  }));
+  return costs;
+}
 
 /**
  * What the business paid its suppliers and shipping companies, by the day it
@@ -42,88 +128,10 @@ export class CostPaymentsService {
   private async read(db: Db, cycleId: string) {
     const cycle = await db.importCycle.findUnique({
       where: { id: cycleId },
-      select: {
-        id: true,
-        code: true,
-        status: true,
-        purchaseOrders: {
-          orderBy: [{ orderedOn: 'asc' }, { createdAt: 'asc' }],
-          select: {
-            id: true,
-            reference: true,
-            status: true,
-            currency: true,
-            fxRateToEgp: true,
-            items: { select: { lineTotal: true } },
-          },
-        },
-        shippingLegs: {
-          orderBy: { sequence: 'asc' },
-          select: {
-            id: true,
-            sequence: true,
-            origin: true,
-            destination: true,
-            usesHandovers: true,
-            currency: true,
-            fxRateToEgp: true,
-            amount: true,
-          },
-        },
-        lenderFinancings: {
-          where: STANDING_FINANCING,
-          select: {
-            purchaseOrderId: true,
-            currency: true,
-            amount: true,
-            amountEgp: true,
-          },
-        },
-        costPayments: {
-          where: STANDING_COST_PAYMENT,
-          orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }],
-        },
-      },
+      select: COST_SELECT,
     });
     if (!cycle) throw notFound('cycle');
-
-    const paidOf = (key: 'purchaseOrderId' | 'legId', id: string) =>
-      cycle.costPayments
-        .filter((p) => p[key] === id)
-        .reduce((s, p) => s.add(p.amount), D(0));
-    // A cancelled order was never bought.
-    const orders = cycle.purchaseOrders
-      .filter((o) => o.status !== 'CANCELLED')
-      .map((o) => ({
-        id: o.id,
-        name: o.reference,
-        currency: o.currency,
-        rate: o.fxRateToEgp,
-        total: o.items.reduce((s, i) => s.add(i.lineTotal), D(0)),
-        paid: paidOf('purchaseOrderId', o.id),
-      }));
-    const legs = cycle.shippingLegs
-      .filter((l) => !l.usesHandovers)
-      .map((l) => ({
-        id: l.id,
-        name: `${l.origin} → ${l.destination}`,
-        currency: l.currency,
-        rate: l.fxRateToEgp,
-        total: l.amount ?? D(0),
-        paid: paidOf('legId', l.id),
-      }));
-    const positions = costPositions(orders, legs, cycle.lenderFinancings);
-    const costs = [
-      ...orders.map((o) => ({ kind: 'ORDER' as const, ...o })),
-      ...legs.map((l) => ({ kind: 'LEG' as const, ...l })),
-    ].map((c) => ({
-      ...c,
-      ...positions.get(c.id)!,
-      payments: cycle.costPayments.filter(
-        (p) => (c.kind === 'ORDER' ? p.purchaseOrderId : p.legId) === c.id,
-      ),
-    }));
-    return { cycle, costs };
+    return { cycle, costs: costsOf(cycle) };
   }
 
   /** GET /cycles/:id/cost-payments */
@@ -154,6 +162,28 @@ export class CostPaymentsService {
         })),
       },
     };
+  }
+
+  /** What is still to pay of every order and leg, over every cycle (§12 "Coming payments"). */
+  async unpaid(): Promise<ComingRow[]> {
+    const cycles = await this.prisma.importCycle.findMany({
+      where: { status: { not: 'CANCELLED' } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: COST_SELECT,
+    });
+    return cycles.flatMap((cycle) =>
+      costsOf(cycle)
+        .filter((c) => c.toPay.gt(0))
+        .map((c) => ({
+          kind:
+            c.kind === 'ORDER' ? ('SUPPLIER' as const) : ('SHIPPING' as const),
+          id: c.id,
+          name: c.name,
+          cycle: { id: cycle.id, code: cycle.code },
+          amount: m2(c.toPay),
+          currency: c.currency,
+        })),
+    );
   }
 
   private async cycleOf(target: Target) {
