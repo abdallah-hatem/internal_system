@@ -246,10 +246,19 @@ test('the pin of their last order is asked about there, and only a confirmed one
   await step(page, 1);
   const confirm = page.getByRole('button', { name: 'Confirm pin' });
   await expect(confirm).toBeVisible();
-  await next(page).click();
-  await expect(confirm).toBeFocused();
-  await step(page, 1);
+  const why = page.locator('.checkout-action').getByRole('alert');
+  await expect(why).toHaveCount(0);
+  // Twice, with the button on screen already: said beside the button he pressed both times (owner 2027-01-01).
+  for (let i = 0; i < 2; i += 1) {
+    await next(page).click();
+    await expect(confirm).toBeFocused();
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await expect(why).toHaveText('Confirm or remove the pin to continue.');
+    await expect(why).toBeInViewport({ ratio: 1 });
+    await step(page, 1);
+  }
   await confirm.click();
+  await expect(why).toHaveCount(0);
   await next(page).click();
   await step(page, 2);
   await expect(page.locator('.review-details')).toContainText('Pin confirmed');

@@ -1,4 +1,8 @@
 .delivery-map { clear: both; padding: 14px; border-radius: 14px; border: 1px solid var(--line2); margin-block: 16px; background: var(--panel2); font-size: 15px; }
+.delivery-map[data-wrong] { border-color: var(--redtx); }
+.delivery-map[data-wrong] .pin-row > [aria-live] { color: var(--redtx); font-weight: 700; }
+.delivery-map[data-wrong] .pin-row > [aria-live] bdi { display: none; }
+.delivery-map[data-wrong] .pin-row > [aria-live] .ic { vertical-align: -2px; margin-inline-end: 6px; }
 .delivery-map .pin-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .delivery-map button:not(.btn) { min-height: 42px; color: var(--redtx); font-weight: 750; }
 .delivery-map strong { display: inline-flex; gap: 6px; align-items: center; }

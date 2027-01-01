@@ -4,6 +4,7 @@ import type { ShopConfig } from '@sf/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describedBy, Field } from '@/components/ui/field';
+import { Icon } from '@/components/ui/icons';
 import { Select } from '@/components/ui/select';
 import type { Locale } from '@/i18n/routing';
 import type { CheckoutInput, PinChoice } from '@/lib/checkout';
@@ -20,13 +21,15 @@ interface Fields {
 }
 
 /** Who gets the order and where. One form for the checkout and for the address kept in an account (owner 2026-12-31). */
-export function DeliveryFields({ id, input, err, onChange, fees, arrives, pin, onPin }: Fields & {
+export function DeliveryFields({ id, input, err, onChange, fees, arrives, pin, onPin, pinAsked }: Fields & {
   fees: ShopConfig['deliveryFees'];
   /** How long delivery takes to the governorate chosen, where that is said. */
   arrives?: string;
   pin: PinChoice | null;
   /** Must keep its identity between renders: the map is built again when it changes. */
   onPin: (next: PinChoice | null) => void;
+  /** How often they went on with the pin not confirmed. */
+  pinAsked?: number;
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
@@ -70,7 +73,7 @@ export function DeliveryFields({ id, input, err, onChange, fees, arrives, pin, o
           <textarea {...of('line')} dir="auto" rows={3} autoComplete="street-address" maxLength={240} placeholder={t('checkout.addressPlaceholder')} />
         </div>
       </Field>
-      <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={onPin} />
+      <DeliveryMap key={input.governorate} governorate={input.governorate} value={pin} onChange={onPin} asked={pinAsked} />
     </>
   );
 }
@@ -85,4 +88,10 @@ export function NotesField({ id, input, err, onChange, className, onFocus }: Fie
       </div>
     </Field>
   );
+}
+
+/** Said beside the button that will not go on. Give it a new key at each tap: a screen reader then says it again. */
+export function PinAsked() {
+  const t = useTranslations('deliveryMap');
+  return <p className="notice warn" role="alert"><Icon name="warning" />{t('pending')}</p>;
 }

@@ -562,6 +562,9 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   `vercel redeploy <url> --target production`. One still building goes into the reply as "still building". — 2026-11-29
 
 ## Public shop (apps/site)
+- A button that will not go on says why, in words beside it, at every press. Moving the focus or scrolling to the
+  problem is not feedback: when the problem is already on screen, nothing visible happens. Owner: "i kept pressing
+  continue without knowing what was the issue" (an unconfirmed map pin). — 2027-01-01
 - The store's Arabic is Modern Standard Arabic (plain, warm فصحى مبسّطة), never Egyptian colloquial — copy,
   WhatsApp/email texts, CMS defaults and seed alike. I wrote the whole shop in Egyptian (هنكلّمك، مدفعش، موتوسيكل) and
   the owner said "I want normal arabic not egyptian arabic in the store". The office app's Arabic is not covered by

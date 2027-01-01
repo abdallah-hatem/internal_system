@@ -139,6 +139,10 @@ message or email"; "and a cash on delivery of course"; and "go" — every GUESS 
     deliver to, starts at the payment with those details shown and a Change link; anything missing or wrong, and they start at
     the delivery details. Back from there is the cart. The pin that came with them is asked about there and sent only once
     confirmed.
+- **A pin that is not confirmed is said, every time (DECIDED 2027-01-01,** owner: "there was no feedback that told me that i
+  kept pressing continue without knowing what was the issue"**).** Pressing Continue, or Save in the account's address,
+  shows "Confirm or remove the pin to continue." beside that button, marks the map's card in red and moves to Confirm pin.
+  It goes once the pin is confirmed or taken off. Before the first press nothing is said.
 - Browser storage that is blocked, full or holds rubbish never stops a page or an order: what cannot be stored is kept
   until the page is closed.
 - The receipt separates order placement from payment or confirmation. A cash order starts with “Order received” and waits for the buyer to confirm it from our WhatsApp message. InstaPay buyers see the transfer details and deadline until proof is submitted. The receipt shows the current status, total, next steps and newest history entry first. Final orders no longer offer a status refresh. On a phone only the step the order is at is named under the bars, and a delivered order's bars and dots are green (GUESS, 2026-12-24).

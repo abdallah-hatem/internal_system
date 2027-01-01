@@ -25,11 +25,14 @@ export function DeliveryMap({
   value,
   onChange,
   governorate,
+  asked = 0,
 }: {
   value: PinChoice | null;
   onChange: (next: PinChoice | null) => void;
   /** The one the buyer chose, if any: the map opens there. */
   governorate?: string;
+  /** How often the buyer went on without confirming the pin: the card says so, and its button moves each time. */
+  asked?: number;
 }) {
   const t = useTranslations('deliveryMap');
   const [open, setOpen] = useState(false);
@@ -149,6 +152,12 @@ export function DeliveryMap({
     for (const part of parts) part?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   }, [picks]);
 
+  const wrong = asked > 0 && !!value && !value.confirmed;
+  useEffect(() => {
+    if (!wrong || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    confirm.current?.animate?.({ transform: ['none', 'translateX(-7px)', 'translateX(6px)', 'translateX(-4px)', 'none'] }, { duration: 320, easing: 'ease-out' });
+  }, [wrong, asked]);
+
   useEffect(() => () => clearTimeout(giveUp.current), []);
   // It opens under the button, which on a phone is often the last thing above the bar.
   useEffect(() => {
@@ -190,7 +199,7 @@ export function DeliveryMap({
   }
 
   return (
-    <section className="delivery-map" ref={card} aria-label={t('title')}>
+    <section className="delivery-map" data-wrong={wrong || undefined} ref={card} aria-label={t('title')}>
       <div className="pin-row">
         <strong>
           <Icon name="pin" /> {t('title')}
@@ -229,6 +238,7 @@ export function DeliveryMap({
       {value && (
         <div className="pin-row">
           <span aria-live="polite">
+            {wrong && <Icon name="warning" />}
             {value.confirmed ? t('confirmed') : t('pending')}{' '}
             <bdi dir="ltr">
               {value.point.lat}, {value.point.lng}

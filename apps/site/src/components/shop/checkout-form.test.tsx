@@ -91,6 +91,44 @@ describe('checkout', () => {
     await waitFor(() => expect(api.placeOrder).toHaveBeenCalledWith(expect.objectContaining({ address: expect.objectContaining({ pin }) })));
   });
 
+  it('says why it does not go on when the pin is not confirmed, each time, until it is', async () => {
+    const user = userEvent.setup();
+    const pending = ar.deliveryMap.pending;
+    const { container } = renderIntl(<CheckoutForm config={config} initialPin={{ lat: 30, lng: 31 }} initial={{ name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    const bar = container.querySelector('.checkout-action')!;
+    const map = container.querySelector('.delivery-map')!;
+    const said = () => screen.queryAllByRole('alert').filter((el) => bar.contains(el) && el.textContent === pending);
+    // Not before they try: the pin was only just put there.
+    expect(said()).toHaveLength(0);
+    expect(map).not.toHaveAttribute('data-wrong');
+    await user.click(placeButton());
+    expect(said()).toHaveLength(1);
+    expect(map).toHaveAttribute('data-wrong', 'true');
+    const first = said()[0];
+    await user.click(placeButton());
+    // A new one, so a screen reader says it again.
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).not.toBe(first);
+    expect(api.placeOrder).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: ar.deliveryMap.confirm }));
+    expect(said()).toHaveLength(0);
+    expect(map).not.toHaveAttribute('data-wrong');
+  });
+
+  it('a pin taken off instead also takes the words away, and the order goes', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.placeOrder).mockResolvedValue(placed);
+    const { container } = renderIntl(<CheckoutForm config={config} initialPin={{ lat: 30, lng: 31 }} initial={{ name: 'Ahmed', phone: '01012345678', governorate: 'CAI', city: 'Nasr City', line: '12 Main Street' }} />);
+    await screen.findAllByRole('link', { name: 'سماعة Y30' });
+    await user.click(placeButton());
+    expect(container.querySelector('.checkout-action')).toHaveTextContent(ar.deliveryMap.pending);
+    await user.click(screen.getByRole('button', { name: ar.deliveryMap.remove }));
+    expect(container.querySelector('.checkout-action')).not.toHaveTextContent(ar.deliveryMap.pending);
+    await user.click(placeButton());
+    await waitFor(() => expect(api.placeOrder).toHaveBeenCalledTimes(1));
+  });
+
   it('a removed saved pin is not sent', async () => {
     const user = userEvent.setup();
     vi.mocked(api.placeOrder).mockResolvedValue(placed);

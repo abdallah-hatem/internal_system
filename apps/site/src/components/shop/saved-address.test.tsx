@@ -122,7 +122,10 @@ describe('an address already kept', () => {
     await userEvent.type(field(label), ' 9');
     await press(words.save);
     expect(api.saveDetails).not.toHaveBeenCalled();
+    // Said, not only looked for: the button may be on screen already (owner 2027-01-01).
+    expect(screen.getByRole('alert')).toHaveTextContent(ar.deliveryMap.pending);
     await press(ar.deliveryMap.confirm);
+    expect(screen.queryByRole('alert')).toBeNull();
     // Looked at: a letter more does not ask again.
     await userEvent.type(field(label), '1');
     await press(words.save);

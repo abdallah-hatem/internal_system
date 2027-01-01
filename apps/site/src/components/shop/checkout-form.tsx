@@ -28,7 +28,7 @@ import { detailsFilled, leftWrong, orderPlaced, wasRefused } from '@/lib/visit-s
 import { pick, productName, whatsappLink } from '@/lib/localise';
 import { CartLines, EmptyCart, LinesSkeleton } from './cart-lines';
 import { CheckoutTop } from './checkout-top';
-import { DeliveryFields, NotesField } from './delivery-fields';
+import { DeliveryFields, NotesField, PinAsked } from './delivery-fields';
 import { Money } from './money';
 import { OrderSkeleton } from './shop-skeletons';
 
@@ -101,8 +101,11 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
   /** A guest's details came from their last order on this device: said, with a way to take them off it. */
   const [fromDevice, setFromDevice] = useState(false);
   const [savedAt, setSavedAt] = useState(() => placeOf(initial));
+  /** How often they went on with a pin they had not confirmed. Said each time: the button is often on screen already, and a tap that only looks for it does nothing to see (owner 2027-01-01). */
+  const [pinAsked, setPinAsked] = useState(0);
   const choosePin = useCallback((next: PinChoice | null) => {
     setPin(next);
+    if (!next || next.confirmed) setPinAsked(0);
     keepInDraft(who, { pin: next, over: savedAt });
   }, [who, savedAt]);
   const update = (k: keyof CheckoutInput, value: string) => {
@@ -135,6 +138,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
     const last = !govName ? 'governorate' : pin && !pin.confirmed ? 'pin' : null;
     if (last) {
       leftWrong([last]);
+      if (last === 'pin') setPinAsked((n) => n + 1);
       return { order: null, wrong: last === 'pin' ? 'confirm-pin' : 'co-governorate' };
     }
     if (pin) built.order.address.pin = pin.point;
@@ -422,7 +426,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
               <button type="button" className="min-h-11 font-bold text-red-tx underline underline-offset-4" onClick={forget}>{t('checkout.forgetSaved')}</button>
             </div>
           )}
-          <DeliveryFields {...fields} fees={config.deliveryFees} arrives={arrives} pin={pin} onPin={choosePin} />
+          <DeliveryFields {...fields} fees={config.deliveryFees} arrives={arrives} pin={pin} onPin={choosePin} pinAsked={pinAsked} />
           {more('notes', t('checkout.noteAdd'))}
           <NotesField {...fields} className={folded('notes') ? 'only-desk' : undefined} onFocus={keepOpen('notes')} />
           {more('email', t('checkout.emailAdd'))}
@@ -490,6 +494,7 @@ export function CheckoutForm({ config, initial, initialPin, sid }: {
                 {why || whyPhone}
               </p>
             )}
+            {!apiError && !why && !whyPhone && pinAsked > 0 && <PinAsked key={pinAsked} />}
             {failed && (
               <div className="reload" role="alert">
                 <button type="button" className="btn btn-ghost" onClick={refresh}>{t('cart.loadFailed')}<Icon name="refresh" /></button>

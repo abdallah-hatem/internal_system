@@ -16,7 +16,7 @@ import { nextPhoneValue } from '@/lib/phone';
 import type { SavedDelivery } from '@/lib/shop-auth';
 import { useEnglishDigits } from '@/lib/use-english-digits';
 import { useErrorText } from '@/lib/use-error-text';
-import { DeliveryFields, NotesField, type DeliveryField } from './delivery-fields';
+import { DeliveryFields, NotesField, PinAsked, type DeliveryField } from './delivery-fields';
 import './saved-address.css';
 
 /**
@@ -143,10 +143,12 @@ function AddressForm({ initial, pin: before, fees, busy, refusal, onSave, onCanc
   /** The pin that came with the old address, not looked at since the address was changed. */
   const [untouched, setUntouched] = useState(!!before);
   const [errors, setErrors] = useState<Partial<Record<DeliveryField, string>>>({});
+  const [pinAsked, setPinAsked] = useState(0);
   const digits = useEnglishDigits();
   const choosePin = useCallback((next: PinChoice | null) => {
     setUntouched(false);
     setPin(next);
+    if (!next || next.confirmed) setPinAsked(0);
   }, []);
   const listed = fees.some((f) => f.governorate === input.governorate);
 
@@ -173,16 +175,20 @@ function AddressForm({ initial, pin: before, fees, busy, refusal, onSave, onCanc
       return bring(`my-${firstWrong(built.errors)}`);
     }
     if (!listed) return bring('my-governorate');
-    if (pin && !pin.confirmed) return bring('confirm-pin');
+    if (pin && !pin.confirmed) {
+      setPinAsked((n) => n + 1);
+      return bring('confirm-pin');
+    }
     onSave({ ...built.details, address: { ...built.details.address, ...(pin && { pin: pin.point }) } });
   }
 
   const fields = { id: 'my', input, err, onChange: change };
   return (
     <form onSubmit={save} noValidate>
-      <DeliveryFields {...fields} fees={fees} pin={pin} onPin={choosePin} />
+      <DeliveryFields {...fields} fees={fees} pin={pin} onPin={choosePin} pinAsked={pinAsked} />
       <NotesField {...fields} />
       {refusal && <Refusal>{refusal}</Refusal>}
+      {pinAsked > 0 && <PinAsked key={pinAsked} />}
       <div className="saved-actions">
         <button type="submit" className="btn btn-red" disabled={busy} aria-busy={busy}>{t(busy ? 'account.address.saving' : 'account.address.save')}</button>
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={onCancel}>{t('account.address.cancel')}</button>
