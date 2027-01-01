@@ -65,6 +65,7 @@ import {
   STANDING_FINANCING,
   assertLendersRepaid,
 } from '../../common/lender-debt';
+import { STANDING_MOVEMENT } from '../../common/partner-account';
 import { lossesWithRefunds } from '../../common/loss-refunds';
 import {
   assertHandoverFreightPaid,
@@ -604,7 +605,7 @@ export class CyclesService {
       email: string;
       partner: { displayName: string | null } | null;
     }) => u.partner?.displayName ?? u.email;
-    const [providers, people, financings] = await Promise.all([
+    const [providers, people, financings, drawn] = await Promise.all([
       this.prisma.provider.findMany({
         where: {
           id: { in: all.map((h) => h.providerId).filter((x) => x !== null) },
@@ -640,6 +641,22 @@ export class CyclesService {
           },
         },
       }),
+      // Paid from partners' accounts (§2, owner 2027-01-01).
+      this.prisma.partnerAccountMovement.findMany({
+        where: {
+          freightPaymentId: { in: payments.map((p) => p.id) },
+          ...STANDING_MOVEMENT,
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          freightPaymentId: true,
+          partnerUserId: true,
+          amountEgp: true,
+          partner: {
+            select: { email: true, partner: { select: { displayName: true } } },
+          },
+        },
+      }),
     ]);
     for (const s of summaries) {
       out.set(s.legId, {
@@ -660,6 +677,14 @@ export class CyclesService {
                         : ('INVESTOR' as const),
                   }
                 : null,
+              /** Whose accounts paid it, and how much each; empty when none did. */
+              fromAccounts: drawn
+                .filter((m) => m.freightPaymentId === p.id)
+                .map((m) => ({
+                  partnerUserId: m.partnerUserId,
+                  name: nameOf(m.partner),
+                  amountEgp: m.amountEgp.toFixed(2),
+                })),
               /** What the business still owes the partner who paid it, in its currency. */
               owed: f
                 ? {

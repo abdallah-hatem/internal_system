@@ -36,6 +36,8 @@ export async function recordContributionChange(
     after: Prisma.Decimal | number;
     isInvestor: boolean;
     actorId: string;
+    /** The day the money moved, when it is not the day it is entered: a shipping payment's (§2, 2027-01-01). */
+    occurredOn?: Date;
   },
 ) {
   const before = new Prisma.Decimal(args.before ?? 0);
@@ -59,6 +61,7 @@ export async function recordContributionChange(
       reason: delta.gt(0)
         ? `Capital put into ${args.cycleCode} by ${who}`
         : `Capital returned from ${args.cycleCode} to ${who}`,
+      ...(args.occurredOn ? { occurredOn: args.occurredOn } : {}),
       createdBy: args.actorId,
     },
   });

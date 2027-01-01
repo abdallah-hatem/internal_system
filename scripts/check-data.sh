@@ -1063,7 +1063,15 @@ CHECKS="$CHECKS
       AND NOT EXISTS (SELECT 1 FROM financial_transactions t
         WHERE t.related_type = 'HANDOVER_FREIGHT_PAYMENT' AND t.related_id = p.id AND t.reversal_of_id IS NULL
           AND t.amount = p.amount_egp AND t.occurred_on = p.paid_on
-          AND NOT EXISTS (SELECT 1 FROM financial_transactions u WHERE u.reversal_of_id = t.id))"
+          AND NOT EXISTS (SELECT 1 FROM financial_transactions u WHERE u.reversal_of_id = t.id))
+  UNION ALL SELECT 41.8, 'freight paid from accounts whose parts are not its pounds, or that somebody is also owed for', count(*) FROM (
+    SELECT p.id FROM handover_freight_payments p
+    JOIN partner_account_movements m ON m.freight_payment_id = p.id AND m.reversed_at IS NULL
+    GROUP BY p.id, p.amount_egp, p.paid_by_user_id
+    HAVING sum(m.amount_egp) <> p.amount_egp OR p.paid_by_user_id IS NOT NULL OR bool_or(m.kind <> 'CONTRIBUTION')
+      OR bool_or(m.occurred_on <> p.paid_on)) x
+  UNION ALL SELECT 41.85, 'account money undone but still naming a freight payment', count(*)
+    FROM partner_account_movements WHERE reversed_at IS NOT NULL AND freight_payment_id IS NOT NULL"
 
 docker exec -i "$CONTAINER" psql -U postgres -d "$DB" -v ON_ERROR_STOP=1 <<SQL
 \pset border 2

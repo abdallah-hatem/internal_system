@@ -423,6 +423,10 @@ run — owner said not for now):
   cycle's core partners (the default), or one amount per partner. All or nothing: one account short refuses the lot
   (`ACCOUNT_BALANCE_TOO_LOW`, with `partner`, `balance`, `amount`, `short`). Each share raises that partner's
   contribution and posts the same `contribution` ledger row an entered contribution always has.
+- **Paying a shipping payment from the accounts** (2027-01-01, owner): a handover's freight can be paid from two, three or
+  any of the accounts in equal parts (§2). It is a contribution from each account and the freight paid, in one step: the
+  same rows as doing the two by hand, both dated the day it was paid. Equal shares count it like any contribution, and the
+  profit shares do not move. One definition draws from an account, `apps/api/src/common/account-contribution.ts`.
 - **Money taken out** (`POST /partner-accounts/:partnerUserId/withdrawals`): never more than the account holds.
 - **A mistake** (`POST /partner-accounts/:partnerUserId/movements/:id/reverse`): once, with a reason; the row stays,
   marked reversed. Never when it would leave the account below zero; a contribution reversed comes back to the account

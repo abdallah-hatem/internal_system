@@ -37,6 +37,7 @@ vi.mock('@/i18n/navigation', () => ({
 
 const call = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
+  funding: (() => Promise.resolve({ data: { data: { partners: [] } } })) as () => Promise<unknown>,
   answer: (() => Promise.resolve({ data: { data: {} } })) as (m: string, u: string, b?: unknown) => Promise<unknown>,
 }));
 vi.mock('@/lib/api', () => ({
@@ -52,6 +53,7 @@ vi.mock('@/lib/api', () => ({
     get: (url: string) => {
       if (url.startsWith('/currency-rates')) return Promise.resolve({ data: { data: { AED: 15.2, USD: 50 } } });
       if (url === '/providers') return Promise.resolve({ data: { data: [{ id: 'prov-1', name: 'Gulf Freight' }] } });
+      if (url === '/cycles/cyc-2/account-funding') return state.funding();
       if (url === '/partner-accounts')
         return Promise.resolve({ data: { data: [{ partnerUserId: 'u-shady', name: 'Shady', active: true }] } });
       return Promise.resolve({ data: { data: [] } });
@@ -718,7 +720,7 @@ describe('Hand over goods: Paid now', () => {
 
 describe('Record freight payment', () => {
   it('starts on the rest (4,000 AED) at the page rate; at 15.5 the hint is the shipped one; posts day, amount, rate and payer', async () => {
-    wrap(<FreightPaymentDialog handover={OWED_LOT} payers={PAYERS} onClose={() => {}} />);
+    wrap(<FreightPaymentDialog handover={OWED_LOT} cycleId="cyc-2" payers={PAYERS} onClose={() => {}} />);
     const dlg = await screen.findByTestId('freight-payment-dialog');
     expect(screen.getByTestId('freight-payment-hint').textContent).toMatch(/Handover 1 · .*4,000\.00.*AED still to pay/);
     const amount = within(dlg).getByLabelText(new RegExp(`^${en.handovers.amount}`)) as HTMLInputElement;
@@ -740,7 +742,7 @@ describe('Record freight payment', () => {
 
   it('a partner named as paying is told the business owes him; a refusal is translated and what was typed stays', async () => {
     state.answer = () => refusal('FREIGHT_PAYMENT_EXCEEDS_UNPAID', { toPay: '4000.00', currency: 'AED', asked: '4500.00', handover: 1 });
-    wrap(<FreightPaymentDialog handover={OWED_LOT} payers={PAYERS} onClose={() => {}} />);
+    wrap(<FreightPaymentDialog handover={OWED_LOT} cycleId="cyc-2" payers={PAYERS} onClose={() => {}} />);
     const dlg = await screen.findByTestId('freight-payment-dialog');
     const amount = within(dlg).getByLabelText(new RegExp(`^${en.handovers.amount}`)) as HTMLInputElement;
     fireEvent.change(amount, { target: { value: '4500' } });
@@ -757,11 +759,144 @@ describe('Record freight payment', () => {
   });
 
   it('in Arabic the form is Arabic', async () => {
-    wrap(<FreightPaymentDialog handover={OWED_LOT} payers={PAYERS} onClose={() => {}} />, 'ar');
+    wrap(<FreightPaymentDialog handover={OWED_LOT} cycleId="cyc-2" payers={PAYERS} onClose={() => {}} />, 'ar');
     const dlg = await screen.findByTestId('freight-payment-dialog');
     expect(dlg.textContent).toContain(ar.handovers.paymentTitle);
     expect(dlg.textContent).toContain(ar.handovers.rateGot);
     expect(dlg.textContent).toContain(ar.handovers.paidOn);
+  });
+});
+
+/** His four, as their accounts stood on 1 January 2027: three with money, the fourth with none. */
+const ACCOUNTS_NOW = [
+  { partnerUserId: 'u-abdallah', name: 'Abdallah', availableEgp: '43761.53' },
+  { partnerUserId: 'u-shady', name: 'Shady', availableEgp: '33121.78' },
+  { partnerUserId: 'u-fares', name: 'Fares', availableEgp: '33128.76' },
+  { partnerUserId: 'u-youssef', name: 'Mohammed Youssef', availableEgp: '0.00' },
+];
+const accountsAre = (partners: unknown[]) => {
+  state.funding = () => Promise.resolve({ data: { data: { partners } } });
+};
+
+describe("Paid by the partners' accounts (owner 2027-01-01)", () => {
+  async function open(over: { amount?: string; rate?: string; locale?: 'en' | 'ar' } = {}) {
+    const words = over.locale === 'ar' ? ar : en;
+    wrap(<FreightPaymentDialog handover={OWED_LOT} cycleId="cyc-2" payers={PAYERS} onClose={() => {}} />, over.locale);
+    const dlg = await screen.findByTestId('freight-payment-dialog');
+    const rate = dlg.querySelector<HTMLInputElement>('input[inputmode="decimal"][dir="ltr"][id*="rate" i]') ?? (within(dlg).getByLabelText(/Rate to EGP for AED/) as HTMLInputElement);
+    await waitFor(() => expect(rate.value).toBe('15.2'));
+    fireEvent.change(rate, { target: { value: over.rate ?? '14.5' } });
+    fireEvent.change(within(dlg).getByLabelText(new RegExp(`^${words.handovers.amount}`)), { target: { value: over.amount ?? '1000' } });
+    const combos = within(dlg).getAllByRole('combobox');
+    fireEvent.click(combos[combos.length - 1]);
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp(words.handovers.paidByAccounts) }));
+    return dlg;
+  }
+  const rows = (dlg: HTMLElement) => within(dlg).findAllByTestId('account-payer');
+  const save = (dlg: HTMLElement) => fireEvent.click(within(dlg).getByRole('button', { name: en.common.save }));
+
+  it('his case: 1,000 AED at 14.5 — the three with money start ticked and pay 4,833.33, 4,833.33 and 4,833.34; the empty account cannot be ticked', async () => {
+    accountsAre(ACCOUNTS_NOW);
+    const dlg = await open();
+    const list = await rows(dlg);
+    const boxes = list.map((r) => within(r).getByRole('checkbox') as HTMLInputElement);
+    expect(boxes.map((b) => b.checked)).toEqual([true, true, true, false]);
+    expect(boxes.map((b) => b.disabled)).toEqual([false, false, false, true]);
+    expect(within(dlg).getAllByTestId('account-pays').map((x) => x.textContent!.replace(/[^\d.,]/g, ''))).toEqual(['4,833.33', '4,833.33', '4,833.34']);
+    expect(within(list[0]).getByTestId('account-left').textContent).toMatch(/38,928\.20.* left/);
+    expect(list[3].textContent).toContain(en.handovers.accountEmpty);
+    save(dlg);
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    const body = call.mock.calls[0][2] as Record<string, unknown>;
+    expect(body).toMatchObject({ amount: 1000, rateToEgp: 14.5, fromAccountsOf: ['u-abdallah', 'u-shady', 'u-fares'] });
+    expect(body.paidByUserId).toBeUndefined();
+  });
+
+  it('two accounts: untick one and the other two pay 7,250 each; ticking it again keeps the cycle order', async () => {
+    accountsAre(ACCOUNTS_NOW);
+    const dlg = await open();
+    const list = await rows(dlg);
+    fireEvent.click(within(list[0]).getByRole('checkbox'));
+    expect(within(dlg).getAllByTestId('account-pays').map((x) => x.textContent!.replace(/[^\d.,]/g, ''))).toEqual(['7,250.00', '7,250.00']);
+    fireEvent.click(within(list[0]).getByRole('checkbox'));
+    fireEvent.click(within(list[1]).getByRole('checkbox'));
+    save(dlg);
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(call.mock.calls[0][2]).toMatchObject({ fromAccountsOf: ['u-abdallah', 'u-fares'] });
+  });
+
+  it('nobody ticked, or an account that does not cover its part: said in the dialog, nothing sent, until it is put right', async () => {
+    accountsAre([ACCOUNTS_NOW[0], { ...ACCOUNTS_NOW[1], availableEgp: '7249.99' }]);
+    const dlg = await open();
+    const list = await rows(dlg);
+    expect(within(list[1]).getByTestId('account-short').textContent).toMatch(/0\.01.* short/);
+    save(dlg);
+    expect((await screen.findByRole('alert')).textContent).toBe(en.handovers.accountsNotEnough.replace('{name}', 'Shady'));
+    fireEvent.click(within(list[0]).getByRole('checkbox'));
+    fireEvent.click(within(list[1]).getByRole('checkbox'));
+    save(dlg);
+    expect((await screen.findByRole('alert')).textContent).toBe(en.handovers.accountsNone);
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(within(list[0]).getByRole('checkbox'));
+    save(dlg);
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(call.mock.calls[0][2]).toMatchObject({ fromAccountsOf: ['u-abdallah'] });
+  });
+
+  it('back to the business, the accounts picked before are not sent; the accounts that will not load say so and nothing is sent', async () => {
+    accountsAre(ACCOUNTS_NOW);
+    const dlg = await open();
+    await rows(dlg);
+    const combos = within(dlg).getAllByRole('combobox');
+    fireEvent.click(combos[combos.length - 1]);
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp(en.handovers.paidByBusiness) }));
+    expect(within(dlg).queryByTestId('pay-from-accounts')).toBeNull();
+    save(dlg);
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect((call.mock.calls[0][2] as Record<string, unknown>).fromAccountsOf).toBeUndefined();
+    cleanup();
+    call.mockReset();
+    state.funding = () => Promise.reject(new Error('down'));
+    const again = await open();
+    expect((await within(again).findByTestId('pay-from-accounts-failed')).textContent).toContain(en.handovers.accountsNotLoaded);
+    save(again);
+    await screen.findByRole('alert');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('a payment made from accounts names whose on the card, and its undo says the money goes back to them, not that someone is owed', async () => {
+    const paid = payment({
+      id: 'p-acc',
+      amount: '1000.00',
+      rateToEgp: '14.5000',
+      amountEgp: '14500.00',
+      paidByUserId: null,
+      paidBy: null,
+      owed: null,
+      fromAccounts: ACCOUNTS_NOW.slice(0, 3).map((a) => ({ partnerUserId: a.partnerUserId, name: a.name, amountEgp: '4833.33' })),
+    });
+    wrap(
+      <HandoverSection
+        cycleId="cyc-2"
+        leg={leg({ handovers: { ...OWED, handovers: [{ ...OWED_LOT, payments: [paid] }] } })}
+        productNames={NAMES}
+        frozen={false}
+        payers={PAYERS}
+      />,
+    );
+    expect(screen.getByTestId('freight-payment-who').textContent).toMatch(/^Paid .* · from the accounts of Abdallah, Shady, and Fares$/);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.handovers.undoPayment) }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg.textContent).toContain(en.handovers.undoAccountsBack);
+    expect(dlg.textContent).not.toContain(en.handovers.undoOwedStops);
+  });
+
+  it('in Arabic the choice and its words are Arabic', async () => {
+    accountsAre(ACCOUNTS_NOW);
+    const dlg = await open({ locale: 'ar' });
+    await rows(dlg);
+    expect(dlg.textContent).toContain(ar.handovers.accountsHint);
+    expect(dlg.textContent).toContain(ar.handovers.accountEmpty);
   });
 });
 

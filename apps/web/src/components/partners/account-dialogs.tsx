@@ -43,6 +43,8 @@ export interface AccountMovement {
   cycleId: string | null;
   cycleCode: string | null;
   settlementId: string | null;
+  /** The shipping payment it was taken for (§2, 2027-01-01): undone with that payment, not here. */
+  freightPaymentId?: string | null;
   note: string | null;
   reversedAt: string | null;
   reversalReason: string | null;

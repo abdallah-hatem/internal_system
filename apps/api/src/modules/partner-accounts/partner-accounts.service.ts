@@ -17,11 +17,13 @@ import {
   type DateField,
 } from '../../common/dates';
 import { parseCurrencyCode, parseRateToEgp } from '../../common/fx-rate';
-import { recordContributionChange } from '../../common/contribution-ledger';
 import {
-  remainderParentNotPaidRefusal,
-  stillOwedIntoRemainder,
-} from '../../common/cycle-remainder';
+  CORE_LINES,
+  drawFromAccounts,
+  partnerNotOnCycle,
+  putBackIntoAccount,
+} from '../../common/account-contribution';
+import { remainderParentNotPaidRefusal } from '../../common/cycle-remainder';
 import { putInByParticipant } from '../../common/remainder-reads';
 import {
   agreedSplitIsEqual,
@@ -39,7 +41,6 @@ import {
   STANDING_MOVEMENT,
   accountPots,
   accountPotsOf,
-  assertCycleCovers,
   assertUntiedCovers,
   availableTo,
   balanceOf,
@@ -360,6 +361,7 @@ export class PartnerAccountsService {
     cycleId: string | null;
     settlementId: string | null;
     expenseEntryId?: string | null;
+    freightPaymentId?: string | null;
     note: string | null;
     createdAt: Date;
     reversedAt: Date | null;
@@ -383,6 +385,8 @@ export class PartnerAccountsService {
       /** The expense he paid (EXPENSE_PAID): its ledger row and category. */
       expenseEntryId: m.expenseEntryId ?? null,
       expenseCategory: m.expenseEntry?.category ?? null,
+      /** The shipping payment it was drawn for (§2): undone with that payment, never here. */
+      freightPaymentId: m.freightPaymentId ?? null,
       note: m.note,
       createdAt: m.createdAt,
       reversedAt: m.reversedAt,
@@ -1174,17 +1178,8 @@ export class PartnerAccountsService {
     const written = await this.prisma.$transaction(async (tx) => {
       const cycle = await this.openCycle(tx, cycleId);
       const core = await tx.cycleParticipant.findMany({
-        where: {
-          cycleId,
-          participantType: 'CORE_PARTNER',
-          partnerUserId: { not: null },
-        },
-        include: {
-          partner: {
-            select: { email: true, partner: { select: { displayName: true } } },
-          },
-        },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        ...CORE_LINES,
+        where: { ...CORE_LINES.where, cycleId },
       });
       if (core.length === 0) {
         throw badRequest(
@@ -1193,9 +1188,6 @@ export class PartnerAccountsService {
           { cycle: cycle.code },
         );
       }
-      const nameOf = (p: (typeof core)[number]) =>
-        p.partner?.partner?.displayName ?? p.partner?.email ?? '';
-
       let lines: {
         participant: (typeof core)[number];
         amount: Prisma.Decimal;
@@ -1211,119 +1203,18 @@ export class PartnerAccountsService {
           const participant = core.find(
             (p) => p.partnerUserId === l.partnerUserId,
           );
-          if (!participant) {
-            throw badRequest(
-              'PARTNER_NOT_ON_CYCLE',
-              `That partner is not on cycle ${cycle.code}; add him to the cycle first.`,
-              { cycle: cycle.code },
-            );
-          }
+          if (!participant) throw partnerNotOnCycle(cycle.code);
           return { participant, amount: l.amount };
         });
       }
-      lines = lines.filter((l) => l.amount.gt(0));
 
-      await lockAccounts(
-        tx,
-        lines.map((l) => l.participant.partnerUserId!),
-      );
-      // Each share comes from this cycle's own advances and untied money,
-      // never another cycle's advance (owner 2026-10-26) — whatever the
-      // client sent: it names no pot, the server decides.
-      const pots = await accountPots(
-        tx,
-        lines.map((l) => l.participant.partnerUserId!),
-      );
-      for (const l of lines) {
-        assertCycleCovers({
-          pots: pots.get(l.participant.partnerUserId!)!,
-          cycleId,
-          cycleCode: cycle.code,
-          amount: l.amount,
-          partner: nameOf(l.participant),
-        });
-      }
-
-      const out: {
-        partnerUserId: string;
-        name: string;
-        amountEgp: string;
-        movementId: string;
-      }[] = [];
-      // A remainder's share still owed (§8, 2026-12-01): what is paid in
-      // arrives against his fixed share, never above it.
-      const arrived =
-        cycle.kind === 'REMAINDER'
-          ? await putInByParticipant(
-              tx,
-              lines.map((l) => l.participant.id),
-            )
-          : null;
-      for (const l of lines) {
-        if (arrived) {
-          const putIn = arrived.get(l.participant.id) ?? D(0);
-          const owed = stillOwedIntoRemainder(
-            l.participant.contributionAmount,
-            putIn,
-          );
-          if (l.amount.gt(owed)) {
-            throw badRequest(
-              'REMAINDER_PAID_IN_MORE_THAN_OWED',
-              `${nameOf(l.participant)} owes ${formatMoney(owed)} EGP into ${cycle.code}; ${formatMoney(l.amount)} EGP is more than that.`,
-              {
-                partner: nameOf(l.participant),
-                cycle: cycle.code,
-                owed: formatMoney(owed),
-                amount: formatMoney(l.amount),
-              },
-            );
-          }
-          await recordContributionChange(tx, {
-            cycleId,
-            cycleCode: cycle.code,
-            participantId: l.participant.id,
-            before: putIn,
-            after: putIn.add(l.amount),
-            isInvestor: false,
-            actorId,
-          });
-        } else {
-          const before = l.participant.contributionAmount;
-          const after = D(before).add(l.amount);
-          await tx.cycleParticipant.update({
-            where: { id: l.participant.id },
-            data: { contributionAmount: after },
-          });
-          await recordContributionChange(tx, {
-            cycleId,
-            cycleCode: cycle.code,
-            participantId: l.participant.id,
-            before,
-            after,
-            isInvestor: false,
-            actorId,
-          });
-        }
-        const m = await tx.partnerAccountMovement.create({
-          data: {
-            partnerUserId: l.participant.partnerUserId!,
-            kind: 'CONTRIBUTION',
-            amount: l.amount,
-            amountEgp: l.amount,
-            occurredOn: dayDate(day),
-            cycleId,
-            participantId: l.participant.id,
-            note: dto.note?.trim() || null,
-            createdBy: actorId,
-          },
-        });
-        out.push({
-          partnerUserId: l.participant.partnerUserId!,
-          name: nameOf(l.participant),
-          amountEgp: m2(l.amount),
-          movementId: m.id,
-        });
-      }
+      const out = await drawFromAccounts(tx, {
+        cycle,
+        lines,
+        day,
+        note: dto.note?.trim() || null,
+        actorId,
+      });
       return { cycleCode: cycle.code, lines: out };
     });
 
@@ -1450,6 +1341,15 @@ export class PartnerAccountsService {
           'An expense he paid comes out of his account by reversing the expense in the ledger.',
         );
       }
+      if (m.freightPaymentId) {
+        // It paid the forwarder: put back on its own, the payment would stand
+        // with nobody's money behind it (§2, 2027-01-01).
+        throw badRequest(
+          'ACCOUNT_FREIGHT_UNDO_PAYMENT',
+          `This money paid shipping on ${m.cycle?.code ?? 'its cycle'}; undo that payment on the cycle's Shipment tab and it comes back.`,
+          { cycle: m.cycle?.code ?? '' },
+        );
+      }
       if (m.kind === 'ADVANCE' && m.cycleId) {
         // Taking an advance back out must not leave its cycle's pot below
         // zero — what a contribution to that cycle drew from it comes out
@@ -1476,58 +1376,16 @@ export class PartnerAccountsService {
         if (CLOSED_FOR_ACCOUNTS.includes(m.cycle.status))
           throw closedCycle(m.cycle);
         if (m.cycle.kind === 'REMAINDER') {
-          // A share still owed into a remainder, paid in from his account
-          // (§8, 2026-12-01): taking it back leaves his share as it was and
-          // the ledger's put-in lower — owed again.
           await assertRemainderSettlementOpen(tx, m.cycle);
-          const putIn =
-            (await putInByParticipant(tx, [m.participant.id])).get(
-              m.participant.id,
-            ) ?? D(0);
-          await recordContributionChange(tx, {
-            cycleId: m.cycle.id,
-            cycleCode: m.cycle.code,
-            participantId: m.participant.id,
-            before: putIn,
-            after: putIn.sub(m.amountEgp),
-            isInvestor: false,
-            actorId,
-          });
-          return tx.partnerAccountMovement.update({
-            where: { id: movementId },
-            data: {
-              reversedAt: new Date(),
-              reversedBy: actorId,
-              reversalReason: reason.trim(),
-            },
-            include: { cycle: { select: { id: true, code: true } } },
-          });
+        } else {
+          await assertFundingOpen(tx, m.cycle.id);
         }
-        await assertFundingOpen(tx, m.cycle.id);
-        const before = m.participant.contributionAmount;
-        if (D(before).lt(m.amountEgp)) {
-          throw badRequest(
-            'CONTRIBUTION_ALREADY_LOWERED',
-            `${holder.name}'s contribution to ${m.cycle.code} is ${formatMoney(before)} EGP, less than the ${formatMoney(m.amountEgp)} EGP this entry put in; it was lowered by hand.`,
-            {
-              cycle: m.cycle.code,
-              contribution: formatMoney(before),
-              amount: formatMoney(m.amountEgp),
-            },
-          );
-        }
-        const after = D(before).sub(m.amountEgp);
-        await tx.cycleParticipant.update({
-          where: { id: m.participant.id },
-          data: { contributionAmount: after },
-        });
-        await recordContributionChange(tx, {
-          cycleId: m.cycle.id,
-          cycleCode: m.cycle.code,
+        return putBackIntoAccount(tx, {
+          movement: m,
+          cycle: m.cycle,
           participantId: m.participant.id,
-          before,
-          after,
-          isInvestor: false,
+          partner: holder.name,
+          reason,
           actorId,
         });
       }

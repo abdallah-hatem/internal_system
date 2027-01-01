@@ -16,6 +16,17 @@ import { parseCurrencyCode, parseRateToEgp } from '../../common/fx-rate';
 import { legLeavesFrom } from '../../common/cycle-routes';
 import { expensePayer } from '../../common/expense-paid-by';
 import {
+  CORE_LINES,
+  coreLineName,
+  drawFromAccounts,
+  drawnFor,
+  partnerNotOnCycle,
+  putBackIntoAccount,
+  type CoreLine,
+} from '../../common/account-contribution';
+import { assertFundingOpen } from '../../common/funding-lock';
+import { equalShares, lockAccounts } from '../../common/partner-account';
+import {
   loadShipment,
   lockCycle,
   syncLegStatuses,
@@ -108,6 +119,8 @@ export interface HandoverInput {
   pieces?: number | null;
   /** Who paid what is paid now; left out, the business. */
   paidByUserId?: string | null;
+  /** Or: the partners whose accounts pay it, in equal shares (§2, owner 2027-01-01). */
+  fromAccountsOf?: string[] | null;
   note?: string;
 }
 
@@ -130,7 +143,18 @@ export interface FreightPaymentInput {
   rateToEgp?: number | string;
   /** Left out or null: the business. */
   paidByUserId?: string | null;
+  /** Or: the partners whose accounts pay it, in equal shares (§2, owner 2027-01-01). */
+  fromAccountsOf?: string[] | null;
   note?: string;
+}
+
+/**
+ * Whose money a payment is: partners' accounts when any are named, otherwise
+ * the payer, otherwise the business.
+ */
+interface Source {
+  payer: Payer | null;
+  accounts: CoreLine[];
 }
 
 /** Who paid a payment: the business (null), a core partner, or an investor in the cycle. */
@@ -313,6 +337,83 @@ export class HandoversService {
       );
     }
     return payer;
+  }
+
+  /**
+   * Whose money pays (§2): one payer as `payer` reads him, or the accounts of
+   * the core partners named, in equal shares (owner 2027-01-01: "take the
+   * 1000 from our account equally so maybe 2 or three accounts"). Never both;
+   * an empty list is a form with nobody ticked, not the business. Whether
+   * each account covers its share is `drawFromAccounts`' to say.
+   */
+  private async source(
+    tx: Tx,
+    cycle: { id: string; code: string },
+    input: { paidByUserId?: unknown; fromAccountsOf?: unknown },
+    amount: Prisma.Decimal,
+  ): Promise<Source> {
+    const asked = input.fromAccountsOf;
+    if (asked === undefined || asked === null) {
+      return {
+        payer: await this.payer(tx, cycle.id, input.paidByUserId, amount),
+        accounts: [],
+      };
+    }
+    if (input.paidByUserId) {
+      throw badRequest(
+        'FREIGHT_PAYER_OR_ACCOUNTS',
+        "A payment is paid by one payer or from the partners' accounts, not both.",
+      );
+    }
+    if (!Array.isArray(asked) || asked.length === 0) {
+      throw badRequest(
+        'FREIGHT_ACCOUNTS_NONE',
+        'Choose at least one partner whose account pays.',
+      );
+    }
+    if (!asked.every((id) => typeof id === 'string' && isUuid(id))) {
+      throw notFound('partner');
+    }
+    if (new Set(asked).size !== asked.length) {
+      throw badRequest(
+        'FREIGHT_ACCOUNT_TWICE',
+        'Each partner can be chosen once.',
+      );
+    }
+    const core = await tx.cycleParticipant.findMany({
+      ...CORE_LINES,
+      where: { ...CORE_LINES.where, cycleId: cycle.id },
+    });
+    // In the cycle's own order, whatever order they were ticked in: the last
+    // one carries the odd piastre, as every equal split does.
+    const accounts = core.filter((p) => asked.includes(p.partnerUserId!));
+    if (accounts.length !== asked.length) throw partnerNotOnCycle(cycle.code);
+    if (!amount.gt(0)) {
+      const partner = accounts.map(coreLineName).join(', ');
+      throw badRequest(
+        'HANDOVER_PAID_BY_NOTHING_PAID',
+        `No freight was paid on this handover, so ${partner} cannot have paid it.`,
+        { partner },
+      );
+    }
+    return { payer: null, accounts };
+  }
+
+  /** Whose money a recorded payment is, read before it is taken off the books. */
+  private async sourceOf(
+    tx: Tx,
+    cycle: { id: string; code: string },
+    payment: { id: string; paidByUserId: string | null },
+  ): Promise<Source> {
+    const drawn = await drawnFor(tx, payment.id);
+    return this.source(
+      tx,
+      cycle,
+      drawn.length > 0
+        ? { fromAccountsOf: drawn.map((m) => m.partnerUserId) }
+        : { paidByUserId: payment.paidByUserId },
+      D(1),
+    );
   }
 
   /** An amount of a payment: a number above zero, kept to the piastre. */
@@ -691,7 +792,7 @@ export class HandoversService {
       }
       const paid = paidNow.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
       this.assertNotOverpaid(freight.amount, paid, freight.currency, 1);
-      const payer = await this.payer(tx, cycleId, input.paidByUserId, paid);
+      const source = await this.source(tx, cycle, input, paid);
       const forwarder = await this.provider(tx, input.providerId);
 
       // What could have been handed over that day: everything that had
@@ -756,13 +857,13 @@ export class HandoversService {
       });
       if (paid.gt(0)) {
         await this.writePayment(tx, {
-          cycleId,
+          cycle,
           handoverId: handover.id,
           day,
           amount: paid,
           currency: freight.currency,
           rate: freight.rate,
-          payer,
+          source,
           actorId,
         });
       }
@@ -948,7 +1049,7 @@ export class HandoversService {
         for (const p of movesWith) {
           // His debt is dated the day he paid: it moves with the payment.
           const row = before.freightPayments.find((x) => x.id === p.id)!;
-          const payer = await this.payer(tx, cycleId, row.paidByUserId, D(1));
+          const source = await this.sourceOf(tx, cycle, row);
           await this.unpayFreight(
             tx,
             p.id,
@@ -959,31 +1060,18 @@ export class HandoversService {
             where: { id: p.id },
             data: { paidOn: asDate(day) },
           });
-          if (payer?.kind === 'PARTNER') {
-            await recordPartnerFreightIn(tx, {
-              handoverId: id,
-              paymentId: p.id,
-              cycleId,
-              partner: payer,
-              currency: freight.currency,
-              amount: D(row.amount),
-              rate: D(row.rateToEgp),
-              amountEgp: D(row.amountEgp),
-              day,
-              actorId,
-            });
-          } else {
-            await this.payFreightCash(tx, {
-              cycleId,
-              paymentId: p.id,
-              day,
-              amount: D(row.amount),
-              currency: freight.currency,
-              rate: D(row.rateToEgp),
-              amountEgp: D(row.amountEgp),
-              actorId,
-            });
-          }
+          await this.payFreight(tx, {
+            cycle,
+            handoverId: id,
+            paymentId: p.id,
+            source,
+            day,
+            amount: D(row.amount),
+            currency: freight.currency,
+            rate: D(row.rateToEgp),
+            amountEgp: D(row.amountEgp),
+            actorId,
+          });
         }
       }
       const freightMoved =
@@ -1086,13 +1174,13 @@ export class HandoversService {
   private async writePayment(
     tx: Tx,
     input: {
-      cycleId: string;
+      cycle: { id: string; code: string };
       handoverId: string;
       day: string;
       amount: Prisma.Decimal;
       currency: string;
       rate: Prisma.Decimal;
-      payer: Payer | null;
+      source: Source;
       note?: string;
       actorId: string;
     },
@@ -1107,32 +1195,63 @@ export class HandoversService {
         amount: input.amount,
         rateToEgp: input.rate,
         amountEgp,
-        paidByUserId: input.payer?.id ?? null,
+        paidByUserId: input.source.payer?.id ?? null,
         note: input.note?.trim() || null,
         createdBy: input.actorId,
       },
     });
-    if (input.payer?.kind === 'PARTNER') {
+    await this.payFreight(tx, { ...input, paymentId: payment.id, amountEgp });
+    return payment;
+  }
+
+  /**
+   * Put a payment on the books, by whose money it is. A core partner's own
+   * pocket: owed to him in its currency. Partners' accounts: drawn into the
+   * cycle in equal shares — each one's contribution — and then paid by the
+   * business, so the two cancel in shared cash. Anything else: business cash.
+   */
+  private async payFreight(
+    tx: Tx,
+    p: {
+      cycle: { id: string; code: string };
+      handoverId: string;
+      paymentId: string;
+      source: Source;
+      day: string;
+      amount: Prisma.Decimal;
+      currency: string;
+      rate: Prisma.Decimal;
+      amountEgp: Prisma.Decimal;
+      actorId: string;
+    },
+  ) {
+    const { payer, accounts } = p.source;
+    if (payer?.kind === 'PARTNER') {
       await recordPartnerFreightIn(tx, {
-        handoverId: input.handoverId,
-        paymentId: payment.id,
-        cycleId: input.cycleId,
-        partner: input.payer,
-        currency: input.currency,
-        amount: input.amount,
-        rate: input.rate,
-        amountEgp,
-        day: input.day,
-        actorId: input.actorId,
+        ...p,
+        cycleId: p.cycle.id,
+        partner: payer,
       });
-    } else {
-      await this.payFreightCash(tx, {
-        ...input,
-        paymentId: payment.id,
-        amountEgp,
+      return;
+    }
+    if (accounts.length > 0 && p.amountEgp.gt(0)) {
+      // Their contributions change, so the funding must still be open — and a
+      // remainder's shares are fixed, so it is refused here too.
+      await assertFundingOpen(tx, p.cycle.id);
+      const shares = equalShares(p.amountEgp, accounts.length);
+      await drawFromAccounts(tx, {
+        cycle: { ...p.cycle, kind: 'MAIN' },
+        lines: accounts.map((participant, i) => ({
+          participant,
+          amount: shares[i],
+        })),
+        day: p.day,
+        note: null,
+        freightPaymentId: p.paymentId,
+        actorId: p.actorId,
       });
     }
-    return payment;
+    await this.payFreightCash(tx, { ...p, cycleId: p.cycle.id });
   }
 
   /**
@@ -1168,7 +1287,7 @@ export class HandoversService {
     });
   }
 
-  /** Take a freight payment back off the books: what is owed to a partner for it, or its cash. */
+  /** Take a freight payment back off the books: what is owed to a partner for it, what the accounts put in for it, its cash. */
   private async unpayFreight(
     tx: Tx,
     paymentId: string,
@@ -1176,6 +1295,24 @@ export class HandoversService {
     actorId: string,
   ) {
     await removePartnerFreightIn(tx, paymentId, reason, actorId);
+    const drawn = await drawnFor(tx, paymentId);
+    if (drawn.length > 0) {
+      await assertFundingOpen(tx, drawn[0].cycle!.id);
+      await lockAccounts(
+        tx,
+        drawn.map((m) => m.partnerUserId),
+      );
+      for (const m of drawn) {
+        await putBackIntoAccount(tx, {
+          movement: m,
+          cycle: m.cycle!,
+          participantId: m.participantId!,
+          partner: m.partner.partner?.displayName ?? m.partner.email,
+          reason,
+          actorId,
+        });
+      }
+    }
     await undoCostCash(
       tx,
       'HANDOVER_FREIGHT_PAYMENT',
@@ -1220,15 +1357,15 @@ export class HandoversService {
         mine.freightCurrency,
         input.rateToEgp,
       );
-      const payer = await this.payer(tx, cycleId, input.paidByUserId, amount);
+      const source = await this.source(tx, cycle, input, amount);
       const payment = await this.writePayment(tx, {
-        cycleId,
+        cycle,
         handoverId,
         day,
         amount,
         currency: mine.freightCurrency,
         rate,
-        payer,
+        source,
         note: input.note,
         actorId,
       });
@@ -1241,7 +1378,11 @@ export class HandoversService {
           action: 'CREATE',
           entityType: 'HandoverFreightPayment',
           entityId: payment.id,
-          afterJson: { ...payment, recost },
+          afterJson: {
+            ...payment,
+            fromAccountsOf: source.accounts.map((p) => p.partnerUserId),
+            recost,
+          },
         },
         false,
       );
@@ -1290,14 +1431,15 @@ export class HandoversService {
         input.rateToEgp === undefined
           ? D(was.rateToEgp)
           : await this.paymentRate(tx, mine.freightCurrency, input.rateToEgp);
-      const payer = await this.payer(
-        tx,
-        cycleId,
-        input.paidByUserId === undefined
-          ? was.paidByUserId
-          : input.paidByUserId,
-        amount,
-      );
+      // Left out, both of them: whose money it was stays. Naming one drops
+      // the other.
+      const wasFrom = await this.sourceOf(tx, cycle, was);
+      const source =
+        input.paidByUserId === undefined && input.fromAccountsOf === undefined
+          ? wasFrom
+          : await this.source(tx, cycle, input, amount);
+      const accountsOf = (x: Source) =>
+        x.accounts.map((p) => p.partnerUserId).join();
       const amountEgp = amount
         .mul(rate)
         .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
@@ -1305,7 +1447,8 @@ export class HandoversService {
         !amount.eq(D(was.amount)) ||
         !rate.eq(D(was.rateToEgp)) ||
         day !== positionDay(was.paidOn) ||
-        (payer?.id ?? null) !== was.paidByUserId;
+        (source.payer?.id ?? null) !== was.paidByUserId ||
+        accountsOf(source) !== accountsOf(wasFrom);
       // Nothing moved (a note): what he is owed stays as it was.
       if (moved) {
         await this.unpayFreight(
@@ -1322,27 +1465,16 @@ export class HandoversService {
           amount,
           rateToEgp: rate,
           amountEgp,
-          paidByUserId: payer?.id ?? null,
+          paidByUserId: source.payer?.id ?? null,
           note: input.note === undefined ? was.note : input.note.trim() || null,
         },
       });
-      if (moved && payer?.kind === 'PARTNER') {
-        await recordPartnerFreightIn(tx, {
+      if (moved) {
+        await this.payFreight(tx, {
+          cycle,
           handoverId: handover.id,
           paymentId: id,
-          cycleId,
-          partner: payer,
-          currency: mine.freightCurrency,
-          amount,
-          rate,
-          amountEgp,
-          day,
-          actorId,
-        });
-      } else if (moved) {
-        await this.payFreightCash(tx, {
-          cycleId,
-          paymentId: id,
+          source,
           day,
           amount,
           currency: mine.freightCurrency,

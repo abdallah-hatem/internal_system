@@ -132,6 +132,8 @@ export interface FreightPayment {
   paidByUserId: string | null;
   note: string | null;
   paidBy: FreightPayer | null;
+  /** The partners whose accounts paid it, and how much each (§2, 2027-01-01); empty when none did. */
+  fromAccounts?: { partnerUserId: string; name: string; amountEgp: string }[];
   /** What the business still owes the partner who paid it, in its currency. */
   owed: { financingId: string; currency: string; owed: string } | null;
 }

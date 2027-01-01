@@ -297,7 +297,7 @@ function AccountCard({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-sm font-semibold">
-                    <span>{t(`kind.${m.kind}`)}</span>
+                    <span>{m.freightPaymentId ? t('paidShipping') : t(`kind.${m.kind}`)}</span>
                     <span
                       dir="ltr"
                       className={cn(
@@ -332,7 +332,7 @@ function AccountCard({
                         {t('reversedTag')}
                       </span>
                     )}
-                    {canReverse && !reversed && m.kind !== 'PAYOUT_LEFT_IN' && m.kind !== 'EXPENSE_PAID' && (
+                    {canReverse && !reversed && m.kind !== 'PAYOUT_LEFT_IN' && m.kind !== 'EXPENSE_PAID' && !m.freightPaymentId && (
                       <button
                         type="button"
                         data-testid="reverse-movement"

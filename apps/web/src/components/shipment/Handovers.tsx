@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, CheckCheck, Clock, PackageOpen, Plus, Trash2, Undo2, Building2 } from '@/components/ui/icons';
+import { Banknote, CheckCheck, Clock, PackageOpen, Plus, Trash2, Undo2, Building2, Wallet } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
 import { useCan } from '@/lib/can';
@@ -26,6 +26,7 @@ import { MAIN_BUTTON, QUIET_BUTTON } from '@/components/cycles/money-person-card
 import { CardFold, LEG_BOX, LEG_CARD, LEG_TITLE, SplitBar, SplitLabels, StatusPill, type BarPart } from './leg-parts';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { ProductCounts } from './ProductCounts';
+import { ACCOUNTS, PayFromAccounts, useAccountsChoice } from './pay-from-accounts';
 import { qtyInputClass, useRefreshShipment } from './ShipmentDialog';
 import { useAnnounceStatusMove } from './status-move';
 import { useToast } from '@/components/ui/toast';
@@ -96,6 +97,8 @@ export function HandoverSection({
   const waiting = s ? s.stillInUae : (leg.atOrigin ?? 0);
   const n = (v: number) => formatNumber(v, { maximumFractionDigits: 3 });
   const byId = (id: string) => handovers.find((h) => h.id === id);
+  const paidFromAccounts = (paymentId: string) =>
+    handovers.some((h) => h.payments.some((p) => p.id === paymentId && !!p.fromAccounts?.length));
   const unknown = (s?.withForwarderUnknown ?? 0) > 0;
   const parts: BarPart[] = [
     { key: 'arrived', tone: 'good', units: s?.arrived ?? 0, label: t('arrived') },
@@ -164,7 +167,7 @@ export function HandoverSection({
 
       {open?.kind === 'handOver' && <HandOverDialog leg={leg} cycleId={cycleId} payers={payers} onClose={close} />}
       {open?.kind === 'payment' && byId(open.handoverId) && (
-        <FreightPaymentDialog handover={byId(open.handoverId)!} payers={payers} onClose={close} />
+        <FreightPaymentDialog handover={byId(open.handoverId)!} cycleId={cycleId} payers={payers} onClose={close} />
       )}
       {open?.kind === 'undoPayment' && (
         <ConfirmActionDialog
@@ -172,7 +175,8 @@ export function HandoverSection({
           title={t('undoPaymentTitle')}
           outcomes={[
             { kind: 'stops', what: t('undoPaymentStops') },
-            { kind: 'stops', what: t('undoOwedStops') },
+            // The accounts paid it: nobody is owed it, and they get it back.
+            paidFromAccounts(open.paymentId) ? { kind: 'stops', what: t('undoAccountsBack') } : { kind: 'stops', what: t('undoOwedStops') },
             { kind: 'stays', what: t('undoPaymentStays') },
           ]}
           confirmLabel={t('undoPayment')}
@@ -211,6 +215,9 @@ export function HandoverSection({
           outcomes={[
             { kind: 'stops', what: t('undoHandoverStops') },
             { kind: 'stops', what: t('undoOwedStops') },
+            ...(byId(open.handoverId)?.payments.some((p) => p.fromAccounts?.length)
+              ? [{ kind: 'stops' as const, what: t('undoAccountsBack') }]
+              : []),
             { kind: 'stays', what: t('undoHandoverStays') },
           ]}
           confirmLabel={t('undoHandover')}
@@ -259,6 +266,7 @@ function HandoverCard({
   onOpen: (open: Open) => void;
 }) {
   const t = useTranslations('handovers');
+  const names = new Intl.ListFormat(useLocale(), { type: 'conjunction' });
   const { formatDate } = useDateFormat();
   const { formatNumber } = useNumberFormat();
   const n = (v: number) => formatNumber(v, { maximumFractionDigits: 3 });
@@ -379,9 +387,21 @@ function HandoverCard({
                     <AmountTimesRate amount={p.amount} currency={h.freightCurrency} rate={p.rateToEgp} />
                   </span>
                   <span data-testid="freight-payment-who" className="block text-[13px] text-muted-foreground">
-                    {t.rich('paidRow', {
+                    {t.rich(p.fromAccounts?.length ? 'paidRowAccounts' : 'paidRow', {
                       date: formatDate(p.paidOn),
-                      who: () => (p.paidBy ? <LatinText>{p.paidBy.name}</LatinText> : t('theBusiness')),
+                      who: () =>
+                        p.paidBy ? (
+                          <LatinText>{p.paidBy.name}</LatinText>
+                        ) : p.fromAccounts?.length ? (
+                          <span data-testid="freight-payment-accounts">
+                            {/* Each name on its own: «Abdallah وShady» as one run reads out of order on /ar. */}
+                            {names
+                              .formatToParts(p.fromAccounts.map((a) => a.name))
+                              .map((part, i) => (part.type === 'element' ? <LatinText key={i}>{part.value}</LatinText> : part.value))}
+                          </span>
+                        ) : (
+                          t('theBusiness')
+                        ),
                     })}
                   </span>
                 </span>
@@ -615,12 +635,13 @@ interface Provider {
 const BUSINESS = 'business';
 const CURRENCIES = ['AED', 'USD', 'EGP'];
 
-/** "Paid by": the business, then the server's partners and this cycle's investors. */
+/** "Paid by": the business, the partners' accounts (§2, 2027-01-01), then the server's partners and this cycle's investors. */
 function usePayerOptions(payers: FreightPayer[]) {
   const t = useTranslations('handovers');
   return useMemo(
     () => [
       { value: BUSINESS, label: t('paidByBusiness'), icon: Building2 },
+      { value: ACCOUNTS, label: t('paidByAccounts'), icon: Wallet, hint: t('paidByAccountsHint') },
       ...payers.map((p) => ({
         value: p.id,
         label: p.name,
@@ -630,6 +651,17 @@ function usePayerOptions(payers: FreightPayer[]) {
     [payers, t],
   );
 }
+
+/** An amount at a rate in pounds, to the piastre; null while either is not a number yet. */
+function inPounds(amount: string, rate: string): number | null {
+  if (amount.trim() === '' || rate.trim() === '') return null;
+  const egp = Number(amount) * Number(rate);
+  return Number.isFinite(egp) ? Math.round(egp * 100) / 100 : null;
+}
+
+/** Who pays, as the server reads it: one payer, the accounts ticked, or neither — the business. */
+const paidByBody = (paidBy: string, ids: string[]) =>
+  paidBy === ACCOUNTS ? { fromAccountsOf: ids } : { paidByUserId: paidBy === BUSINESS ? undefined : paidBy };
 
 /** What naming them as paying means: owed to a partner; an investor's is their contribution. */
 function PayerHint({ payer, currency }: { payer: FreightPayer | undefined; currency: string }) {
@@ -770,6 +802,8 @@ export function HandOverDialog({
   const payer = paidBy === BUSINESS ? undefined : payers.find((p) => p.id === paidBy);
   const rest = Number(amount) - Number(paid || 0);
   const paysNothing = paid.trim() === '' || Number(paid) === 0;
+  const egp = inPounds(paid, rate);
+  const accounts = useAccountsChoice(cycleId, egp);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -788,6 +822,14 @@ export function HandOverDialog({
       setRefusal(t('piecesNotNumber'));
       return;
     }
+    if (paidBy === ACCOUNTS && !paysNothing && accounts.ids.length === 0) {
+      setRefusal(t('accountsNone'));
+      return;
+    }
+    if (paidBy === ACCOUNTS && !paysNothing && accounts.short) {
+      setRefusal(t('accountsNotEnough', { name: accounts.short.name }));
+      return;
+    }
     submitting.current = true;
     setPending(true);
     setRefusal(null);
@@ -800,7 +842,7 @@ export function HandOverDialog({
         paidAmount: paysNothing ? 0 : Number(paid),
         ...(currency === 'EGP' || rate === '' || paysNothing ? {} : { freightRateToEgp: Number(rate) }),
         pieces: count,
-        paidByUserId: paidBy === BUSINESS || paysNothing ? undefined : paidBy,
+        ...paidByBody(paysNothing ? BUSINESS : paidBy, accounts.ids),
       });
       refresh();
       announce(t('handedOver'), res);
@@ -914,8 +956,12 @@ export function HandOverDialog({
         {!paysNothing && (
           <div>
             <label className="mb-1 block text-sm font-medium text-foreground">{t('paidBy')}</label>
-            <Select kind="person" name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => setPaidBy(v || BUSINESS)} options={options} />
+            <Select kind="person" name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => {
+                setPaidBy(v || BUSINESS);
+                setRefusal(null);
+              }} options={options} />
             <PayerHint payer={payer} currency={currency} />
+            {paidBy === ACCOUNTS && <PayFromAccounts choice={accounts} egp={egp} onChange={() => setRefusal(null)} />}
           </div>
         )}
         {amount !== '' && Number.isFinite(rest) && rest > 0 && (
@@ -960,10 +1006,12 @@ export function HandOverDialog({
  */
 export function FreightPaymentDialog({
   handover,
+  cycleId,
   payers = [],
   onClose,
 }: {
   handover: Handover;
+  cycleId: string;
   payers?: FreightPayer[];
   onClose: () => void;
 }) {
@@ -989,6 +1037,8 @@ export function FreightPaymentDialog({
 
   const rate = currency === 'EGP' ? '1' : (typedRate ?? (rates[currency] != null ? String(rates[currency]) : ''));
   const payer = paidBy === BUSINESS ? undefined : payers.find((p) => p.id === paidBy);
+  const egp = inPounds(amount, rate);
+  const accounts = useAccountsChoice(cycleId, egp);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -996,6 +1046,14 @@ export function FreightPaymentDialog({
     if (submitting.current) return;
     if (amount.trim() === '') {
       setRefusal(t('amountRequired'));
+      return;
+    }
+    if (paidBy === ACCOUNTS && accounts.ids.length === 0) {
+      setRefusal(t('accountsNone'));
+      return;
+    }
+    if (paidBy === ACCOUNTS && accounts.short) {
+      setRefusal(t('accountsNotEnough', { name: accounts.short.name }));
       return;
     }
     submitting.current = true;
@@ -1006,7 +1064,7 @@ export function FreightPaymentDialog({
         paidOn: day,
         amount: Number(amount),
         ...(currency === 'EGP' || rate === '' ? {} : { rateToEgp: Number(rate) }),
-        paidByUserId: paidBy === BUSINESS ? undefined : paidBy,
+        ...paidByBody(paidBy, accounts.ids),
       });
       refresh();
       toast.success(t('paymentRecorded'));
@@ -1085,8 +1143,12 @@ export function FreightPaymentDialog({
 
       <div>
         <label className="mb-1 block text-sm font-medium text-foreground">{t('paidBy')}</label>
-        <Select kind="person" name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => setPaidBy(v || BUSINESS)} options={options} />
+        <Select kind="person" name="paidBy" value={paidBy} placeholder={tph('choosePayer')} onChange={(v) => {
+            setPaidBy(v || BUSINESS);
+            setRefusal(null);
+          }} options={options} />
         <PayerHint payer={payer} currency={currency} />
+        {paidBy === ACCOUNTS && <PayFromAccounts choice={accounts} egp={egp} onChange={() => setRefusal(null)} />}
       </div>
 
       <DialogAlert message={refusal} />

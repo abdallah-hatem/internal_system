@@ -1,4 +1,5 @@
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
@@ -72,6 +73,18 @@ export class CreateHandoverDto {
   @IsUUID('all')
   paidByUserId?: string | null;
 
+  /**
+   * Or: the core partners of the cycle whose accounts pay it, in equal
+   * shares (§2, owner 2027-01-01). Nobody, twice, or with a payer above are
+   * the service's refusals.
+   */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  fromAccountsOf?: string[] | null;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -143,6 +156,18 @@ export class CreateFreightPaymentDto {
   @IsUUID('all')
   paidByUserId?: string | null;
 
+  /**
+   * Or: the core partners of the cycle whose accounts pay it, in equal
+   * shares (§2, owner 2027-01-01). Nobody, twice, or with a payer above are
+   * the service's refusals.
+   */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  fromAccountsOf?: string[] | null;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -169,6 +194,18 @@ export class UpdateFreightPaymentDto {
   @ValidateIf((_, v) => v !== null)
   @IsUUID('all')
   paidByUserId?: string | null;
+
+  /**
+   * Or: the core partners of the cycle whose accounts pay it, in equal
+   * shares (§2, owner 2027-01-01). Nobody, twice, or with a payer above are
+   * the service's refusals.
+   */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  fromAccountsOf?: string[] | null;
 
   @IsOptional()
   @IsString()

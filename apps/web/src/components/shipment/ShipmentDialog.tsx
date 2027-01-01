@@ -23,6 +23,11 @@ export const SHIPMENT_QUERY_KEYS = [
   // What is still to pay of a leg, and handover freight's cash (§9, 2026-12-28).
   'costPayments',
   'ledger',
+  // Freight paid from partners' accounts moves their accounts and what each put in (§2, 2027-01-01).
+  'account-funding',
+  'partner-accounts',
+  'partner-money',
+  'take-money',
   'shipments',
   // What is on the way, on the product's cards and its page (§3, 2026-12-30).
   'products',

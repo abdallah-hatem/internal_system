@@ -515,6 +515,8 @@ model PartnerAccountMovement {
   settlementId   String?                    @map("settlement_id") @db.Uuid
   /// The expense he paid (EXPENSE_PAID): one credit per ledger row.
   expenseEntryId String?                    @unique @map("expense_entry_id") @db.Uuid
+  /// The handover freight payment this contribution was drawn for (§2, 2027-01-01): undone with it, never on its own.
+  freightPaymentId String?                  @map("freight_payment_id") @db.Uuid
   note           String?
   createdBy      String?                    @map("created_by") @db.Uuid
   createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz()
@@ -527,10 +529,12 @@ model PartnerAccountMovement {
   participant  CycleParticipant?     @relation(fields: [participantId], references: [id])
   settlement   Settlement?           @relation(fields: [settlementId], references: [id])
   expenseEntry FinancialTransaction? @relation(fields: [expenseEntryId], references: [id])
+  freightPayment HandoverFreightPayment? @relation(fields: [freightPaymentId], references: [id], onDelete: Restrict)
 
   @@index([partnerUserId])
   @@index([cycleId])
   @@index([settlementId])
+  @@index([freightPaymentId])
   @@map("partner_account_movements")
 }
 
@@ -986,7 +990,8 @@ model HandoverFreightPayment {
   rateToEgp    Decimal  @map("rate_to_egp") @db.Decimal(18, 4)
   /// amount × rateToEgp, half up.
   amountEgp    Decimal  @map("amount_egp") @db.Decimal(18, 2)
-  /// Null: the business. A core partner: the business owes it to him (§18).
+  /// Null: the business — or partners' accounts, when `drawnFrom` has standing movements (§2, 2027-01-01).
+  /// A core partner: the business owes it to him (§18).
   /// An investor in the cycle: his money, already his contribution — a name only.
   paidByUserId String?  @map("paid_by_user_id") @db.Uuid
   note         String?
@@ -996,6 +1001,7 @@ model HandoverFreightPayment {
   handover  ShipmentDeparture @relation(fields: [departureId], references: [id], onDelete: Cascade)
   paidBy    User?             @relation("FreightPaymentPaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
   financing LenderFinancing?
+  drawnFrom PartnerAccountMovement[]
 
   @@index([departureId])
   @@map("handover_freight_payments")

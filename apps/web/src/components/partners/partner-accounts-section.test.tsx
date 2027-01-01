@@ -177,6 +177,18 @@ describe('running accounts on the Partners page', () => {
     expect(screen.getByTestId('partner-account').textContent).toContain(en.accounts.expensesPaid);
   });
 
+  it('what paid a shipping payment says so, and is undone with that payment, not here (§2, owner 2027-01-01)', async () => {
+    state.accounts[0].movements.unshift(movement('m9', 'CONTRIBUTION', '-4833.33', { freightPaymentId: 'fp-1' }));
+    wrap();
+    const entries = await screen.findAllByTestId('account-movement');
+    expect(entries[0].textContent).toContain(en.accounts.paidShipping);
+    expect(within(entries[0]).queryByTestId('reverse-movement')).toBeNull();
+    // An ordinary contribution still can be.
+    const plain = entries.find((e) => e.textContent!.includes('20,000.00'))!;
+    expect(plain.textContent).toContain(en.accounts.kind.CONTRIBUTION);
+    expect(within(plain).getByTestId('reverse-movement')).toBeTruthy();
+  });
+
   it('no expense paid: no such figure', async () => {
     wrap();
     await screen.findByTestId('partner-account');
