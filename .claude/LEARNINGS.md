@@ -444,6 +444,12 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
   settlement had to be reversed ("I said I got paid, but i did not get anything"). Mark paid = cash handed over;
   money that stays with the business is "leave in account". — 2026-12-02
 
+## What needs an answer is on the first tab
+
+- A card that waits for a partner's answer (pieces missing) belongs on the record's Overview too, not only on the tab it
+  comes from. The owner marked a headset missing, asked where to see it, and two days later: "missing card should be in
+  the overview as well". Draw the same component in both places. — 2027-01-01
+
 ## Summary cards on a list tab
 
 - The cards above a list (Most revenue, Largest order, the stock cards…) are all time and never follow the list's

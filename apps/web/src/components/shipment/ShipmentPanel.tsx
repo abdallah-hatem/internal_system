@@ -3,7 +3,6 @@ import { LatinText } from '@/components/ui/latin-text';
 
 import { useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { localName } from '@/lib/localized-name';
 import { useQuery } from '@tanstack/react-query';
 import { PackageSearch, PackageX, Plus, Send, Trash2, Undo2, HandCoins, Truck, Edit } from '@/components/ui/icons';
 import { legCostStart, legLeavesFrom, nextLegToAdd } from '@/components/cycles/leg-plan';
@@ -32,7 +31,7 @@ import { RecordDeliveryDialog } from './RecordDeliveryDialog';
 import { RecordDepartureDialog } from './RecordDepartureDialog';
 import { ReceiveDeliveryDialog } from './ReceiveDeliveryDialog';
 import { MarkLostDialog } from './MarkLostDialog';
-import { MarkMissingDialog, MissingCard } from './Missing';
+import { CycleMissingCard, MarkMissingDialog } from './Missing';
 import { RecordRefundDialog, type RefundPayer } from './RecordRefundDialog';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { UndoRefundDialog } from './UndoRefundDialog';
@@ -47,6 +46,7 @@ import {
   losableByLine,
   lossRecovery,
   num,
+  productNamesOf,
   refundStands,
   type FreightPayer,
   type LegCount,
@@ -242,7 +242,7 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
 
   const locale = useLocale();
   const productNames = useMemo(
-    () => Object.fromEntries((shipment?.lines ?? []).map((l) => [l.purchaseOrderItemId, localName({ name: l.productName, nameAr: l.productNameAr }, locale) || '—'])),
+    () => productNamesOf(shipment, locale),
     [shipment, locale],
   );
   const ordered = useMemo(
@@ -347,14 +347,7 @@ export function ShipmentPanel({ cycle }: { cycle: PanelCycle }) {
         walk={canWalkToEgypt ? { pending: walking, onWalk: () => void walkToEgypt() } : undefined}
       />
 
-      <MissingCard
-        missing={shipment.missing ?? []}
-        riskEgp={num(shipment.missingRiskEgp)}
-        legs={legs}
-        productNames={productNames}
-        canDecide={may.missing}
-        frozen={frozen}
-      />
+      <CycleMissingCard shipment={shipment} cycleStatus={cycle.status} />
 
       {legs.length === 0 ? (
         <div className={LEG_CARD}>

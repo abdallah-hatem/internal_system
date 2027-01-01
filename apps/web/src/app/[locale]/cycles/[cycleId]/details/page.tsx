@@ -42,6 +42,7 @@ import { RemainderPanel, RemainderPanelSkeleton } from '@/components/cycles/rema
 import { TimelineCard, TimelineCardSkeleton } from '@/components/cycles/timeline-card';
 import { PaidByFriend } from '@/components/lenders/paid-by-friend';
 import type { FinancingView } from '@/components/lenders/lender-dialogs';
+import { CycleMissingCard } from '@/components/shipment/Missing';
 import { ShipmentPanel, ShipmentPanelSkeleton, useShipment } from '../../../../../components/shipment/ShipmentPanel';
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -115,7 +116,7 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
   const canFinance = useCan('lender.finance');
 
   const codeLabel = useCodeLabel();
-  const { data: shipment } = useShipment(id);
+  const { data: shipment, isLoading: shipmentLoading } = useShipment(id);
   const { data: transfers } = useCycleTransfers(id);
   const { data: damages } = useCycleDamages(id);
   const { data: profitability = [] } = useQuery<CycleProfit[]>({
@@ -286,7 +287,14 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
 
       {/* Tab Content */}
       <div role="tabpanel" aria-labelledby={`cycle-tab-${tab}`}>
-        {tab === 'overview' && (
+        {/* Where the goods are and what is missing both come with the shipment: drawn once
+            it is here, so neither lands later and pushes the profit down. */}
+        {tab === 'overview' && shipmentLoading && (
+          <SkeletonRegion>
+            <OverviewSkeleton />
+          </SkeletonRegion>
+        )}
+        {tab === 'overview' && !shipmentLoading && (
           <div className="space-y-6">
             <GoodsLocationCards
               originType={cycle.originType}
@@ -294,6 +302,7 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
               batches={batches}
               transfers={transfers}
             />
+            <CycleMissingCard shipment={shipment} cycleStatus={cycle.status} />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
               <ProfitCard figure={profitFigure} missingRiskEgp={num(shipment?.missingRiskEgp)} />
               <div className="space-y-6">
@@ -364,6 +373,22 @@ function MainCycle({ cycle, tab, setTab }: { cycle: CycleDetails; tab: CycleDeta
 
 // ─── Skeleton ─────────────────────────────────────────────────────────
 
+/** The Overview before its figures: inside the page's outline, and while the shipment is asked for. */
+function OverviewSkeleton() {
+  return (
+    <div className="space-y-6">
+      <GoodsLocationSkeleton />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <ProfitCardSkeleton />
+        <div className="space-y-6">
+          <TimelineCardSkeleton compact />
+          <CycleTransfersSkeleton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CycleDetailSkeleton({
   direct,
   tab = 'overview',
@@ -430,18 +455,7 @@ function CycleDetailSkeleton({
       </div>
 
       {/* Tab-matching skeleton body */}
-      {tab === 'overview' && (
-        <div className="space-y-6">
-          <GoodsLocationSkeleton />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-            <ProfitCardSkeleton />
-            <div className="space-y-6">
-              <TimelineCardSkeleton compact />
-              <CycleTransfersSkeleton />
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === 'overview' && <OverviewSkeleton />}
       {tab === 'shipment' && <ShipmentPanelSkeleton inside />}
       {tab === 'money' && (
         <div className="space-y-6">

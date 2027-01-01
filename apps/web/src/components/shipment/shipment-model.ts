@@ -8,6 +8,8 @@
  * helpers only pick which of the server's numbers a field starts from.
  */
 
+import { localName } from '@/lib/localized-name';
+
 export interface ShipmentLossRefund {
   id: string;
   amountEgp: number | string;
@@ -299,6 +301,12 @@ const fromMilli = (m: number) => m / 1000;
 
 /** The cycle statuses in which receiving is allowed (BUSINESS_LOGIC §3, amendment 6). */
 export const RECEIVING_STATUSES = ['ARRIVED_EGYPT', 'VERIFICATION', 'SELLING'];
+
+/** Each ordered line's product, by the name the reader's language shows. */
+export const productNamesOf = (shipment: Shipment | undefined, locale: string): Record<string, string> =>
+  Object.fromEntries(
+    (shipment?.lines ?? []).map((l) => [l.purchaseOrderItemId, localName({ name: l.productName, nameAr: l.productNameAr }, locale) || '—']),
+  );
 
 /** Nothing about the shipment moves while a cycle is being settled, is closed or cancelled. */
 export const FROZEN_STATUSES = ['SETTLEMENT', 'CLOSED', 'CANCELLED'];

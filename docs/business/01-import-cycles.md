@@ -131,6 +131,8 @@ lost it might give us our money back or a part of it"), from a mockup he approve
 - Marking pieces missing says who had them (the shipping company or the supplier), since when, a note, and how often to
   remind the partners. It is a note on pieces still to come and **moves no figure**: they are not in stock, nothing is a
   loss, no cost or profit changes. The cycle page shows what is at risk, at landed cost, on the card and under profit.
+- The card, with its buttons, is on the cycle's **Overview** and on its Shipment tab, one and the same (owner 2027-01-01:
+  "missing card should be in the overview as well"). On the Overview it is under where the goods are, above the profit.
 - What can be marked is what could still not come: on the way, brought but not found when counted, and on a leg in
   handovers never more than its open handovers still have to bring (`MISSING_EXCEEDS`). Core partners only.
 - **While pieces are marked missing, nothing else may use them up** (`MISSING_DECIDE_FIRST`): not All arrived, a receipt,

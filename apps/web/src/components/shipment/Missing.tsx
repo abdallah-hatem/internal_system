@@ -1,9 +1,10 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { useApiError } from '@/lib/api-error';
+import { useCan } from '@/lib/can';
 import { businessToday, useDateFormat } from '@/lib/dates';
 import { useNumberFormat } from '@/lib/numbers';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,17 @@ import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { LEG_CARD, StatusPill } from './leg-parts';
 import { ProductCounts } from './ProductCounts';
 import { useRefreshShipment } from './ShipmentDialog';
-import { missingDays, num, parseQty, refundInEgp, type MissingGoods, type ShipmentLeg } from './shipment-model';
+import {
+  FROZEN_STATUSES,
+  missingDays,
+  num,
+  parseQty,
+  productNamesOf,
+  refundInEgp,
+  type MissingGoods,
+  type Shipment,
+  type ShipmentLeg,
+} from './shipment-model';
 
 /*
  * Missing, not sure yet (BUSINESS_LOGIC §1, owner 2026-12-30, from a mockup):
@@ -38,7 +49,27 @@ const HOLDERS = ['SHIPPING_PROVIDER', 'SUPPLIER'] as const;
 
 type Pending = { kind: 'edit' | 'what' | 'remove' | 'done'; id: string } | null;
 
-/** The card under the shipment: what is missing, who had it, and what can be said about it. */
+/**
+ * The card as a cycle shows it, from its shipment: the Overview and the
+ * Shipment tab draw this same one (owner 2027-01-01), with the same buttons.
+ */
+export function CycleMissingCard({ shipment, cycleStatus }: { shipment: Shipment | undefined; cycleStatus: string }) {
+  const locale = useLocale();
+  const canDecide = useCan('shipment.missing');
+  if (!shipment) return null;
+  return (
+    <MissingCard
+      missing={shipment.missing ?? []}
+      riskEgp={num(shipment.missingRiskEgp)}
+      legs={shipment.legs ?? []}
+      productNames={productNamesOf(shipment, locale)}
+      canDecide={canDecide}
+      frozen={FROZEN_STATUSES.includes(shipment.status ?? cycleStatus)}
+    />
+  );
+}
+
+/** What is missing, who had it, and what can be said about it. */
 export function MissingCard({
   missing,
   riskEgp,
