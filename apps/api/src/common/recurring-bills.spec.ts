@@ -142,4 +142,19 @@ describe('what is still to pay, added up (§12)', () => {
       '5',
     ]);
   });
+
+  it('what has no day goes by its cycle, oldest first, then by name: never by chance', () => {
+    const cycle = (code: string) => ({ id: code, code });
+    const rows = [
+      row({ id: '1', name: 'B', cycle: cycle('CYC-2026-0003') }),
+      row({ id: '2', name: 'Z', cycle: cycle('CYC-2026-0001') }),
+      row({ id: '3', name: 'A', cycle: null }),
+      row({ id: '4', name: 'A', cycle: cycle('CYC-2026-0003') }),
+      row({ id: '5', number: 2, cycle: cycle('CYC-2026-0002') }),
+      row({ id: '6', number: 1, cycle: cycle('CYC-2026-0002') }),
+    ];
+    const wanted = ['3', '2', '6', '5', '4', '1'];
+    expect(sortComing(rows).map((r) => r.id)).toEqual(wanted);
+    expect(sortComing(rows.reverse()).map((r) => r.id)).toEqual(wanted);
+  });
 });

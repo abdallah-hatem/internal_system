@@ -14,6 +14,7 @@ import { Money } from '@/components/ui/money';
 import { Skeleton, SkeletonGroup, SkeletonText, repeat } from '@/components/ui/skeleton';
 import { statIconTone, type StatTone } from '@/components/ui/stat-head';
 import { billHref, daysUntil, showBills, useComingPayments, type ComingRow } from '@/components/bills/bills';
+import { COMING_SKELETON_ROWS } from '@/components/dashboard/dashboard-model';
 import { CategoryIcon } from '@/components/ledger/category-tiles';
 import { cn } from '@/lib/utils';
 
@@ -51,7 +52,6 @@ export const openBillHere = (id: string) => (e: MouseEvent) => {
 const ROW =
   'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 @[44rem]:grid-cols-[2.25rem_minmax(0,1fr)_9rem_11rem_4.5rem] @[44rem]:gap-x-4';
 const FIGURES = 'grid grid-cols-2 gap-x-4 gap-y-3 pb-4 @[44rem]:grid-cols-4';
-const SKELETON_ROWS = 3;
 /** As many lines as the card shows before "Show all": the soonest come first. */
 const SHOWN = 6;
 
@@ -104,7 +104,7 @@ export function ComingPayments() {
             ))}
           </div>
           <div className="divide-y divide-border border-t border-border">
-            {repeat(SKELETON_ROWS, (i) => (
+            {repeat(COMING_SKELETON_ROWS, (i) => (
               <div key={i} data-testid="skeleton-row" className={ROW}>
                 <Skeleton className="size-9 rounded-full" />
                 <div>

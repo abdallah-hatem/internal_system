@@ -28,7 +28,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { API, apiCtx, owedOrder, stockedProduct } from './support/fixtures';
 import { login, messages } from './support/ui';
 import { gateApi, go, type Gate } from './support/gate';
-import { FIGURE_SKELETON_ROWS } from '../src/components/dashboard/dashboard-model';
+import { COMING_SKELETON_ROWS, FIGURE_SKELETON_ROWS } from '../src/components/dashboard/dashboard-model';
 
 const m = messages('en');
 const PAGE_SIZE = 10;
@@ -43,14 +43,15 @@ const CARD_PAGE_SIZE = 9;
  * sections' `repeat(n, …RowSkeleton)` — the tiles, lists and tables each
  * section normally shows. A list screen holds a page, PAGE_SIZE.
  * - Dashboard: the headline figures, Needs attention's items and the rows, at every
- *   width (the briefing, 2026-12-22), five top products and five shops to collect from
+ *   width (the briefing, 2026-12-22), five top products and five shops to collect from,
+ *   and what is still to pay (2027-01-01)
  *   (dashboard/page.tsx, components/dashboard/*) — recent activity's ten rows
  *   went with the panel (owner, 2026-10-17);
  * - a customer opens on Orders, with four rows;
  * - a cycle opens on Overview, with four products and five timeline rows.
  */
 // Counted from the dashboard's own lists (CLAUDE.md §11), so a regrouping cannot leave it stale.
-const DASHBOARD_ROWS = FIGURE_SKELETON_ROWS + 5 + 5;
+const DASHBOARD_ROWS = FIGURE_SKELETON_ROWS + 5 + 5 + COMING_SKELETON_ROWS;
 const CUSTOMER_ROWS = 4;
 const CYCLE_ROWS = 4 + 5;
 const stamp = Date.now().toString(36).toUpperCase();

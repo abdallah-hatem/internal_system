@@ -155,3 +155,6 @@ export function dashboardView(role: string | undefined): 'business' | 'none' | '
   if (role === undefined) return 'loading';
   return allows(SELLING_ROLES, role) ? 'business' : 'none';
 }
+
+/** The lines Coming payments shows while it loads: about what there is to pay at any time. */
+export const COMING_SKELETON_ROWS = 3;

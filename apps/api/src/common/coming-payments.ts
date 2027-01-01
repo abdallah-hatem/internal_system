@@ -30,12 +30,15 @@ export interface ComingRow {
 
 const rank = (r: ComingRow) => (r.estimate ? 3 : r.late ? 0 : r.dueOn ? 1 : 2);
 
-/** Late first, then by their day, then what has no day, and guesses last. */
+/** Late first, then by their day, then what has no day by its cycle and name, and guesses last. */
 export function sortComing(rows: readonly ComingRow[]): ComingRow[] {
   return [...rows].sort(
     (a, b) =>
       rank(a) - rank(b) ||
       (a.dueOn ?? '').localeCompare(b.dueOn ?? '') ||
+      (a.cycle?.code ?? '').localeCompare(b.cycle?.code ?? '') ||
+      (a.name ?? '').localeCompare(b.name ?? '') ||
+      (a.number ?? 0) - (b.number ?? 0) ||
       a.id.localeCompare(b.id),
   );
 }
