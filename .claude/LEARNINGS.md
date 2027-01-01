@@ -563,3 +563,13 @@ Corrections recorded so they don't have to be repeated. Loaded at session start.
 - Never tell the buyer items are held, reserved or booked for them; show only the time to pay (InstaPay) or that we
   will call to confirm (COD). The hold is internal. Owner: "dont tell the user that a product is booked for him" —
   and a hard-coded "HOLD" badge slipped past the copy fix, so a guard test scans the buyer copy. — 2026-12-17
+
+## Money and partners
+
+- A cost is paid from the accounts of the partners who have money there; nobody is pushed to pay extra on the spot to
+  stay level. The Equal shares card keeps who put in more or less, and it evens up on later costs. I had advised asking
+  the partner who is behind for new money on one shipping payment; the owner: "will be taken from me fares and shady …
+  because joe has no" balance. — 2027-01-01
+- Before giving steps for a screen, check the button shows for THAT record. I told the owner to move account money into
+  a cycle on its funding card; the button is hidden once the shares are agreed, and the ones left (Enter amounts, Even
+  up) record new money and never touch an account. — 2027-01-01
