@@ -462,16 +462,10 @@ suite('repeating bills and coming payments (Postgres)', () => {
     // The last handover anywhere sets what a piece costs: 20 AED.
     await handOver(await cycle(), 100, 2000);
 
+    // One cycle, no days: by name, the route before the order's PO number.
     expect(await rowsOf(c.id)).toEqual([
-      ...(
-        [
-          ['SUPPLIER', '1000.00', 'AED', '14500.00', null],
-          ['SHIPPING', '200.00', 'AED', '2900.00', null],
-        ] as const
-      )
-        .map((r, i) => ({ r, id: [order.id, leg1.id][i] }))
-        .sort((a, b) => a.id.localeCompare(b.id))
-        .map((x) => [...x.r]),
+      ['SHIPPING', '200.00', 'AED', '2900.00', null],
+      ['SUPPLIER', '1000.00', 'AED', '14500.00', null],
       ['ONWARD_FREIGHT', '2000.00', 'AED', '29000.00', 100],
     ]);
 
